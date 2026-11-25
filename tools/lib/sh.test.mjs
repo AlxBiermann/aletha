@@ -16,10 +16,10 @@ describe("run streams", () => {
   });
 
   it("puts a spawn error into out only, never into stdout", () => {
-    const result = run("trellis-no-such-binary-48", []);
+    const result = run("aletha-no-such-binary-48", []);
     expect(result.code).toBe(1);
     expect(result.stdout).toBe("");
-    expect(result.out).toMatch(/trellis-no-such-binary-48: .*ENOENT/);
+    expect(result.out).toMatch(/aletha-no-such-binary-48: .*ENOENT/);
   });
 
   it("puts a timeout note into out only, with code 124", () => {

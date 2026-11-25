@@ -18,12 +18,12 @@ import {
   plannedPage,
   renderEvidencePage,
   unreadableRefusal,
-} from "@trellis/core";
-import type { CheckedMedia, EvidenceRun, PageMedia, PageProbe } from "@trellis/core";
+} from "@aletha/core";
+import type { CheckedMedia, EvidenceRun, PageMedia, PageProbe } from "@aletha/core";
 import { fileState, readText } from "./artifacts.ts";
 import { EvidenceFailure } from "./repo.ts";
 
-// `trellis evidence page`: the file system half. The checks, refusal texts and the HTML are
+// `aletha evidence page`: the file system half. The checks, refusal texts and the HTML are
 // `core/src/evidence-page.ts`; this reads the files through a probe, encodes them as base64 and
 // writes the page only once every artifact passed.
 

@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "issue": 84,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "both matchers pass the shared cases, including \\r, U+2028 and U+2029 under .github/** and tools/**",
+      "command": "pnpm vitest run --reporter=verbose packages/cli/src/gate packages/core/src/policy-paths tools/lib/glob",
+      "expectExit": 0,
+      "expectOutput": "^(?=[\\s\\S]*glob\\.test\\.mjs > shared cases: line terminators in names > gives the expected first match)(?=[\\s\\S]*protected-paths-cases\\.test\\.ts > shared cases: line terminators in names > product matcher gives the expected first match)(?=[\\s\\S]*protected-paths-cases\\.test\\.ts > shared cases: line terminators in names > Stage 0 matcher gives the expected first match)[\\s\\S]*Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/84/P1.txt",
+      "sourceHash": "1dddc325381ec3b0b6f7c95d5404f51ad5ed5e2e6d1c566f0a3c1e8a88198c9b"
+    },
+    {
+      "id": "P2",
+      "claim": "Stage 0 reports .github/workflows/a\\rb.yml as protected by .github/**",
+      "command": "printf '.github/workflows/a\\rb.yml\\n' | node tools/gate/checks/protected-paths.mjs --files-from /dev/stdin",
+      "expectExit": 1,
+      "expectOutput": "^\\.github/workflows/a\\rb\\.yml ← \\.github/\\*\\*$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/84/P2.txt",
+      "sourceHash": "1dddc325381ec3b0b6f7c95d5404f51ad5ed5e2e6d1c566f0a3c1e8a88198c9b"
+    },
+    {
+      "id": "P3",
+      "claim": "the product CLI gives Stage 0's output and exit code on the same list",
+      "command": "list='.github/workflows/a\\rb.yml\\n'\nproduct=$(printf \"$list\" | node packages/cli/src/bin.ts gate protected-paths --files-from /dev/stdin 2>&1); code=$?\nstage0=$(printf \"$list\" | node tools/gate/checks/protected-paths.mjs --files-from /dev/stdin 2>&1); stage0_code=$?\nprintf '%s\\n' \"$product\"\nif [ \"$product\" = \"$stage0\" ] && [ \"$code\" = \"$stage0_code\" ]; then\n  echo \"identical to Stage 0 (exit $stage0_code)\"\nelse\n  printf 'differs from Stage 0 (exit %s):\\n%s\\n' \"$stage0_code\" \"$stage0\"\n  exit 2\nfi\nexit $code",
+      "expectExit": 1,
+      "expectOutput": "^\\.github/workflows/a\\rb\\.yml ← \\.github/\\*\\*$[\\s\\S]*^identical to Stage 0 \\(exit 1\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/84/P3.txt",
+      "sourceHash": "1dddc325381ec3b0b6f7c95d5404f51ad5ed5e2e6d1c566f0a3c1e8a88198c9b"
+    }
+  ]
+}

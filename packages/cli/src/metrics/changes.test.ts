@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { EVIDENCE_ROOT } from "@trellis/core";
+import { EVIDENCE_ROOT } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readChanges } from "./changes.ts";
 
@@ -26,7 +26,7 @@ afterEach(() => {
 
 /** A fresh temp dir (symlinks resolved). */
 function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "trellis-metrics-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-metrics-")));
   temps.push(dir);
   return dir;
 }
@@ -40,10 +40,10 @@ const ENV: NodeJS.ProcessEnv = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_CEILING_DIRECTORIES: dirname(realpathSync(tmpdir())),
-  GIT_AUTHOR_NAME: "trellis-test",
-  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
-  GIT_COMMITTER_NAME: "trellis-test",
-  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+  GIT_AUTHOR_NAME: "aletha-test",
+  GIT_AUTHOR_EMAIL: "aletha-test@example.invalid",
+  GIT_COMMITTER_NAME: "aletha-test",
+  GIT_COMMITTER_EMAIL: "aletha-test@example.invalid",
 };
 
 /** Runs git in `cwd` at `date` (author and committer); returns trimmed stdout. */
@@ -79,7 +79,7 @@ function commit(dir: string, message: string, date: string, files: Record<string
 
 /** The files of a bundle for `issue` with one run; `extra` adds files to its folder. */
 function bundle(issue: number, run: Record<string, unknown> = {}, extra: string[] = []) {
-  const dir = `.trellis/evidence/${String(issue)}/`;
+  const dir = `.aletha/evidence/${String(issue)}/`;
   const json = {
     schema: 1,
     issue,
@@ -126,7 +126,7 @@ function squashHistory(dir: string) {
   return { a, b, revert, reland };
 }
 
-describe("trellis metrics changes", () => {
+describe("aletha metrics changes", () => {
   it("prints a squash history as CSV, re-landing a reverted revert", () => {
     const dir = tempRepo();
     const { a, b, revert, reland } = squashHistory(dir);
@@ -345,7 +345,7 @@ function writeSnapshot(a: string, jobSeconds: number | null = null): string {
   return file;
 }
 
-describe("trellis metrics changes --github", () => {
+describe("aletha metrics changes --github", () => {
   it("fills the CI counts and lead times of the changes whose PR the snapshot has; ci_minutes stays empty without job data, and says why", () => {
     const dir = tempRepo();
     const { a, b, revert, reland } = squashHistory(dir);
@@ -373,7 +373,7 @@ describe("trellis metrics changes --github", () => {
     ]);
     expect(text.slice(-4)).toEqual([
       "lead time: 1 of 2 changes; 0 without a snapshot PR, 1 without a first commit, 0 skipped (started after the merge)",
-      "not measured: ci_minutes (the snapshot holds no job data; write it again with `trellis metrics fetch`)",
+      "not measured: ci_minutes (the snapshot holds no job data; write it again with `aletha metrics fetch`)",
       "not measured: tokens (no data source; see #256)",
       "",
     ]);
@@ -430,7 +430,7 @@ describe("trellis metrics changes --github", () => {
 });
 
 describe("former evidence root", () => {
-  // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+  // A stand-in for a root the evidence lived under before it moved (`.aletha/evidence/` after #449).
   const FORMER = ".former/evidence/";
 
   // `readChanges` runs in this process: no inherited `GIT_*` or user config may steer its git.

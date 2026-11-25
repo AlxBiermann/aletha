@@ -46,9 +46,9 @@ export const DRY_RUN = {
   note: "agent session: dry run; nothing is built, minted or created. TOKEN-DIR, APP-SLUG and BOT-ID stand for what a launch fills in",
 };
 
-/** The image tag for the Dockerfile text: `trellis-agent:<first 12 hex of its sha256>`. Pure. */
+/** The image tag for the Dockerfile text: `aletha-agent:<first 12 hex of its sha256>`. Pure. */
 export function imageTag(dockerfileText) {
-  return `trellis-agent:${createHash("sha256").update(dockerfileText).digest("hex").slice(0, 12)}`;
+  return `aletha-agent:${createHash("sha256").update(dockerfileText).digest("hex").slice(0, 12)}`;
 }
 
 /** The tag and build context of `root`'s Dockerfile. */
@@ -217,7 +217,7 @@ export function apiKeyNames(hostEnv) {
 
 /**
  * The `docker run` arguments, pure: `clone` mounted read-write at its own path (git's paths stay
- * valid) and as working directory, `tokenDir` read-only at /run/trellis, tmpfs home and /tmp
+ * valid) and as working directory, `tokenDir` read-only at /run/aletha, tmpfs home and /tmp
  * owned by `user` (`{ uid, gid }`, the host user, so files in the clone stay the owner's), a
  * read-only root filesystem, no capabilities, `session` by value and `keyNames` by name, then
  * `image` and `command`. The network is Docker's default bridge: egress is not restricted.
@@ -242,7 +242,7 @@ export function containerArgs({ clone, tokenDir, image, user, session, keyNames,
     "--network",
     "bridge",
     "--hostname",
-    "trellis-agent",
+    "aletha-agent",
     "--mount",
     `type=bind,source=${clone},target=${clone}`,
     "--mount",

@@ -1,7 +1,7 @@
-import { verifyShowUrl } from "@trellis/core";
+import { verifyShowUrl } from "@aletha/core";
 
 /**
- * Marks every line a run prints that Trellis did not write itself: the skill's own output and the
+ * Marks every line a run prints that Aletha did not write itself: the skill's own output and the
  * output of the commands it runs. So no such line can pass for the runner's own lines, the verdict
  * above all, which always start at the line's first column.
  */

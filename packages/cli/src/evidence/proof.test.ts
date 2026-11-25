@@ -21,19 +21,19 @@ const ROWS: [name: string, parent: string, proof: string | null][] = [
   ["GITHUB_TOKEN", "t", null],
   ["GH_ENTERPRISE_TOKEN", "t", null],
   ["GITHUB_ENTERPRISE_TOKEN", "t", null],
-  ["TRELLIS_APP_CONFIG", "/tmp/real.json", NO_APP_CONFIG],
-  ["TRELLIS_APP_CONFIG", "", NO_APP_CONFIG],
-  ["TRELLIS_APP_CONFIG", NO_APP_CONFIG, NO_APP_CONFIG],
+  ["ALETHA_APP_CONFIG", "/tmp/real.json", NO_APP_CONFIG],
+  ["ALETHA_APP_CONFIG", "", NO_APP_CONFIG],
+  ["ALETHA_APP_CONFIG", NO_APP_CONFIG, NO_APP_CONFIG],
   ["GH_TOKEN_FILE", "t", "t"],
   ["MY_GH_TOKEN", "t", "t"],
-  ["TRELLIS_APP_CONFIG_DIR", "/tmp", "/tmp"],
+  ["ALETHA_APP_CONFIG_DIR", "/tmp", "/tmp"],
   ["gh_token", "t", "t"],
   ["Github_Token", "t", "t"],
-  ["trellis_app_config", "/tmp/real.json", "/tmp/real.json"],
+  ["aletha_app_config", "/tmp/real.json", "/tmp/real.json"],
   ["NO_COLOR", "", "1"],
   ["FORCE_COLOR", "3", "0"],
   ["CI", "", "1"],
-  ["TRELLIS_EVIDENCE_RUN", "0", "1"],
+  ["ALETHA_EVIDENCE_RUN", "0", "1"],
   ["PATH", "/bin", "/bin"],
   ["HOME", "/home/a", "/home/a"],
 ];
@@ -56,7 +56,7 @@ describe("proofEnv", () => {
       GITHUB_TOKEN: "b",
       GH_ENTERPRISE_TOKEN: "c",
       GITHUB_ENTERPRISE_TOKEN: "d",
-      TRELLIS_APP_CONFIG: "/tmp/real.json",
+      ALETHA_APP_CONFIG: "/tmp/real.json",
       FORCE_COLOR: "3",
       NO_COLOR: "",
       CI: "",
@@ -64,11 +64,11 @@ describe("proofEnv", () => {
     const env = proofEnv(parent);
     expect(env).toEqual({
       PATH: "/bin",
-      TRELLIS_APP_CONFIG: NO_APP_CONFIG,
+      ALETHA_APP_CONFIG: NO_APP_CONFIG,
       NO_COLOR: "1",
       FORCE_COLOR: "0",
       CI: "1",
-      TRELLIS_EVIDENCE_RUN: "1",
+      ALETHA_EVIDENCE_RUN: "1",
     });
     expect(env).toEqual(stage0.proofEnv(parent));
   });
@@ -76,11 +76,11 @@ describe("proofEnv", () => {
   it("sets the neutral App config when the parent has none", () => {
     expect(proofEnv({ PATH: "/bin" })).toEqual({
       PATH: "/bin",
-      TRELLIS_APP_CONFIG: NO_APP_CONFIG,
+      ALETHA_APP_CONFIG: NO_APP_CONFIG,
       NO_COLOR: "1",
       FORCE_COLOR: "0",
       CI: "1",
-      TRELLIS_EVIDENCE_RUN: "1",
+      ALETHA_EVIDENCE_RUN: "1",
     });
   });
 });

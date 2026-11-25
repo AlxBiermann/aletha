@@ -214,7 +214,7 @@ describe("parseSummary", () => {
 });
 
 const native = { enabled: true, mode: "native", method: "squash" };
-const shared = { kind: "shared", reason: 'identity.agent is "shared" in .trellis/policy.json' };
+const shared = { kind: "shared", reason: 'identity.agent is "shared" in .aletha/policy.json' };
 const BOT = "trellis-ai-workflow-agent[bot]";
 const hits = ["a", "b", "c", "d", "e"].map((name) => ({
   file: `tools/${name}.mjs`,
@@ -322,7 +322,7 @@ describe("owner todos", () => {
     );
     const disabled = settled({ autoMerge: { ...native, enabled: false }, protectedCheck: null });
     expect(todos({ plan: disabled })[0]).toBe(
-      'Merge by hand ("Squash and merge" once the checks are green): autoMerge.enabled is false in .trellis/policy.json.',
+      'Merge by hand ("Squash and merge" once the checks are green): autoMerge.enabled is false in .aletha/policy.json.',
     );
     expect(todos({ plan: settled({ protectedCheck: "failure" }) })[0]).toBe(
       'Merge by hand ("Squash and merge" once the checks are green): check protected-paths concluded failure on the PR head.',
@@ -446,7 +446,7 @@ describe("overlap todo", () => {
 
 describe("summary decision", () => {
   const read = (text) => ({ text, errors: [] });
-  const code = ["tools/x.mjs", ".trellis/evidence/7/P1.txt"];
+  const code = ["tools/x.mjs", ".aletha/evidence/7/P1.txt"];
 
   it("names the transition: the judge on origin/main knows summary.md once its module names it", () => {
     expect(judgeKnowsSummary('export const SUMMARY_FILE = "summary.md";')).toBe(true);
@@ -459,7 +459,7 @@ describe("summary decision", () => {
       summaryDecision({ issue: 7, read: read(null), judgeKnows: true, changed: code }),
     ).toEqual({
       refuse: true,
-      cause: ".trellis/evidence/7/summary.md is missing",
+      cause: ".aletha/evidence/7/summary.md is missing",
       next: SUMMARY_HINT,
     });
     expect(
@@ -472,7 +472,7 @@ describe("summary decision", () => {
     ).toMatchObject({
       refuse: true,
       cause: expect.stringContaining(
-        '.trellis/evidence/7/summary.md is invalid:\n  line 4: "## Changes" is missing',
+        '.aletha/evidence/7/summary.md is invalid:\n  line 4: "## Changes" is missing',
       ),
     });
     expect(
@@ -480,7 +480,7 @@ describe("summary decision", () => {
     ).toMatchObject({
       refuse: true,
       cause:
-        ".trellis/evidence/7/summary.md: the judge on origin/main does not know summary.md yet, so CI would reject the file",
+        ".aletha/evidence/7/summary.md: the judge on origin/main does not know summary.md yet, so CI would reject the file",
     });
   });
 

@@ -1,7 +1,7 @@
 pnpm-lock.yaml
 dist
-.trellis/evidence
+.aletha/evidence
 docs/prd.md
 tools/vendor
 coverage
-.trellis/.cache
+.aletha/.cache

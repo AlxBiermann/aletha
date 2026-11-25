@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import type { ResultLine } from "@trellis/core";
+import type { ResultLine } from "@aletha/core";
 import type { CheckResult } from "./run-report.ts";
 
 /** What the runner reports a check under: its id, its fix, and a built-in's result line. */

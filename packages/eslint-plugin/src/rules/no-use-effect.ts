@@ -30,7 +30,7 @@ const messages = {
     "`{{name}}` syncs a component with the outside world after render. Fix: compute the value " +
     "during render, do the work in the event handler that causes it, or call a hook of the " +
     "framework layer (for example `useSyncExternalStore` for a subscription, the router's loader " +
-    "for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.",
+    "for data); only files your ESLint config exempts from `aletha/no-use-effect` call effects.",
 };
 
 /** A finding: the node to report and the name the message shows. */

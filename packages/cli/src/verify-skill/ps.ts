@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { VERIFY_PS_COLUMNS, parseVerifyProcessTable } from "@trellis/core";
-import type { VerifyProcessEntry } from "@trellis/core";
+import { VERIFY_PS_COLUMNS, parseVerifyProcessTable } from "@aletha/core";
+import type { VerifyProcessEntry } from "@aletha/core";
 
 /** `ps` prints start times in one fixed form: C locale, UTC. */
 const PS_ENV = { PATH: process.env.PATH ?? "/usr/bin:/bin", LC_ALL: "C", TZ: "UTC" };

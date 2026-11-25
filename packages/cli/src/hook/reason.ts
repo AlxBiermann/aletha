@@ -1,4 +1,4 @@
-import { blockedMarkerPath } from "@trellis/core";
+import { blockedMarkerPath } from "@aletha/core";
 
 /** Lines of the report a blocked stop shows. */
 const MAX_REASON_LINES = 60;
@@ -47,4 +47,4 @@ export const ERROR_NEXT =
 
 /** The next step when the policy that names the ticket branches cannot be read. */
 export const POLICY_NEXT =
-  "A policy that cannot be read keeps the stop gate closed: without its branch prefix no branch is known to be safe. Fix it, then check it with `trellis policy check`.";
+  "A policy that cannot be read keeps the stop gate closed: without its branch prefix no branch is known to be safe. Fix it, then check it with `aletha policy check`.";

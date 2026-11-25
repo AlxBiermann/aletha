@@ -1,4 +1,4 @@
-// The GitHub API side of `trellis metrics fetch`, pure: which URLs it may call, the GraphQL query,
+// The GitHub API side of `aletha metrics fetch`, pure: which URLs it may call, the GraphQL query,
 // and the mapping of each response to the snapshot's shapes. The HTTP calls live in the CLI.
 import { z } from "zod";
 import { commitSha, issueLines, timestamp } from "./github-snapshot.ts";

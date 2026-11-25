@@ -21,7 +21,7 @@ describe("glob", () => {
   it("lets ** span zero or more directories, including dot-directories", () => {
     expect(firstMatch("x.json", ["**/x.json"])).toBe("**/x.json");
     expect(firstMatch("a/.hidden/b/x.json", ["**/x.json"])).toBe("**/x.json");
-    expect(firstMatch(".omp/hooks/pre/trellis.ts", [".omp/**"])).toBe(".omp/**");
+    expect(firstMatch(".omp/hooks/pre/aletha.ts", [".omp/**"])).toBe(".omp/**");
   });
 
   it("keeps * and ? within one path segment", () => {

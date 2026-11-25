@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 38,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Related lint tests pass and cover missing section, valid section, no kind, unknown kind, no reason, empty section",
+      "command": "out=$(NO_COLOR=1 pnpm exec vitest run tools/ticket.test.mjs -t \"Related\" --reporter=verbose 2>&1); code=$?; printf \"%s\\nexit %s\\n\" \"$out\" \"$code\"; test $code -eq 0 || exit 1; for t in \"a body without the section is valid\" \"a valid section is accepted\" \"rejects a line without a kind\" \"rejects a line with an unknown kind\" \"rejects a line without a reason\" \"rejects an empty section\"; do printf \"%s\\n\" \"$out\" | grep \"✓\" | grep -qF \"> $t\" || { echo \"not passed: $t\"; exit 1; }; done",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/38/P1.txt",
+      "sourceHash": "03e894897fb73d5aaf85515d5fa99925d3824227ab49de95e672dee5eb13c0ae"
+    },
+    {
+      "id": "P2",
+      "claim": "new --status Ready refuses the bad-related fixture, quotes the offending line, creates no issue",
+      "command": "last() { gh issue list -R AlxBiermann/trellis --state all --limit 1 --json number --jq \".[0].number\"; }; before=$(last); out=$(node tools/ticket.mjs new tools/fixtures/ticket-bad-related.md --status Ready 2>&1); code=$?; after=$(last); printf \"%s\\nexit %s\\nhighest issue before %s, after %s\\n\" \"$out\" \"$code\" \"$before\" \"$after\"; test $code -eq 1 && printf \"%s\\n\" \"$out\" | grep -qF -- \"- #2: the walking skeleton is the pattern to follow\" && test -n \"$before\" && test \"$before\" = \"$after\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/38/P2.txt",
+      "sourceHash": "03e894897fb73d5aaf85515d5fa99925d3824227ab49de95e672dee5eb13c0ae"
+    },
+    {
+      "id": "P3",
+      "claim": "issue #7 with a Related section passes ticket lint",
+      "command": "node tools/ticket.mjs lint 7",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/38/P3.txt",
+      "sourceHash": "03e894897fb73d5aaf85515d5fa99925d3824227ab49de95e672dee5eb13c0ae"
+    },
+    {
+      "id": "P4",
+      "claim": "related status tests pass for an open reference, a merged reference with PR URL, and a touches reference In review",
+      "command": "out=$(NO_COLOR=1 pnpm exec vitest run tools/ticket.test.mjs -t \"related status\" --reporter=verbose 2>&1); code=$?; printf \"%s\\nexit %s\\n\" \"$out\" \"$code\"; test $code -eq 0 || exit 1; for t in \"an open reference\" \"a merged reference with its PR URL\" \"warns for a touches reference that is In review\"; do printf \"%s\\n\" \"$out\" | grep \"✓\" | grep -qF \"> $t\" || { echo \"not passed: $t\"; exit 1; }; done",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/38/P4.txt",
+      "sourceHash": "03e894897fb73d5aaf85515d5fa99925d3824227ab49de95e672dee5eb13c0ae"
+    },
+    {
+      "id": "P5",
+      "claim": "format, lint, test, skills and agents-md gates are green",
+      "command": "pnpm gate --only format,lint,test,skills,agents-md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/38/P5.txt",
+      "sourceHash": "03e894897fb73d5aaf85515d5fa99925d3824227ab49de95e672dee5eb13c0ae"
+    }
+  ]
+}

@@ -3,8 +3,8 @@ import { parsePorcelainZ, trustedMainRed } from "./github.mjs";
 
 describe("parsePorcelainZ", () => {
   it("lists both sides of a rename", () => {
-    const out = " M a.txt\0R  new.txt\0old.txt\0?? .trellis/evidence/3/P1.txt\0";
-    const paths = ["a.txt", "new.txt", "old.txt", ".trellis/evidence/3/P1.txt"];
+    const out = " M a.txt\0R  new.txt\0old.txt\0?? .aletha/evidence/3/P1.txt\0";
+    const paths = ["a.txt", "new.txt", "old.txt", ".aletha/evidence/3/P1.txt"];
     expect(parsePorcelainZ(out)).toEqual(paths);
   });
 });

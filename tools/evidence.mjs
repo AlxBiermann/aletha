@@ -140,14 +140,14 @@ export function renderSummary(runs, transcriptOf) {
 }
 
 /** Set for every proof command, so a gate run inside a proof skips its own evidence check. */
-export const EVIDENCE_RUN_ENV = "TRELLIS_EVIDENCE_RUN";
+export const EVIDENCE_RUN_ENV = "ALETHA_EVIDENCE_RUN";
 
 /**
  * The App config of every proof command: a path below `/dev/null`, which can never hold a file.
  * Dropping the variable is not enough: `tools/identity/app-token.mjs` would fall back to the
  * default config under `HOME` and mint an installation token.
  */
-export const NO_APP_CONFIG = "/dev/null/trellis-agent-app.json";
+export const NO_APP_CONFIG = "/dev/null/aletha-agent-app.json";
 
 /**
  * The exact environment of a proof command: `parentEnv` without the GitHub token variables (proofs

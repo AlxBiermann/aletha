@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "issue": 93,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "a filtered run that skips every protected-paths product test leaves no trellis-protected-paths-* dir in TMPDIR",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'export TMPDIR=$(mktemp -d) && pnpm vitest run packages/cli/src/gate/protected-paths.test.ts -t \"policy floor\" >/dev/null; n=$(find \"$TMPDIR\" -maxdepth 1 -name \"trellis-protected-paths-*\" | wc -l); rm -rf \"$TMPDIR\"; echo \"left: $n\"; [ \"$n\" -eq 0 ]'",
+      "expectExit": 0,
+      "expectOutput": "^left: +0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/93/P1.txt",
+      "sourceHash": "b46d3c63494cb8d54a437b7ce5ea564be465fe3c5b8b00a35ee4a0b5cd16589d"
+    },
+    {
+      "id": "P2",
+      "claim": "the gate product tests pass",
+      "command": "pnpm vitest run packages/cli/src/gate",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/93/P2.txt",
+      "sourceHash": "b46d3c63494cb8d54a437b7ce5ea564be465fe3c5b8b00a35ee4a0b5cd16589d"
+    }
+  ]
+}

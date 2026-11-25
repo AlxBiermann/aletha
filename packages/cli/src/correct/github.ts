@@ -1,4 +1,4 @@
-// The `--github <snapshot>` input of `trellis correct collect`: reads the snapshot of `correct
+// The `--github <snapshot>` input of `aletha correct collect`: reads the snapshot of `correct
 // fetch` and the agent branch prefix of the policy, and checks both before git history is read.
 // Offline; refusals are returned as lines, so `correct.ts` decides how to fail.
 import { existsSync, readFileSync } from "node:fs";
@@ -7,8 +7,8 @@ import {
   CorrectionSnapshotError,
   parseCorrectionSnapshot,
   snapshotCorrections,
-} from "@trellis/core";
-import type { Correction, CorrectionSnapshot } from "@trellis/core";
+} from "@aletha/core";
+import type { Correction, CorrectionSnapshot } from "@aletha/core";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 
 const COMMAND = "correct collect";
@@ -49,7 +49,7 @@ function readSnapshot(file: string, since: string): CorrectionSnapshot {
       (error as NodeJS.ErrnoException).code === "ENOENT" ? "no such file" : String(error);
     throw new Refusal([
       `${COMMAND}: cannot read --github ${file}: ${reason}; nothing written`,
-      `fix: write it with \`trellis correct fetch --since ${since} --out ${file}\``,
+      `fix: write it with \`aletha correct fetch --since ${since} --out ${file}\``,
     ]);
   }
   let input: unknown;
@@ -58,7 +58,7 @@ function readSnapshot(file: string, since: string): CorrectionSnapshot {
   } catch (error) {
     throw new Refusal([
       `${COMMAND}: --github ${file} is not JSON: ${String(error)}; nothing written`,
-      `fix: write it again with \`trellis correct fetch --since ${since} --out ${file}\``,
+      `fix: write it again with \`aletha correct fetch --since ${since} --out ${file}\``,
     ]);
   }
   try {
@@ -68,7 +68,7 @@ function readSnapshot(file: string, since: string): CorrectionSnapshot {
     throw new Refusal([
       `${COMMAND}: --github ${file} is not a valid snapshot; nothing written:`,
       ...error.issues.map((issue) => `  ${issue}`),
-      `fix: write it again with \`trellis correct fetch --since ${since} --out ${file}\``,
+      `fix: write it again with \`aletha correct fetch --since ${since} --out ${file}\``,
     ]);
   }
 }
@@ -85,14 +85,14 @@ function checkSnapshot(snapshot: CorrectionSnapshot, since: string, origin: Orig
     if (name.toLowerCase() !== snapshot.repo.toLowerCase()) {
       throw new Refusal([
         `${COMMAND}: the snapshot is of ${snapshot.repo}, but the origin remote is ${name}; nothing written`,
-        `fix: fetch one of this repository with \`trellis correct fetch --since ${since}\``,
+        `fix: fetch one of this repository with \`aletha correct fetch --since ${since}\``,
       ]);
     }
   }
   if (since < snapshot.since) {
     throw new Refusal([
       `${COMMAND}: --since ${since} is before the snapshot's since ${snapshot.since}; it holds no signals from before then; nothing written`,
-      `fix: collect --since ${snapshot.since} or later, or fetch again with \`trellis correct fetch --since ${since}\``,
+      `fix: collect --since ${snapshot.since} or later, or fetch again with \`aletha correct fetch --since ${since}\``,
     ]);
   }
   return origin === null ? `${line}; not compared: no GitHub origin remote` : line;
@@ -106,7 +106,7 @@ function agentBranchPrefix(root: string): string {
   throw new Refusal([
     `${COMMAND}: agent pull requests are those on branchPrefix of ${DEFAULT_POLICY_PATH}, which cannot be used; nothing written:`,
     ...result.problems.map((problem) => `  ${problem}`),
-    "fix: write a valid policy, then check it from the repo root: trellis policy check",
+    "fix: write a valid policy, then check it from the repo root: aletha policy check",
   ]);
 }
 

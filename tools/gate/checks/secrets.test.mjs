@@ -72,8 +72,8 @@ describe("secrets: formatFinding", () => {
   it("secrets: shows the prefix only, never the secret", () => {
     const token = SAMPLES["GitHub token"][0];
     const [finding] = findSecrets(token);
-    const line = formatFinding(".trellis/evidence/9/P1.txt", finding);
-    expect(line).toBe(".trellis/evidence/9/P1.txt:1: GitHub token (ghp_…)");
+    const line = formatFinding(".aletha/evidence/9/P1.txt", finding);
+    expect(line).toBe(".aletha/evidence/9/P1.txt:1: GitHub token (ghp_…)");
     expect(line).not.toContain(token.slice(4));
   });
 });
@@ -86,7 +86,7 @@ describe("secrets: check", () => {
   });
 
   function repo(files) {
-    dir = mkdtempSync(join(tmpdir(), "trellis-secrets-"));
+    dir = mkdtempSync(join(tmpdir(), "aletha-secrets-"));
     expect(run("git", ["init", "-q"], { cwd: dir }).code).toBe(0);
     for (const [path, content] of Object.entries(files)) {
       mkdirSync(join(dir, path, ".."), { recursive: true });
@@ -102,13 +102,13 @@ describe("secrets: check", () => {
       "ignored.txt": token,
       "nul.txt": Buffer.concat([Buffer.from([0, 10]), Buffer.from(token)]),
       "latin.txt": Buffer.concat([Buffer.from([0xff, 0xfe, 10]), Buffer.from(token)]),
-      ".trellis/evidence/7/P1.txt": `ok\n${token}\n`,
+      ".aletha/evidence/7/P1.txt": `ok\n${token}\n`,
       "clean.md": "nothing here\n",
     });
     const result = check(root);
     expect(result.status).toBe("fail");
     expect(result.output.split("\n")).toEqual([
-      ".trellis/evidence/7/P1.txt:2: GitHub token (gho_…)",
+      ".aletha/evidence/7/P1.txt:2: GitHub token (gho_…)",
       "latin.txt:2: GitHub token (gho_…)",
       "nul.txt:2: GitHub token (gho_…)",
       "3 problem(s) in 5 files (matches redacted)",

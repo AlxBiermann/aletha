@@ -153,7 +153,7 @@ function liveRows(policy, open) {
   if (!policy.board.owner || !policy.board.number) {
     throw new Refusal(
       "migrate-labels reads the Project of board.owner and board.number, and the policy has neither",
-      "add them to .trellis/policy.json, or pass a saved export with --from <board-export.json>",
+      "add them to .aletha/policy.json, or pass a saved export with --from <board-export.json>",
     );
   }
   const project = trackerFor(policy, PROJECT);

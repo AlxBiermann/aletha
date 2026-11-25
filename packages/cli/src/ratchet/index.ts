@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import { runRatchet } from "./ratchet.ts";
 
-const DEFAULT_BASELINE_PATH = ".trellis/baseline.json";
+const DEFAULT_BASELINE_PATH = ".aletha/baseline.json";
 
 interface RatchetOptions {
   eslintJson: string;
@@ -12,12 +12,12 @@ interface RatchetOptions {
 }
 
 /**
- * `trellis ratchet check|update --eslint-json <file> [--baseline <file>] [--base <ref>]
+ * `aletha ratchet check|update --eslint-json <file> [--baseline <file>] [--base <ref>]
  * [--admit-new-rules]`.
  */
 export function ratchetCommand(): Command {
   const ratchet = new Command("ratchet").description(
-    "existing lint violations stay allowed but may only shrink (.trellis/baseline.json)",
+    "existing lint violations stay allowed but may only shrink (.aletha/baseline.json)",
   );
   const withOptions = (command: Command) =>
     command

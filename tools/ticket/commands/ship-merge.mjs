@@ -201,7 +201,7 @@ function awaitHumanMerge(s, plan) {
 /**
  * The checks the catch-up re-runs here after GitHub merged `main` into the PR: the two keyed to
  * the branch's change (proofs and review), which such a merge can make stale. Every other row of
- * `.trellis/gate.json` is left to CI (`ship-gate.test.mjs` holds the split to the rows).
+ * `.aletha/gate.json` is left to CI (`ship-gate.test.mjs` holds the split to the rows).
  */
 export const LOCAL_CHECKS = ["evidence", "review"];
 

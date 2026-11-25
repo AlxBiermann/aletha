@@ -12,8 +12,8 @@ import {
   stopHandoff,
   stopNext,
   stopRounds,
-} from "@trellis/core";
-import type { GateConfig, StopDecision, StopInput } from "@trellis/core";
+} from "@aletha/core";
+import type { GateConfig, StopDecision, StopInput } from "@aletha/core";
 import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { CODECS } from "./codecs.ts";
@@ -36,7 +36,7 @@ export interface StopHookOptions {
   readonly cwd?: string;
   /** Environment of git and the gate's checks. Default: `process.env`. */
   readonly env?: NodeJS.ProcessEnv;
-  /** Gate config, relative to the work tree's top level. Default: `.trellis/gate.json`. */
+  /** Gate config, relative to the work tree's top level. Default: `.aletha/gate.json`. */
   readonly config?: string;
   /** The ref `gate run --changed` measures from. Default: `runGate`'s. */
   readonly base?: string;
@@ -238,7 +238,7 @@ function endLoop(options: StopHookOptions): string {
 }
 
 /**
- * `trellis hook stop`: reads the harness's stop JSON, gates a ticket branch, runs the loop guard
+ * `aletha hook stop`: reads the harness's stop JSON, gates a ticket branch, runs the loop guard
  * and returns the harness's stdout and a note for stderr. A stop the user aborted is allowed before
  * anything is judged and clears the guard's state. Never rejects: any failure becomes a red report
  * that the loop guard releases after its hand-over round, like a red gate.

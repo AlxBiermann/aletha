@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../../lib/sh.mjs";
 
-const CORRECTIONS_FILE = ".trellis/corrections.jsonl";
+const CORRECTIONS_FILE = ".aletha/corrections.jsonl";
 const CLASS_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 function isIsoDate(value) {
@@ -16,7 +16,7 @@ function isNonEmptyString(value) {
 }
 
 /**
- * Lints the content of `.trellis/corrections.jsonl`; an empty file is valid. A non-blank line equal
+ * Lints the content of `.aletha/corrections.jsonl`; an empty file is valid. A non-blank line equal
  * to an earlier one is a duplicate (a union merge of two branches that added the same line); the
  * product parser `packages/core/src/correction.ts` applies the same rule with the same message.
  */

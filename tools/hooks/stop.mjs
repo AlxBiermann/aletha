@@ -1,6 +1,6 @@
 // Stop gate for agent sessions: the hook entry of Claude Code (`.claude/settings.json`) and omp
-// (`.omp/hooks/pre/trellis.ts`). It runs the vendored `trellis hook stop` of this checkout
-// (`tools/vendor/trellis.mjs`), which gates a ticket branch over `.trellis/gate.json`, with the
+// (`.omp/hooks/pre/aletha.ts`). It runs the vendored `aletha hook stop` of this checkout
+// (`tools/vendor/aletha.mjs`), which gates a ticket branch over `.aletha/gate.json`, with the
 // harness's stdin unchanged, and prints the verdict in the harness's format. It judges nothing
 // itself; it only fails closed when the bundle gives no verdict.
 // Usage: node tools/hooks/stop.mjs --harness claude|omp  (hook JSON on stdin; exit 0, or 2 on a
@@ -12,7 +12,7 @@ import { ROOT } from "../lib/sh.mjs";
 import { BUNDLE } from "../promote.mjs";
 
 /**
- * Above the gate's budget (`budgetSeconds` 150 in `.trellis/gate.json`), below the harnesses'
+ * Above the gate's budget (`budgetSeconds` 150 in `.aletha/gate.json`), below the harnesses'
  * 180 s: a hook that runs over is ended here, so it can still say why.
  */
 export const BUNDLE_TIMEOUT_MS = 170_000;

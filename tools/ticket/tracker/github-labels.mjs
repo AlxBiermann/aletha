@@ -64,7 +64,7 @@ const LABELS = MODEL.flatMap((dim) =>
     .map((value) => ({
       name: labelOf(dim.field, value),
       color: dim.color,
-      description: `Trellis tracker: ${dim.field} ${value}`,
+      description: `Aletha tracker: ${dim.field} ${value}`,
     })),
 );
 

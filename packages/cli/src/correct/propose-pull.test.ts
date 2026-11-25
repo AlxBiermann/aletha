@@ -14,7 +14,7 @@ import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 const BIN = join(resolve(import.meta.dirname, "../../../.."), "packages/cli/src/bin.ts");
-const QUEUE = ".trellis/corrections.jsonl";
+const QUEUE = ".aletha/corrections.jsonl";
 const REF = "refs/pull/7/head";
 
 const temps: string[] = [];
@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "trellis-propose-pull-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-propose-pull-")));
   temps.push(dir);
   return dir;
 }
@@ -34,10 +34,10 @@ const ENV: NodeJS.ProcessEnv = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_CEILING_DIRECTORIES: dirname(realpathSync(tmpdir())),
-  GIT_AUTHOR_NAME: "trellis-test",
-  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
-  GIT_COMMITTER_NAME: "trellis-test",
-  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+  GIT_AUTHOR_NAME: "aletha-test",
+  GIT_AUTHOR_EMAIL: "aletha-test@example.invalid",
+  GIT_COMMITTER_NAME: "aletha-test",
+  GIT_COMMITTER_EMAIL: "aletha-test@example.invalid",
   GIT_AUTHOR_DATE: "2026-11-01T10:00:00Z",
   GIT_COMMITTER_DATE: "2026-11-01T10:00:00Z",
   // git's messages in English, whatever the machine's locale: the tests match their text.
@@ -54,7 +54,7 @@ function git(cwd: string, ...args: string[]): string {
   return result.stdout.trim();
 }
 
-/** `trellis correct propose <file> [args]` in `cwd`, its temp directories under `tmp`. */
+/** `aletha correct propose <file> [args]` in `cwd`, its temp directories under `tmp`. */
 function propose(cwd: string, tmp: string, file: string, ...args: string[]) {
   const result = spawnSync(process.execPath, [BIN, "correct", "propose", file, ...args], {
     cwd,
@@ -67,7 +67,7 @@ function propose(cwd: string, tmp: string, file: string, ...args: string[]) {
 
 /** A review record finding of ticket `n`, in the `<sha>:` form `collect` writes without GitHub. */
 const record = (n: number) =>
-  `${"a".repeat(40)}:.trellis/evidence/${String(n)}/review.json#finding-1`;
+  `${"a".repeat(40)}:.aletha/evidence/${String(n)}/review.json#finding-1`;
 
 const line = (source: string) =>
   JSON.stringify({ date: "2026-11-01", class: "missing-evidence", source, note: "n", rule: null });
@@ -169,7 +169,7 @@ const STATIC_FIX =
 const pullFix = (bundle: string, ref = REF) =>
   `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base ${ref}:${ref}, then git bundle create ${bundle} ${ref} ^base); the rules are in docs/architecture.md, "Correction loop"`;
 
-describe("trellis correct propose, citing a pull request commit from a bundle", () => {
+describe("aletha correct propose, citing a pull request commit from a bundle", () => {
   it("proves the check at the branch commit the review saw, never touching the repository", () => {
     const { dir, bad, fix, head } = repo();
     const before = state(dir);

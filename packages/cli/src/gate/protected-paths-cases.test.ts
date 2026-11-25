@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parsePolicy, protectedFiles } from "@trellis/core";
-import type { ProtectedFile } from "@trellis/core";
+import { parsePolicy, protectedFiles } from "@aletha/core";
+import type { ProtectedFile } from "@aletha/core";
 import { describe, expect, it } from "vitest";
 import { displayName, parseFileList } from "./protected-paths.ts";
 
@@ -39,7 +39,7 @@ const stage0 = (await import(
 };
 
 const repoPatterns = parsePolicy(
-  JSON.parse(readFileSync(join(REPO_ROOT, ".trellis/policy.json"), "utf8")),
+  JSON.parse(readFileSync(join(REPO_ROOT, ".aletha/policy.json"), "utf8")),
 ).protectedPaths;
 
 /** The first matching pattern of each file, or null, from a `protectedFiles` result. */

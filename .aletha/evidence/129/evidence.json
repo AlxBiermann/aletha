@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "issue": 129,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The job approves only a clean verdict on the checked head of a same-repository PR into the default branch and withdraws on a human verdict",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/protected-paths.test.mjs -t \"protected-paths job\" && node tools/gate/run.mjs --only actions-pinned",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/129/P1.txt",
+      "sourceHash": "3059bfe0aa97065bd960d65768ccea5c55c4b2aeefa0ec444af12bcf1e3708a4"
+    },
+    {
+      "id": "P2",
+      "claim": "The expected ruleset requires a code-owner approval and lists exactly the admin bypass",
+      "command": "jq -e '.rules.pull_request.required_approving_review_count == 1 and .rules.pull_request.require_code_owner_review == true and .rules.pull_request.dismiss_stale_reviews_on_push == true and .bypass_actors == [{\"actor_type\":\"RepositoryRole\",\"actor_id\":5,\"bypass_mode\":\"pull_request\"}]' .github/ruleset-main.json",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/129/P2.txt",
+      "sourceHash": "3059bfe0aa97065bd960d65768ccea5c55c4b2aeefa0ec444af12bcf1e3708a4"
+    },
+    {
+      "id": "P3",
+      "claim": "Today's live ruleset is drift against it",
+      "command": "node tools/ci/ruleset-drift.mjs --live tools/fixtures/ruleset-live-main.json",
+      "expectExit": 1,
+      "expectOutput": "require_code_owner_review",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/129/P3.txt",
+      "sourceHash": "3059bfe0aa97065bd960d65768ccea5c55c4b2aeefa0ec444af12bcf1e3708a4"
+    },
+    {
+      "id": "P4",
+      "claim": "The applied ruleset is accepted",
+      "command": "node tools/ci/ruleset-drift.mjs --live tools/fixtures/ruleset-live-main-codeowners.json",
+      "expectExit": 0,
+      "expectOutput": "^ruleset ok: 5 rules$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/129/P4.txt",
+      "sourceHash": "3059bfe0aa97065bd960d65768ccea5c55c4b2aeefa0ec444af12bcf1e3708a4"
+    },
+    {
+      "id": "P5",
+      "claim": "Bypass actors: expected admin entry passes, extra Integration actor is drift, null is not compared",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/ruleset.test.mjs -t bypass",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/129/P5.txt",
+      "sourceHash": "3059bfe0aa97065bd960d65768ccea5c55c4b2aeefa0ec444af12bcf1e3708a4"
+    },
+    {
+      "id": "P6",
+      "claim": "The settings file asks for workflow approvals",
+      "command": "jq -e '.actions.can_approve_pull_request_reviews == true' .github/repo-settings.json && node tools/setup/github.mjs --offline-check",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/129/P6.txt",
+      "sourceHash": "3059bfe0aa97065bd960d65768ccea5c55c4b2aeefa0ec444af12bcf1e3708a4"
+    },
+    {
+      "id": "P7",
+      "claim": "The owner's diff after the merge names exactly the delta",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/setup/github.test.mjs -t \"before the apply\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/129/P7.txt",
+      "sourceHash": "3059bfe0aa97065bd960d65768ccea5c55c4b2aeefa0ec444af12bcf1e3708a4"
+    },
+    {
+      "id": "P8",
+      "claim": "ship names a missing approval",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket.test.mjs -t \"review required\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/129/P8.txt",
+      "sourceHash": "3059bfe0aa97065bd960d65768ccea5c55c4b2aeefa0ec444af12bcf1e3708a4"
+    },
+    {
+      "id": "P9",
+      "claim": "The docs carry the decisions, the sources and the probes",
+      "command": "grep -q 'discussions/181487' docs/architecture.md && grep -q 'Post-merge probes' docs/architecture.md && grep -q 'can_approve_pull_request_reviews' docs/architecture.md && grep -q '\"bypass_mode\": \"pull_request\"' docs/architecture.md && ! grep -q 'with no bypass actor' docs/architecture.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/129/P9.txt",
+      "sourceHash": "3059bfe0aa97065bd960d65768ccea5c55c4b2aeefa0ec444af12bcf1e3708a4"
+    },
+    {
+      "id": "P10",
+      "claim": "pnpm gate --only format,lint,test,agents-md,ratchet exits 0",
+      "command": "pnpm gate --only format,lint,test,agents-md,ratchet",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/129/P10.txt",
+      "sourceHash": "3059bfe0aa97065bd960d65768ccea5c55c4b2aeefa0ec444af12bcf1e3708a4"
+    }
+  ]
+}

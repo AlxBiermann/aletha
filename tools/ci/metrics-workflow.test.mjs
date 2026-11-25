@@ -271,7 +271,7 @@ describe(PATH, () => {
  * `$RUNNER_TEMP/metrics-out` holding `files` (name → text; undefined: no such file).
  */
 function runCheck(lines, files) {
-  const temp = mkdtempSync(join(tmpdir(), "trellis-metrics-check-"));
+  const temp = mkdtempSync(join(tmpdir(), "aletha-metrics-check-"));
   try {
     mkdirSync(join(temp, "metrics-out"));
     for (const [name, text] of Object.entries(files)) {

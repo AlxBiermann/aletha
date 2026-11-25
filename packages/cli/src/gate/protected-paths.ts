@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { humanMergeFiles } from "@trellis/core";
+import { humanMergeFiles } from "@aletha/core";
 import { readPolicyFile, reportInvalidPolicy } from "../policy/index.ts";
 
 // Output and exit codes equal Stage 0's `tools/gate/checks/protected-paths.mjs`:

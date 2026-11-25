@@ -7,7 +7,7 @@ description: Turn repeated mistakes into enforced structure. Use when a human co
 
 ## Record, every time
 
-Append one line to `.trellis/corrections.jsonl`:
+Append one line to `.aletha/corrections.jsonl`:
 
     {"date":"YYYY-MM-DD","class":"kebab-case-class","source":"<PR, issue, or commit URL>","note":"<one sentence>","rule":null}
 
@@ -16,12 +16,12 @@ Reuse an existing `class` for the same kind of mistake. The line may ride along 
 ## Collect and triage, weekly
 
 Once a week the owner files a chore ticket for this; nothing runs it on a schedule. Its PR changes
-only `.trellis/corrections.jsonl` and merges without the owner. Details for each step:
+only `.aletha/corrections.jsonl` and merges without the owner. Details for each step:
 `references/triage.md`.
 
 1. Queue the new signals:
 
-       node packages/cli/src/bin.ts correct collect --since "$(jq -r .date .trellis/corrections.jsonl | sort | head -n 1)"
+       node packages/cli/src/bin.ts correct collect --since "$(jq -r .date .aletha/corrections.jsonl | sort | head -n 1)"
 
    When the ticket names a GitHub snapshot, collect it too ("Weekly run" in the reference).
 
@@ -42,7 +42,7 @@ owner, one way, the wrong import fails), then types, then a lint or CI check who
 the fix, then a test. Skill text comes last and is no proposal: a chore ticket writes it and sets
 the entries' `rule` to that file.
 Otherwise write the proposal, prove it with
-`node packages/cli/src/bin.ts correct propose .trellis/proposals/<class>.json`, and file one Ready
+`node packages/cli/src/bin.ts correct propose .aletha/proposals/<class>.json`, and file one Ready
 ticket (label `correction`) whose first proof criterion is that command: `references/proposals.md`.
 The correction ticket commits the proposal and its check; the owner merges it, which accepts the
 proposal. `AGENTS.md` prose is for judgment calls only.

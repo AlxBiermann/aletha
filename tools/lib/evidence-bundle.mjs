@@ -1,4 +1,4 @@
-// The only module that knows the evidence bundle layout: `.trellis/evidence/<N>/evidence.json`,
+// The only module that knows the evidence bundle layout: `.aletha/evidence/<N>/evidence.json`,
 // one `P<n>.txt` transcript per run, the optional `review.json` of the `review-pr` skill
 // (validated by `tools/review.mjs`), `criteria.json`, the proof criteria `ticket.mjs start`
 // froze, and `summary.md`, the agent's summary for the owner (linted by `tools/ticket/summary.mjs`).
@@ -18,7 +18,7 @@ const SHA256 = /^[0-9a-f]{64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash. */
-export const EVIDENCE_ROOT = ".trellis/evidence/";
+export const EVIDENCE_ROOT = ".aletha/evidence/";
 
 /** File name of the review record inside a bundle folder. */
 const REVIEW_FILE = "review.json";

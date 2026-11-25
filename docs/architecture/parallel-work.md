@@ -1,6 +1,6 @@
 # Parallel work
 
-- **Parallel work.** `wip.maxInProgress` in `.trellis/policy.json` decides how many tickets may
+- **Parallel work.** `wip.maxInProgress` in `.aletha/policy.json` decides how many tickets may
   be In progress at once: 5 (owner decision of 2026-11-22, #195), so a sixth `start` refuses.
   A ticket worked next to others is started with `start <N> --worktree`, and each session's
   working directory is its ticket's worktree; nothing forces that.
@@ -58,9 +58,9 @@
     outside CI the gate's `test` check passes `--maxWorkers` with half the cores, at least 2
     (`tools/gate/checks/test-workers.mjs`; 5 on the 10-core machine). CI is recognised by
     `GITHUB_ACTIONS=true`, as `tools/lib/git.mjs` does (`CI=true` is set in agent shells too);
-    there vitest keeps its default. `TRELLIS_TEST_WORKERS=<n>`, a positive whole number,
+    there vitest keeps its default. `ALETHA_TEST_WORKERS=<n>`, a positive whole number,
     overrides the cap in and outside CI (a lone session on a quiet machine:
-    `TRELLIS_TEST_WORKERS=9`); any other value turns `test` red before vitest starts.
+    `ALETHA_TEST_WORKERS=9`); any other value turns `test` red before vitest starts.
     `vitest.config.ts` gives every test and hook 60 s (vitest's defaults: 5 s and 10 s), since
     many of them spawn `git` and `node`. Measured once on 2026-11-22 on the 10-core machine
     beside other agents (load average 10 to 75), each suite's time and the slowest test,
@@ -72,7 +72,7 @@
     machine carries: four gates' test suites at once, with the slowest test at less than a
     third of its timeout; one fixed 5 s wait in `packages/cli/src/gate/run.test.ts` still fails
     under that load (#210).
-    The stop hook's gate has a budget of 150 s (`budgetSeconds` in `.trellis/gate.json`); three
+    The stop hook's gate has a budget of 150 s (`budgetSeconds` in `.aletha/gate.json`); three
     capped suites at once took 153–155 s (128 s uncapped, at lower load), so a stop while two
     other gates run reports `test` as timed out and every check after it as not run (#209).
     Measured on 2026-11-23 on a ticket-branch copy, the whole hook, two runs each: Stage 0's

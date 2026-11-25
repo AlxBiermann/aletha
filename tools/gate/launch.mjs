@@ -1,9 +1,9 @@
-// `pnpm gate` and `.githooks/pre-push` (#385): runs the vendored `trellis gate run` of this
-// checkout (`tools/vendor/trellis.mjs`) over its `.trellis/gate.json`, with this checkout's top
+// `pnpm gate` and `.githooks/pre-push` (#385): runs the vendored `aletha gate run` of this
+// checkout (`tools/vendor/aletha.mjs`) over its `.aletha/gate.json`, with this checkout's top
 // level as working directory, so bundle, config and the Stage 0 scripts the rows call all come
 // from the judge, and prints the bundle's output. It judges nothing itself; it only fails closed:
 // exit 0 only when the bundle exits 0 and its last line is `gate: GREEN`.
-// Usage: node tools/gate/launch.mjs [flags of `trellis gate run`: --only a,b, --phase static|exec,
+// Usage: node tools/gate/launch.mjs [flags of `aletha gate run`: --only a,b, --phase static|exec,
 // --root <dir>, --fix, --durations, --budget <s>, …]
 import { resolve } from "node:path";
 import { runBundle } from "../lib/bundle.mjs";
@@ -21,7 +21,7 @@ const RED = /^gate: RED \(.+\)$/;
 /** A line of a stack trace: a crash, not a refusal. */
 const STACK_FRAME = /^[ \t]+at /m;
 /** How the bundle's usage for `gate run` starts: the answer to `--help`, which runs no gate. */
-const USAGE = "Usage: trellis gate run ";
+const USAGE = "Usage: aletha gate run ";
 const COMMAND = `\`node ${BUNDLE} gate run\``;
 export const RESTORE =
   `restore it with \`git checkout origin/main -- ${BUNDLE}\` ` +

@@ -6,17 +6,17 @@
 // `eslint-plugin-bundle` driver and by
 // `pnpm exec eslint --config fixtures/eslint-plugin-bundle/react-preset.config.mjs <file>`.
 import tseslint from "typescript-eslint";
-import trellis from "../../tools/vendor/eslint-plugin.mjs";
+import aletha from "../../tools/vendor/eslint-plugin.mjs";
 
 export default [
   {
     files: ["**/*.{js,jsx,ts,tsx}"],
     languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
   },
-  trellis.configs.node,
-  trellis.configs.react,
+  aletha.configs.node,
+  aletha.configs.react,
   {
     files: ["fixtures/eslint-plugin/react/framework/**"],
-    rules: { "trellis/no-use-effect": "off" },
+    rules: { "aletha/no-use-effect": "off" },
   },
 ];

@@ -11,7 +11,7 @@ function valid(body?: string[]): string {
   return skillText(["name: work-ticket", `description: ${DESCRIPTION}`], body);
 }
 
-/** The output lines `trellis skills lint` prints for one skill folder. */
+/** The output lines `aletha skills lint` prints for one skill folder. */
 function lines(text: string, folder = "work-ticket"): string[] {
   return lintSkill({ folder, text }).map((finding) =>
     formatSkillFinding(`${folder}/SKILL.md`, finding),

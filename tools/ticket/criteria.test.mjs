@@ -72,7 +72,7 @@ describe("criteria verdict", () => {
     const verdict = criteriaVerdict({ frozen, liveHash: other, issue: 7 });
     expect(verdict.ok).toBe(false);
     expect(verdict.cause).toContain("the proof criteria of #7 changed after start");
-    expect(verdict.cause).toContain(".trellis/evidence/7/criteria.json");
+    expect(verdict.cause).toContain(".aletha/evidence/7/criteria.json");
     expect(verdict.next).toContain('ship --criteria-changed "<reason>"');
   });
 

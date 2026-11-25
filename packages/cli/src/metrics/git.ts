@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { CHANGE_LOG_FORMAT, MetricsError, parseChangeLog } from "@trellis/core";
-import type { BundleEntry, BundleFiles, LoggedCommit } from "@trellis/core";
+import { CHANGE_LOG_FORMAT, MetricsError, parseChangeLog } from "@aletha/core";
+import type { BundleEntry, BundleFiles, LoggedCommit } from "@aletha/core";
 
 /** A refusal of a `metrics` command: its lines go to stderr and the command exits 1. */
 export class MetricsFailure extends Error {

@@ -31,8 +31,8 @@ import {
   queueAppendix,
   reviewRecordGlobs,
   unenforcedClasses,
-} from "@trellis/core";
-import type { AddedReview, CollectResult, CollectScope, Correction } from "@trellis/core";
+} from "@aletha/core";
+import type { AddedReview, CollectResult, CollectScope, Correction } from "@aletha/core";
 import { readGithubSignals } from "./github.ts";
 import type { GithubSignals, OriginRepo } from "./github.ts";
 

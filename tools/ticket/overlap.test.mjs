@@ -152,12 +152,12 @@ describe("next overlap", () => {
   });
 
   it("lets two shared entries through and stops shared against plain", () => {
-    const flight = flights([30, "In progress", "- `.trellis/baseline.json` shared: lowered"]);
+    const flight = flights([30, "In progress", "- `.aletha/baseline.json` shared: lowered"]);
     const shared = choose({
-      queue: { ready: [ready(1, "- `.trellis/baseline.json` shared: lowered")], flights: flight },
+      queue: { ready: [ready(1, "- `.aletha/baseline.json` shared: lowered")], flights: flight },
     });
     expect(shared.pick.number).toBe(1);
-    const plain = choose({ queue: { ready: [ready(1, "- `.trellis/**`")], flights: flight } });
+    const plain = choose({ queue: { ready: [ready(1, "- `.aletha/**`")], flights: flight } });
     expect(plain.pick).toBeNull();
   });
 });

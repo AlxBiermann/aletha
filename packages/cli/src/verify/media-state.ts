@@ -1,14 +1,14 @@
 import { readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { VideoChaptersError, parseMediaState } from "@trellis/core";
-import type { MediaState } from "@trellis/core";
+import { VideoChaptersError, parseMediaState } from "@aletha/core";
+import type { MediaState } from "@aletha/core";
 import { DriveWebError } from "./failure.ts";
 import { reasonOf, suggest } from "./session.ts";
 import type { Context } from "./session.ts";
 
-// What runs in a session between two calls of `trellis drive web`: nothing but Playwright's own
+// What runs in a session between two calls of `aletha drive web`: nothing but Playwright's own
 // session survives a call, so the running video (name, start time, chapters so far) and trace
-// (name) live in `<out>/media-state.json` (schema: `parseMediaState` in `@trellis/core`). `open`
+// (name) live in `<out>/media-state.json` (schema: `parseMediaState` in `@aletha/core`). `open`
 // and `close` take it away: a fresh or ended browser records nothing.
 
 const STATE_FILE = "media-state.json";

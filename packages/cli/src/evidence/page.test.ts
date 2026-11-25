@@ -12,15 +12,15 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { serializeEvidenceBundle } from "@trellis/core";
-import type { EvidenceArtifact, EvidenceRun } from "@trellis/core";
+import { serializeEvidenceBundle } from "@aletha/core";
+import type { EvidenceArtifact, EvidenceRun } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
-const BUNDLE = ".trellis/evidence/1/evidence.json";
-const PAGE = ".trellis/.cache/evidence/1/evidence-1.html";
-const DIR = ".trellis/.cache/drive/demo";
+const BUNDLE = ".aletha/evidence/1/evidence.json";
+const PAGE = ".aletha/.cache/evidence/1/evidence-1.html";
+const DIR = ".aletha/.cache/drive/demo";
 const MIB = 1024 * 1024;
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
 const WEBM = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x87, 0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d]);
@@ -42,10 +42,10 @@ const ENV = {
       ([key]) => !key.startsWith("GIT_") && key !== "GITHUB_HEAD_REF" && key !== "GITHUB_ACTIONS",
     ),
   ),
-  GIT_AUTHOR_NAME: "trellis-test",
-  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
-  GIT_COMMITTER_NAME: "trellis-test",
-  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+  GIT_AUTHOR_NAME: "aletha-test",
+  GIT_AUTHOR_EMAIL: "aletha-test@example.invalid",
+  GIT_COMMITTER_NAME: "aletha-test",
+  GIT_COMMITTER_EMAIL: "aletha-test@example.invalid",
 };
 
 const dirs: string[] = [];
@@ -54,7 +54,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-page-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-page-"));
   dirs.push(dir);
   return dir;
 }
@@ -68,16 +68,16 @@ function git(cwd: string, ...args: string[]): void {
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
 }
 
-/** A repo with this repo's policy (`branchPrefix` `agent/`) ignoring `.trellis/.cache/`, on `branch`. */
+/** A repo with this repo's policy (`branchPrefix` `agent/`) ignoring `.aletha/.cache/`, on `branch`. */
 function tempRepo(branch = "agent/1-probe"): string {
   const dir = tempDir();
-  mkdirSync(join(dir, ".trellis"));
+  mkdirSync(join(dir, ".aletha"));
   writeFileSync(
-    join(dir, ".trellis/policy.json"),
-    readFileSync(join(REPO_ROOT, ".trellis/policy.json")),
+    join(dir, ".aletha/policy.json"),
+    readFileSync(join(REPO_ROOT, ".aletha/policy.json")),
   );
   git(dir, "init", "-q", "-b", "main");
-  appendFileSync(join(dir, ".git/info/exclude"), "/.trellis/.cache/\n");
+  appendFileSync(join(dir, ".git/info/exclude"), "/.aletha/.cache/\n");
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   if (branch !== "main") git(dir, "switch", "-q", "-c", branch);
@@ -94,7 +94,7 @@ function put(repo: string, file: string, content: string | Buffer = "x"): string
 /** Writes the bundle of issue 1: one run per id with the given artifacts (`null`: none). */
 function seed(repo: string, runs: Record<string, EvidenceArtifact[] | null>): void {
   const entries = Object.entries(runs).map(([id, artifacts]): EvidenceRun => {
-    const transcript = put(repo, `.trellis/evidence/1/${id}.txt`, "");
+    const transcript = put(repo, `.aletha/evidence/1/${id}.txt`, "");
     return {
       id,
       claim: `claim <b>${id}</b>`,

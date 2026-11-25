@@ -25,7 +25,7 @@ function bundle(runOverrides = {}) {
         command: "grep -q AGENTS.md README.md",
         expectExit: 0,
         exitCode: 0,
-        transcript: ".trellis/evidence/7/P1.txt",
+        transcript: ".aletha/evidence/7/P1.txt",
         sourceHash: HASH,
         changeHash: HASH,
         ...runOverrides,
@@ -49,7 +49,7 @@ describe("checkRuns", () => {
       transcriptOf,
     });
     expect(errors).toEqual([
-      ".trellis/evidence/7/evidence.json: P1: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: node tools/evidence.mjs rerun",
+      ".aletha/evidence/7/evidence.json: P1: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: node tools/evidence.mjs rerun",
     ]);
   });
 
@@ -61,7 +61,7 @@ describe("checkRuns", () => {
       transcriptOf,
     });
     expect(errors).toEqual([
-      ".trellis/evidence/7/evidence.json: P1: stale, recorded without changeHash; re-run: node tools/evidence.mjs rerun",
+      ".aletha/evidence/7/evidence.json: P1: stale, recorded without changeHash; re-run: node tools/evidence.mjs rerun",
     ]);
   });
 
@@ -100,7 +100,7 @@ describe("checkRuns: a suite-running proof", () => {
     const errors = checkRuns({ issue: 7, bundle: whole, keys: KEYS, transcriptOf });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(
-      /^\.trellis\/evidence\/7\/evidence\.json: P1: runs the test suite on this tree \(`pnpm gate`\), which the exec gate already runs once; re-capture it with node tools\/evidence\.mjs run P1 "<claim>" -- <command>, the command: `pnpm gate --phase static` \(every static check\) or specific tests by path: /,
+      /^\.aletha\/evidence\/7\/evidence\.json: P1: runs the test suite on this tree \(`pnpm gate`\), which the exec gate already runs once; re-capture it with node tools\/evidence\.mjs run P1 "<claim>" -- <command>, the command: `pnpm gate --phase static` \(every static check\) or specific tests by path: /,
     );
   });
 
@@ -119,7 +119,7 @@ describe("checkRuns: a suite-running proof", () => {
       { command: "pnpm gate --phase static" },
       {
         command:
-          "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'pnpm gate --only evidence'",
+          "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'pnpm gate --only evidence'",
       },
       { command: "pnpm gate --only test", expectExit: 1, exitCode: 1 },
     ];
@@ -143,7 +143,7 @@ describe("check", () => {
   });
 
   function probeRepo(branch = `${PREFIX}999-probe`) {
-    root = mkdtempSync(join(tmpdir(), "trellis-evidence-check-"));
+    root = mkdtempSync(join(tmpdir(), "aletha-evidence-check-"));
     execFileSync("git", ["init", "-q", "-b", branch], { cwd: root });
     return root;
   }
@@ -152,7 +152,7 @@ describe("check", () => {
   function probePolicy(edit) {
     const policy = JSON.parse(readFileSync(join(ROOT, POLICY_FILE), "utf8"));
     edit(policy);
-    mkdirSync(join(root, ".trellis"), { recursive: true });
+    mkdirSync(join(root, ".aletha"), { recursive: true });
     writeFileSync(join(root, POLICY_FILE), JSON.stringify(policy));
     return root;
   }
@@ -165,23 +165,23 @@ describe("check", () => {
   it("reads the branch of the given root and ignores GITHUB_HEAD_REF outside Actions", () => {
     const result = check(probeRepo(), { GITHUB_HEAD_REF: "main" });
     expect(result.status).toBe("fail");
-    expect(result.output).toContain(".trellis/evidence/999/evidence.json is missing");
+    expect(result.output).toContain(".aletha/evidence/999/evidence.json is missing");
   });
 
   it("rejects a tampered criteria.json, also before evidence.json exists", () => {
     probeRepo();
-    mkdirSync(join(root, ".trellis/evidence/999"), { recursive: true });
+    mkdirSync(join(root, ".aletha/evidence/999"), { recursive: true });
     const record = { schema: 1, issue: 999, hash: "0".repeat(64), criteria: "- [ ] **P1** x" };
     writeFileSync(
-      join(root, ".trellis/evidence/999/criteria.json"),
+      join(root, ".aletha/evidence/999/criteria.json"),
       JSON.stringify({ ...record, frozenAt: "2026-11-18", changes: [] }),
     );
     const result = check(root, {});
     expect(result.status).toBe("fail");
     expect(result.output).toContain(
-      '.trellis/evidence/999/criteria.json: "hash" is not the sha256 of "criteria"',
+      '.aletha/evidence/999/criteria.json: "hash" is not the sha256 of "criteria"',
     );
-    expect(result.output).toContain(".trellis/evidence/999/evidence.json is missing");
+    expect(result.output).toContain(".aletha/evidence/999/evidence.json is missing");
   });
 
   it("honours GITHUB_HEAD_REF inside GitHub Actions", () => {
@@ -194,7 +194,7 @@ describe("check", () => {
     const policyRoot = probePolicy((p) => (p.branchPrefix = "bot/"));
     const result = check(root, {}, policyRoot);
     expect(result.status).toBe("fail");
-    expect(result.output).toContain(".trellis/evidence/999/evidence.json is missing");
+    expect(result.output).toContain(".aletha/evidence/999/evidence.json is missing");
   });
 
   it("skips an agent/ branch when the prefix is bot/, naming the prefix", () => {
@@ -220,14 +220,14 @@ describe("check", () => {
     const policyRoot = probePolicy((p) => delete p.branchPrefix);
     expect(check(root, {}, policyRoot)).toEqual({
       status: "fail",
-      output: '.trellis/policy.json: "branchPrefix" is missing',
+      output: '.aletha/policy.json: "branchPrefix" is missing',
     });
   });
 });
 
 describe("check: summary.md", () => {
   const PREFIX = loadPolicy().branchPrefix;
-  const DIR = ".trellis/evidence/999";
+  const DIR = ".aletha/evidence/999";
   // No inherited GIT_* variable may point git at another repository or identity.
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")),
@@ -259,7 +259,7 @@ describe("check: summary.md", () => {
    * summary.md, changing `changed`, with a current one-run bundle and `summary` (null: none).
    */
   function summaryRepo({ judgeKnows, changed, summary }) {
-    root = mkdtempSync(join(tmpdir(), "trellis-evidence-summary-"));
+    root = mkdtempSync(join(tmpdir(), "aletha-evidence-summary-"));
     git("init", "-q", "-b", "main");
     mkdirSync(join(root, "tools/lib"), { recursive: true });
     const judge = judgeKnows ? 'const SUMMARY_FILE = "summary.md";\n' : "// criteria.json\n";
@@ -388,9 +388,9 @@ describe("check: summary.md", () => {
     summaryRepo({ judgeKnows: false, changed: "a.md", summary: null });
     // An earlier ticket's record as main holds them: a whole-gate run from before #226, without
     // transcript or changeHash.
-    mkdirSync(join(root, ".trellis/evidence/7"), { recursive: true });
+    mkdirSync(join(root, ".aletha/evidence/7"), { recursive: true });
     const old = bundle({ command: "pnpm gate", changeHash: undefined });
-    writeFileSync(join(root, ".trellis/evidence/7/evidence.json"), JSON.stringify(old));
+    writeFileSync(join(root, ".aletha/evidence/7/evidence.json"), JSON.stringify(old));
     expect(check(root, {})).toEqual({ status: "pass", output: "1 proof runs current" });
     const file = join(root, DIR, "evidence.json");
     const own = JSON.parse(readFileSync(file, "utf8"));
@@ -399,8 +399,8 @@ describe("check: summary.md", () => {
     const result = check(root, {});
     expect(result.status).toBe("fail");
     expect(result.output).toMatch(
-      /^\.trellis\/evidence\/999\/evidence\.json: P1: runs the test suite on this tree \(`pnpm gate`\).*the command: `pnpm gate --phase static`/,
+      /^\.aletha\/evidence\/999\/evidence\.json: P1: runs the test suite on this tree \(`pnpm gate`\).*the command: `pnpm gate --phase static`/,
     );
-    expect(result.output).not.toContain(".trellis/evidence/7/");
+    expect(result.output).not.toContain(".aletha/evidence/7/");
   });
 });

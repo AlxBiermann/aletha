@@ -33,13 +33,13 @@
   an `--only` list that contains `test` and no `--phase static`) or vitest without a file filter,
   and names the replacement (`tools/lib/proof-command.mjs`; a proof expecting a non-zero exit, a
   gate with `--root` naming another tree than `.` or `--config` another file than
-  `.trellis/gate.json`, a pnpm call with `-C`, `--dir`, `--filter` or `-r` (another directory or
+  `.aletha/gate.json`, a pnpm call with `-C`, `--dir`, `--filter` or `-r` (another directory or
   package) and anything inside a `with-copy.mjs` argument are not refused). Since #386 every way
   into this checkout's gate counts, with the same selection rules and the same replacement:
   `pnpm gate` and `node tools/gate/launch.mjs` (the launcher, #385), Stage 0's
   `node tools/gate/run.mjs` (its `--row <id>` selects that one check), and the product CLI's
-  `gate run` as `node tools/vendor/trellis.mjs gate run`, `packages/cli/src/bin.ts gate run`
-  (executable, or through `node`) or the `trellis` bin; each `node` form and the bin also through
+  `gate run` as `node tools/vendor/aletha.mjs gate run`, `packages/cli/src/bin.ts gate run`
+  (executable, or through `node`) or the `aletha` bin; each `node` form and the bin also through
   `pnpm exec` or `npx`. `--changed` still runs the `test` row (it sets no `files`), and `--fix`,
   `--durations`, `--budget` and `--base` select nothing. A ticket's tests are proven by
   path, and its last proof is `pnpm gate --phase static`. That proof is still worth its 12 to
@@ -68,7 +68,7 @@
 
   Since #303 vitest's workers, and every process a test starts with the test's environment, run
   with Node's compile cache: `vitest.config.ts` sets `test.env.NODE_COMPILE_CACHE` to
-  `trellis-node-compile-cache` under the OS temp dir (`/tmp` on the runner, `$TMPDIR` on macOS),
+  `aletha-node-compile-cache` under the OS temp dir (`/tmp` on the runner, `$TMPDIR` on macOS),
   outside the repository and outside git. Node stores V8's compiled code (for a `.ts` file also
   its type-stripped source) per module, keyed by the module's absolute URL and checked against a
   hash of its source and of the entry itself; it writes an entry to a temporary file and renames

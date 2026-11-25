@@ -13,7 +13,7 @@ import {
   readOutcome,
 } from "./launch.mjs";
 
-const COMMAND = "`node tools/vendor/trellis.mjs gate run`";
+const COMMAND = "`node tools/vendor/aletha.mjs gate run`";
 const BUDGET = ["--budget", String(BUDGET_SECONDS)];
 
 /** The bundle's arguments with the default budget, then `flags`. */
@@ -77,7 +77,7 @@ describe("readOutcome", () => {
     const silent = `${COMMAND} exited 0 without "gate: GREEN" as its last line; ${RESTORE}`;
     for (const stdout of [
       "",
-      "Usage: trellis gate run\n",
+      "Usage: aletha gate run\n",
       "gate: GREEN\nmore\n",
       "gate: GREENER\n",
     ]) {
@@ -87,7 +87,7 @@ describe("readOutcome", () => {
   });
 
   it("is red with the cause and the fix on a crash, another exit code or a signal", () => {
-    const crash = "file:///x/trellis.mjs:1\nError: boom\n    at file:///x/trellis.mjs:1:7\n";
+    const crash = "file:///x/aletha.mjs:1\nError: boom\n    at file:///x/aletha.mjs:1:7\n";
     expect(readOutcome(ran(1, "", crash))).toEqual({
       code: 1,
       problem: `${COMMAND} failed (exit 1); ${RESTORE}`,
@@ -133,7 +133,7 @@ describe("the launcher in a checkout", () => {
   /** A checkout with the launcher and the hook and, unless `bundle` is null, that bundle source. */
   function checkout(bundle) {
     if (root) rmSync(root, { recursive: true, force: true });
-    root = realpathSync(mkdtempSync(join(tmpdir(), "trellis-launch-")));
+    root = realpathSync(mkdtempSync(join(tmpdir(), "aletha-launch-")));
     const files = ["tools/gate/launch.mjs", "tools/lib/bundle.mjs", "tools/lib/sh.mjs"];
     for (const file of [...files, "tools/promote.mjs", ".githooks/pre-push"]) {
       mkdirSync(join(root, dirname(file)), { recursive: true });
@@ -185,14 +185,14 @@ describe("the launcher in a checkout", () => {
   });
 
   it("passes the bundle's usage through on --help, and nothing else", () => {
-    checkout("console.log('Usage: trellis gate run [options]');");
+    checkout("console.log('Usage: aletha gate run [options]');");
     expect(launch(["--help"])).toEqual({
       status: 0,
-      stdout: "Usage: trellis gate run [options]\n",
+      stdout: "Usage: aletha gate run [options]\n",
       stderr: "",
     });
     expect(launch(["--only", "lint"]).status).toBe(1);
-    const usage = "console.log('Usage: trellis gate run [options]');";
+    const usage = "console.log('Usage: aletha gate run [options]');";
     for (const bundle of ["", "process.exit(0);", `${usage} process.exitCode = 3;`]) {
       checkout(bundle);
       const result = launch(["--phase", "static", "--help"]);
@@ -229,7 +229,7 @@ describe("the launcher in a checkout", () => {
     expect(launch([])).toEqual({
       status: 1,
       stdout: "",
-      stderr: `gate: tools/vendor/trellis.mjs is missing; ${RESTORE}\n`,
+      stderr: `gate: tools/vendor/aletha.mjs is missing; ${RESTORE}\n`,
     });
     checkout("throw new Error('bundle broke');");
     const crash = launch([]);
@@ -275,7 +275,7 @@ describe("the launcher in a checkout", () => {
       expect(prePush(pushTo("agent/1-x"))).toEqual({
         status: 1,
         stdout: "",
-        stderr: `gate: tools/vendor/trellis.mjs is missing; ${RESTORE}\n`,
+        stderr: `gate: tools/vendor/aletha.mjs is missing; ${RESTORE}\n`,
       });
     });
 

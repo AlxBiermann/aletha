@@ -89,10 +89,10 @@ function addAction(web: Command, spec: (typeof ACTIONS)[number]): void {
   const command = parent
     .command(args === "" ? name : `${name} ${args}`)
     .description(description)
-    .option("--session <name>", "session name", "trellis")
+    .option("--session <name>", "session name", "aletha")
     .option(
       "--out <dir>",
-      "output directory (default: <git top level>/.trellis/.cache/drive/<session>)",
+      "output directory (default: <git top level>/.aletha/.cache/drive/<session>)",
     );
   if (action === "open") {
     command.option("--allow-origin <origin>", "another origin the page may load from", collect, []);
@@ -105,7 +105,7 @@ function addAction(web: Command, spec: (typeof ACTIONS)[number]): void {
   });
 }
 
-/** `trellis drive web <action>`: drive a web page through Playwright CLI in its own session. */
+/** `aletha drive web <action>`: drive a web page through Playwright CLI in its own session. */
 export function driveCommand(): Command {
   const drive = new Command("drive").description("drive an app through a real browser (V-2)");
   const web = drive

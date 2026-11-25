@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 255,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The driver's snapshot gives the per-change lead times (one PR without firstCommitAt, one whose first commit is dated after the PR opened, one rounded half up)",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs metrics-changes",
+      "expectExit": 0,
+      "expectOutput": "ci_flaky_runs=1 lead_time_hours=21\\.0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/255/P1.txt",
+      "sourceHash": "18ec715f4451a3633e9f98c15b66f2effbb5f71890eb540a50debb8868e2fa1e",
+      "changeHash": "c8fe86e033c3ed5b945b40d3b958b77711a25cf7d87428a154be6303068524d8"
+    },
+    {
+      "id": "P2",
+      "claim": "The driver's summary rows carry lead_time_n, p50 and p90, and leave them empty for a window that starts before the snapshot",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs metrics-summary",
+      "expectExit": 0,
+      "expectOutput": ",2,16\\.2,21\\.5,,,$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/255/P2.txt",
+      "sourceHash": "18ec715f4451a3633e9f98c15b66f2effbb5f71890eb540a50debb8868e2fa1e",
+      "changeHash": "c8fe86e033c3ed5b945b40d3b958b77711a25cf7d87428a154be6303068524d8"
+    },
+    {
+      "id": "P3",
+      "claim": "A snapshot whose firstCommitAt is not a timestamp is refused with its key path",
+      "command": "node packages/cli/src/bin.ts metrics changes --github fixtures/metrics/github/invalid-first-commit.json",
+      "expectExit": 1,
+      "expectOutput": "pulls\\.0\\.firstCommitAt",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/255/P3.txt",
+      "sourceHash": "18ec715f4451a3633e9f98c15b66f2effbb5f71890eb540a50debb8868e2fa1e",
+      "changeHash": "c8fe86e033c3ed5b945b40d3b958b77711a25cf7d87428a154be6303068524d8"
+    },
+    {
+      "id": "P4",
+      "claim": "The percentiles and the skips are unit-tested (one value, two values, an even count, --min-sample, negative and null starts, a first commit after opening)",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-lead-time.test.ts packages/core/src/metrics-ci.test.ts packages/cli/src/metrics",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/255/P4.txt",
+      "sourceHash": "18ec715f4451a3633e9f98c15b66f2effbb5f71890eb540a50debb8868e2fa1e",
+      "changeHash": "c8fe86e033c3ed5b945b40d3b958b77711a25cf7d87428a154be6303068524d8"
+    },
+    {
+      "id": "P5",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/255/P5.txt",
+      "sourceHash": "18ec715f4451a3633e9f98c15b66f2effbb5f71890eb540a50debb8868e2fa1e",
+      "changeHash": "c8fe86e033c3ed5b945b40d3b958b77711a25cf7d87428a154be6303068524d8"
+    }
+  ]
+}

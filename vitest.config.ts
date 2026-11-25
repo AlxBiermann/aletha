@@ -15,7 +15,7 @@ const SPAWNING_TESTS_MS = 60_000;
 // it; it writes through a temporary file and a rename. So worktrees share the directory without
 // touching each other's entries, a stale or damaged entry is recompiled, and no result depends on
 // it. Under the OS temp dir, never in the repository (docs/architecture.md, "`gate-exec` time").
-const COMPILE_CACHE_DIR = join(tmpdir(), "trellis-node-compile-cache");
+const COMPILE_CACHE_DIR = join(tmpdir(), "aletha-node-compile-cache");
 
 export default defineConfig({
   test: {

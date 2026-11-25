@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "issue": 126,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The session environment, real-gh resolution, git helper isolation, SSH and netrc refusal, header resets and the gh wrapper",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/agent-session.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/126/P1.txt",
+      "sourceHash": "d659fe972e533916872768c684347034d1fb641817330be09896f2764db21c17"
+    },
+    {
+      "id": "P2",
+      "claim": "The gh wrapper never falls back to a stored login: without an App config it fails before the stand-in real gh runs",
+      "command": "TRELLIS_APP_CONFIG=/nonexistent/agent-app.json TRELLIS_REAL_GH=/bin/echo tools/identity/bin/gh api user",
+      "expectExit": 1,
+      "expectOutput": "no App config at /nonexistent/agent-app\\.json",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/126/P2.txt",
+      "sourceHash": "d659fe972e533916872768c684347034d1fb641817330be09896f2764db21c17"
+    },
+    {
+      "id": "P3",
+      "claim": "The wrapper refuses gh auth token before anything is minted",
+      "command": "tools/identity/bin/gh auth token",
+      "expectExit": 1,
+      "expectOutput": "refuses gh auth token",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/126/P3.txt",
+      "sourceHash": "d659fe972e533916872768c684347034d1fb641817330be09896f2764db21c17"
+    },
+    {
+      "id": "P4",
+      "claim": "The launcher fails closed without an App config",
+      "command": "TRELLIS_APP_CONFIG=/nonexistent/agent-app.json node tools/identity/agent-session.mjs --check",
+      "expectExit": 1,
+      "expectOutput": "no App config at /nonexistent/agent-app\\.json",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/126/P4.txt",
+      "sourceHash": "d659fe972e533916872768c684347034d1fb641817330be09896f2764db21c17"
+    },
+    {
+      "id": "P5",
+      "claim": "--check tells reachable from unreachable owner credentials, never reads an unknown probe as no, and fails when gh is not the App",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/agent-session.test.mjs -t \"owner credential\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([4-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/126/P5.txt",
+      "sourceHash": "d659fe972e533916872768c684347034d1fb641817330be09896f2764db21c17"
+    },
+    {
+      "id": "P6",
+      "claim": "The guard denies switching gh back to a stored login",
+      "command": "echo '{\"tool_input\":{\"command\":\"gh auth switch -u AlxBiermann\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/126/P6.txt",
+      "sourceHash": "d659fe972e533916872768c684347034d1fb641817330be09896f2764db21c17"
+    },
+    {
+      "id": "P7",
+      "claim": "The docs carry the start commands, the tier and the follow-up",
+      "command": "grep -Fq 'node tools/identity/agent-session.mjs -- claude' docs/architecture.md && grep -Fq 'tier **convention**' docs/architecture.md && grep -Fq '#132' docs/architecture.md && grep -Fq 'node tools/identity/agent-session.mjs -- omp' AGENTS.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/126/P7.txt",
+      "sourceHash": "d659fe972e533916872768c684347034d1fb641817330be09896f2764db21c17"
+    },
+    {
+      "id": "P8",
+      "claim": "Format, lint, tests, AGENTS.md, secrets and the ratchet are green",
+      "command": "pnpm gate --only format,lint,test,agents-md,secrets,ratchet",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/126/P8.txt",
+      "sourceHash": "d659fe972e533916872768c684347034d1fb641817330be09896f2764db21c17"
+    }
+  ]
+}

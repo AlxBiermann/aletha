@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 386,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A whole product gate is refused as a proof",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node tools/evidence.mjs run P1 \"whole gate\" -- node tools/vendor/trellis.mjs gate run'",
+      "expectExit": 1,
+      "expectOutput": "^evidence run: refused, nothing captured: .node tools/vendor/trellis\\.mjs gate run. runs the test suite on this checkout",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/386/P1.txt",
+      "sourceHash": "fd6606201eea59136bc5f92ddae44739cb4a524cc980045cad3606cc7c217be4",
+      "changeHash": "a9484eac8637429e0862696134d144b120e2e9abdf280382c588c822b75fb329"
+    },
+    {
+      "id": "P2",
+      "claim": "The launcher with test selected is refused, naming the list without test",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node tools/evidence.mjs run P1 \"lint and test\" -- node tools/gate/launch.mjs --only lint,test'",
+      "expectExit": 1,
+      "expectOutput": "pnpm gate --only lint. \\(the same list without test\\)",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/386/P2.txt",
+      "sourceHash": "fd6606201eea59136bc5f92ddae44739cb4a524cc980045cad3606cc7c217be4",
+      "changeHash": "a9484eac8637429e0862696134d144b120e2e9abdf280382c588c822b75fb329"
+    },
+    {
+      "id": "P3",
+      "claim": "A static gate through the launcher is a valid proof",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node tools/evidence.mjs run P1 \"corrections\" -- node tools/gate/launch.mjs --only corrections'",
+      "expectExit": 0,
+      "expectOutput": "^✔ P1 exit 0",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/386/P3.txt",
+      "sourceHash": "fd6606201eea59136bc5f92ddae44739cb4a524cc980045cad3606cc7c217be4",
+      "changeHash": "a9484eac8637429e0862696134d144b120e2e9abdf280382c588c822b75fb329"
+    },
+    {
+      "id": "P4",
+      "claim": "The rule's cases, ship's gate calls through the launcher, the last-line verdict and the pinned local checks pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/proof-command.test.mjs tools/ticket/commands -t \"product gate|local checks\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/386/P4.txt",
+      "sourceHash": "fd6606201eea59136bc5f92ddae44739cb4a524cc980045cad3606cc7c217be4",
+      "changeHash": "a9484eac8637429e0862696134d144b120e2e9abdf280382c588c822b75fb329"
+    },
+    {
+      "id": "P5",
+      "claim": "No ship path runs Stage 0's runner directly",
+      "command": "grep -rn --exclude='*.test.mjs' 'tools/gate/run.mjs' tools/ticket.mjs tools/ticket",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/386/P5.txt",
+      "sourceHash": "fd6606201eea59136bc5f92ddae44739cb4a524cc980045cad3606cc7c217be4",
+      "changeHash": "a9484eac8637429e0862696134d144b120e2e9abdf280382c588c822b75fb329"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/386/P6.txt",
+      "sourceHash": "fd6606201eea59136bc5f92ddae44739cb4a524cc980045cad3606cc7c217be4",
+      "changeHash": "a9484eac8637429e0862696134d144b120e2e9abdf280382c588c822b75fb329"
+    }
+  ]
+}

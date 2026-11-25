@@ -99,9 +99,9 @@ const watchOf = (overrides = {}) => ({
 
 beforeEach(() => {
   for (const key of Object.keys(process.env)) {
-    if (/^(GIT|GH|TRELLIS)_/.test(key)) vi.stubEnv(key, undefined);
+    if (/^(GIT|GH|ALETHA)_/.test(key)) vi.stubEnv(key, undefined);
   }
-  dir = mkdtempSync(join(tmpdir(), "trellis-checks-"));
+  dir = mkdtempSync(join(tmpdir(), "aletha-checks-"));
   writeFileSync(join(dir, "gh"), STUB_GH);
   chmodSync(join(dir, "gh"), 0o755);
   stateFile = join(dir, "state.json");

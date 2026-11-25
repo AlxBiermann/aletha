@@ -1,7 +1,7 @@
 import "./styles.css";
 
 export const metadata = {
-  title: "Trellis reference app",
+  title: "Aletha reference app",
 };
 
 export default function RootLayout({ children }) {

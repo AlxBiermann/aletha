@@ -12,7 +12,7 @@ import { createServer } from "node:net";
 import type { Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { VerifyCall } from "@trellis/core";
+import type { VerifyCall } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { answerCall } from "./calls.ts";
 import { RunOutput } from "./output.ts";
@@ -187,9 +187,7 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
     const [pid] = [...h.resources.groups];
     if (pid === undefined) throw new Error("no group registered");
     const [dir = ""] = h.resources.tempDirs;
-    const record = JSON.parse(
-      readFileSync(join(dir, ".trellis-verify-processes.json"), "utf8"),
-    ) as {
+    const record = JSON.parse(readFileSync(join(dir, ".aletha-verify-processes.json"), "utf8")) as {
       groups: { pgid: number; started: string | null; command: string }[];
     };
     expect(record).toMatchObject({
@@ -199,7 +197,7 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
       groups: [{ pgid: pid, command: "node" }],
     });
     expect(record.groups[0]?.started).toMatch(/ \d{4}$/);
-    expect(readFileSync(join(dir, ".trellis-verify-pid"), "utf8")).toBe(String(process.pid));
+    expect(readFileSync(join(dir, ".aletha-verify-pid"), "utf8")).toBe(String(process.pid));
 
     const reply = await replying;
     const value = reply.value as Started;
@@ -351,7 +349,7 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
     expect(noSuchProcess(app.pid)).toBe(true);
     expect(running(child)).toBe(true);
     expect(h.printed.join("")).toMatch(
-      /\nkilled by SIGTERM; a process that left its process group still holds its output and runs on: trellis cannot stop it\n$/,
+      /\nkilled by SIGTERM; a process that left its process group still holds its output and runs on: aletha cannot stop it\n$/,
     );
   });
 
@@ -403,11 +401,7 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
     const outside = await startCall(h.scope, "launch", call([], { cwd: ".." }));
     const absolute = await startCall(h.scope, "launch", call([], { cwd: "/" }));
     const noFolder = await startCall(h.scope, "launch", call([], { cwd: "no-such-folder" }));
-    const missing = await startCall(
-      h.scope,
-      "launch",
-      call([], { command: "trellis-no-such-cmd" }),
-    );
+    const missing = await startCall(h.scope, "launch", call([], { command: "aletha-no-such-cmd" }));
     const unknown = await stopCall(h.scope, "launch", 9);
     expect(
       [notRegExp, outside, absolute, noFolder, missing, unknown].map(({ message }) => message),
@@ -416,7 +410,7 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
       "ctx.start: cwd: .. is outside the app's root",
       "ctx.start: cwd: / is outside the app's root",
       "ctx.start: cwd: no-such-folder is no folder in the app's root",
-      "trellis-no-such-cmd could not be started: spawn trellis-no-such-cmd ENOENT",
+      "aletha-no-such-cmd could not be started: spawn aletha-no-such-cmd ENOENT",
       "stop() of ctx.start: no process was started as 9",
     ]);
     expect(broken.message).toMatch(/^ctx\.start: ready: Invalid regular expression/);
@@ -430,7 +424,7 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
  * holding a connection to `holdPort` when given), and a TMPDIR.
  */
 function driveSetup(driver: string, holdPort?: number) {
-  const parent = mkdtempSync(join(tmpdir(), "trellis-start-test-"));
+  const parent = mkdtempSync(join(tmpdir(), "aletha-start-test-"));
   temps.push(parent);
   cpSync(join(FIXTURES, "verify-ok"), join(parent, "verify-ok"), { recursive: true });
   cpSync(join(FIXTURES, "app"), join(parent, "app"), { recursive: true });

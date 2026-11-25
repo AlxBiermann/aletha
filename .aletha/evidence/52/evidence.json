@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "issue": 52,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The review validator rejects each defect",
+      "command": "out=$(NO_COLOR=1 pnpm exec vitest run tools/review.test.mjs -t \"review\" 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -Eq 'Tests +[1-9][0-9]* passed' || exit 3; exit $code",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/52/P1.txt",
+      "sourceHash": "05b329d2a86beb71bb022532f1f3f860258ca97c268714f34d6f782ebc2e145f"
+    },
+    {
+      "id": "P2",
+      "claim": "The gate requires a review for a code change",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && cd \"$d\" || exit 2; git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git update-ref refs/remotes/origin/main HEAD && git checkout -qb agent/999-probe || exit 2; printf 'export const x = 1;\\n' > tools/lib/probe.mjs && mkdir -p .trellis/evidence/999 || exit 2; out=$(NO_COLOR=1 node tools/gate/run.mjs --only review 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF 'review.json' || exit 3; exit $code",
+      "expectExit": 1,
+      "expectOutput": "review\\.json is missing",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/52/P2.txt",
+      "sourceHash": "05b329d2a86beb71bb022532f1f3f860258ca97c268714f34d6f782ebc2e145f"
+    },
+    {
+      "id": "P3",
+      "claim": "A recorded, current review passes",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && cd \"$d\" || exit 2; git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git update-ref refs/remotes/origin/main HEAD && git checkout -qb agent/999-probe || exit 2; printf 'export const x = 1;\\n' > tools/lib/probe.mjs && mkdir -p .trellis/evidence/999 || exit 2; h=$(node tools/review.mjs hash) && printf '{\"schema\":1,\"issue\":999,\"reviewer\":\"probe\",\"changedHash\":\"%s\",\"verdict\":\"approve\",\"findings\":[]}\\n' \"$h\" > .trellis/evidence/999/review.json || exit 2; node tools/review.mjs check",
+      "expectExit": 0,
+      "expectOutput": "approve by probe, 0 findings, current",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/52/P3.txt",
+      "sourceHash": "05b329d2a86beb71bb022532f1f3f860258ca97c268714f34d6f782ebc2e145f"
+    },
+    {
+      "id": "P4",
+      "claim": "A code change after the review makes it stale",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && cd \"$d\" || exit 2; git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git update-ref refs/remotes/origin/main HEAD && git checkout -qb agent/999-probe || exit 2; printf 'export const x = 1;\\n' > tools/lib/probe.mjs && mkdir -p .trellis/evidence/999 || exit 2; h=$(node tools/review.mjs hash) && printf '{\"schema\":1,\"issue\":999,\"reviewer\":\"probe\",\"changedHash\":\"%s\",\"verdict\":\"approve\",\"findings\":[]}\\n' \"$h\" > .trellis/evidence/999/review.json || exit 2; printf 'export const x = 2;\\n' > tools/lib/probe.mjs; out=$(node tools/review.mjs check 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF 'changedHash' || exit 3; exit $code",
+      "expectExit": 1,
+      "expectOutput": "\"changedHash\" is stale",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/52/P4.txt",
+      "sourceHash": "05b329d2a86beb71bb022532f1f3f860258ca97c268714f34d6f782ebc2e145f"
+    },
+    {
+      "id": "P5",
+      "claim": "Merging a main that changed other files keeps the review current",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && cd \"$d\" || exit 2; git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git update-ref refs/remotes/origin/main HEAD && git checkout -qb agent/999-probe || exit 2; printf 'export const x = 1;\\n' > tools/lib/probe.mjs && mkdir -p .trellis/evidence/999 || exit 2; git add tools/lib/probe.mjs && git -c user.name=t -c user.email=t@t commit -qm probe || exit 2; h=$(node tools/review.mjs hash) && printf '{\"schema\":1,\"issue\":999,\"reviewer\":\"probe\",\"changedHash\":\"%s\",\"verdict\":\"approve\",\"findings\":[]}\\n' \"$h\" > .trellis/evidence/999/review.json || exit 2; git checkout -q -b side origin/main && printf 'other\\n' > docs/other.md && git add docs/other.md && git -c user.name=t -c user.email=t@t commit -qm other && git update-ref refs/remotes/origin/main HEAD && git checkout -q agent/999-probe && git -c user.name=t -c user.email=t@t merge -q --no-edit origin/main || exit 2; node tools/review.mjs check",
+      "expectExit": 0,
+      "expectOutput": "approve by probe, 0 findings, current",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/52/P5.txt",
+      "sourceHash": "05b329d2a86beb71bb022532f1f3f860258ca97c268714f34d6f782ebc2e145f"
+    },
+    {
+      "id": "P6",
+      "claim": "An unresolved major finding fails",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && cd \"$d\" || exit 2; git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git update-ref refs/remotes/origin/main HEAD && git checkout -qb agent/999-probe || exit 2; printf 'export const x = 1;\\n' > tools/lib/probe.mjs && mkdir -p .trellis/evidence/999 || exit 2; h=$(node tools/review.mjs hash) && printf '{\"schema\":1,\"issue\":999,\"reviewer\":\"probe\",\"changedHash\":\"%s\",\"verdict\":\"changes-requested\",\"findings\":[{\"severity\":\"major\",\"file\":\"tools/lib/probe.mjs\",\"line\":1,\"summary\":\"probe\"}]}\\n' \"$h\" > .trellis/evidence/999/review.json || exit 2; out=$(node tools/review.mjs check 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF 'resolution' || exit 3; exit $code",
+      "expectExit": 1,
+      "expectOutput": "major finding has no \"resolution\"",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/52/P6.txt",
+      "sourceHash": "05b329d2a86beb71bb022532f1f3f860258ca97c268714f34d6f782ebc2e145f"
+    },
+    {
+      "id": "P7",
+      "claim": "A Markdown-only change needs no review",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && cd \"$d\" || exit 2; git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git update-ref refs/remotes/origin/main HEAD && git checkout -qb agent/999-probe || exit 2; printf '# probe\\n' > docs/probe.md || exit 2; out=$(NO_COLOR=1 node tools/gate/run.mjs --only review 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF '– review' || exit 3; exit $code",
+      "expectExit": 0,
+      "expectOutput": "^– review \\(no changed file",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/52/P7.txt",
+      "sourceHash": "05b329d2a86beb71bb022532f1f3f860258ca97c268714f34d6f782ebc2e145f"
+    },
+    {
+      "id": "P8",
+      "claim": "The PR body shows the review",
+      "command": "out=$(NO_COLOR=1 pnpm exec vitest run tools/ticket -t \"review section\" 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -Eq 'Tests +[1-9][0-9]* passed' || exit 3; exit $code",
+      "expectExit": 0,
+      "expectOutput": "Tests +1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/52/P8.txt",
+      "sourceHash": "05b329d2a86beb71bb022532f1f3f860258ca97c268714f34d6f782ebc2e145f"
+    },
+    {
+      "id": "P9",
+      "claim": "Skill, checklist and rule are wired; the checklist holds exactly 15 items",
+      "command": "grep -q 'gate:review' AGENTS.md && grep -q 'review-pr' .agents/skills/work-ticket/SKILL.md && test \"$(grep -cE '^ *[0-9]+\\. ' .agents/skills/review-pr/references/checklist.md)\" -eq 15",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/52/P9.txt",
+      "sourceHash": "05b329d2a86beb71bb022532f1f3f860258ca97c268714f34d6f782ebc2e145f"
+    },
+    {
+      "id": "P10",
+      "claim": "pnpm gate --only format,lint,test,skills,agents-md is green",
+      "command": "pnpm gate --only format,lint,test,skills,agents-md",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/52/P10.txt",
+      "sourceHash": "05b329d2a86beb71bb022532f1f3f860258ca97c268714f34d6f782ebc2e145f"
+    }
+  ]
+}

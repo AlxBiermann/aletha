@@ -1,8 +1,8 @@
 # Packages and dependency rules
 
 ```text
-@trellis/core  <-  @trellis/cli
-@trellis/core  <-  @trellis/eslint-plugin
+@aletha/core  <-  @aletha/cli
+@aletha/core  <-  @aletha/eslint-plugin
 ```
 
 - `core` is pure: no Node builtins, no npm dependency except `zod`, no imports from sibling

@@ -35,7 +35,7 @@ interface Run {
  * skill → content) over the copy.
  */
 function setup(files: Record<string, string> = {}): Run {
-  const parent = mkdtempSync(join(tmpdir(), "trellis-verify-run-test-"));
+  const parent = mkdtempSync(join(tmpdir(), "aletha-verify-run-test-"));
   temps.push(parent);
   const skill = join(parent, "verify-ok");
   const root = join(parent, "app");
@@ -45,7 +45,7 @@ function setup(files: Record<string, string> = {}): Run {
   return { parent, skill, root };
 }
 
-/** Runs `trellis verify <args>` in `cwd` with `env` added; the whole output, stdout then stderr. */
+/** Runs `aletha verify <args>` in `cwd` with `env` added; the whole output, stdout then stderr. */
 function verify(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}) {
   const result = spawnSync(process.execPath, [BIN, "verify", ...args], {
     cwd,
@@ -76,7 +76,7 @@ const driver = (body: string): string =>
     "",
   ].join("\n");
 
-describe("trellis verify drive: the verdict is the runner's", () => {
+describe("aletha verify drive: the verdict is the runner's", () => {
   it("passes a driver whose expectations hold and shows the launched URL as <url>", () => {
     const run = setup({
       "drivers/counter.mjs": driver(
@@ -147,9 +147,9 @@ describe("trellis verify drive: the verdict is the runner's", () => {
   });
 
   it("refuses a malformed ctx call with the function's name", () => {
-    const run = setup({ "drivers/counter.mjs": driver("  await ctx.trellis('drive web');") });
+    const run = setup({ "drivers/counter.mjs": driver("  await ctx.aletha('drive web');") });
     const { code, out } = drive(run);
-    expect(out).toMatch(/^✖ counter: ctx\.trellis: args: .+$/m);
+    expect(out).toMatch(/^✖ counter: ctx\.aletha: args: .+$/m);
     expect(code).toBe(1);
   });
 
@@ -175,7 +175,7 @@ describe("trellis verify drive: the verdict is the runner's", () => {
   });
 });
 
-describe("trellis verify drive: the run's process", () => {
+describe("aletha verify drive: the run's process", () => {
   it("passes neither tokens nor other variables outside the allowlist", () => {
     const run = setup({
       "drivers/counter.mjs": driver(
@@ -188,10 +188,10 @@ describe("trellis verify drive: the run's process", () => {
     const secrets = {
       GH_TOKEN: "s3cret-gh",
       GITHUB_TOKEN: "s3cret-github",
-      TRELLIS_APP_CONFIG: "x",
+      ALETHA_APP_CONFIG: "x",
     };
     const { code, out } = drive(run, [], { ...secrets, LC_ALL: "C", PATH: process.env.PATH ?? "" });
-    expect(out).not.toMatch(/s3cret|GH_TOKEN|GITHUB_TOKEN|TRELLIS_APP_CONFIG/);
+    expect(out).not.toMatch(/s3cret|GH_TOKEN|GITHUB_TOKEN|ALETHA_APP_CONFIG/);
     expect(out).toMatch(/^\| driver env: .*\bLC_ALL\b.*\bPATH\b/m);
     expect(out).toMatch(/^\| command env: .*\bFORCE_COLOR\b.*\bNO_COLOR\b.*\bPATH\b/m);
     expect(code).toBe(0);
@@ -227,7 +227,7 @@ describe("trellis verify drive: the run's process", () => {
       "verify drive counter: failed",
     ]);
     const dir = readFileSync(join(run.root, "temp-dir.txt"), "utf8");
-    expect(dir).toContain("trellis-verify-");
+    expect(dir).toContain("aletha-verify-");
     expect(existsSync(dir)).toBe(false);
     expect(code).toBe(1);
   });
@@ -264,7 +264,7 @@ describe("trellis verify drive: the run's process", () => {
   });
 });
 
-describe("trellis verify doctor", () => {
+describe("aletha verify doctor", () => {
   it("reports every missing export with its fix, and never launches", () => {
     const run = setup({
       "app.mjs": "export function doctor() {}\n",
@@ -306,7 +306,7 @@ describe("trellis verify doctor", () => {
   });
 });
 
-describe("trellis verify: which skill, which feature", () => {
+describe("aletha verify: which skill, which feature", () => {
   it("lists the maps sorted by id with their status", () => {
     const run = setup();
     const map = readFileSync(join(run.skill, "features/counter.md"), "utf8");
@@ -361,7 +361,7 @@ describe("trellis verify: which skill, which feature", () => {
     symlinkSync("../../outside.mjs", join(run.skill, "drivers/counter.mjs"));
     expect(drive(run)).toEqual({
       code: 1,
-      out: "verify drive: verify-ok has 1 lint finding(s); see trellis verify lint verify-ok\n",
+      out: "verify drive: verify-ok has 1 lint finding(s); see aletha verify lint verify-ok\n",
     });
   });
 
@@ -373,7 +373,7 @@ describe("trellis verify: which skill, which feature", () => {
     });
     expect(verify(run.parent, ["host"])).toEqual({
       code: 2,
-      out: "verify host: started only by trellis verify doctor|drive\n",
+      out: "verify host: started only by aletha verify doctor|drive\n",
     });
   });
 });

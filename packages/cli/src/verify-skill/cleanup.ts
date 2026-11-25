@@ -6,8 +6,8 @@ import {
   VERIFY_PROCESS_RECORD,
   VERIFY_TEMP_PREFIX,
   verifyCleanupPlan,
-} from "@trellis/core";
-import type { VerifyLeftoverCandidate, VerifyProcessEntry } from "@trellis/core";
+} from "@aletha/core";
+import type { VerifyLeftoverCandidate, VerifyProcessEntry } from "@aletha/core";
 import { Command } from "commander";
 import { loadVerifySkill } from "./lint.ts";
 import { killGroup } from "./process.ts";
@@ -35,7 +35,7 @@ function readText(path: string, uid: number): string | null {
 }
 
 /**
- * The `trellis-verify-*` folders directly in `tempRoot` with the texts of their owner marker and
+ * The `aletha-verify-*` folders directly in `tempRoot` with the texts of their owner marker and
  * process record. A symlink is no folder here, so nothing outside `tempRoot` is ever looked at;
  * a folder or file another user owns or may write is skipped, so no one can plant a record that
  * makes this user's cleanup stop this user's own processes (`/tmp` is shared on Linux).
@@ -104,7 +104,7 @@ function summaryLine(dryRun: boolean, groups: number, dirs: number): string {
     : `verify cleanup: stopped ${g} process group(s), removed ${d} temp dir(s)`;
 }
 
-/** `trellis verify cleanup`; returns the exit code. */
+/** `aletha verify cleanup`; returns the exit code. */
 function cleanup(options: TargetOptions & { dryRun?: boolean }): number {
   const located = locateSkill(options);
   const loaded = located.ok ? loadVerifySkill(located.value.skillDir) : located;
@@ -125,7 +125,7 @@ function cleanup(options: TargetOptions & { dryRun?: boolean }): number {
   return 0;
 }
 
-/** `trellis verify cleanup [--dry-run]`: what killed runs of the skill left behind, and only that. */
+/** `aletha verify cleanup [--dry-run]`: what killed runs of the skill left behind, and only that. */
 export function cleanupCommand(): Command {
   const command = new Command("cleanup")
     .description(

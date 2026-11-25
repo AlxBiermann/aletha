@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 440,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The guard's tests pass: the admitted import is accepted, and a second import in the host, the expression in another module (also under a forged module comment), the host twice and an unrelated import(x) are refused with today's message; the real CLI build passes the guard",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/promote.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/440/P1.txt",
+      "sourceHash": "b7b54e045ebe1ae8490293a5773db2003c0ae8ce3a566ba49c80b62a3f09e35e",
+      "changeHash": "34abe2d2a2a1a7c22538b5af36d6f59c7aa884e010d1f2f9ed6d31edf5399248"
+    },
+    {
+      "id": "P2",
+      "claim": "pnpm promote --check builds every bundle and fails only because the committed CLI bundle is older than its source",
+      "command": "node tools/promote.mjs --check",
+      "expectExit": 1,
+      "expectOutput": "^promote: tools/vendor/trellis\\.mjs differs from a fresh build",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/440/P2.txt",
+      "sourceHash": "b7b54e045ebe1ae8490293a5773db2003c0ae8ce3a566ba49c80b62a3f09e35e",
+      "changeHash": "34abe2d2a2a1a7c22538b5af36d6f59c7aa884e010d1f2f9ed6d31edf5399248"
+    },
+    {
+      "id": "P3",
+      "claim": "No gate path invokes the vendored CLI with verify; the callers and their subcommands are pinned to an allow-list",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/440/P3.txt",
+      "sourceHash": "b7b54e045ebe1ae8490293a5773db2003c0ae8ce3a566ba49c80b62a3f09e35e",
+      "changeHash": "34abe2d2a2a1a7c22538b5af36d6f59c7aa884e010d1f2f9ed6d31edf5399248"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green on this branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/440/P4.txt",
+      "sourceHash": "b7b54e045ebe1ae8490293a5773db2003c0ae8ce3a566ba49c80b62a3f09e35e",
+      "changeHash": "34abe2d2a2a1a7c22538b5af36d6f59c7aa884e010d1f2f9ed6d31edf5399248"
+    }
+  ]
+}

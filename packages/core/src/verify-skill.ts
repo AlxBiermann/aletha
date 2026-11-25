@@ -120,7 +120,7 @@ const README_LISTS =
 /**
  * Names a generated skill must not hold, at any depth and in any case: the names this repo's
  * policy protects wherever they are (`**` patterns of `protectedPaths`), and `package.json` (#14).
- * In a repo Trellis guards, a skill holding one would send each PR that touches it to a human.
+ * In a repo Aletha guards, a skill holding one would send each PR that touches it to a human.
  */
 const FORBIDDEN_NAMES: readonly { name: RegExp; fix: string }[] = [
   { name: /^scripts$/i, fix: "helpers belong in app.mjs or a driver" },

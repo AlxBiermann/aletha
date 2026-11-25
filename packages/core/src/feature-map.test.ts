@@ -17,11 +17,11 @@ const BODY = [
   "",
   "## Sub-features",
   "",
-  "- Validates the policy; run `trellis policy check <path>` to pick a file.",
+  "- Validates the policy; run `aletha policy check <path>` to pick a file.",
   "",
   "## How to get to it (user POV)",
   "",
-  "Run `trellis policy check`.",
+  "Run `aletha policy check`.",
   "",
   "## Driving it with the CLI harness",
   "",
@@ -63,7 +63,7 @@ describe("lintFeatureMap", () => {
 
   it("names a missing section and the line of the section that follows it", () => {
     const body = replaceLine(BODY, "## How to get to it (user POV)", []).filter(
-      (l) => l !== "Run `trellis policy check`.",
+      (l) => l !== "Run `aletha policy check`.",
     );
     const findings = lintFeatureMap(file(FRONTMATTER, body));
     expect(findings).toEqual([

@@ -13,10 +13,10 @@ const UNCOVERED = "src/other.js";
 // Git variables set by a calling hook (GIT_DIR, GIT_INDEX_FILE) would point git at this repo.
 const ENV = {
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
-  GIT_AUTHOR_NAME: "trellis-test",
-  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
-  GIT_COMMITTER_NAME: "trellis-test",
-  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+  GIT_AUTHOR_NAME: "aletha-test",
+  GIT_AUTHOR_EMAIL: "aletha-test@example.invalid",
+  GIT_COMMITTER_NAME: "aletha-test",
+  GIT_COMMITTER_EMAIL: "aletha-test@example.invalid",
 };
 
 const repos: string[] = [];
@@ -38,7 +38,7 @@ function git(cwd: string, ...args: string[]): void {
  * `src/other.js`): everything committed on `main`, then branch `feature` checked out.
  */
 function tempRepo(): string {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-drift-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-drift-"));
   repos.push(dir);
   cpSync(join(REPO_ROOT, "fixtures/feature-map/repo"), dir, { recursive: true });
   git(dir, "init", "-q", "-b", "main");
@@ -64,7 +64,7 @@ function drift(cwd: string, ...args: string[]) {
   return { code: result.status, out: result.stdout + result.stderr };
 }
 
-describe("trellis map drift", () => {
+describe("aletha map drift", () => {
   it("exits 1 naming the map and the path when a covered file changed without its map", () => {
     const repo = tempRepo();
     commitChange(repo, COVERED, UNCOVERED);
@@ -115,7 +115,7 @@ describe("trellis map drift", () => {
     const unknown = drift(repo, "--base", "nope");
     expect(unknown.out).toMatch(/^map drift: `git diff .*nope\.\.\.HEAD.*` failed: /);
     expect(unknown.code).toBe(1);
-    const plain = mkdtempSync(join(tmpdir(), "trellis-drift-"));
+    const plain = mkdtempSync(join(tmpdir(), "aletha-drift-"));
     repos.push(plain);
     const outside = drift(plain, "--base", "main");
     expect(outside.out).toMatch(/^map drift: `git rev-parse --show-toplevel` failed: /);

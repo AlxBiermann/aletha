@@ -7,12 +7,12 @@ import { ROOT } from "../lib/sh.mjs";
 import { BOT, MARKER, artifactId, commentBody, evidenceCommentId } from "./evidence-comment.mjs";
 
 const CLI = join(ROOT, "tools", "ci", "evidence-comment.mjs");
-const REPO = "AlxBiermann/trellis";
+const REPO = "AlxBiermann/aletha";
 const RUN = "45210000001";
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const URL = `https://github.com/${REPO}/actions/runs/${RUN}/artifacts/4815162342`;
 
-const temp = mkdtempSync(join(tmpdir(), "trellis-evidence-comment-"));
+const temp = mkdtempSync(join(tmpdir(), "aletha-evidence-comment-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 /** The event payload of a pull request at `sha`, as a file. */
@@ -60,7 +60,7 @@ describe("evidence-comment.mjs body", () => {
   });
 
   it.each([
-    ["another repository", URL.replace("AlxBiermann/trellis", "AlxBiermann/other")],
+    ["another repository", URL.replace("AlxBiermann/aletha", "AlxBiermann/other")],
     ["another run id", URL.replace(RUN, "45210000002")],
     ["a non-numeric artifact id", URL.replace("4815162342", "48151x2342")],
     ["an empty artifact id", URL.replace("4815162342", "")],
@@ -92,7 +92,7 @@ describe("evidence-comment.mjs body", () => {
   });
 
   it("refuses a malformed repository or run id before it reads the URL", () => {
-    expect(() => artifactId(URL, "AlxBiermann/trellis/x", RUN)).toThrow(/GITHUB_REPOSITORY/);
+    expect(() => artifactId(URL, "AlxBiermann/aletha/x", RUN)).toThrow(/GITHUB_REPOSITORY/);
     expect(() => artifactId(URL, REPO, "")).toThrow(/GITHUB_RUN_ID/);
     expect(artifactId(URL, REPO, RUN)).toBe("4815162342");
   });

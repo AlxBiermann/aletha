@@ -6,7 +6,7 @@ import { delimiter, isAbsolute, relative, sep } from "node:path";
 /**
  * Caller variables a check's environment keeps: what a shell, a package manager's store and the
  * locale need. Everything else stays out: tokens (`GITHUB_TOKEN`, `GH_TOKEN`), the App's
- * `TRELLIS_*`, a hook's `GIT_*` (it would point git at the repository) and `npm_config_*`.
+ * `ALETHA_*`, a hook's `GIT_*` (it would point git at the repository) and `npm_config_*`.
  */
 const PASSED = new Set([
   "PATH",

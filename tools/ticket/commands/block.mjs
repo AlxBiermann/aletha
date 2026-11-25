@@ -32,7 +32,7 @@ export function blockTicket(comment, ops) {
 /** `block`'s marker, in the worktree that holds #n's branch (its stop hook reads it), else here. */
 function writeBlockedMarker(prefix, n, question) {
   const root = markerRoot(worktrees(), prefix, n, ROOT);
-  mkdirSync(join(root, ".trellis", ".cache"), { recursive: true });
+  mkdirSync(join(root, ".aletha", ".cache"), { recursive: true });
   writeFileSync(markerPath(n, root), `${question}\n`);
 }
 

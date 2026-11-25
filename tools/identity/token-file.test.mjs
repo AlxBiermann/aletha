@@ -30,7 +30,7 @@ function minted(over = {}) {
   return {
     token: TOKEN,
     expiresAt: NOW + HOUR,
-    slug: "trellis-test",
+    slug: "aletha-test",
     installationId: 9,
     repo: "o/r",
     appId: 7,
@@ -40,7 +40,7 @@ function minted(over = {}) {
 
 let scratch;
 beforeAll(() => {
-  scratch = mkdtempSync(join(tmpdir(), "trellis-token-file-"));
+  scratch = mkdtempSync(join(tmpdir(), "aletha-token-file-"));
 });
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -86,8 +86,8 @@ describe("token file", () => {
     writeFileSync(file, tokenFileText(minted({ expiresAt: Date.now() + HOUR })));
     const config = join(scratch, "agent-app.json");
     writeFileSync(config, JSON.stringify({ appId: 7, tokenFile: file }));
-    const token = appTokenSource({ env: { TRELLIS_APP_CONFIG: config } });
-    expect(await token()).toMatchObject({ token: TOKEN, slug: "trellis-test", appId: 7 });
+    const token = appTokenSource({ env: { ALETHA_APP_CONFIG: config } });
+    expect(await token()).toMatchObject({ token: TOKEN, slug: "aletha-test", appId: 7 });
   });
 
   it("token file: the launcher's directory is private, renewed, and removed on stop", async () => {
@@ -104,7 +104,7 @@ describe("token file", () => {
     expect(parseTokenFile(readFileSync(tokenPath, "utf8")).expiresAt).toBe(NOW + HOUR);
     expect(JSON.parse(readFileSync(join(file.dir, CONTAINER_CONFIG_FILE), "utf8"))).toEqual({
       appId: 7,
-      tokenFile: "/run/trellis/token.json",
+      tokenFile: "/run/aletha/token.json",
     });
     expect(await file.renew()).toBe(true);
     expect(parseTokenFile(readFileSync(tokenPath, "utf8")).expiresAt).toBe(NOW + 2 * HOUR);

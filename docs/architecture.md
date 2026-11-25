@@ -1,6 +1,6 @@
 # Architecture
 
-How Trellis is built, and how this repo builds it. Requirement IDs (V-1, G-2, …) refer to the table
+How Aletha is built, and how this repo builds it. Requirement IDs (V-1, G-2, …) refer to the table
 in `docs/prd.md`.
 
 Each area lives in its own file under `docs/architecture/`, so two tickets that document different
@@ -16,20 +16,20 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [module-map.md](architecture/module-map.md): Module map, PRD module to code; dependency-cruiser presets.
 - [packages.md](architecture/packages.md): Packages and dependency rules.
 - [repo-contracts.md](architecture/repo-contracts.md): Repo contracts (the table of contract files and schemas), Review records, Evidence artifacts, Merging the correction queue.
-- [verify-skill.md](architecture/verify-skill.md): Verify skill (V-1): the contract of a generated `verify-<app>` skill, `trellis verify lint`, what the later V-1 tickets build on.
+- [verify-skill.md](architecture/verify-skill.md): Verify skill (V-1): the contract of a generated `verify-<app>` skill, `aletha verify lint`, what the later V-1 tickets build on.
 - [correction-loop.md](architecture/correction-loop.md): Correction loop: signal, `unclassified` entry, class, proposal; Occurrences, Proposal file, Proving the check.
-- [correction-github.md](architecture/correction-github.md): GitHub review signals (`trellis correct fetch`), Collecting the snapshot (`collect --github`).
+- [correction-github.md](architecture/correction-github.md): GitHub review signals (`aletha correct fetch`), Collecting the snapshot (`collect --github`).
 - [ticket-tracker.md](architecture/ticket-tracker.md): Ticket tracker: adapters, labels, Ticket `## Scope`, Migration, API cost.
 
 ## Gate architecture
 
 - [gate.md](architecture/gate.md): Stage 0, Phases, Explicit config paths, Rule-table enforcers (`gate:agents-md`).
-- [gate-runner.md](architecture/gate-runner.md): The product runner judging another tree (`trellis gate run --root`).
-- [self-hosting.md](architecture/self-hosting.md): Self-hosting (#25): `.trellis/gate.json`, the stop hook (`trellis hook stop`), the steps to the product runner.
+- [gate-runner.md](architecture/gate-runner.md): The product runner judging another tree (`aletha gate run --root`).
+- [self-hosting.md](architecture/self-hosting.md): Self-hosting (#25): `.aletha/gate.json`, the stop hook (`aletha hook stop`), the steps to the product runner.
 - [security-checks.md](architecture/security-checks.md): Security checks: gate check or CI job (`gate:secrets`, `gate:actions-pinned`, `workflow-lint`, the root `audit` of `audit.yml`), Required checks, Which event runs which job.
 - [promote.md](architecture/promote.md): Stage 1 (the vendored bundle, `feature-map`, `map-drift`), Promote, Reproducible bundle.
 - [ratchet.md](architecture/ratchet.md): `ratchet` (G-2): thresholds, Limits, The `node` preset, Admitting a new rule.
-- [eslint-plugin.md](architecture/eslint-plugin.md): Plugin bundle (#170) of `@trellis/eslint-plugin` and its presets' fixtures.
+- [eslint-plugin.md](architecture/eslint-plugin.md): Plugin bundle (#170) of `@aletha/eslint-plugin` and its presets' fixtures.
 - [one-command.md](architecture/one-command.md): One command (pre-push, stop hook), the CI jobs `gate` and `gate-exec`, Red main line (`main-red`).
 - [gate-exec-time.md](architecture/gate-exec-time.md): `gate-exec` time (#204): measurements, the test suite once (#226, #229), compile cache (#303).
 - [base-judges-pr.md](architecture/base-judges-pr.md): Base judges PR (Bootstrap), Still exposed.
@@ -50,7 +50,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 
 - [reference-fixtures.md](architecture/reference-fixtures.md): Reference fixtures: the shape every fixture keeps, Smoke contract, CI job `fixtures`, CI job `audit` (the fixtures' `audit (<name>)` jobs), Electron.
 - [metrics.md](architecture/metrics.md): Metrics (K-2): merged changes, the CSV contracts, Daily summary.
-- [metrics-github-snapshot.md](architecture/metrics-github-snapshot.md): GitHub snapshot (`trellis metrics fetch`).
+- [metrics-github-snapshot.md](architecture/metrics-github-snapshot.md): GitHub snapshot (`aletha metrics fetch`).
 - [metrics-flake-rate.md](architecture/metrics-flake-rate.md): Flake rate.
 - [metrics-lead-time.md](architecture/metrics-lead-time.md): Lead time.
 - [metrics-ci-minutes.md](architecture/metrics-ci-minutes.md): CI minutes.

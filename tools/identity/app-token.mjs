@@ -1,8 +1,8 @@
-// Short-lived installation tokens of the Trellis agent GitHub App (#29), from Node builtins only.
+// Short-lived installation tokens of the Aletha agent GitHub App (#29), from Node builtins only.
 // Usage: node tools/identity/app-token.mjs check | exec -- <cmd> [args…] | git-credential <op>
 //
-// The App's private key stays in a file outside the repository (config at $TRELLIS_APP_CONFIG,
-// default ~/.config/trellis/agent-app.json). Neither the key, the App JWT nor a minted token is
+// The App's private key stays in a file outside the repository (config at $ALETHA_APP_CONFIG,
+// default ~/.config/aletha/agent-app.json). Neither the key, the App JWT nor a minted token is
 // printed, written to disk or put into an error message: `check` prints metadata, `exec` hands the
 // token only to its child's environment, `git-credential` answers git on a pipe, and
 // `appTokenSource` hands it to the ticket tools in memory (#125, `sync-token.mjs`). Messages name
@@ -18,8 +18,8 @@ import { ROOT } from "../lib/sh.mjs";
 import { fileTokenSource } from "./token-file.mjs";
 
 /** Environment variable naming the App config file; proofs get a path that cannot exist. */
-export const CONFIG_ENV = "TRELLIS_APP_CONFIG";
-const DEFAULT_CONFIG = join(homedir(), ".config", "trellis", "agent-app.json");
+export const CONFIG_ENV = "ALETHA_APP_CONFIG";
+const DEFAULT_CONFIG = join(homedir(), ".config", "aletha", "agent-app.json");
 const CONFIG_KEYS = ["appId", "privateKeyFile", "tokenFile", "installationId"];
 const USAGE =
   "usage: node tools/identity/app-token.mjs check | exec -- <cmd> [args…] | git-credential <op>";
@@ -158,7 +158,7 @@ export function readPrivateKey(file, root = ROOT) {
   const inside = insideRoot(file, root);
   if (inside !== null) {
     throw new Error(
-      `privateKeyFile is inside the repository (${inside}); move it outside, e.g. ~/.config/trellis/`,
+      `privateKeyFile is inside the repository (${inside}); move it outside, e.g. ~/.config/aletha/`,
     );
   }
   let stat;
@@ -219,7 +219,7 @@ function apiRequest({ jwt, method, path, body }) {
   const headers = {
     Accept: "application/vnd.github+json",
     Authorization: `Bearer ${jwt}`,
-    "User-Agent": "trellis-app-token",
+    "User-Agent": "aletha-app-token",
     "X-GitHub-Api-Version": "2022-11-28",
   };
   if (body === undefined) return { method, url: `${API}${path}`, headers };
@@ -326,7 +326,7 @@ export function tokenSource({ mint, clock = Date.now, marginMs = REFRESH_MARGIN_
   };
 }
 
-/** The App config path: `$TRELLIS_APP_CONFIG`, else `~/.config/trellis/agent-app.json`. */
+/** The App config path: `$ALETHA_APP_CONFIG`, else `~/.config/aletha/agent-app.json`. */
 export function appConfigPath(env) {
   return env[CONFIG_ENV] || DEFAULT_CONFIG;
 }

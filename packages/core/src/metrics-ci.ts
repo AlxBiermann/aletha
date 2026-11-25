@@ -2,7 +2,7 @@ import type { GithubSnapshot, SnapshotJob, SnapshotPull, SnapshotRun } from "./g
 import { NO_JOB_DATA } from "./metrics.ts";
 import type { ChangeCi, ChangeRow, ChangesCi } from "./metrics.ts";
 
-// K-2 metrics from a GitHub snapshot (`trellis metrics fetch`): the CI attempts, which of them are
+// K-2 metrics from a GitHub snapshot (`aletha metrics fetch`): the CI attempts, which of them are
 // flaky, which runs belong to a merged change, and the runner minutes of their jobs. Pure; the
 // definitions are in `docs/architecture.md`, "Metrics". The snapshot is read only through
 // `parseGithubSnapshot`.

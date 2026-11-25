@@ -5,9 +5,9 @@
       "content": {
         "type": "Issue",
         "number": 101,
-        "repository": "AlxBiermann/trellis",
+        "repository": "AlxBiermann/aletha",
         "title": "backlog with a priority",
-        "url": "https://github.com/AlxBiermann/trellis/issues/101"
+        "url": "https://github.com/AlxBiermann/aletha/issues/101"
       },
       "status": "Backlog",
       "priority": "P2",
@@ -18,9 +18,9 @@
       "content": {
         "type": "Issue",
         "number": 102,
-        "repository": "AlxBiermann/trellis",
+        "repository": "AlxBiermann/aletha",
         "title": "ready with a stale backlog label",
-        "url": "https://github.com/AlxBiermann/trellis/issues/102"
+        "url": "https://github.com/AlxBiermann/aletha/issues/102"
       },
       "status": "Ready",
       "priority": "P1",
@@ -32,9 +32,9 @@
       "content": {
         "type": "Issue",
         "number": 103,
-        "repository": "AlxBiermann/trellis",
+        "repository": "AlxBiermann/aletha",
         "title": "in progress",
-        "url": "https://github.com/AlxBiermann/trellis/issues/103"
+        "url": "https://github.com/AlxBiermann/aletha/issues/103"
       },
       "status": "In progress",
       "priority": "P0",
@@ -45,9 +45,9 @@
       "content": {
         "type": "Issue",
         "number": 104,
-        "repository": "AlxBiermann/trellis",
+        "repository": "AlxBiermann/aletha",
         "title": "in review",
-        "url": "https://github.com/AlxBiermann/trellis/issues/104"
+        "url": "https://github.com/AlxBiermann/aletha/issues/104"
       },
       "status": "In review",
       "priority": "P1",
@@ -58,9 +58,9 @@
       "content": {
         "type": "Issue",
         "number": 105,
-        "repository": "AlxBiermann/trellis",
+        "repository": "AlxBiermann/aletha",
         "title": "done",
-        "url": "https://github.com/AlxBiermann/trellis/issues/105"
+        "url": "https://github.com/AlxBiermann/aletha/issues/105"
       },
       "status": "Done",
       "priority": "P2"
@@ -70,9 +70,9 @@
       "content": {
         "type": "Issue",
         "number": 106,
-        "repository": "AlxBiermann/trellis",
+        "repository": "AlxBiermann/aletha",
         "title": "no status",
-        "url": "https://github.com/AlxBiermann/trellis/issues/106"
+        "url": "https://github.com/AlxBiermann/aletha/issues/106"
       }
     },
     {
@@ -80,9 +80,9 @@
       "content": {
         "type": "Issue",
         "number": 107,
-        "repository": "AlxBiermann/trellis",
+        "repository": "AlxBiermann/aletha",
         "title": "already labelled",
-        "url": "https://github.com/AlxBiermann/trellis/issues/107"
+        "url": "https://github.com/AlxBiermann/aletha/issues/107"
       },
       "status": "Ready",
       "priority": "P0",
@@ -106,9 +106,9 @@
       "content": {
         "type": "Issue",
         "number": 109,
-        "repository": "AlxBiermann/trellis",
+        "repository": "AlxBiermann/aletha",
         "title": "a priority outside the label model",
-        "url": "https://github.com/AlxBiermann/trellis/issues/109"
+        "url": "https://github.com/AlxBiermann/aletha/issues/109"
       },
       "status": "Ready",
       "priority": "P3"

@@ -11,12 +11,12 @@ import {
   upsertRun,
   videoChapters,
   videoChaptersPath,
-} from "@trellis/core";
-import type { ArtifactFileState, EvidenceArtifact, EvidenceRun } from "@trellis/core";
+} from "@aletha/core";
+import type { ArtifactFileState, EvidenceArtifact, EvidenceRun } from "@aletha/core";
 import { readTranscript, writeBundle } from "./bundle.ts";
 import { EvidenceFailure } from "./repo.ts";
 
-// `trellis evidence artifacts <P-id>`: the file system half. The rules and refusal texts are
+// `aletha evidence artifacts <P-id>`: the file system half. The rules and refusal texts are
 // `core/src/evidence-artifacts.ts`; this reads the transcript, the files and the chapter files,
 // and writes the bundle only once every artifact passed.
 

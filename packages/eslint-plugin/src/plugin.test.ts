@@ -15,7 +15,7 @@ declare global {
   }
 }
 
-/** A hand-built plugin whose `node` preset, and each of `more`, registers it as `trellis`. */
+/** A hand-built plugin whose `node` preset, and each of `more`, registers it as `aletha`. */
 function pluginWith(
   rules: ContractPlugin["rules"],
   presetRules: Record<string, unknown>,
@@ -23,7 +23,7 @@ function pluginWith(
 ): ContractPlugin {
   const built: ContractPlugin = { rules, configs: {} };
   for (const [name, presetRulesOf] of Object.entries({ node: presetRules, ...more })) {
-    built.configs[name] = { plugins: { trellis: built }, rules: presetRulesOf };
+    built.configs[name] = { plugins: { aletha: built }, rules: presetRulesOf };
   }
   return built;
 }
@@ -42,44 +42,44 @@ function eslintValueImports(source: string): string[] {
 
 describe("plugin", () => {
   it("names itself after its package", () => {
-    expect(plugin.meta).toEqual({ name: "@trellis/eslint-plugin", version: packageJson.version });
+    expect(plugin.meta).toEqual({ name: "@aletha/eslint-plugin", version: packageJson.version });
   });
 
-  it("the node preset registers the plugin as trellis and turns its rules on", () => {
-    expect(plugin.configs.node.name).toBe("trellis/node");
-    expect(plugin.configs.node.plugins).toEqual({ trellis: plugin });
+  it("the node preset registers the plugin as aletha and turns its rules on", () => {
+    expect(plugin.configs.node.name).toBe("aletha/node");
+    expect(plugin.configs.node.plugins).toEqual({ aletha: plugin });
     expect(plugin.configs.node.rules).toEqual({
-      "trellis/no-comments": "error",
-      "trellis/no-imperative-timers": "error",
+      "aletha/no-comments": "error",
+      "aletha/no-imperative-timers": "error",
     });
     expect(plugin.configs.node.files).toBeUndefined();
     expect(plugin.configs.node.ignores).toBeUndefined();
   });
 
-  it("the react preset registers the plugin as trellis and turns no-use-effect on", () => {
-    expect(plugin.configs.react.name).toBe("trellis/react");
-    expect(plugin.configs.react.plugins).toEqual({ trellis: plugin });
-    expect(plugin.configs.react.rules).toEqual({ "trellis/no-use-effect": "error" });
+  it("the react preset registers the plugin as aletha and turns no-use-effect on", () => {
+    expect(plugin.configs.react.name).toBe("aletha/react");
+    expect(plugin.configs.react.plugins).toEqual({ aletha: plugin });
+    expect(plugin.configs.react.rules).toEqual({ "aletha/no-use-effect": "error" });
     expect(plugin.configs.react.files).toBeUndefined();
     expect(plugin.configs.react.ignores).toBeUndefined();
   });
 
-  it("the electron preset registers the plugin as trellis and turns no-unsafe-web-preferences on", () => {
-    expect(plugin.configs.electron.name).toBe("trellis/electron");
-    expect(plugin.configs.electron.plugins).toEqual({ trellis: plugin });
+  it("the electron preset registers the plugin as aletha and turns no-unsafe-web-preferences on", () => {
+    expect(plugin.configs.electron.name).toBe("aletha/electron");
+    expect(plugin.configs.electron.plugins).toEqual({ aletha: plugin });
     expect(plugin.configs.electron.rules).toEqual({
-      "trellis/no-unsafe-web-preferences": "error",
+      "aletha/no-unsafe-web-preferences": "error",
     });
     expect(plugin.configs.electron.files).toBeUndefined();
     expect(plugin.configs.electron.ignores).toBeUndefined();
   });
 
-  it("the test preset registers the plugin as trellis and turns no-flake-workarounds and no-imperative-timers on", () => {
-    expect(plugin.configs.test.name).toBe("trellis/test");
-    expect(plugin.configs.test.plugins).toEqual({ trellis: plugin });
+  it("the test preset registers the plugin as aletha and turns no-flake-workarounds and no-imperative-timers on", () => {
+    expect(plugin.configs.test.name).toBe("aletha/test");
+    expect(plugin.configs.test.plugins).toEqual({ aletha: plugin });
     expect(plugin.configs.test.rules).toEqual({
-      "trellis/no-flake-workarounds": "error",
-      "trellis/no-imperative-timers": "error",
+      "aletha/no-flake-workarounds": "error",
+      "aletha/no-imperative-timers": "error",
     });
     expect(plugin.configs.test.files).toBeUndefined();
     expect(plugin.configs.test.ignores).toBeUndefined();
@@ -97,18 +97,18 @@ describe("plugin", () => {
     const { node, react, electron, test } = plugin.configs;
     const messages = new Linter().verify(code, [node, react, electron, test], "main.js");
     expect(messages.map(({ line, ruleId }) => `${String(line)} ${String(ruleId)}`)).toEqual([
-      "3 trellis/no-imperative-timers",
-      "4 trellis/no-use-effect",
-      "5 trellis/no-unsafe-web-preferences",
-      "6 trellis/no-flake-workarounds",
+      "3 aletha/no-imperative-timers",
+      "4 aletha/no-use-effect",
+      "5 aletha/no-unsafe-web-preferences",
+      "6 aletha/no-flake-workarounds",
     ]);
   });
 
-  it("a second plugin object registered as trellis fails ESLint's config validation", () => {
+  it("a second plugin object registered as aletha fails ESLint's config validation", () => {
     const copy = { ...plugin };
-    const stacked = [plugin.configs.node, { plugins: { trellis: copy } }];
+    const stacked = [plugin.configs.node, { plugins: { aletha: copy } }];
     expect(() => new Linter().verify("", stacked, "main.js")).toThrow(
-      'Cannot redefine plugin "trellis"',
+      'Cannot redefine plugin "aletha"',
     );
   });
 
@@ -158,12 +158,12 @@ describe("message contract", () => {
 
   it("covers no-comments, which the node preset turns on as error", () => {
     expect(plugin.rules["no-comments"].meta?.messages).toHaveProperty("comment");
-    expect(plugin.configs.node.rules?.["trellis/no-comments"]).toBe("error");
+    expect(plugin.configs.node.rules?.["aletha/no-comments"]).toBe("error");
   });
 
   it("covers no-use-effect, which the react preset turns on as error", () => {
     expect(plugin.rules["no-use-effect"].meta?.messages).toHaveProperty("effect");
-    expect(plugin.configs.react.rules?.["trellis/no-use-effect"]).toBe("error");
+    expect(plugin.configs.react.rules?.["aletha/no-use-effect"]).toBe("error");
   });
 
   it("covers no-flake-workarounds, which the test preset turns on as error", () => {
@@ -172,12 +172,12 @@ describe("message contract", () => {
       retried: expect.stringContaining(". Fix: ") as string,
       slept: expect.stringContaining(". Fix: ") as string,
     });
-    expect(plugin.configs.test.rules?.["trellis/no-flake-workarounds"]).toBe("error");
+    expect(plugin.configs.test.rules?.["aletha/no-flake-workarounds"]).toBe("error");
   });
 
   it("covers no-unsafe-web-preferences, which the electron preset turns on as error", () => {
     expect(plugin.rules["no-unsafe-web-preferences"].meta?.messages).toHaveProperty("unsafe");
-    expect(plugin.configs.electron.rules?.["trellis/no-unsafe-web-preferences"]).toBe("error");
+    expect(plugin.configs.electron.rules?.["aletha/no-unsafe-web-preferences"]).toBe("error");
   });
 
   it("names a rule and message id whose message lacks a fix", () => {
@@ -187,7 +187,7 @@ describe("message contract", () => {
         "no-fix-text": { meta: { messages: { empty: "Bad. Fix: " } } },
         good: { meta: { messages: { ok: "Bad. Fix: do the right thing." } } },
       },
-      { "trellis/good": "error" },
+      { "aletha/good": "error" },
     );
     expect(messageContract(bad)).toEqual([
       'rule no-guess: message guess has no ". Fix: <the fix>" part',
@@ -198,12 +198,12 @@ describe("message contract", () => {
   it("names a rule without messages and preset rules the plugin does not define", () => {
     const bad = pluginWith(
       { silent: {}, empty: { meta: { messages: {} } } },
-      { "trellis/missing": "error", "no-var": "error", "other/silent": "error" },
+      { "aletha/missing": "error", "no-var": "error", "other/silent": "error" },
     );
     expect(messageContract(bad)).toEqual([
       "rule silent: no meta.messages; every report needs a message that names its fix",
       "rule empty: no meta.messages; every report needs a message that names its fix",
-      "configs.node: trellis/missing is not a rule of the plugin",
+      "configs.node: aletha/missing is not a rule of the plugin",
       "configs.node: no-var is not a rule of the plugin",
       "configs.node: other/silent is not a rule of the plugin",
     ]);
@@ -212,32 +212,32 @@ describe("message contract", () => {
   it("names a preset that does not register the plugin", () => {
     const bad: ContractPlugin = {
       rules: { good: { meta: { messages: { ok: "Bad. Fix: do the right thing." } } } },
-      configs: { node: { plugins: { trellis: {} }, rules: { "trellis/good": "error" } } },
+      configs: { node: { plugins: { aletha: {} }, rules: { "aletha/good": "error" } } },
     };
     expect(messageContract(bad)).toEqual([
       "configs.node: does not register the plugin",
-      "configs.node: trellis/good is not a rule of the plugin",
+      "configs.node: aletha/good is not a rule of the plugin",
     ]);
   });
 
   it("checks every preset: names a second preset's rule the plugin lacks", () => {
     const bad = pluginWith(
       { good: { meta: { messages: { ok: "Bad. Fix: do the right thing." } } } },
-      { "trellis/good": "error" },
-      { react: { "trellis/good": "error", "trellis/missing": "error" } },
+      { "aletha/good": "error" },
+      { react: { "aletha/good": "error", "aletha/missing": "error" } },
     );
     expect(messageContract(bad)).toEqual([
-      "configs.react: trellis/missing is not a rule of the plugin",
+      "configs.react: aletha/missing is not a rule of the plugin",
     ]);
   });
 
   it("checks every preset: names a second preset that does not register the plugin", () => {
     const good = { meta: { messages: { ok: "Bad. Fix: do the right thing." } } };
-    const bad = pluginWith({ good }, { "trellis/good": "error" });
-    bad.configs.react = { plugins: { trellis: {} }, rules: { "trellis/good": "error" } };
+    const bad = pluginWith({ good }, { "aletha/good": "error" });
+    bad.configs.react = { plugins: { aletha: {} }, rules: { "aletha/good": "error" } };
     expect(messageContract(bad)).toEqual([
       "configs.react: does not register the plugin",
-      "configs.react: trellis/good is not a rule of the plugin",
+      "configs.react: aletha/good is not a rule of the plugin",
     ]);
   });
 });

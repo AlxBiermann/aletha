@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "issue": 6,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The bundle runs without packages/ and node_modules and reports the source version",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'v=$(node packages/cli/src/bin.ts --version) && rm -rf packages node_modules && test ! -e packages && test ! -e node_modules && b=$(node tools/vendor/trellis.mjs --version) && echo \"sources $v, bundle $b (packages/ and node_modules/ removed)\" && test \"$v\" = \"$b\" && node tools/vendor/trellis.mjs map lint'",
+      "expectExit": 0,
+      "expectOutput": "^sources 0\\.0\\.0, bundle 0\\.0\\.0 \\(packages/ and node_modules/ removed\\)\\nmap lint ok: [1-9][0-9]* file\\(s\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/6/P1.txt",
+      "sourceHash": "efa41c86e6916d2ce99ee7c1e9ccb21e12ff003f71c23377d7a8ffa9eb4caf73"
+    },
+    {
+      "id": "P2",
+      "claim": "The committed bundle equals a fresh build byte for byte",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "^promote: tools/vendor/trellis\\.mjs is up to date \\([0-9]+ bytes, sha256 [0-9a-f]{64}; rolldown 1\\.2\\.19\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/6/P2.txt",
+      "sourceHash": "efa41c86e6916d2ce99ee7c1e9ccb21e12ff003f71c23377d7a8ffa9eb4caf73"
+    },
+    {
+      "id": "P3",
+      "claim": "promote --check passes in a scratch copy, then detects a stale bundle after a version bump",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'pnpm promote --check && node -e '\\''const fs=require(\"fs\");const f=\"packages/cli/package.json\";const p=JSON.parse(fs.readFileSync(f,\"utf8\"));p.version=\"9.9.9\";fs.writeFileSync(f,JSON.stringify(p,null,2)+\"\\n\")'\\'' && pnpm promote --check'",
+      "expectExit": 1,
+      "expectOutput": "^promote: tools/vendor/trellis\\.mjs is up to date[\\s\\S]*^promote: tools/vendor/trellis\\.mjs differs from a fresh build of packages/cli/src/bin\\.ts",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/6/P3.txt",
+      "sourceHash": "efa41c86e6916d2ce99ee7c1e9ccb21e12ff003f71c23377d7a8ffa9eb4caf73"
+    },
+    {
+      "id": "P4",
+      "claim": "promote rewrites the bundle and inlines the bumped version",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'node -e '\\''const fs=require(\"fs\");const f=\"packages/cli/package.json\";const p=JSON.parse(fs.readFileSync(f,\"utf8\"));p.version=\"9.9.9\";fs.writeFileSync(f,JSON.stringify(p,null,2)+\"\\n\")'\\'' && pnpm promote && pnpm promote --check && node tools/vendor/trellis.mjs --version'",
+      "expectExit": 0,
+      "expectOutput": "^promote: wrote tools/vendor/trellis\\.mjs[\\s\\S]*^promote: tools/vendor/trellis\\.mjs is up to date[\\s\\S]*^9\\.9\\.9$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/6/P4.txt",
+      "sourceHash": "efa41c86e6916d2ce99ee7c1e9ccb21e12ff003f71c23377d7a8ffa9eb4caf73"
+    },
+    {
+      "id": "P5",
+      "claim": "promote refuses an unresolved import",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf '\\''import \"trellis-no-such-package\";\\n'\\'' >> packages/cli/src/map/index.ts && pnpm promote'",
+      "expectExit": 1,
+      "expectOutput": "promote: rolldown warned:[\\s\\S]*UNRESOLVED_IMPORT[\\s\\S]*trellis-no-such-package",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/6/P5.txt",
+      "sourceHash": "efa41c86e6916d2ce99ee7c1e9ccb21e12ff003f71c23377d7a8ffa9eb4caf73"
+    },
+    {
+      "id": "P6",
+      "claim": "feature-map and map-drift are green on this branch",
+      "command": "pnpm gate --only feature-map,map-drift",
+      "expectExit": 0,
+      "expectOutput": "^✔ feature-map\\n✔ map-drift\\n\\ngate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/6/P6.txt",
+      "sourceHash": "efa41c86e6916d2ce99ee7c1e9ccb21e12ff003f71c23377d7a8ffa9eb4caf73"
+    },
+    {
+      "id": "P7",
+      "claim": "A real map without its Gotchas section makes feature-map red",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'node -e '\\''const fs=require(\"fs\");const f=\".agents/skills/verify-trellis/features/map-lint.md\";fs.writeFileSync(f,fs.readFileSync(f,\"utf8\").replace(/^## Gotchas[\\s\\S]*$/m,\"\"))'\\'' && pnpm gate --only feature-map'",
+      "expectExit": 1,
+      "expectOutput": "features/map-lint\\.md:\\d+ missing section \"## Gotchas\"[\\s\\S]*^fix: repair what each finding names[\\s\\S]*^gate: RED \\(feature-map\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/6/P7.txt",
+      "sourceHash": "efa41c86e6916d2ce99ee7c1e9ccb21e12ff003f71c23377d7a8ffa9eb4caf73"
+    },
+    {
+      "id": "P8",
+      "claim": "In the CI layout base/tools judges pr/: green, then map-drift red after a covered change without its map",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'set -e\ngit clone -q . pr\ngit -C pr update-ref refs/remotes/origin/main \"$(git rev-parse origin/main)\"\nmkdir -p base/.trellis\ncp -R tools .nvmrc base/\ncp .trellis/policy.json base/.trellis/\ntest ! -e base/node_modules && test ! -e pr/node_modules\necho \"== judge base/tools, judged pr/ at its base\"\nnode base/tools/gate/run.mjs --phase static --only feature-map,map-drift --root pr\nprintf '\\''\\n'\\'' >> pr/packages/cli/src/map/drift.ts\ngit -C pr -c user.name=probe -c user.email=probe@example.com -c commit.gpgsign=false commit -q -am \"change a covered file only\"\necho \"== judge base/tools, judged pr/ after a covered change without its map\"\nif node base/tools/gate/run.mjs --phase static --only feature-map,map-drift --root pr; then exit 1; fi'",
+      "expectExit": 0,
+      "expectOutput": "^== judge base/tools, judged pr/ at its base\\n✔ feature-map\\n✔ map-drift\\n\\ngate: GREEN\\n== judge base/tools, judged pr/ after a covered change without its map\\n✔ feature-map\\n✖ map-drift[\\s\\S]*map-drift\\.md: covered files changed since refs/remotes/origin/main[\\s\\S]*^gate: RED \\(map-drift\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/6/P8.txt",
+      "sourceHash": "efa41c86e6916d2ce99ee7c1e9ccb21e12ff003f71c23377d7a8ffa9eb4caf73"
+    },
+    {
+      "id": "P9",
+      "claim": "The gate and promote tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/feature-map.test.mjs tools/promote.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/6/P9.txt",
+      "sourceHash": "efa41c86e6916d2ce99ee7c1e9ccb21e12ff003f71c23377d7a8ffa9eb4caf73"
+    },
+    {
+      "id": "P10",
+      "claim": "pnpm gate is green",
+      "command": "pnpm gate",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/6/P10.txt",
+      "sourceHash": "efa41c86e6916d2ce99ee7c1e9ccb21e12ff003f71c23377d7a8ffa9eb4caf73"
+    }
+  ]
+}

@@ -59,9 +59,9 @@ function caseNames(kind) {
 
 const INVALID = caseNames("invalid");
 
-const IN_FOLDER = /^\.trellis\/evidence\/\d+\/([^:/]+): unexpected /;
+const IN_FOLDER = /^\.aletha\/evidence\/\d+\/([^:/]+): unexpected /;
 const MISSING_TRANSCRIPT = /: transcript \S+\/(P\d+\.txt) is missing$/;
-const IN_BUNDLE = /^\.trellis\/evidence\/\d+\/evidence\.json: (.*)$/;
+const IN_BUNDLE = /^\.aletha\/evidence\/\d+\/evidence\.json: (.*)$/;
 const WHOLE_RUN = /^runs\[(\d+)\] must be an object$/;
 const RUN = /^(?:runs\[(\d+)\]|(P\d+)): (?:"(\w+)"|(transcript) |duplicate (id))/;
 
@@ -91,12 +91,12 @@ describe("evidence cases", () => {
     for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
   });
 
-  /** Copies a case to `.trellis/evidence/<issue>/` of a temp root, where `readBundle` reads it. */
+  /** Copies a case to `.aletha/evidence/<issue>/` of a temp root, where `readBundle` reads it. */
   function loadCase(kind, name) {
     const dir = join(CASES, kind, name);
     const json = JSON.parse(readFileSync(join(dir, "evidence.json"), "utf8"));
     const issue = Number.isSafeInteger(json?.issue) && json.issue > 0 ? json.issue : DEFAULT_ISSUE;
-    const root = mkdtempSync(join(tmpdir(), "trellis-bundle-case-"));
+    const root = mkdtempSync(join(tmpdir(), "aletha-bundle-case-"));
     roots.push(root);
     cpSync(dir, join(root, bundleDir(issue)), { recursive: true });
     return { root, issue, json };
@@ -170,10 +170,10 @@ describe("evidence bundle folder", () => {
   let root;
 
   function writeFolder(files) {
-    root = mkdtempSync(join(tmpdir(), "trellis-bundle-"));
-    mkdirSync(join(root, ".trellis/evidence/7"), { recursive: true });
+    root = mkdtempSync(join(tmpdir(), "aletha-bundle-"));
+    mkdirSync(join(root, ".aletha/evidence/7"), { recursive: true });
     for (const [name, content] of Object.entries(files)) {
-      writeFileSync(join(root, ".trellis/evidence/7", name), content);
+      writeFileSync(join(root, ".aletha/evidence/7", name), content);
     }
   }
 
@@ -183,7 +183,7 @@ describe("evidence bundle folder", () => {
   });
 
   it("reports a missing bundle as no bundle and no errors", () => {
-    root = mkdtempSync(join(tmpdir(), "trellis-bundle-"));
+    root = mkdtempSync(join(tmpdir(), "aletha-bundle-"));
     expect(readBundle(root, 7)).toEqual({ bundle: null, errors: [] });
   });
 
@@ -241,8 +241,8 @@ describe("criteria record", () => {
   });
 
   function writeCriteria(content) {
-    root = mkdtempSync(join(tmpdir(), "trellis-criteria-"));
-    mkdirSync(join(root, ".trellis/evidence/7"), { recursive: true });
+    root = mkdtempSync(join(tmpdir(), "aletha-criteria-"));
+    mkdirSync(join(root, ".aletha/evidence/7"), { recursive: true });
     writeFileSync(join(root, criteriaPath(7)), content);
   }
 
@@ -300,7 +300,7 @@ describe("criteria record", () => {
   });
 
   it("reads a missing file as none, and invalid JSON or a non-file as errors", () => {
-    root = mkdtempSync(join(tmpdir(), "trellis-criteria-"));
+    root = mkdtempSync(join(tmpdir(), "aletha-criteria-"));
     expect(readCriteria(root, 7)).toEqual({ criteria: null, errors: [] });
     rmSync(root, { recursive: true, force: true });
     writeCriteria("{");

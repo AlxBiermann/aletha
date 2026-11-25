@@ -5,10 +5,10 @@
     {
       "id": "P1",
       "claim": "the page shows the sign-in flow",
-      "command": "trellis drive web flow --name signin",
+      "command": "aletha drive web flow --name signin",
       "expectExit": 0,
       "exitCode": 0,
-      "transcript": ".trellis/evidence/7/P1.txt",
+      "transcript": ".aletha/evidence/7/P1.txt",
       "sourceHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "artifacts": [
         { "kind": "screenshot", "path": "shots/home.png" },

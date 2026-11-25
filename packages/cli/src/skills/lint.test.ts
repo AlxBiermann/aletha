@@ -15,7 +15,7 @@ afterEach(() => {
 
 /** A temp repository (no git: its root is itself) with `.agents/skills/alpha`. */
 function repo(): string {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "trellis-skills-lint-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "aletha-skills-lint-")));
   temps.push(root);
   mkdirSync(join(root, ".agents/skills/alpha"), { recursive: true });
   writeFileSync(join(root, ".agents/skills/alpha/SKILL.md"), VALID);
@@ -74,7 +74,7 @@ describe("lintSkills", () => {
 
   it("refuses links out of the repository and links that do not resolve, never reading them", () => {
     const root = repo();
-    const outside = realpathSync(mkdtempSync(join(tmpdir(), "trellis-skills-outside-")));
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), "aletha-skills-outside-")));
     temps.push(outside);
     mkdirSync(join(outside, "beta"));
     writeFileSync(join(outside, "beta/SKILL.md"), "not read\n");

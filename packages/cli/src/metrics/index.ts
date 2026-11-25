@@ -1,4 +1,4 @@
-import { DEFAULT_API_URL, GITHUB_SNAPSHOT_PATH } from "@trellis/core";
+import { DEFAULT_API_URL, GITHUB_SNAPSHOT_PATH } from "@aletha/core";
 import { Command, Option } from "commander";
 import { CHANGES_FORMATS, runChanges } from "./changes.ts";
 import type { ChangesOptions } from "./changes.ts";
@@ -8,7 +8,7 @@ import { SUMMARY_FORMATS, runSummary } from "./summary.ts";
 import type { SummaryOptions } from "./summary.ts";
 
 /**
- * `trellis metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>]
+ * `aletha metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>]
  * [--min-sample <n>] [--github <file>] [--format …]`.
  */
 function summaryCommand(): Command {
@@ -38,8 +38,8 @@ function summaryCommand(): Command {
 }
 
 /**
- * `trellis metrics changes [--ref <ref>] [--github <file>] [--format text|csv]`, `trellis metrics
- * summary …` (`summaryCommand`) and `trellis metrics fetch [--repo <owner/name>] --since <date>
+ * `aletha metrics changes [--ref <ref>] [--github <file>] [--format text|csv]`, `aletha metrics
+ * summary …` (`summaryCommand`) and `aletha metrics fetch [--repo <owner/name>] --since <date>
  * [--out <file>] [--api-url <url>]`.
  */
 export function metricsCommand(): Command {

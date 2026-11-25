@@ -1,5 +1,5 @@
-import { RatchetInputError, parseBaseline } from "@trellis/core";
-import type { KnownCounts } from "@trellis/core";
+import { RatchetInputError, parseBaseline } from "@aletha/core";
+import type { KnownCounts } from "@aletha/core";
 
 /** A refusal: its lines go to stderr and the command exits 1. */
 export class RatchetFailure extends Error {

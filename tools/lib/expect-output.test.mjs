@@ -13,8 +13,8 @@ const TSV = ["day\trate\truns", "2026-11-01\t0.5\t4", ""].join("\n");
 const USAGE = [
   "error: unknown flag --nope",
   "usage:",
-  "  trellis metrics changes [--csv]",
-  "  trellis metrics level",
+  "  aletha metrics changes [--csv]",
+  "  aletha metrics level",
   "",
 ].join("\n");
 

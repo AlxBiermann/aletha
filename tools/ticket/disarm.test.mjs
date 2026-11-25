@@ -78,9 +78,9 @@ function shipCancel(reason = CANCEL_REASONS.reship) {
 
 beforeEach(() => {
   for (const key of Object.keys(process.env)) {
-    if (/^(GIT|GH|TRELLIS)_/.test(key)) vi.stubEnv(key, undefined);
+    if (/^(GIT|GH|ALETHA)_/.test(key)) vi.stubEnv(key, undefined);
   }
-  dir = mkdtempSync(join(tmpdir(), "trellis-disarm-"));
+  dir = mkdtempSync(join(tmpdir(), "aletha-disarm-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   writeFileSync(join(bin, "gh"), STUB_GH);

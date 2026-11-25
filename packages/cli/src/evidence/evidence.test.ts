@@ -10,13 +10,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { EvidenceRun } from "@trellis/core";
+import type { EvidenceRun } from "@aletha/core";
 import { readBundle } from "./bundle.ts";
 import { afterEach, describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
-const BUNDLE = ".trellis/evidence/1/evidence.json";
+const BUNDLE = ".aletha/evidence/1/evidence.json";
 
 // Inherited GIT_* variables (a calling hook's GIT_DIR) would point git at this repo, and inside
 // GitHub Actions GITHUB_HEAD_REF names this ticket's branch, not the temp repo's.
@@ -26,10 +26,10 @@ const ENV = {
       ([key]) => !key.startsWith("GIT_") && key !== "GITHUB_HEAD_REF" && key !== "GITHUB_ACTIONS",
     ),
   ),
-  GIT_AUTHOR_NAME: "trellis-test",
-  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
-  GIT_COMMITTER_NAME: "trellis-test",
-  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+  GIT_AUTHOR_NAME: "aletha-test",
+  GIT_AUTHOR_EMAIL: "aletha-test@example.invalid",
+  GIT_COMMITTER_NAME: "aletha-test",
+  GIT_COMMITTER_EMAIL: "aletha-test@example.invalid",
 };
 
 const repos: string[] = [];
@@ -48,9 +48,10 @@ function git(cwd: string, ...args: string[]): void {
 
 /** This repo's policy with `branchPrefix` replaced, or without it when `prefix` is null. */
 function policyWith(prefix: string | null): string {
-  const policy = JSON.parse(
-    readFileSync(join(REPO_ROOT, ".trellis/policy.json"), "utf8"),
-  ) as Record<string, unknown>;
+  const policy = JSON.parse(readFileSync(join(REPO_ROOT, ".aletha/policy.json"), "utf8")) as Record<
+    string,
+    unknown
+  >;
   if (prefix === null) delete policy.branchPrefix;
   else policy.branchPrefix = prefix;
   return `${JSON.stringify(policy, null, 2)}\n`;
@@ -61,12 +62,12 @@ function policyWith(prefix: string | null): string {
  * (none when null) on `main`, which `origin/main` also points at, then `branch` checked out.
  */
 function tempRepo(branch = "agent/1-probe", prefix: string | null = "agent/"): string {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-evidence-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-evidence-"));
   repos.push(dir);
   mkdirSync(join(dir, "src"));
   writeFileSync(join(dir, "src/app.js"), "export const answer = 42;\n");
-  mkdirSync(join(dir, ".trellis"));
-  writeFileSync(join(dir, ".trellis/policy.json"), policyWith(prefix));
+  mkdirSync(join(dir, ".aletha"));
+  writeFileSync(join(dir, ".aletha/policy.json"), policyWith(prefix));
   git(dir, "init", "-q", "-b", "main");
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
@@ -89,11 +90,11 @@ function runs(repo: string): EvidenceRun[] {
   return readBundle(repo, 1)?.runs ?? [];
 }
 
-describe("trellis evidence run", () => {
+describe("aletha evidence run", () => {
   it("P1: records a passing run whose transcript file exists", () => {
     const repo = tempRepo();
     const result = evidence(repo, ["run", "P1", "true succeeds", "--", "true"]);
-    expect(result).toEqual({ code: 0, out: "✔ P1 exit 0 → .trellis/evidence/1/P1.txt\n" });
+    expect(result).toEqual({ code: 0, out: "✔ P1 exit 0 → .aletha/evidence/1/P1.txt\n" });
     const [run] = runs(repo);
     expect(run).toMatchObject({
       id: "P1",
@@ -101,10 +102,10 @@ describe("trellis evidence run", () => {
       command: "true",
       expectExit: 0,
       exitCode: 0,
-      transcript: ".trellis/evidence/1/P1.txt",
+      transcript: ".aletha/evidence/1/P1.txt",
     });
     expect(run?.sourceHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(existsSync(join(repo, ".trellis/evidence/1/P1.txt"))).toBe(true);
+    expect(existsSync(join(repo, ".aletha/evidence/1/P1.txt"))).toBe(true);
   });
 
   it("P2: --expect-exit 1 on a failing command records a passing run with exitCode 1", () => {
@@ -118,7 +119,7 @@ describe("trellis evidence run", () => {
       "--",
       "false",
     ]);
-    expect(result).toEqual({ code: 0, out: "✔ P2 exit 1 → .trellis/evidence/1/P2.txt\n" });
+    expect(result).toEqual({ code: 0, out: "✔ P2 exit 1 → .aletha/evidence/1/P2.txt\n" });
     expect(runs(repo)).toMatchObject([{ id: "P2", expectExit: 1, exitCode: 1 }]);
   });
 
@@ -126,7 +127,7 @@ describe("trellis evidence run", () => {
     const repo = tempRepo();
     const wrongExit = evidence(repo, ["run", "P1", "claim", "--", "echo out; exit 3"]);
     expect(wrongExit.code).toBe(1);
-    expect(wrongExit.out).toBe("✖ P1 exit 3, expected 0 → .trellis/evidence/1/P1.txt\nout\n");
+    expect(wrongExit.out).toBe("✖ P1 exit 3, expected 0 → .aletha/evidence/1/P1.txt\nout\n");
     const noMatch = evidence(repo, [
       "run",
       "P2",
@@ -149,7 +150,7 @@ describe("trellis evidence run", () => {
     ]);
     expect(match).toEqual({
       code: 0,
-      out: "✔ P3 exit 0, output matches /^hi$/ → .trellis/evidence/1/P3.txt\n",
+      out: "✔ P3 exit 0, output matches /^hi$/ → .aletha/evidence/1/P3.txt\n",
     });
     expect(runs(repo).map((r) => r.id)).toEqual(["P1", "P2", "P3"]);
   });
@@ -168,14 +169,14 @@ describe("trellis evidence run", () => {
   it("runs at the repo root from a subdirectory, in the normalised proof environment", () => {
     const repo = tempRepo();
     const command =
-      'pwd; echo "CI=$CI NO_COLOR=$NO_COLOR run=$TRELLIS_EVIDENCE_RUN token=${GH_TOKEN:-none}"';
+      'pwd; echo "CI=$CI NO_COLOR=$NO_COLOR run=$ALETHA_EVIDENCE_RUN token=${GH_TOKEN:-none}"';
     const result = evidence(join(repo, "src"), ["run", "P1", "claim", "--", command], {
       ...ENV,
       GH_TOKEN: "secret",
       CI: "",
     });
     expect(result.code).toBe(0);
-    const transcript = readFileSync(join(repo, ".trellis/evidence/1/P1.txt"), "utf8");
+    const transcript = readFileSync(join(repo, ".aletha/evidence/1/P1.txt"), "utf8");
     expect(transcript.split("\n")[0]).toBe(readCwd(repo));
     expect(transcript).toContain("CI=1 NO_COLOR=1 run=1 token=none");
   });
@@ -185,7 +186,7 @@ describe("trellis evidence run", () => {
     evidence(repo, ["run", "P1", "claim", "--", "echo", "it's", "a b"]);
     evidence(repo, ["run", "P2", "claim", "--", "echo a && echo b"]);
     expect(runs(repo).map((r) => r.command)).toEqual(["echo 'it'\\''s' 'a b'", "echo a && echo b"]);
-    expect(readFileSync(join(repo, ".trellis/evidence/1/P2.txt"), "utf8")).toBe("a\nb\n");
+    expect(readFileSync(join(repo, ".aletha/evidence/1/P2.txt"), "utf8")).toBe("a\nb\n");
   });
 
   it("rejects malformed arguments with the usage and records nothing", () => {
@@ -215,7 +216,7 @@ describe("trellis evidence run", () => {
       expect(out).toContain(`evidence run: ${message}`);
       expect(out).toContain("usage:");
     }
-    expect(existsSync(join(repo, ".trellis/evidence"))).toBe(false);
+    expect(existsSync(join(repo, ".aletha/evidence"))).toBe(false);
   });
 
   it("refuses off a ticket branch, names the policy's branch pattern and ticket.mjs start", () => {
@@ -226,14 +227,14 @@ describe("trellis evidence run", () => {
       expect(out).toContain("not on a ticket branch (agent/<N>-…)");
       expect(out).toContain("node tools/ticket.mjs start <N>");
     }
-    expect(existsSync(join(repo, ".trellis/evidence"))).toBe(false);
+    expect(existsSync(join(repo, ".aletha/evidence"))).toBe(false);
   });
 
   it("takes the branch prefix from the policy, matched literally", () => {
     const bot = tempRepo("bot/12-probe", "bot/");
     expect(evidence(bot, ["run", "P1", "claim", "--", "true"])).toEqual({
       code: 0,
-      out: "✔ P1 exit 0 → .trellis/evidence/12/P1.txt\n",
+      out: "✔ P1 exit 0 → .aletha/evidence/12/P1.txt\n",
     });
     const other = tempRepo("agent/12-probe", "bot/");
     for (const args of [["run", "P1", "claim", "--", "true"], ["rerun"], ["summary"]]) {
@@ -246,7 +247,7 @@ describe("trellis evidence run", () => {
       out: "evidence: not on a ticket branch (bot/<N>-…), nothing to re-run\n",
     });
     expect(evidence(tempRepo("axb/3-probe", "a.b/"), ["rerun", "--check"]).code).toBe(0);
-    expect(existsSync(join(other, ".trellis/evidence"))).toBe(false);
+    expect(existsSync(join(other, ".aletha/evidence"))).toBe(false);
   });
 
   it("refuses every subcommand without a usable branchPrefix, also rerun --check", () => {
@@ -263,15 +264,15 @@ describe("trellis evidence run", () => {
         const { code, out } = evidence(repo, a);
         expect(code, a.join(" ")).toBe(1);
         expect(out).toContain(
-          `evidence ${a[0] ?? ""}: the ticket branch prefix (branchPrefix) comes from .trellis/policy.json, which cannot be used:\n  branchPrefix: `,
+          `evidence ${a[0] ?? ""}: the ticket branch prefix (branchPrefix) comes from .aletha/policy.json, which cannot be used:\n  branchPrefix: `,
         );
         expect(out).toContain(
-          "fix the policy, then check it from the repo root: trellis policy check",
+          "fix the policy, then check it from the repo root: aletha policy check",
         );
       }
-      expect(existsSync(join(repo, ".trellis/evidence"))).toBe(false);
+      expect(existsSync(join(repo, ".aletha/evidence"))).toBe(false);
     }
-    rmSync(join(missing, ".trellis/policy.json"));
+    rmSync(join(missing, ".aletha/policy.json"));
     const { code, out } = evidence(missing, ["rerun", "--check"]);
     expect(code).toBe(1);
     expect(out).toMatch(/which cannot be used:\n {2}ENOENT: /);
@@ -281,13 +282,13 @@ describe("trellis evidence run", () => {
     const repo = tempRepo("main");
     const actions = { ...ENV, GITHUB_ACTIONS: "true", GITHUB_HEAD_REF: "agent/5-from-ci" };
     expect(evidence(repo, ["run", "P1", "claim", "--", "true"], actions).code).toBe(0);
-    expect(existsSync(join(repo, ".trellis/evidence/5/evidence.json"))).toBe(true);
+    expect(existsSync(join(repo, ".aletha/evidence/5/evidence.json"))).toBe(true);
     const local = { ...ENV, GITHUB_HEAD_REF: "agent/6-not-in-ci" };
     expect(evidence(repo, ["run", "P1", "claim", "--", "true"], local).code).toBe(1);
   });
 
   it("exits 1 with git's message outside a git repository, also for rerun --check", () => {
-    const plain = mkdtempSync(join(tmpdir(), "trellis-evidence-"));
+    const plain = mkdtempSync(join(tmpdir(), "aletha-evidence-"));
     repos.push(plain);
     for (const args of [["run", "P1", "claim", "--", "true"], ["rerun", "--check"], ["summary"]]) {
       const { code, out } = evidence(plain, args);
@@ -300,7 +301,7 @@ describe("trellis evidence run", () => {
     const repo = tempRepo();
     evidence(repo, ["run", "P1", "claim", "--", "true"]);
     const [run] = runs(repo);
-    writeFileSync(join(repo, ".trellis/evidence/1/notes.md"), "stray\n");
+    writeFileSync(join(repo, ".aletha/evidence/1/notes.md"), "stray\n");
     const broken = [
       { ...run, sourceHash: "abc" },
       { ...run, transcript: "P1.txt" },
@@ -314,8 +315,8 @@ describe("trellis evidence run", () => {
           `evidence ${args[0] ?? ""}: the evidence bundle is invalid:`,
           `  ${BUNDLE}: runs.0.sourceHash: must be 64 hex characters`,
           `  ${BUNDLE}: runs.1.id: duplicate P1; each proof criterion has one run`,
-          `  ${BUNDLE}: runs.1.transcript: must be ".trellis/evidence/1/P1.txt"`,
-          "  .trellis/evidence/1/notes.md: unexpected file; a bundle folder holds only evidence.json, review.json, criteria.json, summary.md and the P<n>.txt transcripts of its runs",
+          `  ${BUNDLE}: runs.1.transcript: must be ".aletha/evidence/1/P1.txt"`,
+          "  .aletha/evidence/1/notes.md: unexpected file; a bundle folder holds only evidence.json, review.json, criteria.json, summary.md and the P<n>.txt transcripts of its runs",
           "fix or remove the named entries, then capture again",
         ].join("\n"),
       );
@@ -323,13 +324,13 @@ describe("trellis evidence run", () => {
   });
 });
 
-describe("trellis evidence rerun", () => {
+describe("aletha evidence rerun", () => {
   it("P3: --check exits 1 and reports a run as stale after a source file changes", () => {
     const repo = tempRepo();
     evidence(repo, ["run", "P1", "claim", "--", "true"]);
     expect(evidence(repo, ["rerun", "--check"])).toEqual({
       code: 0,
-      out: "✔ P1 exit 0 → .trellis/evidence/1/P1.txt\n",
+      out: "✔ P1 exit 0 → .aletha/evidence/1/P1.txt\n",
     });
     appendFileSync(join(repo, "src/app.js"), "// changed\n");
     const { code, out } = evidence(repo, ["rerun", "--check"]);
@@ -337,7 +338,7 @@ describe("trellis evidence rerun", () => {
     expect(out).toContain(
       "stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)\n",
     );
-    expect(out).toContain("evidence: 1 run(s) stale; capture again: trellis evidence rerun");
+    expect(out).toContain("evidence: 1 run(s) stale; capture again: aletha evidence rerun");
   });
 
   it("--check reports a run recorded without changeHash as stale, whatever its sourceHash", () => {
@@ -378,7 +379,7 @@ describe("trellis evidence rerun", () => {
     onMain(notes({ 2: "main's note 2" }));
     expect(evidence(repo, ["rerun", "--check"])).toEqual({
       code: 0,
-      out: "✔ P1 exit 0 → .trellis/evidence/1/P1.txt\n",
+      out: "✔ P1 exit 0 → .aletha/evidence/1/P1.txt\n",
     });
     onMain(notes({ 2: "main's note 2", 12: "main's note 12" }));
     const { code, out } = evidence(repo, ["rerun", "--check"]);
@@ -391,7 +392,7 @@ describe("trellis evidence rerun", () => {
     evidence(repo, ["run", "P1", "claim", "--", "touch src/p1-ran"]);
     rmSync(join(repo, "src/p1-ran"));
     const before = readFileSync(join(repo, BUNDLE), "utf8");
-    const transcript = readFileSync(join(repo, ".trellis/evidence/1/P1.txt"), "utf8");
+    const transcript = readFileSync(join(repo, ".aletha/evidence/1/P1.txt"), "utf8");
     git(repo, "update-ref", "-d", "refs/remotes/origin/main");
     for (const args of [
       ["run", "P2", "claim", "--", "touch src/p2-ran"],
@@ -407,7 +408,7 @@ describe("trellis evidence rerun", () => {
     expect(existsSync(join(repo, "src/p1-ran"))).toBe(false);
     expect(existsSync(join(repo, "src/p2-ran"))).toBe(false);
     expect(readFileSync(join(repo, BUNDLE), "utf8")).toBe(before);
-    expect(readFileSync(join(repo, ".trellis/evidence/1/P1.txt"), "utf8")).toBe(transcript);
+    expect(readFileSync(join(repo, ".aletha/evidence/1/P1.txt"), "utf8")).toBe(transcript);
   });
 
   it("--check writes nothing and fails on a run that no longer passes", () => {
@@ -432,7 +433,7 @@ describe("trellis evidence rerun", () => {
     const [second] = runs(repo);
     expect(second?.sourceHash).not.toBe(first?.sourceHash);
     expect(second?.changeHash).not.toBe(first?.changeHash);
-    expect(readFileSync(join(repo, ".trellis/evidence/1/P1.txt"), "utf8")).toBe("changed\n");
+    expect(readFileSync(join(repo, ".aletha/evidence/1/P1.txt"), "utf8")).toBe("changed\n");
     expect(evidence(repo, ["rerun", "--check"]).code).toBe(0);
     rmSync(join(repo, "src/app.js"));
     const failed = evidence(repo, ["rerun"]);
@@ -451,7 +452,7 @@ describe("trellis evidence rerun", () => {
   });
 });
 
-describe("trellis evidence summary", () => {
+describe("aletha evidence summary", () => {
   it("P4: output contains every recorded run id", () => {
     const repo = tempRepo();
     evidence(repo, ["run", "P1", "first", "--", "echo one"]);

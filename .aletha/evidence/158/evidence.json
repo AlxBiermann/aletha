@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 158,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "parseScope reads plain, noted and shared: bullets",
+      "command": "pnpm exec vitest run tools/ticket/scope.test.mjs -t \"parseScope\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/158/P1.txt",
+      "sourceHash": "188f643fc0630c1d24cf8611ea04bc3595be3db55d56ba32b1735ff33582f776",
+      "changeHash": "c96973137bec8e43dc65c63f89f2650f657b9e18125306a42cf12c0012ddeb06"
+    },
+    {
+      "id": "P2",
+      "claim": "every rejecting Scope case makes lintTicketBody report the line",
+      "command": "pnpm exec vitest run tools/ticket.test.mjs tools/ticket/scope.test.mjs -t \"Scope lint\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/158/P2.txt",
+      "sourceHash": "188f643fc0630c1d24cf8611ea04bc3595be3db55d56ba32b1735ff33582f776",
+      "changeHash": "c96973137bec8e43dc65c63f89f2650f657b9e18125306a42cf12c0012ddeb06"
+    },
+    {
+      "id": "P3",
+      "claim": "new --status Ready refuses a prose Scope line, offline",
+      "command": "node tools/ticket.mjs new tools/fixtures/ticket-bad-scope.md --status Ready",
+      "expectExit": 1,
+      "expectOutput": "\"## Scope\" line \"Whatever the change needs\\.\" is not",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/158/P3.txt",
+      "sourceHash": "188f643fc0630c1d24cf8611ea04bc3595be3db55d56ba32b1735ff33582f776",
+      "changeHash": "c96973137bec8e43dc65c63f89f2650f657b9e18125306a42cf12c0012ddeb06"
+    },
+    {
+      "id": "P4",
+      "claim": "the main-red body of gate.yml passes lint; ticket-bad-related.md fails only on Related",
+      "command": "pnpm exec vitest run tools/ticket.test.mjs -t \"Scope fixtures\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/158/P4.txt",
+      "sourceHash": "188f643fc0630c1d24cf8611ea04bc3595be3db55d56ba32b1735ff33582f776",
+      "changeHash": "c96973137bec8e43dc65c63f89f2650f657b9e18125306a42cf12c0012ddeb06"
+    },
+    {
+      "id": "P5",
+      "claim": "legacy Scope before the cut-off passes with a notice, strict after it; addedAt reads the cut-off from git",
+      "command": "pnpm exec vitest run tools/ticket/scope.test.mjs tools/lib/git.test.mjs -t \"Scope transition\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/158/P5.txt",
+      "sourceHash": "188f643fc0630c1d24cf8611ea04bc3595be3db55d56ba32b1735ff33582f776",
+      "changeHash": "c96973137bec8e43dc65c63f89f2650f657b9e18125306a42cf12c0012ddeb06"
+    },
+    {
+      "id": "P6",
+      "claim": "the selected gate checks are green",
+      "command": "pnpm gate --only format,lint,test,skills,actions-pinned,ratchet",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/158/P6.txt",
+      "sourceHash": "188f643fc0630c1d24cf8611ea04bc3595be3db55d56ba32b1735ff33582f776",
+      "changeHash": "c96973137bec8e43dc65c63f89f2650f657b9e18125306a42cf12c0012ddeb06"
+    }
+  ]
+}

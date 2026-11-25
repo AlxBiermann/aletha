@@ -90,7 +90,7 @@ function bundleErrors(root, issue) {
 /**
  * Gate check for the checkout at `root`; `env` decides the skip and the branch. The branch prefix
  * comes from the policy under `policyRoot` (the judging tools' repo); a policy that cannot be read
- * fails the check. Only the record of the branch's own ticket (`.trellis/evidence/<N>/`) is
+ * fails the check. Only the record of the branch's own ticket (`.aletha/evidence/<N>/`) is
  * judged: records of earlier tickets in the tree, some captured before a rule existed (a whole-gate
  * proof before #226), are never read.
  */

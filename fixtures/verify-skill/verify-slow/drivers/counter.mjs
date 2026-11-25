@@ -2,7 +2,7 @@
 
 /** Opens the app and expects the counter at 0. */
 export default async function drive(ctx, app) {
-  await ctx.trellis(["drive", "web", "open", app.url, "--session", ctx.session], {
+  await ctx.aletha(["drive", "web", "open", app.url, "--session", ctx.session], {
     label: "open the app",
   });
 }

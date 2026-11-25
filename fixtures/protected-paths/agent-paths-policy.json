@@ -14,8 +14,8 @@
     ".githooks/**",
     ".claude/**",
     ".omp/**",
-    ".trellis/policy.json",
-    ".trellis/gate.json",
+    ".aletha/policy.json",
+    ".aletha/gate.json",
     "tools/**",
     "**/eslint.config.*",
     ".prettierrc*",
@@ -48,10 +48,10 @@
     "docs/**",
     ".agents/skills/*/features/**",
     ".agents/skills/*/references/**",
-    ".agents/skills/verify-trellis/drivers/*.mjs",
-    ".trellis/evidence/**",
-    ".trellis/corrections.jsonl",
-    ".trellis/baseline.json",
+    ".agents/skills/verify-aletha/drivers/*.mjs",
+    ".aletha/evidence/**",
+    ".aletha/corrections.jsonl",
+    ".aletha/baseline.json",
     "README.md"
   ],
   "autoMerge": {
@@ -61,7 +61,7 @@
     "override": {
       "grantedBy": "example",
       "grantedAt": "2026-01-01",
-      "reason": "Fixture: a complete, valid policy with the code-owner model; protectedPaths and agentPaths mirror this repo's .trellis/policy.json."
+      "reason": "Fixture: a complete, valid policy with the code-owner model; protectedPaths and agentPaths mirror this repo's .aletha/policy.json."
     }
   }
 }

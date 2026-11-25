@@ -106,7 +106,7 @@ function rulesetReason({ problems, error }) {
  */
 function humanReason({ hits, autoMerge, protectedCheck, ruleset }) {
   if (hits.length > 0) return hits.map((hit) => `${hit.file} ← ${hit.pattern}`).join("\n");
-  if (!autoMerge.enabled) return "autoMerge.enabled is false in .trellis/policy.json";
+  if (!autoMerge.enabled) return "autoMerge.enabled is false in .aletha/policy.json";
   if (protectedCheck !== null && protectedCheck !== "success") {
     return `check ${PROTECTED_CHECK} concluded ${protectedCheck} on the PR head`;
   }

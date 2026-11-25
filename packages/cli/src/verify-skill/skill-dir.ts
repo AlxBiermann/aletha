@@ -7,8 +7,8 @@ import {
   statSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { VERIFY_SKILL_FILES, verifySkillTextFiles } from "@trellis/core";
-import type { VerifySkillEntry, VerifySkillInput } from "@trellis/core";
+import { VERIFY_SKILL_FILES, verifySkillTextFiles } from "@aletha/core";
+import type { VerifySkillEntry, VerifySkillInput } from "@aletha/core";
 
 /** A skill folder read for `lintVerifySkill`, or why it is no skill folder (one phrase). */
 export type SkillDir =

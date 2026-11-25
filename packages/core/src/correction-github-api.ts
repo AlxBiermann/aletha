@@ -1,4 +1,4 @@
-// The GitHub API side of `trellis correct fetch`, pure: the GraphQL queries and the mapping of each
+// The GitHub API side of `aletha correct fetch`, pure: the GraphQL queries and the mapping of each
 // response to the snapshot's shapes. Logins are read only to tell the author kinds apart; no
 // comment or review text is ever requested. The HTTP calls live in the CLI.
 import { z } from "zod";

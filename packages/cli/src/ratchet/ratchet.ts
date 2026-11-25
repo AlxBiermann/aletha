@@ -10,14 +10,14 @@ import {
   knownRules,
   parseEslintResults,
   serializeBaseline,
-} from "@trellis/core";
+} from "@aletha/core";
 import type {
   AdmittedRule,
   CountChange,
   KnownCounts,
   RuleLessMessage,
   ViolationCounts,
-} from "@trellis/core";
+} from "@aletha/core";
 import { compareWithBase } from "./base.ts";
 import { RatchetFailure, errorText, newRuleNote, parseBaselineText } from "./failure.ts";
 import { indexMessages, located, messageLines } from "./messages.ts";
@@ -27,9 +27,9 @@ const FIX_GROWN = "fix: fix the new violation at its cause; the baseline only sh
 const FIX_RULE_LESS =
   "fix: a message without a rule id comes from ESLint itself: fix the syntax error, remove the " +
   "unused disable directive, or stop passing ignored files";
-const ADMIT_HOW = "enters it only with `trellis ratchet update --admit-new-rules`";
+const ADMIT_HOW = "enters it only with `aletha ratchet update --admit-new-rules`";
 
-/** One run of `trellis ratchet`: its files, the base ref of `check`, and `--admit-new-rules`. */
+/** One run of `aletha ratchet`: its files, the base ref of `check`, and `--admit-new-rules`. */
 export interface RatchetRun {
   readonly eslintJson: string;
   readonly baseline: string;
@@ -74,7 +74,7 @@ function readLinted(path: string): Linted {
   });
   if (outside.length > 0) {
     throw new RatchetFailure([
-      `${header}: file(s) outside the working directory; run trellis from the directory ESLint ran in`,
+      `${header}: file(s) outside the working directory; run aletha from the directory ESLint ran in`,
       ...outside,
     ]);
   }
@@ -93,7 +93,7 @@ function readBaseline(path: string): KnownCounts & { readonly text: string } {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new RatchetFailure([
-        `ratchet: no baseline at ${path}; create it with \`trellis ratchet update --init --eslint-json <file>\``,
+        `ratchet: no baseline at ${path}; create it with \`aletha ratchet update --init --eslint-json <file>\``,
       ]);
     }
     throw new RatchetFailure([`baseline invalid: ${path}`, `  ${errorText(error)}`]);
@@ -168,7 +168,7 @@ function check(run: RatchetRun): void {
   const below =
     shrunk.length === 0
       ? ""
-      : `; ${String(shrunk.length)} count(s) below it, run \`trellis ratchet update\` to lower it`;
+      : `; ${String(shrunk.length)} count(s) below it, run \`aletha ratchet update\` to lower it`;
   console.log(
     `ratchet ok: ${String(linted.files)} file(s) linted, ${String(total(linted.counts))} violation(s) within the baseline ${run.baseline}${below}`,
   );
@@ -199,7 +199,7 @@ function admissible(
   if (!admit) return [];
   if (split.admitted.length === 0) {
     throw new RatchetFailure([
-      `ratchet update --admit-new-rules: no new rule: every rule in ${eslintJson} is known to ${path}; nothing written (\`trellis ratchet update\` lowers counts)`,
+      `ratchet update --admit-new-rules: no new rule: every rule in ${eslintJson} is known to ${path}; nothing written (\`aletha ratchet update\` lowers counts)`,
     ]);
   }
   return split.admitted;
@@ -244,7 +244,7 @@ function update(run: RatchetRun): void {
 }
 
 function init(eslintJson: string, baselinePath: string): void {
-  const exists = `ratchet update --init: ${baselinePath} exists; run \`trellis ratchet update\` to lower it`;
+  const exists = `ratchet update --init: ${baselinePath} exists; run \`aletha ratchet update\` to lower it`;
   if (existsSync(baselinePath)) throw new RatchetFailure([exists]);
   const linted = readLinted(eslintJson);
   if (linted.ruleLess.length > 0) {
@@ -270,7 +270,7 @@ function refuseUsage(action: "check" | "update" | "init", { base, admit }: Ratch
   if (!admit) return;
   if (action === "check" && base === undefined) {
     throw new RatchetFailure([
-      "ratchet check: --admit-new-rules needs --base <ref>; check alone compares with the working baseline, which `trellis ratchet update --admit-new-rules` writes",
+      "ratchet check: --admit-new-rules needs --base <ref>; check alone compares with the working baseline, which `aletha ratchet update --admit-new-rules` writes",
     ]);
   }
   if (action === "init") {

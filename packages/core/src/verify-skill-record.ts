@@ -3,7 +3,7 @@ import { readFrontmatter } from "./feature-map.ts";
 
 /**
  * The run record of one feature of a verify skill (#370): `features/<id>.run.json`, written only by
- * `trellis verify drive <id> --record` after a pass. It binds the feature id, the verdict, the date
+ * `aletha verify drive <id> --record` after a pass. It binds the feature id, the verdict, the date
  * and CLI version of the run, and the sha256 of each file the run took from the skill
  * (`verifyRecordFiles`). It is evidence for a reviewer, not a signature: a record written by hand
  * with the right hashes passes.
@@ -13,7 +13,7 @@ export const verifyRunRecordSchema = z.strictObject({
   feature: z.string().min(1),
   verdict: z.literal("ok", { error: 'must be "ok": only a passing run is recorded' }),
   date: z.iso.date(),
-  trellis: z.string().min(1),
+  aletha: z.string().min(1),
   files: z.record(
     z.string(),
     z.string().regex(/^[0-9a-f]{64}$/, { error: "must be a sha256 in lowercase hex" }),
@@ -247,7 +247,7 @@ export function lintVerifyRecords(input: VerifyRecordsInput): VerifyRecordsLint 
     findings.push({
       file: verifyMapPath(id),
       line: recordKeyLines(mapText).get("status") ?? null,
-      message: `status verified without a recorded passing run of these files (${problem}); run trellis verify drive ${id} --record`,
+      message: `status verified without a recorded passing run of these files (${problem}); run aletha verify drive ${id} --record`,
     });
   }
   findings.push(...orphanFindings(input));

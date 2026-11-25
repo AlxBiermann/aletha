@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "issue": 449,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "outside the evidence records the old name remains only in the App's login, the AGENTS.md note, the former evidence root and that root's line in the promoted CLI bundle",
+      "command": "test -z \"$(git grep -I -n -i trellis -- . ':!.aletha/evidence/**' | grep -v -E -e 'trellis-ai-workflow-agent' -e '^AGENTS\\.md:[0-9]+:.*(former|new) name' -e '^packages/core/src/evidence\\.ts:[0-9]+:.*\"\\.trellis/evidence/\"' -e '^tools/vendor/aletha\\.mjs:[0-9]+:const EVIDENCE_ROOTS = .*\"\\.trellis/evidence/\"')\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/449/P1.txt",
+      "sourceHash": "392c472ccd663b614d39f64bdb6fce7964c883dfc9f6f1a31ff58df8ff44e8ce",
+      "changeHash": "612f1de4a6bcd32fb8406adfc817ba195d97d1b8fba2ceb2bdfb3f3e4bbbb069"
+    },
+    {
+      "id": "P2",
+      "claim": "no tracked path carries the old name",
+      "command": "test -z \"$(git ls-files | grep -i trellis)\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/449/P2.txt",
+      "sourceHash": "392c472ccd663b614d39f64bdb6fce7964c883dfc9f6f1a31ff58df8ff44e8ce",
+      "changeHash": "612f1de4a6bcd32fb8406adfc817ba195d97d1b8fba2ceb2bdfb3f3e4bbbb069"
+    },
+    {
+      "id": "P3",
+      "claim": "Stage 0 accepts every moved record",
+      "command": "node --input-type=module -e 'import { readdirSync } from \"node:fs\"; import { EVIDENCE_ROOT, readBundle } from \"./tools/lib/evidence-bundle.mjs\"; const ns = readdirSync(EVIDENCE_ROOT).filter((n) => /^\\d+$/.test(n)); const bad = ns.filter((n) => readBundle(\".\", Number(n)).bundle === null); console.log(\"stage 0: \" + ns.length + \" records under \" + EVIDENCE_ROOT + \", \" + bad.length + \" refused \" + bad.join(\" \")); process.exit(bad.length === 0 && ns.length >= 152 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "^stage 0: 1[5-9][0-9] records under \\.aletha/evidence/, 0 refused",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/449/P3.txt",
+      "sourceHash": "392c472ccd663b614d39f64bdb6fce7964c883dfc9f6f1a31ff58df8ff44e8ce",
+      "changeHash": "612f1de4a6bcd32fb8406adfc817ba195d97d1b8fba2ceb2bdfb3f3e4bbbb069"
+    },
+    {
+      "id": "P4",
+      "claim": "the product schema accepts every moved record",
+      "command": "node --input-type=module -e 'import { readdirSync, readFileSync } from \"node:fs\"; import { EVIDENCE_ROOT, evidenceDir, parseEvidenceBundle } from \"./packages/core/src/evidence.ts\"; const ns = readdirSync(EVIDENCE_ROOT).filter((n) => /^\\d+$/.test(n)).map(Number); const bad = ns.filter((n) => { const dir = evidenceDir(n); try { parseEvidenceBundle(JSON.parse(readFileSync(dir + \"evidence.json\", \"utf8\")), n, readdirSync(dir, { withFileTypes: true }).map((e) => ({ name: e.name, isFile: e.isFile() }))); return false; } catch { return true; } }); console.log(\"core: \" + ns.length + \" records under \" + EVIDENCE_ROOT + \", \" + bad.length + \" refused \" + bad.join(\" \")); process.exit(bad.length === 0 && ns.length >= 152 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "^core: 1[5-9][0-9] records under \\.aletha/evidence/, 0 refused",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/449/P4.txt",
+      "sourceHash": "392c472ccd663b614d39f64bdb6fce7964c883dfc9f6f1a31ff58df8ff44e8ce",
+      "changeHash": "612f1de4a6bcd32fb8406adfc817ba195d97d1b8fba2ceb2bdfb3f3e4bbbb069"
+    },
+    {
+      "id": "P5",
+      "claim": "the committed bundles are what the renamed sources build",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/449/P5.txt",
+      "sourceHash": "392c472ccd663b614d39f64bdb6fce7964c883dfc9f6f1a31ff58df8ff44e8ce",
+      "changeHash": "612f1de4a6bcd32fb8406adfc817ba195d97d1b8fba2ceb2bdfb3f3e4bbbb069"
+    },
+    {
+      "id": "P6",
+      "claim": "merges before the rename keep their evidence in the metrics",
+      "command": "node packages/cli/src/bin.ts metrics changes --ref HEAD --format csv | awk -F, 'NR > 1 && $5 == \"yes\"' | wc -l | awk '{ exit !($1 >= 152) }'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/449/P6.txt",
+      "sourceHash": "392c472ccd663b614d39f64bdb6fce7964c883dfc9f6f1a31ff58df8ff44e8ce",
+      "changeHash": "612f1de4a6bcd32fb8406adfc817ba195d97d1b8fba2ceb2bdfb3f3e4bbbb069"
+    },
+    {
+      "id": "P7",
+      "claim": "the policy names the new repository and protects its own new path",
+      "command": "jq -e '.board.repo == \"AlxBiermann/aletha\" and (.protectedPaths | index(\".aletha/policy.json\")) != null' .aletha/policy.json",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/449/P7.txt",
+      "sourceHash": "392c472ccd663b614d39f64bdb6fce7964c883dfc9f6f1a31ff58df8ff44e8ce",
+      "changeHash": "612f1de4a6bcd32fb8406adfc817ba195d97d1b8fba2ceb2bdfb3f3e4bbbb069"
+    },
+    {
+      "id": "P8",
+      "claim": "the promoted CLI is called aletha",
+      "command": "node tools/vendor/aletha.mjs --help | grep -q '^Usage: aletha '",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/449/P8.txt",
+      "sourceHash": "392c472ccd663b614d39f64bdb6fce7964c883dfc9f6f1a31ff58df8ff44e8ce",
+      "changeHash": "612f1de4a6bcd32fb8406adfc817ba195d97d1b8fba2ceb2bdfb3f3e4bbbb069"
+    },
+    {
+      "id": "P9",
+      "claim": "the sort-order test passes with .aletha before .gitignore",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/propose.test.ts -t \"overlays the check files at the cited commit\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/449/P9.txt",
+      "sourceHash": "392c472ccd663b614d39f64bdb6fce7964c883dfc9f6f1a31ff58df8ff44e8ce",
+      "changeHash": "612f1de4a6bcd32fb8406adfc817ba195d97d1b8fba2ceb2bdfb3f3e4bbbb069"
+    },
+    {
+      "id": "P10",
+      "claim": "the former-name note is in AGENTS.md",
+      "command": "grep -c 'former name' AGENTS.md",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/449/P10.txt",
+      "sourceHash": "392c472ccd663b614d39f64bdb6fce7964c883dfc9f6f1a31ff58df8ff44e8ce",
+      "changeHash": "612f1de4a6bcd32fb8406adfc817ba195d97d1b8fba2ceb2bdfb3f3e4bbbb069"
+    },
+    {
+      "id": "P11",
+      "claim": "the static gate of the renamed tree is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/449/P11.txt",
+      "sourceHash": "392c472ccd663b614d39f64bdb6fce7964c883dfc9f6f1a31ff58df8ff44e8ce",
+      "changeHash": "612f1de4a6bcd32fb8406adfc817ba195d97d1b8fba2ceb2bdfb3f3e4bbbb069"
+    }
+  ]
+}

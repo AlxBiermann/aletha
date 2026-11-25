@@ -50,7 +50,7 @@ describe("BUNDLES", () => {
       },
     ]);
     expect([BUNDLE, PLUGIN_BUNDLE]).toEqual([
-      "tools/vendor/trellis.mjs",
+      "tools/vendor/aletha.mjs",
       "tools/vendor/eslint-plugin.mjs",
     ]);
   });
@@ -65,7 +65,7 @@ describe("BUNDLES", () => {
 
 describe("buildBundle of the ESLint plugin", () => {
   it("inlines only the plugin's own files, loads nothing, and gives the same bytes twice", () => {
-    const dir = tempDir("trellis-promote-test-");
+    const dir = tempDir("aletha-promote-test-");
     const first = buildBundle(BUNDLES[1], join(dir, "a.mjs"), ROOT);
     const second = buildBundle(BUNDLES[1], join(dir, "b.mjs"), ROOT);
     expect(first.error).toBeUndefined();
@@ -84,7 +84,7 @@ describe("buildBundle of the ESLint plugin", () => {
  * naming the entry and one export, or fails for an entry listed in `fail-entries`.
  */
 function fakeRepo() {
-  const root = tempDir("trellis-promote-repo-");
+  const root = tempDir("aletha-promote-repo-");
   mkdirSync(join(root, "node_modules", ".bin"), { recursive: true });
   const bin = join(root, "node_modules", ".bin", "rolldown");
   writeFileSync(
@@ -119,7 +119,7 @@ describe("main with both bundles", () => {
     const out = captureConsole();
     expect(main([], root)).toBe(0);
     expect(out.logged().map((line) => line.replace(/ \(.*$/, ""))).toEqual([
-      "promote: wrote tools/vendor/trellis.mjs",
+      "promote: wrote tools/vendor/aletha.mjs",
       "promote: wrote tools/vendor/eslint-plugin.mjs",
     ]);
     expect(readFileSync(join(root, PLUGIN_BUNDLE), "utf8")).toBe(
@@ -134,7 +134,7 @@ describe("main with both bundles", () => {
     main([], root);
     expect(main(["--check"], root)).toBe(0);
     expect(out.logged().slice(2)).toEqual([
-      expect.stringMatching(/^promote: tools\/vendor\/trellis\.mjs is up to date \(\d+ bytes, /),
+      expect.stringMatching(/^promote: tools\/vendor\/aletha\.mjs is up to date \(\d+ bytes, /),
       expect.stringMatching(/^promote: tools\/vendor\/eslint-plugin\.mjs is up to date \(/),
     ]);
   });
@@ -146,7 +146,7 @@ describe("main with both bundles", () => {
     writeFileSync(join(root, PLUGIN_BUNDLE), "stale\n");
     expect(main(["--check"], root)).toBe(1);
     expect(out.logged().slice(2)).toEqual([
-      expect.stringMatching(/^promote: tools\/vendor\/trellis\.mjs is up to date/),
+      expect.stringMatching(/^promote: tools\/vendor\/aletha\.mjs is up to date/),
     ]);
     expect(out.errors()).toEqual([
       "promote: tools/vendor/eslint-plugin.mjs differs from a fresh build of packages/eslint-plugin/src/index.ts (rolldown (unknown version))",
@@ -175,7 +175,7 @@ describe("main with both bundles", () => {
     const out = captureConsole();
     expect(main(["--check"], root)).toBe(1);
     expect(out.errors().map((line) => line.split(":")[1])).toEqual([
-      " tools/vendor/trellis.mjs",
+      " tools/vendor/aletha.mjs",
       " tools/vendor/eslint-plugin.mjs",
     ]);
   });
@@ -245,8 +245,8 @@ describe("buildBundle of the CLI", () => {
   // The build `pnpm promote --check` makes, into a temp dir: a product change that adds a foreign
   // import fails here, in its own PR, not at the next promote.
   it("passes the guard, and its one dynamic load is the admitted import of the skill host", () => {
-    const dir = tempDir("trellis-promote-test-");
-    const built = buildBundle(BUNDLES[0], join(dir, "trellis.mjs"), ROOT);
+    const dir = tempDir("aletha-promote-test-");
+    const built = buildBundle(BUNDLES[0], join(dir, "aletha.mjs"), ROOT);
     expect(built.error).toBeUndefined();
     const code = built.bytes.toString("utf8");
     const lines = code.split("\n");
@@ -277,7 +277,7 @@ const UNRELATED = "export const load = (x: string): Promise<unknown> => import(x
  * of `buildBundle` and the 1-based line numbers of `text` in the written bundle.
  */
 function guard(files) {
-  const root = tempDir("trellis-promote-guard-");
+  const root = tempDir("aletha-promote-guard-");
   symlinkSync(join(ROOT, "node_modules"), join(root, "node_modules"));
   writeFileSync(join(root, "tsconfig.json"), '{ "compilerOptions": { "module": "NodeNext" } }\n');
   const entry = Object.keys(files).map((path, i) => {
@@ -288,7 +288,7 @@ function guard(files) {
   const uses = Object.keys(files).map((_, i) => `m${String(i)}`);
   const bin = [...entry, `console.log(${uses.join(", ")});`, ""].join("\n");
   writeFileSync(join(root, "packages/cli/src/bin.ts"), bin);
-  const out = join(root, "out", "trellis.mjs");
+  const out = join(root, "out", "aletha.mjs");
   const bundle = { path: BUNDLE, entry: "packages/cli/src/bin.ts", tsconfig: "tsconfig.json" };
   const result = buildBundle(bundle, out, root);
   const lines = readFileSync(out, "utf8").split("\n");
@@ -396,7 +396,7 @@ describe("rolldownWarnings", () => {
 describe("canonicalModulePaths", () => {
   it("maps a store path reached through a linked node_modules back into the repo", () => {
     const code = [
-      "// ../../../../Users/me/trellis/node_modules/.pnpm/zod@4.6.7/node_modules/zod/index.js",
+      "// ../../../../Users/me/aletha/node_modules/.pnpm/zod@4.6.7/node_modules/zod/index.js",
       "// node_modules/.pnpm/commander@15.1.0/node_modules/commander/lib/error.js",
       "// packages/core/src/index.ts",
     ].join("\n");

@@ -14,7 +14,7 @@ import type { EvidenceRun } from "./evidence.ts";
 import { renderEvidenceSummary } from "./evidence-summary.ts";
 
 const HASH = "a".repeat(64);
-const FILE = ".trellis/evidence/7/evidence.json";
+const FILE = ".aletha/evidence/7/evidence.json";
 const STRAY =
   "a bundle folder holds only evidence.json, review.json, criteria.json, summary.md and the P<n>.txt transcripts";
 const plain = (text: string) => text;
@@ -27,7 +27,7 @@ function run(id: string, overrides: Record<string, unknown> = {}): Record<string
     command: "true",
     expectExit: 0,
     exitCode: 0,
-    transcript: `.trellis/evidence/7/${id}.txt`,
+    transcript: `.aletha/evidence/7/${id}.txt`,
     sourceHash: HASH,
     ...overrides,
   };
@@ -84,10 +84,10 @@ describe("parseEvidenceBundle", () => {
     expect(issuesOf(input, entries)).toEqual([
       `${FILE}: runs.0.sourceHash: must be 64 hex characters`,
       `${FILE}: runs.1.id: duplicate P1; each proof criterion has one run`,
-      `${FILE}: runs.1.transcript: must be ".trellis/evidence/7/P1.txt"`,
-      `.trellis/evidence/7/P3.txt: unexpected file; ${STRAY} of its runs`,
-      `.trellis/evidence/7/shots: unexpected entry; ${STRAY} of its runs`,
-      `${FILE}: P2: transcript .trellis/evidence/7/P2.txt is missing`,
+      `${FILE}: runs.1.transcript: must be ".aletha/evidence/7/P1.txt"`,
+      `.aletha/evidence/7/P3.txt: unexpected file; ${STRAY} of its runs`,
+      `.aletha/evidence/7/shots: unexpected entry; ${STRAY} of its runs`,
+      `${FILE}: P2: transcript .aletha/evidence/7/P2.txt is missing`,
     ]);
   });
 
@@ -105,7 +105,7 @@ describe("parseEvidenceBundle", () => {
 });
 
 describe("former evidence root", () => {
-  // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+  // A stand-in for a root the evidence lived under before it moved (`.aletha/evidence/` after #449).
   const FORMER = ".former/evidence/";
   const underFormer = bundle([run("P1", { transcript: `${FORMER}7/P1.txt` })]);
 
@@ -215,7 +215,7 @@ describe("renderEvidenceSummary", () => {
     const text = renderEvidenceSummary([p("P1")], () => `${transcript}\n`, plain);
     expect(text).toContain("line 60\n```");
     expect(text).not.toContain("line 61");
-    expect(text).toContain("… 5 more lines in `.trellis/evidence/7/P1.txt`");
+    expect(text).toContain("… 5 more lines in `.aletha/evidence/7/P1.txt`");
   });
 
   it("marks an output assertion that does not match", () => {

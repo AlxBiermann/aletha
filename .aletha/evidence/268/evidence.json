@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 268,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A close that loses the race to GitHub still sets Done and returns one line",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs -t \"GitHub closed it meanwhile\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/268/P1.txt",
+      "sourceHash": "305dcb39713941b33b9195ffab0fdcd5f85ad964ffb98f93be76553c77c3a6e7",
+      "changeHash": "71a72c333733dbca84e486dd56237eececbc9afb721f26873ba8246de5b77223"
+    },
+    {
+      "id": "P2",
+      "claim": "A close that fails while the issue stays open still refuses, naming issue and error",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs -t \"a failed close on an open issue refuses\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/268/P2.txt",
+      "sourceHash": "305dcb39713941b33b9195ffab0fdcd5f85ad964ffb98f93be76553c77c3a6e7",
+      "changeHash": "71a72c333733dbca84e486dd56237eececbc9afb721f26873ba8246de5b77223"
+    },
+    {
+      "id": "P3",
+      "claim": "An issue GitHub closed before the read is not closed again; status labels removed",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs -t \"a closed issue is not closed again\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/268/P3.txt",
+      "sourceHash": "305dcb39713941b33b9195ffab0fdcd5f85ad964ffb98f93be76553c77c3a6e7",
+      "changeHash": "71a72c333733dbca84e486dd56237eececbc9afb721f26873ba8246de5b77223"
+    },
+    {
+      "id": "P4",
+      "claim": "ship's finish path prints the line and merged:, then removes the worktree in one run",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs -t \"the finish path after a lost close race\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/268/P4.txt",
+      "sourceHash": "305dcb39713941b33b9195ffab0fdcd5f85ad964ffb98f93be76553c77c3a6e7",
+      "changeHash": "71a72c333733dbca84e486dd56237eececbc9afb721f26873ba8246de5b77223"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/268/P5.txt",
+      "sourceHash": "305dcb39713941b33b9195ffab0fdcd5f85ad964ffb98f93be76553c77c3a6e7",
+      "changeHash": "71a72c333733dbca84e486dd56237eececbc9afb721f26873ba8246de5b77223"
+    }
+  ]
+}

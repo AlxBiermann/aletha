@@ -79,7 +79,7 @@ function DarkMode() {
 export function ReferenceApp() {
   return (
     <main>
-      <h1>Trellis reference app</h1>
+      <h1>Aletha reference app</h1>
       <Counter />
       <Todos />
       <DarkMode />

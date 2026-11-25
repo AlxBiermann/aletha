@@ -6,14 +6,14 @@
 // `eslint-plugin-bundle` driver and by
 // `pnpm exec eslint --config fixtures/eslint-plugin-bundle/electron-preset.config.mjs <file>`.
 import tseslint from "typescript-eslint";
-import trellis from "../../tools/vendor/eslint-plugin.mjs";
+import aletha from "../../tools/vendor/eslint-plugin.mjs";
 
 export default [
   { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } },
-  trellis.configs.node,
-  trellis.configs.electron,
+  aletha.configs.node,
+  aletha.configs.electron,
   {
     files: ["fixtures/reference/**"],
-    rules: { "trellis/no-comments": "off" },
+    rules: { "aletha/no-comments": "off" },
   },
 ];

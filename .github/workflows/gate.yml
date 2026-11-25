@@ -54,7 +54,7 @@ jobs:
           sparse-checkout: |
             /tools/
             /.nvmrc
-            /.trellis/policy.json
+            /.aletha/policy.json
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: pr/package.json
@@ -177,7 +177,7 @@ jobs:
       # tools/evidence.mjs also strips tokens from the proof environment.
       - name: Re-run evidence
         run: node tools/evidence.mjs rerun --check
-      # The page of the media the proofs above wrote again (`trellis evidence page`, PR code like
+      # The page of the media the proofs above wrote again (`aletha evidence page`, PR code like
       # every step here; nothing trusts the page). Wherever the job runs: on a dispatched run of a
       # ticket branch the page lands in that run's artifacts (no pull request, so no comment). Fail
       # closed: exactly three outcomes pass, a page, no registered media, or a branch that is not a
@@ -191,7 +191,7 @@ jobs:
           node packages/cli/src/bin.ts evidence page > "$RUNNER_TEMP/page.txt" 2>&1 || code=$?
           cat "$RUNNER_TEMP/page.txt"
           last=$(tail -n 1 "$RUNNER_TEMP/page.txt")
-          page='^page: (\.trellis/\.cache/evidence/[0-9]+/(evidence-[0-9]+\.html))$'
+          page='^page: (\.aletha/\.cache/evidence/[0-9]+/(evidence-[0-9]+\.html))$'
           if [ "$code" -eq 0 ] && [[ "$last" =~ $page ]]; then
             echo "path=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
             echo "name=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
@@ -200,12 +200,12 @@ jobs:
           elif [ "$code" -eq 1 ] && [[ "$last" == "evidence page: not on a ticket branch ("* ]]; then
             echo "not a ticket branch: nothing to upload"
           else
-            echo "::error::evidence page exited $code with the last line '$last'; expected 'page: <path>' under .trellis/.cache/evidence/, 'page: none (…)' or the not-on-a-ticket-branch refusal"
+            echo "::error::evidence page exited $code with the last line '$last'; expected 'page: <path>' under .aletha/.cache/evidence/, 'page: none (…)' or the not-on-a-ticket-branch refusal"
             exit 1
           fi
       # One file, unzipped, so GitHub can serve the HTML itself. The action authenticates with the
       # runner's runtime token, which run steps do not get; the job's `contents: read` suffices.
-      # Hidden files: the page lies under .trellis/.cache/. `overwrite` with the file's name (the
+      # Hidden files: the page lies under .aletha/.cache/. `overwrite` with the file's name (the
       # artifact's name when `archive` is false): a re-run attempt replaces the first attempt's page.
       - name: Upload the evidence page
         id: upload
@@ -266,7 +266,7 @@ jobs:
           fi
           node "$script" body > "$RUNNER_TEMP/comment.md"
           # Fail closed: a script that exited 0 without printing the body comments nothing.
-          if [ "$(head -n 1 "$RUNNER_TEMP/comment.md")" != "<!-- trellis:evidence-page -->" ]; then
+          if [ "$(head -n 1 "$RUNNER_TEMP/comment.md")" != "<!-- aletha:evidence-page -->" ]; then
             echo "::error::$script body exited 0 without the marker line"
             exit 1
           fi

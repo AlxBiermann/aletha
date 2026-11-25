@@ -1,5 +1,5 @@
 // The HTTP calls of the CLI's GitHub commands: the only code of the product that talks to GitHub.
-import { GithubResponseError, graphqlError, nextLink } from "@trellis/core";
+import { GithubResponseError, graphqlError, nextLink } from "@aletha/core";
 
 /** The `fetch` the client calls: Node's built-in one, or a stub in tests. */
 export type FetchFn = (url: URL, init: RequestInit) => Promise<Response>;
@@ -45,7 +45,7 @@ export interface Reply<T> {
 export interface GithubCaller {
   /** Starts every message, followed by `: ` (`metrics fetch`). */
   readonly command: string;
-  /** The `user-agent` header of every request (`trellis-metrics-fetch`). */
+  /** The `user-agent` header of every request (`aletha-metrics-fetch`). */
   readonly userAgent: string;
   /** What the token needs; printed on 401 and 403 and when no token is set. */
   readonly access: string;

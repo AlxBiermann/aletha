@@ -2,7 +2,7 @@ import { z } from "zod";
 import { EVIDENCE_ROOTS } from "./evidence.ts";
 
 /** Repo-relative path of the correction queue. */
-export const CORRECTIONS_PATH = ".trellis/corrections.jsonl";
+export const CORRECTIONS_PATH = ".aletha/corrections.jsonl";
 
 /**
  * Reserved class of a collected signal nobody has classified yet; the `correct` skill or a human
@@ -48,7 +48,7 @@ const correctionSchema = z.object({
   rule: z.string({ error: RULE_MESSAGE }).nullable(),
 });
 
-/** One line of `.trellis/corrections.jsonl`. */
+/** One line of `.aletha/corrections.jsonl`. */
 export type Correction = z.infer<typeof correctionSchema>;
 
 /**

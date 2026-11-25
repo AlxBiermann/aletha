@@ -1,12 +1,12 @@
-// Fixture proof of the `evidence` drive (`trellis evidence artifacts`): writes tiny synthetic media
-// into .trellis/.cache/drive/demo/ of the working directory under fixed names and prints the lines
-// `trellis drive web` prints for them. The bytes are inline so that nothing binary is committed:
+// Fixture proof of the `evidence` drive (`aletha evidence artifacts`): writes tiny synthetic media
+// into .aletha/.cache/drive/demo/ of the working directory under fixed names and prints the lines
+// `aletha drive web` prints for them. The bytes are inline so that nothing binary is committed:
 // a 1×1 PNG (70 bytes), a WebM EBML header (12 bytes, not playable), an empty zip (22 bytes) and
 // the video's chapter file. `--auto-numbered` writes and prints `screenshot-1.png` instead.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const OUT = ".trellis/.cache/drive/demo";
+const OUT = ".aletha/.cache/drive/demo";
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64",

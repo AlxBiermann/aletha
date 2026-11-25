@@ -1,11 +1,11 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Command } from "commander";
-import { VERIFY_DOCTOR_STEP, VERIFY_LAUNCH_STEP, VERIFY_STOP_STEP } from "@trellis/core";
-import type { VerifyCall, VerifyChildMessage } from "@trellis/core";
+import { VERIFY_DOCTOR_STEP, VERIFY_LAUNCH_STEP, VERIFY_STOP_STEP } from "@aletha/core";
+import type { VerifyCall, VerifyChildMessage } from "@aletha/core";
 
 /**
- * The child side of a run (`trellis verify host`, hidden): it imports the skill's `app.mjs` and
+ * The child side of a run (`aletha verify host`, hidden): it imports the skill's `app.mjs` and
  * drivers, gives them `ctx`, and runs the steps. It decides nothing: it reports each step's begin
  * and end and forwards every `ctx` call to the runner, which executes it and records failures.
  */
@@ -122,7 +122,7 @@ function makeCtx(spec: HostSpec, channel: Channel): object {
     session: spec.session,
     fail: (message: unknown) => channel.fail(String(message)),
     tempDir: () => channel.call({ kind: "tempDir" }),
-    trellis: (args: unknown, expect?: unknown) => channel.call({ kind: "trellis", args, expect }),
+    aletha: (args: unknown, expect?: unknown) => channel.call({ kind: "aletha", args, expect }),
     run: (command: unknown, args: unknown, expect?: unknown) =>
       channel.call({ kind: "run", command, args, expect }),
     start: (command: unknown, args: unknown, options?: unknown) =>
@@ -295,13 +295,13 @@ type InternalSend = (
 ) => boolean;
 
 /**
- * `trellis verify host`: waits for the runner's `start`, runs the steps, reports `done` and exits
+ * `aletha verify host`: waits for the runner's `start`, runs the steps, reports `done` and exits
  * 1 when a step failed. Ends with the runner: a lost channel ends the process.
  */
 async function runHost(): Promise<number> {
   const internalSend: unknown = Reflect.get(process, "_send");
   if (process.send === undefined || typeof internalSend !== "function") {
-    console.error("verify host: started only by trellis verify doctor|drive");
+    console.error("verify host: started only by aletha verify doctor|drive");
     return 2;
   }
   // `process.send` calls `this._send` when called, so the channel keeps Node's `_send` itself.
@@ -330,12 +330,12 @@ async function runHost(): Promise<number> {
 }
 
 /**
- * `trellis verify host` (hidden). Exits as soon as the runner has the `done` message, so nothing
+ * `aletha verify host` (hidden). Exits as soon as the runner has the `done` message, so nothing
  * the skill left running keeps the process alive; the runner kills the rest of its group.
  */
 export function hostCommand(): Command {
   return new Command("host")
-    .description("the child process of trellis verify doctor|drive; not for direct use")
+    .description("the child process of aletha verify doctor|drive; not for direct use")
     .action(async () => {
       process.exit(await runHost());
     });

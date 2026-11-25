@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "issue": 246,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The Claude Code hook command blocks a red ticket branch with this repo's next step",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \".checks |= map(select(.id != \\\"test\\\"))\" .trellis/gate.json > g.json && mv g.json .trellis/gate.json && echo \"{\\\"stop_hook_active\\\":false,\\\"session_id\\\":\\\"probe\\\"}\" | CLAUDE_PROJECT_DIR=\"$(pwd)\" sh -c \"$(jq -r \".hooks.Stop[0].hooks[0].command\" .claude/settings.json)\"'",
+      "expectExit": 0,
+      "expectOutput": "^\\{\"decision\":\"block\",\"reason\":\".*node tools/ticket\\.mjs block 999",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/246/P1.txt",
+      "sourceHash": "48fe0012500058513522bfc1bd9238426b0f7bfb5a71ea31fc29627743318082",
+      "changeHash": "bf0fbd44034825fdfe65670e5524599c730d57f573d36f22cc01c90bcd075fff"
+    },
+    {
+      "id": "P2",
+      "claim": "Off a ticket branch the Claude Code hook command prints nothing and exits 0",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'git checkout -q -b probe && echo \"{}\" | CLAUDE_PROJECT_DIR=\"$(pwd)\" sh -c \"$(jq -r \".hooks.Stop[0].hooks[0].command\" .claude/settings.json)\"; echo \"exit $?\"'",
+      "expectExit": 0,
+      "expectOutput": "^exit 0\\s*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/246/P2.txt",
+      "sourceHash": "48fe0012500058513522bfc1bd9238426b0f7bfb5a71ea31fc29627743318082",
+      "changeHash": "bf0fbd44034825fdfe65670e5524599c730d57f573d36f22cc01c90bcd075fff"
+    },
+    {
+      "id": "P3",
+      "claim": "The omp extension's cases pass",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/hooks/omp-extension.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/246/P3.txt",
+      "sourceHash": "48fe0012500058513522bfc1bd9238426b0f7bfb5a71ea31fc29627743318082",
+      "changeHash": "bf0fbd44034825fdfe65670e5524599c730d57f573d36f22cc01c90bcd075fff"
+    },
+    {
+      "id": "P4",
+      "claim": "The Claude Code hook command decides the fresh/continued red, blocked-marker and green cases as Stage 0 did",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'hook() { printf '\\''%s'\\'' \"$1\" | CLAUDE_PROJECT_DIR=\"$(pwd)\" sh -c \"$(jq -r '\\''.hooks.Stop[0].hooks[0].command'\\'' .claude/settings.json)\" > out.txt; echo \"$?\" >> codes.txt; if [ -s out.txt ]; then jq -r '\\''.decision'\\'' out.txt; else echo allow; fi; }\nonly() { jq --arg run \"$1\" '\\''.checks = [{\"id\": \"probe\", \"phase\": \"static\", \"run\": $run}]'\\'' .trellis/gate.json > g.json && mv g.json .trellis/gate.json; }\nonly false\necho \"fresh red: $(hook '\\''{\"stop_hook_active\":false,\"session_id\":\"p4\"}'\\'')\"\necho \"active red: $(hook '\\''{\"stop_hook_active\":true,\"session_id\":\"p4\"}'\\'')\"\necho \"active same red: $(hook '\\''{\"stop_hook_active\":true,\"session_id\":\"p4\"}'\\'')\"\nmkdir -p .trellis/.cache && touch .trellis/.cache/blocked-999\necho \"blocked marker: $(hook '\\''{\"stop_hook_active\":false,\"session_id\":\"p4\"}'\\'')\"\nrm .trellis/.cache/blocked-999\nonly true\necho \"green: $(hook '\\''{\"stop_hook_active\":false,\"session_id\":\"p4\"}'\\'')\"\necho \"exits: $(tr '\\''\\n'\\'' '\\'' '\\'' < codes.txt | sed '\\''s/ $//'\\'')\"'",
+      "expectExit": 0,
+      "expectOutput": "^fresh red: block\\nactive red: block\\nactive same red: allow\\nblocked marker: allow\\ngreen: allow\\nexits: 0 0 0 0 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/246/P4.txt",
+      "sourceHash": "48fe0012500058513522bfc1bd9238426b0f7bfb5a71ea31fc29627743318082",
+      "changeHash": "bf0fbd44034825fdfe65670e5524599c730d57f573d36f22cc01c90bcd075fff"
+    },
+    {
+      "id": "P5",
+      "claim": "A missing bundle holds a fresh stop with the fix through the Claude Code hook command",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'rm tools/vendor/trellis.mjs && echo \"{\\\"stop_hook_active\\\":false}\" | CLAUDE_PROJECT_DIR=\"$(pwd)\" sh -c \"$(jq -r \".hooks.Stop[0].hooks[0].command\" .claude/settings.json)\"'",
+      "expectExit": 0,
+      "expectOutput": "^\\{\"decision\":\"block\",\"reason\":\"[^\"]*tools/vendor/trellis\\.mjs is missing[^\"]*git checkout origin/main -- tools/vendor/trellis\\.mjs",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/246/P5.txt",
+      "sourceHash": "48fe0012500058513522bfc1bd9238426b0f7bfb5a71ea31fc29627743318082",
+      "changeHash": "bf0fbd44034825fdfe65670e5524599c730d57f573d36f22cc01c90bcd075fff"
+    },
+    {
+      "id": "P6",
+      "claim": "The launcher's own tests pass",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/hooks/stop.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/246/P6.txt",
+      "sourceHash": "48fe0012500058513522bfc1bd9238426b0f7bfb5a71ea31fc29627743318082",
+      "changeHash": "bf0fbd44034825fdfe65670e5524599c730d57f573d36f22cc01c90bcd075fff"
+    },
+    {
+      "id": "P7",
+      "claim": "No Stage 0 stop logic is left in the launcher; nothing names stop-last",
+      "command": "! grep -nE 'gate/run\\.mjs|stop-last|createHash|ticketBranch' tools/hooks/stop.mjs && grep -q 'tools/vendor/trellis.mjs' tools/hooks/stop.mjs && ! grep -rn 'stop-last' docs/architecture.md .agents/skills/verify-trellis/features/hook-stop.md packages/cli/src/hook tools/hooks",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/246/P7.txt",
+      "sourceHash": "48fe0012500058513522bfc1bd9238426b0f7bfb5a71ea31fc29627743318082",
+      "changeHash": "bf0fbd44034825fdfe65670e5524599c730d57f573d36f22cc01c90bcd075fff"
+    },
+    {
+      "id": "P8",
+      "claim": "The stop-gate row names hook:stop, the gate config and the bundle",
+      "command": "grep -F 'cannot end on a red gate' AGENTS.md | grep -F '`hook:stop`' | grep -F '`.trellis/gate.json`' | grep -F '`tools/vendor/trellis.mjs`'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/246/P8.txt",
+      "sourceHash": "48fe0012500058513522bfc1bd9238426b0f7bfb5a71ea31fc29627743318082",
+      "changeHash": "bf0fbd44034825fdfe65670e5524599c730d57f573d36f22cc01c90bcd075fff"
+    },
+    {
+      "id": "P9",
+      "claim": "The bundle is a fresh build",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "tools/vendor/trellis\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/246/P9.txt",
+      "sourceHash": "48fe0012500058513522bfc1bd9238426b0f7bfb5a71ea31fc29627743318082",
+      "changeHash": "bf0fbd44034825fdfe65670e5524599c730d57f573d36f22cc01c90bcd075fff"
+    },
+    {
+      "id": "P10",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/246/P10.txt",
+      "sourceHash": "48fe0012500058513522bfc1bd9238426b0f7bfb5a71ea31fc29627743318082",
+      "changeHash": "bf0fbd44034825fdfe65670e5524599c730d57f573d36f22cc01c90bcd075fff"
+    }
+  ]
+}

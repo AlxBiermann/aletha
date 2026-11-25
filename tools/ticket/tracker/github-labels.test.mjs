@@ -345,7 +345,7 @@ describe("Done after GitHub closed the issue itself (#268)", () => {
 
   it("the finish path after a lost close race prints the line and merged:, then removes the worktree", () => {
     race(true);
-    const base = realpathSync(mkdtempSync(join(tmpdir(), "trellis-finish-")));
+    const base = realpathSync(mkdtempSync(join(tmpdir(), "aletha-finish-")));
     const env = { PATH: process.env.PATH, HOME: base, GIT_CONFIG_GLOBAL: "/dev/null" };
     Object.assign(env, { GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "p", GIT_COMMITTER_NAME: "p" });
     Object.assign(env, { GIT_AUTHOR_EMAIL: "p@x.invalid", GIT_COMMITTER_EMAIL: "p@x.invalid" });
@@ -409,14 +409,14 @@ describe("the App's tracker lines", () => {
   });
 });
 
-const TRELLIS = { board: { owner: "AlxBiermann", number: 1, repo: "AlxBiermann/trellis" } };
+const ALETHA = { board: { owner: "AlxBiermann", number: 1, repo: "AlxBiermann/aletha" } };
 const FIELDS = trackerWorld().fields;
 
 describe("migrate-labels", () => {
   it("plans the export: one line per issue, skips Done and another repository", () => {
     const { rows, otherRepo } = exportRows(
       JSON.parse(readFileSync(FIXTURE, "utf8")),
-      "AlxBiermann/trellis",
+      "AlxBiermann/aletha",
     );
     const plan = planMigration(rows, FIELDS);
     expect([...renderPlan(plan, otherRepo), summaryLine(plan, false)]).toEqual([
@@ -448,13 +448,13 @@ describe("migrate-labels", () => {
   it("a dry run from an export makes no GitHub call", () => {
     stub = installStubGh(trackerWorld());
     const lines = [];
-    migrateLabels({ policy: TRELLIS, from: FIXTURE, apply: false, say: (l) => lines.push(l) });
+    migrateLabels({ policy: ALETHA, from: FIXTURE, apply: false, say: (l) => lines.push(l) });
     expect(lines.at(-1)).toBe("dry run: 5 issues, nothing written");
     expect(stub.calls()).toEqual([]);
   });
 
   it("--apply writes the planned labels, and a second run writes nothing", () => {
-    const world = { ...trackerWorld(), repo: "AlxBiermann/trellis", labels: [] };
+    const world = { ...trackerWorld(), repo: "AlxBiermann/aletha", labels: [] };
     world.issues = {};
     for (const n of [101, 102, 103, 104, 105, 106, 107, 109, 120]) {
       world.issues[n] = { number: n, title: `#${n}`, state: "OPEN", labels: [], url: `u/${n}` };
@@ -465,7 +465,7 @@ describe("migrate-labels", () => {
     const run = () => {
       const lines = [];
       const error = refusal(() =>
-        migrateLabels({ policy: TRELLIS, from: FIXTURE, apply: true, say: (l) => lines.push(l) }),
+        migrateLabels({ policy: ALETHA, from: FIXTURE, apply: true, say: (l) => lines.push(l) }),
       );
       return { lines, error };
     };
@@ -506,18 +506,18 @@ describe("migrate-labels", () => {
   });
 
   it("refuses input that is not a board export, or holds no issue of the repository", () => {
-    expect(refusal(() => exportRows({}, "AlxBiermann/trellis")).message).toBe(
+    expect(refusal(() => exportRows({}, "AlxBiermann/aletha")).message).toBe(
       "the board export has no items list",
     );
-    const dir = mkdtempSync(join(tmpdir(), "trellis-export-"));
+    const dir = mkdtempSync(join(tmpdir(), "aletha-export-"));
     try {
       const other = join(dir, "other.json");
       writeFileSync(other, JSON.stringify({ items: [] }));
       const say = () => undefined;
       const error = refusal(() =>
-        migrateLabels({ policy: TRELLIS, from: other, apply: false, say }),
+        migrateLabels({ policy: ALETHA, from: other, apply: false, say }),
       );
-      expect(error.message).toBe(`the board export ${other} holds no issue of AlxBiermann/trellis`);
+      expect(error.message).toBe(`the board export ${other} holds no issue of AlxBiermann/aletha`);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

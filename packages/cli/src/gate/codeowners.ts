@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { CodeownersError, codeownersDifference, renderCodeowners } from "@trellis/core";
+import { CodeownersError, codeownersDifference, renderCodeowners } from "@aletha/core";
 import { readPolicyFile, reportInvalidPolicy } from "../policy/index.ts";
 
 /** Compares the file at `file` with the `expected` rendering; returns the exit code. */
@@ -24,12 +24,12 @@ function checkFile(expected: string, file: string, policyPath: string): number {
   );
   console.error(`  expected: ${String(expectedLine)}`);
   console.error(`  found:    ${String(foundLine)}`);
-  console.error(`  fix: trellis gate codeowners --policy ${policyPath} > ${file}`);
+  console.error(`  fix: aletha gate codeowners --policy ${policyPath} > ${file}`);
   return 1;
 }
 
 /**
- * `trellis gate codeowners`: prints the CODEOWNERS text that the policy at `policyPath` implies,
+ * `aletha gate codeowners`: prints the CODEOWNERS text that the policy at `policyPath` implies,
  * or with `check` compares the file at that path with it; returns the exit code.
  */
 export function runCodeowners(policyPath: string, check: string | undefined): number {

@@ -64,7 +64,7 @@ function git(cwd, ...args) {
 const temps = [];
 beforeEach(() => {
   for (const key of Object.keys(process.env)) {
-    if (/^(GIT|GH|TRELLIS)_/.test(key)) vi.stubEnv(key, undefined);
+    if (/^(GIT|GH|ALETHA)_/.test(key)) vi.stubEnv(key, undefined);
   }
   vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
@@ -172,7 +172,7 @@ done(1, "", "stub gh: unexpected call: " + args.join(" "));
  * branches (`author`), one that moves main (`seed`) and one the stub updates PRs in (`github`).
  */
 function world() {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-keep-current-run-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-keep-current-run-"));
   temps.push(dir);
   const origin = join(dir, "origin.git");
   git(dir, "init", "-q", "--bare", "-b", "main", origin);

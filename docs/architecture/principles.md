@@ -1,24 +1,24 @@
 # Principles as architecture
 
-1. **Deterministic CLI, judgment in skills.** Trellis has no model of its own. Everything checkable
+1. **Deterministic CLI, judgment in skills.** Aletha has no model of its own. Everything checkable
    (schema, lint, drift, ratchet, gate, metrics) is CLI code. Everything that needs judgment (repo
    interview, forming correction classes, slicing tickets) is a skill that the user's harness runs;
    the CLI validates its result.
-2. **Repo files are the contracts.** `.trellis/policy.json`, `.trellis/corrections.jsonl`,
-   `.trellis/evidence/<issue>/evidence.json`, `.trellis/baseline.json`, the feature map under
+2. **Repo files are the contracts.** `.aletha/policy.json`, `.aletha/corrections.jsonl`,
+   `.aletha/evidence/<issue>/evidence.json`, `.aletha/baseline.json`, the feature map under
    `.agents/skills/verify-<app>/features/`, and the rule table in `AGENTS.md`.
 3. **The gate bootstraps like a compiler.** Stage 0 is dependency-free Node scripts under `tools/`
-   (protected). Stage 1 is the product CLI bundled into one file, `tools/vendor/trellis.mjs`, and
+   (protected). Stage 1 is the product CLI bundled into one file, `tools/vendor/aletha.mjs`, and
    the ESLint plugin bundled into `tools/vendor/eslint-plugin.mjs`, updated only by a human-merged
    promote PR. The gate never runs from the working-tree code it checks.
 4. **One command everywhere.** `pnpm gate` runs every check in pre-push and locally; the stop
-   hooks run the same checks through the product runner over `.trellis/gate.json`, one row per
+   hooks run the same checks through the product runner over `.aletha/gate.json`, one row per
    check. CI runs the same checks split by phase, so the required job `gate` executes no PR code
    beyond protected config; `gate-exec`, also required, runs the PR's tests and proofs without a
    token (see [One command and the CI jobs](one-command.md)).
-5. **Three packages in the MVP**, more only with a second consumer: `@trellis/core` (pure, depends
-   only on `zod`), `@trellis/cli` (IO and commands, one folder `src/<module>/` per module),
-   `@trellis/eslint-plugin` (presets). All are `private: true`. Development runs directly from the
+5. **Three packages in the MVP**, more only with a second consumer: `@aletha/core` (pure, depends
+   only on `zod`), `@aletha/cli` (IO and commands, one folder `src/<module>/` per module),
+   `@aletha/eslint-plugin` (presets). All are `private: true`. Development runs directly from the
    `.ts` sources through Node type stripping (`erasableSyntaxOnly`, `.ts` import paths); there is no
    build step.
 6. **Separate agent identity.** Agents act as the GitHub App `trellis-ai-workflow-agent[bot]`
@@ -33,7 +33,7 @@
    enables auto-merge for such a PR; harness hooks forbid `gh pr merge` (advisory). What this does
    not cover yet is under [Still exposed](base-judges-pr.md) and [Rollback](agent-identity.md).
 7. **Auto-merge from day 1** for PRs without protected paths. This is an owner decision that departs
-   from PRD principle 3 and is recorded as an override in `.trellis/policy.json`. Safeguards: the
+   from PRD principle 3 and is recorded as an override in `.aletha/policy.json`. Safeguards: the
    required checks `gate`, `gate-exec` (CI re-runs every evidence command) and `workflow-lint`
    with "branch up to date", the expected ruleset that `ship` checks before arming (see
    [Ruleset drift](ruleset.md)), a WIP limit of 5 tickets in progress (`wip.maxInProgress`; what

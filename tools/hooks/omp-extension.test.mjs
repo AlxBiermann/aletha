@@ -1,7 +1,7 @@
-// The omp extension `.omp/hooks/pre/trellis.ts` as omp loads it: its handlers registered on a fake
+// The omp extension `.omp/hooks/pre/aletha.ts` as omp loads it: its handlers registered on a fake
 // `pi`, run against temp git repos. The stop launcher judges its own checkout, so each repo holds
 // copies of the extension, the launcher and the vendored bundle; the bundle's `hook stop` runs for
-// real over the repo's own `.trellis/gate.json`.
+// real over the repo's own `.aletha/gate.json`.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { writeFileSync } from "node:fs";
@@ -15,7 +15,7 @@ import { BUNDLE } from "../promote.mjs";
 
 const LAUNCHER = "tools/hooks/stop.mjs";
 const COPIED = [
-  ".omp/hooks/pre/trellis.ts",
+  ".omp/hooks/pre/aletha.ts",
   LAUNCHER,
   "tools/hooks/command-guard.mjs",
   "tools/lib/bundle.mjs",
@@ -24,16 +24,16 @@ const COPIED = [
   BUNDLE,
   POLICY_FILE,
 ];
-const STATE = ".trellis/.cache/stop-state.json";
+const STATE = ".aletha/.cache/stop-state.json";
 const SESSION = "omp-session-1";
 const NEXT = "Fix it, then ship #{issue}.";
 const ISSUE = 7;
 const TICKET_BRANCH = `${loadPolicy().branchPrefix}${String(ISSUE)}-probe`;
 const GIT_ENV = {
-  GIT_AUTHOR_NAME: "trellis-test",
-  GIT_AUTHOR_EMAIL: "test@trellis.invalid",
-  GIT_COMMITTER_NAME: "trellis-test",
-  GIT_COMMITTER_EMAIL: "test@trellis.invalid",
+  GIT_AUTHOR_NAME: "aletha-test",
+  GIT_AUTHOR_EMAIL: "test@aletha.invalid",
+  GIT_COMMITTER_NAME: "aletha-test",
+  GIT_COMMITTER_EMAIL: "test@aletha.invalid",
 };
 
 // The extension spawns the launcher with this process's environment: no inherited git variable
@@ -72,7 +72,7 @@ function gateConfig(command) {
     checks: [{ id: "probe", phase: "static", run: command }],
     stop: { next: NEXT },
   };
-  writeFileSync(join(root, ".trellis/gate.json"), `${JSON.stringify(config)}\n`);
+  writeFileSync(join(root, ".aletha/gate.json"), `${JSON.stringify(config)}\n`);
 }
 
 /**
@@ -80,7 +80,7 @@ function gateConfig(command) {
  * its `origin/main`), checked out on `branch`; the handlers of its copied extension.
  */
 async function repo({ command = "false", branch = TICKET_BRANCH, omit = [] } = {}) {
-  root = mkdtempSync(join(tmpdir(), "trellis-omp-"));
+  root = mkdtempSync(join(tmpdir(), "aletha-omp-"));
   for (const file of COPIED.filter((path) => !omit.includes(path))) {
     mkdirSync(join(root, dirname(file)), { recursive: true });
     copyFileSync(join(ROOT, file), join(root, file));
@@ -93,7 +93,7 @@ async function repo({ command = "false", branch = TICKET_BRANCH, omit = [] } = {
   if (branch !== "main") git("checkout", "-q", "-b", branch);
   const handlers = {};
   const pi = { on: (event, handler) => (handlers[event] = handler) };
-  const extension = await import(pathToFileURL(join(root, ".omp/hooks/pre/trellis.ts")).href);
+  const extension = await import(pathToFileURL(join(root, ".omp/hooks/pre/aletha.ts")).href);
   extension.default(pi);
   return handlers;
 }
@@ -117,8 +117,8 @@ describe("session_stop", () => {
     rmSync(root, { recursive: true, force: true });
 
     const blocked = await repo();
-    mkdirSync(join(root, ".trellis/.cache"), { recursive: true });
-    writeFileSync(join(root, `.trellis/.cache/blocked-${String(ISSUE)}`), "");
+    mkdirSync(join(root, ".aletha/.cache"), { recursive: true });
+    writeFileSync(join(root, `.aletha/.cache/blocked-${String(ISSUE)}`), "");
     expect(stop(blocked, false)).toBeUndefined();
     rmSync(root, { recursive: true, force: true });
 
@@ -132,7 +132,7 @@ describe("session_stop", () => {
     expect(stop(handlers, false)?.additionalContext).toMatch(/\n\nFix it, then ship #7\.$/);
     expect(stop(handlers, true)?.additionalContext).toMatch(/\n\nFix it, then ship #7\.$/);
     expect(stop(handlers, true)?.additionalContext).toMatch(
-      /\n\nRound 3 and the gate is still red: stop fixing\. Hand over to a human: .*`\.trellis\/\.cache\/blocked-7` lets the session stop\)\.$/,
+      /\n\nRound 3 and the gate is still red: stop fixing\. Hand over to a human: .*`\.aletha\/\.cache\/blocked-7` lets the session stop\)\.$/,
     );
     expect(stop(handlers, true)).toBeUndefined();
     expect(existsSync(join(root, STATE))).toBe(false);
@@ -143,7 +143,7 @@ describe("session_stop", () => {
     const result = stop(handlers, false);
     expect(result?.continue).toBe(true);
     expect(result?.additionalContext).toContain(
-      "tools/vendor/trellis.mjs is missing; restore it with `git checkout origin/main -- tools/vendor/trellis.mjs`",
+      "tools/vendor/aletha.mjs is missing; restore it with `git checkout origin/main -- tools/vendor/aletha.mjs`",
     );
     expect(stop(handlers, true)).toBeUndefined();
   });
@@ -153,7 +153,7 @@ describe("session_stop", () => {
     const result = stop(handlers, false);
     expect(result?.continue).toBe(true);
     expect(result?.additionalContext).toMatch(
-      /^The Trellis stop gate \(tools\/hooks\/stop\.mjs\) gave no verdict: exit 1\n[\s\S]*Cannot find module/,
+      /^The Aletha stop gate \(tools\/hooks\/stop\.mjs\) gave no verdict: exit 1\n[\s\S]*Cannot find module/,
     );
     expect(stop(handlers, true)).toBeUndefined();
   });

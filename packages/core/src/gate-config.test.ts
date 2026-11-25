@@ -31,7 +31,7 @@ describe("parseGateConfig", () => {
   it("returns the parsed config, checks in file order", () => {
     const config = { schema: 1, checks: [lint, test] };
     expect(parseGateConfig(config)).toEqual(config);
-    expect(GATE_CONFIG_PATH).toBe(".trellis/gate.json");
+    expect(GATE_CONFIG_PATH).toBe(".aletha/gate.json");
   });
 
   it("names both indexes of a duplicate id", () => {
@@ -112,11 +112,11 @@ describe("parseGateConfig: autofix", () => {
 
   it("autofix: refuses it on every built-in check (use)", () => {
     const uses = [
-      "trellis/map-lint",
-      "trellis/map-drift",
-      "trellis/corrections",
-      "trellis/skills",
-      "trellis/codeowners",
+      "aletha/map-lint",
+      "aletha/map-drift",
+      "aletha/corrections",
+      "aletha/skills",
+      "aletha/codeowners",
     ];
     const checks = uses.map((use, index) => ({ id: `b${String(index)}`, use, autofix: "true" }));
     expect(issuesOf({ schema: 1, checks })).toEqual(
@@ -285,7 +285,7 @@ describe("parseGateConfig and checkPhase: phase", () => {
       { ...lint, phase: "static" },
       { ...test, phase: "exec" },
       { id: "undeclared", run: "true" },
-      { id: "feature-map", use: "trellis/map-lint" },
+      { id: "feature-map", use: "aletha/map-lint" },
     );
     const parsed = parseGateConfig(input);
     expect(parsed).toEqual(input);
@@ -305,7 +305,7 @@ describe("parseGateConfig and checkPhase: phase", () => {
 
   it("refuses a phase on a built-in, also the phase it has anyway", () => {
     for (const phase of ["static", "exec"]) {
-      expect(issuesOf(config({ id: "feature-map", use: "trellis/map-lint", phase }))).toEqual([
+      expect(issuesOf(config({ id: "feature-map", use: "aletha/map-lint", phase }))).toEqual([
         "checks.0.phase: not allowed with use; a built-in is static",
       ]);
     }
@@ -354,8 +354,8 @@ describe("planCheck for --changed", () => {
 });
 
 describe("parseGateConfig: built-in checks (use)", () => {
-  const mapLint = { id: "feature-map", use: "trellis/map-lint" };
-  const mapDrift = { id: "map-drift", use: "trellis/map-drift" };
+  const mapLint = { id: "feature-map", use: "aletha/map-lint" };
+  const mapDrift = { id: "map-drift", use: "aletha/map-drift" };
   const config = (...checks: object[]) => ({ schema: 1, checks });
 
   it("accepts both built-ins with their options and a fix, next to run checks", () => {
@@ -377,22 +377,22 @@ describe("parseGateConfig: built-in checks (use)", () => {
   });
 
   it("refuses an unknown use, listing the known built-ins", () => {
-    expect(issuesOf(config({ id: "x", use: "trellis/nope" }))).toEqual([
-      'checks.0.use: unknown built-in check "trellis/nope"; known: trellis/codeowners, trellis/corrections, trellis/map-drift, trellis/map-lint, trellis/skills',
+    expect(issuesOf(config({ id: "x", use: "aletha/nope" }))).toEqual([
+      'checks.0.use: unknown built-in check "aletha/nope"; known: aletha/codeowners, aletha/corrections, aletha/map-drift, aletha/map-lint, aletha/skills',
     ]);
     expect(issuesOf(config({ id: "x", use: "toString" }))[0]).toMatch(/^checks\.0\.use: unknown/);
   });
 
   it("refuses dir and base on a check of another built-in or a run check", () => {
     expect(issuesOf(config({ ...mapDrift, dir: "docs" }))).toEqual([
-      "checks.0.dir: only with use trellis/map-lint",
+      "checks.0.dir: only with use aletha/map-lint",
     ]);
     expect(issuesOf(config({ ...mapLint, base: "main" }))).toEqual([
-      "checks.0.base: only with use trellis/map-drift",
+      "checks.0.base: only with use aletha/map-drift",
     ]);
     expect(issuesOf(config({ ...lint, dir: "docs", base: "main" }))).toEqual([
-      "checks.0.dir: only with use trellis/map-lint",
-      "checks.0.base: only with use trellis/map-drift",
+      "checks.0.dir: only with use aletha/map-lint",
+      "checks.0.base: only with use aletha/map-drift",
     ]);
   });
 
@@ -416,10 +416,10 @@ describe("planCheck: built-in checks", () => {
   const [mapLint, mapDrift, lintIn, driftFrom] = parseGateConfig({
     schema: 1,
     checks: [
-      { id: "feature-map", use: "trellis/map-lint" },
-      { id: "map-drift", use: "trellis/map-drift" },
-      { id: "docs-map", use: "trellis/map-lint", dir: "it's/features", fix: "own fix" },
-      { id: "develop-drift", use: "trellis/map-drift", base: "refs/remotes/origin/develop" },
+      { id: "feature-map", use: "aletha/map-lint" },
+      { id: "map-drift", use: "aletha/map-drift" },
+      { id: "docs-map", use: "aletha/map-lint", dir: "it's/features", fix: "own fix" },
+      { id: "develop-drift", use: "aletha/map-drift", base: "refs/remotes/origin/develop" },
     ],
   }).checks;
   if (!mapLint || !mapDrift || !lintIn || !driftFrom) throw new Error("fixture checks missing");
@@ -464,10 +464,10 @@ describe("planCheck: built-in checks", () => {
     expect(lintPlan.expect.line.test("x\nmap lint ok: 12 file(s)\n")).toBe(true);
     expect(lintPlan.expect.line.test("map lint ok: 0 file(s)")).toBe(false);
     expect(lintPlan.expect.missing).toBe(
-      "trellis map lint exited 0 without its result line (^map lint ok: [1-9]\\d* file\\(s\\)$)",
+      "aletha map lint exited 0 without its result line (^map lint ok: [1-9]\\d* file\\(s\\)$)",
     );
     expect(driftPlan.expect.line.test("map drift ok: 3 map file(s), 0 changed file(s)")).toBe(true);
-    expect(driftPlan.expect.missing).toMatch(/^trellis map drift exited 0 without its result/);
+    expect(driftPlan.expect.missing).toMatch(/^aletha map drift exited 0 without its result/);
   });
 
   it("needs the running CLI's command line", () => {
@@ -481,18 +481,18 @@ describe("planCheck: built-ins corrections, skills and codeowners", () => {
   const checks = parseGateConfig({
     schema: 1,
     checks: [
-      { id: "corrections", use: "trellis/corrections" },
-      { id: "skills", use: "trellis/skills" },
-      { id: "codeowners", use: "trellis/codeowners" },
+      { id: "corrections", use: "aletha/corrections" },
+      { id: "skills", use: "aletha/skills" },
+      { id: "codeowners", use: "aletha/codeowners" },
       {
         id: "owned",
-        use: "trellis/codeowners",
+        use: "aletha/codeowners",
         fix: "node tools/gate/checks/codeowners.mjs --write",
       },
     ],
   }).checks;
-  const cli = ["/usr/bin/node", "/judge/tools/vendor/trellis.mjs"];
-  const prefix = "'/usr/bin/node' '/judge/tools/vendor/trellis.mjs'";
+  const cli = ["/usr/bin/node", "/judge/tools/vendor/aletha.mjs"];
+  const prefix = "'/usr/bin/node' '/judge/tools/vendor/aletha.mjs'";
   const plans = checks.map((check) => {
     const plan = planCheck(check, { cli, changedFiles: [] });
     if (!("expect" in plan)) throw new Error("no result line");
@@ -503,7 +503,7 @@ describe("planCheck: built-ins corrections, skills and codeowners", () => {
 
   it("each runs its command with the running CLI, in full under --changed", () => {
     expect(plans.map(({ command }) => command)).toEqual([
-      `${prefix} 'correct' 'check' '--file' '.trellis/corrections.jsonl'`,
+      `${prefix} 'correct' 'check' '--file' '.aletha/corrections.jsonl'`,
       `${prefix} 'skills' 'lint'`,
       `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
       `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
@@ -514,7 +514,7 @@ describe("planCheck: built-ins corrections, skills and codeowners", () => {
     expect(plans.map(({ fix }) => fix)).toEqual([
       "line format: see the `correct` skill",
       "correct the SKILL.md frontmatter",
-      "trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS",
+      "aletha gate codeowners --policy .aletha/policy.json > .github/CODEOWNERS",
       "node tools/gate/checks/codeowners.mjs --write",
     ]);
   });
@@ -527,10 +527,10 @@ describe("planCheck: built-ins corrections, skills and codeowners", () => {
     expect(codeowners.expect.line.test("codeowners ok: .github/CODEOWNERS\n")).toBe(true);
     expect(codeowners.expect.line.test("codeowners ok: CODEOWNERS")).toBe(false);
     expect(plans.map(({ expect: { missing } }) => missing)).toEqual([
-      "trellis correct check exited 0 without its result line (^corrections ok: [0-9]+ line\\(s\\)$)",
-      "trellis skills lint exited 0 without its result line (^skills ok: )",
-      "trellis gate codeowners exited 0 without its result line (^codeowners ok: \\.github\\/CODEOWNERS$)",
-      "trellis gate codeowners exited 0 without its result line (^codeowners ok: \\.github\\/CODEOWNERS$)",
+      "aletha correct check exited 0 without its result line (^corrections ok: [0-9]+ line\\(s\\)$)",
+      "aletha skills lint exited 0 without its result line (^skills ok: )",
+      "aletha gate codeowners exited 0 without its result line (^codeowners ok: \\.github\\/CODEOWNERS$)",
+      "aletha gate codeowners exited 0 without its result line (^codeowners ok: \\.github\\/CODEOWNERS$)",
     ]);
   });
 
@@ -541,9 +541,9 @@ describe("planCheck: built-ins corrections, skills and codeowners", () => {
       false,
     );
     const fixLine =
-      "  fix: trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS";
+      "  fix: aletha gate codeowners --policy .aletha/policy.json > .github/CODEOWNERS";
     expect(codeowners.expect.omit?.test(fixLine)).toBe(true);
-    expect(codeowners.expect.omit?.test('  found:    "  fix: trellis gate codeowners x"')).toBe(
+    expect(codeowners.expect.omit?.test('  found:    "  fix: aletha gate codeowners x"')).toBe(
       false,
     );
   });

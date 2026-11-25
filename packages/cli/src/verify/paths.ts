@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** The output directory of a session below the base directory. */
-const DRIVE_CACHE = ".trellis/.cache/drive";
+const DRIVE_CACHE = ".aletha/.cache/drive";
 
 /** The git top level of `cwd` (the nearest ancestor holding `.git`), else `cwd` itself. */
 export function baseDir(cwd: string): string {
@@ -12,7 +12,7 @@ export function baseDir(cwd: string): string {
   }
 }
 
-/** The output directory: `--out` resolved against `cwd`, else `<base>/.trellis/.cache/drive/<session>`. */
+/** The output directory: `--out` resolved against `cwd`, else `<base>/.aletha/.cache/drive/<session>`. */
 export function outDir(cwd: string, session: string, out: string | undefined): string {
   return out === undefined ? join(baseDir(cwd), DRIVE_CACHE, session) : resolve(cwd, out);
 }

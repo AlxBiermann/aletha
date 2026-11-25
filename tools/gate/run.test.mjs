@@ -161,21 +161,21 @@ describe("the required gate job in .github/workflows/gate.yml", () => {
 });
 
 describe("test worker cap: the test check", () => {
-  it("is red on a bad TRELLIS_TEST_WORKERS before vitest starts", () => {
+  it("is red on a bad ALETHA_TEST_WORKERS before vitest starts", () => {
     const empty = mkdtempSync(join(tmpdir(), "gate-workers-"));
     try {
       const test = CHECKS.find((c) => c.id === "test");
       // `empty` has no node_modules: had vitest been looked up, the output would say so.
-      const result = test.run({ root: empty, env: { TRELLIS_TEST_WORKERS: "zero" } });
+      const result = test.run({ root: empty, env: { ALETHA_TEST_WORKERS: "zero" } });
       expect(result.status).toBe("fail");
-      expect(result.output).toMatch(/^TRELLIS_TEST_WORKERS="zero" is not a positive whole number/);
+      expect(result.output).toMatch(/^ALETHA_TEST_WORKERS="zero" is not a positive whole number/);
     } finally {
       rmSync(empty, { recursive: true, force: true });
     }
   });
 });
 
-describe("--row: one check for a row of .trellis/gate.json", () => {
+describe("--row: one check for a row of .aletha/gate.json", () => {
   const ROW_ALONE = "--row takes one check id and no --only, --phase, --fix or --durations";
   let dir;
   afterEach(() => {
@@ -186,8 +186,8 @@ describe("--row: one check for a row of .trellis/gate.json", () => {
   /** A tree whose correction queue is `content`. */
   function queue(content) {
     dir = mkdtempSync(join(tmpdir(), "gate-row-"));
-    mkdirSync(join(dir, ".trellis"));
-    writeFileSync(join(dir, ".trellis", "corrections.jsonl"), content);
+    mkdirSync(join(dir, ".aletha"));
+    writeFileSync(join(dir, ".aletha", "corrections.jsonl"), content);
     return dir;
   }
   /** Two lines that are not JSON: the check's output has two lines. */
@@ -291,8 +291,8 @@ describe("--row: one check for a row of .trellis/gate.json", () => {
     const result = row("corrections", brokenQueue());
     expect(result.status).toBe(1);
     expect(result.stderr).toBe("");
-    expect(result.stdout).toMatch(/^\.trellis\/corrections\.jsonl:1: invalid JSON \(/);
-    expect(result.stdout).toMatch(/^\.trellis\/corrections\.jsonl:2: invalid JSON \(/m);
+    expect(result.stdout).toMatch(/^\.aletha\/corrections\.jsonl:1: invalid JSON \(/);
+    expect(result.stdout).toMatch(/^\.aletha\/corrections\.jsonl:2: invalid JSON \(/m);
     expect(result.stdout).not.toMatch(/^(✔|✖|–|fix:|gate:)/m);
   });
 

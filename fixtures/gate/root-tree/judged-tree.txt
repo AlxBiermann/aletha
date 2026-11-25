@@ -1,1 +1,1 @@
-Only the judged tree holds this file: a check of fixtures/gate/root.json finds it only when it runs here (`trellis gate run --root fixtures/gate/root-tree`).
+Only the judged tree holds this file: a check of fixtures/gate/root.json finds it only when it runs here (`aletha gate run --root fixtures/gate/root-tree`).

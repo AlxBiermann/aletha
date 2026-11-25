@@ -1,5 +1,5 @@
-# Generated from .trellis/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.
-# Regenerate: trellis gate codeowners > .github/CODEOWNERS
+# Generated from .aletha/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.
+# Regenerate: aletha gate codeowners > .github/CODEOWNERS
 # Everything is owned, agentPaths are not, protectedPaths are again: the last match wins.
 * @AlxBiermann
 /packages/**
@@ -7,17 +7,17 @@
 /docs/**
 /.agents/skills/*/features/**
 /.agents/skills/*/references/**
-/.agents/skills/verify-trellis/drivers/*.mjs
-/.trellis/evidence/**
-/.trellis/corrections.jsonl
-/.trellis/baseline.json
+/.agents/skills/verify-aletha/drivers/*.mjs
+/.aletha/evidence/**
+/.aletha/corrections.jsonl
+/.aletha/baseline.json
 /README.md
 /.github/** @AlxBiermann
 /.githooks/** @AlxBiermann
 /.claude/** @AlxBiermann
 /.omp/** @AlxBiermann
-/.trellis/policy.json @AlxBiermann
-/.trellis/gate.json @AlxBiermann
+/.aletha/policy.json @AlxBiermann
+/.aletha/gate.json @AlxBiermann
 /tools/** @AlxBiermann
 **/eslint.config.* @AlxBiermann
 /.prettierrc* @AlxBiermann

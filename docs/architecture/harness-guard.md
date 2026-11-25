@@ -6,7 +6,7 @@
   any runner or wrapper, with an expanded argument or under `xargs`), `gh auth token`, `login`,
   `logout`, `switch`, `setup-git` and `refresh` (also after auth's own value options, after
   options before the group as cobra reads them, or with the group or subcommand built at run
-  time), assignments of `GH_CONFIG_DIR`, `TRELLIS_REAL_GH` and the
+  time), assignments of `GH_CONFIG_DIR`, `ALETHA_REAL_GH` and the
   GitHub token variables (prefix, also `+=`, `env`, `sudo`, `export`/`declare`; #126), and merges
   through `gh pr merge` or the API, also behind shell keywords, `gh` flags and
   `pnpm exec`/`npx`/`xargs`. It also denies running a
@@ -15,7 +15,7 @@
   lets `app-token.mjs exec` run only plain `gh api|issue|label|pr|release|repo|run|search|workflow`
   (no `--jq`, no `--` passing flags to git) and `git fetch|ls-remote|push` (no `--upload-pack`,
   `--receive-pack`, `--exec`), without variables, substitutions or expanded option words, with no
-  variable assignment but `TRELLIS_APP_CONFIG`, checked by the same rules and never with a word
+  variable assignment but `ALETHA_APP_CONFIG`, checked by the same rules and never with a word
   naming `GH_TOKEN`: the child holds the token. Hook input it cannot read is denied. The guard is
   advisory: it runs from the working tree, so the agent it guards can edit it, and it sees only the
   command line: not the scripts a command runs (a quoted command handed to `with-copy.mjs` or

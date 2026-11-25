@@ -240,7 +240,7 @@ describe("collectCorrections", () => {
       "+++ b/f",
       "@@ -0,0 +7 @@",
       `+${long}`,
-      "+++ b/.trellis/q.jsonl",
+      "+++ b/.aletha/q.jsonl",
       "@@ -0,0 +1 @@",
       `+{"note":"x(); // ${HACK}: y"}`,
     ].join("\n");
@@ -251,14 +251,14 @@ describe("collectCorrections", () => {
       history(() => diff),
       { github: null, skipPaths: new Set() },
     );
-    expect(entries.map((e) => e.source)).toEqual([`${sha}:f:7`, `${sha}:.trellis/q.jsonl:1`]);
+    expect(entries.map((e) => e.source)).toEqual([`${sha}:f:7`, `${sha}:.aletha/q.jsonl:1`]);
     expect(entries[0]?.note).toHaveLength("workaround comment: ".length + 200);
     expect(entries[0]?.note).toMatch(/^workaround comment: FIXME comment added in f:7: x+…$/);
     const skipping = collectCorrections(
       [commit],
       "2026-01-01",
       history(() => diff),
-      { github: null, skipPaths: new Set([".trellis/q.jsonl"]) },
+      { github: null, skipPaths: new Set([".aletha/q.jsonl"]) },
     );
     expect(skipping.entries.map((e) => e.source)).toEqual([`${sha}:f:7`]);
   });
@@ -320,7 +320,7 @@ describe("collectCorrections", () => {
 });
 
 describe("collectCorrections: review record", () => {
-  const PATH = ".trellis/evidence/7/review.json";
+  const PATH = ".aletha/evidence/7/review.json";
   const commit = { sha: "d".repeat(40), date: "2026-11-22", subject: "feat: x (#9)", body: "" };
   const finding = (severity: string, resolution: string | undefined, line: number | null = 3) => ({
     severity,
@@ -394,17 +394,17 @@ describe("collectCorrections: review record", () => {
     const unresolved = record([finding("major", undefined)], 8);
     const { entries, skipped } = collect([
       { path: PATH, text: "{" },
-      { path: ".trellis/evidence/8/review.json", text: unresolved },
-      { path: ".trellis/evidence/9/review.json", text: record([], 7) },
-      { path: ".trellis/evidence/10/review.json", text: record([finding("major", "fixed")], 10) },
+      { path: ".aletha/evidence/8/review.json", text: unresolved },
+      { path: ".aletha/evidence/9/review.json", text: record([], 7) },
+      { path: ".aletha/evidence/10/review.json", text: record([finding("major", "fixed")], 10) },
     ]);
     expect(skipped).toEqual([
-      expect.stringMatching(/^\.trellis\/evidence\/7\/review\.json at ddddddd: invalid JSON \(/),
-      '.trellis/evidence/8/review.json at ddddddd: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"',
-      ".trellis/evidence/9/review.json at ddddddd: issue: must be 9, the issue of its folder",
+      expect.stringMatching(/^\.aletha\/evidence\/7\/review\.json at ddddddd: invalid JSON \(/),
+      '.aletha/evidence/8/review.json at ddddddd: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"',
+      ".aletha/evidence/9/review.json at ddddddd: issue: must be 9, the issue of its folder",
     ]);
     expect(entries.map((e) => e.source)).toEqual([
-      `${commit.sha}:.trellis/evidence/10/review.json#finding-1`,
+      `${commit.sha}:.aletha/evidence/10/review.json#finding-1`,
     ]);
   });
 
@@ -428,16 +428,16 @@ describe("collectCorrections: review record", () => {
     }
   });
 
-  it("review record: the comment scan leaves out every path under .trellis/evidence/", () => {
+  it("review record: the comment scan leaves out every path under .aletha/evidence/", () => {
     const tagged = `+  "summary": "x(); // ${HACK}: y",`;
     const diff = [
-      "+++ b/.trellis/evidence/10/review.json",
+      "+++ b/.aletha/evidence/10/review.json",
       "@@ -0,0 +1 @@",
       tagged,
-      "+++ b/.trellis/evidence/10/P1.txt",
+      "+++ b/.aletha/evidence/10/P1.txt",
       "@@ -0,0 +1 @@",
       tagged,
-      "+++ b/docs/.trellis/evidence/a.txt",
+      "+++ b/docs/.aletha/evidence/a.txt",
       "@@ -0,0 +1 @@",
       tagged,
     ].join("\n");
@@ -447,25 +447,25 @@ describe("collectCorrections: review record", () => {
       history(() => diff),
       { github: null, skipPaths: new Set() },
     );
-    expect(entries.map((e) => e.source)).toEqual([`${commit.sha}:docs/.trellis/evidence/a.txt:1`]);
+    expect(entries.map((e) => e.source)).toEqual([`${commit.sha}:docs/.aletha/evidence/a.txt:1`]);
   });
 
   it("review record: parseReviewAdditions keeps each commit's review record paths", () => {
     const output = [
       "",
-      `${"a".repeat(40)}\n\n.trellis/evidence/7/review.json\n.trellis/evidence/12/review.json\n`,
-      `${"b".repeat(40)}\n\n.trellis/evidence/0/review.json\n.trellis/evidence/x/review.json\n`,
-      `${"c".repeat(40)}\n\nfixtures/.trellis/evidence/7/review.json\n.trellis/evidence/7/P1.txt\n`,
+      `${"a".repeat(40)}\n\n.aletha/evidence/7/review.json\n.aletha/evidence/12/review.json\n`,
+      `${"b".repeat(40)}\n\n.aletha/evidence/0/review.json\n.aletha/evidence/x/review.json\n`,
+      `${"c".repeat(40)}\n\nfixtures/.aletha/evidence/7/review.json\n.aletha/evidence/7/P1.txt\n`,
     ].join("\0");
     expect(parseReviewAdditions(output)).toEqual(
       new Map([
-        ["a".repeat(40), [".trellis/evidence/7/review.json", ".trellis/evidence/12/review.json"]],
+        ["a".repeat(40), [".aletha/evidence/7/review.json", ".aletha/evidence/12/review.json"]],
       ]),
     );
   });
 
   describe("former evidence root", () => {
-    // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+    // A stand-in for a root the evidence lived under before it moved (`.aletha/evidence/` after #449).
     const FORMER = ".former/evidence/";
     const BOTH = [EVIDENCE_ROOT, FORMER];
 

@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "issue": 173,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "--changed hands only the matching changed files to a check and skips a check with none",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"probe\\n\" >> README.md && node packages/cli/src/bin.ts gate run --changed --config fixtures/gate/changed.json'",
+      "expectExit": 1,
+      "expectOutput": "^✖ docs\\n– code \\(no changed files\\)\\n\\n✖ docs\\nREADME\\.md\\n[\\s\\S]*^gate: RED \\(docs\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/173/P1.txt",
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
+    },
+    {
+      "id": "P2",
+      "claim": "A missing base is refused, not run in full",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts gate run --changed --base refs/remotes/origin/nope --config fixtures/gate/changed.json'",
+      "expectExit": 1,
+      "expectOutput": "refs/remotes/origin/nope[\\s\\S]*git fetch",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/173/P2.txt",
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
+    },
+    {
+      "id": "P3",
+      "claim": "The budget kills a slow check and fails the rest closed",
+      "command": "node packages/cli/src/bin.ts gate run --config fixtures/gate/slow.json",
+      "expectExit": 1,
+      "expectOutput": "^✖ slow\\n✖ after\\n[\\s\\S]*timed out after the gate's budget of 1 s[\\s\\S]*not run: the gate's budget of 1 s was spent[\\s\\S]*^gate: RED \\(slow, after\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/173/P3.txt",
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
+    },
+    {
+      "id": "P4",
+      "claim": "Changed-file listing, quoting, schema and budget are tested",
+      "command": "NO_COLOR=1 pnpm exec vitest run packages/cli/src/gate/run.test.ts packages/core/src/gate-config.test.ts -t \"changed|budget\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/173/P4.txt",
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
+    },
+    {
+      "id": "P5",
+      "claim": "The driver covers it",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/173/P5.txt",
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
+    },
+    {
+      "id": "P6",
+      "claim": "format, lint, typecheck, test, boundaries and feature-map are green",
+      "command": "pnpm gate --only format,lint,typecheck,test,boundaries,feature-map",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/173/P6.txt",
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
+    },
+    {
+      "id": "P7",
+      "claim": "Outside a git repository --changed is refused",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts gate run --changed --config fixtures/gate/changed.json'",
+      "expectExit": 1,
+      "expectOutput": "^gate: --changed needs a git work tree",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/173/P7.txt",
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
+    },
+    {
+      "id": "P8",
+      "claim": "The shared matcher's feature still drives",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs gate-protected-paths",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/173/P8.txt",
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
+    }
+  ]
+}

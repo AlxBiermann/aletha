@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 390,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The three built-ins pass on this repo",
+      "command": "node packages/cli/src/bin.ts gate run --config fixtures/gate/builtins-self-host.json",
+      "expectExit": 0,
+      "expectOutput": "^✔ corrections\\n✔ skills\\n✔ codeowners\\n\\ngate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/390/P1.txt",
+      "sourceHash": "16bdf15592c63f8454fbddca7e88279e6e148c85b6da394354a9d9cf454c0547",
+      "changeHash": "602415c32999b19d04b03301eef91c851b4e8e125698a69cf6509515938afac8"
+    },
+    {
+      "id": "P2",
+      "claim": "A hand-edited CODEOWNERS is red",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"/extra @someone\\n\" >> .github/CODEOWNERS && node packages/cli/src/bin.ts gate run --config fixtures/gate/builtins-self-host.json'",
+      "expectExit": 1,
+      "expectOutput": "found: +\"/extra @someone\"[\\s\\S]*^gate: RED \\(codeowners\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/390/P2.txt",
+      "sourceHash": "16bdf15592c63f8454fbddca7e88279e6e148c85b6da394354a9d9cf454c0547",
+      "changeHash": "602415c32999b19d04b03301eef91c851b4e8e125698a69cf6509515938afac8"
+    },
+    {
+      "id": "P3",
+      "claim": "A bad queue line is red",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"not json\\n\" >> .trellis/corrections.jsonl && node packages/cli/src/bin.ts gate run --config fixtures/gate/builtins-self-host.json'",
+      "expectExit": 1,
+      "expectOutput": "^gate: RED \\(corrections\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/390/P3.txt",
+      "sourceHash": "16bdf15592c63f8454fbddca7e88279e6e148c85b6da394354a9d9cf454c0547",
+      "changeHash": "602415c32999b19d04b03301eef91c851b4e8e125698a69cf6509515938afac8"
+    },
+    {
+      "id": "P4",
+      "claim": "Schema and runner tests pass, including exit 0 without the result line and autofix refused on each",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-config.test.ts packages/cli/src/gate/run-builtin.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/390/P4.txt",
+      "sourceHash": "16bdf15592c63f8454fbddca7e88279e6e148c85b6da394354a9d9cf454c0547",
+      "changeHash": "602415c32999b19d04b03301eef91c851b4e8e125698a69cf6509515938afac8"
+    },
+    {
+      "id": "P5",
+      "claim": "The gate-run feature drives green, built-ins included",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-run: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/390/P5.txt",
+      "sourceHash": "16bdf15592c63f8454fbddca7e88279e6e148c85b6da394354a9d9cf454c0547",
+      "changeHash": "602415c32999b19d04b03301eef91c851b4e8e125698a69cf6509515938afac8"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/390/P6.txt",
+      "sourceHash": "1bae91a6a2ab35c6e920e4251c7f7accb8c486f5eb3960c2d2637d46548851e1",
+      "changeHash": "602415c32999b19d04b03301eef91c851b4e8e125698a69cf6509515938afac8"
+    }
+  ]
+}

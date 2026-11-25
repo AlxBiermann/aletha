@@ -79,7 +79,7 @@ describe("parseReviewRecord", () => {
 });
 
 describe("former evidence root", () => {
-  // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+  // A stand-in for a root the evidence lived under before it moved (`.aletha/evidence/` after #449).
   const FORMER = ".former/evidence/";
   const BOTH = [EVIDENCE_ROOT, FORMER];
 

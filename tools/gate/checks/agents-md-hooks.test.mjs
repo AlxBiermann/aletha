@@ -137,7 +137,7 @@ describe("codeStrings", () => {
 
 describe("ompHookScripts", () => {
   it("reads the scripts this repo's omp extension names", () => {
-    expect(ompHookScripts(repoFile(".omp/hooks/pre/trellis.ts"))).toEqual([
+    expect(ompHookScripts(repoFile(".omp/hooks/pre/aletha.ts"))).toEqual([
       "tools/hooks/command-guard.mjs",
       "tools/hooks/stop.mjs",
     ]);
@@ -160,12 +160,12 @@ describe("hookErrors", () => {
     files: ["stop"],
     contents: {
       ".claude/settings.json": settings({ Stop: [{ hooks: [stopEntry] }] }),
-      ".omp/hooks/pre/trellis.ts": 'spawnSync("node", ["../../../tools/hooks/stop.mjs"]);',
+      ".omp/hooks/pre/aletha.ts": 'spawnSync("node", ["../../../tools/hooks/stop.mjs"]);',
     },
   };
 
   it("lists the harness files this repo ships", () => {
-    expect(HARNESS_FILES).toEqual([".claude/settings.json", ".omp/hooks/pre/trellis.ts"]);
+    expect(HARNESS_FILES).toEqual([".claude/settings.json", ".omp/hooks/pre/aletha.ts"]);
   });
 
   it("accepts a hook that exists and both harnesses register", () => {
@@ -177,13 +177,13 @@ describe("hookErrors", () => {
       files: [],
       contents: {
         ".claude/settings.json": settings({}, { note: "node tools/hooks/stop.mjs" }),
-        ".omp/hooks/pre/trellis.ts": "// tools/hooks/stop.mjs\n",
+        ".omp/hooks/pre/aletha.ts": "// tools/hooks/stop.mjs\n",
       },
     };
     expect(hookErrors("stop", hooks)).toEqual([
       "hook:stop: tools/hooks/stop.mjs does not exist; fix: add the script or drop the token",
       'hook:stop: .claude/settings.json has no hook entry whose command runs tools/hooks/stop.mjs; fix: add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs\\" …"} with the arguments the script\'s usage names to a "hooks" event\'s "hooks" list, or drop the token',
-      'hook:stop: .omp/hooks/pre/trellis.ts names tools/hooks/stop.mjs in no string literal outside comments; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token',
+      'hook:stop: .omp/hooks/pre/aletha.ts names tools/hooks/stop.mjs in no string literal outside comments; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token',
     ]);
   });
 
@@ -195,7 +195,7 @@ describe("hookErrors", () => {
       /^hook:stop: \.claude\/settings\.json is not valid JSON \(.+\); fix: repair the file$/,
     );
     expect(errors[1]).toBe(
-      'hook:stop: .omp/hooks/pre/trellis.ts is missing; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token',
+      'hook:stop: .omp/hooks/pre/aletha.ts is missing; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token',
     );
   });
 

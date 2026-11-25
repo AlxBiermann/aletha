@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 79,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Both test files read every shared case and give each its verdict",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs packages/cli/src/evidence/bundle-cases.test.ts -t 'evidence cases'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/79/P1.txt",
+      "sourceHash": "1a9a16217847f6208235865b24aac16e607d14dc7415d7e7de2b12991fc3db42",
+      "changeHash": "d2c8b441dc02c80b61b900456d6c0f968b53970687606b2af9b398d0b0611422"
+    },
+    {
+      "id": "P2",
+      "claim": "A case that Stage 0 accepts and the product rejects fails the suite, at that case only",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'mkdir -p fixtures/evidence/cases/valid/unknown-key && cp .trellis/evidence/245/* fixtures/evidence/cases/valid/unknown-key/ && node -e \"const f = process.argv[1]; const fs = require(\\\"fs\\\"); const b = JSON.parse(fs.readFileSync(f, \\\"utf8\\\")); b.extra = 1; fs.writeFileSync(f, JSON.stringify(b))\" fixtures/evidence/cases/valid/unknown-key/evidence.json && pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs packages/cli/src/evidence/bundle-cases.test.ts -t \"evidence cases\"'",
+      "expectExit": 1,
+      "expectOutput": "FAIL +packages/cli/src/evidence/bundle-cases\\.test\\.ts > evidence cases > accepts valid/unknown-key unchanged[\\s\\S]*Tests +1 failed \\| [1-9][0-9]* passed",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/79/P2.txt",
+      "sourceHash": "1a9a16217847f6208235865b24aac16e607d14dc7415d7e7de2b12991fc3db42",
+      "changeHash": "d2c8b441dc02c80b61b900456d6c0f968b53970687606b2af9b398d0b0611422"
+    },
+    {
+      "id": "P3",
+      "claim": "Both readers accept every committed evidence record, the ones without changeHash too",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/bundle-cases.test.ts -t 'this repository'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]{2,} passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/79/P3.txt",
+      "sourceHash": "1a9a16217847f6208235865b24aac16e607d14dc7415d7e7de2b12991fc3db42",
+      "changeHash": "d2c8b441dc02c80b61b900456d6c0f968b53970687606b2af9b398d0b0611422"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/79/P4.txt",
+      "sourceHash": "1a9a16217847f6208235865b24aac16e607d14dc7415d7e7de2b12991fc3db42",
+      "changeHash": "d2c8b441dc02c80b61b900456d6c0f968b53970687606b2af9b398d0b0611422"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ import { z } from "zod";
 export type ViolationCounts = ReadonlyMap<string, ReadonlyMap<string, number>>;
 
 /**
- * `.trellis/baseline.json`, schema version 1: the violations that may remain, per file and rule,
+ * `.aletha/baseline.json`, schema version 1: the violations that may remain, per file and rule,
  * and under `cleared` the rules the baseline still knows although none of their counts is left.
  */
 interface Baseline {

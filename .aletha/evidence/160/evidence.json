@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 160,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "globsOverlap and scopeOverlap decide every row of the case table",
+      "command": "pnpm exec vitest run tools/ticket/scope.test.mjs -t \"scopeOverlap\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +2[0-9] passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/160/P1.txt",
+      "sourceHash": "d5d785a4e26cfd246d901483d00c643cc1cc52e7bff77bb7355e64a2567ad3db",
+      "changeHash": "649bff3bc276dad641117dbb1bf68d872469fdbbd82ba4a7b65eeef41eefd887"
+    },
+    {
+      "id": "P2",
+      "claim": "next skips overlapping candidates, refuses when all overlap, picks main-red first, treats an unparseable Scope as **, ignores Ready and Backlog occupants",
+      "command": "pnpm exec vitest run tools/ticket/overlap.test.mjs -t \"next overlap\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/160/P2.txt",
+      "sourceHash": "d5d785a4e26cfd246d901483d00c643cc1cc52e7bff77bb7355e64a2567ad3db",
+      "changeHash": "649bff3bc276dad641117dbb1bf68d872469fdbbd82ba4a7b65eeef41eefd887"
+    },
+    {
+      "id": "P3",
+      "claim": "start refuses an overlap naming ticket, PR and globs; a reason lifts it; resumes and main-red are not checked; --worktree passes the reason on",
+      "command": "pnpm exec vitest run tools/ticket/overlap.test.mjs -t \"start overlap\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/160/P3.txt",
+      "sourceHash": "d5d785a4e26cfd246d901483d00c643cc1cc52e7bff77bb7355e64a2567ad3db",
+      "changeHash": "649bff3bc276dad641117dbb1bf68d872469fdbbd82ba4a7b65eeef41eefd887"
+    },
+    {
+      "id": "P4",
+      "claim": "an empty --allow-overlap reason is a usage error, offline",
+      "command": "node tools/ticket.mjs start 1 --allow-overlap \"\"",
+      "expectExit": 1,
+      "expectOutput": "ticket start: --allow-overlap needs a value",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/160/P4.txt",
+      "sourceHash": "d5d785a4e26cfd246d901483d00c643cc1cc52e7bff77bb7355e64a2567ad3db",
+      "changeHash": "649bff3bc276dad641117dbb1bf68d872469fdbbd82ba4a7b65eeef41eefd887"
+    },
+    {
+      "id": "P5",
+      "claim": "the owner to-do carries the reason from the newest matching comment and is absent without one",
+      "command": "pnpm exec vitest run tools/ticket/summary.test.mjs -t \"overlap todo\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/160/P5.txt",
+      "sourceHash": "d5d785a4e26cfd246d901483d00c643cc1cc52e7bff77bb7355e64a2567ad3db",
+      "changeHash": "649bff3bc276dad641117dbb1bf68d872469fdbbd82ba4a7b65eeef41eefd887"
+    },
+    {
+      "id": "P6",
+      "claim": "next and start against the stub gh skip and refuse an overlapping ticket and post the override comment",
+      "command": "pnpm exec vitest run tools/ticket.test.mjs -t \"overlap against a stub gh\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/160/P6.txt",
+      "sourceHash": "d5d785a4e26cfd246d901483d00c643cc1cc52e7bff77bb7355e64a2567ad3db",
+      "changeHash": "649bff3bc276dad641117dbb1bf68d872469fdbbd82ba4a7b65eeef41eefd887"
+    },
+    {
+      "id": "P7",
+      "claim": "format, lint, test, agents-md and ratchet are green",
+      "command": "pnpm gate --only format,lint,test,agents-md,ratchet",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/160/P7.txt",
+      "sourceHash": "d5d785a4e26cfd246d901483d00c643cc1cc52e7bff77bb7355e64a2567ad3db",
+      "changeHash": "649bff3bc276dad641117dbb1bf68d872469fdbbd82ba4a7b65eeef41eefd887"
+    }
+  ]
+}

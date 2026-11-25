@@ -8,8 +8,8 @@ import {
   checkPhase,
   isGatePhase,
   planCheck,
-} from "@trellis/core";
-import type { GateCheck, GateConfig, GatePhase, PlanContext } from "@trellis/core";
+} from "@aletha/core";
+import type { GateCheck, GateConfig, GatePhase, PlanContext } from "@aletha/core";
 import type { Command } from "commander";
 import { listChangedFiles } from "./run-changed.ts";
 import { GateRefusal, readGateConfig } from "./run-config.ts";
@@ -37,21 +37,21 @@ export interface GateRunOptions {
    */
   readonly phase?: GatePhase;
   /**
-   * Environment of the checks and of git, before colour is turned off and `TRELLIS_GATE_ROOT` and
-   * `TRELLIS_GATE_JUDGE` are set for the checks. Default: `process.env`.
+   * Environment of the checks and of git, before colour is turned off and `ALETHA_GATE_ROOT` and
+   * `ALETHA_GATE_JUDGE` are set for the checks. Default: `process.env`.
    */
   readonly env?: NodeJS.ProcessEnv;
   /** Run each check on the files changed since the merge base with `base` (`--changed`). */
   readonly changed?: boolean;
   /**
-   * The ref `changed` measures from, also the base of every `trellis/map-drift` check (over its
+   * The ref `changed` measures from, also the base of every `aletha/map-drift` check (over its
    * own `base`); only with `changed`. Default: `refs/remotes/origin/main`.
    */
   readonly base?: string;
   /** Seconds the whole run may take; overrides the config's `budgetSeconds` (default 120). */
   readonly budgetSeconds?: number;
   /**
-   * The CLI script built-in checks (`use`) run with `process.execPath`, never a `trellis` on
+   * The CLI script built-in checks (`use`) run with `process.execPath`, never an `aletha` on
    * `PATH`; a relative path resolves against the process's working directory, not `cwd`.
    * Default: the running entry script, `process.argv[1]`.
    */
@@ -170,7 +170,7 @@ function cliOf(checks: readonly GateCheck[], entry: string | undefined): readonl
   const builtin = checks.find((check) => "use" in check);
   if (builtin === undefined) return [];
   throw new GateRefusal(
-    `gate: check ${builtin.id} runs the trellis CLI, but no entry script is known; pass cliEntry`,
+    `gate: check ${builtin.id} runs the aletha CLI, but no entry script is known; pass cliEntry`,
   );
 }
 
@@ -271,7 +271,7 @@ async function runChecks(
 /**
  * Runs the checks of the gate config at `configPath` and returns the report and the verdict. The
  * config is read from the caller's directory (`cwd`); the checks run in the judged tree (`root`,
- * default `cwd`) with `TRELLIS_GATE_ROOT` and `TRELLIS_GATE_JUDGE` naming the two. With `fix`,
+ * default `cwd`) with `ALETHA_GATE_ROOT` and `ALETHA_GATE_JUDGE` naming the two. With `fix`,
  * the selected checks' `autofix` commands run first (`runFixes`), within the same budget. Rejects
  * with a `GateRefusal`, before running anything, when `fix` comes with `root`, `root` is not a
  * directory, the config is missing or invalid, `options.only` names no known check,
@@ -293,8 +293,8 @@ export async function runGate(
   const changedFiles = changedFilesOf(options, tree, env);
   const cli = cliOf(checks, options.cliEntry ?? process.argv[1]);
   const plan = { changedFiles, cli, base: options.base };
-  // Set over any inherited value: a check must not trust a TRELLIS_GATE_* the caller passed on.
-  const checkEnv = { ...env, TRELLIS_GATE_ROOT: tree, TRELLIS_GATE_JUDGE: judge };
+  // Set over any inherited value: a check must not trust an ALETHA_GATE_* the caller passed on.
+  const checkEnv = { ...env, ALETHA_GATE_ROOT: tree, ALETHA_GATE_JUDGE: judge };
   const clock = options.clock ?? (() => performance.now());
   // The budget starts here: with the first fix under `fix`, else with the first check.
   const deadline = performance.now() + budgetSeconds * 1000;
@@ -359,7 +359,7 @@ function optionsOf(flags: RunFlags): GateRunOptions {
 /** On stderr when `--fix` found no `autofix` among the selected checks; the report stays as is. */
 const NO_FIXES = "gate: --fix: no selected check has an autofix command; nothing was repaired";
 
-/** `trellis gate run`: prints the report (or the refusal on stderr); returns the exit code. */
+/** `aletha gate run`: prints the report (or the refusal on stderr); returns the exit code. */
 async function runCommand(flags: RunFlags): Promise<number> {
   try {
     const { report, green, fixes } = await runGate(flags.config, optionsOf(flags));
@@ -374,7 +374,7 @@ async function runCommand(flags: RunFlags): Promise<number> {
 }
 
 /**
- * Adds `trellis gate run [--config <path>] [--root <dir>] [--only a,b] [--phase static|exec]
+ * Adds `aletha gate run [--config <path>] [--root <dir>] [--only a,b] [--phase static|exec]
  * [--changed [--base <ref>]] [--budget <s>] [--durations] [--fix]`.
  */
 export function addRunCommand(gate: Command): void {
@@ -394,7 +394,7 @@ export function addRunCommand(gate: Command): void {
     .option("--changed", "run checks with files on the changed files only; skip those with none")
     .option(
       "--base <ref>",
-      `the ref --changed measures from, also for trellis/map-drift checks (default: ${DEFAULT_BASE})`,
+      `the ref --changed measures from, also for aletha/map-drift checks (default: ${DEFAULT_BASE})`,
     )
     .option("--budget <seconds>", "seconds the whole run may take (default: budgetSeconds or 120)")
     .option("--durations", "end each check's line with its seconds: ✔ test (12.3 s)")

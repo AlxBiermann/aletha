@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
-import { EVIDENCE_ROOT, branchPattern, issueFromBranch } from "@trellis/core";
+import { EVIDENCE_ROOT, branchPattern, issueFromBranch } from "@aletha/core";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 
 /** A refusal with its reason and next step; the command prints it and exits 1. */
@@ -65,7 +65,7 @@ function branchPrefix(root: string): string {
     [
       `the ticket branch prefix (branchPrefix) comes from ${DEFAULT_POLICY_PATH}, which cannot be used:`,
       ...result.problems.map((problem) => `  ${problem}`),
-      "fix the policy, then check it from the repo root: trellis policy check",
+      "fix the policy, then check it from the repo root: aletha policy check",
     ].join("\n"),
   );
 }
@@ -73,7 +73,7 @@ function branchPrefix(root: string): string {
 /**
  * The ticket branch of the checkout at `cwd`: the repo root, the issue of a
  * `<branchPrefix><N>-…` branch (null on any other branch) and that pattern for messages.
- * `branchPrefix` comes from the repo's `.trellis/policy.json`.
+ * `branchPrefix` comes from the repo's `.aletha/policy.json`.
  */
 export function ticketBranch(
   cwd: string,
@@ -97,7 +97,7 @@ function entryKind(path: string): "file" | "symlink" | "other" {
 
 /**
  * sha256 over `path\0oid\n` for every tracked or untracked-but-not-ignored file that exists in the
- * repo at `root`, excluding `.trellis/evidence/**`, sorted by path. `oid` is the git blob id of the
+ * repo at `root`, excluding `.aletha/evidence/**`, sorted by path. `oid` is the git blob id of the
  * file as git would store it (filters applied); for a symlink, the blob id of its target. Equal to
  * `sourceHash()` of `tools/lib/source-hash.mjs`.
  */

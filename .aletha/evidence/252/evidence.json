@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 252,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The driver fetches from the local stub (two GraphQL pages, one runs page, one earlier attempt), matches the expected snapshot, keeps the token out of output and file, and a 401, a runs response without workflow_runs and a redirect to another host exit 1 leaving the snapshot byte-identical",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs metrics-fetch",
+      "expectExit": 0,
+      "expectOutput": "401",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/252/P1.txt",
+      "sourceHash": "31d169dd58a659a566323387fa01ad7240fc8872c8711787774182fecd514d5e",
+      "changeHash": "907aa731b44e6dfcbe23e27abc21ac40f726bd4db2411e554adfa3ccaf066831"
+    },
+    {
+      "id": "P2",
+      "claim": "Without a token nothing is sent; the refusal names GITHUB_TOKEN and GH_TOKEN",
+      "command": "node packages/cli/src/bin.ts metrics fetch --repo acme/widgets --since 2026-11-01 --api-url http://127.0.0.1:9",
+      "expectExit": 1,
+      "expectOutput": "GITHUB_TOKEN[\\s\\S]*GH_TOKEN",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/252/P2.txt",
+      "sourceHash": "31d169dd58a659a566323387fa01ad7240fc8872c8711787774182fecd514d5e",
+      "changeHash": "907aa731b44e6dfcbe23e27abc21ac40f726bd4db2411e554adfa3ccaf066831"
+    },
+    {
+      "id": "P3",
+      "claim": "Plain http to another host is refused before the token is read",
+      "command": "node packages/cli/src/bin.ts metrics fetch --repo acme/widgets --since 2026-11-01 --api-url http://example.invalid",
+      "expectExit": 1,
+      "expectOutput": "plain http",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/252/P3.txt",
+      "sourceHash": "31d169dd58a659a566323387fa01ad7240fc8872c8711787774182fecd514d5e",
+      "changeHash": "907aa731b44e6dfcbe23e27abc21ac40f726bd4db2411e554adfa3ccaf066831"
+    },
+    {
+      "id": "P4",
+      "claim": "A repository without an owner is refused, naming --repo",
+      "command": "node packages/cli/src/bin.ts metrics fetch --repo widgets --since 2026-11-01",
+      "expectExit": 1,
+      "expectOutput": "--repo",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/252/P4.txt",
+      "sourceHash": "31d169dd58a659a566323387fa01ad7240fc8872c8711787774182fecd514d5e",
+      "changeHash": "907aa731b44e6dfcbe23e27abc21ac40f726bd4db2411e554adfa3ccaf066831"
+    },
+    {
+      "id": "P5",
+      "claim": "An impossible date is refused, naming --since",
+      "command": "node packages/cli/src/bin.ts metrics fetch --repo acme/widgets --since 2026-13-01",
+      "expectExit": 1,
+      "expectOutput": "--since",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/252/P5.txt",
+      "sourceHash": "31d169dd58a659a566323387fa01ad7240fc8872c8711787774182fecd514d5e",
+      "changeHash": "907aa731b44e6dfcbe23e27abc21ac40f726bd4db2411e554adfa3ccaf066831"
+    },
+    {
+      "id": "P6",
+      "claim": "Snapshot parser and paging unit tests pass: bad mergeCommit, missing attempts, unknown key by key path, per-day split above 1000 runs, redirect to another host refused, rate limit without retry and the partial write, every request recorded by an injected fetch",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/github-snapshot.test.ts packages/cli/src/metrics/fetch.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/252/P6.txt",
+      "sourceHash": "31d169dd58a659a566323387fa01ad7240fc8872c8711787774182fecd514d5e",
+      "changeHash": "907aa731b44e6dfcbe23e27abc21ac40f726bd4db2411e554adfa3ccaf066831"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/252/P7.txt",
+      "sourceHash": "31d169dd58a659a566323387fa01ad7240fc8872c8711787774182fecd514d5e",
+      "changeHash": "907aa731b44e6dfcbe23e27abc21ac40f726bd4db2411e554adfa3ccaf066831"
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 99,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "rulesetProblems names every weakened rule and accepts the captured live rules",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/ruleset.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/99/P1.txt",
+      "sourceHash": "1313a5169c4cd7193ac9b2ef667dc4fe9b301278be7c77aa8a393e6deefc748f"
+    },
+    {
+      "id": "P2",
+      "claim": "the drift CLI rejects live rules without required_status_checks",
+      "command": "jq '[.[] | select(.type != \"required_status_checks\")]' tools/fixtures/ruleset-live-main.json | node tools/ci/ruleset-drift.mjs --live -",
+      "expectExit": 1,
+      "expectOutput": "required_status_checks: missing",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/99/P2.txt",
+      "sourceHash": "1313a5169c4cd7193ac9b2ef667dc4fe9b301278be7c77aa8a393e6deefc748f"
+    },
+    {
+      "id": "P3",
+      "claim": "the drift CLI accepts the captured live rules",
+      "command": "node tools/ci/ruleset-drift.mjs --live tools/fixtures/ruleset-live-main.json",
+      "expectExit": 0,
+      "expectOutput": "^ruleset ok: 5 rules$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/99/P3.txt",
+      "sourceHash": "1313a5169c4cd7193ac9b2ef667dc4fe9b301278be7c77aa8a393e6deefc748f"
+    },
+    {
+      "id": "P4",
+      "claim": "the drift CLI fails closed on an API error body",
+      "command": "printf '{\"message\":\"Not Found\",\"status\":\"404\"}' | node tools/ci/ruleset-drift.mjs --live -",
+      "expectExit": 1,
+      "expectOutput": "expected a JSON array",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/99/P4.txt",
+      "sourceHash": "1313a5169c4cd7193ac9b2ef667dc4fe9b301278be7c77aa8a393e6deefc748f"
+    },
+    {
+      "id": "P5",
+      "claim": "ship arms auto-merge only on the expected ruleset; the human path reads nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket.test.mjs -t \"ship plan\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/99/P5.txt",
+      "sourceHash": "1313a5169c4cd7193ac9b2ef667dc4fe9b301278be7c77aa8a393e6deefc748f"
+    },
+    {
+      "id": "P6",
+      "claim": "the drift workflow is scheduled, fails closed, dedupes on bot issues, never uses main-red, and pins its actions",
+      "command": "grep -q 'cron:' .github/workflows/ruleset-drift.yml && grep -q 'workflow_dispatch' .github/workflows/ruleset-drift.yml && grep -q 'rules/branches/main' .github/workflows/ruleset-drift.yml && grep -q 'if: failure()' .github/workflows/ruleset-drift.yml && grep -q 'app/github-actions' .github/workflows/ruleset-drift.yml && grep -q 'needs-human' .github/workflows/ruleset-drift.yml && ! grep -q 'main-red' .github/workflows/ruleset-drift.yml && node tools/gate/run.mjs --only actions-pinned",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/99/P6.txt",
+      "sourceHash": "1313a5169c4cd7193ac9b2ef667dc4fe9b301278be7c77aa8a393e6deefc748f"
+    },
+    {
+      "id": "P7",
+      "claim": "the docs name the expected file, bypass_actors and the contents: write limit; AGENTS.md has the ci:ruleset-drift row",
+      "command": "grep -q 'ruleset-main.json' docs/architecture.md && grep -q 'bypass_actors' docs/architecture.md && grep -q 'contents: write' docs/architecture.md && grep -q 'ci:ruleset-drift' AGENTS.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/99/P7.txt",
+      "sourceHash": "1313a5169c4cd7193ac9b2ef667dc4fe9b301278be7c77aa8a393e6deefc748f"
+    },
+    {
+      "id": "P8",
+      "claim": "format, lint, tests, the AGENTS.md rule table and the ratchet are green",
+      "command": "pnpm gate --only format,lint,test,agents-md,ratchet",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/99/P8.txt",
+      "sourceHash": "1313a5169c4cd7193ac9b2ef667dc4fe9b301278be7c77aa8a393e6deefc748f"
+    }
+  ]
+}

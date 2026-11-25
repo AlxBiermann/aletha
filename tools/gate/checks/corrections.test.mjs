@@ -4,7 +4,7 @@ import { lintCorrections } from "./corrections.mjs";
 const valid = {
   date: "2026-11-17",
   class: "missing-evidence",
-  source: "https://github.com/AlxBiermann/trellis/pull/1",
+  source: "https://github.com/AlxBiermann/aletha/pull/1",
   note: "Shipped without a proof run.",
   rule: null,
 };
@@ -24,7 +24,7 @@ describe("lintCorrections", () => {
     delete withoutSource.source;
     const errors = lintCorrections(`${line()}\n${JSON.stringify(withoutSource)}\n`);
     expect(errors).toEqual([
-      '.trellis/corrections.jsonl:2: "source" must be a non-empty PR, issue, or commit URL',
+      '.aletha/corrections.jsonl:2: "source" must be a non-empty PR, issue, or commit URL',
     ]);
   });
 
@@ -50,17 +50,17 @@ describe("lintCorrections", () => {
       ].join("\n"),
     );
     expect(errors).toEqual([
-      '.trellis/corrections.jsonl:1: "date" must be a YYYY-MM-DD date',
-      '.trellis/corrections.jsonl:2: "class" must be kebab-case (a-z, 0-9, -)',
-      '.trellis/corrections.jsonl:3: "note" must be a non-empty string',
-      '.trellis/corrections.jsonl:4: "rule" must be null or the enforcer (for example "gate:lint")',
-      `.trellis/corrections.jsonl:5: invalid JSON (${parseError})`,
-      ".trellis/corrections.jsonl:6: must be a JSON object",
-      ".trellis/corrections.jsonl:7: empty line; one JSON object per line",
-      '.trellis/corrections.jsonl:8: "date" must be a YYYY-MM-DD date',
-      '.trellis/corrections.jsonl:8: "class" must be kebab-case (a-z, 0-9, -)',
-      '.trellis/corrections.jsonl:8: "source" must be a non-empty PR, issue, or commit URL',
-      '.trellis/corrections.jsonl:8: "note" must be a non-empty string',
+      '.aletha/corrections.jsonl:1: "date" must be a YYYY-MM-DD date',
+      '.aletha/corrections.jsonl:2: "class" must be kebab-case (a-z, 0-9, -)',
+      '.aletha/corrections.jsonl:3: "note" must be a non-empty string',
+      '.aletha/corrections.jsonl:4: "rule" must be null or the enforcer (for example "gate:lint")',
+      `.aletha/corrections.jsonl:5: invalid JSON (${parseError})`,
+      ".aletha/corrections.jsonl:6: must be a JSON object",
+      ".aletha/corrections.jsonl:7: empty line; one JSON object per line",
+      '.aletha/corrections.jsonl:8: "date" must be a YYYY-MM-DD date',
+      '.aletha/corrections.jsonl:8: "class" must be kebab-case (a-z, 0-9, -)',
+      '.aletha/corrections.jsonl:8: "source" must be a non-empty PR, issue, or commit URL',
+      '.aletha/corrections.jsonl:8: "note" must be a non-empty string',
     ]);
   });
 
@@ -68,14 +68,14 @@ describe("lintCorrections", () => {
     const withoutRule = { ...valid };
     delete withoutRule.rule;
     expect(lintCorrections(`${JSON.stringify(withoutRule)}\n`)).toEqual([
-      '.trellis/corrections.jsonl:1: "rule" must be null or the enforcer (for example "gate:lint")',
+      '.aletha/corrections.jsonl:1: "rule" must be null or the enforcer (for example "gate:lint")',
     ]);
   });
 
   it("P2: rejects a line identical to an earlier one and names both line numbers", () => {
-    const other = line({ source: "https://github.com/AlxBiermann/trellis/pull/2" });
+    const other = line({ source: "https://github.com/AlxBiermann/aletha/pull/2" });
     expect(lintCorrections(`${line()}\n${other}\n${line()}\n`)).toEqual([
-      ".trellis/corrections.jsonl:3: duplicate of line 1; delete one of them",
+      ".aletha/corrections.jsonl:3: duplicate of line 1; delete one of them",
     ]);
     // The same entry with its keys in another order is not an identical line.
     const reordered = JSON.stringify(Object.fromEntries(Object.entries(valid).reverse()));

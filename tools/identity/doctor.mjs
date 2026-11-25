@@ -1,5 +1,5 @@
 // `node tools/identity/agent-session.mjs doctor` (#132): which tier this session really is in.
-// It reads the tier the launcher claimed (TRELLIS_AGENT_SESSION), observes every credential source
+// It reads the tier the launcher claimed (ALETHA_AGENT_SESSION), observes every credential source
 // a process of this session could reach, each read-only and without printing a secret (a stored
 // gh login by login and storage, files by path, the keychain by exit code, variables by name), and
 // judges the claim with a pure function: exit 1 when the session claims a tier it does not have.
@@ -127,7 +127,7 @@ function observeOwnerSources({ env, root, home, platform }) {
   const probeEnv = Object.fromEntries(
     Object.entries(env).filter(([name]) => name !== "GH_CONFIG_DIR"),
   );
-  const gh = env.TRELLIS_REAL_GH || firstGh(env.PATH);
+  const gh = env.ALETHA_REAL_GH || firstGh(env.PATH);
   const agent = env.SSH_AUTH_SOCK;
   return {
     ghLogin: gh === null ? null : probeGhLogin({ env: probeEnv, gh, agentDir: null }),

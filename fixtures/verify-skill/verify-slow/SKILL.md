@@ -15,23 +15,23 @@ for a line `ready to serve` followed by a URL; the server prints `listening on` 
 
 ## Doctor
 
-Run `trellis verify doctor`. It imports `app.mjs` and every driver and calls `doctor(ctx)`, which
+Run `aletha verify doctor`. It imports `app.mjs` and every driver and calls `doctor(ctx)`, which
 only reads: it checks that the page and its server exist and names the fix for anything missing.
 
 ## Drive
 
-Run `trellis verify drive counter`. The launch fails with its timeout, so the driver never runs;
+Run `aletha verify drive counter`. The launch fails with its timeout, so the driver never runs;
 with `--timeout 2` the run's own budget ends it first.
 
 ## Evidence
 
-Capture the failing drive as a proof with `trellis evidence run P3 "launch times out" --expect-exit 1 -- trellis verify drive counter`.
+Capture the failing drive as a proof with `aletha evidence run P3 "launch times out" --expect-exit 1 -- aletha verify drive counter`.
 
 ## Cleanup
 
 The runner stops the server's process group and removes its temp folders when the launch times
-out; run `trellis verify cleanup` after a run that was killed.
+out; run `aletha verify cleanup` after a run that was killed.
 
 ## Helpers
 
-The features and their status: `trellis verify list`. The map format is in `features/README.md`.
+The features and their status: `aletha verify list`. The map format is in `features/README.md`.

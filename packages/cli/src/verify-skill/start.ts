@@ -5,8 +5,8 @@ import {
   VERIFY_STOP_GRACE_SECONDS,
   verifyCommandLine,
   verifyOneLine,
-} from "@trellis/core";
-import type { VerifyCall } from "@trellis/core";
+} from "@aletha/core";
+import type { VerifyCall } from "@aletha/core";
 import type { HostReply } from "./host.ts";
 import { killGroup, settlesBefore, superviseGroup } from "./process.ts";
 import type { GroupExit, Supervised } from "./process.ts";
@@ -217,7 +217,7 @@ function stopText(result: StopResult): string {
   };
   const ended = result.killed === null ? exitText(result.end) : texts[result.killed];
   if (!result.held) return ended;
-  return `${ended}; a process that left its process group still holds its output and runs on: trellis cannot stop it`;
+  return `${ended}; a process that left its process group still holds its output and runs on: aletha cannot stop it`;
 }
 
 /** Stops `started` once; a ready process gets a transcript block `## stop <command>`. */

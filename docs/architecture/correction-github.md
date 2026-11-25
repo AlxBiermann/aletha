@@ -1,10 +1,10 @@
 # GitHub review signals
 
-`trellis correct fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
+`aletha correct fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
 (#295; core: `packages/core/src/correction-github.ts`, the schema, and `correction-github-api.ts`,
 the queries and the mapping of API responses, both pure; HTTP: the client in
 `packages/cli/src/github/`) copies pull requests with their reviews and review threads into its
-own snapshot, by default `.trellis/.cache/corrections/github.json` at the repository root, which
+own snapshot, by default `.aletha/.cache/corrections/github.json` at the repository root, which
 git ignores. It is not part of the metrics snapshot: it holds pull requests in every state, is
 refreshed when the loop runs rather than daily, and its schema changes with L-1 and the model
 variant (#230) without touching K-2's contract. `collect --github` (#298) reads it offline.
@@ -42,13 +42,13 @@ variant (#230) without touching K-2's contract. `collect --github` (#298) reads 
 
 ## Collecting the snapshot
 
-`trellis correct collect --since <date> --github <snapshot>` (#298; core:
+`aletha correct collect --since <date> --github <snapshot>` (#298; core:
 `snapshotCorrections` in `packages/core/src/correction-github.ts`; CLI:
 `packages/cli/src/correct/github.ts`) reads the snapshot and the policy before git history:
 a missing, non-JSON or invalid snapshot (each key path named), one of another repository than
 the `origin` remote (case-insensitive; without a GitHub `origin` it is taken and its line says
 `not compared`), a `--since` before the snapshot's `since` (it holds nothing older) and a
-missing or invalid `.trellis/policy.json` each exit 1 and write nothing. Agent pull requests are
+missing or invalid `.aletha/policy.json` each exit 1 and write nothing. Agent pull requests are
 those whose `headRefName` starts with `branchPrefix`; others (a human's own work, `smoke/` probes)
 give nothing. Per agent pull request, in number order, each signal dated on or after `--since`
 by the UTC date of its own instant becomes one `unclassified` entry:

@@ -22,7 +22,7 @@ function readPolicy() {
 }
 
 /**
- * The `ctx` of command `name`: `policy`, `.trellis/policy.json` read on first use (a broken one
+ * The `ctx` of command `name`: `policy`, `.aletha/policy.json` read on first use (a broken one
  * refuses), and `identity`, `identityOf` the policy and the command, settled on first use.
  */
 export function commandContext(name) {
@@ -32,7 +32,7 @@ export function commandContext(name) {
     get policy() {
       if (policy === undefined) {
         const loaded = readPolicy();
-        if (loaded.error) throw new Refusal(loaded.error.message, "fix .trellis/policy.json");
+        if (loaded.error) throw new Refusal(loaded.error.message, "fix .aletha/policy.json");
         policy = loaded.policy;
       }
       return policy;
@@ -82,7 +82,7 @@ export function issueNumber(raw) {
 }
 
 export function markerPath(n, root = ROOT) {
-  return join(root, ".trellis", ".cache", `blocked-${n}`);
+  return join(root, ".aletha", ".cache", `blocked-${n}`);
 }
 
 /** Posts `text` as a comment on issue `n` of `repo`. */

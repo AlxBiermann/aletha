@@ -58,10 +58,10 @@ describe("ticketBranch with a branch prefix from the policy", () => {
   };
 
   beforeAll(() => {
-    repo = mkdtempSync(join(tmpdir(), "trellis-ticket-branch-"));
+    repo = mkdtempSync(join(tmpdir(), "aletha-ticket-branch-"));
     execFileSync("git", ["init", "-q", "-b", "bot/12-probe"], { cwd: repo });
-    policyRoot = mkdtempSync(join(tmpdir(), "trellis-ticket-policy-"));
-    mkdirSync(join(policyRoot, ".trellis"));
+    policyRoot = mkdtempSync(join(tmpdir(), "aletha-ticket-policy-"));
+    mkdirSync(join(policyRoot, ".aletha"));
   });
 
   afterAll(() => {
@@ -83,7 +83,7 @@ describe("ticketBranch with a branch prefix from the policy", () => {
   it("throws the policy error when the policy has no branch prefix", () => {
     writePolicy((p) => delete p.branchPrefix);
     expect(() => ticketBranch({ root: repo, env: {}, policyRoot })).toThrow(
-      '.trellis/policy.json: "branchPrefix" is missing',
+      '.aletha/policy.json: "branchPrefix" is missing',
     );
   });
 });
@@ -92,7 +92,7 @@ describe("currentBranch", () => {
   let root;
 
   beforeAll(() => {
-    root = mkdtempSync(join(tmpdir(), "trellis-git-"));
+    root = mkdtempSync(join(tmpdir(), "aletha-git-"));
     execFileSync("git", ["init", "-q", "-b", "agent/5-probe"], { cwd: root });
   });
 
@@ -121,7 +121,7 @@ describe("changedFiles", () => {
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
 
   beforeAll(() => {
-    root = mkdtempSync(join(tmpdir(), "trellis-changed-"));
+    root = mkdtempSync(join(tmpdir(), "aletha-changed-"));
     git("init", "-q", "-b", "main");
     writeFileSync(join(root, "kept.txt"), "a\n");
     writeFileSync(join(root, "edited.txt"), "a\n");
@@ -153,7 +153,7 @@ describe("changedFiles", () => {
 
   // Root ignores directory permissions, so git would not warn there.
   it.skipIf(process.getuid?.() === 0)("never parses git warnings on stderr as paths", () => {
-    const xdg = mkdtempSync(join(tmpdir(), "trellis-xdg-"));
+    const xdg = mkdtempSync(join(tmpdir(), "aletha-xdg-"));
     const saved = process.env.XDG_CONFIG_HOME;
     try {
       mkdirSync(join(xdg, "git"), { mode: 0o000 });
@@ -193,7 +193,7 @@ describe("addedAt (Scope transition)", () => {
   const commit = (message, date) => git([...identity, "commit", "-qm", message], date);
 
   beforeAll(() => {
-    root = mkdtempSync(join(tmpdir(), "trellis-added-"));
+    root = mkdtempSync(join(tmpdir(), "aletha-added-"));
     git(["init", "-q", "-b", "main"]);
     writeFileSync(join(root, "base.txt"), "a\n");
     git(["add", "-A"]);

@@ -3,7 +3,7 @@
   "board": { "owner": "example", "number": 7, "repo": "example/app" },
   "branchPrefix": "agent/",
   "wip": { "maxInProgress": 1 },
-  "protectedPaths": [".trellis/policy.json"],
+  "protectedPaths": [".aletha/policy.json"],
   "autoMerge": {
     "enabled": false,
     "mode": "native",

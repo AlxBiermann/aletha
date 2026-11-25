@@ -1,20 +1,20 @@
 # Reference fixtures
 
-V-1 (the `verify-<app>` skill generator) and the web driver (`trellis drive web`) are accepted on
+V-1 (the `verify-<app>` skill generator) and the web driver (`aletha drive web`) are accepted on
 three reference repos: Vite/React, Next.js and Electron (#13). Each lives in its own folder
 `fixtures/reference/<name>/`; this section is the shape every one of them keeps, so a new stack
 only adds a folder. The Vite/React fixture came first (#161); Electron (#168) and Next.js (#166)
 followed.
 
-- **One app, three stacks.** Every fixture is the same small app titled `Trellis reference app`,
+- **One app, three stacks.** Every fixture is the same small app titled `Aletha reference app`,
   so V-1's results compare across stacks: a counter button (`Count: <n>`); a todo list (labelled
   input `New todo`; Enter or `Add` appends; an empty input shows `Enter a todo first` and adds
   nothing); a `Dark mode` checkbox stored in `localStorage` that survives a reload (the PRD's own
   example, J2 step 1); `console.info("reference app ready")` on start. No network, clock or
   randomness. Each stack adds one thing only it has (Next.js a route handler, Electron an IPC
   call); the Vite app has none.
-- **No Trellis hints inside.** No `.agents/`, feature map or `AGENTS.md` in a fixture: V-1 must
-  find everything itself. What this repo uses to drive a fixture (a `verify-trellis` driver and
+- **No Aletha hints inside.** No `.agents/`, feature map or `AGENTS.md` in a fixture: V-1 must
+  find everything itself. What this repo uses to drive a fixture (a `verify-aletha` driver and
   feature map, such as `reference-vite-react`, `reference-next` and `reference-electron`) lives in
   the skill, outside the fixture.
 - **Outside the root workspace.** A fixture has its own `package.json` (private, exact versions,
@@ -66,7 +66,7 @@ followed.
   fixture root (Node builtins only): builds if the stack has a build, starts the app on
   `127.0.0.1` on a free port (Vite: `vite preview --strictPort`; Next.js:
   `next start -H 127.0.0.1 -p <port>`), checks that `/` serves HTML containing
-  `Trellis reference app` (Next.js: and that `/api/health` answers `{"ok":true}`), stops every
+  `Aletha reference app` (Next.js: and that `/api/health` answers `{"ok":true}`), stops every
   process it started (also on failure, with a 60 s overall timeout), and prints `smoke ok: <name>`
   as its last line. Without the fixture's install it fails at once with `smoke failed: <name>: …`
   naming the install. It needs no browser. Electron serves no HTTP: its smoke checks the window
@@ -111,7 +111,7 @@ followed.
   workspace does not contain it, that of its files only the manifest, workspace file and lockfile
   are protected (so a fixture ticket ends with `awaiting human merge`), and that the smoke fails
   closed without an install. Install, build and smoke are proven by the `fixtures` job; the
-  browser drives (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`,
+  browser drives (`node .agents/skills/verify-aletha/scripts/drive.mjs reference-vite-react`,
   `… reference-next`) run locally after the fixture install and are recorded by their feature
   maps' `last_verified`.
 - **Electron** (#168). `fixtures/reference/electron/` has no bundler and no build: `main.js` (ES

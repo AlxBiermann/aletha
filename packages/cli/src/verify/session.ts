@@ -16,14 +16,14 @@ export interface Context {
   readonly name: string | undefined;
 }
 
-/** `trellis drive web <words>` for `ctx`'s session, with its `--out` (shell-quoted) when chosen. */
+/** `aletha drive web <words>` for `ctx`'s session, with its `--out` (shell-quoted) when chosen. */
 export function suggest(ctx: Context, words: string): string {
   const dir = ctx.outOption;
   const out =
     dir === undefined
       ? ""
       : ` --out ${/^[\w./-]+$/.test(dir) ? dir : `'${dir.replaceAll("'", `'\\''`)}'`}`;
-  return `trellis drive web ${words} --session ${ctx.session.name}${out}`;
+  return `aletha drive web ${words} --session ${ctx.session.name}${out}`;
 }
 
 /** The message of a caught error, for a `drive web:` line. */

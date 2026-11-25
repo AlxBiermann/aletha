@@ -15,7 +15,7 @@
     {
       "glob": "packages/cli/src/bin.ts",
       "kind": "script",
-      "reason": "the trellis bin (packages/cli/package.json), bundled by pnpm promote"
+      "reason": "the aletha bin (packages/cli/package.json), bundled by pnpm promote"
     },
     {
       "glob": "tools/ci/evidence-comment.mjs",
@@ -60,17 +60,17 @@
     {
       "glob": "tools/gate/run.mjs",
       "kind": "script",
-      "reason": "the rows of .trellis/gate.json and the gate job of .github/workflows/gate.yml"
+      "reason": "the rows of .aletha/gate.json and the gate job of .github/workflows/gate.yml"
     },
     {
       "glob": "tools/hooks/command-guard.mjs",
       "kind": "script",
-      "reason": "Claude Code PreToolUse hook (.claude/settings.json); omp imports it (.omp/hooks/pre/trellis.ts)"
+      "reason": "Claude Code PreToolUse hook (.claude/settings.json); omp imports it (.omp/hooks/pre/aletha.ts)"
     },
     {
       "glob": "tools/hooks/stop.mjs",
       "kind": "script",
-      "reason": "stop hook of both harnesses (.claude/settings.json, .omp/hooks/pre/trellis.ts)"
+      "reason": "stop hook of both harnesses (.claude/settings.json, .omp/hooks/pre/aletha.ts)"
     },
     {
       "glob": "tools/identity/agent-session.mjs",
@@ -115,7 +115,7 @@
     {
       "glob": "packages/cli/src/verify/drive-web-harness.ts",
       "kind": "support",
-      "reason": "test harness of trellis drive web, shared by its test files"
+      "reason": "test harness of aletha drive web, shared by its test files"
     },
     {
       "glob": "packages/eslint-plugin/src/message-contract.ts",
@@ -148,12 +148,12 @@
       "reason": "stub gh of the tracker tests: the gh script it writes imports runStub from it by URL"
     },
     {
-      "glob": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "glob": ".agents/skills/verify-aletha/scripts/drive.mjs",
       "kind": "importer",
-      "reason": "the verify-trellis drive helper agents and proofs run"
+      "reason": "the verify-aletha drive helper agents and proofs run"
     },
     {
-      "glob": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "glob": ".agents/skills/verify-aletha/scripts/with-copy.mjs",
       "kind": "importer",
       "reason": "the scratch-copy helper of proofs; it imports tools/evidence.mjs and tools/lib/policy.mjs"
     },

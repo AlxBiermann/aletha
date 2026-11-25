@@ -9,7 +9,7 @@ import type { TargetOptions, VerifyTarget } from "./target.ts";
 /** Seconds a whole run may take, launch included, before its processes are killed (#369). */
 const DEFAULT_TIMEOUT = "300";
 
-/** The target of `trellis verify <name>`, or null after printing the one-line refusal. */
+/** The target of `aletha verify <name>`, or null after printing the one-line refusal. */
 export function target(name: string, options: TargetOptions): VerifyTarget | null {
   const resolved = resolveTarget(options);
   if (resolved.ok) return resolved.value;
@@ -34,7 +34,7 @@ export function timeoutOption(command: Command): Command {
 
 /**
  * Runs doctor (`feature` null) or a drive of `feature` and prints the report; returns the exit
- * code. The run's processes and `ctx.trellis` start the CLI running now again.
+ * code. The run's processes and `ctx.aletha` start the CLI running now again.
  */
 export async function verifyRun(
   name: string,

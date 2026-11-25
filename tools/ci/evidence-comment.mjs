@@ -12,7 +12,7 @@
 // is authored by github-actions[bot], or nothing. Exit 1 with one line on any refusal.
 import { readFileSync } from "node:fs";
 
-export const MARKER = "<!-- trellis:evidence-page -->";
+export const MARKER = "<!-- aletha:evidence-page -->";
 export const BOT = "github-actions[bot]";
 /** `retention-days` of the upload step in gate.yml. */
 export const RETENTION_DAYS = 30;

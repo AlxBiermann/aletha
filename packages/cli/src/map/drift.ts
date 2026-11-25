@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { findFeatureMapDrift, readFeatureMapCovers } from "@trellis/core";
-import type { FeatureMapCoverage } from "@trellis/core";
+import { findFeatureMapDrift, readFeatureMapCovers } from "@aletha/core";
+import type { FeatureMapCoverage } from "@aletha/core";
 import { defaultFeatureFiles } from "./files.ts";
 
 const FIX = "fix: update the map, drive the feature again, set `last_verified`";
@@ -26,7 +26,7 @@ function readCoverage(root: string): FeatureMapCoverage[] {
     if (result.ok) return { file, covers: result.covers };
     const findings = result.findings.map((f) => `\n  ${file}:${String(f.line)} ${f.message}`);
     throw new DriftError(
-      `cannot read covers of ${file}; run \`trellis map lint\`${findings.join("")}`,
+      `cannot read covers of ${file}; run \`aletha map lint\`${findings.join("")}`,
     );
   });
 }

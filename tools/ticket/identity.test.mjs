@@ -47,7 +47,7 @@ const NO_CONFIG = "/nonexistent/agent-app.json";
 
 const tempDirs = [];
 function tempDir() {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-identity-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-identity-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -66,47 +66,47 @@ describe("selectIdentity", () => {
   it("acts as the shared login under policy shared, and when the key is absent", () => {
     expect(select({ identity: { agent: "shared" } })).toEqual({
       kind: "shared",
-      reason: 'identity.agent is "shared" in .trellis/policy.json',
+      reason: 'identity.agent is "shared" in .aletha/policy.json',
     });
     expect(select({})).toEqual({
       kind: "shared",
-      reason: 'identity.agent is not set in .trellis/policy.json (default "shared")',
+      reason: 'identity.agent is not set in .aletha/policy.json (default "shared")',
     });
   });
 
   it("acts as the App under policy app with a config, for every command but coverage", () => {
     for (const command of ["lint", "new", "next", "start", "ship", "block"]) {
-      expect(select(APP, { TRELLIS_APP_CONFIG: "/cfg/app.json" }, command)).toEqual({
+      expect(select(APP, { ALETHA_APP_CONFIG: "/cfg/app.json" }, command)).toEqual({
         kind: "app",
-        reason: 'identity.agent is "app" in .trellis/policy.json',
+        reason: 'identity.agent is "app" in .aletha/policy.json',
         configPath: "/cfg/app.json",
       });
     }
   });
 
   it("refuses app without a config, naming the path and both ways on", () => {
-    const run = () => select(APP, { TRELLIS_APP_CONFIG: NO_CONFIG }, "start", false);
+    const run = () => select(APP, { ALETHA_APP_CONFIG: NO_CONFIG }, "start", false);
     expect(run).toThrow(`identity.agent is "app", but there is no App config at ${NO_CONFIG}`);
     try {
       run();
     } catch (error) {
       expect(error.next).toContain("owner checklist step 3 on #29");
-      expect(error.next).toContain("TRELLIS_IDENTITY=shared");
+      expect(error.next).toContain("ALETHA_IDENTITY=shared");
     }
   });
 
-  it("lets TRELLIS_IDENTITY=shared override app for one invocation, with its reason", () => {
-    expect(select(APP, { TRELLIS_IDENTITY: "shared" }, "ship", false)).toEqual({
+  it("lets ALETHA_IDENTITY=shared override app for one invocation, with its reason", () => {
+    expect(select(APP, { ALETHA_IDENTITY: "shared" }, "ship", false)).toEqual({
       kind: "shared",
-      reason: 'TRELLIS_IDENTITY=shared overrides identity.agent "app"',
+      reason: 'ALETHA_IDENTITY=shared overrides identity.agent "app"',
     });
   });
 
-  it("refuses any other TRELLIS_IDENTITY value, under either policy", () => {
+  it("refuses any other ALETHA_IDENTITY value, under either policy", () => {
     for (const policy of [APP, { identity: { agent: "shared" } }, {}]) {
       for (const value of ["bot", "app", "", "Shared"]) {
-        expect(() => select(policy, { TRELLIS_IDENTITY: value })).toThrow(
-          `TRELLIS_IDENTITY=${JSON.stringify(value)} is not a valid override; only "shared" is`,
+        expect(() => select(policy, { ALETHA_IDENTITY: value })).toThrow(
+          `ALETHA_IDENTITY=${JSON.stringify(value)} is not a valid override; only "shared" is`,
         );
       }
     }
@@ -121,7 +121,7 @@ describe("selectIdentity", () => {
   });
 
   it("keeps coverage on the ambient credentials under app, also without a config", () => {
-    expect(select(APP, { TRELLIS_APP_CONFIG: NO_CONFIG }, "coverage", false)).toEqual({
+    expect(select(APP, { ALETHA_APP_CONFIG: NO_CONFIG }, "coverage", false)).toEqual({
       kind: "shared",
       reason: "coverage is read-only and keeps the ambient credentials (the workflow token in CI)",
     });
@@ -139,7 +139,7 @@ describe("selectIdentity", () => {
 });
 
 // A stub `gh` and `git` that log each call to calls.jsonl: gh its argv and the token-bearing
-// variables, git its argv and its git, `GH_CONFIG_DIR` and `TRELLIS_*` variables.
+// variables, git its argv and its git, `GH_CONFIG_DIR` and `ALETHA_*` variables.
 const STUB_GH = `#!/usr/bin/env node
 const fs = require("node:fs");
 const path = require("node:path");
@@ -179,7 +179,7 @@ if (args[0] === "config") {
   process.stdout.write((process.env["GIT_CONFIG_VALUE_" + n] ?? "") + "\\n");
   process.exit(0);
 }
-const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(GIT_|GH_CONFIG_DIR$|TRELLIS_)/.test(k)));
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(GIT_|GH_CONFIG_DIR$|ALETHA_)/.test(k)));
 fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "git", args, env }) + "\\n");
 if (args[0] === "push" && process.env.STUB_DENY === "1") {
   process.stderr.write("remote: Permission to o/r.git denied to probe-app[bot].\\n");
@@ -222,7 +222,7 @@ function stubs() {
  * session's markers (#147).
  */
 const SESSION_VAR =
-  /^(GIT_CONFIG_(COUNT|PARAMETERS|KEY_\d+|VALUE_\d+)|GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL|DATE)|GIT_TERMINAL_PROMPT|GIT_ASKPASS|GH_CONFIG_DIR|TRELLIS_(AGENT_SESSION|REAL_GH|APP_CONFIG))$/;
+  /^(GIT_CONFIG_(COUNT|PARAMETERS|KEY_\d+|VALUE_\d+)|GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL|DATE)|GIT_TERMINAL_PROMPT|GIT_ASKPASS|GH_CONFIG_DIR|ALETHA_(AGENT_SESSION|REAL_GH|APP_CONFIG))$/;
 
 /** `env` without an agent session's variables: the stub App's environment is explicit, not ambient. */
 function withoutSession(env) {
@@ -359,7 +359,7 @@ describe("App calls", () => {
   it("hands each child a token that outlives the longest call", async () => {
     expect(TOKEN_MARGIN_MS).toBeGreaterThan(MERGE_TIMEOUT_MS);
     expect(tokenOptions("/cfg/app.json")).toEqual({
-      env: { TRELLIS_APP_CONFIG: "/cfg/app.json" },
+      env: { ALETHA_APP_CONFIG: "/cfg/app.json" },
       marginMs: TOKEN_MARGIN_MS,
     });
     let minted = 0;
@@ -610,7 +610,7 @@ describe("git env", () => {
 
   it("git env: a header that would replace the App's is refused before git runs", () => {
     const dir = tempDir();
-    const origin = "https://github.com/AlxBiermann/trellis.git";
+    const origin = "https://github.com/AlxBiermann/aletha.git";
     const env = { PATH: process.env.PATH, HOME: dir, GIT_CONFIG_GLOBAL: join(dir, "stored.cfg") };
     const repo = tempDir();
     execFileSync("git", ["init", "-q", repo], { env });

@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { PolicyError, parsePolicy } from "@trellis/core";
+import { PolicyError, parsePolicy } from "@aletha/core";
 import { describe, expect, it } from "vitest";
 
 // The same cases drive `tools/lib/policy.test.mjs`, so Stage 0 and core agree. core stays pure,
@@ -46,6 +46,6 @@ describe("policy cases", () => {
 
 describe("repo policy", () => {
   it("accepts the repo policy", () => {
-    expect(parsePolicy(readJson(join(REPO_ROOT, ".trellis/policy.json"))).schema).toBe(1);
+    expect(parsePolicy(readJson(join(REPO_ROOT, ".aletha/policy.json"))).schema).toBe(1);
   });
 });

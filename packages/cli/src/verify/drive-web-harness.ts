@@ -1,4 +1,4 @@
-// Test harness of `trellis drive web`, shared by its test files: a fake Playwright executable, a
+// Test harness of `aletha drive web`, shared by its test files: a fake Playwright executable, a
 // temp git top level, and a runner of the real CLI. Never starts a browser. Not a test file itself.
 import { spawnSync } from "node:child_process";
 import {
@@ -58,11 +58,9 @@ process.stdout.write(reply.out);
 process.exitCode = reply.code;
 `;
 
-/** The environment without inherited git, Playwright and Trellis variables. */
+/** The environment without inherited git, Playwright and Aletha variables. */
 const BASE_ENV = Object.fromEntries(
-  Object.entries(process.env).filter(
-    ([name]) => !/^(GIT_|PLAYWRIGHT_|TRELLIS_|PWTEST_)/.test(name),
-  ),
+  Object.entries(process.env).filter(([name]) => !/^(GIT_|PLAYWRIGHT_|ALETHA_|PWTEST_)/.test(name)),
 );
 
 export interface Call {
@@ -84,7 +82,7 @@ export function cleanTemps(): void {
 }
 
 export function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "trellis-drive-web-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-drive-web-")));
   temps.push(dir);
   return dir;
 }
@@ -110,7 +108,7 @@ export function workspace(): Workspace {
   return { top, cwd, fake, log: join(tools, "calls.jsonl") };
 }
 
-/** Runs `trellis drive web <args>` in `ws` against the fake Playwright. */
+/** Runs `aletha drive web <args>` in `ws` against the fake Playwright. */
 export function drive(
   ws: Workspace,
   args: readonly string[],
@@ -124,7 +122,7 @@ export function drive(
     encoding: "utf8",
     env: {
       ...BASE_ENV,
-      TRELLIS_PLAYWRIGHT: ws.fake,
+      ALETHA_PLAYWRIGHT: ws.fake,
       FAKE_PW_LOG: ws.log,
       FAKE_PW_REPLIES: JSON.stringify(replies),
       ...env,
@@ -146,8 +144,8 @@ export function calls(ws: Workspace): Call[] {
 export const actions = (ws: Workspace) => calls(ws).map((call) => call.args[2]);
 
 /** The default output directory of `session` in `ws`. */
-export const out = (ws: Workspace, session = "trellis") =>
-  join(ws.top, ".trellis/.cache/drive", session);
+export const out = (ws: Workspace, session = "aletha") =>
+  join(ws.top, ".aletha/.cache/drive", session);
 
 /** Output that is exactly one line, without a stack frame. */
 export function expectOneLine(text: string, expected: string): void {

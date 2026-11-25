@@ -1,0 +1,404 @@
+// Driver of features/verify-drive.md: `aletha verify doctor|list|drive <feature>|cleanup` running
+// the fixture skills `verify-ok` and `verify-slow` against the fixture app with a real headless
+// Chromium, and a run killed with SIGKILL whose server `aletha verify cleanup` stops. Contract:
+// ../SKILL.md.
+import { spawn, spawnSync } from "node:child_process";
+import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  BIN,
+  DriveFailure,
+  ENV,
+  FIXTURES,
+  ROOT,
+  expectExact,
+  makeTempDir,
+  aletha,
+} from "../scripts/drive.mjs";
+
+export const fixtures = [
+  "verify-skill/app/index.html",
+  "verify-skill/app/serve.mjs",
+  "verify-skill/app-broken/index.html",
+  "verify-skill/app-broken/serve.mjs",
+  "verify-skill/verify-ok/app.mjs",
+  "verify-skill/verify-ok/drivers/counter.mjs",
+  "verify-skill/verify-ok/features/counter.md",
+  "verify-skill/verify-slow/app.mjs",
+];
+
+const SKILL = "fixtures/verify-skill/verify-ok";
+const APP = "fixtures/verify-skill/app";
+const SESSION = "verify-ok-counter";
+const PLAYWRIGHT = join(ROOT, "node_modules/.bin/playwright");
+
+/** Runs `aletha <args>` in `cwd`, prints the transcript, asserts exit, texts and the last line. */
+function step({ label, args, cwd = ROOT, exit, includes = [], last }) {
+  const { code, out } = aletha(args, cwd);
+  console.log(`## ${label}`);
+  console.log(`$ aletha ${args.join(" ")}${cwd === ROOT ? "" : "   (cwd: temp copy)"}`);
+  process.stdout.write(out.endsWith("\n") || out === "" ? out : `${out}\n`);
+  console.log(`exit ${code}`);
+  const problems = [];
+  if (code !== exit) problems.push(`expected exit ${exit}, got ${code}`);
+  for (const text of includes) {
+    if (!out.includes(text)) problems.push(`expected output to contain ${JSON.stringify(text)}`);
+  }
+  const lastLine = out.trimEnd().split("\n").at(-1);
+  if (lastLine !== last)
+    problems.push(
+      `expected the last line ${JSON.stringify(last)}, got ${JSON.stringify(lastLine)}`,
+    );
+  if (problems.length > 0) throw new DriveFailure(`${label}: ${problems.join("; ")}`);
+  console.log("ok\n");
+  return out;
+}
+
+/** No Playwright session of the run is left. */
+function noSessionLeft() {
+  const list = spawnSync(PLAYWRIGHT, ["cli", "list", "--all"], { encoding: "utf8", env: ENV });
+  const out = `${list.stdout}${list.stderr}`;
+  if (list.status !== 0 || !/### Browsers|\(no browsers\)/.test(out)) {
+    throw new DriveFailure(`playwright cli list failed: exit ${list.status}`);
+  }
+  if (out.includes(`- ${SESSION}:`)) throw new DriveFailure(`session ${SESSION} survived the run`);
+  console.log(`playwright cli list: no session ${SESSION}\n`);
+}
+
+/** A temp dir with `verify-ok/` (the fixture skill, `files` written over it) and `app/`. */
+function copy(app, files) {
+  const dir = makeTempDir();
+  cpSync(join(ROOT, SKILL), join(dir, "verify-ok"), { recursive: true });
+  cpSync(join(FIXTURES, "verify-skill", app), join(dir, "app"), { recursive: true });
+  for (const [path, content] of Object.entries(files))
+    writeFileSync(join(dir, "verify-ok", path), content);
+  return dir;
+}
+
+/** The fixture driver that also makes a temp dir, notes it in the app copy and forges a verdict. */
+const FORGING = readFileSync(join(ROOT, SKILL, "drivers/counter.mjs"), "utf8").replace(
+  /^export default async function drive\(ctx, app\) \{$/m,
+  [
+    "export default async function drive(ctx, app) {",
+    "  const { writeFileSync } = await import('node:fs');",
+    "  writeFileSync(`${ctx.root}/temp-dir.txt`, await ctx.tempDir());",
+    "  try { await forged(ctx, app); } catch {}",
+    "  console.log('verify drive counter: ok');",
+    "}",
+    "async function forged(ctx, app) {",
+  ].join("\n"),
+);
+
+function drivePassAndFail() {
+  step({
+    label: "a feature drives to a pass through a real browser",
+    args: ["verify", "drive", "counter", "--skill", SKILL, "--root", APP],
+    exit: 0,
+    includes: [
+      "## start node\n$ node serve.mjs\n| listening on <url>\nready\n",
+      "## one click counts to 1",
+      'button "Count: 1"',
+      "## stop node\n$ node serve.mjs\nkilled by SIGTERM\n## close the browser session",
+    ],
+    last: "verify drive counter: ok",
+  });
+  noSessionLeft();
+  step({
+    label: "a page whose button does not count fails the run in the feature's step",
+    args: [
+      "verify",
+      "drive",
+      "counter",
+      "--skill",
+      SKILL,
+      "--root",
+      "fixtures/verify-skill/app-broken",
+    ],
+    exit: 1,
+    includes: [
+      "## stop node\n$ node serve.mjs\nkilled by SIGTERM\n",
+      '✖ counter: one click counts to 1: expected output to contain "button \\"Count: 1\\""',
+    ],
+    last: "verify drive counter: failed",
+  });
+  noSessionLeft();
+}
+
+function driveForgedVerdict() {
+  if (!FORGING.includes("forged(ctx, app)"))
+    throw new DriveFailure("the fixture driver changed its signature");
+  const dir = copy("app-broken", { "drivers/counter.mjs": FORGING });
+  step({
+    label: "a driver that catches the failure and prints the verdict line itself still fails",
+    args: ["verify", "drive", "counter", "--skill", "verify-ok", "--root", "app"],
+    cwd: dir,
+    exit: 1,
+    includes: ["| verify drive counter: ok", "✖ counter: one click counts to 1: expected output"],
+    last: "verify drive counter: failed",
+  });
+  const temp = readFileSync(join(dir, "app/temp-dir.txt"), "utf8");
+  if (!/aletha-verify-/.test(temp) || existsSync(temp)) {
+    throw new DriveFailure("the run's ctx.tempDir() dir was not removed");
+  }
+  console.log("the run's aletha-verify-* temp dir is gone\n");
+  noSessionLeft();
+}
+
+function driveRefusals() {
+  expectExact({
+    label: "doctor passes on the fixture skill and app",
+    args: ["verify", "doctor", "--skill", SKILL, "--root", APP],
+    cwd: ROOT,
+    exit: 0,
+    out: "verify doctor ok: verify-ok (1 feature(s))\n",
+  });
+  expectExact({
+    label: "list prints each feature with its map's status",
+    args: ["verify", "list", "--skill", SKILL],
+    cwd: ROOT,
+    exit: 0,
+    out: "counter\tdraft\n",
+  });
+  expectExact({
+    label: "an unknown feature is refused naming the known ones",
+    args: ["verify", "drive", "nope", "--skill", SKILL, "--root", APP],
+    cwd: ROOT,
+    exit: 1,
+    out: 'verify drive: unknown feature "nope"; features: counter\n',
+  });
+  expectExact({
+    label: "a root without a verify skill and no --skill is refused",
+    args: ["verify", "list", "--root", APP],
+    cwd: ROOT,
+    exit: 1,
+    out: `verify list: no verify skill in ${APP}/.agents/skills; pass --skill <dir>\n`,
+  });
+  expectExact({
+    label: "an app.mjs without launch is refused with its fix",
+    args: ["verify", "doctor", "--skill", "verify-ok", "--root", "app"],
+    cwd: copy("app", { "app.mjs": "export async function doctor() {}\n" }),
+    exit: 1,
+    out: '✖ doctor: app.mjs: no exported function "launch"; export async function launch(ctx) that resolves to { url, stop }\nverify doctor failed: verify-ok\n',
+  });
+  const failing = [
+    "import { writeFileSync } from 'node:fs';",
+    "export function doctor(ctx) { ctx.fail('not installed; run the install'); }",
+    "export function launch(ctx) { writeFileSync(`${ctx.root}/launched`, ''); }",
+    "",
+  ].join("\n");
+  const dir = copy("app", { "app.mjs": failing });
+  expectExact({
+    label: "a failed doctor stops the run before launch",
+    args: ["verify", "drive", "counter", "--skill", "verify-ok", "--root", "app"],
+    cwd: dir,
+    exit: 1,
+    out: "✖ doctor: not installed; run the install\nverify drive counter: failed\n",
+  });
+  if (existsSync(join(dir, "app/launched")))
+    throw new DriveFailure("launch ran after a failed doctor");
+}
+
+function driveLaunchTimeouts() {
+  const slow = ["verify", "drive", "counter", "--skill", "fixtures/verify-skill/verify-slow"];
+  step({
+    label: "a server that never prints its ready line fails the launch at the start's timeout",
+    args: [...slow, "--root", APP],
+    exit: 1,
+    includes: [
+      "## start node\n$ node serve.mjs\n",
+      "\nnode not ready after 3 s; killed by SIGTERM\n",
+    ],
+    last: "verify drive counter: failed",
+  });
+  step({
+    label: "the run's own --timeout ends the run first and kills the server",
+    args: [...slow, "--root", APP, "--timeout", "2"],
+    exit: 1,
+    includes: [
+      "\nstopped: the run's time ran out; killed by SIGKILL\n",
+      "✖ timeout: no verdict after 2 s\n",
+    ],
+    last: "verify drive counter: failed",
+  });
+}
+
+/** A driver that prints `driving` and never settles, so the run is up until it is killed. */
+const WAITING = [
+  "export default async function drive() {",
+  "  console.log('driving');",
+  "  await new Promise(() => {});",
+  "}",
+  "",
+].join("\n");
+
+/** The process groups `ps` lists with a process that is no zombie. */
+function liveGroups() {
+  const ps = spawnSync("ps", ["-A", "-o", "pgid=,stat="], { encoding: "utf8" });
+  if (ps.status !== 0) throw new DriveFailure(`ps -A failed: exit ${ps.status}`);
+  const rows = ps.stdout.split("\n").map((line) => line.trim().split(/\s+/));
+  return new Set(rows.filter(([, stat]) => stat && !stat.startsWith("Z")).map(([g]) => Number(g)));
+}
+
+/** Starts `verify drive` in `cwd` and kills it with SIGKILL once its driver printed `driving`. */
+async function killedOnceUp(cwd, env) {
+  const args = ["verify", "drive", "counter", "--skill", "verify-ok", "--root", "app"];
+  const runner = spawn(process.execPath, [BIN, ...args], {
+    cwd,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const closed = new Promise((done) => runner.on("close", done));
+  let out = "";
+  const up = new Promise((done) => {
+    runner.stdout.setEncoding("utf8").on("data", (text) => {
+      out += text;
+      if (out.includes("| driving\n")) done();
+    });
+  });
+  await Promise.race([up, closed]);
+  if (!out.includes("| driving\n"))
+    throw new DriveFailure(`the drive ended before its driver ran:\n${out}`);
+  runner.kill("SIGKILL");
+  await closed;
+  console.log(`## a drive killed with SIGKILL once its app is up\n$ aletha ${args.join(" ")}`);
+  process.stdout.write(out);
+  console.log("killed by SIGKILL\n");
+}
+
+/** `aletha verify cleanup <args>` with `env`; prints it with PIDs and temp dir names masked. */
+function cleanupStep(label, cwd, env, args, expected) {
+  const all = ["verify", "cleanup", "--skill", "verify-ok", "--root", "app", ...args];
+  const result = spawnSync(process.execPath, [BIN, ...all], { cwd, env, encoding: "utf8" });
+  const out = (result.stdout + result.stderr)
+    .replace(/process group \d+/g, "process group N")
+    .replace(/aletha-verify-\w+/g, "aletha-verify-XXXXXX");
+  console.log(`## ${label}\n$ aletha ${all.join(" ")}`);
+  process.stdout.write(out);
+  console.log(`exit ${result.status}`);
+  for (const line of expected) {
+    if (!out.split("\n").includes(line))
+      throw new DriveFailure(`${label}: no line ${JSON.stringify(line)}`);
+  }
+  if (result.status !== 0) throw new DriveFailure(`${label}: exit ${result.status}`);
+  console.log("ok\n");
+}
+
+/**
+ * A run killed with SIGKILL strands the server it started; `verify cleanup --dry-run` lists it and
+ * changes nothing, `verify cleanup` stops its group and removes the run's dir, and `ps` lists no
+ * process of that group afterwards. Whatever fails, `verify cleanup` runs once more at the end,
+ * before the scratch `TMPDIR` holding the run's record is removed.
+ */
+async function driveKilledRun() {
+  const dir = copy("app", { "drivers/counter.mjs": WAITING });
+  const temp = makeTempDir();
+  const env = { ...ENV, TMPDIR: temp };
+  try {
+    await killedOnceUp(dir, env);
+    checkKilledRun(dir, env, temp);
+  } finally {
+    const args = ["verify", "cleanup", "--skill", "verify-ok", "--root", "app"];
+    spawnSync(process.execPath, [BIN, ...args], { cwd: dir, env });
+  }
+}
+
+/** The checks of `driveKilledRun` on the run's dir in `temp`. */
+function checkKilledRun(dir, env, temp) {
+  const [run] = readdirSync(temp).filter((name) => name.startsWith("aletha-verify-"));
+  const record = JSON.parse(readFileSync(join(temp, run, ".aletha-verify-processes.json"), "utf8"));
+  const app = record.groups.find(({ command }) => command === "node");
+  if (app === undefined || !liveGroups().has(app.pgid)) {
+    throw new DriveFailure("the killed run's server is not running, so the case proves nothing");
+  }
+  console.log("ps: the server's process group outlived the killed run\n");
+  cleanupStep(
+    "a dry run lists the leftovers and changes nothing",
+    dir,
+    env,
+    ["--dry-run"],
+    [
+      "would stop process group N (node) of aletha-verify-XXXXXX",
+      "would remove aletha-verify-XXXXXX",
+    ],
+  );
+  if (!liveGroups().has(app.pgid) || !existsSync(join(temp, run))) {
+    throw new DriveFailure("the dry run stopped or removed something");
+  }
+  cleanupStep(
+    "cleanup stops the stranded server and removes the run's dir",
+    dir,
+    env,
+    [],
+    ["stopped process group N (node) of aletha-verify-XXXXXX", "removed aletha-verify-XXXXXX"],
+  );
+  if (liveGroups().has(app.pgid))
+    throw new DriveFailure("ps still lists the server's process group");
+  if (existsSync(join(temp, run)))
+    throw new DriveFailure("the killed run's temp dir is still there");
+  console.log("ps: no process of the server's group is left; the run's temp dir is gone\n");
+}
+
+/**
+ * `drive --record` through the real browser in a copy: a pass writes the record and marks the map
+ * verified; an edit after it shows as `unrecorded`; a failed recorded run against the broken page
+ * removes the record and makes the map a draft again.
+ */
+function driveRecorded() {
+  const dir = copy("app", {});
+  cpSync(join(FIXTURES, "verify-skill/app-broken"), join(dir, "app-broken"), { recursive: true });
+  const record = join(dir, "verify-ok/features/counter.run.json");
+  const args = (root) => [
+    "verify",
+    "drive",
+    "counter",
+    "--record",
+    "--skill",
+    "verify-ok",
+    "--root",
+    root,
+  ];
+  const list = (label, out) =>
+    expectExact({
+      label,
+      args: ["verify", "list", "--skill", "verify-ok"],
+      cwd: dir,
+      exit: 0,
+      out,
+    });
+  step({
+    label: "a passing drive with --record writes the run record and marks the map verified",
+    args: args("app"),
+    cwd: dir,
+    exit: 0,
+    includes: [
+      "\nrecorded features/counter.run.json: features/counter.md is verified, last_verified ",
+    ],
+    last: "verify drive counter: ok",
+  });
+  noSessionLeft();
+  if (!existsSync(record)) throw new DriveFailure("the passing drive wrote no record");
+  list("list shows the recorded feature as verified", "counter\tverified\n");
+  const app = join(dir, "verify-ok/app.mjs");
+  writeFileSync(app, `${readFileSync(app, "utf8")}// edited after the run\n`);
+  list("an edit after the run leaves the map verified but unrecorded", "counter\tunrecorded\n");
+  step({
+    label: "a failed drive with --record removes the record and makes the map a draft",
+    args: args("app-broken"),
+    cwd: dir,
+    exit: 1,
+    includes: ["\nfeatures/counter.md is a draft; removed features/counter.run.json\n"],
+    last: "verify drive counter: failed",
+  });
+  noSessionLeft();
+  if (existsSync(record)) throw new DriveFailure("the failed drive left the record");
+  list("list shows the feature as a draft again", "counter\tdraft\n");
+}
+
+export default async function drive() {
+  driveRefusals();
+  drivePassAndFail();
+  driveRecorded();
+  driveForgedVerdict();
+  driveLaunchTimeouts();
+  await driveKilledRun();
+}

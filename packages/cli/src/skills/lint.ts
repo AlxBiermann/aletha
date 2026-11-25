@@ -9,12 +9,12 @@ import {
 } from "node:fs";
 import type { Dirent, Stats } from "node:fs";
 import { isAbsolute, join, parse, relative, resolve, sep } from "node:path";
-import { MISSING_SKILL_FILE, SKILL_FILE, formatSkillFinding, lintSkill } from "@trellis/core";
+import { MISSING_SKILL_FILE, SKILL_FILE, formatSkillFinding, lintSkill } from "@aletha/core";
 
 /** Where a repository keeps its skills (Agent Skills); `.claude/skills` links here in this repo. */
 export const SKILLS_DIR = ".agents/skills";
 
-/** What `trellis skills lint` prints and its exit code; it writes nothing else. */
+/** What `aletha skills lint` prints and its exit code; it writes nothing else. */
 export interface SkillsLintResult {
   code: number;
   /** The last line: `skills ok: …`, the count of findings, or why the directory is not read. */

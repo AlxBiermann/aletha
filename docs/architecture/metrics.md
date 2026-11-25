@@ -1,10 +1,10 @@
 # Metrics
 
 K-2 (#22). Every K-2 number is aggregated from one table: one row per merged change, read from
-git alone by `trellis metrics changes [--ref <ref>] [--github <file>] [--format text|csv]` (core:
+git alone by `aletha metrics changes [--ref <ref>] [--github <file>] [--format text|csv]` (core:
 `packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
-and in any full clone. `trellis metrics summary` (below) aggregates it into daily rows;
-`trellis metrics fetch` ([GitHub snapshot](metrics-github-snapshot.md)) writes the GitHub snapshot that `--github` reads (flake rate,
+and in any full clone. `aletha metrics summary` (below) aggregates it into daily rows;
+`aletha metrics fetch` ([GitHub snapshot](metrics-github-snapshot.md)) writes the GitHub snapshot that `--github` reads (flake rate,
 lead time and CI minutes: [Flake rate](metrics-flake-rate.md), [Lead time](metrics-lead-time.md), [CI minutes](metrics-ci-minutes.md)). The workflow `metrics` runs them once a day on `main` and keeps
 the CSVs as artifacts ([Daily metrics run](metrics-daily-run.md)).
 
@@ -21,7 +21,7 @@ the CSVs as artifacts ([Daily metrics run](metrics-daily-run.md)).
   (with an optional ` (#<n>)`), the latest earlier commit whose subject is exactly `<s>`. A revert
   none of these resolves is an **unresolved revert**. `reverted_by`: the earliest revert that
   targets the commit and is not itself reverted, so a revert of the revert re-lands it.
-- **Evidence**: the bundles `.trellis/evidence/<N>/evidence.json` the commit adds or modifies
+- **Evidence**: the bundles `.aletha/evidence/<N>/evidence.json` the commit adds or modifies
   against its first parent. `yes` when at least one, read at that commit, passes
   `parseEvidenceBundle` with its folder listing and every run's `exitCode` equals its
   `expectExit`; `invalid` when bundles changed but none passes; `no` when none changed.
@@ -60,9 +60,9 @@ repository.
 
 ## Daily summary
 
-`trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--github <file>] [--format text|csv|json]`
+`aletha metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--github <file>] [--format text|csv|json]`
 (core: `packages/core/src/metrics-summary.ts`, pure; reader: `readSummary` from
-`packages/cli/src/metrics/index.ts`, the one function the command and `trellis level` (K-1, #23)
+`packages/cli/src/metrics/index.ts`, the one function the command and `aletha level` (K-1, #23)
 call, so both see the same numbers). Defaults: ref `main`, until today in UTC, window 30, days 1,
 min-sample 1, format text.
 

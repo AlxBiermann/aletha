@@ -51,11 +51,11 @@ module.exports = {
       name: "eslint-plugin-pure",
       severity: "error",
       comment:
-        "packages/eslint-plugin runs inside ESLint and is bundled by pnpm promote: it imports only its own non-test src files, its package.json, the @trellis/core entry and eslint's types; no Node builtin, no npm package (declared, undeclared, unresolvable or by relative path), no other file (tests excepted).",
+        "packages/eslint-plugin runs inside ESLint and is bundled by pnpm promote: it imports only its own non-test src files, its package.json, the @aletha/core entry and eslint's types; no Node builtin, no npm package (declared, undeclared, unresolvable or by relative path), no other file (tests excepted).",
       from: { path: "^packages/eslint-plugin/src", pathNot: "\\.test\\.ts$" },
       to: {
         pathNot:
-          "^packages/eslint-plugin/(src/(?!.*\\.test\\.ts$)|package\\.json$)|^packages/core/src/index\\.ts$|^@trellis/core$|(^|/)node_modules/eslint/",
+          "^packages/eslint-plugin/(src/(?!.*\\.test\\.ts$)|package\\.json$)|^packages/core/src/index\\.ts$|^@aletha/core$|(^|/)node_modules/eslint/",
       },
     },
     {

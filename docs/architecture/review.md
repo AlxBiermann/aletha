@@ -1,7 +1,7 @@
 # Independent review
 
-- **Independent review.** On a ticket branch that changes a file outside `.trellis/evidence/` not
-  ending in `.md`, the check `review` requires `.trellis/evidence/<N>/review.json`: a second agent
+- **Independent review.** On a ticket branch that changes a file outside `.aletha/evidence/` not
+  ending in `.md`, the check `review` requires `.aletha/evidence/<N>/review.json`: a second agent
   (skill `review-pr`) reviewed the diff with `references/checklist.md` (protected since #344, so a
   PR cannot change the rules of its own review without the owner; a branch that changes the
   checklist and needs a review is reviewed with `origin/main`'s copy), and the author recorded its

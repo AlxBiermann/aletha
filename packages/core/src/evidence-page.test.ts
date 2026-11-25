@@ -15,7 +15,7 @@ import {
 import type { CheckedMedia, PageInput, PageProbe, PlannedMedia } from "./evidence-page.ts";
 
 const MIB = 1024 * 1024;
-const DIR = ".trellis/.cache/drive/demo";
+const DIR = ".aletha/.cache/drive/demo";
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const WEBM = [0x1a, 0x45, 0xdf, 0xa3, 0x87, 0x42, 0x82, 0x84];
 const ZIP = [0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0];
@@ -35,7 +35,7 @@ function run(id: string, artifacts?: EvidenceArtifact[], claim = `claim of ${id}
     command: "node media/demo.mjs",
     expectExit: 0,
     exitCode: 0,
-    transcript: `.trellis/evidence/1/${id}.txt`,
+    transcript: `.aletha/evidence/1/${id}.txt`,
     sourceHash: "a".repeat(64),
     ...(artifacts === undefined ? {} : { artifacts }),
   };
@@ -189,7 +189,7 @@ describe("plannedPage", () => {
     ]);
     expect(plan.withoutMedia).toEqual(["P3", "P4"]);
     expect(NO_PAGE).toBe("page: none (no run registered artifacts)");
-    expect(evidencePagePath(12)).toBe(".trellis/.cache/evidence/12/evidence-12.html");
+    expect(evidencePagePath(12)).toBe(".aletha/.cache/evidence/12/evidence-12.html");
   });
 });
 
@@ -203,7 +203,7 @@ describe("checkedPage", () => {
 
   it("refuses an extension that does not fit the kind", () => {
     expect(pageRefusal([run("P1", [{ kind: "video", path: `${DIR}/walk.png` }])])).toBe(
-      `P1 video ${DIR}/walk.png does not end in .webm; a screenshot is a .png, a video a .webm, a trace a .zip: register the files the proof wrote again (trellis evidence artifacts P1)`,
+      `P1 video ${DIR}/walk.png does not end in .webm; a screenshot is a .png, a video a .webm, a trace a .zip: register the files the proof wrote again (aletha evidence artifacts P1)`,
     );
   });
 
@@ -212,7 +212,7 @@ describe("checkedPage", () => {
       `P2 screenshot ${DIR}/a.png is registered by P1 too; each run registers its own files: let one proof write it under another --name and register again`,
     );
     expect(pageRefusal([run("P1", [png("a.png"), png("a.png")])], probe(files))).toBe(
-      `P1 screenshot ${DIR}/a.png is listed twice in P1; register the files the proof wrote again (trellis evidence artifacts P1)`,
+      `P1 screenshot ${DIR}/a.png is listed twice in P1; register the files the proof wrote again (aletha evidence artifacts P1)`,
     );
   });
 
@@ -274,7 +274,7 @@ describe("checkedMedia", () => {
 
   it("refuses a file whose first bytes are not those of its kind", () => {
     expect(refusal(shot, probe({ [`${DIR}/home.png`]: { head: WEBM } }))).toBe(
-      `P1 screenshot ${DIR}/home.png is not a PNG file (signature 89 50 4E 47 0D 0A 1A 0A); re-run the proof (node tools/evidence.mjs rerun), which must write the same path, so that it writes the file trellis drive web wrote`,
+      `P1 screenshot ${DIR}/home.png is not a PNG file (signature 89 50 4E 47 0D 0A 1A 0A); re-run the proof (node tools/evidence.mjs rerun), which must write the same path, so that it writes the file aletha drive web wrote`,
     );
     expect(refusal(video, probe({ [`${DIR}/walk.webm`]: { head: [0x1a, 0x45] } }))).toContain(
       "is not a WebM file (EBML header 1A 45 DF A3)",
@@ -284,7 +284,7 @@ describe("checkedMedia", () => {
   it("refuses a video whose chapter file is missing, invalid or names another video", () => {
     const head = { [`${DIR}/walk.webm`]: { head: WEBM } };
     const fix =
-      "record the video with trellis drive web video start|stop, which writes the chapter file beside it, and re-run the proof";
+      "record the video with aletha drive web video start|stop, which writes the chapter file beside it, and re-run the proof";
     expect(refusal(video, probe(head))).toBe(
       `P1 video ${DIR}/walk.webm: its chapter file ${chapters} does not exist; ${fix}`,
     );
@@ -304,7 +304,7 @@ describe("checkedMedia", () => {
         path === chapters ? { kind: "symlink" } : { kind: "file", bytes: 8 },
     };
     expect(refusal(video, p)).toBe(
-      `P1 video ${DIR}/walk.webm: its chapter file ${chapters} is a symbolic link; record the video with trellis drive web video start|stop, which writes the chapter file beside it, and re-run the proof`,
+      `P1 video ${DIR}/walk.webm: its chapter file ${chapters} is a symbolic link; record the video with aletha drive web video start|stop, which writes the chapter file beside it, and re-run the proof`,
     );
   });
 

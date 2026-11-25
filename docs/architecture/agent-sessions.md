@@ -13,14 +13,14 @@
   bot user and drops it; the session's environment never holds a token, because a session
   outlives the 1-hour token. The environment, variable by variable:
   - `PATH` starts with `tools/identity/bin`, once; its `gh` runs
-    `app-token.mjs exec -- "$TRELLIS_REAL_GH"`, so every call gets a fresh token in its own child.
-    `TRELLIS_REAL_GH` is the first `gh` on `PATH` outside that directory (none: the launcher
+    `app-token.mjs exec -- "$ALETHA_REAL_GH"`, so every call gets a fresh token in its own child.
+    `ALETHA_REAL_GH` is the first `gh` on `PATH` outside that directory (none: the launcher
     refuses). Before anything is minted, the wrapper refuses every `gh auth` subcommand but
     `status`, `--show-token`, and a jq filter that reads the environment (`$ENV` or `env` as a
     word, in any `-q`/`--jq` form, short-flag bundles such as `-iq` included). It finds the group
     and subcommand as cobra does: before them, an option without `=` takes the next word
     (`gh --hostname github.com auth token`, `gh --secure-storage -- auth token`).
-  - `GH_CONFIG_DIR` is `~/.config/trellis/gh-agent`, created with mode 700 when a harness starts;
+  - `GH_CONFIG_DIR` is `~/.config/aletha/gh-agent`, created with mode 700 when a harness starts;
     a `hosts.yml` in it (a stored login) is refused. Without an App config `gh` fails; it never
     finds a stored login.
   - Removed: every `GH_*TOKEN` and `GITHUB_*TOKEN` variable, `GIT_CONFIG_PARAMETERS` (git reads
@@ -36,8 +36,8 @@
     401 from a netrc file before any helper, so a `machine github.com` or `default` entry in
     `$NETRC`, `~/.netrc` or `~/_netrc` is refused.
   - `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL` name the bot
-    user (`<id>+<slug>[bot]@users.noreply.github.com`); `TRELLIS_APP_CONFIG` is the config the
-    launcher used; `TRELLIS_AGENT_SESSION=convention` marks the session for the doctor (below).
+    user (`<id>+<slug>[bot]@users.noreply.github.com`); `ALETHA_APP_CONFIG` is the config the
+    launcher used; `ALETHA_AGENT_SESSION=convention` marks the session for the doctor (below).
   - **SSH:** every fetch and push URL of `origin` (`insteadOf` expanded) must be an
     `https://github.com/` URL, or the launcher refuses and names `git remote set-url`: an SSH
     remote would push with the owner's key. Key files under `~/.ssh` are neither read nor
@@ -64,7 +64,7 @@
   the wrapped `gh` for it on purpose (a `gh` extension or a shell alias, which run with the call's
   environment): it is the App's, lives at most an hour, and the wrapper refuses the plain forms
   (`gh auth token`, `--show-token`, a jq filter reading the environment). `.claude/settings.json` and
-  `.omp/hooks/pre/trellis.ts` need no change: both harnesses hand their shell tools the launched
+  `.omp/hooks/pre/aletha.ts` need no change: both harnesses hand their shell tools the launched
   environment. Under `identity.agent: shared` the launcher warns that the ticket tools' board
   calls still need the owner's login (#127, #130); sessions started without it are unchanged.
 
@@ -76,16 +76,16 @@
   line and creates nothing, `--image <tag>` takes a local image). The image comes from the
   launcher checkout's `tools/identity/container/Dockerfile` (Node 24 base pinned by digest; `git`,
   `gh`, `pnpm` and both harnesses, pinned versions; no credential, no repository), tagged
-  `trellis-agent:<hash of the Dockerfile>` and built when missing. The guarantee: the session's
+  `aletha-agent:<hash of the Dockerfile>` and built when missing. The guarantee: the session's
   process tree reaches exactly one credential source, the App's installation token, and nothing
   of the owner's; nothing on the host is writable but the clone.
   - **The launcher never runs the clone.** The container writes the clone, so the host must not
-    run anything from it: the launcher's code, `.trellis/policy.json` and Dockerfile come from the
+    run anything from it: the launcher's code, `.aletha/policy.json` and Dockerfile come from the
     launcher's own checkout, it calls no git in the clone, and `--clone` is refused when it is or
     holds or lies in that checkout. Starting the launcher from inside the clone would run code the
     container wrote, with the owner's environment and the App key, at the next start.
   - **Mounts:** the clone read-write at its own host path (git's paths stay valid; also the
-    working directory) and the token directory read-only at `/run/trellis`; tmpfs for
+    working directory) and the token directory read-only at `/run/aletha`; tmpfs for
     `/home/agent` and `/tmp`; a read-only root filesystem, no capabilities,
     `no-new-privileges`, the host user's uid and gid (files in the clone stay the owner's). No home
     directory, `~/.config`, `~/.gitconfig`, `~/.ssh`, SSH agent socket, Docker socket, keychain or
@@ -111,23 +111,23 @@
     replaced in one rename), next to an App config `{ appId, tokenFile }` without a key path. It
     mints anew when the token reaches 30 minutes left (a deadline from `expiresAt`, not a poll;
     a failed mint is reported and tried again a minute later) and removes the directory when the
-    container ends, also on failure. Inside, `TRELLIS_APP_CONFIG` names that config, and
+    container ends, also on failure. Inside, `ALETHA_APP_CONFIG` names that config, and
     `app-token.mjs` reads the token from the file (`tokenFile` instead of `privateKeyFile`; exactly
     one of them), refusing one that expires within the caller's margin; so the `gh` wrapper, git's
     helper and the ticket tools work unchanged. The token is on the host's disk for the session's
     life, readable by the owner's user, which can read the key anyway. The launcher mints before it
     creates the directory; a launcher killed with `SIGKILL` or a crash mid-session leaves the
-    directory behind (`trellis-agent-token-*` under the OS temp dir), with a token valid for at
+    directory behind (`aletha-agent-token-*` under the OS temp dir), with a token valid for at
     most an hour.
   - **Environment:** built by the launcher, never inherited: `TERM`, `COLORTERM`, `LANG`,
     `LC_ALL`, the image's `PATH` and the tmpfs home, then the convention session's variables for
-    the image's paths (`/usr/local/bin/node`, `/usr/bin/gh`) with `TRELLIS_AGENT_SESSION=isolated`.
+    the image's paths (`/usr/local/bin/node`, `/usr/bin/gh`) with `ALETHA_AGENT_SESSION=isolated`.
     The model providers' API key variables (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`,
     `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) pass by name only, so their values
-    never reach `docker`'s argv. No `--env-file`, no `TRELLIS_*` of the host. A harness's own
+    never reach `docker`'s argv. No `--env-file`, no `ALETHA_*` of the host. A harness's own
     stored login (in the owner's home) is not there: give it an API key variable.
   - **Harness inside:** the harness, its shell tool, the stop hook and the command guard all run
-    in the container (`.claude/settings.json` and `.omp/hooks/pre/trellis.ts` call `node` on the
+    in the container (`.claude/settings.json` and `.omp/hooks/pre/aletha.ts` call `node` on the
     clone's files). A harness outside with a shell inside would leave its own tools on the host.
   - **Not controlled:** the network. The container is on Docker's default bridge: it reaches
     GitHub and the package registry, and any other host, including services the host publishes
@@ -136,7 +136,7 @@
     configured with inside, and what the clone's files make a reviewer's machine do once a PR
     from it merges (reviewed in the PR as always).
 - **Tier doctor (#132).** `node tools/identity/agent-session.mjs doctor` prints the claimed tier
-  (`TRELLIS_AGENT_SESSION`: `isolated`, `convention`, else `none`) and one line per observation,
+  (`ALETHA_AGENT_SESSION`: `isolated`, `convention`, else `none`) and one line per observation,
   each read-only and without a secret: container (`/.dockerenv`, `/run/.containerenv`); `gh` first
   on `PATH` is the session's wrapper; the App token source (the launcher's token file, or the key
   and whether it is readable); the git common dir inside the checkout; and the owner's sources:

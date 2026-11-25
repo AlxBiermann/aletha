@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 157,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "mergeWaitDecision catches up below the limit, refuses at it keeping auto-merge armed, refuses DIRTY; overlap, re-check and update-refusal decisions",
+      "command": "pnpm exec vitest run tools/ticket/wait.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/157/P1.txt",
+      "sourceHash": "0dee3de9fd04742cd8086c4cd2f2df5a4db7f7720261a42cfb579f95d7ecc038",
+      "changeHash": "4fcb585bdd589ceef05798283ba7eb29d43496ab2e48a33a5ad6fcaf6ccded71"
+    },
+    {
+      "id": "P2",
+      "claim": "against a stub gh and real git: one catch-up merges, overlap merges here unpushed, the limit keeps armed, 422/403 refuse, the human path makes no gh call, a second ship fast-forwards",
+      "command": "pnpm exec vitest run tools/ticket/catch-up.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +([7-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/157/P2.txt",
+      "sourceHash": "0dee3de9fd04742cd8086c4cd2f2df5a4db7f7720261a42cfb579f95d7ecc038",
+      "changeHash": "4fcb585bdd589ceef05798283ba7eb29d43496ab2e48a33a5ad6fcaf6ccded71"
+    },
+    {
+      "id": "P3",
+      "claim": "shipPlan keeps auto-merge armed and the ticket In review on a keep-armed refusal and disarms on any other",
+      "command": "pnpm exec vitest run tools/ticket/wait.test.mjs -t \"keeps armed\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/157/P3.txt",
+      "sourceHash": "0dee3de9fd04742cd8086c4cd2f2df5a4db7f7720261a42cfb579f95d7ecc038",
+      "changeHash": "4fcb585bdd589ceef05798283ba7eb29d43496ab2e48a33a5ad6fcaf6ccded71"
+    },
+    {
+      "id": "P4",
+      "claim": "after a server-side merge of an unrelated main change the local evidence,review check stays green",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"\\nprobe\\n\" >> README.md && git commit -qam probe-branch && node tools/evidence.mjs run P1 probe -- true && git add -A && git commit -qm probe-evidence && git switch -q -c probe-main origin/main && printf \"x\\n\" > fixtures/probe-main.txt && git add -A && git commit -qm probe-main && git update-ref refs/remotes/origin/main HEAD && git switch -q - && git merge -q --no-edit origin/main && node tools/gate/run.mjs --only evidence,review'",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/157/P4.txt",
+      "sourceHash": "0dee3de9fd04742cd8086c4cd2f2df5a4db7f7720261a42cfb579f95d7ecc038",
+      "changeHash": "4fcb585bdd589ceef05798283ba7eb29d43496ab2e48a33a5ad6fcaf6ccded71"
+    },
+    {
+      "id": "P5",
+      "claim": "rejecting case: a main change to a file the branch changes turns the same check red",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"\\nprobe\\n\" >> README.md && git commit -qam probe-branch && node tools/evidence.mjs run P1 probe -- true && git add -A && git commit -qm probe-evidence && git switch -q -c probe-main origin/main && { printf \"main\\n\"; cat README.md; } > README.tmp && mv README.tmp README.md && git commit -qam probe-main && git update-ref refs/remotes/origin/main HEAD && git switch -q - && git merge -q --no-edit origin/main && node tools/gate/run.mjs --only evidence,review'",
+      "expectExit": 1,
+      "expectOutput": "^gate: RED \\(evidence\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/157/P5.txt",
+      "sourceHash": "0dee3de9fd04742cd8086c4cd2f2df5a4db7f7720261a42cfb579f95d7ecc038",
+      "changeHash": "4fcb585bdd589ceef05798283ba7eb29d43496ab2e48a33a5ad6fcaf6ccded71"
+    },
+    {
+      "id": "P6",
+      "claim": "format, lint, test, skills and ratchet are green",
+      "command": "pnpm gate --only format,lint,test,skills,ratchet",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/157/P6.txt",
+      "sourceHash": "0dee3de9fd04742cd8086c4cd2f2df5a4db7f7720261a42cfb579f95d7ecc038",
+      "changeHash": "4fcb585bdd589ceef05798283ba7eb29d43496ab2e48a33a5ad6fcaf6ccded71"
+    }
+  ]
+}

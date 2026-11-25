@@ -1,6 +1,6 @@
 ---
 name: work-ticket
-description: Take one Trellis board ticket from Ready to a merged PR with evidence. Use when asked to work on, implement, pick up, or continue an issue or ticket in this repo, or when given an issue number or URL.
+description: Take one Aletha board ticket from Ready to a merged PR with evidence. Use when asked to work on, implement, pick up, or continue an issue or ticket in this repo, or when given an issue number or URL.
 ---
 
 # Work a ticket
@@ -16,7 +16,7 @@ the cause. `references/gotchas.md` holds what no tool tells you; the steps cite 
    ticket's worktree, this resumes it). Refused for an overlapping Scope: trim or wait, never
    `--allow-overlap` on your own (gotchas: "Overlap").
 2. **Restate the proof.** Write down each criterion's command before you write code. Change a
-   frozen criterion (`.trellis/evidence/<N>/criteria.json`) only in the open, keeping its intent and
+   frozen criterion (`.aletha/evidence/<N>/criteria.json`) only in the open, keeping its intent and
    never weakening it: edit the issue, then ship with
    `node tools/ticket.mjs ship --criteria-changed "<what and why>"`. Ticking boxes is no change.
 3. **Open the playbook** the ticket names: `references/feature.md`, `references/bugfix.md`,
@@ -32,7 +32,7 @@ the cause. `references/gotchas.md` holds what no tool tells you; the steps cite 
    `--expect-output '<regex>'`, prove your tests by path with a pass count, never the whole suite.
    If a `verify-*` skill exists, drive the feature through it (gotchas: "Proofs").
 6. **Summary for the owner.** When the branch changes more than Markdown, write
-   `.trellis/evidence/<N>/summary.md` before the review; `ship` puts it on top of the PR, and the
+   `.aletha/evidence/<N>/summary.md` before the review; `ship` puts it on top of the PR, and the
    owner reads only that to decide and merge. Plain words, the action first, exact commands and
    button names. Sections, in order: `## Summary` (2–5 sentences: what was asked, what changes for
    a user of the repo), `## Changes` (1–8 bullets, one behaviour each), `## After merge` (steps
@@ -45,7 +45,7 @@ the cause. `references/gotchas.md` holds what no tool tells you; the steps cite 
 8. **Capture the static gate last**, after the review record: a criterion on the whole gate is
    captured as `pnpm gate --phase static`.
 9. **Ship.** Commit what is left, then run `node tools/ticket.mjs ship` without a pipe. It merges
-   `origin/main`, re-runs the proofs, commits `.trellis/evidence/<N>/`, pushes and waits for CI
+   `origin/main`, re-runs the proofs, commits `.aletha/evidence/<N>/`, pushes and waits for CI
    (and, when the PR may merge by itself, for the merge), and says what to do when it stops. A
    conflict needs your hand, a re-review round and another `ship` (gotchas: "Ship").
 10. **Reflect** (five minutes at most):

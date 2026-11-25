@@ -1,11 +1,11 @@
-import { GithubResponseError } from "@trellis/core";
+import { GithubResponseError } from "@aletha/core";
 import { describe, expect, it } from "vitest";
 import { GithubApi, GithubFailure, RateLimited, githubToken } from "./index.ts";
 import type { FetchFn, GithubCaller } from "./index.ts";
 
 const CALLER: GithubCaller = {
   command: "probe fetch",
-  userAgent: "trellis-probe",
+  userAgent: "aletha-probe",
   access: "the token needs read access to Pull requests",
 };
 const BASE = "https://api.example.test";
@@ -63,7 +63,7 @@ describe("GithubApi", () => {
     expect(request?.init.redirect).toBe("manual");
     expect(request?.init.headers).toMatchObject({
       authorization: "Bearer tok-1",
-      "user-agent": "trellis-probe",
+      "user-agent": "aletha-probe",
     });
   });
 

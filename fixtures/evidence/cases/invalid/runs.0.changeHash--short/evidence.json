@@ -8,7 +8,7 @@
       "command": "grep -q AGENTS.md README.md",
       "expectExit": 0,
       "exitCode": 0,
-      "transcript": ".trellis/evidence/7/P1.txt",
+      "transcript": ".aletha/evidence/7/P1.txt",
       "sourceHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "changeHash": "abc"
     }

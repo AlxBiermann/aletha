@@ -5,8 +5,8 @@ import {
   verifyCommandLine,
   verifyRunSteps,
   verifyVerdict,
-} from "@trellis/core";
-import type { VerifyChildMessage, VerifyVerdict } from "@trellis/core";
+} from "@aletha/core";
+import type { VerifyChildMessage, VerifyVerdict } from "@aletha/core";
 import { answerCall, ending, runCommand } from "./calls.ts";
 import type { HostReply, HostSpec } from "./host.ts";
 import { RunOutput } from "./output.ts";
@@ -14,14 +14,14 @@ import { RunResources, SYSTEM_CLOCK, guardSignals, superviseGroup } from "./proc
 import type { GroupExit } from "./process.ts";
 import { RunDirs } from "./run-dirs.ts";
 import { record } from "./scope.ts";
-import type { CallScope, RunState, TrellisCli } from "./scope.ts";
+import type { CallScope, RunState, AlethaCli } from "./scope.ts";
 import type { VerifyTarget } from "./target.ts";
 
 /**
  * Caller variables the skill's process and its commands keep: what a shell, Node, a package
  * manager, the locale and Playwright need. Everything else stays out, tokens above all
  * (`GH_TOKEN`, `GITHUB_TOKEN` and the other names the proof environment drops), the App's
- * `TRELLIS_*` and a hook's `GIT_*`; `TRELLIS_PLAYWRIGHT` (where `drive web` finds Playwright)
+ * `ALETHA_*` and a hook's `GIT_*`; `ALETHA_PLAYWRIGHT` (where `drive web` finds Playwright)
  * passes.
  */
 const PASSED = new Set([
@@ -39,7 +39,7 @@ const PASSED = new Set([
   "COREPACK_HOME",
   "NODE_COMPILE_CACHE",
   "PLAYWRIGHT_BROWSERS_PATH",
-  "TRELLIS_PLAYWRIGHT",
+  "ALETHA_PLAYWRIGHT",
 ]);
 
 /** The environment of a run: the passed variables of `env`, colour off. */
@@ -56,7 +56,7 @@ function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 export interface VerifyRunOptions {
   readonly feature: string | null;
   readonly timeoutSeconds: number;
-  readonly cli: TrellisCli;
+  readonly cli: AlethaCli;
 }
 
 /**
@@ -117,7 +117,7 @@ function onMessage(
   }
 }
 
-/** Starts the skill's process (`trellis verify host`) and resolves once it ended. */
+/** Starts the skill's process (`aletha verify host`) and resolves once it ended. */
 async function runChild(scope: CallScope, spec: HostSpec): Promise<GroupExit> {
   const { child, ended } = superviseGroup(
     scope.cli.node,
@@ -162,14 +162,14 @@ async function runChild(scope: CallScope, spec: HostSpec): Promise<GroupExit> {
 /**
  * Closes the browser session `<skill>-<feature>` once a run got to launch, so no browser outlives
  * it; a session that is not open is no error. A failed close fails the step `stop` when the run
- * drove the browser through `ctx.trellis`; otherwise (no Playwright for a skill that needs none)
+ * drove the browser through `ctx.aletha`; otherwise (no Playwright for a skill that needs none)
  * its transcript shows why.
  */
 async function closeSession(scope: CallScope, session: string): Promise<void> {
   const args = ["drive", "web", "close", "--session", session];
   const closing = { ...scope, budget: AbortSignal.timeout(CLOSE_SECONDS * 1000) };
   const result = await runCommand(closing, scope.cli.node, [scope.cli.script, ...args]);
-  const line = verifyCommandLine("trellis", args);
+  const line = verifyCommandLine("aletha", args);
   const end = ending(result);
   scope.output.block("close the browser session", line, result.out, end);
   const failed = result.error !== null || result.code !== 0;

@@ -11,7 +11,7 @@
   where a lockfile PR or its daily schedule starts it, #357). No PR
   merges by itself: the App is no bypass actor, and the `protected-paths` bot approval is an
   Actions job. The owner merges each PR through the pull-request-only admin bypass instead, after
-  the local verification below. That is the override in `overrides` of `.trellis/policy.json`
+  the local verification below. That is the override in `overrides` of `.aletha/policy.json`
   (granted by `AlxBiermann` on 2026-11-23, `until` 2026-12-01; recorded by #356), and it is why
   the history shows squash merges with failed checks. The first four were #355, #360, #359 and
   #358, merged on 2026-11-24 between 09:42:01Z and 09:42:16Z (`1c86dee` to `509e3cc`), each with

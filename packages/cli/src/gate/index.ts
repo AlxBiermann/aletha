@@ -8,9 +8,9 @@ export { GateRefusal, readGateConfig } from "./run-config.ts";
 export { runGate } from "./run.ts";
 
 /**
- * `trellis gate protected-paths --files-from <file> [-z] [--policy <path>]`,
- * `trellis gate codeowners [--policy <path>] [--check <file>]` and
- * `trellis gate run [--config <path>] [--root <dir>] [--only a,b] …` (defined in `run.ts`).
+ * `aletha gate protected-paths --files-from <file> [-z] [--policy <path>]`,
+ * `aletha gate codeowners [--policy <path>] [--check <file>]` and
+ * `aletha gate run [--config <path>] [--root <dir>] [--only a,b] …` (defined in `run.ts`).
  */
 export function gateCommand(): Command {
   const gate = new Command("gate").description("deterministic checks that decide a merge");

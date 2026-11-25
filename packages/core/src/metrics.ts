@@ -21,7 +21,7 @@ export const CHANGE_LOG_FORMAT = "%x00%x00%x1e%H%x1f%ct%x1f%P%x1f%s%x1f%b%x1f";
 const RECORD_MARK = "\0\0\x1e";
 
 /**
- * The CSV header of `trellis metrics changes`, a contract: columns are never renamed, reordered or
+ * The CSV header of `aletha metrics changes`, a contract: columns are never renamed, reordered or
  * removed, only appended. An empty cell means "not measured", never zero.
  */
 export const CHANGES_COLUMNS = [
@@ -53,7 +53,7 @@ export const CHANGES_NOT_MEASURED_WITH_GITHUB = "not measured: tokens (no data s
 
 /** Why no CI minutes come from a snapshot without any job data (written before fetch recorded jobs). */
 export const NO_JOB_DATA =
-  "the snapshot holds no job data; write it again with `trellis metrics fetch`";
+  "the snapshot holds no job data; write it again with `aletha metrics fetch`";
 
 /**
  * CI of a change from a GitHub snapshot: counted and flaky attempts of its PR's runs, and the
@@ -114,7 +114,7 @@ export interface LoggedCommit {
 /** The `evidence` state of a change. */
 export type EvidenceState = "yes" | "invalid" | "no";
 
-/** One merged change: a row of `trellis metrics changes`. */
+/** One merged change: a row of `aletha metrics changes`. */
 export interface ChangeRow {
   /** Committer date in UTC, `YYYY-MM-DDTHH:MM:SSZ`; GitHub sets it to the merge time. */
   readonly mergedAt: string;
@@ -390,7 +390,7 @@ function evidenceOf(commit: LoggedCommit, read: BundleReader, roots: readonly st
 }
 
 /**
- * The rows of `trellis metrics changes`: one per commit of `commits` (first-parent history, oldest
+ * The rows of `aletha metrics changes`: one per commit of `commits` (first-parent history, oldest
  * first) except the root. `read` is called only for bundles a commit added, modified or moved,
  * under the evidence roots `roots` (all of `EVIDENCE_ROOTS` by default: history keeps old roots).
  */
@@ -480,7 +480,7 @@ function changeCells(row: ChangeRow, github: ChangesGithub | null): string[] {
 }
 
 /**
- * `trellis metrics changes --format csv`: the header, then one line per row; `github` (from a
+ * `aletha metrics changes --format csv`: the header, then one line per row; `github` (from a
  * GitHub snapshot) fills the CI counts, CI minutes and lead times of the changes it has.
  */
 export function changesCsv(
@@ -541,7 +541,7 @@ function ciMinutesTotals(rows: readonly ChangeRow[], github: ChangesGithub): str
 }
 
 /**
- * `trellis metrics changes --format text`: a line per row, the totals, what is not measured;
+ * `aletha metrics changes --format text`: a line per row, the totals, what is not measured;
  * `github` (from a GitHub snapshot) adds each change's CI counts, lead time and CI minutes, and
  * the lead-time and CI-minutes totals.
  */

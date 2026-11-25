@@ -10,13 +10,13 @@ import {
   verifyRecordId,
   verifyRecordMapText,
   verifyRecordPath,
-} from "@trellis/core";
+} from "@aletha/core";
 import type {
   VerifyRecordsLint,
   VerifySkillInput,
   VerifySkillLint,
   VerifyVerdict,
-} from "@trellis/core";
+} from "@aletha/core";
 
 /**
  * The sha256 of each file a record of `id` binds, read now; null for one that is no regular file
@@ -130,7 +130,7 @@ function recordPass(request: RecordRequest): string {
   const files = Object.fromEntries(
     Object.entries(before).map(([path, hash]) => [path, hash ?? ""]),
   );
-  const record = { schema: 1, feature, verdict: "ok", date, trellis: version, files } as const;
+  const record = { schema: 1, feature, verdict: "ok", date, aletha: version, files } as const;
   writeAtomic(join(skill, verifyRecordPath(feature)), formatVerifyRunRecord(record));
   setStatus(skill, feature, "verified", date);
   return `recorded ${verifyRecordPath(feature)}: ${verifyMapPath(feature)} is verified, last_verified ${date}`;

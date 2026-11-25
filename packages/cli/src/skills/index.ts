@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import { SKILLS_DIR, lintSkills, repositoryRoot } from "./lint.ts";
 
-/** `trellis skills lint [dir]`: every skill folder against the Agent Skills rules (V-1). */
+/** `aletha skills lint [dir]`: every skill folder against the Agent Skills rules (V-1). */
 export function skillsCommand(): Command {
   const skills = new Command("skills").description("check the repository's agent skills");
   skills

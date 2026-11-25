@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "issue": 241,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "evidence-comment.mjs accepts only this run's artifact URL, builds marked bodies with and without a page, and finds the bot's marked comment",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/evidence-comment.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/241/P1.txt",
+      "sourceHash": "5bfc00efb371f47dd76a11c1ee12fded1bbc75dc3ccee00848dbb446a338e601",
+      "changeHash": "c8abcbe4500195df5690851fe46b59e872e368e31627ad028124c0741fc16d43"
+    },
+    {
+      "id": "P2",
+      "claim": "gate-exec uploads with a pinned upload-artifact v7, unzipped, kept 30 days",
+      "command": "awk '/^  gate-exec:/{f=1;next} /^  [a-z-]+:$/{f=0} f' .github/workflows/gate.yml | grep -Eq 'uses: actions/upload-artifact@[0-9a-f]{40} # v7' && awk '/^  gate-exec:/{f=1;next} /^  [a-z-]+:$/{f=0} f' .github/workflows/gate.yml | grep -q 'archive: false' && awk '/^  gate-exec:/{f=1;next} /^  [a-z-]+:$/{f=0} f' .github/workflows/gate.yml | grep -q 'retention-days: 30'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/241/P2.txt",
+      "sourceHash": "5bfc00efb371f47dd76a11c1ee12fded1bbc75dc3ccee00848dbb446a338e601",
+      "changeHash": "c8abcbe4500195df5690851fe46b59e872e368e31627ad028124c0741fc16d43"
+    },
+    {
+      "id": "P3",
+      "claim": "gate-exec still names no token and no write permission",
+      "command": "awk '/^  gate-exec:/{f=1;next} /^  [a-z-]+:$/{f=0} f' .github/workflows/gate.yml | grep -En 'github\\.token|GITHUB_TOKEN|GH_TOKEN|: write'",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/241/P3.txt",
+      "sourceHash": "5bfc00efb371f47dd76a11c1ee12fded1bbc75dc3ccee00848dbb446a338e601",
+      "changeHash": "c8abcbe4500195df5690851fe46b59e872e368e31627ad028124c0741fc16d43"
+    },
+    {
+      "id": "P4",
+      "claim": "evidence-link has pull-requests write and never names the PR head SHA",
+      "command": "awk '/^  evidence-link:/{f=1;next} /^  [a-z-]+:$/{f=0} f' .github/workflows/gate.yml | grep -q 'pull-requests: write' && ! awk '/^  evidence-link:/{f=1;next} /^  [a-z-]+:$/{f=0} f' .github/workflows/gate.yml | grep -q 'pull_request.head.sha'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/241/P4.txt",
+      "sourceHash": "5bfc00efb371f47dd76a11c1ee12fded1bbc75dc3ccee00848dbb446a338e601",
+      "changeHash": "c8abcbe4500195df5690851fe46b59e872e368e31627ad028124c0741fc16d43"
+    },
+    {
+      "id": "P5",
+      "claim": "the page step and the comment step, run from gate.yml with stubs, take every path; evidence-link is base-only and fork-guarded",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/evidence-workflow.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/241/P5.txt",
+      "sourceHash": "5bfc00efb371f47dd76a11c1ee12fded1bbc75dc3ccee00848dbb446a338e601",
+      "changeHash": "c8abcbe4500195df5690851fe46b59e872e368e31627ad028124c0741fc16d43"
+    },
+    {
+      "id": "P6",
+      "claim": "the static gate is green on the branch, review included",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/241/P6.txt",
+      "sourceHash": "5bfc00efb371f47dd76a11c1ee12fded1bbc75dc3ccee00848dbb446a338e601",
+      "changeHash": "c8abcbe4500195df5690851fe46b59e872e368e31627ad028124c0741fc16d43"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
-// The app entry of the verify-ok fixture skill: `trellis verify doctor|drive` imports it and calls
-// its exports with the runner's ctx. Node builtins only, nothing from Trellis.
+// The app entry of the verify-ok fixture skill: `aletha verify doctor|drive` imports it and calls
+// its exports with the runner's ctx. Node builtins only, nothing from Aletha.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 

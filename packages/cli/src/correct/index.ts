@@ -1,4 +1,4 @@
-import { CORRECTION_SNAPSHOT_PATH, DEFAULT_API_URL, PROPOSALS_DIR } from "@trellis/core";
+import { CORRECTION_SNAPSHOT_PATH, DEFAULT_API_URL, PROPOSALS_DIR } from "@aletha/core";
 import { Command } from "commander";
 import { runCorrectCheck } from "./check.ts";
 import { runCorrect } from "./correct.ts";
@@ -8,18 +8,18 @@ import type { CorrectFetchOptions } from "./fetch.ts";
 import { DEFAULT_TIMEOUT, runPropose } from "./propose.ts";
 import type { ProposeOptions } from "./propose.ts";
 
-const FILE_HELP = "queue file (default: .trellis/corrections.jsonl at the git repository root)";
+const FILE_HELP = "queue file (default: .aletha/corrections.jsonl at the git repository root)";
 const SINCE_HELP =
   "YYYY-MM-DD; commits with this committer date or later, GitHub signals with this UTC date or later";
-const GITHUB_HELP = `snapshot of \`trellis correct fetch\` (it writes ${CORRECTION_SNAPSHOT_PATH} by default); agent PRs are those on the policy's branchPrefix`;
+const GITHUB_HELP = `snapshot of \`aletha correct fetch\` (it writes ${CORRECTION_SNAPSHOT_PATH} by default); agent PRs are those on the policy's branchPrefix`;
 
 /**
- * `trellis correct add|check|collect|report|propose [--file <path>]` and `trellis correct fetch [--repo
+ * `aletha correct add|check|collect|report|propose [--file <path>]` and `aletha correct fetch [--repo
  * <owner/name>] --since <date> [--out <file>] [--api-url <url>]`.
  */
 export function correctCommand(): Command {
   const correct = new Command("correct").description(
-    "the correction queue .trellis/corrections.jsonl: record mistakes, collect them, find classes; fetch GitHub review signals",
+    "the correction queue .aletha/corrections.jsonl: record mistakes, collect them, find classes; fetch GitHub review signals",
   );
   correct
     .command("add")
@@ -78,7 +78,7 @@ export function correctCommand(): Command {
   return correct;
 }
 
-/** `trellis correct check [--file <path>]`: the gate's queue rules as one command; never writes. */
+/** `aletha correct check [--file <path>]`: the gate's queue rules as one command; never writes. */
 function checkCommand(): Command {
   return new Command("check")
     .description(
@@ -86,7 +86,7 @@ function checkCommand(): Command {
     )
     .option(
       "--file <path>",
-      "queue file (default: .trellis/corrections.jsonl at the git repository root, outside one in the working directory)",
+      "queue file (default: .aletha/corrections.jsonl at the git repository root, outside one in the working directory)",
     )
     .action((options: { file?: string }) => {
       process.exitCode = runCorrectCheck(options);
@@ -94,7 +94,7 @@ function checkCommand(): Command {
 }
 
 /**
- * `trellis correct propose <file> [--file <queue>] [--timeout <seconds>] [--transcripts <dir>]
+ * `aletha correct propose <file> [--file <queue>] [--timeout <seconds>] [--transcripts <dir>]
  * [--no-run]`.
  */
 function proposeCommand(): Command {

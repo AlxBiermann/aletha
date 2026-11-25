@@ -3,7 +3,7 @@ import { z } from "zod";
 export * from "./verify-skill-run-processes.ts";
 
 /**
- * The run contract between `trellis verify doctor|drive` (the runner, in the CLI's own process)
+ * The run contract between `aletha verify doctor|drive` (the runner, in the CLI's own process)
  * and the child process that imports a skill's `app.mjs` and drivers. The child reports which step
  * runs and forwards the skill's `ctx` calls; the runner executes the calls, checks their `expect`,
  * records every failure it sees, and alone decides the verdict (`verifyVerdict`).
@@ -26,7 +26,7 @@ export function verifyRunSteps(feature: string | null): string[] {
   return [VERIFY_DOCTOR_STEP, VERIFY_LAUNCH_STEP, feature, VERIFY_STOP_STEP];
 }
 
-/** The `expect` of `ctx.trellis(args, expect)` and `ctx.run(command, args, expect)`. */
+/** The `expect` of `ctx.aletha(args, expect)` and `ctx.run(command, args, expect)`. */
 const verifyExpectSchema = z.strictObject({
   /** The transcript block's title; default the command line. */
   label: z.string().optional(),
@@ -43,7 +43,7 @@ export type VerifyExpect = z.infer<typeof verifyExpectSchema>;
 /** A `ctx` call the child forwards to the runner. */
 const verifyCallSchema = z.discriminatedUnion("kind", [
   z.strictObject({
-    kind: z.literal("trellis"),
+    kind: z.literal("aletha"),
     args: z.array(z.string()),
     expect: verifyExpectSchema.optional(),
   }),
@@ -101,7 +101,7 @@ export type VerifyChildMessage = z.infer<typeof verifyChildMessageSchema>;
 
 /** Which `ctx` function a call kind is, for messages. */
 const CALL_NAMES: Readonly<Record<string, string>> = {
-  trellis: "ctx.trellis",
+  aletha: "ctx.aletha",
   run: "ctx.run",
   fail: "ctx.fail",
   tempDir: "ctx.tempDir",

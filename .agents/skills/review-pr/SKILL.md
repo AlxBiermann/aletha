@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Get an independent review of a ticket branch before ship and record it in review.json. Use when the gate check `review` is red, before `node tools/ticket.mjs ship` on a branch that changes more than Markdown, or when asked to review a Trellis PR or diff.
+description: Get an independent review of a ticket branch before ship and record it in review.json. Use when the gate check `review` is red, before `node tools/ticket.mjs ship` on a branch that changes more than Markdown, or when asked to review an Aletha PR or diff.
 ---
 
 # Review a ticket branch
@@ -10,7 +10,7 @@ proves that this happened on the current diff and that every blocker and major f
 answered. It does **not** prove the review was good: the reviewer's care is the only control on
 that.
 
-Required when the branch changes a file outside `.trellis/evidence/` that does not end in `.md`.
+Required when the branch changes a file outside `.aletha/evidence/` that does not end in `.md`.
 
 ## Who reviews
 
@@ -26,8 +26,8 @@ Commit your work first, so the diff equals what the hash covers. Note `node tool
 and `git rev-parse HEAD` now: they identify what the reviewer saw. Then give the reviewer exactly:
 
 1. The ticket: `gh issue view <N> --json body --jq .body`.
-2. The diff: `git diff origin/main...HEAD -- . ':(exclude).trellis/evidence'`.
-3. The summary for the owner: `.trellis/evidence/<N>/summary.md` (step "Summary for the owner" of
+2. The diff: `git diff origin/main...HEAD -- . ':(exclude).aletha/evidence'`.
+3. The summary for the owner: `.aletha/evidence/<N>/summary.md` (step "Summary for the owner" of
    the `work-ticket` skill), when the branch has one.
 4. The checklist: `.agents/skills/review-pr/references/checklist.md`. It is a protected path, so a
    branch that changes it waits for the owner, and its review uses the checklist of `origin/main`
@@ -38,7 +38,7 @@ review neither stale nor due again, but send the new text along with the next ro
 
 Ask it to check every checklist item against the diff and the ticket's Goal, read surrounding code
 where the diff is not enough, and change nothing. Code it runs that changes files in the repo (a
-proof, a repro) runs only through `node .agents/skills/verify-trellis/scripts/with-copy.mjs [--git] -- '<command>'`,
+proof, a repro) runs only through `node .agents/skills/verify-aletha/scripts/with-copy.mjs [--git] -- '<command>'`,
 never in a copy it builds by hand that links this repo's `node_modules`: a `pnpm` command there
 rewrites this repo's install (#102). Ask it to return its verdict and findings in the format under
 "What it returns".
@@ -54,7 +54,7 @@ A verdict, `approve` or `changes-requested`, and a list of findings, each with:
 
 ## Record it
 
-Write `.trellis/evidence/<N>/review.json` with the hash you noted when you handed over the diff:
+Write `.aletha/evidence/<N>/review.json` with the hash you noted when you handed over the diff:
 
     { "schema": 1, "issue": <N>, "reviewer": "<harness> <agent type or id>",
       "changedHash": "<the noted hash>", "verdict": "<as returned>",
@@ -85,7 +85,7 @@ within 3 lines of one of your hunks, or a conflict you resolved by hand. A merge
 changed other files, or other parts of your files further away, keeps the review current: no new
 round. When it is stale, commit, note the new hash and commit, and send the reviewer the ticket,
 the checklist, the current `summary.md`, the earlier findings with your resolutions, and
-`git diff <reviewed commit>..HEAD -- . ':(exclude).trellis/evidence'`, naming the hunks that came
+`git diff <reviewed commit>..HEAD -- . ':(exclude).aletha/evidence'`, naming the hunks that came
 from `main`. Record its new verdict, its new findings and the new hash; keep the answered findings.
 Repeat until a review needs no further code change. A fix you make without sending it back is
 unreviewed code.

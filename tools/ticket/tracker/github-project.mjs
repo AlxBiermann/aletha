@@ -1,4 +1,4 @@
-// Tracker adapter `github-project` (#127): a GitHub Project of `.trellis/policy.json`
+// Tracker adapter `github-project` (#127): a GitHub Project of `.aletha/policy.json`
 // (`board.owner`, `board.number`) holds Status, Priority and Size as single-select fields, read
 // over GraphQL and written with `gh project`. A GitHub App cannot use a user-owned Project, so its
 // calls always act as the ambient login, also under `identity.agent: "app"` (#125).
@@ -49,7 +49,7 @@ const ISSUE_ITEMS_QUERY = `query($owner: String!, $name: String!, $number: Int!)
 const FIELD_NAMES = ["Status", "Priority", "Size"];
 
 const QUERY_HINT =
-  "check `gh auth status` and the GitHub API rate limit (gh api rate_limit), then run the command again; an App token cannot use a user-owned Project: set tracker.adapter to github-labels in .trellis/policy.json, or run with the owner's login";
+  "check `gh auth status` and the GitHub API rate limit (gh api rate_limit), then run the command again; an App token cannot use a user-owned Project: set tracker.adapter to github-labels in .aletha/policy.json, or run with the owner's login";
 
 /** `gh api graphql`; numbers are passed typed, null variables are omitted. Returns `data`. */
 function graphql(query, variables) {
@@ -112,7 +112,7 @@ export class GithubProject {
   notFound() {
     return new Refusal(
       `project ${this.owner}/${this.number} not found`,
-      "fix board.owner and board.number in .trellis/policy.json",
+      "fix board.owner and board.number in .aletha/policy.json",
     );
   }
 

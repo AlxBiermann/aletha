@@ -16,7 +16,7 @@ import { POLICY_FILE, loadPolicy } from "./lib/policy.mjs";
 import { ROOT } from "./lib/sh.mjs";
 
 const HASH = "a".repeat(64);
-const PATH = ".trellis/evidence/7/review.json";
+const PATH = ".aletha/evidence/7/review.json";
 
 function review(overrides = {}) {
   return {
@@ -140,15 +140,15 @@ describe("review validation", () => {
 
 describe("review requirement", () => {
   it("skips a Markdown-only diff and the evidence folder", () => {
-    expect(reviewRequired(["docs/a.md", "README.md", ".trellis/evidence/7/P1.txt"])).toBe(false);
-    expect(reviewRequired([".trellis/evidence/7/evidence.json"])).toBe(false);
+    expect(reviewRequired(["docs/a.md", "README.md", ".aletha/evidence/7/P1.txt"])).toBe(false);
+    expect(reviewRequired([".aletha/evidence/7/evidence.json"])).toBe(false);
     expect(reviewRequired([])).toBe(false);
   });
 
   it("requires a review for any other changed file", () => {
     expect(reviewRequired(["docs/a.md", "tools/x.mjs"])).toBe(true);
     expect(reviewRequired(["docs/A.MD"])).toBe(true);
-    expect(reviewRequired([".trellis/policy.json"])).toBe(true);
+    expect(reviewRequired([".aletha/policy.json"])).toBe(true);
   });
 });
 
@@ -195,8 +195,8 @@ describe("review file", () => {
   });
 
   function writeReview(content) {
-    root = mkdtempSync(join(tmpdir(), "trellis-review-"));
-    mkdirSync(join(root, ".trellis/evidence/7"), { recursive: true });
+    root = mkdtempSync(join(tmpdir(), "aletha-review-"));
+    mkdirSync(join(root, ".aletha/evidence/7"), { recursive: true });
     if (content !== null) writeFileSync(join(root, PATH), content);
     return root;
   }
@@ -227,7 +227,7 @@ describe("reviewCheck on another checkout", () => {
   const PREFIX = loadPolicy().branchPrefix;
 
   beforeAll(() => {
-    root = mkdtempSync(join(tmpdir(), "trellis-review-root-"));
+    root = mkdtempSync(join(tmpdir(), "aletha-review-root-"));
     git("init", "-q", "-b", "main");
     writeFileSync(join(root, "a.mjs"), "1\n");
     git("add", "-A");
@@ -263,7 +263,7 @@ describe("reviewCheck on another checkout", () => {
     expect(missing.status).toBe("fail");
     expect(missing.output).toContain(`${PATH} is missing`);
 
-    mkdirSync(join(root, ".trellis", "evidence", "7"), { recursive: true });
+    mkdirSync(join(root, ".aletha", "evidence", "7"), { recursive: true });
     const record = review({ changedHash: branchKeys(root).record, findings: [] });
     writeFileSync(join(root, PATH), JSON.stringify(record));
     expect(reviewCheck({}, root)).toMatchObject({ status: "pass" });
@@ -284,7 +284,7 @@ describe("reviewCheck with the branch prefix from the policy", () => {
   };
 
   beforeAll(() => {
-    root = mkdtempSync(join(tmpdir(), "trellis-review-prefix-"));
+    root = mkdtempSync(join(tmpdir(), "aletha-review-prefix-"));
     git("init", "-q", "-b", "main");
     writeFileSync(join(root, "a.mjs"), "1\n");
     git("add", "-A");
@@ -302,8 +302,8 @@ describe("reviewCheck with the branch prefix from the policy", () => {
     git("update-ref", "refs/remotes/origin/main", "HEAD");
     git("checkout", "-qb", "bot/7-probe");
     writeFileSync(join(root, "a.mjs"), "2\n");
-    policyRoot = mkdtempSync(join(tmpdir(), "trellis-review-policy-"));
-    mkdirSync(join(policyRoot, ".trellis"));
+    policyRoot = mkdtempSync(join(tmpdir(), "aletha-review-policy-"));
+    mkdirSync(join(policyRoot, ".aletha"));
   });
 
   afterAll(() => {
@@ -320,7 +320,7 @@ describe("reviewCheck with the branch prefix from the policy", () => {
 
   it("skips it under the judging policy's other prefix, whatever the judged tree's policy says", () => {
     writePolicy((p) => (p.branchPrefix = "agent/"));
-    mkdirSync(join(root, ".trellis"), { recursive: true });
+    mkdirSync(join(root, ".aletha"), { recursive: true });
     const judged = JSON.parse(readFileSync(join(ROOT, POLICY_FILE), "utf8"));
     writeFileSync(join(root, POLICY_FILE), JSON.stringify({ ...judged, branchPrefix: "bot/" }));
     expect(reviewCheck({}, root, policyRoot)).toEqual({
@@ -333,7 +333,7 @@ describe("reviewCheck with the branch prefix from the policy", () => {
     writePolicy((p) => delete p.branchPrefix);
     expect(reviewCheck({}, root, policyRoot)).toEqual({
       status: "fail",
-      output: '.trellis/policy.json: "branchPrefix" is missing',
+      output: '.aletha/policy.json: "branchPrefix" is missing',
     });
   });
 });
@@ -357,7 +357,7 @@ describe("branch change key", () => {
 
   beforeEach(() => {
     for (const key of Object.keys(process.env)) {
-      if (/^(GIT|GH|TRELLIS)_/.test(key)) vi.stubEnv(key, undefined);
+      if (/^(GIT|GH|ALETHA)_/.test(key)) vi.stubEnv(key, undefined);
     }
     vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
     vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
@@ -365,7 +365,7 @@ describe("branch change key", () => {
       vi.stubEnv(`GIT_${role}_NAME`, "probe");
       vi.stubEnv(`GIT_${role}_EMAIL`, "probe@example.invalid");
     }
-    root = mkdtempSync(join(tmpdir(), "trellis-review-key-"));
+    root = mkdtempSync(join(tmpdir(), "aletha-review-key-"));
     git("init", "-q", "-b", "main");
     mkdirSync(join(root, "docs"));
     write(DOC, text(rows(12)));
@@ -376,7 +376,7 @@ describe("branch change key", () => {
     commit("base");
     git("update-ref", "refs/remotes/origin/main", "main");
     git("switch", "-q", "-c", `${PREFIX}7-probe`);
-    mkdirSync(join(root, ".trellis/evidence/7"), { recursive: true });
+    mkdirSync(join(root, ".aletha/evidence/7"), { recursive: true });
   });
 
   afterEach(() => {

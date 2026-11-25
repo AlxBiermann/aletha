@@ -1,11 +1,11 @@
 # This repo vs. the product
 
-This repo runs Trellis on itself, with six deliberate differences; the last one is temporary
+This repo runs Aletha on itself, with six deliberate differences; the last one is temporary
 ([Actions out of minutes](actions-out-of-minutes.md)).
 
 - **Auto-merge override.** This repo auto-merges PRs without protected paths from day 1 instead of
-  from level 3; the override in `.trellis/policy.json` (`autoMerge.override`) does not expire.
-  Turn it off with `autoMerge.enabled: false`. Revisited by the ticket "K-1 `trellis level` with
+  from level 3; the override in `.aletha/policy.json` (`autoMerge.override`) does not expire.
+  Turn it off with `autoMerge.enabled: false`. Revisited by the ticket "K-1 `aletha level` with
   criteria and measured values", which measures this repo's actual level.
 - **Solo preset with an admin bypass.** Agents act as the App `trellis-ai-workflow-agent[bot]`
   through the `github-labels` tracker (#130; the tools no longer write the board `AlxBiermann/1`,
@@ -21,7 +21,7 @@ This repo runs Trellis on itself, with six deliberate differences; the last one 
 - **Stage 0 tools.** The gate and evidence tooling are hand-written scripts in `tools/`, not the
   product CLI. Superseded step by step by the ticket "Self-host: replace Stage 0 scripts with
   promoted CLI" (#25), which removes `tools/gate` and `tools/evidence.mjs` in human-merged PRs.
-  The stop hooks already run the product's `trellis hook stop` from the vendored bundle (#246);
+  The stop hooks already run the product's `aletha hook stop` from the vendored bundle (#246);
   `tools/hooks/stop.mjs` stays only as their entry.
 - **Protected instruction surface.** On the owner's decision of 2026-11-18 (#55), the files that
   instruct every later agent session and the lockfile that decides what the gate's tools are need a

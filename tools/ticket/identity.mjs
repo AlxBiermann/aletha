@@ -5,8 +5,8 @@ import { appConfigPath } from "../identity/app-token.mjs";
 import { POLICY_FILE } from "../lib/policy.mjs";
 import { Refusal, tail } from "./github.mjs";
 
-/** The rollback lever (#29): `TRELLIS_IDENTITY=shared` acts as the ambient login for one run. */
-export const IDENTITY_ENV = "TRELLIS_IDENTITY";
+/** The rollback lever (#29): `ALETHA_IDENTITY=shared` acts as the ambient login for one run. */
+export const IDENTITY_ENV = "ALETHA_IDENTITY";
 /** Read-only commands that keep the ambient credentials: in CI only the workflow token exists. */
 const AMBIENT_COMMANDS = new Set(["coverage"]);
 /** The next step of every refusal that a broken App path causes. */
@@ -52,7 +52,7 @@ function appIdentity(env, configExists) {
 /**
  * `{ kind: "app" | "shared", reason }` for `command` under `policy` and `env` (plus `configPath`
  * for `app`). `configExists(path)` tells whether the App config exists. Refuses an unknown
- * `TRELLIS_IDENTITY` or `identity.agent` value, and `app` without a config.
+ * `ALETHA_IDENTITY` or `identity.agent` value, and `app` without a config.
  */
 export function selectIdentity({ policy, env, command, configExists }) {
   const override = env[IDENTITY_ENV];

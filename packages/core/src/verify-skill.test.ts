@@ -20,23 +20,23 @@ const SKILL_MD = [
   "",
   "## Doctor",
   "",
-  "Run `trellis verify doctor`.",
+  "Run `aletha verify doctor`.",
   "",
   "## Drive",
   "",
-  "Run `trellis verify drive <feature>`.",
+  "Run `aletha verify drive <feature>`.",
   "",
   "## Evidence",
   "",
-  "Capture the drive with `trellis evidence run`.",
+  "Capture the drive with `aletha evidence run`.",
   "",
   "## Cleanup",
   "",
-  "Run `trellis verify cleanup`.",
+  "Run `aletha verify cleanup`.",
   "",
   "## Helpers",
   "",
-  "`trellis verify list`.",
+  "`aletha verify list`.",
 ].join("\n");
 
 const README = [
@@ -67,9 +67,9 @@ const MAP = [
   "",
   "Open the start page.",
   "",
-  "## Driving it with trellis verify",
+  "## Driving it with aletha verify",
   "",
-  "`trellis verify drive login`.",
+  "`aletha verify drive login`.",
   "",
   "## Gotchas",
   "",
@@ -144,9 +144,9 @@ describe("lintVerifySkill", () => {
   });
 
   it("refuses a missing, an empty and an unexpected section of SKILL.md", () => {
-    const text = SKILL_MD.replace("## Cleanup\n\nRun `trellis verify cleanup`.\n\n", "")
+    const text = SKILL_MD.replace("## Cleanup\n\nRun `aletha verify cleanup`.\n\n", "")
       .replace("## Doctor", "## Usage")
-      .replace("Run `trellis verify drive <feature>`.", "");
+      .replace("Run `aletha verify drive <feature>`.", "");
     expect(lines(withTexts({ "SKILL.md": text }))).toEqual([
       'SKILL.md:16 unexpected section "## Usage"; a verify skill\'s SKILL.md has exactly "## Launch", "## Doctor", "## Drive", "## Evidence", "## Cleanup", "## Helpers"',
       'SKILL.md:20 empty section "## Drive"',

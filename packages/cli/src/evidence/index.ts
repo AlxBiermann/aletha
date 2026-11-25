@@ -9,8 +9,8 @@ import {
   runFailure,
   staleReason,
   upsertRun,
-} from "@trellis/core";
-import type { EvidenceBundle, EvidenceRun } from "@trellis/core";
+} from "@aletha/core";
+import type { EvidenceBundle, EvidenceRun } from "@aletha/core";
 import { Command } from "commander";
 import { UsageError, parseRunArgs } from "./args.ts";
 import { registerArtifacts } from "./artifacts.ts";
@@ -22,11 +22,11 @@ import { rewriteReason } from "./rewrite.ts";
 import { EvidenceFailure, shortHead, sourceHash, ticketBranch } from "./repo.ts";
 
 const USAGE = `usage:
-  trellis evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
-  trellis evidence rerun [--check | --refresh]
-  trellis evidence summary
-  trellis evidence artifacts <P-id>
-  trellis evidence page`;
+  aletha evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
+  aletha evidence rerun [--check | --refresh]
+  aletha evidence summary
+  aletha evidence artifacts <P-id>
+  aletha evidence page`;
 
 /** The refusal off a ticket branch; `pattern` is `<branchPrefix><N>-…`. */
 function noBranch(pattern: string): string {
@@ -47,7 +47,7 @@ function loadRuns(root: string, issue: number): EvidenceBundle["runs"] {
   const bundle = readBundle(root, issue);
   if (bundle === null) {
     throw new EvidenceFailure(
-      `no evidence in ${evidenceBundlePath(issue)}; capture it: trellis evidence run P1 "<claim>" -- <command>`,
+      `no evidence in ${evidenceBundlePath(issue)}; capture it: aletha evidence run P1 "<claim>" -- <command>`,
     );
   }
   return bundle.runs;
@@ -117,7 +117,7 @@ function checkEvidence(root: string, stored: readonly EvidenceRun[]): number {
     );
   }
   if (stale > 0) {
-    console.log(`evidence: ${String(stale)} run(s) stale; capture again: trellis evidence rerun`);
+    console.log(`evidence: ${String(stale)} run(s) stale; capture again: aletha evidence rerun`);
   }
   return failed > 0 || stale > 0 ? 1 : 0;
 }
@@ -232,14 +232,14 @@ function exitCodeOf(name: string, action: () => number): number {
 }
 
 /**
- * `trellis evidence run|rerun|summary|artifacts|page`. `run` takes its arguments verbatim (`passThroughOptions`),
+ * `aletha evidence run|rerun|summary|artifacts|page`. `run` takes its arguments verbatim (`passThroughOptions`),
  * so `--` and the command's own flags reach `parseRunArgs`; that needs positional options on every
  * ancestor command.
  */
 export function evidenceCommand(): Command {
   const evidence = new Command("evidence")
     .description(
-      "capture and re-run proof runs in .trellis/evidence/<N>/ of a ticket branch (<N> after policy.branchPrefix)",
+      "capture and re-run proof runs in .aletha/evidence/<N>/ of a ticket branch (<N> after policy.branchPrefix)",
     )
     .enablePositionalOptions();
   evidence
@@ -283,7 +283,7 @@ export function evidenceCommand(): Command {
   evidence
     .command("page")
     .description(
-      "write one self-contained HTML page with the registered videos, chapters, screenshots and traces to .trellis/.cache/evidence/<N>/evidence-<N>.html",
+      "write one self-contained HTML page with the registered videos, chapters, screenshots and traces to .aletha/.cache/evidence/<N>/evidence-<N>.html",
     )
     .action(() => {
       process.exitCode = exitCodeOf("page", buildEvidencePage);

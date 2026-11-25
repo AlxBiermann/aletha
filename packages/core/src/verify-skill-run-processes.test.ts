@@ -32,38 +32,38 @@ function runDir(name: string, change: Partial<VerifyLeftoverCandidate> = {}) {
 
 describe("verifyCleanupPlan", () => {
   it("keeps the dirs of a run whose owner still runs, and stops nothing of it", () => {
-    expect(verifyCleanupPlan([runDir("trellis-verify-a")], table(owner, server), SKILL)).toEqual({
+    expect(verifyCleanupPlan([runDir("aletha-verify-a")], table(owner, server), SKILL)).toEqual({
       stop: [],
       remove: [],
     });
   });
 
   it("stops the recorded group and removes the dir once the owner is gone", () => {
-    expect(verifyCleanupPlan([runDir("trellis-verify-a")], table(server), SKILL)).toEqual({
-      stop: [{ dir: "trellis-verify-a", pgid: 200, command: "node" }],
-      remove: ["trellis-verify-a"],
+    expect(verifyCleanupPlan([runDir("aletha-verify-a")], table(server), SKILL)).toEqual({
+      stop: [{ dir: "aletha-verify-a", pgid: 200, command: "node" }],
+      remove: ["aletha-verify-a"],
     });
   });
 
   it("counts an owner PID now held by a process with another start time as gone", () => {
     const reused = { ...owner, started: "Tue Nov 24 11:00:00 2026" };
-    const plan = verifyCleanupPlan([runDir("trellis-verify-a")], table(reused, server), SKILL);
-    expect(plan.remove).toEqual(["trellis-verify-a"]);
+    const plan = verifyCleanupPlan([runDir("aletha-verify-a")], table(reused, server), SKILL);
+    expect(plan.remove).toEqual(["aletha-verify-a"]);
   });
 
   it("takes start times up to 2 s apart as the same process, as Linux's ps may read them", () => {
     const second = "Tue Nov 24 10:00:01 2026";
     const later = { ...owner, started: second };
-    expect(verifyCleanupPlan([runDir("trellis-verify-a")], table(later, server), SKILL)).toEqual({
+    expect(verifyCleanupPlan([runDir("aletha-verify-a")], table(later, server), SKILL)).toEqual({
       stop: [],
       remove: [],
     });
     const drifted = { ...server, started: "Tue Nov 24 10:00:04 2026" };
-    expect(verifyCleanupPlan([runDir("trellis-verify-a")], table(drifted), SKILL).stop).toEqual([
-      { dir: "trellis-verify-a", pgid: 200, command: "node" },
+    expect(verifyCleanupPlan([runDir("aletha-verify-a")], table(drifted), SKILL).stop).toEqual([
+      { dir: "aletha-verify-a", pgid: 200, command: "node" },
     ]);
     const reused = { ...server, started: "Tue Nov 24 10:00:05 2026" };
-    expect(verifyCleanupPlan([runDir("trellis-verify-a")], table(reused), SKILL).stop).toEqual([]);
+    expect(verifyCleanupPlan([runDir("aletha-verify-a")], table(reused), SKILL).stop).toEqual([]);
   });
 
   it("never stops a group whose leader PID is another process now, a zombie or in another group", () => {
@@ -73,9 +73,9 @@ describe("verifyCleanupPlan", () => {
       { ...server, pgid: 300 },
     ];
     for (const entry of cases) {
-      expect(verifyCleanupPlan([runDir("trellis-verify-a")], table(entry), SKILL)).toEqual({
+      expect(verifyCleanupPlan([runDir("aletha-verify-a")], table(entry), SKILL)).toEqual({
         stop: [],
-        remove: ["trellis-verify-a"],
+        remove: ["aletha-verify-a"],
       });
     }
   });
@@ -84,30 +84,30 @@ describe("verifyCleanupPlan", () => {
     const record = verifyProcessRecord(SKILL, { pid: 100, started: OWNER_STARTED }, [
       { pgid: 200, started: null, command: "node" },
     ]);
-    const plan = verifyCleanupPlan([runDir("trellis-verify-a", { record })], table(server), SKILL);
-    expect(plan).toEqual({ stop: [], remove: ["trellis-verify-a"] });
+    const plan = verifyCleanupPlan([runDir("aletha-verify-a", { record })], table(server), SKILL);
+    expect(plan).toEqual({ stop: [], remove: ["aletha-verify-a"] });
   });
 
   it("never touches a dir without the marker, without a valid record, of another skill, or with a marker naming another owner", () => {
     const foreign = verifyProcessRecord("/other/skill", { pid: 100, started: OWNER_STARTED }, []);
     const candidates = [
-      runDir("trellis-verify-no-marker", { marker: null }),
-      runDir("trellis-verify-bad-marker", { marker: "100abc" }),
-      runDir("trellis-verify-other-owner", { marker: "101" }),
-      runDir("trellis-verify-no-record", { record: null }),
-      runDir("trellis-verify-not-json", { record: "{" }),
-      runDir("trellis-verify-wrong-schema", { record: '{"schema":2}' }),
-      runDir("trellis-verify-other-skill", { record: foreign }),
+      runDir("aletha-verify-no-marker", { marker: null }),
+      runDir("aletha-verify-bad-marker", { marker: "100abc" }),
+      runDir("aletha-verify-other-owner", { marker: "101" }),
+      runDir("aletha-verify-no-record", { record: null }),
+      runDir("aletha-verify-not-json", { record: "{" }),
+      runDir("aletha-verify-wrong-schema", { record: '{"schema":2}' }),
+      runDir("aletha-verify-other-skill", { record: foreign }),
       runDir("other-prefix"),
     ];
     expect(verifyCleanupPlan(candidates, table(server), SKILL)).toEqual({ stop: [], remove: [] });
   });
 
   it("lists in the order of the folder names, whatever order they came in", () => {
-    const candidates = [runDir("trellis-verify-b"), runDir("trellis-verify-a")];
+    const candidates = [runDir("aletha-verify-b"), runDir("aletha-verify-a")];
     const plan = verifyCleanupPlan(candidates, table(server), SKILL);
-    expect(plan.remove).toEqual(["trellis-verify-a", "trellis-verify-b"]);
-    expect(plan.stop.map(({ dir }) => dir)).toEqual(["trellis-verify-a", "trellis-verify-b"]);
+    expect(plan.remove).toEqual(["aletha-verify-a", "aletha-verify-b"]);
+    expect(plan.stop.map(({ dir }) => dir)).toEqual(["aletha-verify-a", "aletha-verify-b"]);
   });
 });
 

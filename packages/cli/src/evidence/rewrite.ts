@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from "node:util";
-import type { EvidenceRun } from "@trellis/core";
+import type { EvidenceRun } from "@aletha/core";
 
-// When `trellis evidence rerun` rewrites a stored run: the rule of Stage 0's `rewriteReason`
+// When `aletha evidence rerun` rewrites a stored run: the rule of Stage 0's `rewriteReason`
 // (`tools/evidence.mjs`, #263) with the product's single key. Stage 0 also accepts the content key
 // of #155 and rewrites a run holding it with `recorded with the other key`; the product computes
 // no content key, so such a run is one whose `changeHash` is not the change key now.

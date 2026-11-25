@@ -1,12 +1,12 @@
-# Self-hosting: `.trellis/gate.json` and the stop hook
+# Self-hosting: `.aletha/gate.json` and the stop hook
 
 - **Self-hosting (#25).** This repo moves its own gate from Stage 0 to the product runner in
   steps, and every step keeps the rule that the judging job never runs the judged tree's code.
-  `.trellis/gate.json` (#245) is the product config that mirrors Stage 0: one `run` row per entry
+  `.aletha/gate.json` (#245) is the product config that mirrors Stage 0: one `run` row per entry
   of `CHECKS`, same id, order and phase, whose command only names the check and whose `fix` is
   Stage 0's, so nothing about a check's behaviour lives in two places. Since #381 the command is
-  `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$TRELLIS_GATE_ROOT"`: the
-  judge's Stage 0 runner (the directory `trellis gate run` runs from, whose config is in use)
+  `node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`: the
+  judge's Stage 0 runner (the directory `aletha gate run` runs from, whose config is in use)
   judges the judged tree, so under `--root` no row runs the judged tree's `tools/` (before, a tree
   whose own `tools/gate/checks/corrections.mjs` always passed was judged green with a broken
   queue line); without `--root` both are the working directory, so the stop hook judges and loads
@@ -41,9 +41,9 @@
   `packages/`); the parity proofs of #245 show the source CLI accepts the file, and a refused
   file is a red gate. The vendored bundle reads it since #287.
   The order:
-  1. Done in #246: the stop hooks run `trellis hook stop` over it. `tools/hooks/stop.mjs`, the
+  1. Done in #246: the stop hooks run `aletha hook stop` over it. `tools/hooks/stop.mjs`, the
      entry both harnesses run (`hook:stop` in the rule table of `AGENTS.md`), keeps no gate logic:
-     it runs `node tools/vendor/trellis.mjs hook stop --harness omp` with its own checkout's top
+     it runs `node tools/vendor/aletha.mjs hook stop --harness omp` with its own checkout's top
      level as working directory and the harness's stdin unchanged, and prints the verdict in the
      calling harness's format. It always asks in omp's format, which prints a verdict for allow
      too (`{"block":false}`), so a bundle that exits 0 without judging is not read as Claude Code's
@@ -75,6 +75,6 @@
      judging job still runs
      Stage 0 with the same checks until #387; then bundle and config come from `base/`
      (`--phase static --root ../pr`); the rows already run judge code (#381), so
-     `TRELLIS_GATE_JUDGE` is `base/` there and no row runs the PR's `tools/`.
+     `ALETHA_GATE_JUDGE` is `base/` there and no row runs the PR's `tools/`.
   3. Row by row, Stage 0 checks are replaced by product checks or standalone repo scripts, each
      swap owner-merged (#248, #249); `tools/gate/run.mjs` goes when no row names it.

@@ -44,7 +44,7 @@ importers:
 
   packages/cli:
     dependencies:
-      '@trellis/core':
+      '@aletha/core':
         specifier: workspace:*
         version: link:../core
       commander:

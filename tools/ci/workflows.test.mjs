@@ -317,7 +317,7 @@ describe(".github/workflows/gate.yml", () => {
     const upload = workflow.jobs["gate-exec"].steps.find((s) => s.id === "upload");
     const uploads = (path) =>
       evaluate(upload.if, { github: DISPATCH_BRANCH, steps: { page: { outputs: { path } } } });
-    expect(uploads(".trellis/.cache/evidence/7/evidence-7.html")).toBe(true);
+    expect(uploads(".aletha/.cache/evidence/7/evidence-7.html")).toBe(true);
     expect(uploads("")).toBe(false);
   });
 
@@ -632,7 +632,7 @@ describe("the readers behind these tests", () => {
  * that prints `out` and exits `status`.
  */
 function runAudit(script, out, status) {
-  const temp = mkdtempSync(join(tmpdir(), "trellis-audit-step-"));
+  const temp = mkdtempSync(join(tmpdir(), "aletha-audit-step-"));
   try {
     writeFileSync(join(temp, "out.txt"), out);
     writeFileSync(

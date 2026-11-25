@@ -9,12 +9,12 @@ import { ROOT } from "../../lib/sh.mjs";
 // variable reaches the tests and their children, and that a child's output never depends on the
 // cache: missing, warm, stale or damaged.
 
-const CACHE_NAME = "trellis-node-compile-cache";
+const CACHE_NAME = "aletha-node-compile-cache";
 const temps = [];
 const ENTRY_HEADER_BYTES = 20;
 
 function tempDir() {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-test-env-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-test-env-"));
   temps.push(dir);
   return dir;
 }

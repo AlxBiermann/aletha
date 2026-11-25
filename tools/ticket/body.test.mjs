@@ -153,11 +153,11 @@ describe("related status", () => {
       title: "Walking skeleton",
       state: "CLOSED",
       status: "Done",
-      mergedPrUrl: "https://github.com/AlxBiermann/trellis/pull/35",
+      mergedPrUrl: "https://github.com/AlxBiermann/aletha/pull/35",
     };
     expect(relatedStatusLines([merged])).toEqual([
       "Related:",
-      "  #2 (pattern) Walking skeleton: closed, Done, merged in https://github.com/AlxBiermann/trellis/pull/35",
+      "  #2 (pattern) Walking skeleton: closed, Done, merged in https://github.com/AlxBiermann/aletha/pull/35",
     ]);
   });
 
@@ -184,7 +184,7 @@ describe("slug", () => {
   it("builds a short ASCII branch slug", () => {
     const long = slug("Add README pointing to PRD, architecture, and agent workflow");
     expect(long).toBe("add-readme-pointing-to-prd-architecture");
-    expect(slug("`verify-trellis` skill für CLI")).toBe("verify-trellis-skill-fur-cli");
+    expect(slug("`verify-aletha` skill für CLI")).toBe("verify-aletha-skill-fur-cli");
     expect(slug("!!!")).toBe("ticket");
   });
 });
@@ -476,12 +476,12 @@ describe("identity section", () => {
   });
 
   it("the shared login: named with its reason, no App, no board line", () => {
-    const facts = { kind: "shared", reason: 'identity.agent is "shared" in .trellis/policy.json' };
+    const facts = { kind: "shared", reason: 'identity.agent is "shared" in .aletha/policy.json' };
     expect(renderIdentitySection({ facts, hits: [], autoMerge, codeOwner: undefined })).toBe(
       [
         "## Identity",
         "",
-        '- Pushed and opened by the shared login (identity.agent is "shared" in .trellis/policy.json).',
+        '- Pushed and opened by the shared login (identity.agent is "shared" in .aletha/policy.json).',
         "- Auto-merge: armed by the shared login once the `protected-paths` check passes and the ruleset on `main` matches `.github/ruleset-main.json`, otherwise not armed and this PR waits for a human; the squash commit gets GitHub's default author.",
         "",
       ].join("\n"),
@@ -491,14 +491,14 @@ describe("identity section", () => {
   it("replaces the identity section of an earlier ship and keeps hand-added sections", () => {
     const facts = {
       kind: "shared",
-      reason: 'TRELLIS_IDENTITY=shared overrides identity.agent "app"',
+      reason: 'ALETHA_IDENTITY=shared overrides identity.agent "app"',
     };
     const section = renderIdentitySection({ facts, hits: [], autoMerge, codeOwner: "AlxBiermann" });
     const generated = `${prBody(3, "| id |\n", []).trimEnd()}\n\n${section}`;
     const earlier = `${prBody(3, "| id |\n", []).trimEnd()}\n\n${renderIdentitySection({ facts: app, hits: [], autoMerge, codeOwner: "AlxBiermann" })}\n## Notes\n\nkept\n`;
     const merged = mergePrBody(earlier, generated);
     expect(merged.match(/^## Identity$/gm)).toHaveLength(1);
-    expect(merged).toContain("TRELLIS_IDENTITY=shared overrides");
+    expect(merged).toContain("ALETHA_IDENTITY=shared overrides");
     expect(merged).not.toContain("GitHub App 5830059");
     expect(merged.endsWith("## Notes\n\nkept\n")).toBe(true);
   });
@@ -511,7 +511,7 @@ describe("criteria section", () => {
   it("shows the frozen hash and date and no change for the frozen text", () => {
     expect(criteriaSection(frozen, text)).toBe(
       [
-        `Frozen at \`start\` on 2026-11-18: sha256 \`${frozen.hash}\` (\`.trellis/evidence/7/criteria.json\`).`,
+        `Frozen at \`start\` on 2026-11-18: sha256 \`${frozen.hash}\` (\`.aletha/evidence/7/criteria.json\`).`,
         "",
         "The live criteria equal the frozen ones.",
       ].join("\n"),

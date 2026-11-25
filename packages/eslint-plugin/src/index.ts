@@ -1,4 +1,4 @@
-// The ESLint plugin `trellis`: rules whose messages name the root-cause fix, and the `node`,
+// The ESLint plugin `aletha`: rules whose messages name the root-cause fix, and the `node`,
 // `react`, `electron` and `test` presets. A preset has no `files`: the consumer's config entries
 // after it scope it and designate the layers that may break its rules. Every preset registers the
 // same plugin object, so they stack in one config.
@@ -11,33 +11,33 @@ import { noUnsafeWebPreferences } from "./rules/no-unsafe-web-preferences.ts";
 import { noUseEffect } from "./rules/no-use-effect.ts";
 
 const node: Linter.Config = {
-  name: "trellis/node",
+  name: "aletha/node",
   rules: {
-    "trellis/no-comments": "error",
-    "trellis/no-imperative-timers": "error",
+    "aletha/no-comments": "error",
+    "aletha/no-imperative-timers": "error",
   },
 };
 
 const react: Linter.Config = {
-  name: "trellis/react",
+  name: "aletha/react",
   rules: {
-    "trellis/no-use-effect": "error",
+    "aletha/no-use-effect": "error",
   },
 };
 
 const electron: Linter.Config = {
-  name: "trellis/electron",
+  name: "aletha/electron",
   rules: {
-    "trellis/no-unsafe-web-preferences": "error",
+    "aletha/no-unsafe-web-preferences": "error",
   },
 };
 
 // For test files and test-runner configs: no skipped, retried or sleeping tests, no timers.
 const test: Linter.Config = {
-  name: "trellis/test",
+  name: "aletha/test",
   rules: {
-    "trellis/no-flake-workarounds": "error",
-    "trellis/no-imperative-timers": "error",
+    "aletha/no-flake-workarounds": "error",
+    "aletha/no-imperative-timers": "error",
   },
 };
 
@@ -54,6 +54,6 @@ const plugin = {
 } satisfies ESLint.Plugin;
 
 // Each preset registers the plugin that holds it under the prefix its rule ids use.
-for (const preset of [node, react, electron, test]) preset.plugins = { trellis: plugin };
+for (const preset of [node, react, electron, test]) preset.plugins = { aletha: plugin };
 
 export default plugin;

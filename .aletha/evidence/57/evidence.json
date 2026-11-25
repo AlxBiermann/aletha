@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 57,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "pnpm gate --only skills,format exits 0 with both checks passing",
+      "command": "pnpm gate --only skills,format",
+      "expectExit": 0,
+      "expectOutput": "^✔ format$[\\s\\S]*^✔ skills$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/57/P1.txt",
+      "sourceHash": "84d837274ab00e1a0e22946e4b0e48a4240d3a9f9b5475d3fc543a12752f842d",
+      "changeHash": "2b7c3fb7d476daf102bff014416baa2b7140e3cbb96fd5969155106e27405d19"
+    },
+    {
+      "id": "P2",
+      "claim": "SKILL.md links the gotchas, which have the five sections",
+      "command": "grep -q 'references/gotchas.md' .agents/skills/work-ticket/SKILL.md && grep -c '^## \\(Scope\\|Overlap\\|Gate\\|Proofs\\|Ship\\)$' .agents/skills/work-ticket/references/gotchas.md",
+      "expectExit": 0,
+      "expectOutput": "^5$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/57/P2.txt",
+      "sourceHash": "84d837274ab00e1a0e22946e4b0e48a4240d3a9f9b5475d3fc543a12752f842d",
+      "changeHash": "2b7c3fb7d476daf102bff014416baa2b7140e3cbb96fd5969155106e27405d19"
+    },
+    {
+      "id": "P3",
+      "claim": "SKILL.md has at most 60 lines",
+      "command": "wc -l < .agents/skills/work-ticket/SKILL.md && test \"$(wc -l < .agents/skills/work-ticket/SKILL.md)\" -le 60",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/57/P3.txt",
+      "sourceHash": "84d837274ab00e1a0e22946e4b0e48a4240d3a9f9b5475d3fc543a12752f842d",
+      "changeHash": "2b7c3fb7d476daf102bff014416baa2b7140e3cbb96fd5969155106e27405d19"
+    },
+    {
+      "id": "P4",
+      "claim": "On a fresh ticket branch with a non-Markdown change, the static gate is red on evidence and review",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'echo \"export {};\" > packages/core/src/probe.ts && pnpm gate --phase static --only evidence,review'",
+      "expectExit": 1,
+      "expectOutput": "^✖ evidence$\\n^✖ review$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/57/P4.txt",
+      "sourceHash": "84d837274ab00e1a0e22946e4b0e48a4240d3a9f9b5475d3fc543a12752f842d",
+      "changeHash": "2b7c3fb7d476daf102bff014416baa2b7140e3cbb96fd5969155106e27405d19"
+    },
+    {
+      "id": "P5",
+      "claim": "A pipe after a red gate run exits 0",
+      "command": "pnpm gate --only nope | tail -n 1; echo \"gate exit ${PIPESTATUS[0]}, pipeline exit ${PIPESTATUS[1]}\"",
+      "expectExit": 0,
+      "expectOutput": "^gate exit 1, pipeline exit 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/57/P5.txt",
+      "sourceHash": "84d837274ab00e1a0e22946e4b0e48a4240d3a9f9b5475d3fc543a12752f842d",
+      "changeHash": "2b7c3fb7d476daf102bff014416baa2b7140e3cbb96fd5969155106e27405d19"
+    },
+    {
+      "id": "P6",
+      "claim": "Captured through a quoted heredoc: strictTypeChecked lint flags an unused rest sibling and passes the Reflect.deleteProperty and Object.fromEntries forms",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- \"$(cat <<'SCRIPT'\nf=packages/core/src/omit-key.test.ts\ncat > \"$f\" <<'TS'\nimport { expect, it } from \"vitest\";\nit(\"drops a key\", () => {\n  const value = { x: 1, y: 2 };\n  const { x: _omitted, ...rest } = value;\n  expect(rest).toEqual({ y: 2 });\n});\nTS\nout=$(pnpm exec eslint \"$f\"); echo \"rest sibling: exit $?\"\necho \"$out\" | grep -o \"'_omitted' is assigned a value but never used\"\ncat > \"$f\" <<'TS'\nimport { expect, it } from \"vitest\";\nit(\"drops a key\", () => {\n  const value = { x: 1, y: 2 };\n  const copy = structuredClone(value);\n  Reflect.deleteProperty(copy, \"x\");\n  expect(copy).toEqual({ y: 2 });\n  expect(Object.fromEntries(Object.entries(value).filter(([key]) => key !== \"x\"))).toEqual({ y: 2 });\n});\nTS\npnpm exec eslint \"$f\"; echo \"Reflect.deleteProperty and Object.fromEntries: exit $?\"\nSCRIPT\n)\"",
+      "expectExit": 0,
+      "expectOutput": "^rest sibling: exit 1\\n'_omitted' is assigned a value but never used\\nReflect\\.deleteProperty and Object\\.fromEntries: exit 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/57/P6.txt",
+      "sourceHash": "84d837274ab00e1a0e22946e4b0e48a4240d3a9f9b5475d3fc543a12752f842d",
+      "changeHash": "2b7c3fb7d476daf102bff014416baa2b7140e3cbb96fd5969155106e27405d19"
+    },
+    {
+      "id": "P7",
+      "claim": "drive.mjs re-drives a feature: map-drift",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs map-drift",
+      "expectExit": 0,
+      "expectOutput": "^drive map-drift: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/57/P7.txt",
+      "sourceHash": "84d837274ab00e1a0e22946e4b0e48a4240d3a9f9b5475d3fc543a12752f842d",
+      "changeHash": "2b7c3fb7d476daf102bff014416baa2b7140e3cbb96fd5969155106e27405d19"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate is green, captured last",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/57/P8.txt",
+      "sourceHash": "84d837274ab00e1a0e22946e4b0e48a4240d3a9f9b5475d3fc543a12752f842d",
+      "changeHash": "2b7c3fb7d476daf102bff014416baa2b7140e3cbb96fd5969155106e27405d19"
+    }
+  ]
+}

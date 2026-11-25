@@ -18,7 +18,7 @@ export const TIER_LINE =
 /** The directory of the session's `gh` wrapper, relative to the checkout. */
 export const BIN_DIR = join("tools", "identity", "bin");
 /** The tier a launched session claims (`convention`, `isolated`); the doctor checks the claim. */
-export const SESSION_ENV = "TRELLIS_AGENT_SESSION";
+export const SESSION_ENV = "ALETHA_AGENT_SESSION";
 const PROBE_TIMEOUT_MS = 30_000;
 const LINE_LIMIT = 200;
 /** A stored login in `gh auth status`: `… account <login> (<storage>)`, before gh 2.40 `as <login>`. */

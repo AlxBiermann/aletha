@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { lintFeatureMap } from "@trellis/core";
+import { lintFeatureMap } from "@aletha/core";
 import { Command } from "commander";
 import { driftMaps } from "./drift.ts";
 import { DEFAULT_LOCATION, defaultFeatureFiles, featureFiles } from "./files.ts";
@@ -34,7 +34,7 @@ function lintMaps(dir: string | undefined): number {
   return 0;
 }
 
-/** `trellis map lint [dir]` and `trellis map drift --base <ref>`. */
+/** `aletha map lint [dir]` and `aletha map drift --base <ref>`. */
 export function mapCommand(): Command {
   const map = new Command("map").description("inspect the feature map of the verify skills");
   map

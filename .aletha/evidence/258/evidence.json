@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "issue": 258,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every action in the new workflow is pinned",
+      "command": "pnpm gate --only actions-pinned",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/258/P1.txt",
+      "sourceHash": "ba5dff1bb6f084bedede5e56c95994a0cdb59aa221b0d3fe22f1a59773f33acc",
+      "changeHash": "61b66c5e2a66f85b689fa6a4c899d86ae686d881283d7df4679c20a734bb65ce"
+    },
+    {
+      "id": "P2",
+      "claim": "The workflow writes nothing: no permission is write",
+      "command": "grep -nE '^ +[a-z-]+: write' .github/workflows/metrics.yml",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/258/P2.txt",
+      "sourceHash": "ba5dff1bb6f084bedede5e56c95994a0cdb59aa221b0d3fe22f1a59773f33acc",
+      "changeHash": "61b66c5e2a66f85b689fa6a4c899d86ae686d881283d7df4679c20a734bb65ce"
+    },
+    {
+      "id": "P3",
+      "claim": "The token appears once in the workflow, in the fetch step's env",
+      "command": "grep -c 'github.token' .github/workflows/metrics.yml",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/258/P3.txt",
+      "sourceHash": "ba5dff1bb6f084bedede5e56c95994a0cdb59aa221b0d3fe22f1a59773f33acc",
+      "changeHash": "61b66c5e2a66f85b689fa6a4c899d86ae686d881283d7df4679c20a734bb65ce"
+    },
+    {
+      "id": "P4",
+      "claim": "The header check names both contract headers in full",
+      "command": "grep -cxE ' +(expected_summary|expected_changes)=.(date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change|merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens).' .github/workflows/metrics.yml",
+      "expectExit": 0,
+      "expectOutput": "^2$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/258/P4.txt",
+      "sourceHash": "ba5dff1bb6f084bedede5e56c95994a0cdb59aa221b0d3fe22f1a59773f33acc",
+      "changeHash": "61b66c5e2a66f85b689fa6a4c899d86ae686d881283d7df4679c20a734bb65ce"
+    },
+    {
+      "id": "P5",
+      "claim": "The workflow's summary command works on this repo without a snapshot",
+      "command": "node packages/cli/src/bin.ts metrics summary --ref 788349d11eca09d1d7abe1c15c1f450fde1a847f --until 2026-11-22 --window 30 --days 30 --format csv",
+      "expectExit": 0,
+      "expectOutput": "^2026-11-22,30,71,",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/258/P5.txt",
+      "sourceHash": "ba5dff1bb6f084bedede5e56c95994a0cdb59aa221b0d3fe22f1a59773f33acc",
+      "changeHash": "61b66c5e2a66f85b689fa6a4c899d86ae686d881283d7df4679c20a734bb65ce"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/258/P6.txt",
+      "sourceHash": "ba5dff1bb6f084bedede5e56c95994a0cdb59aa221b0d3fe22f1a59773f33acc",
+      "changeHash": "61b66c5e2a66f85b689fa6a4c899d86ae686d881283d7df4679c20a734bb65ce"
+    },
+    {
+      "id": "P7",
+      "claim": "The fetch wrapper ends green with a note at the rate limit and red on a real error, against a local API stub",
+      "command": "pnpm exec vitest run tools/ci/metrics-fetch.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/258/P7.txt",
+      "sourceHash": "ba5dff1bb6f084bedede5e56c95994a0cdb59aa221b0d3fe22f1a59773f33acc",
+      "changeHash": "61b66c5e2a66f85b689fa6a4c899d86ae686d881283d7df4679c20a734bb65ce"
+    },
+    {
+      "id": "P8",
+      "claim": "The workflow file holds its properties: triggers, permissions, pinned actions, token scope, cache, artifact",
+      "command": "pnpm exec vitest run tools/ci/metrics-workflow.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/258/P8.txt",
+      "sourceHash": "ba5dff1bb6f084bedede5e56c95994a0cdb59aa221b0d3fe22f1a59773f33acc",
+      "changeHash": "61b66c5e2a66f85b689fa6a4c899d86ae686d881283d7df4679c20a734bb65ce"
+    },
+    {
+      "id": "P9",
+      "claim": "A fetch that fails for another reason than the rate limit turns the step red",
+      "command": "node tools/ci/metrics-fetch.mjs -- node packages/cli/src/bin.ts metrics fetch --repo acme/widgets --since 2026-11-01 --out .trellis/.cache/metrics/p9.json",
+      "expectExit": 1,
+      "expectOutput": "^::error::metrics fetch failed",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/258/P9.txt",
+      "sourceHash": "ba5dff1bb6f084bedede5e56c95994a0cdb59aa221b0d3fe22f1a59773f33acc",
+      "changeHash": "61b66c5e2a66f85b689fa6a4c899d86ae686d881283d7df4679c20a734bb65ce"
+    }
+  ]
+}

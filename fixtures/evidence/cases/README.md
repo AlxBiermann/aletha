@@ -5,7 +5,7 @@ Shared by Stage 0's reader (`tools/lib/evidence-bundle.test.mjs`) and the produc
 edit.
 
 - A case is one bundle folder: `evidence.json` and the folder entries it needs. Each test copies it
-  to `.trellis/evidence/<issue>/` of a temp root and reads it there, as the bundle of its `issue`
+  to `.aletha/evidence/<issue>/` of a temp root and reads it there, as the bundle of its `issue`
   (issue 7 when `issue` is no positive integer). Stage 0 has no positivity check of its own: it
   rejects an `issue--*` case because the value is not the issue it reads (7).
 - `valid/<name>/`: both readers accept it and return `evidence.json` unchanged.

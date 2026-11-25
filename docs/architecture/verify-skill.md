@@ -1,13 +1,13 @@
 # Verify skill (V-1)
 
 V-1 asks for a repo interview that writes a `verify-<app>` skill: Launch, Doctor, Drive, Evidence,
-Cleanup, Helpers and a seed feature map (PRD J1 steps 3 and 4). Trellis has no model of its own
+Cleanup, Helpers and a seed feature map (PRD J1 steps 3 and 4). Aletha has no model of its own
 (`principles.md`, 1), so the work is split (#14):
 
 - **Judgment in a skill.** The interview is the skill `create-verification-skill`, which the user's
-  harness runs (#371). It starts from a skeleton that `trellis verify new <app>` writes (#351).
+  harness runs (#371). It starts from a skeleton that `aletha verify new <app>` writes (#351).
 - **Checks in the CLI.** Everything about the generated folder that can be checked without a model
-  is CLI code in `packages/cli/src/verify-skill/` (command `trellis verify`), with the rules as
+  is CLI code in `packages/cli/src/verify-skill/` (command `aletha verify`), with the rules as
   pure functions in `packages/core/src/verify-skill.ts`. The CLI module is not
   `packages/cli/src/verify/`: that folder is the web driver, covered whole by the `drive-web` map.
 
@@ -18,21 +18,21 @@ A skill folder, in a user's repo `.agents/skills/verify-<app>/`, holds:
 | Path                     | Rule                                                                                                                                                                                                                                                        |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SKILL.md`               | Frontmatter `name` equal to the folder name, matching `^verify-[a-z0-9]+(-[a-z0-9]+)*$`; `description` of 1 to 1024 characters containing `Use when`. Body H2s exactly `Launch`, `Doctor`, `Drive`, `Evidence`, `Cleanup`, `Helpers`, in order, none empty. |
-| `app.mjs`                | A regular file exporting `doctor(ctx)` and `launch(ctx)` (`trellis verify doctor` checks the exports).                                                                                                                                                      |
+| `app.mjs`                | A regular file exporting `doctor(ctx)` and `launch(ctx)` (`aletha verify doctor` checks the exports).                                                                                                                                                       |
 | `features/README.md`     | The feature-map format and "Adding a feature"; no list of the features (no table line, no line naming a map file): the folder is the list (#294, #351).                                                                                                     |
-| `features/<id>.md`       | At least one; `<id>` kebab-case; each valid by the feature-map rules of `trellis map lint`. `status: verified` only with a matching run record (below). Other files in `features/` are allowed.                                                             |
-| `features/<id>.run.json` | The run record of a feature (#370), written only by `trellis verify drive <id> --record` and committed with the skill; needed by a map with `status: verified`.                                                                                             |
+| `features/<id>.md`       | At least one; `<id>` kebab-case; each valid by the feature-map rules of `aletha map lint`. `status: verified` only with a matching run record (below). Other files in `features/` are allowed.                                                              |
+| `features/<id>.run.json` | The run record of a feature (#370), written only by `aletha verify drive <id> --record` and committed with the skill; needed by a map with `status: verified`.                                                                                              |
 | `drivers/<id>.mjs`       | Exactly one regular file per map, nothing else in `drivers/` (dotfiles aside).                                                                                                                                                                              |
 
 No placeholder outside code in `SKILL.md` or a map (`TODO`, `TBD`, angle-bracket markers). Nothing
 in the folder, at any depth and in any case, carries a name this repo's policy protects wherever it
 is (`scripts/`, `AGENTS.md`, `CLAUDE.md`, lockfiles and pnpm config, `tsconfig*.json`,
-`eslint.config.*`, `.gitattributes`, `CODEOWNERS`) or `package.json`: in a repo Trellis guards, a
+`eslint.config.*`, `.gitattributes`, `CODEOWNERS`) or `package.json`: in a repo Aletha guards, a
 generated skill holding one would send every PR that touches it to a human. Other folders, such as
 `references/`, are free. The frontmatter is read with the feature map's YAML subset: scalars,
 lists, `>` and `|` block scalars, and one level of nested maps.
 
-## `trellis verify lint <skill-dir>`
+## `aletha verify lint <skill-dir>`
 
 Reads the folder and checks the contract without running any of its code. `cli/src/verify-skill`
 walks the folder with `lstat` and never follows a symlink inside it: each entry goes to core with
@@ -46,12 +46,12 @@ findings and the features (`id`, `map`, `driver`, and the map's `status`).
 Report order, each group sorted by file and line, one line per finding naming the rule and its fix:
 structure (symlinks out, `features` and `drivers` not folders), required files, `SKILL.md`
 (frontmatter, sections, placeholders), each map (`lintFeatureMap`, the same findings and messages as
-`trellis map lint`), map and driver pairs, the README rule, protected names. `SKILL.md` and the maps
+`aletha map lint`), map and driver pairs, the README rule, protected names. `SKILL.md` and the maps
 share one implementation: `lintMarkdownContract` in `core/src/feature-map.ts` takes a frontmatter
 schema, the required sections and the file kind. A path that is no folder with a `SKILL.md` is
 refused with one line `verify lint: cannot read <dir>: <reason>`.
 
-## `trellis verify doctor|list|drive <feature>`: the runner
+## `aletha verify doctor|list|drive <feature>`: the runner
 
 The CLI runs a skill; a generated skill has no runner of its own and never prints its own verdict.
 Each command takes `--skill <dir>` (default: the only `<root>/.agents/skills/verify-*/` folder;
@@ -59,19 +59,19 @@ none or several are refused naming `--skill`) and `--root <dir>` (the app's repo
 the working directory), both explicit paths, so a skill outside the current repository runs too.
 `resolveTarget` (`cli/src/verify-skill/target.ts`) loads the skill with `loadVerifySkill`, the
 function `verify lint` uses, and refuses a skill with findings (a symlink out of the folder among
-them) naming `trellis verify lint <dir>`; the run-record findings do not count, so a skill whose
+them) naming `aletha verify lint <dir>`; the run-record findings do not count, so a skill whose
 record went stale can be driven and recorded again. `list` prints `<id>\t<status>` per map, sorted
 by id; the status comes with the lint's features, and a map marked `verified` without a matching
 record shows as `unrecorded`.
 
 `doctor` and `drive` start the CLI itself again (`process.execPath` with `process.argv[1]`, so it
-works from sources and from the bundle) as the hidden `trellis verify host`: a child process that
+works from sources and from the bundle) as the hidden `aletha verify host`: a child process that
 leads its own process group, runs with a minimal environment and gets the run (skill and root as
 real paths, the feature, the session, the drivers) as its first IPC message. Variables that pass:
 `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TZ`, `TERM`, `LANG`, `LC_*`, `CI`,
 `XDG_*_HOME`, `PNPM_HOME`, `COREPACK_HOME`, `NODE_COMPILE_CACHE`, `PLAYWRIGHT_BROWSERS_PATH`,
-`TRELLIS_PLAYWRIGHT`, plus `NO_COLOR=1` and `FORCE_COLOR=0`; no token (`GH_TOKEN`, `GITHUB_TOKEN`
-and the enterprise names the proof environment drops) and no other `TRELLIS_*` or `GIT_*`.
+`ALETHA_PLAYWRIGHT`, plus `NO_COLOR=1` and `FORCE_COLOR=0`; no token (`GH_TOKEN`, `GITHUB_TOKEN`
+and the enterprise names the proof environment drops) and no other `ALETHA_*` or `GIT_*`.
 
 The child imports `app.mjs` and every driver and runs the steps, reporting each step's begin and
 end; it forwards every `ctx` call to the CLI process, which executes it. The contract the skill
@@ -84,8 +84,8 @@ sees:
   resolved to. It passes by resolving; it fails by throwing, by `ctx.fail`, or by a failed
   `expect`.
 - `ctx`: `root`, `skill`, `feature`, `session` (`<skill name>-<feature>`, stable across runs),
-  `fail(message)` (throws), `tempDir()` (a promise of a `trellis-verify-*` dir with the owner
-  marker `.trellis-verify-pid`, removed at the run's end), `trellis(args, expect)` (the CLI that
+  `fail(message)` (throws), `tempDir()` (a promise of an `aletha-verify-*` dir with the owner
+  marker `.aletha-verify-pid`, removed at the run's end), `aletha(args, expect)` (the CLI that
   runs the runner) and `run(command, args, expect)`. Both run in the app's root in a process group
   of their own and resolve to `{ code, out }`; `expect` is `{ label?, exit? (0), includes?,
 excludes? }`. Each prints a transcript block (`## <label>`, `$ <command>`, the output, `exit <n>`)
@@ -95,9 +95,9 @@ excludes? }`. Each prints a transcript block (`## <label>`, `$ <command>`, the o
 Steps: `doctor` (exports first, each missing one reported with its fix, then `doctor(ctx)`), and
 for a drive `launch`, the feature id and `stop` (whenever `launch` resolved to something with a
 `stop`). After the child ended the CLI kills the rest of its group, closes the browser session
-`<skill>-<feature>` with `trellis drive web close` once the run got to `launch` (a session that is
+`<skill>-<feature>` with `aletha drive web close` once the run got to `launch` (a session that is
 not open is no error; a failed close fails the step `stop` when the run called `drive web` through
-`ctx.trellis`, and is only shown otherwise, so a skill without Playwright needs none), and removes
+`ctx.aletha`, and is only shown otherwise, so a skill without Playwright needs none), and removes
 the temp dirs; the session's output directory stays as the evidence. `--timeout <seconds>`
 (default 300) bounds the whole run with an `AbortSignal.timeout`, no timer of its own: at the
 budget every group is killed and the run fails with `✖ timeout: no verdict after <s> s`. SIGINT,
@@ -123,7 +123,7 @@ reports, though no failure the CLI recorded can be taken back. The group runner 
 group kill, budget, signal handlers) is the third copy of the mechanism of `gate/run-exec.ts` and
 `correct/propose-run.ts`, whose shared module is #332; #369 added the graceful stop and the clock.
 
-## Processes a run starts: `ctx.start` and `trellis verify cleanup`
+## Processes a run starts: `ctx.start` and `aletha verify cleanup`
 
 An app's server (`vite preview`, `next start`, Electron) must not outlive the run, also when the
 run fails or is killed, and nothing may be killed by name or by PID alone (pstack's Cleanup rule:
@@ -159,22 +159,22 @@ kill what you started). So the runner owns every process the skill starts
   in no group the runner knows. Neither the run nor `verify cleanup` can stop it without killing
   by PID or name, which is ruled out; when it still holds the started process's output after a
   second grace, the stop block ends with
-  `a process that left its process group still holds its output and runs on: trellis cannot stop it`.
+  `a process that left its process group still holds its output and runs on: aletha cannot stop it`.
   A skill starts servers in the foreground.
 
-**The process record.** Every `trellis-verify-*` temp dir of a run holds the owner marker
-`.trellis-verify-pid` (the CLI's PID, as `drive.mjs` writes it) and
-`.trellis-verify-processes.json` (`verifyProcessRecord`, `core/src/verify-skill-run-processes.ts`):
+**The process record.** Every `aletha-verify-*` temp dir of a run holds the owner marker
+`.aletha-verify-pid` (the CLI's PID, as `drive.mjs` writes it) and
+`.aletha-verify-processes.json` (`verifyProcessRecord`, `core/src/verify-skill-run-processes.ts`):
 the skill's real path, the owner's PID and start time, and in the run's first dir every process
-group the run spawned (the skill's host, each `ctx.trellis`, `ctx.run` and `ctx.start` process)
+group the run spawned (the skill's host, each `ctx.aletha`, `ctx.run` and `ctx.start` process)
 with its leader's start time, rewritten by a rename as each one starts; the dir is the CLI's
 `mkdtemp` (mode 700), the files mode 600. Start times come from `ps -o pid=,pgid=,stat=,lstart=`
 with `LC_ALL=C` and `TZ=UTC`. A group that cannot be recorded (no `ps`, no temp dir) fails the run
 once, naming why. The run removes its dirs when it ends; only a CLI killed with SIGKILL (or a
 crash of the machine) leaves them.
 
-**`trellis verify cleanup [--skill] [--root] [--dry-run]`** reads the folders directly in the OS
-temp dir whose name starts with `trellis-verify-` (a symlink is no folder there, so nothing outside
+**`aletha verify cleanup [--skill] [--root] [--dry-run]`** reads the folders directly in the OS
+temp dir whose name starts with `aletha-verify-` (a symlink is no folder there, so nothing outside
 is looked at) and the process table. A folder or file another user owns or that group or others
 may write is skipped: on Linux `/tmp` is shared, and a planted record must not make this user's
 cleanup kill this user's own processes. The pure `verifyCleanupPlan` decides the rest: a folder
@@ -196,7 +196,7 @@ Dirs of a run with another `TMPDIR` are found only with that `TMPDIR`.
 
 PRD J1 step 4: the skill runs once end to end, and if that fails it counts as a draft. A map's
 frontmatter `status` could say `verified` by hand, so `verified` needs a run record: the file
-`features/<id>.run.json` beside the map, written by `trellis verify drive <id> --record` and
+`features/<id>.run.json` beside the map, written by `aletha verify drive <id> --record` and
 committed with the skill (repo contract; schema `verifyRunRecordSchema` in
 `core/src/verify-skill-record.ts`, re-exported by `core/src/verify-skill.ts`, parsed once where the
 lint reads it):
@@ -207,7 +207,7 @@ lint reads it):
   "feature": "counter",
   "verdict": "ok",
   "date": "2026-11-24",
-  "trellis": "0.0.0",
+  "aletha": "0.0.0",
   "files": {
     "app.mjs": "<sha256>",
     "drivers/counter.mjs": "<sha256>",
@@ -218,7 +218,7 @@ lint reads it):
 
 - **What it binds.** The feature id; the verdict (`ok` only: a failed run is never recorded); the
   UTC day of the run (`date`, also written as the map's `last_verified`) and the CLI's version
-  (`trellis`); and the sha256 of the files the run took from the skill (`verifyRecordFiles`):
+  (`aletha`); and the sha256 of the files the run took from the skill (`verifyRecordFiles`):
   `app.mjs` and `drivers/<id>.mjs`, the code the run executed, and the map, the description it
   verified, hashed without its frontmatter lines `status` and `last_verified` so that the command
   can set them. `SKILL.md` is out: the run never reads it (it is the agent's instructions), and an
@@ -254,7 +254,7 @@ beside a draft is never read) and checks (`verifyRecordProblem`) that the record
 read, parses by the schema, names the feature, has the map's `last_verified` as its `date` and
 names exactly the current hashes. Otherwise one finding at the map's `status` line, after the
 contract's findings:
-`features/<id>.md:<line> status verified without a recorded passing run of these files (<reason>); run trellis verify drive <id> --record`,
+`features/<id>.md:<line> status verified without a recorded passing run of these files (<reason>); run aletha verify drive <id> --record`,
 the reason one of `no record features/<id>.run.json`,
 `features/<id>.run.json cannot be read: <code>`, `features/<id>.run.json is not valid JSON`,
 `features/<id>.run.json is not a valid record: <key>: <message>` (a failing verdict:
@@ -268,25 +268,25 @@ record next to a `draft` or `stale` map is ignored.
 (pstack proves one feature end to end; later runs cover the rest), otherwise it is a draft. The ok
 line is `verify lint ok: <name> (<n> feature(s), <k> verified)`; `--require-verified` refuses a
 draft with
-`verify lint: <name> is a draft: no feature has a recorded passing run; run trellis verify drive <feature> --record (features: <ids>)`.
+`verify lint: <name> is a draft: no feature has a recorded passing run; run aletha verify drive <feature> --record (features: <ids>)`.
 The committed fixture `fixtures/verify-skill/verify-ok/` stays a draft: a committed record would go
 stale with every fixture edit, so the proofs and tests record in copies.
 
 ## What the later tickets build on
 
-- `loadVerifySkill(dir)` in `cli/src/verify-skill/lint.ts` is the entry for every `trellis verify`
+- `loadVerifySkill(dir)` in `cli/src/verify-skill/lint.ts` is the entry for every `aletha verify`
   command that needs a valid skill; `resolveTarget` adds the default skill and the refusal.
 - `ctx.start` and `verify cleanup` (#369): `RunResources.stoppers` holds every started process's
   stop; `RunDirs` (`run-dirs.ts`) makes the run's temp dirs with marker and process record.
 - Run records (#370): `loadVerifySkill` returns `records` (`verified` and `unrecorded` ids and the
-  record findings) beside `lint`; `verify lint` counts both. #351's `trellis verify new` writes
+  record findings) beside `lint`; `verify lint` counts both. #351's `aletha verify new` writes
   every map with `status: draft` and no record, and its `features/README.md` can state the rule as
-  the fixture's does: only `trellis verify drive <id> --record` sets `verified`. #371's template
-  tells the agent to finish with `trellis verify drive <feature> --record` on at least one feature
-  and `trellis verify lint <dir> --require-verified`, and to commit the record with the skill; it
+  the fixture's does: only `aletha verify drive <id> --record` sets `verified`. #371's template
+  tells the agent to finish with `aletha verify drive <feature> --record` on at least one feature
+  and `aletha verify lint <dir> --require-verified`, and to commit the record with the skill; it
   must not tell it to set `status` by hand. #372 and #373 commit their records produced that way.
 - Each subcommand is its own `Command` in its own file of the module, added in
   `cli/src/verify-skill/index.ts`, so `program.ts` keeps one line for `verify`.
 
-This repo's own `verify-trellis` skill predates the contract (a runner under `scripts/`, no
+This repo's own `verify-aletha` skill predates the contract (a runner under `scripts/`, no
 `app.mjs`) and does not pass `verify lint`; its layout is described in its `SKILL.md`.

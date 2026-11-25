@@ -19,7 +19,7 @@ import { drift, lint } from "./feature-map.mjs";
 const MAP_DIR = ".agents/skills/verify-probe/features";
 // A real map of this repo, so the fixtures follow the format the CLI actually accepts.
 const REAL_MAP = readFileSync(
-  join(ROOT, ".agents/skills/verify-trellis/features/map-lint.md"),
+  join(ROOT, ".agents/skills/verify-aletha/features/map-lint.md"),
   "utf8",
 );
 const check = (id) => CHECKS.find((c) => c.id === id);
@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 function tempDir() {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-feature-map-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-feature-map-"));
   dirs.push(dir);
   return dir;
 }

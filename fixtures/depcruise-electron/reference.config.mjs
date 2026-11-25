@@ -1,4 +1,4 @@
-// The `electronBoundaries` preset of `@trellis/core` for the Electron reference app
+// The `electronBoundaries` preset of `@aletha/core` for the Electron reference app
 // (`fixtures/reference/electron/`): one file per process and no shared code. Its page script is
 // `renderer.js`; `index.html` loads it, and dependency-cruiser reads no HTML. Run from the repo
 // root: `pnpm exec depcruise --config fixtures/depcruise-electron/reference.config.mjs

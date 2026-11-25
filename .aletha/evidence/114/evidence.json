@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "issue": 114,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "An unused export in tools/ turns dead-code red with file, symbol and fix",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- \"printf 'export const unusedProbe = 1;\\n' >> tools/lib/glob.mjs && pnpm gate --only dead-code\"",
+      "expectExit": 1,
+      "expectOutput": "^tools/lib/glob\\.mjs:[0-9]+: export unusedProbe is unused: delete it, or use it$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/114/P1.txt",
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
+    },
+    {
+      "id": "P2",
+      "claim": "An unused type-only export in packages/ turns dead-code red",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- \"printf 'export type UnusedProbe = string;\\n' >> packages/cli/src/gate/run.ts && pnpm gate --only dead-code\"",
+      "expectExit": 1,
+      "expectOutput": "^packages/cli/src/gate/run\\.ts:[0-9]+: export UnusedProbe is unused: delete it, or use it$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/114/P2.txt",
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
+    },
+    {
+      "id": "P3",
+      "claim": "An unused file in tools/ turns dead-code red",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- \"printf 'export const probe = 1;\\n' > tools/lib/unused-probe.mjs && pnpm gate --only dead-code\"",
+      "expectExit": 1,
+      "expectOutput": "^tools/lib/unused-probe\\.mjs: unused file, no entry point reaches it: delete it, or import it$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/114/P3.txt",
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
+    },
+    {
+      "id": "P4",
+      "claim": "An unused file in packages/ turns dead-code red",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- \"printf 'export const probe = 1;\\n' > packages/core/src/unused-probe.ts && pnpm gate --only dead-code\"",
+      "expectExit": 1,
+      "expectOutput": "^packages/core/src/unused-probe\\.ts: unused file, no entry point reaches it: delete it, or import it$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/114/P4.txt",
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
+    },
+    {
+      "id": "P5",
+      "claim": "An export only a test imports is dead",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- \"printf 'export const testOnlyProbe = 1;\\n' >> tools/lib/glob.mjs && printf 'import { testOnlyProbe } from \\\"./glob.mjs\\\";\\nvoid testOnlyProbe;\\n' >> tools/lib/glob.test.mjs && pnpm gate --only dead-code\"",
+      "expectExit": 1,
+      "expectOutput": "^tools/lib/glob\\.mjs:[0-9]+: export testOnlyProbe is used only by tests: delete it with its tests, or use it$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/114/P5.txt",
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
+    },
+    {
+      "id": "P6",
+      "claim": "The check executes no judged-tree code",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- \"printf 'process.exit(3);\\n' >> packages/core/src/index.ts && printf 'process.exit(3);\\n' >> vitest.config.ts && pnpm gate --only dead-code\"",
+      "expectExit": 0,
+      "expectOutput": "^✔ dead-code$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/114/P6.txt",
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
+    },
+    {
+      "id": "P7",
+      "claim": "The dead-code tests and the wiring tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/dead-code.test.mjs tools/gate/checks/dead-code-graph.test.mjs tools/gate/gate-json.test.mjs tools/gate/run.test.mjs tools/ticket/commands/ship-gate.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/114/P7.txt",
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
+    },
+    {
+      "id": "P8",
+      "claim": "The tests of the files changed to remove today's findings pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/criteria.test.mjs tools/ticket/commands/coverage.test.mjs tools/ticket/commands/scenarios.test.mjs packages/cli/src/metrics/summary.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/114/P8.txt",
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate is green with zero dead-code findings",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^✔ dead-code$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/114/P9.txt",
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
+    }
+  ]
+}

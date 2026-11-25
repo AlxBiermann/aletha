@@ -1,4 +1,4 @@
-// The snapshot `trellis correct fetch` writes: pull requests of every state with their reviews and
+// The snapshot `aletha correct fetch` writes: pull requests of every state with their reviews and
 // the starts of their review threads, as links and metadata only (no text, no login). Pure; the
 // CLI fetches and writes it, and `collect --github` turns its signals into queue entries.
 import { z } from "zod";
@@ -6,11 +6,11 @@ import { UNCLASSIFIED, isIsoDate } from "./correction.ts";
 import type { Correction } from "./correction.ts";
 import { REPO_NAME, issueLines, timestamp } from "./github-snapshot.ts";
 
-/** The `schema` version of the snapshot `trellis correct fetch` writes. */
+/** The `schema` version of the snapshot `aletha correct fetch` writes. */
 export const CORRECTION_SNAPSHOT_SCHEMA = 1;
 
 /** Where `correct fetch` writes the snapshot by default, from the repository root; git-ignored. */
-export const CORRECTION_SNAPSHOT_PATH = ".trellis/.cache/corrections/github.json";
+export const CORRECTION_SNAPSHOT_PATH = ".aletha/.cache/corrections/github.json";
 
 /**
  * Who wrote a review or started a thread, never their login: `pr-author` is the pull request's
@@ -103,7 +103,7 @@ const snapshotSchema = z.strictObject({
   ),
 });
 
-/** A snapshot file of `trellis correct fetch`. */
+/** A snapshot file of `aletha correct fetch`. */
 export type CorrectionSnapshot = z.infer<typeof snapshotSchema>;
 /** A pull request of the snapshot, with its reviews and review threads. */
 export type CorrectionPull = z.infer<typeof pullSchema>;

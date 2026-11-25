@@ -7,8 +7,8 @@ import type { Policy } from "./policy.ts";
 
 /** The rendered file's header; it names the policy as the source and the regeneration command. */
 const CODEOWNERS_HEADER = [
-  "# Generated from .trellis/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.",
-  "# Regenerate: trellis gate codeowners > .github/CODEOWNERS",
+  "# Generated from .aletha/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.",
+  "# Regenerate: aletha gate codeowners > .github/CODEOWNERS",
   "# Everything is owned, agentPaths are not, protectedPaths are again: the last match wins.",
 ] as const;
 

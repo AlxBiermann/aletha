@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 172,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A green config gives the exact green report",
+      "command": "node packages/cli/src/bin.ts gate run --config fixtures/gate/green.json",
+      "expectExit": 0,
+      "expectOutput": "^✔ always-green\\n\\ngate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/172/P1.txt",
+      "sourceHash": "a3e3d1fb2d5438cbcc2dd5ae6894ce62cbd5c13226a16a3a9c8c913c5ad5f9ce"
+    },
+    {
+      "id": "P2",
+      "claim": "A red check gives the Stage 0 layout with its output and fix",
+      "command": "node packages/cli/src/bin.ts gate run --config fixtures/gate/red.json",
+      "expectExit": 1,
+      "expectOutput": "^✔ always-green\\n✖ always-red\\n\\n✖ always-red\\nred on purpose\\nfix: make it green\\n\\ngate: RED \\(always-red\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/172/P2.txt",
+      "sourceHash": "a3e3d1fb2d5438cbcc2dd5ae6894ce62cbd5c13226a16a3a9c8c913c5ad5f9ce"
+    },
+    {
+      "id": "P3",
+      "claim": "An invalid config is refused with its key path",
+      "command": "node packages/cli/src/bin.ts gate run --config fixtures/gate/invalid.json",
+      "expectExit": 1,
+      "expectOutput": "gate config invalid: fixtures/gate/invalid\\.json[\\s\\S]*checks\\.1\\.run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/172/P3.txt",
+      "sourceHash": "a3e3d1fb2d5438cbcc2dd5ae6894ce62cbd5c13226a16a3a9c8c913c5ad5f9ce"
+    },
+    {
+      "id": "P4",
+      "claim": "An unknown --only id is refused",
+      "command": "node packages/cli/src/bin.ts gate run --config fixtures/gate/red.json --only nope",
+      "expectExit": 1,
+      "expectOutput": "unknown check id\\(s\\): nope; valid: always-green, always-red",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/172/P4.txt",
+      "sourceHash": "a3e3d1fb2d5438cbcc2dd5ae6894ce62cbd5c13226a16a3a9c8c913c5ad5f9ce"
+    },
+    {
+      "id": "P5",
+      "claim": "Schema and runner edge cases are tested",
+      "command": "NO_COLOR=1 pnpm exec vitest run packages/core/src/gate-config.test.ts packages/cli/src/gate/run.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/172/P5.txt",
+      "sourceHash": "a3e3d1fb2d5438cbcc2dd5ae6894ce62cbd5c13226a16a3a9c8c913c5ad5f9ce"
+    },
+    {
+      "id": "P6",
+      "claim": "The feature is driven end to end",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/172/P6.txt",
+      "sourceHash": "a3e3d1fb2d5438cbcc2dd5ae6894ce62cbd5c13226a16a3a9c8c913c5ad5f9ce"
+    },
+    {
+      "id": "P7",
+      "claim": "The two gate features still drive green after the registration change",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs gate-protected-paths && node .agents/skills/verify-trellis/scripts/drive.mjs gate-codeowners",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/172/P7.txt",
+      "sourceHash": "a3e3d1fb2d5438cbcc2dd5ae6894ce62cbd5c13226a16a3a9c8c913c5ad5f9ce"
+    },
+    {
+      "id": "P8",
+      "claim": "format, lint, typecheck, test, boundaries and feature-map are green",
+      "command": "pnpm gate --only format,lint,typecheck,test,boundaries,feature-map",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/172/P8.txt",
+      "sourceHash": "a3e3d1fb2d5438cbcc2dd5ae6894ce62cbd5c13226a16a3a9c8c913c5ad5f9ce"
+    }
+  ]
+}

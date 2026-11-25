@@ -1,6 +1,6 @@
 // The second safeguard behind the one dynamic import `pnpm promote` admits into the vendored CLI
-// (docs/architecture/promote.md, "The one admitted import"): `trellis verify host`, which
-// `trellis verify doctor|drive` start, imports a verify skill's `app.mjs` and drivers from the tree
+// (docs/architecture/promote.md, "The one admitted import"): `aletha verify host`, which
+// `aletha verify doctor|drive` start, imports a verify skill's `app.mjs` and drivers from the tree
 // it runs in. The vendored CLI is the judge of this repository's gate, so no place here may invoke
 // it with `verify`. This test reads every way this repository reaches it and holds each subcommand
 // to an allow-list without `verify`. It parses no JavaScript: a call's subcommand is read only from
@@ -28,7 +28,7 @@ const ALLOWED = [
   "skills lint",
 ];
 const WHY =
-  "`trellis verify` imports a skill's code (app.mjs, drivers) from the tree it runs in, so on a gate path judged-tree code would run inside the judge; promote admits that import only because no gate path runs `verify` (docs/architecture/promote.md)";
+  "`aletha verify` imports a skill's code (app.mjs, drivers) from the tree it runs in, so on a gate path judged-tree code would run inside the judge; promote admits that import only because no gate path runs `verify` (docs/architecture/promote.md)";
 const RUNNER = "tools/lib/bundle.mjs";
 const BUILTINS_SOURCE = "packages/core/src/gate-config.ts";
 const UPDATE = "then update the pin in tools/lib/bundle-callers.test.mjs";
@@ -69,7 +69,7 @@ const PINNED = [
     within: "launch",
     head: {
       through: 'const COMMAND = `\\`node ${BUNDLE} ${BUNDLE_ARGS.join(" ")}\\``;',
-      hash: "5aeabb8520d81bde29f957aa159a9bc60beadecce161bf1b38bfff864bfab72b",
+      hash: "bbafe04cdd206b1b3e2d2eb27397b148410e07e12201bd2de302e2b7bba75002",
     },
     words: { BUNDLE_ARGS: 3 },
   },
@@ -89,17 +89,17 @@ const PINNED = [
 
 /** Each built-in's `args` line in `BUILTINS`, verbatim, with the subcommand it starts with. */
 const BUILTIN_ARGS = {
-  "trellis/map-lint": [
+  "aletha/map-lint": [
     'args: (check) => ["map", "lint", ...(check.dir === undefined ? [] : [check.dir])],',
     "map lint",
   ],
-  "trellis/map-drift": ['args: (_check, base) => ["map", "drift", "--base", base],', "map drift"],
-  "trellis/corrections": [
+  "aletha/map-drift": ['args: (_check, base) => ["map", "drift", "--base", base],', "map drift"],
+  "aletha/corrections": [
     'args: () => ["correct", "check", "--file", CORRECTIONS_PATH],',
     "correct check",
   ],
-  "trellis/skills": ['args: () => ["skills", "lint"],', "skills lint"],
-  "trellis/codeowners": [
+  "aletha/skills": ['args: () => ["skills", "lint"],', "skills lint"],
+  "aletha/codeowners": [
     'args: () => ["gate", "codeowners", "--check", ".github/CODEOWNERS"],',
     "gate codeowners",
   ],
@@ -107,7 +107,7 @@ const BUILTIN_ARGS = {
 /** How often `BUILTINS` occurs in its module: a new use of the table fails here first. */
 const BUILTINS_WORDS = 6;
 /** The sha256 of the table, from `const BUILTINS = {` through its `} satisfies …;` line. */
-const BUILTINS_HASH = "c76b8f4b2f438b3f0a6c1d6ba974a7226624a859a1539d8b74d27fb731390cfd";
+const BUILTINS_HASH = "efe44c75590158e64167451c930e45540bf64e155abbd48bb3ab53ab8b8fb353";
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
 const wordCount = (text, word) =>
@@ -240,10 +240,10 @@ function referenceProblems(file, text) {
   ];
 }
 
-/** Every command line in `text` that runs the vendored CLI, or the `trellis` bin with `verify`. */
+/** Every command line in `text` that runs the vendored CLI, or the `aletha` bin with `verify`. */
 function textSites(file, text) {
-  const vendored = [...text.matchAll(/vendor\/trellis\.mjs\\?["']?((?:[ \t]+[^\s"'\\`;|&)]+)*)/g)];
-  const bin = [...text.matchAll(/\btrellis[ \t]+(verify(?:[ \t]+[\w-]+)?)/g)];
+  const vendored = [...text.matchAll(/vendor\/aletha\.mjs\\?["']?((?:[ \t]+[^\s"'\\`;|&)]+)*)/g)];
+  const bin = [...text.matchAll(/\baletha[ \t]+(verify(?:[ \t]+[\w-]+)?)/g)];
   return [...vendored, ...bin].map((m) => {
     const args = m[1].trim().split(/\s+/).filter(Boolean);
     return { file, line: lineAt(text, m.index), subcommand: subcommandOf(args), expr: m[0] };
@@ -339,7 +339,7 @@ const modules = () =>
 
 /** The command lines: gate config, scripts, git hooks, workflows, harness settings. */
 const commandFiles = () => [
-  ".trellis/gate.json",
+  ".aletha/gate.json",
   "package.json",
   ".claude/settings.json",
   ...filesUnder(".githooks", /./),
@@ -353,7 +353,7 @@ function repo() {
   const sites = [
     ...modules().flatMap((path) => jsSites(path, read(path))),
     ...commandFiles().flatMap((path) => textSites(path, read(path))),
-    ...useSites(".trellis/gate.json", read(".trellis/gate.json"), table.known),
+    ...useSites(".aletha/gate.json", read(".aletha/gate.json"), table.known),
   ];
   const pinned = [...new Set(PINNED.map((pin) => pin.file))];
   const extra = [...pinned.flatMap((path) => pinProblems(path, read(path))), ...table.problems];
@@ -389,7 +389,7 @@ describe("callers of the vendored CLI", () => {
   it("spawn it only through tools/lib/bundle.mjs: no other module names the bundle or starts Node", () => {
     const matching = (pattern) => modules().filter((path) => pattern.test(read(path)));
     // promote.mjs builds it; the others name it in messages and call runBundle.
-    expect(matching(/\bBUNDLE\b|vendor\/trellis\.mjs/)).toEqual([
+    expect(matching(/\bBUNDLE\b|vendor\/aletha\.mjs/)).toEqual([
       "tools/gate/checks/ratchet.mjs",
       "tools/gate/launch.mjs",
       "tools/hooks/stop.mjs",
@@ -403,7 +403,7 @@ describe("callers of the vendored CLI", () => {
       "tools/lib/bundle.mjs",
       "tools/ticket/commands/ship-evidence.mjs",
       "tools/ticket/commands/start.mjs",
-      ".omp/hooks/pre/trellis.ts",
+      ".omp/hooks/pre/aletha.ts",
     ]);
   });
 
@@ -530,12 +530,12 @@ describe("problems", () => {
     ).toMatch(/ \(function bundleCheck is now [0-9a-f]{64}\); /);
   });
 
-  it("refuses verify in a gate row, a workflow step and through the trellis bin", () => {
-    const row = '"run": "node \\"$TRELLIS_GATE_JUDGE/tools/vendor/trellis.mjs\\" verify drive app"';
-    expect(problems(textSites(".trellis/gate.json", `{\n${row}\n}`))).toEqual([
-      verifyMessage(".trellis/gate.json:2", "verify drive"),
+  it("refuses verify in a gate row, a workflow step and through the aletha bin", () => {
+    const row = '"run": "node \\"$ALETHA_GATE_JUDGE/tools/vendor/aletha.mjs\\" verify drive app"';
+    expect(problems(textSites(".aletha/gate.json", `{\n${row}\n}`))).toEqual([
+      verifyMessage(".aletha/gate.json:2", "verify drive"),
     ]);
-    const step = "      - run: pnpm exec trellis verify doctor\n";
+    const step = "      - run: pnpm exec aletha verify doctor\n";
     expect(problems(textSites(".github/workflows/gate.yml", step))).toEqual([
       verifyMessage(".github/workflows/gate.yml:1", "verify doctor"),
     ]);
@@ -546,11 +546,11 @@ describe("problems", () => {
     const table =
       / the BUILTINS table changed \(sha256 now [0-9a-f]{64}\); check that no built-in runs verify, /;
     const added = source.replace(
-      '  "trellis/skills": {',
-      '  "trellis/drive": {\n    args: () => ["verify", "drive"],\n  },\n  "trellis/skills": {',
+      '  "aletha/skills": {',
+      '  "aletha/drive": {\n    args: () => ["verify", "drive"],\n  },\n  "aletha/skills": {',
     );
     expect(builtins(added).problems).toEqual([
-      `${BUILTINS_SOURCE}: built-in trellis/drive is new or its args changed; check that it never runs verify, ${UPDATE}`,
+      `${BUILTINS_SOURCE}: built-in aletha/drive is new or its args changed; check that it never runs verify, ${UPDATE}`,
       expect.stringMatching(table),
     ]);
     const changedArgs = source.replace(
@@ -558,7 +558,7 @@ describe("problems", () => {
       'args: () => ["verify", "drive"],',
     );
     expect(builtins(changedArgs).problems).toEqual([
-      `${BUILTINS_SOURCE}: built-in trellis/skills is new or its args changed; check that it never runs verify, ${UPDATE}`,
+      `${BUILTINS_SOURCE}: built-in aletha/skills is new or its args changed; check that it never runs verify, ${UPDATE}`,
       expect.stringMatching(table),
     ]);
     const used = `${source}\nObject.assign(BUILTINS, {});\n`;
@@ -575,9 +575,9 @@ describe("problems", () => {
         'fix: "correct the SKILL.md frontmatter", ...DRIVE,',
       );
     expect(builtins(spread).problems).toEqual([expect.stringMatching(table)]);
-    const config = JSON.stringify({ checks: [{ id: "c", use: "trellis/x" }] }, null, 2);
-    expect(problems(useSites(".trellis/gate.json", config, builtins(source).known))).toEqual([
-      unreadable(".trellis/gate.json:5", "use trellis/x"),
+    const config = JSON.stringify({ checks: [{ id: "c", use: "aletha/x" }] }, null, 2);
+    expect(problems(useSites(".aletha/gate.json", config, builtins(source).known))).toEqual([
+      unreadable(".aletha/gate.json:5", "use aletha/x"),
     ]);
   });
 
@@ -608,7 +608,7 @@ describe("problems", () => {
 
   it("counts fork, argv0 and a node command string as starting Node", () => {
     for (const code of [
-      'fork(join("tools", "vendor", "trellis" + ".mjs"), ["verify", "drive"]);',
+      'fork(join("tools", "vendor", "aletha" + ".mjs"), ["verify", "drive"]);',
       'execSync("node " + bundle + " verify drive");',
       "spawnSync(process.argv0, [bundle]);",
       "spawnSync(process.argv[0], [bundle]);",

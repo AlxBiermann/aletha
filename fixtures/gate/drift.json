@@ -1,4 +1,4 @@
 {
   "schema": 1,
-  "checks": [{ "id": "map-drift", "use": "trellis/map-drift" }]
+  "checks": [{ "id": "map-drift", "use": "aletha/map-drift" }]
 }

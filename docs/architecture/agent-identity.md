@@ -2,8 +2,8 @@
 
 - **Agent identity.** Agent sessions act as the GitHub App `trellis-ai-workflow-agent` (#29),
   installed on selected repositories only. `tools/identity/app-token.mjs` (Node builtins only)
-  reads a config outside the repo (`$TRELLIS_APP_CONFIG`, default
-  `~/.config/trellis/agent-app.json`: `appId`, absolute `privateKeyFile`, optional
+  reads a config outside the repo (`$ALETHA_APP_CONFIG`, default
+  `~/.config/aletha/agent-app.json`: `appId`, absolute `privateKeyFile`, optional
   `installationId`). The private key is refused when it lies inside the repository or group or
   others can access it (`chmod 600`). It signs a 10-minute App JWT
   ([GitHub: generating a JWT](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app)),
@@ -15,7 +15,7 @@
   slug, installation, repository and expiry; `exec -- <cmd>` puts the token into the child's
   `GH_TOKEN` only; `git-credential get` answers git on a pipe for `https://github.com` alone and
   refuses a terminal; error messages name the endpoint and status. The installation must belong
-  to the owner of `policy.board.repo`. `proofEnv` points `TRELLIS_APP_CONFIG` at a path that
+  to the owner of `policy.board.repo`. `proofEnv` points `ALETHA_APP_CONFIG` at a path that
   cannot exist, so proofs (local and in CI) cannot mint, and `gate:secrets` finds `ghs_` tokens
   and private-key headers in anything git would commit.
   **Workflows probe** (#130 step 0, recorded on #29): without the Workflows permission GitHub
@@ -31,10 +31,10 @@
   newer `main`'s workflow change (the catch-up's update-branch call, #157, is such an update). The
   owner then grants `Workflows: Read and write` (checklist on #29), after which workflow tickets
   ship as the App too.
-- **Ticket tools' identity (#125).** `identity.agent` in `.trellis/policy.json` (`"shared"`, also
+- **Ticket tools' identity (#125).** `identity.agent` in `.aletha/policy.json` (`"shared"`, also
   when the key is absent, or `"app"`; both validators accept only these) selects who
   `tools/ticket.mjs` acts as on GitHub; `selectIdentity` in `tools/ticket/identity.mjs` decides per
-  command. `TRELLIS_IDENTITY=shared` in the environment is the rollback lever: that one invocation
+  command. `ALETHA_IDENTITY=shared` in the environment is the rollback lever: that one invocation
   acts as the ambient login and says so; any other value is refused. `coverage` always keeps the
   ambient credentials: it is read-only, and in CI only the workflow token exists, no App config.
   `start` and `ship` print `acting as <slug>[bot] (GitHub App <id>)` or
@@ -84,12 +84,12 @@
   `github-labels` tracker acts as the App; [Ticket tracker](ticket-tracker.md)), and `coverage`. `ship`'s ruleset
   precheck compares by identity: as the App it leaves out the bypass actors, which an App token
   cannot see, and says so ([Ruleset drift](ruleset.md), "Ship precondition").
-- **Rollback.** If the App path breaks: set `TRELLIS_IDENTITY=shared` in the session and start
+- **Rollback.** If the App path breaks: set `ALETHA_IDENTITY=shared` in the session and start
   sessions without the launcher. The ticket tools then use the ambient login again and say so,
-  in their output (`acting as the shared login (TRELLIS_IDENTITY=shared overrides identity.agent "app")`)
+  in their output (`acting as the shared login (ALETHA_IDENTITY=shared overrides identity.agent "app")`)
   and in the PR body's `## Identity` section. Then the owner authors a PR that sets
   `identity.agent` back to `"shared"` and `tracker.adapter` back to `"github-project"` in
-  `.trellis/policy.json` and merges it through the admin bypass ("Merge without waiting for
+  `.aletha/policy.json` and merges it through the admin bypass ("Merge without waiting for
   requirements to be met"); the ruleset need not be relaxed. The label tracker never wrote the
   Project, so the board's Status of open items is as old as the cutover: set it on the board
   before the next `next`.

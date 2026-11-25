@@ -1,0 +1,457 @@
+// Driver of features/metrics-summary.md: `aletha metrics summary`. Contract: ../SKILL.md.
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  FIXTURES,
+  OWNER_MARKER,
+  commitAt,
+  expectExact,
+  gitAt,
+  initRepo,
+  makeTempDir,
+} from "../scripts/drive.mjs";
+
+export const fixtures = [
+  "metrics/history/1/evidence.json",
+  "metrics/history/1/P1.txt",
+  "metrics/history/1/P2.txt",
+  "metrics/history/4/evidence.json",
+  "metrics/history/4/P1.txt",
+  "metrics/github/snapshot.json",
+];
+
+const HEADER =
+  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change";
+const NOT_MEASURED = [
+  "  not measured: flake rate (needs a GitHub snapshot)",
+  "  not measured: lead time (needs a GitHub snapshot)",
+  "  not measured: CI minutes (needs a GitHub snapshot)",
+  "  not measured: tokens (no data source; see #256)",
+];
+const SNAPSHOT_LINE =
+  "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z; not compared: no GitHub origin remote";
+const TOKENS = NOT_MEASURED[3];
+
+/**
+ * A CSV row: the ten git columns, the three flake-rate, three lead-time and two CI-minutes
+ * columns, then the empty `tokens_per_change`.
+ */
+const csvRow = (git, ci, lead, minutes) => [...git, ...ci, ...lead, ...minutes, ""].join(",");
+
+/** Copies the fixture bundle of `issue` into `.aletha/evidence/<issue>/` of `repo`. */
+function addBundle(repo, issue) {
+  cpSync(
+    join(FIXTURES, "metrics/history", String(issue)),
+    join(repo, ".aletha/evidence", String(issue)),
+    { recursive: true },
+  );
+}
+
+/**
+ * Builds the history of features/metrics-summary.md with fixed dates and identity: three changes
+ * (one with evidence, one with media evidence, one without), a revert of the last one merged at
+ * 00:00:00Z two days later, an unresolved revert, and the re-land of the reverted change.
+ */
+function buildHistory(repo) {
+  initRepo(repo, [OWNER_MARKER]);
+  commitAt(repo, "chore: root", "2026-11-01T09:00:00Z", { "README.md": "widgets\n" });
+  addBundle(repo, 1);
+  commitAt(repo, "feat: a (#1)", "2026-11-02T10:00:00+01:00", { "a.txt": "a\n" });
+  addBundle(repo, 4);
+  commitAt(repo, "feat: b (#4)", "2026-11-03T09:00:00Z", { "b.txt": "b\n" });
+  const c = commitAt(repo, "feat: c (#3)", "2026-11-03T23:59:59Z", { "c.txt": "c\n" });
+  gitAt(["revert", "--no-edit", c], repo, "2026-11-05T00:00:00Z");
+  const revert = gitAt(["rev-parse", "HEAD"], repo, "2026-11-05T00:00:00Z");
+  commitAt(repo, 'Revert "feat: z"', "2026-11-06T09:00:00Z", { "z.txt": "z\n" });
+  gitAt(["revert", "--no-edit", revert], repo, "2026-11-07T09:00:00Z");
+  return gitAt(["rev-parse", "HEAD"], repo, "2026-11-07T09:00:00Z");
+}
+
+export default function drive() {
+  const repo = makeTempDir();
+  const head = buildHistory(repo);
+  expectExact({
+    label:
+      "csv: one row per day; the revert counts from its day, the re-land from its day, the unresolved revert while in the window",
+    args: [
+      "metrics",
+      "summary",
+      "--until",
+      "2026-11-08",
+      "--window",
+      "5",
+      "--days",
+      "5",
+      "--format",
+      "csv",
+    ],
+    cwd: repo,
+    exit: 0,
+    out: [
+      HEADER,
+      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,",
+      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,",
+      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,",
+      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,",
+      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,",
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "text: a block per day; a window of exactly --min-sample changes has its rates",
+    args: [
+      "metrics",
+      "summary",
+      "--until",
+      "2026-11-05",
+      "--window",
+      "5",
+      "--days",
+      "2",
+      "--min-sample",
+      "3",
+    ],
+    cwd: repo,
+    exit: 0,
+    out: [
+      "2026-11-04: 5 days, 2026-10-31 to 2026-11-04",
+      "  changes 3",
+      "  revert rate 0.0000 (0 of 3)",
+      "  unresolved reverts 0",
+      "  evidence share 0.6667 (2 of 3)",
+      "  media evidence share 0.3333 (1 of 3)",
+      ...NOT_MEASURED,
+      "",
+      "2026-11-05: 5 days, 2026-11-01 to 2026-11-05",
+      "  changes 3",
+      "  revert rate 0.3333 (1 of 3)",
+      "  unresolved reverts 0",
+      "  evidence share 0.6667 (2 of 3)",
+      "  media evidence share 0.3333 (1 of 3)",
+      ...NOT_MEASURED,
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "text: a one-day window below the minimum sample",
+    args: ["metrics", "summary", "--until", "2026-11-03", "--window", "1", "--min-sample", "3"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      "2026-11-03: 1 day, 2026-11-03 to 2026-11-03",
+      "  changes 2",
+      "  revert rate - (0 of 2: below the minimum sample of 3 changes)",
+      "  unresolved reverts 0",
+      "  evidence share - (1 of 2: below the minimum sample of 3 changes)",
+      "  media evidence share - (1 of 2: below the minimum sample of 3 changes)",
+      ...NOT_MEASURED,
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "json: the same numbers, null for what is not measured",
+    args: ["metrics", "summary", "--until", "2026-11-03", "--window", "1", "--format", "json"],
+    cwd: repo,
+    exit: 0,
+    out: `${JSON.stringify(
+      {
+        schema: 1,
+        ref: head,
+        min_sample: 1,
+        rows: [
+          {
+            date: "2026-11-03",
+            window_days: 1,
+            changes: 2,
+            reverted: 0,
+            reverts_unresolved: 0,
+            revert_rate: 0,
+            evidence_changes: 1,
+            evidence_share: 0.5,
+            media_evidence_changes: 1,
+            media_evidence_share: 0.5,
+            ci_runs: null,
+            ci_flaky_runs: null,
+            flake_rate: null,
+            lead_time_n: null,
+            lead_time_p50_hours: null,
+            lead_time_p90_hours: null,
+            ci_minutes: null,
+            ci_minutes_per_change: null,
+            tokens_per_change: null,
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`,
+  });
+  expectExact({
+    label: "--days 0 is refused, naming the option",
+    args: ["metrics", "summary", "--days", "0"],
+    cwd: repo,
+    exit: 1,
+    out: 'metrics summary: --days must be a whole number from 1 to 3660, got "0"\n',
+  });
+  expectExact({
+    label: "an impossible date is refused, naming the option",
+    args: ["metrics", "summary", "--until", "2026-02-30"],
+    cwd: repo,
+    exit: 1,
+    out: 'metrics summary: --until must be a real date YYYY-MM-DD from 1970-01-01 on, got "2026-02-30"\n',
+  });
+  driveGithub(repo, head);
+}
+
+/**
+ * The flake-rate, lead-time and CI-minutes columns from `fixtures/metrics/github/snapshot.json`
+ * (since 11-01, fetched 11-05): counted attempts 3 on 11-01 (a failed run before the PR existed; a
+ * run re-run from failure to success: 1 flaky), 4 on 11-02 (a push run; a failed run and a later
+ * passing run of the same commit: 1 flaky; a passing run), 2 on 11-03 (a cancelled attempt then a
+ * success; a failure on a branch of no merged PR, day from `createdAt`); left out: a
+ * `pull_request_target` failure, a `schedule` failure, an unfinished attempt. Lead times by merge
+ * day: `feat: a (#1)` 21.5 h on 11-02; `feat: c (#3)` 16.2 h on 11-03 (16 h 14 min 59 s);
+ * `feat: b (#4)` none (its PR has no first commit); reverts are no changes. Runner time of the jobs
+ * by the day they started, every event and branch: 1110 s on 11-01 (the `pull_request_target`
+ * job included), 2073 s on 11-02 (the push run on main and the nightly `schedule` run included),
+ * so 3183 s = 53.05 min, rounded half up to 53.1, in the window to 11-02; the unfinished run of
+ * 11-03 has no jobs, so no window that holds 11-03 or starts the day after has CI minutes.
+ */
+function driveGithub(repo, head) {
+  cpSync(join(FIXTURES, "metrics/github/snapshot.json"), join(repo, "github.json"));
+  const args = ["metrics", "summary", "--github", "github.json", "--window", "2"];
+  expectExact({
+    label:
+      "csv --github: the flake-rate columns, lead_time_n, lead_time_p50_hours, lead_time_p90_hours (nearest rank), ci_minutes and ci_minutes_per_change per window; empty before the snapshot's since, after its fetch day, and while a run in the window lacks jobs",
+    args: [...args, "--until", "2026-11-06", "--days", "6", "--format", "csv"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      HEADER,
+      csvRow(
+        ["2026-11-01", "2", "0", "0", "0", "", "0", "", "0", ""],
+        ["", "", ""],
+        ["", "", ""],
+        ["", ""],
+      ),
+      csvRow(
+        ["2026-11-02", "2", "1", "0", "0", "0.0000", "1", "1.0000", "0", "0.0000"],
+        ["7", "2", "0.2857"],
+        ["1", "21.5", "21.5"],
+        ["53.1", "53.1"],
+      ),
+      csvRow(
+        ["2026-11-03", "2", "3", "0", "0", "0.0000", "2", "0.6667", "1", "0.3333"],
+        ["6", "1", "0.1667"],
+        ["2", "16.2", "21.5"],
+        ["", ""],
+      ),
+      csvRow(
+        ["2026-11-04", "2", "2", "0", "0", "0.0000", "1", "0.5000", "1", "0.5000"],
+        ["2", "0", "0.0000"],
+        ["1", "16.2", "16.2"],
+        ["", ""],
+      ),
+      csvRow(
+        ["2026-11-05", "2", "0", "0", "0", "", "0", "", "0", ""],
+        ["0", "0", ""],
+        ["0", "", ""],
+        ["", ""],
+      ),
+      csvRow(
+        ["2026-11-06", "2", "0", "0", "1", "", "0", "", "0", ""],
+        ["", "", ""],
+        ["", "", ""],
+        ["", ""],
+      ),
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label:
+      "text --github: the snapshot line; flake_rate, lead time and CI minutes with their fractions, or why they are empty; tokens stay unmeasured",
+    args: [...args, "--until", "2026-11-02", "--days", "2"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      SNAPSHOT_LINE,
+      "",
+      "2026-11-01: 2 days, 2026-10-31 to 2026-11-01",
+      "  changes 0",
+      "  revert rate - (0 of 0: no changes in the window)",
+      "  unresolved reverts 0",
+      "  evidence share - (0 of 0: no changes in the window)",
+      "  media evidence share - (0 of 0: no changes in the window)",
+      "  not measured: flake rate (the snapshot starts 2026-11-01)",
+      "  not measured: lead time (the snapshot starts 2026-11-01)",
+      "  not measured: CI minutes (the snapshot starts 2026-11-01)",
+      TOKENS,
+      "",
+      "2026-11-02: 2 days, 2026-11-01 to 2026-11-02",
+      "  changes 1",
+      "  revert rate 0.0000 (0 of 1)",
+      "  unresolved reverts 0",
+      "  evidence share 1.0000 (1 of 1)",
+      "  media evidence share 0.0000 (0 of 1)",
+      "  flake rate 0.2857 (2 of 7 CI attempts)",
+      "  lead time p50 21.5 h, p90 21.5 h (1 of 1 changes)",
+      "  CI minutes 53.1, per change 53.1 (1 changes)",
+      TOKENS,
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label:
+      "text --github: --min-sample applies to ci_runs, lead_time_n and changes; no attempts or changes in the window; a run without jobs; after the fetch day",
+    args: [...args, "--until", "2026-11-06", "--days", "3", "--min-sample", "3"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      SNAPSHOT_LINE,
+      "",
+      "2026-11-04: 2 days, 2026-11-03 to 2026-11-04",
+      "  changes 2",
+      "  revert rate - (0 of 2: below the minimum sample of 3 changes)",
+      "  unresolved reverts 0",
+      "  evidence share - (1 of 2: below the minimum sample of 3 changes)",
+      "  media evidence share - (1 of 2: below the minimum sample of 3 changes)",
+      "  flake rate - (0 of 2 CI attempts: below the minimum sample of 3 CI attempts)",
+      "  lead time - (1 of 2 changes: below the minimum sample of 3 changes)",
+      "  not measured: CI minutes (1 run without job data started in the window or the day before)",
+      TOKENS,
+      "",
+      "2026-11-05: 2 days, 2026-11-04 to 2026-11-05",
+      "  changes 0",
+      "  revert rate - (0 of 0: no changes in the window)",
+      "  unresolved reverts 0",
+      "  evidence share - (0 of 0: no changes in the window)",
+      "  media evidence share - (0 of 0: no changes in the window)",
+      "  flake rate - (0 of 0 CI attempts: no CI attempts in the window)",
+      "  lead time - (0 of 0 changes: no changes in the window)",
+      "  not measured: CI minutes (1 run without job data started in the window or the day before)",
+      TOKENS,
+      "",
+      "2026-11-06: 2 days, 2026-11-05 to 2026-11-06",
+      "  changes 0",
+      "  revert rate - (0 of 0: no changes in the window)",
+      "  unresolved reverts 1",
+      "  evidence share - (0 of 0: no changes in the window)",
+      "  media evidence share - (0 of 0: no changes in the window)",
+      "  not measured: flake rate (the snapshot ends 2026-11-05)",
+      "  not measured: lead time (the snapshot ends 2026-11-05)",
+      "  not measured: CI minutes (the snapshot ends 2026-11-05)",
+      TOKENS,
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "json --github: the same numbers as csv and text",
+    args: [...args, "--until", "2026-11-02", "--format", "json"],
+    cwd: repo,
+    exit: 0,
+    out: `${JSON.stringify(
+      {
+        schema: 1,
+        ref: head,
+        min_sample: 1,
+        rows: [
+          {
+            date: "2026-11-02",
+            window_days: 2,
+            changes: 1,
+            reverted: 0,
+            reverts_unresolved: 0,
+            revert_rate: 0,
+            evidence_changes: 1,
+            evidence_share: 1,
+            media_evidence_changes: 0,
+            media_evidence_share: 0,
+            ci_runs: 7,
+            ci_flaky_runs: 2,
+            flake_rate: 0.2857,
+            lead_time_n: 1,
+            lead_time_p50_hours: 21.5,
+            lead_time_p90_hours: 21.5,
+            ci_minutes: 53.1,
+            ci_minutes_per_change: 53.1,
+            tokens_per_change: null,
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`,
+  });
+  driveWithoutJobs(repo);
+  gitAt(
+    ["remote", "add", "origin", "https://github.com/acme/gadgets.git"],
+    repo,
+    "2026-11-10T09:00:00Z",
+  );
+  expectExact({
+    label: "--github: a snapshot of another repository than origin is refused, naming both",
+    args: [...args, "--until", "2026-11-02"],
+    cwd: repo,
+    exit: 1,
+    out: [
+      "metrics summary: the snapshot is of acme/widgets, but the origin remote is acme/gadgets",
+      "fix: fetch one of this repository with `aletha metrics fetch --since <YYYY-MM-DD>`",
+      "",
+    ].join("\n"),
+  });
+}
+
+/**
+ * The same snapshot with every `jobs` key removed, as `metrics fetch` wrote it before it fetched
+ * jobs: it still parses, the CI-minutes columns stay empty, and the text says why.
+ */
+function driveWithoutJobs(repo) {
+  const snapshot = JSON.parse(readFileSync(join(repo, "github.json"), "utf8"));
+  const runs = snapshot.runs.map((run) => ({
+    ...run,
+    attempts: run.attempts.map(({ attempt, conclusion, startedAt }) => ({
+      attempt,
+      conclusion,
+      startedAt,
+    })),
+  }));
+  writeFileSync(join(repo, "no-jobs.json"), `${JSON.stringify({ ...snapshot, runs }, null, 2)}\n`);
+  const args = ["metrics", "summary", "--github", "no-jobs.json", "--window", "2"];
+  expectExact({
+    label: "a snapshot without job data: ci_minutes and ci_minutes_per_change empty",
+    args: [...args, "--until", "2026-11-02", "--format", "csv"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      HEADER,
+      csvRow(
+        ["2026-11-02", "2", "1", "0", "0", "0.0000", "1", "1.0000", "0", "0.0000"],
+        ["7", "2", "0.2857"],
+        ["1", "21.5", "21.5"],
+        ["", ""],
+      ),
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "... and the text says why",
+    args: [...args, "--until", "2026-11-02"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      SNAPSHOT_LINE,
+      "",
+      "2026-11-02: 2 days, 2026-11-01 to 2026-11-02",
+      "  changes 1",
+      "  revert rate 0.0000 (0 of 1)",
+      "  unresolved reverts 0",
+      "  evidence share 1.0000 (1 of 1)",
+      "  media evidence share 0.0000 (0 of 1)",
+      "  flake rate 0.2857 (2 of 7 CI attempts)",
+      "  lead time p50 21.5 h, p90 21.5 h (1 of 1 changes)",
+      "  not measured: CI minutes (the snapshot holds no job data; write it again with `aletha metrics fetch`)",
+      TOKENS,
+      "",
+    ].join("\n"),
+  });
+}

@@ -40,12 +40,12 @@ const ISOLATED = {
   claimed: "isolated",
   container: "/.dockerenv",
   wrapperGh: true,
-  app: { kind: "file", path: "/run/trellis/token.json", readable: true },
+  app: { kind: "file", path: "/run/aletha/token.json", readable: true },
 };
 const CONVENTION = {
   claimed: "convention",
   wrapperGh: true,
-  app: { kind: "key", path: "/home/o/.config/trellis/agent-app.pem", readable: true },
+  app: { kind: "key", path: "/home/o/.config/aletha/agent-app.pem", readable: true },
 };
 
 function lastLine(verdict) {
@@ -58,7 +58,7 @@ describe("doctor classify", () => {
     expect(verdict.code).toBe(0);
     expect(lastLine(verdict)).toBe("doctor: tier isolated; owner-capable credential reachable: no");
     expect(verdict.lines).toContain(
-      "doctor: App token source: the launcher's token file /run/trellis/token.json (readable); no key",
+      "doctor: App token source: the launcher's token file /run/aletha/token.json (readable); no key",
     );
   });
 
@@ -96,7 +96,7 @@ describe("doctor classify", () => {
   it("doctor: nothing set is tier none and exits 0, whatever is reachable", () => {
     const verdict = classify(observed({}, { ghLogin: "owner, keyring" }));
     expect(verdict.code).toBe(0);
-    expect(verdict.lines[0]).toBe('doctor: claimed tier: none (TRELLIS_AGENT_SESSION="")');
+    expect(verdict.lines[0]).toBe('doctor: claimed tier: none (ALETHA_AGENT_SESSION="")');
     expect(lastLine(verdict)).toBe("doctor: tier none; owner-capable credential reachable: yes");
   });
 
@@ -117,7 +117,7 @@ describe("doctor classify", () => {
     ["an ssh agent", {}, { sshAgent: "/tmp/agent.sock" }, "reachable: ssh agent socket"],
     [
       "an unreadable token file",
-      { app: { kind: "file", path: "/run/trellis/token.json", readable: false } },
+      { app: { kind: "file", path: "/run/aletha/token.json", readable: false } },
       {},
       "the launcher's token file is not readable",
     ],
@@ -151,7 +151,7 @@ describe("doctor classify", () => {
 describe("doctor observe", () => {
   let home;
   beforeAll(() => {
-    home = mkdtempSync(join(tmpdir(), "trellis-doctor-"));
+    home = mkdtempSync(join(tmpdir(), "aletha-doctor-"));
   });
   afterAll(() => rmSync(home, { recursive: true, force: true }));
 
@@ -174,8 +174,8 @@ describe("doctor observe", () => {
     chmodSync(realGh, 0o755);
     const env = {
       ...gitEnv,
-      TRELLIS_REAL_GH: realGh,
-      TRELLIS_APP_CONFIG: "/nonexistent/agent-app.json",
+      ALETHA_REAL_GH: realGh,
+      ALETHA_APP_CONFIG: "/nonexistent/agent-app.json",
       GH_TOKEN: APP_TOKEN,
       GITHUB_TOKEN: OWNER_TOKEN,
     };

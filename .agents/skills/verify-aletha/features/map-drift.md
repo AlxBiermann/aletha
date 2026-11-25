@@ -1,0 +1,49 @@
+---
+covers:
+  - "packages/core/src/feature-map*"
+  - "packages/cli/src/map/**"
+last_verified: 2026-11-24
+status: verified
+---
+
+# map drift
+
+## Sub-features
+
+- Compares `git diff --name-only --no-renames base...HEAD` (changes since the merge base) of the git
+  repository that contains the working directory, also when run from a subdirectory.
+- Reads `covers` from every `.agents/skills/verify-*/features/*.md` except `README.md`, through the
+  same frontmatter parser as `map lint`; only `covers` has to be valid.
+- A map file drifts when a changed path matches one of its `covers` globs (`path.matchesGlob`) and
+  the map file itself is not among the changed paths.
+- Per drifting map: the map file, each changed path that triggered it, and the fix hint "update the
+  map, drive the feature again, set `last_verified`"; then a count and exit 1. Without drift it
+  prints `map drift ok` with the map and changed-file counts and exits 0.
+- Missing `--base`, an unknown base ref, a directory outside git, or unreadable `covers`: exit 1
+  with the reason (git's own message, or the lint finding of `covers`).
+
+## How to get to it (user POV)
+
+Before opening a PR, run `aletha map drift --base origin/main` from anywhere in the repo. During
+development the command is `node packages/cli/src/bin.ts map drift --base origin/main`. A user sees
+`map drift ok`, or the maps to update with the paths that made them stale.
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs map-drift`. It copies
+`fixtures/feature-map/repo/` (map `greet.md` covering `src/greet/**`, plus the uncovered
+`src/other.js`) three times, makes each copy a git repo with a base commit on `main` and a branch
+`feature`, and commits one change per copy. It asserts exit 1 naming `greet.md` and
+`src/greet/index.js` when the covered file changed without the map, and exit 0 when the map changed
+too or when only `src/other.js` changed.
+
+## Gotchas
+
+- Only committed changes count (`base...HEAD`); commit before you run it, or it reports
+  `0 changed file(s)`.
+- `map drift` and `map lint` cover the same files, so a change to either command drifts both maps:
+  drive both and touch both map files. `verify-lint` covers `packages/core/src/feature-map*` too,
+  and `skills-lint` reads its frontmatter parser (`readFrontmatter`) through `skill.ts`.
+- Globs follow `path.matchesGlob`: `*` does not match a leading dot, so `src/*` misses `src/.env`.
+- The drive and its tests strip inherited `GIT_*` variables; a git hook sets `GIT_DIR`, which would
+  point the temp repo's git commands at this repo.
