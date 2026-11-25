@@ -98,6 +98,8 @@ export {
 export type { CorrectionPullsPage, PagedPull } from "./correction-github-api.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";
+export * from "./level.ts";
+export * from "./level-table.ts";
 export {
   EVIDENCE_ROOT,
   EVIDENCE_ROOTS,
