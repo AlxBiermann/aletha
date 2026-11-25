@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 457,
-  "reviewer": "omp task subagents Ticket457.Review457 (first review at 8e65b8f, changes-requested); re-reviews Ticket457.Review457R2 (9a29e45, approve), R3 (code at 03e3e14, changes-requested), R4 (code at de5b78a, approve)",
-  "changedHash": "628156976b1dd72a080d5a85eaceb5cb7aaec076e868d4fbf7f6c201d4789937",
+  "reviewer": "omp task subagents Ticket457.Review457 (first review at 8e65b8f, changes-requested); re-reviews Ticket457.Review457R2 (9a29e45, approve), R3 (code at 03e3e14, changes-requested), R4 (code at de5b78a, approve), R5 (merge of main 09e3d7c with the hand-resolved index line, approve, no findings)",
+  "changedHash": "0cdba00a15424b25a7719143287b8d194e3dccb2a28f0b36ace514e834f371c5",
   "verdict": "approve",
   "findings": [
     {
