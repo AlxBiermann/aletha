@@ -3,6 +3,7 @@ import { cleanupCommand } from "./cleanup.ts";
 import { doctorCommand } from "./doctor.ts";
 import { driveCommand } from "./drive.ts";
 import { hostCommand } from "./host.ts";
+import { installCommand } from "./install.ts";
 import { lintCommand } from "./lint.ts";
 import { listCommand } from "./list.ts";
 import { newCommand } from "./new.ts";
@@ -15,6 +16,7 @@ export function verifyCommand(): Command {
     .addCommand(doctorCommand())
     .addCommand(driveCommand())
     .addCommand(hostCommand(), { hidden: true })
+    .addCommand(installCommand())
     .addCommand(lintCommand())
     .addCommand(listCommand())
     .addCommand(newCommand());
