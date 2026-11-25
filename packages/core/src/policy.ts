@@ -43,6 +43,13 @@ const overrideEntry = z
     }
   });
 
+/** `autoMerge.override`: who switched auto-merge on before the level that unlocks it, and why. */
+const autoMergeOverride = z.object({
+  grantedBy: z.string().min(1),
+  grantedAt: z.iso.date(),
+  reason: z.string().min(1),
+});
+
 /** Schema of `.aletha/policy.json`, schema version 1. */
 const policySchema = z
   .object({
@@ -79,11 +86,9 @@ const policySchema = z
       enabled: z.boolean(),
       mode: z.enum(["native", "poll"]),
       method: z.enum(["merge", "squash", "rebase"]),
-      override: z.object({
-        grantedBy: z.string().min(1),
-        grantedAt: z.iso.date(),
-        reason: z.string().min(1),
-      }),
+      // Required while `enabled` is true (checked below); with auto-merge off there is nothing
+      // to override, and an override that is present is still validated.
+      override: autoMergeOverride.optional(),
     }),
     // Dated overrides of a rule, each with an end date (#356); `autoMerge.override` predates them.
     overrides: z.array(overrideEntry).optional(),
@@ -101,6 +106,13 @@ const policySchema = z
         const message = 'required with tracker.adapter "github-project"';
         ctx.addIssue({ code: "custom", path: ["board", key], message });
       }
+    }
+  })
+  .superRefine((policy, ctx) => {
+    if (!policy.autoMerge.enabled || policy.autoMerge.override !== undefined) return;
+    // The message a missing required key gets, as before the key became optional.
+    for (const issue of autoMergeOverride.safeParse(undefined).error?.issues ?? []) {
+      ctx.addIssue({ code: "custom", path: ["autoMerge", "override"], message: issue.message });
     }
   });
 
