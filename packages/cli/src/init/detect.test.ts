@@ -149,23 +149,26 @@ describe("readRepoFacts", () => {
     }
   });
 
-  it.skipIf(process.getuid?.() === 0)(
-    "refuses a folder it may not list with one line naming it, not a stack trace",
-    () => {
-      const dir = root({ "package.json": "{}" });
-      const workflows = join(dir, ".github/workflows");
-      mkdirSync(workflows, { recursive: true });
-      chmodSync(workflows, 0o000);
-      try {
-        expect(initDetect(dir)).toEqual({
-          code: 1,
-          lines: [`init detect: ${workflows} cannot be read (EACCES): make it readable for init`],
-        });
-      } finally {
-        chmodSync(workflows, 0o755);
-      }
-    },
-  );
+  it.skipIf(process.getuid?.() === 0).each([
+    ["a workflows folder it may not list", ".github/workflows", 0o000],
+    ["a package.json it may not read", "package.json", 0o000],
+    ["a root it may not list", "", 0o300],
+  ])("refuses %s with one line naming the path, not a stack trace", (_name, path, mode) => {
+    const dir = root({ "package.json": "{}", ".github/workflows/ci.yml": "" });
+    const locked = path === "" ? dir : join(dir, path);
+    const before = statSync(locked).mode;
+    chmodSync(locked, mode);
+    try {
+      expect(initDetect(dir)).toEqual({
+        code: 1,
+        lines: [
+          `init detect: ${locked} cannot be read (EACCES): let init read it and the folder it is in`,
+        ],
+      });
+    } finally {
+      chmodSync(locked, before);
+    }
+  });
 
   it("follows no symlink in place of .github or workflows, and counts regular files only", () => {
     const dir = root({

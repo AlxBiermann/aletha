@@ -102,11 +102,12 @@ export type RepoHarness = (typeof HARNESSES)[number]["harness"];
 export type RepoCi = "github-actions" | "gitlab-ci" | "none";
 
 const WORKFLOW_FILE = /\.ya?ml$/;
-const UNPRINTABLE = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
+const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 
 /**
- * `text` as one line a terminal shows as it is: each control character and line break as
- * `\u{…}`. What `init detect` prints of a repository's own text goes through this or is refused.
+ * `text` as one line a terminal shows as it is: each control character, format character (a bidi
+ * override, a zero-width character) and line break as `\u{…}`. What `init detect` prints of a
+ * repository's own text goes through this or is refused.
  */
 export function onOneLine(text: string): string {
   return text.replace(UNPRINTABLE, (char) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`);
@@ -281,13 +282,13 @@ function ciOf(facts: RepoFacts): Detected<RepoCi> {
   return { value: "none", fact: null };
 }
 
-/** One problem per workflow file whose name does not print on one line. */
+/** One problem per workflow file whose name does not print as it is on one line. */
 function workflowProblems(workflows: readonly string[]): string[] {
   return workflowFiles(workflows)
     .filter((name) => onOneLine(name) !== name)
     .map(
       (name) =>
-        `.github/workflows: the file name "${onOneLine(name)}" holds a control character or a line break: rename the file`,
+        `.github/workflows: the file name "${onOneLine(name)}" holds a control or format character or a line break: rename the file`,
     );
 }
 

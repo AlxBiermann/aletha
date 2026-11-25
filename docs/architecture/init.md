@@ -70,13 +70,13 @@ prints each as `init detect: <problem>` and exits 1.
   with its manager, and the field. With the field the lockfiles are not looked at. Two lockfiles of
   one manager are no problem.
 - A `packageManager` value of a manager the table does not know.
-- A `.yml` or `.yaml` file in `.github/workflows/` whose name holds a control character or a line
-  break: the name would be printed as the CI fact. The line shows the name with these characters as
-  `\u{…}` (`onOneLine`).
+- A `.yml` or `.yaml` file in `.github/workflows/` whose name holds a control character, a format
+  character (a bidi override, a zero-width character) or a line break: the name would be printed as
+  the CI fact. The line shows the name with these characters as `\u{…}` (`onOneLine`).
 
-So nothing a repository holds can add a line to the output or send an escape sequence to the
-terminal: the facts are fixed names from the tables, the checked `packageManager` value, or a
-checked workflow file name.
+So nothing a repository holds can add a line to the output, send an escape sequence to the terminal
+or reorder what is shown: the facts are fixed names from the tables, the checked `packageManager`
+value, or a checked workflow file name.
 
 Decided, with the reason shown: several harnesses are all listed, by name; without a harness entry
 the list is empty; with GitHub Actions and GitLab CI both there the answer is `github-actions`, the

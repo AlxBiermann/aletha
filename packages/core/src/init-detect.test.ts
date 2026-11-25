@@ -289,11 +289,21 @@ describe("detectRepo: problems", () => {
     ]);
   });
 
-  it("refuses a workflow file whose name does not print on one line, the name escaped", () => {
+  it("refuses a workflow file whose name does not print as it is, the name escaped", () => {
     const names = ["ci.yml", "a\nharness: omp.yml", "b\u001b[31m.yaml", "notes\n.txt"];
     expect(problems(facts({}, [".github"], names))).toEqual([
-      '.github/workflows: the file name "a\\u{a}harness: omp.yml" holds a control character or a line break: rename the file',
-      '.github/workflows: the file name "b\\u{1b}[31m.yaml" holds a control character or a line break: rename the file',
+      '.github/workflows: the file name "a\\u{a}harness: omp.yml" holds a control or format character or a line break: rename the file',
+      '.github/workflows: the file name "b\\u{1b}[31m.yaml" holds a control or format character or a line break: rename the file',
+    ]);
+  });
+
+  it.each([
+    ["a bidi override", "ci\u202elmy.yml", "ci\\u{202e}lmy.yml"],
+    ["a zero-width space", "ci\u200b.yml", "ci\\u{200b}.yml"],
+    ["a byte order mark", "\ufeffci.yaml", "\\u{feff}ci.yaml"],
+  ])("refuses a workflow file name with %s", (_name, file, shown) => {
+    expect(problems(facts({}, [".github"], [file]))).toEqual([
+      `.github/workflows: the file name "${shown}" holds a control or format character or a line break: rename the file`,
     ]);
   });
 
@@ -319,9 +329,9 @@ describe("detectRepo: problems", () => {
 });
 
 describe("onOneLine", () => {
-  it("shows control characters and line breaks as escapes and leaves other text alone", () => {
-    expect(onOneLine("a\nb\r\u001b[31m\u0085\u2028\u2029\u007f")).toBe(
-      "a\\u{a}b\\u{d}\\u{1b}[31m\\u{85}\\u{2028}\\u{2029}\\u{7f}",
+  it("shows control and format characters and line breaks as escapes, other text as it is", () => {
+    expect(onOneLine("a\nb\r\u001b[31m\u0085\u2028\u2029\u007f\u202e\u200b\u00ad")).toBe(
+      "a\\u{a}b\\u{d}\\u{1b}[31m\\u{85}\\u{2028}\\u{2029}\\u{7f}\\u{202e}\\u{200b}\\u{ad}",
     );
     expect(onOneLine("ci.yml (ä, 日本) \\u{a}")).toBe("ci.yml (ä, 日本) \\u{a}");
   });

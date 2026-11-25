@@ -97,7 +97,7 @@ function driveHarnesses(dir) {
     args: ["init", "detect"],
     cwd: dir,
     exit: 1,
-    out: 'init detect: .github/workflows: the file name "a\\u{a}harness: forged.yml" holds a control character or a line break: rename the file\n',
+    out: 'init detect: .github/workflows: the file name "a\\u{a}harness: forged.yml" holds a control or format character or a line break: rename the file\n',
   });
 }
 

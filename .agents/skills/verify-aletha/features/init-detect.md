@@ -34,11 +34,12 @@ status: verified
   printable ASCII characters without spaces (the value is not printed); lockfiles of two or more
   managers without the field (it names each file with its manager, and the field); a
   `packageManager` value of a manager other than pnpm, npm, yarn and bun; a `.yml` or `.yaml`
-  workflow file whose name holds a control character or a line break (shown as `\u{…}`); a folder or
-  file the file system does not let it read (the path and the error code); a `--root` that is no
-  folder.
-- Nothing a repository holds adds a line or reaches the terminal as an escape sequence: a fact is a
-  fixed name, the checked `packageManager` value or a checked workflow file name.
+  workflow file whose name holds a control character, a format character (a bidi override, a
+  zero-width character) or a line break (shown as `\u{…}`); a folder or file the file system does
+  not let it read (the path and the error code); a `--root` that is no folder.
+- Nothing a repository holds adds a line, reaches the terminal as an escape sequence or reorders
+  what is shown: a fact is a fixed name, the checked `packageManager` value or a checked workflow
+  file name.
 - Only the root counts: a monorepo root is read as its own manifest says, and its workspace packages
   are not looked at.
 - It lists the root and `.github/workflows` and reads `package.json`, nothing else. No symlink below
