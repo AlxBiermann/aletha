@@ -14,8 +14,8 @@ import {
   CORRECTIONS_PATH,
   CorrectionError,
   DISMISSED,
+  EVIDENCE_ROOTS,
   GITHUB_SIGNAL_PREFIXES,
-  REVIEW_RECORD_GLOB,
   SIGNAL_PREFIXES,
   UNCLASSIFIED,
   awaitingTriage,
@@ -29,9 +29,10 @@ import {
   parseCorrectionQueue,
   parseReviewAdditions,
   queueAppendix,
+  reviewRecordGlobs,
   unenforcedClasses,
 } from "@trellis/core";
-import type { AddedReview, Correction } from "@trellis/core";
+import type { AddedReview, CollectResult, CollectScope, Correction } from "@trellis/core";
 import { readGithubSignals } from "./github.ts";
 import type { GithubSignals, OriginRepo } from "./github.ts";
 
@@ -200,11 +201,16 @@ export interface CollectOptions {
 }
 
 /**
- * Reads the review records (`.trellis/evidence/<N>/review.json`) each commit of `ref` added, by
- * SHA, in one `git log` with the root commit and rename detection as `diffOf` has them (a moved
- * record is not new); the record's text is read at that commit only when asked for.
+ * Reads the review records (`<root><N>/review.json`, one pathspec per evidence root of `roots`)
+ * each commit of `ref` added, by SHA, in one `git log` with the root commit and rename detection
+ * as `diffOf` has them: a record moved from one root to another pairs as a rename and is not new.
+ * The record's text is read at that commit only when asked for.
  */
-function reviewsAddedOn(ref: string, root: string): (sha: string) => AddedReview[] {
+function reviewsAddedOn(
+  ref: string,
+  root: string,
+  roots: readonly string[],
+): (sha: string) => AddedReview[] {
   const log = git(
     [
       "-c",
@@ -219,11 +225,11 @@ function reviewsAddedOn(ref: string, root: string): (sha: string) => AddedReview
       "--name-only",
       "--format=%x00%H",
       "--",
-      `:(glob)${REVIEW_RECORD_GLOB}`,
+      ...reviewRecordGlobs(roots).map((glob) => `:(glob)${glob}`),
     ],
     root,
   );
-  const added = parseReviewAdditions(log ?? "");
+  const added = parseReviewAdditions(log ?? "", roots);
   return (sha) =>
     (added.get(sha) ?? []).map((path) => ({
       path,
@@ -244,6 +250,26 @@ function collect({ since, file, github: snapshotFile }: CollectOptions): void {
   const github = remote === null ? null : githubRepo(remote);
   // The snapshot and the policy are checked before git history is read.
   const signals = githubSignals(snapshotFile, since, root, github);
+  // The queue itself holds the text of collected comments: scanning it would collect them again.
+  const skipPaths = new Set([CORRECTIONS_PATH, repoRelative(root, queue.path) ?? CORRECTIONS_PATH]);
+  const fromGit = collectFromHistory(root, since, { github, skipPaths });
+  const candidates = [...fromGit.entries, ...(signals?.entries ?? [])];
+  const added = newCorrections(entries, candidates);
+  append(queue, text, added);
+  const queued = candidates.length - added.length;
+  printCollected(queue, since, { signals, skipped: fromGit.skipped, added, queued });
+}
+
+/**
+ * The entries `collect` reads from the history of `main` in the repository at `root`: commits
+ * since `since` (`collectCorrections`), review records and skipped comments under every evidence
+ * root of `scope.roots` (`EVIDENCE_ROOTS` when absent). Refuses a repository without `main`.
+ */
+export function collectFromHistory(
+  root: string,
+  since: string,
+  scope: CollectScope,
+): CollectResult {
   const ref = `refs/heads/${BRANCH}`;
   if (git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], root, true) === null) {
     throw new CorrectFailure([`correct collect: no branch ${BRANCH} in this repository`]);
@@ -286,19 +312,9 @@ function collect({ since, file, github: snapshotFile }: CollectOptions): void {
       ],
       root,
     ) ?? "";
-  // The queue itself holds the text of collected comments: scanning it would collect them again.
-  const queuePaths = new Set([
-    CORRECTIONS_PATH,
-    repoRelative(root, queue.path) ?? CORRECTIONS_PATH,
-  ]);
   const commits = parseCommitLog(log ?? "");
-  const history = { diff: diffOf, addedReviews: reviewsAddedOn(ref, root) };
-  const fromGit = collectCorrections(commits, since, history, github, queuePaths);
-  const candidates = [...fromGit.entries, ...(signals?.entries ?? [])];
-  const added = newCorrections(entries, candidates);
-  append(queue, text, added);
-  const queued = candidates.length - added.length;
-  printCollected(queue, since, { signals, skipped: fromGit.skipped, added, queued });
+  const addedReviews = reviewsAddedOn(ref, root, scope.roots ?? EVIDENCE_ROOTS);
+  return collectCorrections(commits, since, { diff: diffOf, addedReviews }, scope);
 }
 
 /** The `--github` input: `null` without the option; a refusal is a `CorrectFailure`. */

@@ -62,7 +62,7 @@ export function readSummary(
   const snapshot = github === null ? null : readSnapshot(COMMAND, github, cwd);
   const sha = resolveRef(COMMAND, ref, cwd);
   const commits = readFirstParentLog(sha, cwd);
-  const changes = changeRows(commits, (commit, issue) => readBundleAt(commit, issue, cwd));
+  const changes = changeRows(commits, (commit, dir) => readBundleAt(commit, dir, cwd));
   return { sha, spec, rows: summaryRows(changes, spec, snapshot?.ci ?? null), snapshot };
 }
 

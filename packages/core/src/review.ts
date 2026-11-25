@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EVIDENCE_ROOT, evidenceDir } from "./evidence.ts";
+import { EVIDENCE_ROOTS, evidenceDir } from "./evidence.ts";
 
 // The review record of an issue: `.trellis/evidence/<N>/review.json`, written by the author from
 // the findings of a second agent (skill `review-pr`). The reference is Stage 0's `validateReview`
@@ -10,8 +10,13 @@ import { EVIDENCE_ROOT, evidenceDir } from "./evidence.ts";
 
 const REVIEW_FILE = "review.json";
 
-/** Glob (`*` within one path segment) of every issue's review record path. */
-export const REVIEW_RECORD_GLOB = `${EVIDENCE_ROOT}*/${REVIEW_FILE}`;
+/**
+ * Globs (`*` within one path segment) of every issue's review record path, one per evidence root
+ * of `roots` (`EVIDENCE_ROOTS` by default: git history keeps records under former roots).
+ */
+export function reviewRecordGlobs(roots: readonly string[] = EVIDENCE_ROOTS): string[] {
+  return roots.map((root) => `${root}*/${REVIEW_FILE}`);
+}
 
 /** Finding severities, most severe first. */
 const REVIEW_SEVERITIES = ["blocker", "major", "minor", "nit"] as const;
@@ -23,11 +28,20 @@ const RESOLUTION = /^(fixed|ticket:#[1-9]\d*|wontfix: \S.*)$/;
 const RESOLUTION_FORMAT = '"fixed", "ticket:#<n>", or "wontfix: <reason>"';
 const RESOLUTION_MESSAGE = `must be ${RESOLUTION_FORMAT}`;
 
-/** `N` of the path `.trellis/evidence/<N>/review.json` (`N` a positive safe integer), else null. */
-export function reviewRecordIssue(path: string): number | null {
-  const issue = Number(path.slice(EVIDENCE_ROOT.length, -`/${REVIEW_FILE}`.length));
-  const valid = Number.isSafeInteger(issue) && issue > 0;
-  return valid && path === `${evidenceDir(issue)}${REVIEW_FILE}` ? issue : null;
+/**
+ * `N` of the path `<root><N>/review.json` (`N` a positive safe integer, `root` one of `roots`,
+ * `EVIDENCE_ROOTS` by default), else null.
+ */
+export function reviewRecordIssue(
+  path: string,
+  roots: readonly string[] = EVIDENCE_ROOTS,
+): number | null {
+  for (const root of roots) {
+    const issue = Number(path.slice(root.length, -`/${REVIEW_FILE}`.length));
+    const valid = Number.isSafeInteger(issue) && issue > 0;
+    if (valid && path === `${evidenceDir(issue, root)}${REVIEW_FILE}`) return issue;
+  }
+  return null;
 }
 
 /** A string with a non-whitespace character; the value itself stays as written. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ReviewError, parseReviewRecord } from "./index.ts";
+import { EVIDENCE_ROOT, ReviewError, parseReviewRecord, reviewRecordGlobs } from "./index.ts";
+import { reviewRecordIssue } from "./review.ts";
 
 const HASH = "a".repeat(64);
 
@@ -74,5 +75,23 @@ describe("parseReviewRecord", () => {
       expect(issues(input)).toHaveLength(1);
       expect(issues(input)[0]).toMatch(/^\(root\): /);
     }
+  });
+});
+
+describe("former evidence root", () => {
+  // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+  const FORMER = ".former/evidence/";
+  const BOTH = [EVIDENCE_ROOT, FORMER];
+
+  it("former evidence root: a review record path under a listed root names its ticket, under any other directory not", () => {
+    expect(reviewRecordIssue(`${FORMER}12/review.json`, BOTH)).toBe(12);
+    expect(reviewRecordIssue(`${EVIDENCE_ROOT}12/review.json`, BOTH)).toBe(12);
+    expect(reviewRecordIssue(`${FORMER}12/review.json`, [EVIDENCE_ROOT])).toBeNull();
+    expect(reviewRecordIssue(".other/evidence/12/review.json", BOTH)).toBeNull();
+    expect(reviewRecordIssue(`x/${FORMER}12/review.json`, BOTH)).toBeNull();
+    expect(reviewRecordGlobs(BOTH)).toEqual([
+      `${EVIDENCE_ROOT}*/review.json`,
+      `${FORMER}*/review.json`,
+    ]);
   });
 });

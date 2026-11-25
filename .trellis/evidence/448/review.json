@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 448,
+  "reviewer": "omp task Ticket448.Review448",
+  "changedHash": "13ac8873fa8273e6f87f2b0982e02b7a99967747ce4d553a31684a0830630d38",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/metrics.test.ts",
+      "line": 200,
+      "summary": "The ticket's 'same folder entries' rule for a move has no test that fails without it: replacing `names(before) === names(after) &&` in `onlyMoved` (packages/core/src/metrics.ts:364) with `true &&` still passes metrics.test.ts, changes.test.ts and summary.test.ts, so add a move whose folder gains or loses an entry (for example a `review.json` or `P2.txt`), with an unchanged `evidence.json`, and expect the ticket to be listed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/metrics.ts",
+      "line": 150,
+      "summary": "The new `export interface BundleAt` is imported by nothing, yet it is the parameter and return type of `checkBundle` and `changedBundles`, which `index.ts` exports; re-export it as a type from `packages/core/src/index.ts` or drop the `export`.",
+      "resolution": "fixed"
+    }
+  ]
+}

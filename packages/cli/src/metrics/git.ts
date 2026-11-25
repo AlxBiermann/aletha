@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { CHANGE_LOG_FORMAT, MetricsError, evidenceDir, parseChangeLog } from "@trellis/core";
+import { CHANGE_LOG_FORMAT, MetricsError, parseChangeLog } from "@trellis/core";
 import type { BundleEntry, BundleFiles, LoggedCommit } from "@trellis/core";
 
 /** A refusal of a `metrics` command: its lines go to stderr and the command exits 1. */
@@ -28,15 +28,16 @@ const SAFE = [
   "i18n.logOutputEncoding=UTF-8",
 ];
 
-/** No fetch of a missing object from a promisor remote (it would go online and run ssh). */
-const ENV = { ...process.env, GIT_NO_LAZY_FETCH: "1" };
-
-/** Runs a reading git command in `cwd`; stdout, or `null` on a non-zero exit with `allowFailure`. */
+/**
+ * Runs a reading git command in `cwd`; stdout, or `null` on a non-zero exit with `allowFailure`.
+ * `GIT_NO_LAZY_FETCH`: no fetch of a missing object from a promisor remote (it would go online
+ * and run ssh).
+ */
 function git(args: readonly string[], cwd: string, allowFailure = false): string | null {
   const result = spawnSync("git", [...SAFE, ...args], {
     cwd,
     encoding: "utf8",
-    env: ENV,
+    env: { ...process.env, GIT_NO_LAZY_FETCH: "1" },
     maxBuffer: 256 * 1024 * 1024,
   });
   if (result.error) throw new MetricsFailure([`metrics: cannot run git: ${result.error.message}`]);
@@ -140,11 +141,11 @@ function treeEntry(line: string, dir: string): (BundleEntry & { oid: string }) |
 }
 
 /**
- * Bundle `issue` at commit `sha`: the entries of its folder (`git ls-tree`) and the text of its
- * `evidence.json` (`git cat-file blob`, which never runs a textconv or filter); null without one.
+ * The bundle in folder `dir` (`<root><N>/`) at commit `sha`: the entries of the folder
+ * (`git ls-tree`) and the text of its `evidence.json` (`git cat-file blob`, which never runs a
+ * textconv or filter); null without one.
  */
-export function readBundleAt(sha: string, issue: number, cwd: string): BundleFiles | null {
-  const dir = evidenceDir(issue);
+export function readBundleAt(sha: string, dir: string, cwd: string): BundleFiles | null {
   const listing = git(["ls-tree", "-z", "--full-tree", sha, "--", dir], cwd) ?? "";
   const found = listing.split("\0").flatMap((line) => treeEntry(line, dir) ?? []);
   const bundle = found.find(({ name, isFile }) => name === "evidence.json" && isFile);

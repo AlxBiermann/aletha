@@ -35,7 +35,9 @@ status: verified
   passes the product's bundle parser with its folder listing at that commit and every run exited
   as expected; `invalid` when bundles changed but none passes; `no` when none changed.
   `evidence_issues` lists the passing `N`; `media_evidence` is `yes` for a passing bundle with a
-  `screenshot` or `video` artifact.
+  `screenshot` or `video` artifact. A bundle counts under every root of `EVIDENCE_ROOTS`
+  (`packages/core/src/evidence.ts`, the current root first), validated against its own root; one
+  per ticket per commit, the first root winning.
 - `text` prints one line per change, the totals line
   `<n> changes, <e> with evidence, <m> with media evidence, <r> reverted, <u> unresolved reverts`
   (all but the last count `kind` `change` only) and a `not measured:` line naming the columns that
@@ -155,3 +157,9 @@ line), and the refusals of `fixtures/metrics/github/invalid-attempts.json` namin
   partial one.
 - `sha7` in the text output is the first seven characters, not git's unique abbreviation, so it
   is the same in every clone.
+- History keeps the evidence root of its time: after a root moves (#449, `.trellis/` to
+  `.aletha/`), merges before the move still carry their bundles under the former root. Only this
+  history reader takes the former roots; a commit that only moved a bundle (same folder entries,
+  same record apart from the `transcript` paths) does not get it as evidence. The unit tests
+  (`-t "former evidence root"`) cover this with a stand-in root `.former/evidence/`; the driver
+  runs with today's single root.

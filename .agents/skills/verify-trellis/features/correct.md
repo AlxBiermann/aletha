@@ -173,7 +173,10 @@ record).
   own (`<file>:<line>: <key>: <message>` under `correct: <file> is invalid; nothing written`): a
   script that reads problem lines must know which command printed them. `check` is the command
   #390 wraps as the gate built-in `trellis/corrections`.
-- Idempotence is by exact `source` string. Adding or changing the `origin` remote changes the
+- Idempotence is by `source` string, with one exception: a review-finding source compares with
+  its evidence root read as the current one (#448), so the same finding committed under a former
+  root (`<sha>:.trellis/evidence/<N>/review.json#finding-<i>` after #449) and a queue line that
+  names the current root are one source. Adding or changing the `origin` remote changes the
   sources of later runs (SHA ↔ URL), so the same commits would be queued again; collect with one
   remote setup per queue.
 - `collect` reads the local `main`, not `origin/main`: fetch and fast-forward `main` first, or the
@@ -207,3 +210,9 @@ record).
   directories or temp repos, the driver the default path inside its temp copies.
 - Tests of a killed check wait on the process through a FIFO, not a timer; see the
   `correct-propose` feature's gotcha (#407).
+- History keeps the evidence root of its time: review records count and comments are skipped
+  under every root of `EVIDENCE_ROOTS` (`packages/core/src/evidence.ts`), and the review-record
+  log takes one pathspec per root, so a record moved from one root to another pairs as a rename
+  and adds nothing; a `source` keeps the path the adding commit used. The unit tests
+  (`-t "former evidence root"`) cover a move with a stand-in root `.former/evidence/`; the driver
+  runs with today's single root.

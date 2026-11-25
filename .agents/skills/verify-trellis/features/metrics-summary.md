@@ -164,3 +164,6 @@ it has no lead time.
   (of a run created the day before) is missing from the first window the snapshot covers. A run
   without job data blocks every window that holds its attempt's day and the window that starts
   the day after; one whose jobs start even later (a job waiting for an approval) is a known gap.
+- `evidence_changes` counts each change once with its own bundle, read under every root of
+  `EVIDENCE_ROOTS` like `metrics changes` (#448): merges from before an evidence root moved keep
+  their evidence, and the commit that moved the root does not take it.

@@ -69,7 +69,12 @@ export {
   parseReviewAdditions,
   unquoteGitPath,
 } from "./correction-collect.ts";
-export type { AddedReview, CommitHistory } from "./correction-collect.ts";
+export type {
+  AddedReview,
+  CollectResult,
+  CollectScope,
+  CommitHistory,
+} from "./correction-collect.ts";
 export {
   CORRECTION_SNAPSHOT_PATH,
   CorrectionSnapshotError,
@@ -95,6 +100,7 @@ export { ElectronBoundariesError, electronBoundaries } from "./electron-boundari
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";
 export {
   EVIDENCE_ROOT,
+  EVIDENCE_ROOTS,
   EvidenceError,
   branchPattern,
   evidenceBundlePath,
@@ -191,7 +197,7 @@ export {
   MetricsError,
   NO_JOB_DATA,
   changeRows,
-  changedBundleIssues,
+  changedBundles,
   changesCsv,
   changesText,
   changesTotals,
@@ -245,7 +251,7 @@ export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";
-export { REVIEW_RECORD_GLOB, ReviewError, parseReviewRecord } from "./review.ts";
+export { ReviewError, parseReviewRecord, reviewRecordGlobs } from "./review.ts";
 export * from "./skill.ts";
 export {
   DEFAULT_STOP_ROUNDS,

@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import {
   CHANGES_COLUMNS,
   CHANGES_NOT_MEASURED,
+  EVIDENCE_ROOT,
   MetricsError,
   changeRows,
-  changedBundleIssues,
+  changedBundles,
   changesCsv,
   changesText,
   changesTotals,
@@ -21,30 +22,32 @@ const at = (n: number) => `2026-11-${String(10 + n).padStart(2, "0")}T12:00:00Z`
 /** The record marker that `CHANGE_LOG_FORMAT` makes git print before each commit. */
 const M = "\0\0\x1e";
 
-/** A logged commit `n` (SHA `0…0n`, merged on day 10 + n); the root when `n` is 0. */
+/** A logged commit `n` (SHA `0…0n`, merged on day 10 + n, parent `n − 1`); the root when `n` is 0. */
 function commit(n: number, subject: string, body = "", changedPaths: string[] = []): LoggedCommit {
-  return { sha: sha(n), committedAt: at(n), root: n === 0, subject, body, changedPaths };
+  const parent = n === 0 ? null : sha(n - 1);
+  return { sha: sha(n), committedAt: at(n), parent, subject, body, changedPaths, removedPaths: [] };
 }
 
-/** A bundle of `issue` with one run per entry of `runs`, and its folder listing. */
-function bundle(issue: number, runs: Record<string, unknown>[] = [{}]): BundleFiles {
+/** A bundle of `issue` under `root` with one run per entry of `runs`, and its folder listing. */
+function bundle(issue: number, runs: Record<string, unknown>[] = [{}], root = EVIDENCE_ROOT) {
   const full = runs.map((run, i) => ({
     id: `P${String(i + 1)}`,
     claim: "it works",
     command: "true",
     expectExit: 0,
     exitCode: 0,
-    transcript: `.trellis/evidence/${String(issue)}/P${String(i + 1)}.txt`,
+    transcript: `${root}${String(issue)}/P${String(i + 1)}.txt`,
     sourceHash: "a".repeat(64),
     ...run,
   }));
-  return {
+  const files: BundleFiles = {
     text: JSON.stringify({ schema: 1, issue, runs: full }),
     entries: [
       { name: "evidence.json", isFile: true },
       ...full.map(({ id }) => ({ name: `${id}.txt`, isFile: true })),
     ],
   };
+  return files;
 }
 
 describe("parseChangeLog", () => {
@@ -58,26 +61,29 @@ describe("parseChangeLog", () => {
       {
         sha: sha(1),
         committedAt: "2026-11-22T18:34:39Z",
-        root: true,
+        parent: null,
         subject: "root",
         body: "",
         changedPaths: ["a.txt"],
+        removedPaths: [],
       },
       {
         sha: sha(2),
         committedAt: "1970-01-01T00:00:00Z",
-        root: false,
+        parent: sha(1),
         subject: "Merge pull request #2 from x/y",
         body: "line 1\nwith \x1f inside\n",
         changedPaths: ["a.txt", "c\td.txt"],
+        removedPaths: ["b.txt"],
       },
       {
         sha: sha(3),
         committedAt: "2026-11-22T18:34:39Z",
-        root: false,
+        parent: sha(2),
         subject: "empty",
         body: "",
         changedPaths: [],
+        removedPaths: [],
       },
     ]);
     expect(parseChangeLog("")).toEqual([]);
@@ -118,10 +124,10 @@ describe("prNumber", () => {
   });
 });
 
-describe("changedBundleIssues", () => {
+describe("changedBundles", () => {
   it("takes each evidence.json under the evidence root once, ascending", () => {
     expect(
-      changedBundleIssues([
+      changedBundles([
         ".trellis/evidence/12/evidence.json",
         ".trellis/evidence/3/evidence.json",
         ".trellis/evidence/3/P1.txt",
@@ -130,32 +136,110 @@ describe("changedBundleIssues", () => {
         "fixtures/.trellis/evidence/5/evidence.json",
         ".trellis/evidence/5/x/evidence.json",
       ]),
-    ).toEqual([3, 12]);
+    ).toEqual([
+      { issue: 3, root: EVIDENCE_ROOT },
+      { issue: 12, root: EVIDENCE_ROOT },
+    ]);
   });
 });
 
 describe("checkBundle", () => {
+  const seven = { issue: 7, root: EVIDENCE_ROOT };
+
   it("passes a valid bundle whose runs all exited as expected", () => {
-    expect(checkBundle(7, bundle(7, [{}, { expectExit: 1, exitCode: 1 }]))).toEqual({
+    expect(checkBundle(seven, bundle(7, [{}, { expectExit: 1, exitCode: 1 }]))).toEqual({
       passes: true,
       media: false,
     });
   });
 
   it("fails a failed run, invalid JSON, a parser finding and a missing file", () => {
-    expect(checkBundle(7, bundle(7, [{ exitCode: 2 }])).passes).toBe(false);
-    expect(checkBundle(7, { text: "{", entries: [] }).passes).toBe(false);
+    expect(checkBundle(seven, bundle(7, [{ exitCode: 2 }])).passes).toBe(false);
+    expect(checkBundle(seven, { text: "{", entries: [] }).passes).toBe(false);
     const files = bundle(7);
-    expect(checkBundle(7, { ...files, entries: files.entries.slice(0, 1) }).passes).toBe(false);
-    expect(checkBundle(8, files).passes).toBe(false);
-    expect(checkBundle(7, null).passes).toBe(false);
+    expect(checkBundle(seven, { ...files, entries: files.entries.slice(0, 1) }).passes).toBe(false);
+    expect(checkBundle({ ...seven, issue: 8 }, files).passes).toBe(false);
+    expect(checkBundle(seven, null).passes).toBe(false);
   });
 
   it("counts a screenshot or video artifact as media evidence, a trace not", () => {
     const artifact = (kind: string) => [{ artifacts: [{ kind, path: "media/a" }] }];
-    expect(checkBundle(7, bundle(7, artifact("screenshot"))).media).toBe(true);
-    expect(checkBundle(7, bundle(7, artifact("video"))).media).toBe(true);
-    expect(checkBundle(7, bundle(7, artifact("trace"))).media).toBe(false);
+    expect(checkBundle(seven, bundle(7, artifact("screenshot"))).media).toBe(true);
+    expect(checkBundle(seven, bundle(7, artifact("video"))).media).toBe(true);
+    expect(checkBundle(seven, bundle(7, artifact("trace"))).media).toBe(false);
+  });
+});
+
+describe("former evidence root", () => {
+  // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+  const FORMER = ".former/evidence/";
+  const BOTH = [EVIDENCE_ROOT, FORMER];
+  const path = (root: string, issue: number) => `${root}${String(issue)}/evidence.json`;
+
+  it("former evidence root: a bundle path counts under a listed root only, literally", () => {
+    const paths = [path(FORMER, 4), ".other/evidence/5/evidence.json", `x/${path(FORMER, 6)}`];
+    expect(changedBundles(paths, BOTH)).toEqual([{ issue: 4, root: FORMER }]);
+    expect(changedBundles(paths, [EVIDENCE_ROOT])).toEqual([]);
+  });
+
+  it("former evidence root: a ticket's bundle under two roots counts once, under the current root", () => {
+    expect(changedBundles([path(FORMER, 9), path(EVIDENCE_ROOT, 9)], BOTH)).toEqual([
+      { issue: 9, root: EVIDENCE_ROOT },
+    ]);
+    expect(
+      changedBundles([path(FORMER, 9), path(EVIDENCE_ROOT, 9)], [FORMER, EVIDENCE_ROOT]),
+    ).toEqual([{ issue: 9, root: FORMER }]);
+  });
+
+  it("former evidence root: a bundle passes under its own root and fails under another", () => {
+    const files = bundle(7, [{}], FORMER);
+    expect(checkBundle({ issue: 7, root: FORMER }, files).passes).toBe(true);
+    expect(checkBundle({ issue: 7, root: EVIDENCE_ROOT }, files).passes).toBe(false);
+  });
+
+  it("former evidence root: a commit that only moves a bundle does not list it; a move that changes it does", () => {
+    const moved = (n: number, subject: string, issue: number): LoggedCommit => ({
+      ...commit(n, subject, "", [path(EVIDENCE_ROOT, issue)]),
+      removedPaths: [path(FORMER, issue)],
+    });
+    const commits = [
+      commit(0, "root"),
+      commit(1, "feat: a (#1)", "", [path(FORMER, 1), path(FORMER, 2), path(FORMER, 3)]),
+      moved(2, "chore: move the root (#2)", 1),
+      moved(3, "chore: move and change the record (#3)", 2),
+      moved(4, "chore: move and add a file (#4)", 3),
+    ];
+    const three = bundle(3);
+    const trees: Record<string, BundleFiles> = {
+      [`${sha(1)}:${FORMER}1/`]: bundle(1, [{}], FORMER),
+      [`${sha(1)}:${FORMER}2/`]: bundle(2, [{}], FORMER),
+      [`${sha(1)}:${FORMER}3/`]: bundle(3, [{}], FORMER),
+      [`${sha(2)}:${FORMER}2/`]: bundle(2, [{}], FORMER),
+      [`${sha(2)}:${EVIDENCE_ROOT}1/`]: bundle(1),
+      [`${sha(3)}:${EVIDENCE_ROOT}2/`]: bundle(2, [{ claim: "it works, reworded" }]),
+      [`${sha(3)}:${FORMER}3/`]: bundle(3, [{}], FORMER),
+      // The same `evidence.json`, and the folder gained a review record.
+      [`${sha(4)}:${EVIDENCE_ROOT}3/`]: {
+        ...three,
+        entries: [...three.entries, { name: "review.json", isFile: true }],
+      },
+    };
+    const read = (at: string, dir: string) => trees[`${at}:${dir}`] ?? null;
+    const columns = (roots: readonly string[]) =>
+      changeRows(commits, read, roots).map((r) => [r.pr, r.evidence, r.evidenceIssues]);
+    expect(columns(BOTH)).toEqual([
+      [1, "yes", [1, 2, 3]],
+      [2, "no", []],
+      [3, "yes", [2]],
+      [4, "yes", [3]],
+    ]);
+    // Only the current root: the change that added the bundles loses them to the moves.
+    expect(columns([EVIDENCE_ROOT])).toEqual([
+      [1, "no", []],
+      [2, "yes", [1]],
+      [3, "yes", [2]],
+      [4, "yes", [3]],
+    ]);
   });
 });
 
@@ -248,12 +332,12 @@ describe("changeRows", () => {
       commit(2, "feat: b (#2)", "", [evidence(3)]),
       commit(3, "feat: c (#3)", "", ["src/c.ts"]),
     ];
-    const files: Record<number, BundleFiles> = {
-      1: bundle(1),
-      2: bundle(2, [{ artifacts: [{ kind: "screenshot", path: "s.png" }] }]),
-      3: { text: "not json", entries: [] },
+    const files: Record<string, BundleFiles> = {
+      ".trellis/evidence/1/": bundle(1),
+      ".trellis/evidence/2/": bundle(2, [{ artifacts: [{ kind: "screenshot", path: "s.png" }] }]),
+      ".trellis/evidence/3/": { text: "not json", entries: [] },
     };
-    const read = vi.fn((_sha: string, issue: number) => files[issue] ?? null);
+    const read = vi.fn((_sha: string, dir: string) => files[dir] ?? null);
     const rows = changeRows(commits, read);
     expect(rows.map((r) => [r.evidence, r.evidenceIssues, r.mediaEvidence])).toEqual([
       ["yes", [1, 2], true],
@@ -261,9 +345,9 @@ describe("changeRows", () => {
       ["no", [], false],
     ]);
     expect(read.mock.calls).toEqual([
-      [sha(1), 1],
-      [sha(1), 2],
-      [sha(2), 3],
+      [sha(1), ".trellis/evidence/1/"],
+      [sha(1), ".trellis/evidence/2/"],
+      [sha(2), ".trellis/evidence/3/"],
     ]);
   });
 });
@@ -288,7 +372,7 @@ describe("CSV", () => {
         commit(1, "feat: a (#1)", "", [".trellis/evidence/4/evidence.json"]),
         commit(2, "chore: b"),
       ],
-      (_sha, issue) => bundle(issue),
+      () => bundle(4),
     );
     expect(changesCsv(rows)).toBe(
       `${header}\n${at(1)},${sha(1)},1,change,yes,4,no,,,,,,,,\n${at(2)},${sha(2)},,change,no,,no,,,,,,,,\n`,
