@@ -15,7 +15,8 @@ Ticket #459 (V-2) asked to show click, type, snapshot, screenshot, video, consol
 
 ## After merge
 
-- Optional, and best before the merge: repeat the real drive in the worktree `/Users/alexanderbiermann/Develop/trellis-worktrees/459`, where the fixture's git-ignored install is left in place: `node .agents/skills/verify-aletha/scripts/drive.mjs drive-electron` must exit 0 and end with `drive drive-electron: ok`. In a fresh checkout run `pnpm --dir fixtures/reference/electron install --frozen-lockfile --ignore-scripts` and `pnpm --dir fixtures/reference/electron exec install-electron` first.
+- Optional, and best before the merge, in the worktree `/Users/alexanderbiermann/Develop/trellis-worktrees/459`, in this order. First the tests, while the fixture is not installed: `pnpm gate --phase exec`. With the fixture installed, one test of `packages/cli/src/init/gate-plan.test.ts` fails with `EEXIST` (#488, not part of this change).
+- Then the install and the real drive: `pnpm --dir fixtures/reference/electron install --frozen-lockfile --ignore-scripts`, `pnpm --dir fixtures/reference/electron exec install-electron`, `node .agents/skills/verify-aletha/scripts/drive.mjs drive-electron`. The drive must exit 0 and end with `drive drive-electron: ok`. The agent leaves the install in place after the last `ship`; before another test run remove it with `rm -rf fixtures/reference/electron/node_modules`.
 
 ## Risks and deviations
 
@@ -28,7 +29,7 @@ Ticket #459 (V-2) asked to show click, type, snapshot, screenshot, video, consol
 - Review (round 1) asked for six changes in the driver, all made: under `xvfb-run` the clean-up kills Electron first and lets the wrapper end by itself (so the display server is stopped); the two todos are asserted as two list items in order; every clean-up step runs even when one fails; a hanging CLI call is killed after 120 s; a start that fails says `could not start` with the cause; an empty `path.txt` counts as a missing binary. One failure path was run: with `PLAYWRIGHT_BROWSERS_PATH` at an empty folder `video start` fails (no FFmpeg), the drive exits 1 naming that step, and no process, session or output directory is left. A failed start, a hanging call and a failing clean-up step were read, not run.
 - Review round 2 approved with two points left as they are: when a CLI call is killed at the 120 s deadline, the Playwright CLI process that call had started is not killed with it (the clean-up's `close` still ends the session's daemon); and the line `killed (SIGKILL) after 120 s` would also name 120 s when someone kills the call from outside earlier.
 - The driver has no handler for Ctrl-C: a drive that is killed from outside leaves the hidden app, the session and `.aletha/.cache/drive/drive-electron-<pid>/` behind. `node .agents/skills/verify-aletha/scripts/drive.mjs cleanup` removes the temp profile; the app must be ended by hand. The `drive-web` driver behaves the same way.
-- Not ticketed: nothing found is a defect.
+- Found on the way and filed as #488: with a reference fixture installed, `packages/cli/src/init/gate-plan.test.ts` (from #479) fails, because it copies the fixture with its git-ignored `node_modules` and then cannot create its own link there. The first `ship` stopped on it in the pre-push gate; I removed the fixture's install, shipped, and installed it again afterwards. Nothing in this PR changes that test.
 
 The drive's complete output, from `node .agents/skills/verify-aletha/scripts/drive.mjs drive-electron` in the worktree (exit 0):
 
