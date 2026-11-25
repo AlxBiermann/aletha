@@ -1,0 +1,16 @@
+file:///Users/alexanderbiermann/Develop/trellis-worktrees/464/packages/core/src/init-gate.ts:104
+  if (issues.length > 0) throw new InitGateError(issues);
+                               ^
+
+InitGateError: cli: must not be blank
+    at refuse (file:///Users/alexanderbiermann/Develop/trellis-worktrees/464/packages/core/src/init-gate.ts:104:32)
+    at initialGateConfig (file:///Users/alexanderbiermann/Develop/trellis-worktrees/464/packages/core/src/init-gate.ts:177:3)
+    at file:///Users/alexanderbiermann/Develop/trellis-worktrees/464/[eval1]:1:67
+    at ModuleJob.run (node:internal/modules/esm/module_job:430:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:268:26)
+    at async ModuleLoader.executeModuleJob (node:internal/modules/esm/loader:265:20)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  issues: [ 'cli: must not be blank' ]
+}
+
+Node.js v24.14.1

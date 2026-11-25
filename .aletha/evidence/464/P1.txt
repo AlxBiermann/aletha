@@ -1,0 +1,2 @@
+lint,test,ratchet,skills,corrections,feature-map,map-drift
+pnpm run lint

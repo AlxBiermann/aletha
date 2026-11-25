@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 464,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The checks follow the repo's scripts, then the ratchet, then the built-ins",
+      "command": "node --input-type=module -e 'import { initialGateConfig } from \"./packages/core/src/index.ts\"; const config = initialGateConfig({ scripts: [\"build\", \"lint\", \"test\"], run: \"pnpm run\", cli: \"pnpm exec aletha\", eslint: \"pnpm exec eslint\" }); console.log(config.checks.map((check) => check.id).join(\",\")); console.log(config.checks[0].run);'",
+      "expectExit": 0,
+      "expectOutput": "^lint,test,ratchet,skills,corrections,feature-map,map-drift\\npnpm run lint$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/464/P1.txt",
+      "sourceHash": "a3e67f1af0c590502621b5c2e430ea206dc6879ca30d6981e732673b5d67991a",
+      "changeHash": "06342dbec760a6be84227a70901c80c605a5945fc2f1ffbd2e45b5b76bb8d948"
+    },
+    {
+      "id": "P2",
+      "claim": "The product's gate accepts the planned config and runs a built-in from it",
+      "command": "node --input-type=module -e 'import { initialGateConfig } from \"./packages/core/src/index.ts\"; console.log(JSON.stringify(initialGateConfig({ scripts: [], run: \"npm run\", cli: \"node packages/cli/src/bin.ts\", eslint: \"npx eslint\" })));' | node packages/cli/src/bin.ts gate run --config /dev/stdin --only corrections",
+      "expectExit": 0,
+      "expectOutput": "^✔ corrections\\n\\ngate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/464/P2.txt",
+      "sourceHash": "a3e67f1af0c590502621b5c2e430ea206dc6879ca30d6981e732673b5d67991a",
+      "changeHash": "06342dbec760a6be84227a70901c80c605a5945fc2f1ffbd2e45b5b76bb8d948"
+    },
+    {
+      "id": "P3",
+      "claim": "A blank command line is refused",
+      "command": "node --input-type=module -e 'import { initialGateConfig } from \"./packages/core/src/index.ts\"; initialGateConfig({ scripts: [], run: \"npm run\", cli: \" \", eslint: \"npx eslint\" });'",
+      "expectExit": 1,
+      "expectOutput": "InitGateError: cli: ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/464/P3.txt",
+      "sourceHash": "a3e67f1af0c590502621b5c2e430ea206dc6879ca30d6981e732673b5d67991a",
+      "changeHash": "06342dbec760a6be84227a70901c80c605a5945fc2f1ffbd2e45b5b76bb8d948"
+    },
+    {
+      "id": "P4",
+      "claim": "The ESLint config carries the stack's preset and the given plugin",
+      "command": "node --input-type=module -e 'import { presetsForStack, ratchetEslintConfig } from \"./packages/core/src/index.ts\"; const text = ratchetEslintConfig({ presets: presetsForStack(\"next\"), typescript: false, plugin: \"@aletha/eslint-plugin\" }); console.log(text.includes(\"from \\\"@aletha/eslint-plugin\\\"\"), text.includes(\"configs.react\"), text.includes(\"configs.test\"), text.includes(\"typescript-eslint\"));'",
+      "expectExit": 0,
+      "expectOutput": "^true true true false$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/464/P4.txt",
+      "sourceHash": "a3e67f1af0c590502621b5c2e430ea206dc6879ca30d6981e732673b5d67991a",
+      "changeHash": "06342dbec760a6be84227a70901c80c605a5945fc2f1ffbd2e45b5b76bb8d948"
+    },
+    {
+      "id": "P5",
+      "claim": "An unknown preset is refused",
+      "command": "node --input-type=module -e 'import { ratchetEslintConfig } from \"./packages/core/src/index.ts\"; ratchetEslintConfig({ presets: [\"vue\"], typescript: false, plugin: \"@aletha/eslint-plugin\" });'",
+      "expectExit": 1,
+      "expectOutput": "InitGateError: presets: .*vue",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/464/P5.txt",
+      "sourceHash": "a3e67f1af0c590502621b5c2e430ea206dc6879ca30d6981e732673b5d67991a",
+      "changeHash": "06342dbec760a6be84227a70901c80c605a5945fc2f1ffbd2e45b5b76bb8d948"
+    },
+    {
+      "id": "P6",
+      "claim": "Baseline mode works with the real ESLint, plugin and ratchet on the planned files",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts packages/cli/src/init/gate-plan.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/464/P6.txt",
+      "sourceHash": "a3e67f1af0c590502621b5c2e430ea206dc6879ca30d6981e732673b5d67991a",
+      "changeHash": "06342dbec760a6be84227a70901c80c605a5945fc2f1ffbd2e45b5b76bb8d948"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/464/P7.txt",
+      "sourceHash": "a3e67f1af0c590502621b5c2e430ea206dc6879ca30d6981e732673b5d67991a",
+      "changeHash": "06342dbec760a6be84227a70901c80c605a5945fc2f1ffbd2e45b5b76bb8d948"
+    }
+  ]
+}

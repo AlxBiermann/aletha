@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 464,
+  "reviewer": "omp task (Ticket464.Review464; re-review Ticket464.Review464R2)",
+  "changedHash": "06342dbec760a6be84227a70901c80c605a5945fc2f1ffbd2e45b5b76bb8d948",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-gate.ts",
+      "line": 178,
+      "summary": "The `ratchet` row's `fix` only covers \"no baseline yet\", but right after `init` ESLint and the plugin are not installed, so the command it names fails too. Under `pnpm exec eslint` a missing ESLint probably exits 1 (not run here), which the `[ \"$?\" -eq 1 ]` guard lets through, and the row ends with `eslint json invalid … ENOENT`. Fix: name installing `eslint`, the plugin and (for TypeScript) `typescript-eslint` in the `fix`, and add a rejecting test for \"exit 1 without a report\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-gate.ts",
+      "line": 232,
+      "summary": "With `typescript: false` the config leaves `sourceType` at ESLint's default, so a CommonJS `.js` file with a top-level `return` is a fatal parse error (confirmed with ESLint's `Linter`; the `typescript-eslint` parser accepts it). `ratchet update --init` then refuses and no baseline can be created without editing the protected config. Fix: set the source type from the repository's module type, or list this under \"What the plan does not do\" with the way out.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-gate.ts",
+      "line": 13,
+      "summary": "`BASE_REF = \"refs/remotes/origin/main\"` duplicates the exported `DEFAULT_BASE` of `packages/core/src/gate-config.ts:19` (checklist item 13), and line 152 hard-codes `.aletha/corrections.jsonl` beside `CORRECTIONS_PATH`. Fix: import both constants.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 40,
+      "summary": "\"Three rows are red on purpose\" holds only if the wiring also writes an empty `.aletha/corrections.jsonl`; without it `corrections` is red with \"is missing; create it empty\", while the planned `fix` says \"never by hand\". The wiring must also git-ignore `.aletha/.cache/`, or the ESLint report gets committed. Neither is in the \"What the planners take\" contract; the tests set both up by hand in `plannedRepo`. Fix: add both to the wiring contract in the doc, and let the `corrections` `fix` cover the missing file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/464/summary.md",
+      "line": 26,
+      "summary": "\"`ratchet check` prints the hint to run `ratchet update`\" (also `docs/architecture/init-gate.md:72`) claims more than the owner will see: a green row is reported as `✔ ratchet` only, as the test's own green assertions show. A fixed violation therefore silently leaves room for a new one in the same file and rule. Fix: say in both places that the hint is not visible in a gate run, or make slack red as `tools/gate/checks/ratchet.mjs` does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-gate.ts",
+      "line": 240,
+      "summary": "The generated config text is not Prettier-stable: the `ignores` array is `JSON.stringify` output without spaces, on one line over 100 columns. An adopter whose `lint` script runs `prettier --check .` gets a red `lint` row from a file `init` wrote and a policy protects. Fix: emit the array one entry per line and add a test pinning it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/464/summary.md",
+      "line": 24,
+      "summary": "The stated reason for `--no-error-on-unmatched-pattern` (\"a repository with no source file yet would count as an ESLint crash\") looks untrue: the planned `eslint.config.ratchet.mjs` itself always matches `**/*.mjs`, and the doc says the config lints itself. Same at `docs/architecture/init-gate.md:54`. Fix: drop the flag or correct the reason.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/gate-plan.test.ts",
+      "line": 190,
+      "summary": "The \"config ESLint cannot load\" case asserts only red and the absence of two strings, so it also passes if the command went on to `ratchet check` after ESLint's exit 2 (which prints `eslint json invalid`). Fix: also assert the report lacks `eslint json invalid`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/gate-plan.test.ts",
+      "line": 224,
+      "summary": "`/^gate: RED \\(ratchet, .*feature-map, map-drift\\)$/` lets `skills` and `corrections` be red or green; `corrections` is red there because the fixture copy has no queue file. Fix: pin the exact list of red rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/gate-plan.test.ts",
+      "line": 35,
+      "summary": "`LINES.cli` and `LINES.eslint` wrap machine paths in double quotes, so a checkout path or `process.execPath` containing `\"`, `$`, a backtick or `\\` breaks every case. Fix: single-quote with `'\\''` escaping, as `shellQuote` in `gate-config.ts` does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-gate.ts",
+      "line": 12,
+      "summary": "The fixed report path `.aletha/.cache/ratchet-eslint.json` is shared by concurrent runs in one tree (stop hook and pre-push), so one run's `rm -f` can delete the other's report and turn it red. This repo's own check uses a `mkdtemp` directory. Fix: note the limit in the doc, or use a per-run file name in the `check` command.",
+      "resolution": "fixed"
+    }
+  ]
+}
