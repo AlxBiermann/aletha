@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 459,
+  "reviewer": "omp task Ticket459.Review459",
+  "changedHash": "63d9116ef1a6e12f179e401e27f86b7f0501abe02f7132712481ec01be364f5f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-aletha/drivers/drive-electron.mjs",
+      "line": 440,
+      "summary": "On Linux without `DISPLAY`, `cleanUp` SIGKILLs the `xvfb-run` wrapper first (line 440, and again at 441–447 because the wrapper's command line carries the profile), so on any failure path its exit trap never runs and Xvfb plus its auth directory stay behind; fix by killing only Electron's processes when `app.headless`, awaiting `app.closed` so `xvfb-run` ends on its own, and killing the wrapper only as a last resort.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/drive-electron.mjs",
+      "line": 220,
+      "summary": "`includes: [\"listitem\", \"Buy milk\", \"Walk the dog\"]` also passes when the first Enter adds nothing and one item \"Buy milkWalk the dog\" is added, so \"two list items\" is not asserted; fix by matching each item as its own line (`/listitem \\[ref=\\w+\\]: Buy milk\\n/` and the same for `Walk the dog`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/drive-electron.mjs",
+      "line": 438,
+      "summary": "`cleanUp` is not guarded per step, so a throw from `run(…close…)` or from `profileProcesses` (`ps` failing) skips the kills and the removal of `OUT`, and replaces the drive's original failure; fix by wrapping each cleanup step in its own `try` and rethrowing the first error only after all steps ran.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/drive-electron.mjs",
+      "line": 142,
+      "summary": "`run` has no deadline and the driver has no SIGINT/SIGTERM handler, so a CLI step that hangs blocks the drive until it is killed, and a killed drive skips the `finally` and leaves an invisible Electron, the session and `.aletha/.cache/drive/<session>` behind; fix by bounding `run` with a deadline timer that rejects with a `DriveFailure`, so the `finally` runs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/drive-electron.mjs",
+      "line": 129,
+      "summary": "A spawn error such as a missing `xvfb-run` is reported as `Electron ended (error: spawn xvfb-run ENOENT) before DevTools listened` with no next step, unlike the install checks; fix by reporting a spawn error as `could not start <command>: <message>` and, for `xvfb-run`, naming the package to install.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/drive-electron.mjs",
+      "line": 54,
+      "summary": "An empty `path.txt` makes `binary` the `dist/` folder, which passes `existsSync` and then fails at spawn with a raw error instead of the `Electron's binary is missing` line; fix by also requiring a non-empty `path.txt` (or `statSync(binary).isFile()`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/drive-electron.mjs",
+      "line": 155,
+      "summary": "The 120 s `timeout` SIGKILLs only the `aletha` process, so the Playwright CLI child it started with `spawnSync` (`packages/cli/src/verify/playwright.ts:95`) is orphaned and nothing in the clean-up ends it by PID; fix by spawning the step `detached` and killing its process group on the deadline, or state this leftover in the map and `summary.md`.",
+      "resolution": "wontfix: stated in summary.md instead; it needs a CLI call that hangs for 120 s, the orphan is one short-lived Playwright CLI process, and the clean-up's `close` still ends the session's daemon"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/drive-electron.mjs",
+      "line": 164,
+      "summary": "The line `killed (<signal>) after 120 s` is printed for any death by signal, including one from outside before the deadline; fix by wording it `ended by <signal>` or by adding the duration only when the timeout fired.",
+      "resolution": "wontfix: the step fails either way and the signal is named; only the duration can be wrong when someone kills the CLI call from outside"
+    }
+  ]
+}

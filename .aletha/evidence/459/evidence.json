@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 459,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Without the fixture's install the drive fails closed and names the install command",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node .agents/skills/verify-aletha/scripts/drive.mjs drive-electron'",
+      "expectExit": 1,
+      "expectOutput": "^✖ the fixture is not installed: run .pnpm --dir fixtures/reference/electron install --frozen-lockfile --ignore-scripts. first$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/459/P1.txt",
+      "sourceHash": "7c78b1d1693fcc6043c80a1e77a211576197d9afeab765aaa20e992b86c27c54",
+      "changeHash": "63d9116ef1a6e12f179e401e27f86b7f0501abe02f7132712481ec01be364f5f"
+    },
+    {
+      "id": "P2",
+      "claim": "The driver keeps the driver contract, has its map and is listed",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs doctor && node .agents/skills/verify-aletha/scripts/drive.mjs list",
+      "expectExit": 0,
+      "expectOutput": "^drive-electron$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/459/P2.txt",
+      "sourceHash": "7c78b1d1693fcc6043c80a1e77a211576197d9afeab765aaa20e992b86c27c54",
+      "changeHash": "63d9116ef1a6e12f179e401e27f86b7f0501abe02f7132712481ec01be364f5f"
+    },
+    {
+      "id": "P3",
+      "claim": "The map covers the attach code and the fixture",
+      "command": "grep -c -e '\"packages/cli/src/verify/attach\\*\"' -e '\"fixtures/reference/electron/\\*\\*\"' .agents/skills/verify-aletha/features/drive-electron.md",
+      "expectExit": 0,
+      "expectOutput": "^2$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/459/P3.txt",
+      "sourceHash": "7c78b1d1693fcc6043c80a1e77a211576197d9afeab765aaa20e992b86c27c54",
+      "changeHash": "63d9116ef1a6e12f179e401e27f86b7f0501abe02f7132712481ec01be364f5f"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/459/P4.txt",
+      "sourceHash": "7c78b1d1693fcc6043c80a1e77a211576197d9afeab765aaa20e992b86c27c54",
+      "changeHash": "63d9116ef1a6e12f179e401e27f86b7f0501abe02f7132712481ec01be364f5f"
+    }
+  ]
+}

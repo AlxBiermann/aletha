@@ -1,0 +1,35 @@
+aletha --version: 0.0.0
+doctor: ready
+correct
+correct-fetch
+correct-propose
+depcruise-electron-preset
+drive-electron
+drive-web
+eslint-electron-preset
+eslint-node-preset
+eslint-plugin-bundle
+eslint-react-preset
+eslint-test-preset
+evidence
+gate-codeowners
+gate-protected-paths
+gate-run
+gate-workflow
+hook-stop
+init-detect
+map-drift
+map-lint
+metrics-changes
+metrics-fetch
+metrics-summary
+policy-check
+ratchet
+reference-electron
+reference-next
+reference-vite-react
+skills-lint
+verify-drive
+verify-install
+verify-lint
+verify-new
