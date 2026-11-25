@@ -1,0 +1,1 @@
+verify install: .agents/skills/create-verification-skill already exists; nothing written (remove it to install the generator again)
