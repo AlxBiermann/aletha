@@ -22,7 +22,7 @@ run it. It never prints its own verdict: the runner does.
   `DevTools listening on ws://127.0.0.1:<port>/…`; `launch` reads the port from it and resolves
   to `http://127.0.0.1:<port>`. That address is the app's DevTools endpoint, not a page.
 - `--user-data-dir` is a folder from `ctx.tempDir()`: the profile, with the `localStorage` that
-  holds the dark mode setting, is new and empty in every run and removed after it.
+  holds the dark mode setting, is new in every run and removed after it.
 
 The app has no build, no server, no environment variable, no login and no seed data. The ready
 line came within a few seconds of the start; a drive of one feature took about half a minute on
@@ -61,8 +61,10 @@ URL: the app loads its page itself, from its own files. After that the drivers u
 `click`, `fill`, `press`, `console` and `screenshot` on that session. The handles are roles with
 their accessible names as a snapshot prints them (`role=button[name="Count: 0"]`,
 `role=textbox[name="New todo"]`, `role=button[name="Add"]`, `role=checkbox[name="Dark mode"]`);
-the app has no test ids and no tests of its own. Each driver asserts the state before and after
-its actions in snapshots and ends with `console error` showing `Errors: 0`.
+the app has no test ids. Its only test is the smoke `smoke.mjs` (`pnpm run smoke`), which reads
+the page through element ids in code it runs inside the page and so gives a driver no handles.
+Each driver asserts the state before and after its actions in snapshots and ends with
+`console error` showing `Errors: 0`.
 
 The main process is not driven. What it does is asserted where it reaches the page: the version
 line (feature `version`).

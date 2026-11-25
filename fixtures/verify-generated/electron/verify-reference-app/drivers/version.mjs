@@ -2,6 +2,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+const LINE = /^\s*- paragraph \[ref=\w+\]: (.*)$/gm;
+
 export default async function drive(ctx, app) {
   const web = (label, args, expect = {}) =>
     ctx.aletha(["drive", "web", ...args, "--session", ctx.session], { label, ...expect });
@@ -11,9 +13,11 @@ export default async function drive(ctx, app) {
   const { version } = JSON.parse(readFileSync(manifest, "utf8"));
 
   await web("attach to the app", ["attach", app.url]);
-  await web("the page shows the main process's answer", ["snapshot"], {
-    includes: [`: Electron ${version}`],
-  });
+  const { out } = await web("read the page", ["snapshot"]);
+  const lines = [...out.matchAll(LINE)].map((match) => match[1]);
+  if (lines.length !== 1 || lines[0] !== `Electron ${version}`) {
+    ctx.fail(`the version line reads [${lines.join(", ")}], expected [Electron ${version}]`);
+  }
   await web("the page went on after the answer", ["console", "info"], {
     includes: ["reference app ready"],
   });

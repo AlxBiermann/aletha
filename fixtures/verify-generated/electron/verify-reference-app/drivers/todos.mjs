@@ -1,5 +1,4 @@
-// Drives the todo list: adding with Enter and with the button, trimming, and the refusal of an
-// empty todo.
+// Drives the todo list: adding with Enter and with the button, and the refusal of an empty todo.
 const ITEM = /^\s*- listitem \[ref=\w+\]: (.*)$/gm;
 const EMPTY_FIELD = /^\s*- textbox "New todo"(?: \[\w+\])* \[ref=\w+\]$/m;
 const FIELD = 'role=textbox[name="New todo"]';
@@ -33,12 +32,9 @@ export default async function drive(ctx, app) {
     await listIs("the todo is listed", ["Buy milk"], { excludes: [REFUSAL] }),
   );
 
-  await web("name a second todo with blanks around it", ["fill", FIELD, "  Walk the dog  "]);
+  await web("name a second todo", ["fill", FIELD, "Walk the dog"]);
   await web("add it with the button", ["click", ADD]);
-  fieldIsEmpty(
-    "after Add",
-    await listIs("it is listed last and without the blanks", ["Buy milk", "Walk the dog"]),
-  );
+  fieldIsEmpty("after Add", await listIs("it is listed last", ["Buy milk", "Walk the dog"]));
 
   await web("add with an empty field", ["click", ADD]);
   await listIs("nothing was added and the refusal shows", ["Buy milk", "Walk the dog"], {

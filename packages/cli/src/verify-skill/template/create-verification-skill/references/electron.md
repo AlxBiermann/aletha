@@ -68,8 +68,9 @@ export default async function drive(ctx, app) {
 }
 ```
 
-- `attach` takes exactly `http://127.0.0.1:<port>` (or `localhost`): a DevTools port gives full
-  control of the app, so no other host, no path and no `https:` is accepted.
+- `attach` takes exactly `http://127.0.0.1:<port>`: a DevTools port gives full control of the
+  app, so only an address of this machine is accepted, and the same address with a path was
+  refused.
 - `attach` waits until the app has a window, 30 seconds unless it gets `--timeout <seconds>`, and
   for the page to have loaded. The ready line comes before the window, and the driver adds no
   wait of its own: the first `snapshot` after `attach` showed the loaded page in every run.
@@ -97,7 +98,7 @@ started it, that manager's line about a failed command, with `exit 1`; the sessi
 with the app, so the block that closes it says `closed: session <name> was not open`. No process
 of the app was left after a run.
 
-So the app lives exactly as long as one run, and every run starts it anew with an empty profile.
+So the app lives exactly as long as one run, and every run starts it anew with a new profile.
 What a feature promises about the next start of the app (a setting that is still there after the
 app was quit and opened again) no driver can show: a driver cannot start the app a second time.
 Step 3 of the generator says what becomes of such a feature.
@@ -131,7 +132,8 @@ there, the skill's `Launch` says that the Linux start is unproven.
 
 ## `doctor`
 
-Two things, each with the command of the repository's package manager as its fix:
+Two things, and `xvfb-run` on Linux, each with the command of the repository's package manager
+as its fix:
 
 - The dependencies are installed.
 - Electron's binary is there. It is no package: the `electron` package downloads it in an install

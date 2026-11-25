@@ -26,8 +26,8 @@ reads, for example, `Electron 45.4.1`. There is nothing to click.
 ## Driving it with aletha verify
 
 `aletha verify drive version` reads the version of the installed `electron` package from
-`node_modules/electron/package.json`, attaches to the running app and asserts that a snapshot
-holds an element whose text is `Electron` and exactly that version. Then it asserts
+`node_modules/electron/package.json`, attaches to the running app, reads the one paragraph line
+of a snapshot and fails unless its whole text is `Electron` and that version. Then it asserts
 `reference app ready` in `console info` and `Errors: 0` in `console error`, and takes the
 screenshot `version.png`.
 
