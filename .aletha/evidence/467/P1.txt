@@ -1,0 +1,82 @@
+## the workflow is printed for --cli "<node> <the source CLI>" and read as two jobs
+judge: 5 steps
+publish: 4 steps
+publish has no step with working-directory: pr, path: pr or ../pr
+ok
+
+## judge: the gate step, run as Actions runs it (bash -eo pipefail, RUNNER_TEMP only)
+$ <node> <cli> gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"   (cwd: base/)
+✔ lint
+✖ proofs
+
+✖ proofs
+P1: stale
+fix: run the proofs again
+
+gate: RED (proofs)
+exit 1
+the upload step's file aletha-gate.json exists and names the head commit of pr/
+ok
+
+the hand-over: aletha-gate.json copied into the second RUNNER_TEMP's aletha-gate-results/, which stands for the artifact
+
+## publish: the publishing step creates the three check runs on the head commit
+$ <node> <cli> gate publish --results "$RUNNER_TEMP/aletha-gate-results/aletha-gate.json" --sha "$HEAD_SHA"   (cwd: base/, env: GITHUB_TOKEN=<dummy> HEAD_SHA=<head>)
+published aletha/guardrails: success
+published aletha/evidence: failure
+published aletha/feature-map: neutral
+exit 0
+stub received: aletha/guardrails success, aletha/evidence failure, aletha/feature-map neutral
+the evidence check run's title: 1 of 1 check failed: proofs
+its summary:
+- `proofs`: failed
+
+`proofs` reported:
+
+```text
+P1: stale
+fix: run the proofs again
+```
+ok
+
+## a 403 from the API: every group is still sent, the access is named once, exit 1
+$ <node> <cli> gate publish --results "$RUNNER_TEMP/aletha-gate-results/aletha-gate.json" --sha "$HEAD_SHA"   (cwd: base/, env: GITHUB_TOKEN=<dummy> HEAD_SHA=<head>)
+gate publish: POST /repos/acme/widgets/check-runs: 403 Resource not accessible by integration
+gate publish: POST /repos/acme/widgets/check-runs: 403 Resource not accessible by integration
+gate publish: POST /repos/acme/widgets/check-runs: 403 Resource not accessible by integration
+gate publish: the token needs write access to Checks (in a workflow: permissions: { checks: write }); a pull request from a fork gets a read-only token
+gate publish: not published: aletha/guardrails, aletha/evidence, aletha/feature-map
+exit 1
+the stub received three requests
+ok
+
+## a results file that judged another commit publishes nothing
+$ <node> <cli> gate publish --results "$RUNNER_TEMP/aletha-gate-results/aletha-gate.json" --sha "$HEAD_SHA"   (cwd: base/, env: GITHUB_TOKEN=<dummy> HEAD_SHA=<head>)
+gate publish: the results judge 1111111111111111111111111111111111111111, not <head>; nothing was published
+exit 1
+the stub received nothing
+ok
+
+## a results file whose stored conclusion its checks do not imply publishes nothing
+$ <node> <cli> gate publish --results "$RUNNER_TEMP/aletha-gate-results/aletha-gate.json" --sha "$HEAD_SHA"   (cwd: base/, env: GITHUB_TOKEN=<dummy> HEAD_SHA=<head>)
+gate publish: results invalid: $RUNNER_TEMP/aletha-gate-results/aletha-gate.json
+  groups.1.conclusion: must be failure, as its checks imply
+exit 1
+the stub received nothing
+ok
+
+## a symbolic link at the path is not followed, also to a valid results file
+$ <node> <cli> gate publish --results "$RUNNER_TEMP/aletha-gate-results/aletha-gate.json" --sha "$HEAD_SHA"   (cwd: base/, env: GITHUB_TOKEN=<dummy> HEAD_SHA=<head>)
+gate publish: results not a regular file: $RUNNER_TEMP/aletha-gate-results/aletha-gate.json is a symbolic link, which is not followed
+exit 1
+the stub received nothing
+ok
+
+## a results file over 1 MiB is refused before it is parsed
+$ <node> <cli> gate publish --results "$RUNNER_TEMP/aletha-gate-results/aletha-gate.json" --sha "$HEAD_SHA"   (cwd: base/, env: GITHUB_TOKEN=<dummy> HEAD_SHA=<head>)
+gate publish: results too large: $RUNNER_TEMP/aletha-gate-results/aletha-gate.json: 1048577 bytes, at most 1048576
+exit 1
+the stub received nothing
+ok
+
+drive gate-publish: ok

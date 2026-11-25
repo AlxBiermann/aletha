@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 467,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The printed workflow's gate step and publishing step create the three check runs on the stub, and a 403 is reported",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-publish",
+      "expectExit": 0,
+      "expectOutput": "^stub received: aletha/guardrails success, aletha/evidence failure, aletha/feature-map neutral$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/467/P1.txt",
+      "sourceHash": "e2148a28310ec968c801d45118fcadf79ea27d3d896b95c32fd40da5d7ee0df5",
+      "changeHash": "d1ee2ea12952dd0e54ab45946dad33f05a12fdfc6b644c1949356fa613f3773f"
+    },
+    {
+      "id": "P2",
+      "claim": "Results of another commit are not published",
+      "command": "GITHUB_TOKEN=dummy node packages/cli/src/bin.ts gate publish --results fixtures/gate/results/red.json --sha 2222222222222222222222222222222222222222 --repo acme/widgets --api-url http://127.0.0.1:9",
+      "expectExit": 1,
+      "expectOutput": "^gate publish: the results judge 1{40}, not 2{40}; nothing was published$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/467/P2.txt",
+      "sourceHash": "e2148a28310ec968c801d45118fcadf79ea27d3d896b95c32fd40da5d7ee0df5",
+      "changeHash": "d1ee2ea12952dd0e54ab45946dad33f05a12fdfc6b644c1949356fa613f3773f"
+    },
+    {
+      "id": "P3",
+      "claim": "A results file whose stored conclusion its checks do not imply is refused",
+      "command": "GITHUB_TOKEN=dummy node packages/cli/src/bin.ts gate publish --results fixtures/gate/results/invalid.json --sha 1111111111111111111111111111111111111111 --repo acme/widgets --api-url http://127.0.0.1:9",
+      "expectExit": 1,
+      "expectOutput": "^gate publish: results invalid: fixtures/gate/results/invalid\\.json\\n +groups\\.1\\.conclusion: ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/467/P3.txt",
+      "sourceHash": "e2148a28310ec968c801d45118fcadf79ea27d3d896b95c32fd40da5d7ee0df5",
+      "changeHash": "d1ee2ea12952dd0e54ab45946dad33f05a12fdfc6b644c1949356fa613f3773f"
+    },
+    {
+      "id": "P4",
+      "claim": "Without a token nothing is sent and the needed permission is named",
+      "command": "env -u GITHUB_TOKEN -u GH_TOKEN node packages/cli/src/bin.ts gate publish --results fixtures/gate/results/red.json --sha 1111111111111111111111111111111111111111 --repo acme/widgets",
+      "expectExit": 1,
+      "expectOutput": "^gate publish: no token: set GITHUB_TOKEN or GH_TOKEN[\\s\\S]*permissions: \\{ checks: write \\}",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/467/P4.txt",
+      "sourceHash": "e2148a28310ec968c801d45118fcadf79ea27d3d896b95c32fd40da5d7ee0df5",
+      "changeHash": "d1ee2ea12952dd0e54ab45946dad33f05a12fdfc6b644c1949356fa613f3773f"
+    },
+    {
+      "id": "P5",
+      "claim": "The request bodies, the client's post and the command against a stubbed fetch pass their tests",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/check-run.test.ts packages/cli/src/gate/publish.test.ts packages/cli/src/github/client.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/467/P5.txt",
+      "sourceHash": "e2148a28310ec968c801d45118fcadf79ea27d3d896b95c32fd40da5d7ee0df5",
+      "changeHash": "d1ee2ea12952dd0e54ab45946dad33f05a12fdfc6b644c1949356fa613f3773f"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/467/P6.txt",
+      "sourceHash": "e2148a28310ec968c801d45118fcadf79ea27d3d896b95c32fd40da5d7ee0df5",
+      "changeHash": "d1ee2ea12952dd0e54ab45946dad33f05a12fdfc6b644c1949356fa613f3773f"
+    }
+  ]
+}

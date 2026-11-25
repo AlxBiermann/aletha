@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 467,
+  "reviewer": "omp task subagent (Review467, Review467R2, Review467R3, Review467R4)",
+  "changedHash": "d1ee2ea12952dd0e54ab45946dad33f05a12fdfc6b644c1949356fa613f3773f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/github/client.ts",
+      "line": 243,
+      "summary": "`#read` awaits `response.text()` unguarded, so a connection that ends while the answer's body is read throws a raw `TypeError: terminated` through `send` (`publish.ts:243` only maps `GithubFailure` and `RateLimited`) and out of `runPublish`: the later groups are not sent and no `gate publish: not published:` line is printed (reproduced: abort on request 2 of 3, only guardrails published); fix by catching the body read in `#read` and refusing with `<call>: no response: <reason>`, so the remaining groups are sent and the exit is 1 with the names.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "docs/architecture/check-runs.md",
+      "line": 80,
+      "summary": "The doc, `features/gate-publish.md:22` and the summary's \"A request GitHub refuses does not stop the other two\" claim that a request without an answer still lets the other groups go out, which finding 1 disproves for an answer cut off in its body; fix finding 1 (then the claim holds) or narrow the three texts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/publish.test.ts",
+      "line": null,
+      "summary": "No test covers \"gets no answer\": neither a rejecting `fetch` nor a body that ends early on one of the three requests; add both, asserting three requests, the `no response` line and `not published: <that group>`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/publish.ts",
+      "line": 310,
+      "summary": "The token is blanked only as a whole string after the client has cut the API message to 200 characters (`client.ts` `errorMessage`) and `logSafe` has cut the line, so a message that echoes the token across the cut prints its prefix (reproduced: `… ghs_SECRETSEC...`), against \"never printed (an API message that echoes it shows `***`)\" in `check-runs.md:71` and `gate-publish.md:18`; fix by blanking the token in the client before `errorMessage` cuts, and before `logSafe` in `publishAll`, with a test that puts the token on the cut.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/467/summary.md",
+      "line": null,
+      "summary": "\"Validating a 1 MiB file built for it can take seconds\" understates it: a valid 955 kB file with 75,000 ids in one group's `checks` and `missing` took 42 s on this loaded machine before its three requests went out (quadratic `indexOf`/`includes` in `gate-result.ts` `listIssues` and `check-run.ts` `membersOf`); state the measured order of magnitude against the job's 10-minute timeout, or bound the number of ids per group before validation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/check-runs.md",
+      "line": 76,
+      "summary": "\"its `::` form counts only at the start of a line\" is imprecise if, as I recall and did not check here, the Actions runner trims leading whitespace before looking for `::`, so the two-space indent is no protection; the code is still safe because every problem line starts with a schema key path or `(root)`, so name that as the reason.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/github/client.ts",
+      "line": 207,
+      "summary": "`await response.body?.cancel()` on a 3xx answer is unguarded, so a redirect whose body is already errored throws a raw `TypeError: terminated` out of `runPublish` (probe: one request, no `not published` line), the same crash class as round-1 finding 1; fix by catching the cancel (ignore it, or refuse through `#refuse`) and adding a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/publish.test.ts",
+      "line": 347,
+      "summary": "The rejecting test for the 2000-entry bound covers only `groups.N.checks` and `groups.N.missing`, so deleting the root `checks` entry in `longLists` fails no test although that list has its own pairwise path in `checkIssues`; add a case with 2001 root `checks` (and one with 2000 that is accepted).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/github/client.ts",
+      "line": 262,
+      "summary": "`#body` refuses before `isRateLimit` and the 401/403 access line are evaluated, so a 429 whose body ends early does not end the requests (probe: all three sent) and a 403 whose body ends early prints no access line, against the doc's \"only a rate limit ends the requests\"; fix by deciding the rate limit and the access line from status and headers before the body is read, or say so in the doc.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/publish.ts",
+      "line": 351,
+      "summary": "No test fails if the order blank-then-`logSafe` in `refused` is reverted (the new token test passes on the client's blanking alone), and the GraphQL branch of `errorMessage` has no token test; add a case where only this order protects the token (for example a long `statusText` ending in the token, which the client neither blanks nor cuts) and one GraphQL case.",
+      "resolution": "fixed"
+    }
+  ]
+}
