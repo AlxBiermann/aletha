@@ -121,6 +121,7 @@ export {
   upsertRun,
 } from "./evidence.ts";
 export type { EvidenceBundle, EvidenceRun } from "./evidence.ts";
+export * from "./repo-signals.ts";
 export {
   chapterFileRefusal,
   fileRefusal,
@@ -143,7 +144,13 @@ export {
 } from "./evidence-page.ts";
 export type { CheckedMedia, PageMedia, PageProbe } from "./evidence-page.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
-export { InitHookError, STOP_HOOK_HARNESSES, planStopHook } from "./init-hooks.ts";
+export {
+  InitHookError,
+  STOP_HOOK_HARNESSES,
+  planStopHook,
+  stopHookPath,
+  stopHookWired,
+} from "./init-hooks.ts";
 export type { StopHookHarness, StopHookPlan, StopHookRequest } from "./init-hooks.ts";
 export { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./feature-map.ts";
 export type {

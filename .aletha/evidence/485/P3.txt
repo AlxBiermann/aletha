@@ -1,0 +1,3 @@
+enforced-classes 5
+stop-hooks 0
+gate-workflows 0
