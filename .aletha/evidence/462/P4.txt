@@ -1,0 +1,20 @@
+file:///Users/alexanderbiermann/Develop/trellis-worktrees/462/packages/core/src/init-hooks.ts:113
+  throw new InitHookError([`${path}: ${problem}`]);
+        ^
+
+InitHookError: .codex/hooks.json: holds an array, not a JSON object; make it an object such as {} or delete it, then run again
+    at refuse (file:///Users/alexanderbiermann/Develop/trellis-worktrees/462/packages/core/src/init-hooks.ts:113:9)
+    at parseRoot (file:///Users/alexanderbiermann/Develop/trellis-worktrees/462/packages/core/src/init-hooks.ts:129:5)
+    at planJson (file:///Users/alexanderbiermann/Develop/trellis-worktrees/462/packages/core/src/init-hooks.ts:210:16)
+    at planStopHook (file:///Users/alexanderbiermann/Develop/trellis-worktrees/462/packages/core/src/init-hooks.ts:311:27)
+    at file:///Users/alexanderbiermann/Develop/trellis-worktrees/462/[eval1]:1:62
+    at ModuleJob.run (node:internal/modules/esm/module_job:430:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:268:26)
+    at async ModuleLoader.executeModuleJob (node:internal/modules/esm/loader:265:20)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  issues: [
+    '.codex/hooks.json: holds an array, not a JSON object; make it an object such as {} or delete it, then run again'
+  ]
+}
+
+Node.js v24.14.1

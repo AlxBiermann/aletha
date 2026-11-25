@@ -1,0 +1,4 @@
+claude true
+codex true
+cursor true
+omp true

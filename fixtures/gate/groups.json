@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "checks": [
+    { "id": "format", "phase": "static", "run": "node -e \"process.exit(0)\"" },
+    {
+      "id": "lint",
+      "phase": "static",
+      "group": "guardrails",
+      "run": "node -e \"process.exit(0)\""
+    },
+    {
+      "id": "ratchet",
+      "phase": "static",
+      "group": "guardrails",
+      "run": "node -e \"process.exit(0)\""
+    },
+    {
+      "id": "proofs",
+      "phase": "static",
+      "group": "evidence",
+      "run": "node -e \"console.log('P1: stale'); process.exit(1)\"",
+      "fix": "run the proofs again"
+    }
+  ]
+}

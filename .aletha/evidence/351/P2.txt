@@ -1,0 +1,3 @@
+5:This folder is the list of features; no file lists them by hand. `aletha verify list` prints them
+counter	draft
+second	draft

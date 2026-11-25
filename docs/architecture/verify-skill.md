@@ -51,6 +51,41 @@ share one implementation: `lintMarkdownContract` in `core/src/feature-map.ts` ta
 schema, the required sections and the file kind. A path that is no folder with a `SKILL.md` is
 refused with one line `verify lint: cannot read <dir>: <reason>`.
 
+## `aletha verify new`
+
+`aletha verify new <app> [--root <dir>]` (#351) writes the skeleton the generator skill starts
+from, `<root>/.agents/skills/verify-<app>/`, and prints
+`created: .agents/skills/verify-<app> (<n> files)`. The files are data, not code: the folder
+`cli/src/verify-skill/template/verify-app/` next to the command's source (`new.ts`), copied file
+by file with every `<app>` replaced by the name. A template file that would be code in this repo
+is stored with `.txt` appended (`app.mjs.txt`) and written without it: to the gate's `dead-code`
+check an `app.mjs` under `packages/` that no entry point reaches is an unused file. The command
+adds the empty `drivers/` itself, since git keeps no empty folder.
+
+The skeleton holds `SKILL.md` (`name: verify-<app>`, a placeholder `description`, the six sections
+with one angle-bracket placeholder line each and, in inline code, the commands that are the same
+in every repo), `app.mjs` (its `doctor` and `launch` fail with
+`app.mjs is not written yet: write doctor and launch for this app`) and `features/README.md`: the
+map format, the sentence that the folder is the list, `aletha verify list`, the rule that only
+`aletha verify drive <id> --record` sets `verified`, and "Adding a feature". That README comes
+from the CLI and not from a model, so every repo gets the shape of #294: no table and no line per
+feature, which is what made each new map a merge conflict here.
+
+It is a draft on purpose. `verify lint` on the fresh skeleton exits 1 with the missing feature map
+and one placeholder finding for the description and each section: the list of what the generator
+still has to write. It writes no map and no run record, so nothing can be `verified` before a
+recorded drive; once the placeholders are written out and a map with `status: draft` and its
+driver are added, `verify lint` passes with `0 verified` and `--require-verified` refuses it.
+
+Refusals, one line `verify new: <reason>` each, exit 1, checked before anything is written: an
+`<app>` that is not kebab-case or makes `verify-<app>` longer than a skill name may be (64); a
+`--root` that is no folder; an existing `.agents/skills/verify-<app>` (a broken symlink too); a
+template folder that is missing or empty. The last is what the bundle `tools/vendor/aletha.mjs`
+answers: it does not carry the template, and shipping templates is the publishable build's job
+(#30). An IO error (a file where `.agents/skills` belongs, a folder that may not be written) is
+`verify new: cannot write .agents/skills/verify-<app>: <reason>`; what the command had created
+by then is removed again, so the next try is not refused by the rest of the first.
+
 ## `aletha verify doctor|list|drive <feature>`: the runner
 
 The CLI runs a skill; a generated skill has no runner of its own and never prints its own verdict.
@@ -271,6 +306,49 @@ draft with
 `verify lint: <name> is a draft: no feature has a recorded passing run; run aletha verify drive <feature> --record (features: <ids>)`.
 The committed fixture `fixtures/verify-skill/verify-ok/` stays a draft: a committed record would go
 stale with every fixture edit, so the proofs and tests record in copies.
+
+## The generator skill: `aletha verify install`
+
+The repo interview is the skill `create-verification-skill` (#371), shaped after pstack's skill of
+that name (MIT) and adapted to Aletha's commands. It is a product template, the folder
+`packages/cli/src/verify-skill/template/create-verification-skill/`: text only (`SKILL.md` and
+`references/*.md`), no `scripts/` folder and nothing with a code extension, so `gate:dead-code`
+has nothing to judge there. It lies under `packages/`, not under `.agents/skills/`: this repo's
+agents do not get it offered as a skill, and its `SKILL.md` is an agent path here.
+
+`aletha verify install [--root <dir>]` (`cli/src/verify-skill/install.ts`) copies the template's
+regular files, dotfiles and links left out, to `<root>/.agents/skills/create-verification-skill/`
+and prints `installed: .agents/skills/create-verification-skill (<n> files)`. All or nothing: the
+folder is claimed with one `mkdir`, so an existing folder, file or link of that name is refused
+(`… already exists; nothing written (…)`, exit 1) and left as it is, and a copy that fails removes
+the folder again. The template is read next to the module's source (`import.meta.dirname`); a
+build without it, such as the bundle under `tools/vendor/`, refuses naming the missing folder
+(#30 ships templates in a build). `installGenerator(root)` is the function `aletha init` (#24)
+calls. The installed skill is an ordinary skill of the user's repository: `aletha skills lint`
+checks it, and `aletha verify lint` does not, since it is no `verify-<app>` skill.
+
+What the skill tells the agent, in five steps: interview the repo, not the user (surface, stack
+and package manager, install, build and start, host and port, environment, auth, seed data, what
+ready means, whether two instances can run, the features), and stop with a precise report when
+the checkout does not build or start; generate with `aletha verify new <app>` (#351) and replace
+every placeholder; seed three to five features, each a map and a driver; prove it with
+`aletha verify lint`, `aletha verify doctor`, `aletha verify drive <feature> --record` on at least
+one feature and `aletha verify lint <dir> --require-verified`, committing the run records with the
+skill; hand over what is verified and what stays a draft. A new map is written with
+`status: draft`; the text never tells the agent to write `status: verified` or to change `status`
+afterwards: the command does.
+
+**References by rule.** Knowledge about a stack or a surface lives only in `references/`, where
+the verifier packages of #273 can take it over, and `SKILL.md` names no fixed list of them:
+`references/web.md` for everything `aletha drive web` drives (a web UI, and a Chromium-based
+desktop app once a session is attached), `references/no-driver.md` for a surface it cannot drive
+(the skill is written, `launch` or each driver fails with the reason, the skill stays a draft),
+and `references/<framework>.md` when the folder holds one for the framework the interview found.
+How a session is attached to a desktop app is in that framework's reference; while the folder
+holds none for it, the app is a surface without a driver. So a ticket adds a framework reference
+as a new file without editing `SKILL.md` (#373 `references/next.md`, #374
+`references/electron.md`), and `verify install` copies whatever the folder holds: its tests and
+the `verify-install` drive take the file count from the folder.
 
 ## What the later tickets build on
 

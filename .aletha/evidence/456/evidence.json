@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "issue": 456,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The built-in table holds the five confirmed levels with their criteria, the demotion target and the period",
+      "command": "node --input-type=module -e 'import { levelTable } from \"./packages/core/src/index.ts\"; const t = levelTable(); console.log(t.levels.map((l) => l.level + \" \" + l.name + \" \" + l.criteria.length).join(\", \") + \"; demotion \" + t.demotion.to + \"; window \" + t.windowDays);'",
+      "expectExit": 0,
+      "expectOutput": "^0 Verified 2, 1 Guarded 3, 2 Proven 3, 3 Parallel 1, 4 Factory 0; demotion 2; window 30$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/456/P1.txt",
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
+    },
+    {
+      "id": "P2",
+      "claim": "Four criteria read a summary column with the confirmed threshold, five have no measurement",
+      "command": "node --input-type=module -e 'import { levelTable } from \"./packages/core/src/index.ts\"; console.log(levelTable().levels.flatMap((l) => l.criteria).map((c) => c.id + \"=\" + (c.measure === null ? \"none\" : c.measure.reads + c.measure.op + c.measure.threshold)).join(\" \"));'",
+      "expectExit": 0,
+      "expectOutput": "^verify-skill-ran=none evidence-merged=evidence_changes>=1 presets-baseline=none stop-gate=none required-checks=none evidence-share=evidence_share>=0\\.9 correction-class-enforced=none flake-rate=flake_rate<0\\.02 revert-rate=revert_rate<=0\\.02$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/456/P2.txt",
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
+    },
+    {
+      "id": "P3",
+      "claim": "A criterion that reads token cost is refused with its key path",
+      "command": "node --input-type=module -e 'import { levelTable, parseLevelTable } from \"./packages/core/src/index.ts\"; const t = structuredClone(levelTable()); t.levels[3].criteria[0].measure.reads = \"tokens_per_change\"; parseLevelTable(t);'",
+      "expectExit": 1,
+      "expectOutput": "levels\\.3\\.criteria\\.0\\.measure\\.reads: .*no level criterion reads token cost",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/456/P3.txt",
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
+    },
+    {
+      "id": "P4",
+      "claim": "A demotion target that is no level of the table is refused",
+      "command": "node --input-type=module -e 'import { levelTable, parseLevelTable } from \"./packages/core/src/index.ts\"; const t = structuredClone(levelTable()); t.demotion.to = 7; parseLevelTable(t);'",
+      "expectExit": 1,
+      "expectOutput": "demotion\\.to",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/456/P4.txt",
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
+    },
+    {
+      "id": "P5",
+      "claim": "The other refusals of the schema are unit-tested, each asserting its key path",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/level-table.test.ts -t \"refuses\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/456/P5.txt",
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
+    },
+    {
+      "id": "P6",
+      "claim": "The evaluation is table-tested: reached levels, thresholds at the edge, empty columns, the demotion cap",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/level.test.ts -t \"evaluateLevels\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/456/P6.txt",
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
+    },
+    {
+      "id": "P7",
+      "claim": "The text is tested against the ticket block character for character, and against an open criterion with a triggered demotion",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/level.test.ts -t \"levelText\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/456/P7.txt",
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate is green on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/456/P8.txt",
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
+    }
+  ]
+}

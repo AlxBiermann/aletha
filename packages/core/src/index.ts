@@ -98,6 +98,8 @@ export {
 export type { CorrectionPullsPage, PagedPull } from "./correction-github-api.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";
+export * from "./level.ts";
+export * from "./level-table.ts";
 export {
   EVIDENCE_ROOT,
   EVIDENCE_ROOTS,
@@ -136,6 +138,8 @@ export {
 } from "./evidence-page.ts";
 export type { CheckedMedia, PageMedia, PageProbe } from "./evidence-page.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
+export { InitHookError, STOP_HOOK_HARNESSES, planStopHook } from "./init-hooks.ts";
+export type { StopHookHarness, StopHookPlan, StopHookRequest } from "./init-hooks.ts";
 export { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./feature-map.ts";
 export type {
   FeatureMapCoverage,
@@ -156,6 +160,10 @@ export {
   planCheck,
 } from "./gate-config.ts";
 export type { GateCheck, GateConfig, GatePhase, PlanContext, ResultLine } from "./gate-config.ts";
+export { GATE_GROUPS, gateGroupName, groupConclusion } from "./gate-group.ts";
+export type { GateGroup, GroupConclusion, MemberStatus } from "./gate-group.ts";
+export { GateResultError, buildGateResult, parseGateResult } from "./gate-result.ts";
+export type { CheckOutcome, GateResult, GateResultInput } from "./gate-result.ts";
 export {
   GITHUB_SNAPSHOT_PATH,
   GithubSnapshotError,
@@ -189,6 +197,7 @@ export {
   withJobs,
 } from "./github-snapshot-api.ts";
 export type { ListedJob, ListedRun, PullsPage } from "./github-snapshot-api.ts";
+export * from "./init-detect.ts";
 export {
   CHANGES_COLUMNS,
   CHANGES_NOT_MEASURED,

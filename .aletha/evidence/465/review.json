@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 465,
+  "reviewer": "omp task Ticket465.Review465",
+  "changedHash": "930537f249e30c0a40ad25bb9259c53a44774ab37c6295af41c2f34d2e7da082",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/gate/run.ts",
+      "line": 380,
+      "summary": "A run refused for an unknown `--phase` or a bad `--budget` keeps an older results file, because `optionsOf(flags)` throws before `runGate` reaches `openResults` (reproduced in a `with-copy --git` copy: `echo stale > result.json`, then `--phase bogus --results result.json` and `--budget 0 --results result.json` both exit 1 with `result.json` still present); open the results sink before the flags are parsed (or parse them inside `runGate`) and add both cases to the refused-run `it.each` in `run-result.test.ts`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/465/summary.md",
+      "line": null,
+      "summary": "The summary, `docs/architecture/check-runs.md` (\"No stale and no half file\") and `features/gate-run.md` say an existing file is removed \"before anything else\" so that a refused run leaves none, which is false for the two refusals above; correct the three texts or, better, fix the ordering so they hold.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/gate/run-result.test.ts",
+      "line": 173,
+      "summary": "No test has `--phase` leave a grouped check out: the only `--phase` test asserts `success` for a group that lies wholly in the phase, so a selection that wrongly counted phase-excluded members as judged would pass; add a case (for example `phase: \"exec\"` on a config with a grouped static check) that expects `failure` and the id under `missing`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/gate/run-result.test.ts",
+      "line": 129,
+      "summary": "Neither the atomic write nor the `cannot be written` refusal has a rejecting test: \"atomic\" is asserted only by the directory listing after a successful run, which a plain `writeFileSync(sink.path)` also satisfies; add a test that makes the write fail after the checks (for example a pre-planted `<file>.<pid>.tmp`, or a directory a check puts at the target) and asserts the refusal text, that the planted temporary file is left as it was, and that no results file exists.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run-result.ts",
+      "line": 110,
+      "summary": "`head` is read after the checks and without regard to the work tree's state, so a file names a commit although uncommitted changes were judged (reproduced: modified `README.md`, `head` equals `HEAD`), and without `--root` an exec check can move `HEAD` before it is read; read the commit before the first check and write `null` (or record a `dirty` flag) when `git status --porcelain` is not empty, or state in `check-runs.md` that the publisher must guarantee a clean checkout.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run-result.ts",
+      "line": 31,
+      "summary": "`--results` naming the same file as `--config` deletes the config and then refuses with `gate: no config at …` (reproduced with `--config c.json --results c.json`); refuse it before the `rmSync` when the resolved results path equals the resolved config path.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run-result.ts",
+      "line": 115,
+      "summary": "The temporary name `<file>.<pid>.tmp` is deliberately kept on `EEXIST`, so one left by a killed run blocks every later run that gets the same pid (pids are often stable in containers) with `cannot be written (EEXIST)`; use a random suffix (`randomBytes`) with `wx` instead of the pid.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/gate-result.ts",
+      "line": 78,
+      "summary": "`parseGateResult` accepts a group member that has neither a result nor a `missing` entry, and repeated ids in `groups[].checks` or `missing`, which the writer never produces; it concludes `failure`, so it fails closed, but the claim that it holds what the writer guarantees is not met — refuse both with a key path and a test each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/gate-result.ts",
+      "line": 6,
+      "summary": "The kebab-case id regex and the `group` enum with its message are second copies of those in `gate-config.ts` (checklist item 13); export one definition each (the enum from `gate-group.ts`) and use it in both schemas.",
+      "resolution": "wontfix: the enum is now one definition (`gateGroupSchema` in gate-group.ts, used by both schemas); the id regex stays twice because gate-config.ts is shared with #400 and the ticket limits the change there to the group key"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run-result.ts",
+      "line": 36,
+      "summary": "The \"is the gate config\" guard compares resolved path strings, so another spelling of the same file still deletes the config (reproduced on macOS: `--config c.json --results C.json` removes `c.json`, then refuses with `gate: no config at c.json`; a symlink or hard link to the config would pass the same way). Compare identity instead: `statSync` both with `throwIfNoEntry: false` and refuse when `dev` and `ino` match, with a test that uses a symlink to the config.",
+      "resolution": "fixed"
+    }
+  ]
+}
