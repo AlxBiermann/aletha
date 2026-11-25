@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "issue": 372,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The generated skill is valid and has recorded passing runs of its files as committed",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/vite-react/verify-* --require-verified",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-[a-z0-9-]+ \\([3-5] feature\\(s\\), [1-5] verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/372/P1.txt",
+      "sourceHash": "6b6cf897e561640599015b3d8606041bf4fd6a85f8c243c956e32790fb078b30",
+      "changeHash": "f6f03466f0d3707090be434fac433658ab1ce2d6277d91eda7d5bf1de6d93b93"
+    },
+    {
+      "id": "P2",
+      "claim": "The generated skill seeds three to five feature maps",
+      "command": "n=$(ls fixtures/verify-generated/vite-react/verify-*/features/*.md | grep -cv '/README\\.md$'); echo \"$n maps\"; test \"$n\" -ge 3 && test \"$n\" -le 5",
+      "expectExit": 0,
+      "expectOutput": "^[3-5] maps$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/372/P2.txt",
+      "sourceHash": "6b6cf897e561640599015b3d8606041bf4fd6a85f8c243c956e32790fb078b30",
+      "changeHash": "f6f03466f0d3707090be434fac433658ab1ce2d6277d91eda7d5bf1de6d93b93"
+    },
+    {
+      "id": "P3",
+      "claim": "The generated skill names nothing of this repo's own verify skill",
+      "command": "! grep -rnE 'verify-aletha|reference-vite-react|drive\\.mjs' fixtures/verify-generated/vite-react",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/372/P3.txt",
+      "sourceHash": "6b6cf897e561640599015b3d8606041bf4fd6a85f8c243c956e32790fb078b30",
+      "changeHash": "f6f03466f0d3707090be434fac433658ab1ce2d6277d91eda7d5bf1de6d93b93"
+    },
+    {
+      "id": "P4",
+      "claim": "A change to app.mjs after the recorded run is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=$(echo fixtures/verify-generated/vite-react/verify-*); printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "status verified without a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/372/P4.txt",
+      "sourceHash": "6b6cf897e561640599015b3d8606041bf4fd6a85f8c243c956e32790fb078b30",
+      "changeHash": "f6f03466f0d3707090be434fac433658ab1ce2d6277d91eda7d5bf1de6d93b93"
+    },
+    {
+      "id": "P5",
+      "claim": "The generated doctor fails closed without the fixture's install and names it",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts verify doctor --skill fixtures/verify-generated/vite-react/verify-* --root fixtures/reference/vite-react'",
+      "expectExit": 1,
+      "expectOutput": "^✖ doctor: .*install",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/372/P5.txt",
+      "sourceHash": "6b6cf897e561640599015b3d8606041bf4fd6a85f8c243c956e32790fb078b30",
+      "changeHash": "f6f03466f0d3707090be434fac433658ab1ce2d6277d91eda7d5bf1de6d93b93"
+    },
+    {
+      "id": "P6",
+      "claim": "The reference fixture carries no hint",
+      "command": "test -z \"$(find fixtures/reference/vite-react -name .agents -o -name AGENTS.md)\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/372/P6.txt",
+      "sourceHash": "6b6cf897e561640599015b3d8606041bf4fd6a85f8c243c956e32790fb078b30",
+      "changeHash": "f6f03466f0d3707090be434fac433658ab1ce2d6277d91eda7d5bf1de6d93b93"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/372/P7.txt",
+      "sourceHash": "6b6cf897e561640599015b3d8606041bf4fd6a85f8c243c956e32790fb078b30",
+      "changeHash": "f6f03466f0d3707090be434fac433658ab1ce2d6277d91eda7d5bf1de6d93b93"
+    }
+  ]
+}
