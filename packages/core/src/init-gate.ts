@@ -4,13 +4,17 @@
  * start in baseline mode. Pure planners: they read and write no file; the caller reads the
  * repository, passes what it found, and writes the results. See docs/architecture/init-gate.md.
  */
+import { CORRECTIONS_PATH } from "./correction.ts";
+import { DEFAULT_BASE } from "./gate-config.ts";
 
 /** The ESLint config the `ratchet` row passes with `--config`; ESLint never discovers this name. */
 export const RATCHET_ESLINT_CONFIG_PATH = "eslint.config.ratchet.mjs";
 
-/** The ESLint JSON report of the `ratchet` row, written anew by every run. */
+/**
+ * The ESLint JSON report of the `ratchet` row, written anew by every run. One path per tree: two
+ * runs at the same time in one tree can delete each other's report, and one of them is red.
+ */
 const ESLINT_REPORT = ".aletha/.cache/ratchet-eslint.json";
-const BASE_REF = "refs/remotes/origin/main";
 
 /** The package scripts that become a check when the repository has them, in the gate's order. */
 const SCRIPT_CHECKS = ["lint", "typecheck", "test"] as const;
@@ -111,10 +115,11 @@ export function presetsForStack(stack: string): readonly InitPreset[] {
 /**
  * ESLint with the ratchet config into a fresh report. The old report goes first, so an earlier
  * run's is never read. ESLint's exit 1 (it found violations) passes on, the ratchet judges them;
- * any other failure (exit 2: a crash, a config that does not load) ends the command red.
+ * any other failure (exit 2: a crash, a config that does not load) ends the command red. An exit 1
+ * that left no report (an `eslint` that is not installed) is red in the ratchet, which finds none.
  */
 function lintIntoReport(eslint: string): string {
-  const lint = `${eslint} --config ${RATCHET_ESLINT_CONFIG_PATH} --no-error-on-unmatched-pattern --format json --output-file ${ESLINT_REPORT} .`;
+  const lint = `${eslint} --config ${RATCHET_ESLINT_CONFIG_PATH} --format json --output-file ${ESLINT_REPORT} .`;
   return `mkdir -p .aletha/.cache && rm -f ${ESLINT_REPORT} && { ${lint} || [ "$?" -eq 1 ]; }`;
 }
 
@@ -129,7 +134,7 @@ export function ratchetCommands({ cli, eslint }: RatchetCommandLines): RatchetCo
   const lint = lintIntoReport(eslint.trim());
   const ratchet = `${cli.trim()} ratchet`;
   return {
-    check: `${lint} && ${ratchet} check --eslint-json ${ESLINT_REPORT} --base ${BASE_REF}`,
+    check: `${lint} && ${ratchet} check --eslint-json ${ESLINT_REPORT} --base ${DEFAULT_BASE}`,
     init: `${lint} && ${ratchet} update --init --eslint-json ${ESLINT_REPORT}`,
     update: `${lint} && ${ratchet} update --eslint-json ${ESLINT_REPORT}`,
   };
@@ -145,7 +150,7 @@ function builtinChecks(cli: string): InitialGateCheck[] {
     {
       id: "corrections",
       use: "aletha/corrections",
-      fix: `each line of .aletha/corrections.jsonl is one JSON object; write a line with \`${cli} correct add --class <class> --source <url> --note <sentence>\`, never by hand`,
+      fix: `${CORRECTIONS_PATH} is missing: create it empty; a line that is refused: each line is one JSON object, written with \`${cli} correct add --class <class> --source <url> --note <sentence>\`, not by hand`,
     },
     {
       id: "feature-map",
@@ -175,7 +180,7 @@ export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
     id: "ratchet",
     run: commands.check,
     phase: "static",
-    fix: `no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with \`${commands.update}\``,
+    fix: `ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports; no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with \`${commands.update}\``,
   };
   return {
     schema: 1,
@@ -210,38 +215,53 @@ function stackPresets(presets: readonly string[]): readonly InitPreset[] {
   return STACK_PRESETS.filter((preset) => presets.includes(preset));
 }
 
+/** `key: [` … `],` with one quoted entry per line, the way Prettier breaks a long array. */
+function arrayLines(indent: string, key: string, entries: readonly string[]): string[] {
+  return [
+    `${indent}${key}: [`,
+    ...entries.map((entry) => `${indent}  ${JSON.stringify(entry)},`),
+    `${indent}],`,
+  ];
+}
+
 /**
  * The text of `eslint.config.ratchet.mjs`: the `node` preset of the plugin plus `presets` on every
  * source file, and only the `test` preset on test files (`*.test.*`, `*.spec.*` with a source
  * extension). With `typescript`, TypeScript files are judged too and every file is parsed with
  * the parser of `typescript-eslint`. `noInlineConfig`: an `eslint-disable` comment cannot hide a
- * violation. The text holds no comment, since the config lints itself. Throws an `InitGateError`
- * for a blank or multi-line `plugin` and for a preset other than `react` and `electron`.
+ * violation. The text holds no comment, since the config lints itself, and is laid out as Prettier
+ * with its defaults leaves it. Throws an `InitGateError` for a blank or multi-line `plugin` and
+ * for a preset other than `react` and `electron`.
  */
 export function ratchetEslintConfig({ presets, typescript, plugin }: RatchetEslintInput): string {
   refuse(lineIssues({ plugin }));
   const stack = stackPresets(presets);
   const extensions = [...JS_EXTENSIONS, ...(typescript ? TS_EXTENSIONS : [])].join(",");
   const ignores = [...IGNORED.map((dir) => `**/${dir}/**`), ".aletha/**"];
-  const rules = ["node", ...stack].map((preset) => `...aletha.configs.${preset}.rules`).join(", ");
-  const parser = typescript ? "parser: tseslint.parser, " : "";
   return [
     ...(typescript ? ['import tseslint from "typescript-eslint";'] : []),
     `import aletha from ${JSON.stringify(plugin.trim())};`,
     "",
     `const SOURCE_FILES = ["**/*.{${extensions}}"];`,
     `const TEST_FILES = ["**/*.{test,spec}.{${extensions}}"];`,
-    `const LANGUAGE = { ${parser}parserOptions: { ecmaFeatures: { jsx: true } } };`,
+    "const LANGUAGE = {",
+    ...(typescript ? ["  parser: tseslint.parser,"] : []),
+    "  parserOptions: { ecmaFeatures: { jsx: true } },",
+    "};",
     "",
     "export default [",
-    `  { ignores: ${JSON.stringify(ignores)} },`,
+    "  {",
+    ...arrayLines("    ", "ignores", ignores),
+    "  },",
     "  { linterOptions: { noInlineConfig: true } },",
     "  {",
     "    files: SOURCE_FILES,",
     "    ignores: TEST_FILES,",
     "    languageOptions: LANGUAGE,",
     "    plugins: { aletha },",
-    `    rules: { ${rules} },`,
+    "    rules: {",
+    ...["node", ...stack].map((preset) => `      ...aletha.configs.${preset}.rules,`),
+    "    },",
     "  },",
     "  {",
     "    files: TEST_FILES,",

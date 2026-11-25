@@ -29,12 +29,20 @@ const PLUGIN = join(REPO_ROOT, "packages/eslint-plugin/src/index.ts");
 const REACT_FIXTURES = join(REPO_ROOT, "fixtures/eslint-plugin/react");
 const BASELINE = ".aletha/baseline.json";
 
+/** `word` as one word of a POSIX shell command, whatever it holds. */
+function quote(word: string): string {
+  return `'${word.replaceAll("'", "'\\''")}'`;
+}
+
+const NODE = quote(process.execPath);
+
 /** How this checkout's CLI and ESLint run from a planned repository. */
 const LINES = {
   run: "npm run",
-  cli: `"${process.execPath}" "${BIN}"`,
-  eslint: `"${process.execPath}" "${join(REPO_ROOT, "node_modules/eslint/bin/eslint.js")}"`,
+  cli: `${NODE} ${quote(BIN)}`,
+  eslint: `${NODE} ${quote(join(REPO_ROOT, "node_modules/eslint/bin/eslint.js"))}`,
 };
+const PRETTIER = `${NODE} ${quote(join(REPO_ROOT, "node_modules/prettier/bin/prettier.cjs"))}`;
 const COMMANDS = ratchetCommands(LINES);
 
 const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-init-gate-")));
@@ -74,8 +82,9 @@ function git(dir: string, ...args: string[]): void {
 }
 
 /**
- * Writes what `init` plans into `dir`: the gate config for `scripts` and the ratchet's ESLint
- * config for `stack` with TypeScript on. `typescript-eslint` resolves through a link to this
+ * Writes into `dir` what `init` plans and what its wiring adds: the gate config for `scripts`,
+ * the ratchet's ESLint config for `stack` with TypeScript on, an empty correction queue and the
+ * ignore line for the ESLint report. `typescript-eslint` resolves through a link to this
  * checkout's install; no package manager runs there.
  */
 function writePlan(dir: string, stack: string, scripts: readonly string[]): void {
@@ -84,6 +93,8 @@ function writePlan(dir: string, stack: string, scripts: readonly string[]): void
   writeFileSync(join(dir, GATE_CONFIG_PATH), `${JSON.stringify(config, null, 2)}\n`);
   const eslintConfig = { presets: presetsForStack(stack), typescript: true, plugin: PLUGIN };
   writeFileSync(join(dir, RATCHET_ESLINT_CONFIG_PATH), ratchetEslintConfig(eslintConfig));
+  writeFileSync(join(dir, ".aletha/corrections.jsonl"), "");
+  appendFileSync(join(dir, ".gitignore"), ".aletha/.cache/\n");
   symlinkSync(join(REPO_ROOT, "node_modules"), join(dir, "node_modules"));
 }
 
@@ -96,15 +107,13 @@ function commitAsMain(dir: string): void {
 }
 
 /**
- * A git repository as it stands after `init` in a React app: the planned files, an empty
- * correction queue and two components with effects, committed.
+ * A git repository as it stands after `init` in a React app: what `writePlan` writes and two
+ * components with effects, committed.
  */
 function plannedRepo(name: string): string {
   const dir = join(SCRATCH, name);
   mkdirSync(join(dir, "src"), { recursive: true });
   writePlan(dir, "vite-react", []);
-  writeFileSync(join(dir, ".aletha/corrections.jsonl"), "");
-  writeFileSync(join(dir, ".gitignore"), ".aletha/.cache/\n");
   for (const file of ["effects.jsx", "effects.tsx"]) {
     cpSync(join(REACT_FIXTURES, file), join(dir, "src", file));
   }
@@ -112,9 +121,9 @@ function plannedRepo(name: string): string {
   return dir;
 }
 
-/** The planned gate of `dir`, run by the product's runner with this checkout's CLI. */
-function gate(dir: string, only?: readonly string[]) {
-  return runGate(GATE_CONFIG_PATH, {
+/** The gate at `config` in `dir` (default: the planned one), run by the product's runner with this checkout's CLI. */
+function gate(dir: string, only?: readonly string[], config: string = GATE_CONFIG_PATH) {
+  return runGate(config, {
     cwd: dir,
     env: ENV,
     cliEntry: BIN,
@@ -175,7 +184,16 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(back.report).toContain("src/effects.jsx: aletha/no-use-effect 5 > 4 allowed");
   });
 
-  it("is red on an eslint-disable comment and on a config ESLint cannot load", async () => {
+  it("writes files Prettier's defaults leave as they are", () => {
+    const dir = plannedRepo("format");
+    const checked = sh(
+      dir,
+      `${PRETTIER} --check ${RATCHET_ESLINT_CONFIG_PATH} ${GATE_CONFIG_PATH}`,
+    );
+    expect(checked).toMatchObject({ code: 0 });
+  });
+
+  it("is red on an eslint-disable comment, a config ESLint cannot load and a missing ESLint", async () => {
     const dir = plannedRepo("refusals");
     expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
 
@@ -187,11 +205,19 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(disabled.report).toMatch(/^src\/effects\.jsx:1:1 no rule id: /m);
     writeFileSync(jsx, original);
 
+    const noEslint = initialGateConfig({ ...LINES, eslint: "false", scripts: [] });
+    writeFileSync(join(dir, "no-eslint.json"), JSON.stringify(noEslint));
+    const missing = await gate(dir, ["ratchet"], "no-eslint.json");
+    expect(missing.green).toBe(false);
+    expect(missing.report).toContain("eslint json invalid: .aletha/.cache/ratchet-eslint.json");
+    expect(missing.report).toContain("fix: ESLint did not run or left no report: install eslint");
+
     writeFileSync(join(dir, RATCHET_ESLINT_CONFIG_PATH), "export default [{ rules: 1 }];\n");
     const crashed = await gate(dir, ["ratchet"]);
     expect(crashed.green).toBe(false);
     expect(crashed.report).not.toContain("ratchet ok:");
     expect(crashed.report).not.toContain("ratchet check failed");
+    expect(crashed.report).not.toContain("eslint json invalid");
   });
 
   it("is green on an empty correction queue and red, with the planned fix, without a verify skill", async () => {
@@ -223,7 +249,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
       const { report, green } = await gate(dir);
       expect(green).toBe(false);
       expect(report).toContain(`ratchet: no baseline at ${BASELINE}`);
-      expect(report).toMatch(/^gate: RED \(ratchet, .*feature-map, map-drift\)$/m);
+      expect(report).toMatch(/^gate: RED \(ratchet, feature-map, map-drift\)$/m);
 
       expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
       const ratchet = await gate(dir, ["ratchet"]);

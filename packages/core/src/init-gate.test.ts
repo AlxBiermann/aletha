@@ -12,7 +12,7 @@ import {
 
 const PNPM = { run: "pnpm run", cli: "pnpm exec aletha", eslint: "pnpm exec eslint" };
 const REPORT = ".aletha/.cache/ratchet-eslint.json";
-const LINT = `mkdir -p .aletha/.cache && rm -f ${REPORT} && { pnpm exec eslint --config eslint.config.ratchet.mjs --no-error-on-unmatched-pattern --format json --output-file ${REPORT} . || [ "$?" -eq 1 ]; }`;
+const LINT = `mkdir -p .aletha/.cache && rm -f ${REPORT} && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file ${REPORT} . || [ "$?" -eq 1 ]; }`;
 
 function issuesOf(plan: () => unknown): readonly string[] {
   try {
@@ -76,6 +76,8 @@ describe("initialGateConfig", () => {
     expect(fixes.get("skills")).toBeUndefined();
     expect(fixes.get("ratchet")).toContain(`\`${commands.init}\``);
     expect(fixes.get("ratchet")).toContain(`\`${commands.update}\``);
+    expect(fixes.get("ratchet")).toContain("install eslint and every package");
+    expect(fixes.get("corrections")).toContain(".aletha/corrections.jsonl is missing: create it");
     expect(fixes.get("corrections")).toContain("`pnpm exec aletha correct add --class");
     expect(fixes.get("feature-map")).toContain("`create-verification-skill` skill");
     expect(fixes.get("map-drift")).toContain("`pnpm exec aletha verify drive <feature> --record`");
@@ -137,17 +139,31 @@ describe("ratchetEslintConfig", () => {
         "",
         'const SOURCE_FILES = ["**/*.{js,mjs,cjs,jsx}"];',
         'const TEST_FILES = ["**/*.{test,spec}.{js,mjs,cjs,jsx}"];',
-        "const LANGUAGE = { parserOptions: { ecmaFeatures: { jsx: true } } };",
+        "const LANGUAGE = {",
+        "  parserOptions: { ecmaFeatures: { jsx: true } },",
+        "};",
         "",
         "export default [",
-        '  { ignores: ["**/node_modules/**","**/dist/**","**/build/**","**/out/**","**/.next/**","**/coverage/**",".aletha/**"] },',
+        "  {",
+        "    ignores: [",
+        '      "**/node_modules/**",',
+        '      "**/dist/**",',
+        '      "**/build/**",',
+        '      "**/out/**",',
+        '      "**/.next/**",',
+        '      "**/coverage/**",',
+        '      ".aletha/**",',
+        "    ],",
+        "  },",
         "  { linterOptions: { noInlineConfig: true } },",
         "  {",
         "    files: SOURCE_FILES,",
         "    ignores: TEST_FILES,",
         "    languageOptions: LANGUAGE,",
         "    plugins: { aletha },",
-        "    rules: { ...aletha.configs.node.rules },",
+        "    rules: {",
+        "      ...aletha.configs.node.rules,",
+        "    },",
         "  },",
         "  {",
         "    files: TEST_FILES,",
@@ -170,9 +186,9 @@ describe("ratchetEslintConfig", () => {
     expect(text).toContain('import tseslint from "typescript-eslint";\nimport aletha from');
     expect(text).toContain('["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"]');
     expect(text).toContain('["**/*.{test,spec}.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"]');
-    expect(text).toContain("{ parser: tseslint.parser, parserOptions:");
+    expect(text).toContain("const LANGUAGE = {\n  parser: tseslint.parser,\n  parserOptions:");
     expect(text).toContain(
-      "rules: { ...aletha.configs.node.rules, ...aletha.configs.react.rules, ...aletha.configs.electron.rules },",
+      "    rules: {\n      ...aletha.configs.node.rules,\n      ...aletha.configs.react.rules,\n      ...aletha.configs.electron.rules,\n    },",
     );
   });
 

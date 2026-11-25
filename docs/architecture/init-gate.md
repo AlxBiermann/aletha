@@ -18,6 +18,8 @@ The planners take plain values, not the detection result, so they do not depend 
 
 `run`, `cli`, `eslint` and `plugin` are each one line and not blank; anything else is refused with an `InitGateError` that names the key. `presetsForStack` maps `vite-react` and `next` to `react`, `electron` to `electron`, and every other stack to no preset on top of `node`. `ratchetEslintConfig` refuses a preset other than `react` and `electron` by name.
 
+Two more things the plan relies on are the wiring's to write, since they are not content of the two planned files: an empty `.aletha/corrections.jsonl` (without it the `corrections` row is red, and its `fix` says to create the file empty), and an ignore line for `.aletha/.cache/` in `.gitignore` (the ESLint report lies there and must not be committed).
+
 ## The rows of `.aletha/gate.json`
 
 `initialGateConfig` returns the object; `parseGateConfig` accepts it. The rows, in this order:
@@ -33,13 +35,13 @@ The planners take plain values, not the detection result, so they do not depend 
 
 There is no `budgetSeconds` and no `stop`: the product's defaults apply.
 
-The built-ins' default `fix` texts are written for this repository (they name the `verify-aletha` skill and the `correct` skill). An adopter has neither, so `corrections`, `feature-map` and `map-drift` carry their own `fix`: `corrections` names `<cli> correct add`, `feature-map` and `map-drift` say that a repository without a `verify-<app>` skill runs the `create-verification-skill` skill in its harness, and `map-drift` names `<cli> verify drive <feature> --record`. The default of `skills` fits any repository and stays.
+The built-ins' default `fix` texts are written for this repository (they name the `verify-aletha` skill and the `correct` skill). An adopter has neither, so `corrections`, `feature-map` and `map-drift` carry their own `fix`: `corrections` names the missing file and `<cli> correct add`, `feature-map` and `map-drift` say that a repository without a `verify-<app>` skill runs the `create-verification-skill` skill in its harness, and `map-drift` names `<cli> verify drive <feature> --record`. The default of `skills` fits any repository and stays.
 
 ## Red rows right after `init`
 
 Three rows are red on purpose until the adopter has done what only they can do (PRD J1 step 4: Aletha shows what is missing). Each row's `fix` says what that is:
 
-- `ratchet`: there is no `.aletha/baseline.json` yet. The `fix` holds the command that creates it.
+- `ratchet`: ESLint and the plugin are not installed, and there is no `.aletha/baseline.json` yet. The `fix` names the install and holds the command that creates the baseline.
 - `feature-map` and `map-drift`: there is no `verify-<app>` skill, so no map file. Both built-ins are green only with at least one map.
 
 ## Baseline mode, step by step
@@ -51,7 +53,7 @@ Three rows are red on purpose until the adopter has done what only they can do (
 3. From then on the `ratchet` row is green while no count is above the baseline, and the baseline on a branch may not be above the one at `refs/remotes/origin/main`. A new violation is red; the report shows the rule's message, which names the fix.
 4. After a violation was removed, the adopter lowers the baseline with the second command (`ratchetCommands(…).update`): the same ESLint call, then `<cli> ratchet update --eslint-json .aletha/.cache/ratchet-eslint.json`.
 
-The ESLint call in detail: the old report is deleted first, so a report an earlier run left is never read. ESLint's exit 1 (it found violations) passes on, because the ratchet judges the counts. Every other failure, such as exit 2 for a crash or a config that does not load, ends the row red, and so does a missing report. `--no-error-on-unmatched-pattern` keeps a repository without a single source file from counting as a crash.
+The ESLint call in detail: the old report is deleted first, so a report an earlier run left is never read. ESLint's exit 1 (it found violations) passes on, because the ratchet judges the counts. Every other failure, such as exit 2 for a crash or a config that does not load, ends the row red. An exit 1 that left no report, as from an `eslint` that is not installed, is red in `ratchet check`, which finds no report. The report has one path per tree: two gate runs at the same time in one tree (a stop hook and a pre-push hook) can delete each other's report, and one of them is then red; this repository's own check uses a scratch directory per run instead.
 
 ## The ESLint config
 
@@ -61,7 +63,7 @@ The ESLint call in detail: the old report is deleted first, so a report an earli
 - Test files (`*.test.*` and `*.spec.*` with one of those extensions) get only the `test` preset.
 - `noInlineConfig` is on: an `eslint-disable` comment becomes a message without a rule id, which the ratchet refuses.
 - `node_modules`, `dist`, `build`, `out`, `.next`, `coverage` and `.aletha/` are ignored.
-- The text holds no comment, because the config lints itself and `aletha/no-comments` is on.
+- The text holds no comment, because the config lints itself and `aletha/no-comments` is on. It is laid out as Prettier with its defaults leaves it, so a repository's `prettier --check .` does not fail on a file `init` wrote.
 
 `aletha/no-comments` stays on, as the `node` preset has it (owner's decision, 2026-11-25): the comments a repository has when it starts sit in the baseline, and a new file must do without. This repository's own `eslint.config.ratchet.js` still turns the rule off (#16).
 
@@ -69,8 +71,9 @@ The ESLint call in detail: the old report is deleted first, so a report an earli
 
 - It guesses no framework layer for `aletha/no-use-effect`. The existing effects sit in the baseline; a repository that has a layer where effects belong adds an entry for it to the config by hand.
 - It adds no size or complexity thresholds, unlike this repository's own ratchet config.
-- A count below the baseline is not red, unlike this repository's Stage 0 check: `ratchet check` says so and names `ratchet update`, and the comparison with `refs/remotes/origin/main` keeps a branch from raising the baseline.
-- The base is fixed at `refs/remotes/origin/main`. A repository without that ref (another default branch, no remote yet) gets a red `ratchet` row naming the ref.
+- A count below the baseline is not red, unlike this repository's Stage 0 check. `ratchet check` prints a hint then, but a gate run shows only `✔ ratchet` for a green row, so nobody sees it: until the adopter runs the `update` command, the same file has room for one new violation of that rule. The comparison with `refs/remotes/origin/main` keeps a branch from raising the baseline.
+- The base is fixed at `refs/remotes/origin/main`. A repository without that ref (another default branch, no remote yet) is not planned for: `ratchet check --base` refuses a ref it does not find.
+- Without `typescript`, ESLint's own parser reads a `.js` file as a module. A CommonJS `.js` file with a top-level `return` is then a parse error, which the ratchet refuses, also when creating the baseline. The way out is an entry for those files in the config (`languageOptions: { sourceType: "commonjs" }`); `.cjs` files are read as CommonJS already.
 - It installs nothing. That ESLint and the plugin can be installed from npm is the publishable build's job (#30).
 
 ## Not yet run: the row under `--root`
