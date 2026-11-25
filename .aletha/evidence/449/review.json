@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 449,
+  "reviewer": "omp task Ticket449.Review449",
+  "changedHash": "612f1de4a6bcd32fb8406adfc817ba195d97d1b8fba2ceb2bdfb3f3e4bbbb069",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/449/summary.md",
+      "line": null,
+      "summary": "The summary states \"All 29 drivers of `verify-aletha` and its `doctor` ran green\" and \"the suite (4,463 tests)\" with no transcript behind either, and P11 (`pnpm gate --phase static`) has no run in `evidence.json` yet; capture P11 before ship and either drop the two claims or mark them as run by hand, not proven.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/449/summary.md",
+      "line": null,
+      "summary": "The After-merge step `mv .trellis/.cache .aletha/.cache` nests to `.aletha/.cache/.cache` if anything created `.aletha/.cache` first; say \"run before anything else\" or use `mv .trellis/.cache/* .aletha/.cache/`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence.ts",
+      "line": 22,
+      "summary": "The script's `KEEP_LINES` protects the former root only while `EVIDENCE_ROOTS` stays on one line; if a merge of `main` wraps the array, a re-run rewrites `\".trellis/evidence/\"` and P1 stays green (only P6 goes red), so re-run P6 after every re-application.",
+      "resolution": "wontfix: the line is 88 characters and prettier keeps it on one line; summary.md now says to run `node tools/evidence.mjs rerun` after every re-application, which runs P6"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/corrections/walkthrough/test-inherits-ambient-env.json",
+      "line": null,
+      "summary": "The table rewrote blob URLs to `…/blob/<sha>/.aletha/evidence/…` and the check command to `.aletha/policy.json`, but at those cited commits the paths are `.trellis/…`; the same applies to the other two walkthrough proposals and `triaged.jsonl`. It follows the ticket's rule and the sources still parse as review findings (occurrence keys ignore the root), so accept it or note it in the walkthrough doc.",
+      "resolution": "wontfix: the ticket sends every tracked text file outside the evidence records through the table; summary.md names it under Risks and deviations"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/evidence-comment.mjs",
+      "line": 15,
+      "summary": "The marker became `<!-- aletha:evidence-page -->`, so a PR that already carries a comment with the old marker gets a second comment instead of an update (one PR is open, #34); accept or delete old comments by hand.",
+      "resolution": "wontfix: the marker is a form of the name and goes through the table; summary.md names it under Risks and deviations"
+    }
+  ]
+}
