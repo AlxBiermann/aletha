@@ -132,8 +132,8 @@ there, the skill's `Launch` says that the Linux start is unproven.
 
 ## `doctor`
 
-Two things, and `xvfb-run` on Linux, each with the command of the repository's package manager
-as its fix:
+Two things, each with the command of the repository's package manager as its fix; on Linux
+`xvfb-run` as well, as the section above says:
 
 - The dependencies are installed.
 - Electron's binary is there. It is no package: the `electron` package downloads it in an install
