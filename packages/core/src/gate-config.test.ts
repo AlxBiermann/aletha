@@ -591,4 +591,12 @@ describe("planCheck: built-in aletha/evidence", () => {
   it("aletha/evidence: a row's own fix replaces the built-in's", () => {
     expect(planCheck(owned, { cli })).toMatchObject({ fix: "node tools/evidence.mjs rerun" });
   });
+
+  it("aletha/evidence takes the group evidence, the result it is made for", () => {
+    const [grouped] = parseGateConfig({
+      schema: 1,
+      checks: [{ id: "evidence", use: "aletha/evidence", group: "evidence" }],
+    }).checks;
+    expect(grouped).toMatchObject({ use: "aletha/evidence", group: "evidence" });
+  });
 });

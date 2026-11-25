@@ -76,9 +76,10 @@ status: verified
   proof run; red without a record, on an invalid record, and on a failed or stale run, each line
   naming the record and the run (feature map `evidence`). The branch prefix that makes a branch a
   ticket branch comes from the judge's `.aletha/policy.json` (`ALETHA_GATE_JUDGE`), so under
-  `--root` a judged tree cannot change it. Pinned in
-  `packages/cli/src/gate/run-builtin.test.ts` and `packages/core/src/gate-config.test.ts`; the
-  driver of this feature does not run it.
+  `--root` a judged tree cannot change it. The `use` name only selects the command: the row
+  counts for the published result `aletha/evidence` when it also carries `"group": "evidence"`.
+  Pinned in `packages/cli/src/gate/run-builtin.test.ts` and
+  `packages/core/src/gate-config.test.ts`; the driver of this feature does not run it.
 - `aletha/corrections` runs `correct check --file .aletha/corrections.jsonl`, `aletha/skills`
   runs `skills lint`, `aletha/codeowners` runs `gate codeowners --check .github/CODEOWNERS`, the
   same way (running CLI, own process group, budget, fail closed). Result lines:

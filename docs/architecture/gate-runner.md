@@ -120,3 +120,7 @@
     sets these itself and must not take them from the tree it judges.
   - `evidence check` is on the allow-list of `tools/lib/bundle-callers.test.mjs`: it runs no code
     of the tree it judges. This repository's own row `evidence` switches in #403.
+  - A repository puts it into the published result of the same name with the check's `group` key
+    (#465, `check-runs.md`): `{ "id": "evidence", "use": "aletha/evidence", "group": "evidence" }`.
+    The `use` name selects the command; the `group` key alone decides which published result
+    (`aletha/evidence`) the row counts for.
