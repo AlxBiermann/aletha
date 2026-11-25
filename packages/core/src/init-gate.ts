@@ -1,0 +1,275 @@
+/**
+ * The first gate of a repository that starts with Aletha (`aletha init`, PRD J1 step 5): what its
+ * `.aletha/gate.json` and its ESLint config for the ratchet must contain, so the guardrail presets
+ * start in baseline mode. Pure planners: they read and write no file; the caller reads the
+ * repository, passes what it found, and writes the results. See docs/architecture/init-gate.md.
+ */
+import { CORRECTIONS_PATH } from "./correction.ts";
+import { DEFAULT_BASE } from "./gate-config.ts";
+
+/** The ESLint config the `ratchet` row passes with `--config`; ESLint never discovers this name. */
+export const RATCHET_ESLINT_CONFIG_PATH = "eslint.config.ratchet.mjs";
+
+/**
+ * The ESLint JSON report of the `ratchet` row, written anew by every run. One path per tree: two
+ * runs at the same time in one tree can delete each other's report, and one of them is red.
+ */
+const ESLINT_REPORT = ".aletha/.cache/ratchet-eslint.json";
+
+/** The package scripts that become a check when the repository has them, in the gate's order. */
+const SCRIPT_CHECKS = ["lint", "typecheck", "test"] as const;
+
+/** The presets a stack adds to `node`, which every repository gets. */
+const STACK_PRESETS = ["react", "electron"] as const;
+export type InitPreset = (typeof STACK_PRESETS)[number];
+
+const PRESETS_OF_STACK: Readonly<Record<string, readonly InitPreset[]>> = {
+  "vite-react": ["react"],
+  next: ["react"],
+  electron: ["electron"],
+};
+
+/** One row of the planned gate config, in the form `.aletha/gate.json` holds it. */
+export interface InitialGateCheck {
+  readonly id: string;
+  readonly run?: string;
+  readonly use?: string;
+  readonly fix?: string;
+  readonly phase?: "static";
+}
+
+/** The planned `.aletha/gate.json`: `JSON.stringify` it; `parseGateConfig` accepts the result. */
+export interface InitialGateConfig {
+  readonly schema: 1;
+  readonly checks: readonly InitialGateCheck[];
+}
+
+/** How the target repository runs things; each a command line: one line, not blank. */
+export interface RatchetCommandLines {
+  /** The Aletha CLI, for example `pnpm exec aletha`. */
+  readonly cli: string;
+  /** The repository's ESLint, for example `pnpm exec eslint`. */
+  readonly eslint: string;
+}
+
+export interface InitialGateInput extends RatchetCommandLines {
+  /** The script names of the repository's `package.json`. */
+  readonly scripts: readonly string[];
+  /** The prefix that runs a package script, for example `pnpm run`. */
+  readonly run: string;
+}
+
+export interface RatchetEslintInput {
+  /** The presets on top of `node`: `presetsForStack(<detected stack>)`. */
+  readonly presets: readonly string[];
+  /** Whether TypeScript files are judged too, parsed with the parser of `typescript-eslint`. */
+  readonly typescript: boolean;
+  /** The module specifier the config imports the plugin from, for example `@aletha/eslint-plugin`. */
+  readonly plugin: string;
+}
+
+/** The shell commands of baseline mode in the target repository, each one line. */
+export interface RatchetCommands {
+  /** The `ratchet` row: lint into a fresh report, then `ratchet check` against the baseline. */
+  readonly check: string;
+  /** Creates the first `.aletha/baseline.json` from the violations the repository has now. */
+  readonly init: string;
+  /** Lowers the baseline after a violation was removed. */
+  readonly update: string;
+}
+
+/** Input a planner refuses; `issues` holds one `<key>: <message>` line per problem. */
+export class InitGateError extends Error {
+  readonly issues: readonly string[];
+
+  constructor(issues: readonly string[]) {
+    super(issues.join("\n"));
+    this.name = "InitGateError";
+    this.issues = issues;
+  }
+}
+
+const LINE_BREAK = /[\n\r\u2028\u2029]/;
+
+/** One issue per key of `lines` whose value is blank, has a line break or a NUL byte. */
+function lineIssues(lines: Readonly<Record<string, string>>): string[] {
+  return Object.entries(lines).flatMap(([key, value]) => {
+    if (value.trim() === "") return [`${key}: must not be blank`];
+    if (LINE_BREAK.test(value) || value.includes("\0")) return [`${key}: must be one line`];
+    return [];
+  });
+}
+
+function refuse(issues: readonly string[]): void {
+  if (issues.length > 0) throw new InitGateError(issues);
+}
+
+/**
+ * The presets the ratchet config adds to `node` for a detected stack: `react` for `vite-react` and
+ * `next`, `electron` for `electron`, none for `node` or a stack no preset covers.
+ */
+export function presetsForStack(stack: string): readonly InitPreset[] {
+  return Object.hasOwn(PRESETS_OF_STACK, stack) ? (PRESETS_OF_STACK[stack] ?? []) : [];
+}
+
+/**
+ * ESLint with the ratchet config into a fresh report. The old report goes first, so an earlier
+ * run's is never read. ESLint's exit 1 (it found violations) passes on, the ratchet judges them;
+ * any other failure (exit 2: a crash, a config that does not load) ends the command red. An exit 1
+ * that left no report (an `eslint` that is not installed) is red in the ratchet, which finds none.
+ */
+function lintIntoReport(eslint: string): string {
+  const lint = `${eslint} --config ${RATCHET_ESLINT_CONFIG_PATH} --format json --output-file ${ESLINT_REPORT} .`;
+  return `mkdir -p .aletha/.cache && rm -f ${ESLINT_REPORT} && { ${lint} || [ "$?" -eq 1 ]; }`;
+}
+
+/**
+ * The commands of baseline mode for a repository whose CLI and ESLint run as `cli` and `eslint`:
+ * the `ratchet` row of the gate, the command that creates the first baseline (what `init` prints
+ * as the next step), and the one that lowers it. Each runs in the repository root under `sh`.
+ * Throws an `InitGateError` for a blank or multi-line `cli` or `eslint`.
+ */
+export function ratchetCommands({ cli, eslint }: RatchetCommandLines): RatchetCommands {
+  refuse(lineIssues({ cli, eslint }));
+  const lint = lintIntoReport(eslint.trim());
+  const ratchet = `${cli.trim()} ratchet`;
+  return {
+    check: `${lint} && ${ratchet} check --eslint-json ${ESLINT_REPORT} --base ${DEFAULT_BASE}`,
+    init: `${lint} && ${ratchet} update --init --eslint-json ${ESLINT_REPORT}`,
+    update: `${lint} && ${ratchet} update --eslint-json ${ESLINT_REPORT}`,
+  };
+}
+
+const NO_VERIFY_SKILL =
+  "a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness";
+
+/** The built-in rows, each with a `fix` an adopting repository can follow where the default cannot. */
+function builtinChecks(cli: string): InitialGateCheck[] {
+  return [
+    { id: "skills", use: "aletha/skills" },
+    {
+      id: "corrections",
+      use: "aletha/corrections",
+      fix: `${CORRECTIONS_PATH} is missing: create it empty; a line that is refused: each line is one JSON object, written with \`${cli} correct add --class <class> --source <url> --note <sentence>\`, not by hand`,
+    },
+    {
+      id: "feature-map",
+      use: "aletha/map-lint",
+      fix: `${NO_VERIFY_SKILL}; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders`,
+    },
+    {
+      id: "map-drift",
+      use: "aletha/map-drift",
+      fix: `${NO_VERIFY_SKILL}; otherwise update each named map file, drive its feature again with \`${cli} verify drive <feature> --record\`, and commit the map with the change`,
+    },
+  ];
+}
+
+/**
+ * The first `.aletha/gate.json` of a repository: one row per script among `lint`, `typecheck` and
+ * `test` it has (phase `exec`: they run its code), the `ratchet` row (`static`), then the
+ * built-ins `skills`, `corrections`, `feature-map` and `map-drift`. No `budgetSeconds` and no
+ * `stop`: the product's defaults apply. Throws an `InitGateError` for a blank or multi-line `run`,
+ * `cli` or `eslint`.
+ */
+export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
+  const { scripts, run, cli, eslint } = input;
+  refuse(lineIssues({ run, cli, eslint }));
+  const commands = ratchetCommands({ cli, eslint });
+  const ratchet: InitialGateCheck = {
+    id: "ratchet",
+    run: commands.check,
+    phase: "static",
+    fix: `ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports; no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with \`${commands.update}\``,
+  };
+  return {
+    schema: 1,
+    checks: [
+      ...SCRIPT_CHECKS.filter((script) => scripts.includes(script)).map((script) => ({
+        id: script,
+        run: `${run.trim()} ${script}`,
+      })),
+      ratchet,
+      ...builtinChecks(cli.trim()),
+    ],
+  };
+}
+
+const JS_EXTENSIONS = ["js", "mjs", "cjs", "jsx"];
+const TS_EXTENSIONS = ["ts", "mts", "cts", "tsx"];
+const IGNORED = ["node_modules", "dist", "build", "out", ".next", "coverage"];
+
+function isInitPreset(preset: string): preset is InitPreset {
+  return (STACK_PRESETS as readonly string[]).includes(preset);
+}
+
+/** The known presets among `presets`, each once, in the order of `STACK_PRESETS`; refuses others. */
+function stackPresets(presets: readonly string[]): readonly InitPreset[] {
+  const unknown = presets.filter((preset) => !isInitPreset(preset));
+  refuse(
+    unknown.map(
+      (preset) =>
+        `presets: unknown preset ${JSON.stringify(preset)}; known: ${STACK_PRESETS.join(", ")} (node and test are always applied)`,
+    ),
+  );
+  return STACK_PRESETS.filter((preset) => presets.includes(preset));
+}
+
+/** `key: [` … `],` with one quoted entry per line, the way Prettier breaks a long array. */
+function arrayLines(indent: string, key: string, entries: readonly string[]): string[] {
+  return [
+    `${indent}${key}: [`,
+    ...entries.map((entry) => `${indent}  ${JSON.stringify(entry)},`),
+    `${indent}],`,
+  ];
+}
+
+/**
+ * The text of `eslint.config.ratchet.mjs`: the `node` preset of the plugin plus `presets` on every
+ * source file, and only the `test` preset on test files (`*.test.*`, `*.spec.*` with a source
+ * extension). With `typescript`, TypeScript files are judged too and every file is parsed with
+ * the parser of `typescript-eslint`. `noInlineConfig`: an `eslint-disable` comment cannot hide a
+ * violation. The text holds no comment, since the config lints itself, and is laid out as Prettier
+ * with its defaults leaves it. Throws an `InitGateError` for a blank or multi-line `plugin` and
+ * for a preset other than `react` and `electron`.
+ */
+export function ratchetEslintConfig({ presets, typescript, plugin }: RatchetEslintInput): string {
+  refuse(lineIssues({ plugin }));
+  const stack = stackPresets(presets);
+  const extensions = [...JS_EXTENSIONS, ...(typescript ? TS_EXTENSIONS : [])].join(",");
+  const ignores = [...IGNORED.map((dir) => `**/${dir}/**`), ".aletha/**"];
+  return [
+    ...(typescript ? ['import tseslint from "typescript-eslint";'] : []),
+    `import aletha from ${JSON.stringify(plugin.trim())};`,
+    "",
+    `const SOURCE_FILES = ["**/*.{${extensions}}"];`,
+    `const TEST_FILES = ["**/*.{test,spec}.{${extensions}}"];`,
+    "const LANGUAGE = {",
+    ...(typescript ? ["  parser: tseslint.parser,"] : []),
+    "  parserOptions: { ecmaFeatures: { jsx: true } },",
+    "};",
+    "",
+    "export default [",
+    "  {",
+    ...arrayLines("    ", "ignores", ignores),
+    "  },",
+    "  { linterOptions: { noInlineConfig: true } },",
+    "  {",
+    "    files: SOURCE_FILES,",
+    "    ignores: TEST_FILES,",
+    "    languageOptions: LANGUAGE,",
+    "    plugins: { aletha },",
+    "    rules: {",
+    ...["node", ...stack].map((preset) => `      ...aletha.configs.${preset}.rules,`),
+    "    },",
+    "  },",
+    "  {",
+    "    files: TEST_FILES,",
+    "    languageOptions: LANGUAGE,",
+    "    plugins: { aletha },",
+    "    rules: { ...aletha.configs.test.rules },",
+    "  },",
+    "];",
+    "",
+  ].join("\n");
+}

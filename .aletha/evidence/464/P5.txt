@@ -1,0 +1,19 @@
+file:///Users/alexanderbiermann/Develop/trellis-worktrees/464/packages/core/src/init-gate.ts:104
+  if (issues.length > 0) throw new InitGateError(issues);
+                               ^
+
+InitGateError: presets: unknown preset "vue"; known: react, electron (node and test are always applied)
+    at refuse (file:///Users/alexanderbiermann/Develop/trellis-worktrees/464/packages/core/src/init-gate.ts:104:32)
+    at stackPresets (file:///Users/alexanderbiermann/Develop/trellis-worktrees/464/packages/core/src/init-gate.ts:209:3)
+    at ratchetEslintConfig (file:///Users/alexanderbiermann/Develop/trellis-worktrees/464/packages/core/src/init-gate.ts:238:17)
+    at file:///Users/alexanderbiermann/Develop/trellis-worktrees/464/[eval1]:1:69
+    at ModuleJob.run (node:internal/modules/esm/module_job:430:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:268:26)
+    at async ModuleLoader.executeModuleJob (node:internal/modules/esm/loader:265:20)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  issues: [
+    'presets: unknown preset "vue"; known: react, electron (node and test are always applied)'
+  ]
+}
+
+Node.js v24.14.1
