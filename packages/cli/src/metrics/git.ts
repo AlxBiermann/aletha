@@ -153,3 +153,53 @@ export function readBundleAt(sha: string, dir: string, cwd: string): BundleFiles
   const entries = found.map(({ name, isFile }) => ({ name, isFile }));
   return { text: git(["cat-file", "blob", bundle.oid], cwd) ?? "", entries };
 }
+
+/** One regular file in the tree of a commit: its repo-relative path, blob id and size in bytes. */
+export interface TreeFile {
+  readonly path: string;
+  readonly oid: string;
+  readonly size: number;
+}
+
+/** One `git ls-tree -l -z` line: `<mode> <type> <oid> <size or ->\t<path>`. */
+const SIZED_ENTRY = /^(\d+) (\w+) ([0-9a-f]+) +(\d+|-)\t(.*)$/s;
+
+function treeFile(line: string): TreeFile | null {
+  const match = SIZED_ENTRY.exec(line);
+  if (match === null) return null;
+  const [, mode, type, oid = "", size = "", path = ""] = match;
+  const regular = type === "blob" && (mode === "100644" || mode === "100755");
+  return regular ? { path, oid, size: Number(size) } : null;
+}
+
+/**
+ * The regular files in the whole tree of commit `sha` (`git ls-tree -r`), whatever the working
+ * directory holds. A symlink (mode 120000) and a submodule entry (a commit) are not listed, so
+ * nothing is followed out of the tree.
+ */
+export function readTreeFiles(sha: string, cwd: string): TreeFile[] {
+  const listing = git(["ls-tree", "-r", "-z", "-l", "--full-tree", sha], cwd) ?? "";
+  return listing.split("\0").flatMap((line) => treeFile(line) ?? []);
+}
+
+/**
+ * The text of each of `paths` that `files` (of `readTreeFiles`) lists, by path, read from the
+ * blob (`git cat-file blob`, which runs no textconv or filter). A path the commit lacks, a blob
+ * larger than `maxBytes` and a blob git cannot read are left out. Bytes that are no UTF-8 become
+ * U+FFFD.
+ */
+export function readTreeTexts(
+  files: readonly TreeFile[],
+  paths: readonly string[],
+  cwd: string,
+  maxBytes: number,
+): Record<string, string> {
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  const texts = paths.flatMap((path): [string, string][] => {
+    const file = byPath.get(path);
+    if (file === undefined || file.size > maxBytes) return [];
+    const text = git(["cat-file", "blob", file.oid], cwd, true);
+    return text === null ? [] : [[path, text]];
+  });
+  return Object.fromEntries(texts);
+}
