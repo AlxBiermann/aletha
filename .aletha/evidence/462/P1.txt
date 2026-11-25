@@ -1,0 +1,13 @@
+.cursor/hooks.json
+{
+  "version": 1,
+  "hooks": {
+    "stop": [
+      {
+        "command": "npx aletha hook stop --harness cursor",
+        "timeout": 180
+      }
+    ]
+  }
+}
+
