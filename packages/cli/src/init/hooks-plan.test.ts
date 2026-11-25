@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { STOP_HOOK_HARNESSES, planStopHook } from "@aletha/core";
 import type { StopHookHarness } from "@aletha/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 /** The CLI of this checkout as the planned files call it; quoted, so a path with spaces works. */
@@ -151,6 +151,17 @@ async function ompStopHandler(file: string): Promise<OmpHandler> {
 }
 
 describe("planStopHook: the planned omp module", () => {
+  // The module starts its command with this process's environment, as it does inside omp: the
+  // variables `ENV` leaves out must not reach the hook here either.
+  beforeEach(() => {
+    for (const key of Object.keys(process.env)) {
+      if (key.startsWith("GIT_") || key.startsWith("ALETHA_")) vi.stubEnv(key, undefined);
+    }
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("registers one session_stop handler that lets main stop and holds a ticket branch", async () => {
     const { dir, file } = repo("omp");
     const handler = await ompStopHandler(file);

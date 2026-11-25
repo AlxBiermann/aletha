@@ -115,6 +115,21 @@ describe.each(JSON_HARNESSES)("planStopHook: %s", (harness) => {
     expect(planned).toBe(withList([shape.item(command)]));
   });
 
+  it("a larger timeout set by hand stays, with the same and with another command line", () => {
+    const withList = (list: object[]) => json({ version: 1, hooks: { [shape.event]: list } });
+    const raised = withList([shape.item(command, 600)]);
+    expect(plan(harness, raised)).toBe(raised);
+    const earlier = withList([shape.item(`yarn aletha hook stop --harness ${harness}`, 600)]);
+    expect(plan(harness, earlier)).toBe(raised);
+  });
+
+  it("several earlier entries are all set and none is added", () => {
+    const withList = (list: object[]) => json({ version: 1, hooks: { [shape.event]: list } });
+    const old = (cli: string) => shape.item(`${cli} hook stop --harness ${harness}`, 30);
+    const planned = plan(harness, withList([old("yarn aletha"), foreign, old("bunx aletha")]));
+    expect(planned).toBe(withList([shape.item(command), foreign, shape.item(command)]));
+  });
+
   it("foreign hooks: every key, group and hook stays in its order, ours goes last", () => {
     const existing = {
       zeta: { nested: [1, 2, { deep: null }] },
@@ -231,7 +246,7 @@ describe("planStopHook: omp", () => {
 describe("planStopHook: the CLI command line", () => {
   it.each(STOP_HOOK_HARNESSES)("%s: refuses a blank or multi-line cli, naming the file", (name) => {
     const path = name === "omp" ? ".omp/hooks/pre/aletha.ts" : SHAPES[name].path;
-    for (const cli of ["", "  \t", "npx aletha\nrm -rf x", "npx aletha\r"]) {
+    for (const cli of ["", "  \t\n", "npx aletha\nrm -rf x", "npx\raletha"]) {
       const issues = issuesOf(name, null, cli);
       expect(issues).toHaveLength(1);
       expect(issues[0]?.startsWith(`${path}: the CLI command line ${JSON.stringify(cli)} `)).toBe(
@@ -243,6 +258,18 @@ describe("planStopHook: the CLI command line", () => {
 
   it("refuses the cli before it reads an existing file", () => {
     expect(issuesOf("claude", "{ nope", "")[0]).toContain("the CLI command line");
+  });
+
+  it("uses the cli without the blanks around it", () => {
+    expect(plan("cursor", null, "  npx aletha \t")).toBe(plan("cursor", null));
+    expect(plan("omp", null, " npx aletha ")).toBe(plan("omp", null));
+  });
+
+  it.each(["constructor", "__proto__", "vim", ""])("refuses the unknown harness %j", (name) => {
+    const issues = issuesOf(name as StopHookHarness, null);
+    expect(issues).toEqual([
+      `harness: ${JSON.stringify(name)} is not a harness a stop hook is planned for; pass one of claude, omp, cursor, codex`,
+    ]);
   });
 
   it("puts the error's issues into its message and names itself", () => {

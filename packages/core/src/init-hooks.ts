@@ -122,7 +122,7 @@ function parseRoot(path: string, existing: string): JsonObject {
     const cause = error instanceof Error ? error.message : String(error);
     refuse(
       path,
-      `is not valid JSON (${cause}); correct it by hand (plain JSON: no comments, no trailing commas) or delete it, then run again`,
+      `is not valid JSON (${cause}); correct it by hand (plain JSON: no comments, no trailing commas, no byte-order mark) or delete it, then run again`,
     );
   }
   if (!isObject(value)) {
@@ -172,26 +172,31 @@ function serialize(root: JsonObject): string {
   return `${JSON.stringify(root, null, 2)}\n`;
 }
 
+/** A handler's timeout that gives the gate its time: the planned one, or a larger one set by hand. */
+function longEnough(timeout: unknown): boolean {
+  return typeof timeout === "number" && timeout >= TIMEOUT_SECONDS;
+}
+
 /**
  * Puts `command` into the stop list of `root`; false when the file needs no change. A handler whose
- * command ends with `suffix` is Aletha's from an earlier run: its command and timeout are set and
- * nothing is added. Without one, the entry goes to the end of the list, after the hooks the repo
- * already has.
+ * command ends with `suffix` is Aletha's from an earlier run: its command is set, its timeout too
+ * unless it is already long enough, and nothing is added. Without one, the entry goes to the end of
+ * the list, after the hooks the repo already has.
  */
 function wire(layout: JsonLayout, root: JsonObject, command: string, suffix: string): boolean {
   const list = stopList(layout, root);
   const ours = handlers(layout, list).filter(
     (handler) => typeof handler.command === "string" && handler.command.endsWith(suffix),
   );
-  const current = ours.every(
-    (handler) => handler.command === command && handler.timeout === TIMEOUT_SECONDS,
+  const stale = ours.filter(
+    (handler) => handler.command !== command || !longEnough(handler.timeout),
   );
   const versionMissing = layout.versioned && !Object.hasOwn(root, "version");
-  if (ours.length > 0 && current && !versionMissing) return false;
+  if (ours.length > 0 && stale.length === 0 && !versionMissing) return false;
   if (ours.length === 0) list.push(entry(layout, command));
-  for (const handler of ours) {
+  for (const handler of stale) {
     handler.command = command;
-    handler.timeout = TIMEOUT_SECONDS;
+    if (!longEnough(handler.timeout)) handler.timeout = TIMEOUT_SECONDS;
   }
   if (versionMissing) root.version = 1;
   return true;
@@ -277,19 +282,27 @@ export default function aletha(pi: ExtensionAPI): void {
  * The JSON files (Claude Code, Cursor, Codex) are merged: every other key, hook group and hook
  * stays, in its order, and the Aletha entry goes after the stop hooks the file already has. A file
  * that already holds the entry comes back byte for byte; an entry from an earlier run with another
- * command line gets the new command and timeout. A changed file is written as two-space JSON, so
- * its values stay and its layout does not. Text that is no JSON object (comments included), or a
+ * command line gets the new command, and the timeout unless a larger one was set by hand. A
+ * changed file is written as two-space JSON, so its layout does not stay (and a number is written
+ * as JavaScript prints it). Text that is no JSON object (comments included), or a
  * `hooks` or stop list of another type, throws an `InitHookError` that names the file and the fix.
  *
  * The omp module is Aletha's own file: `existing` is not read and the module is written whole.
+ * `cli` is used without the blanks around it.
  */
 export function planStopHook(request: StopHookRequest): StopHookPlan {
-  const { harness, cli, existing } = request;
+  const { harness, existing } = request;
+  if (!STOP_HOOK_HARNESSES.includes(harness)) {
+    throw new InitHookError([
+      `harness: ${JSON.stringify(harness)} is not a harness a stop hook is planned for; pass one of ${STOP_HOOK_HARNESSES.join(", ")}`,
+    ]);
+  }
+  const cli = request.cli.trim();
   const path = harness === "omp" ? OMP_PATH : JSON_LAYOUTS[harness].path;
-  if (cli.trim() === "" || /[\r\n]/.test(cli)) {
+  if (cli === "" || /[\r\n]/.test(cli)) {
     refuse(
       path,
-      `the CLI command line ${JSON.stringify(cli)} is blank or has more than one line; pass the one line that runs the CLI in this repo, such as "npx aletha"`,
+      `the CLI command line ${JSON.stringify(request.cli)} is blank or has more than one line; pass the one line that runs the CLI in this repo, such as "npx aletha"`,
     );
   }
   const suffix = ` hook stop --harness ${harness}`;
