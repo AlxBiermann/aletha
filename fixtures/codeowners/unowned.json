@@ -84,6 +84,52 @@
       ]
     },
     {
+      "name": "each of the twelve folded characters, one file and one pattern per letter sequence",
+      "set": {
+        "protectedPaths": [
+          "**/x-s",
+          "**/x-k",
+          "**/x-ss",
+          "**/x-i",
+          "**/x-ff",
+          "**/x-fi",
+          "**/x-fl",
+          "**/x-ffi",
+          "**/x-ffl",
+          "**/x-st"
+        ]
+      },
+      "files": [
+        "packages/x-\u017f",
+        "packages/x-\u212a",
+        "packages/x-\u00df",
+        "packages/x-\u1e9e",
+        "packages/x-\u0131",
+        "packages/x-\ufb00",
+        "packages/x-\ufb01",
+        "packages/x-\ufb02",
+        "packages/x-\ufb03",
+        "packages/x-\ufb04",
+        "packages/x-\ufb05",
+        "packages/x-\ufb06",
+        "packages/x-\u00f6"
+      ],
+      "hits": [
+        "packages/x-\u017f ← **/x-s",
+        "packages/x-\u212a ← **/x-k",
+        "packages/x-\u00df ← **/x-ss",
+        "packages/x-\u1e9e ← **/x-ss",
+        "packages/x-\u0131 ← **/x-i",
+        "packages/x-\ufb00 ← **/x-ff",
+        "packages/x-\ufb01 ← **/x-fi",
+        "packages/x-\ufb02 ← **/x-fl",
+        "packages/x-\ufb03 ← **/x-ffi",
+        "packages/x-\ufb04 ← **/x-ffl",
+        "packages/x-\ufb05 ← **/x-st",
+        "packages/x-\ufb06 ← **/x-st"
+      ]
+    },
+    {
       "name": "a pattern that holds such a character itself matches as humanMergeFiles matches it",
       "set": { "protectedPaths": ["**/\u017fecrets/**"] },
       "files": ["packages/x/\u017fECRETS/a", "packages/x/\u017fecrets/a", "packages/x/Secrets/a"],
