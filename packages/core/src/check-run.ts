@@ -82,14 +82,19 @@ function fenced(line: string): string {
   return cut(plain, LINE_MAX);
 }
 
-/** The checks of `group` in the file's order, each with the status the run gave it. */
+/**
+ * The checks of `group` in the file's order, each with the status the run gave it. One pass over
+ * the file's lists: the file is untrusted, and its lists are as long as its writer chose.
+ */
 function membersOf(result: GateResult, group: GateGroup): Member[] {
   const entry = result.groups.find((candidate) => candidate.group === group);
   if (entry === undefined) return [];
+  const missing = new Set(entry.missing);
+  const judged = new Map(
+    result.checks.filter((check) => check.group === group).map((check) => [check.id, check]),
+  );
   return entry.checks.map((id) => {
-    const check = entry.missing.includes(id)
-      ? undefined
-      : result.checks.find((candidate) => candidate.id === id && candidate.group === group);
+    const check = missing.has(id) ? undefined : judged.get(id);
     const lines = check?.status === "fail" ? check.lines : [];
     return { id, status: check?.status, lines };
   });

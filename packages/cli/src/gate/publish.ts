@@ -28,6 +28,12 @@ const ISSUES_MAX = 20;
 const ISSUE_MAX = 200;
 /** Characters of a line about a refused request that are printed; the client cuts the API's message. */
 const API_LINE_MAX = 400;
+/**
+ * Entries of a list of the results file that are validated. `parseGateResult` compares the ids of
+ * these lists pairwise, so a file of 1 MiB with tens of thousands of ids would keep the job that
+ * holds the token busy for a minute or more; a gate has tens of checks.
+ */
+const LIST_MAX = 2000;
 const SHA = /^[0-9a-f]{40}$/;
 const DEFAULT_API_URL = "https://api.github.com";
 /**
@@ -184,6 +190,32 @@ function issueLines(issues: readonly string[]): string[] {
   return more === 0 ? lines : [...lines, `  and ${String(more)} more`];
 }
 
+/** The value under `key` of the parsed JSON `value`, or `undefined` when it is no object. */
+function member(value: unknown, key: string): unknown {
+  if (typeof value !== "object" || value === null) return undefined;
+  const found: unknown = Reflect.get(value, key);
+  return found;
+}
+
+/** One problem per list of the parsed file that holds more than `LIST_MAX` entries. */
+function longLists(json: unknown): string[] {
+  const groups = member(json, "groups");
+  const lists: [path: string, list: unknown][] = [
+    ["checks", member(json, "checks")],
+    ["groups", groups],
+  ];
+  for (const [index, entry] of (Array.isArray(groups) ? groups : []).entries()) {
+    const at = `groups.${String(index)}`;
+    lists.push(
+      [`${at}.checks`, member(entry, "checks")],
+      [`${at}.missing`, member(entry, "missing")],
+    );
+  }
+  return lists
+    .filter(([, list]) => Array.isArray(list) && list.length > LIST_MAX)
+    .map(([path]) => `${path}: more than ${String(LIST_MAX)} entries`);
+}
+
 /** The results `bytes` hold, as `parseGateResult` accepts them and nothing else. */
 function parseResults(bytes: Buffer, file: string): GateResult {
   let json: unknown;
@@ -193,6 +225,8 @@ function parseResults(bytes: Buffer, file: string): GateResult {
     // The parser's message quotes the input; none of it is printed.
     refuse(`results invalid: ${file}`, "  (root): not JSON");
   }
+  const long = longLists(json);
+  if (long.length > 0) refuse(`results invalid: ${file}`, ...issueLines(long));
   try {
     return parseGateResult(json);
   } catch (error) {
@@ -248,7 +282,8 @@ async function send(api: GithubApi, url: URL, request: CheckRunRequest): Promise
 /**
  * Sends every request in order and returns the names that were not published. A refused request
  * does not end the others: a check run that is missing leaves a required check pending, so one
- * refusal must not withhold the other verdicts. Only a rate limit ends them.
+ * refusal must not withhold the other verdicts. Only a rate limit ends them. `out.error` gets a
+ * refused request's lines as the client wrote them.
  */
 async function publishAll(
   api: GithubApi,
@@ -267,7 +302,7 @@ async function publishAll(
     }
     for (const line of unsent.lines) {
       if (line === ACCESS_LINE) access = true;
-      else out.error(logSafe(line, API_LINE_MAX));
+      else out.error(line);
     }
     missed.push(request.name);
     if (unsent.stop) {
@@ -306,8 +341,14 @@ export async function runPublish(
   context: PublishContext = defaultContext(),
 ): Promise<number> {
   let token = "";
+  const blanked = (line: string): string => (token === "" ? line : line.replaceAll(token, "***"));
   const error = (line: string): void => {
-    context.error(token === "" ? line : line.replaceAll(token, "***"));
+    context.error(blanked(line));
+  };
+  // A line about a refused request holds text the API sent: the token is blanked first, so the
+  // cut never leaves a part of it, then the line is made safe for the job's log.
+  const refused = (line: string): void => {
+    context.error(logSafe(blanked(line), API_LINE_MAX));
   };
   try {
     const { sha } = options;
@@ -317,7 +358,8 @@ export async function runPublish(
     token = githubToken(context.env, CALLER);
     const requests = requestsOf(options.results, sha, context.cwd);
     const api = new GithubApi({ ...CALLER, base, token, fetch: context.fetch, now: context.now });
-    const missed = await publishAll(api, path, requests, { log: context.log, error });
+    const out = { log: context.log, error: refused };
+    const missed = await publishAll(api, path, requests, out);
     if (missed.length === 0) return 0;
     error(`${CALLER.command}: not published: ${missed.join(", ")}`);
     return 1;

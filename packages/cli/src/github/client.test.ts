@@ -199,4 +199,34 @@ describe("GithubApi.post", () => {
       "probe fetch: POST /x: 201 the response is not JSON",
     ]);
   });
+
+  it("refuses an answer whose body ends before it is read, naming the call", async () => {
+    const cut = () =>
+      new Response(
+        new ReadableStream({
+          start: (controller) => {
+            controller.error(new TypeError("terminated"));
+          },
+        }),
+        { status: 201 },
+      );
+    const api = client(stub(cut).fetch);
+    expect(await failure(api.post(api.url("/x"), {}, parse))).toEqual([
+      "probe fetch: POST /x: 201 the response ended early: terminated",
+    ]);
+    expect(await failure(api.get(api.url("/x"), parse))).toEqual([
+      "probe fetch: GET /x: 201 the response ended early: terminated",
+    ]);
+  });
+
+  it("blanks the token in an error message before the message is cut", async () => {
+    // 201 characters: the cut at 199 would fall inside the token `tok-1`.
+    const message = `${"y".repeat(195)} tok-1`;
+    const api = client(
+      stub(() => new Response(JSON.stringify({ message }), { status: 422 })).fetch,
+    );
+    expect(await failure(api.post(api.url("/x"), {}, parse))).toEqual([
+      `probe fetch: POST /x: 422 ${"y".repeat(195)} ***`,
+    ]);
+  });
 });

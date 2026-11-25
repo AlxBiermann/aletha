@@ -86,13 +86,23 @@ function resetAt(response: Response, now: number): string | null {
   return Number.isFinite(reset) ? new Date(reset * 1000).toISOString() : null;
 }
 
-/** The `message` of an error body on one line, cut short; null without one. */
-function errorMessage(json: unknown): string | null {
+/**
+ * The `message` of an error body on one line, cut short; null without one. `secret` (the token)
+ * is blanked before the cut, so a message that echoes it never shows a part of it.
+ */
+function errorMessage(json: unknown, secret: string): string | null {
   if (typeof json !== "object" || json === null || !("message" in json)) return null;
   const { message } = json;
   if (typeof message !== "string") return null;
-  const line = message.replace(/\s+/g, " ").trim();
+  const blanked = secret === "" ? message : message.replaceAll(secret, "***");
+  const line = blanked.replace(/\s+/g, " ").trim();
   return line.length <= MESSAGE_MAX ? line : `${line.slice(0, MESSAGE_MAX - 1)}…`;
+}
+
+/** Why a request failed below HTTP: the message of the error's cause, else of the error. */
+function reasonOf(error: unknown): string {
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  return cause instanceof Error ? cause.message : String(cause);
 }
 
 /**
@@ -142,7 +152,8 @@ export class GithubApi {
       throw new RateLimited(`${call}: ${status}`, resetAt(response, this.#options.now()));
     }
     if (problem !== null) {
-      this.#refuse(`${call}: ${status} ${errorMessage(problem) ?? "GraphQL error"}`);
+      const message = errorMessage(problem, this.#options.token) ?? "GraphQL error";
+      this.#refuse(`${call}: ${status} ${message}`);
     }
     return this.#mapped(call, () => parse(json));
   }
@@ -203,9 +214,7 @@ export class GithubApi {
     try {
       return await this.#options.fetch(url, init);
     } catch (error) {
-      const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-      const reason = cause instanceof Error ? cause.message : String(cause);
-      return this.#refuse(`${call}: no response: ${reason}`);
+      return this.#refuse(`${call}: no response: ${reasonOf(error)}`);
     }
   }
 
@@ -238,9 +247,19 @@ export class GithubApi {
     };
   }
 
+  /** The body of `response`; a connection that ends while it is read is a refusal naming the call. */
+  async #body(response: Response, call: string): Promise<string> {
+    try {
+      return await response.text();
+    } catch (error) {
+      const status = String(response.status);
+      return this.#refuse(`${call}: ${status} the response ended early: ${reasonOf(error)}`);
+    }
+  }
+
   /** The JSON of `response`; a rate limit throws `RateLimited`, any other error a `GithubFailure`. */
   async #read(response: Response, call: string): Promise<unknown> {
-    const text = await response.text();
+    const text = await this.#body(response, call);
     let json: unknown = undefined;
     try {
       json = JSON.parse(text);
@@ -253,7 +272,8 @@ export class GithubApi {
     if (isRateLimit(response)) {
       throw new RateLimited(`${call}: ${status}`, resetAt(response, this.#options.now()));
     }
-    const lines = [`${call}: ${status} ${errorMessage(json) ?? response.statusText}`];
+    const message = errorMessage(json, this.#options.token) ?? response.statusText;
+    const lines = [`${call}: ${status} ${message}`];
     if (response.status === 401 || response.status === 403) lines.push(this.#options.access);
     return this.#refuse(...lines);
   }

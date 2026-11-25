@@ -79,7 +79,8 @@ async function publish(run: Run) {
           auth: new Headers(init.headers).get("authorization"),
           body: typeof init.body === "string" ? JSON.parse(init.body) : null,
         });
-        return Promise.resolve((run.answer ?? created)(seen.length - 1));
+        const index = seen.length - 1;
+        return Promise.resolve().then(() => (run.answer ?? created)(index));
       },
       now: () => 0,
       log: (line) => out.push(line),
@@ -167,6 +168,40 @@ describe("gate publish", () => {
       `gate publish: ${CALL}: 422 no #?[error]x ?[31m ${"y".repeat(179)}...`,
       "gate publish: not published: aletha/guardrails",
     ]);
+  });
+
+  it("never prints a part of the token when the API's message is cut inside it", async () => {
+    // 206 characters: the client's cut at 199 would fall inside the token.
+    const message = `${"y".repeat(190)} ${TOKEN}`;
+    const answer = (index: number) => (index === 0 ? refused(422, message) : created());
+    const { err } = await publish({ dir: dirWith({ "results.json": RED }), answer });
+    expect(err[0]).toBe(`gate publish: ${CALL}: 422 ${"y".repeat(190)} ***`);
+  });
+
+  it("still sends the other groups when a request gets no answer or its answer ends early", async () => {
+    const unreachable = (): Response => {
+      throw new TypeError("fetch failed", { cause: new Error("connect ECONNREFUSED") });
+    };
+    const body = new ReadableStream({
+      start: (controller) => {
+        controller.error(new TypeError("terminated"));
+      },
+    });
+    for (const [failing, line] of [
+      [unreachable, "no response: connect ECONNREFUSED"],
+      [() => new Response(body, { status: 201 }), "201 the response ended early: terminated"],
+    ] as const) {
+      const answer = (index: number) => (index === 1 ? failing() : created());
+      const { code, out, err, seen } = await publish({
+        dir: dirWith({ "results.json": RED }),
+        answer,
+      });
+      expect([code, seen.length, out.length]).toEqual([1, 3, 2]);
+      expect(err).toEqual([
+        `gate publish: ${CALL}: ${line}`,
+        "gate publish: not published: aletha/evidence",
+      ]);
+    }
   });
 
   it("names the needed access once when every request is refused with 403", async () => {
@@ -308,6 +343,20 @@ const REFUSALS: Refusal[] = [
     name: "the groups in another order",
     files: { "results.json": forged((file) => file.groups.reverse()) },
     err: [INVALID, "  groups.0.group: must be guardrails", "  groups.2.group: must be feature-map"],
+  },
+  {
+    name: "a consistent file with more ids in a group than are validated",
+    files: {
+      "results.json": forged((file) => {
+        const ids = Array.from({ length: 2001 }, (_, index) => `check-${String(index)}`);
+        Object.assign(file.groups[2] ?? {}, { conclusion: "failure", checks: ids, missing: ids });
+      }),
+    },
+    err: [
+      INVALID,
+      "  groups.2.checks: more than 2000 entries",
+      "  groups.2.missing: more than 2000 entries",
+    ],
   },
   {
     name: "results that judged another commit",
