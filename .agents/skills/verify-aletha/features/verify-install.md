@@ -39,7 +39,16 @@ status: verified
   `references/no-driver.md` for a surface without a driver, `references/<framework>.md` when the
   folder holds one, and without one for a desktop app's framework to `references/no-driver.md`.
   A new map is written with `status: draft`; the text never tells the agent to write
-  `status: verified` or to change `status` afterwards: `drive --record` does.
+  `status: verified` or to change `status` afterwards: `drive --record` does. Since the first
+  real run (#372) the text also says which name `<app>` is (the one users know, without
+  organisation and framework), that `SKILL.md` must be complete before the first drive and is
+  corrected after it, that `ctx.fail` does not return, that a journey the driver cannot finish
+  fails with its reason and stays a draft instead of being cut down, and that the repository's
+  formatter runs over the skill before a run is recorded. `references/web.md` names the session
+  (`verify-<app>-<feature>`, so two drives of one feature never run at once), what no action can
+  do (load the page again, read a colour), how a snapshot prints a colon, a state and the text
+  of a form field, how a driver compares lines read from a call's `out`, and the files a session
+  leaves in its output directory.
 
 ## How to get to it (user POV)
 
