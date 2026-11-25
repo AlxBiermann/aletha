@@ -91,5 +91,8 @@ before the snapshot: `flake_rate is empty`), and the refusals of `--until 2026-0
 - A refusal says `metrics summary:`, not `level:`: the reader's lines are printed unchanged.
 - Every value is counted in the window, `evidence_changes` included: "first PR with evidence
   merged" is open for a window without such a change, whatever came before it.
+- `--window` changes the period every value is counted in, not the criterion's text: with
+  `--window 5` the line still reads `revert rate ≤ 2 % over 30 days`. Only the first output line
+  shows the window used; the level table's period is the default.
 - The demotion rule can be triggered while no level is reached; it caps a reached level above 2,
   which no repository has today.

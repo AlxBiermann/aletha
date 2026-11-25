@@ -4,7 +4,8 @@ import { MetricsFailure, readSummary } from "../metrics/index.ts";
 export interface LevelOptions {
   readonly ref: string;
   readonly until?: string;
-  readonly window?: string;
+  /** `--window`; the command's default is the level table's `windowDays`. */
+  readonly window: string;
   readonly minSample: string;
   readonly github?: string;
 }
@@ -18,12 +19,10 @@ export interface LevelOptions {
  * offline. Returns the exit code.
  */
 export function runLevel(options: LevelOptions, cwd = process.cwd()): number {
-  const table = levelTable();
   const input = {
     // The default `--until`: today in UTC.
     until: options.until ?? new Date().toISOString().slice(0, 10),
-    // The default `--window`: the period the level table states.
-    window: options.window ?? String(table.windowDays),
+    window: options.window,
     days: "1",
     minSample: options.minSample,
   };
@@ -31,7 +30,7 @@ export function runLevel(options: LevelOptions, cwd = process.cwd()): number {
     const { rows, snapshot } = readSummary(options.ref, input, cwd, options.github ?? null);
     const row = rows[0];
     if (row === undefined) throw new Error("level: the summary of one day has no row");
-    const text = levelText(evaluateLevels(table, row), row);
+    const text = levelText(evaluateLevels(levelTable(), row), row);
     process.stdout.write(snapshot === null ? `${text}\n` : `${snapshot.line}\n\n${text}\n`);
     return 0;
   } catch (error) {

@@ -1,4 +1,4 @@
-import { GITHUB_SNAPSHOT_PATH } from "@aletha/core";
+import { GITHUB_SNAPSHOT_PATH, levelTable } from "@aletha/core";
 import { Command } from "commander";
 import { runLevel } from "./level.ts";
 import type { LevelOptions } from "./level.ts";
@@ -17,7 +17,8 @@ export function levelCommand(): Command {
     .option("--until <YYYY-MM-DD>", "the day to judge, in UTC (default: today)")
     .option(
       "--window <days>",
-      "days of the window ending with --until (1-3660; default: the level table's, 30)",
+      "days of the window ending with --until (1-3660); the default is the level table's period",
+      String(levelTable().windowDays),
     )
     .option(
       "--min-sample <n>",
