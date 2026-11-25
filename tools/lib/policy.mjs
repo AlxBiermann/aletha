@@ -162,13 +162,28 @@ const SHAPE = {
     enabled: leaf("a boolean", (value) => typeof value === "boolean"),
     mode: oneOf("native", "poll"),
     method: oneOf("merge", "squash", "rebase"),
-    override: {
-      grantedBy: nonEmptyString,
-      grantedAt: isoDate,
-      reason: nonEmptyString,
-    },
   },
 };
+
+/** Who switched auto-merge on before the level that unlocks it, when, and why. */
+const AUTO_MERGE_OVERRIDE = {
+  grantedBy: nonEmptyString,
+  grantedAt: isoDate,
+  reason: nonEmptyString,
+};
+
+/**
+ * `autoMerge.override` (#463): required while `autoMerge.enabled` is true, optional while it is
+ * false, and checked whenever it is present.
+ */
+function autoMergeOverrideModel(policy) {
+  const { autoMerge } = policy;
+  if (Object.hasOwn(autoMerge, "override")) {
+    checkShape(autoMerge.override, AUTO_MERGE_OVERRIDE, "autoMerge.override");
+  } else if (autoMerge.enabled) {
+    fail("autoMerge.override", "is missing");
+  }
+}
 
 function checkShape(value, shape, path) {
   if (typeof shape === "function") {
@@ -186,6 +201,7 @@ function checkShape(value, shape, path) {
 /** Validates a parsed policy object; throws an Error naming the dotted key path. */
 export function validatePolicy(policy) {
   checkShape(policy, SHAPE, "");
+  autoMergeOverrideModel(policy);
   codeOwnerModel(policy);
   identityModel(policy);
   trackerModel(policy);

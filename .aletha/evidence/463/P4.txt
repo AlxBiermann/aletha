@@ -1,0 +1,16 @@
+file:///Users/alexanderbiermann/Develop/trellis-worktrees/463/packages/core/src/policy.ts:136
+  throw new PolicyError(
+        ^
+
+PolicyError: board.repo: expected <owner>/<repo>
+    at parsePolicy (file:///Users/alexanderbiermann/Develop/trellis-worktrees/463/packages/core/src/policy.ts:136:9)
+    at initialPolicy (file:///Users/alexanderbiermann/Develop/trellis-worktrees/463/packages/core/src/init-policy.ts:56:10)
+    at file:///Users/alexanderbiermann/Develop/trellis-worktrees/463/[eval1]:1:63
+    at ModuleJob.run (node:internal/modules/esm/module_job:430:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:268:26)
+    at async ModuleLoader.executeModuleJob (node:internal/modules/esm/loader:265:20)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  issues: [ 'board.repo: expected <owner>/<repo>' ]
+}
+
+Node.js v24.14.1

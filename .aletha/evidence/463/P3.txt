@@ -1,0 +1,2 @@
+policy invalid: fixtures/policy/cases/invalid/autoMerge.override--missing-when-enabled.json
+  autoMerge.override: Invalid input: expected object, received undefined
