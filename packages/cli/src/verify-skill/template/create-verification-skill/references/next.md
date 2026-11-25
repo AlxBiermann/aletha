@@ -1,8 +1,8 @@
 # Next.js
 
 What differs for an app built with Next.js; everything else is in `web.md`. Measured on Next.js
-16.4 with the App Router. Check each point against the version the lockfile names: run the
-commands once by hand and read their output before you write `app.mjs`.
+16.4 with the App Router and pnpm. Check each point against the version the lockfile names: run
+the commands once by hand and read their output before you write `app.mjs`.
 
 ## Build, then start
 
@@ -21,10 +21,11 @@ drive. `doctor` checks that it is there and current, and names the build command
 
 - The build is there when `<distDir>/BUILD_ID` exists; `next build` writes that file anew each
   time, so its modification time is the time of the build.
-- It is current when no file it was built from is newer than `BUILD_ID`: the folders with the
+- It is current when nothing it was built from is newer than `BUILD_ID`: the folders with the
   routes and components (`app/`, `pages/`, `src/`, `public/`, whichever the repository has), the
-  `next.config.*` file, the package manifest and the lockfile. `doctor` only compares times; it
-  never builds.
+  `next.config.*` file, the package manifest and the lockfile. Compare the modification time of
+  every file and of every folder below them: a file that was removed or renamed keeps no time of
+  its own, but its folder gets a new one. `doctor` only compares times; it never builds.
 - Check the build in `doctor` and never leave it to the start: `next start` without a build
   prints its usual ready line first and only then fails with
   `Could not find a production build in the '<distDir>' directory` and exit code 1. A `launch`
@@ -32,9 +33,10 @@ drive. `doctor` checks that it is there and current, and names the build command
 
 ## Telemetry
 
-Next.js sends anonymous telemetry from `next build`, `next start` and `next dev` unless the
-environment holds `NEXT_TELEMETRY_DISABLED=1`; no key in `next.config.*` turns it off. A
-verification run sends nothing, so the variable goes to every Next.js process:
+Next.js collects anonymous telemetry in `next build`, `next start` and `next dev` unless the
+environment holds `NEXT_TELEMETRY_DISABLED=1`; `next.config.*` has no key for it, and
+`next telemetry status` prints what holds on this machine. A verification run sends nothing and
+does not rely on how a machine was set up, so the variable goes to every Next.js process:
 
 - into the `env` of the `ctx.start` that runs `next start`;
 - in front of the build command wherever the skill names it (the fix of `doctor`, `Launch`,
@@ -43,10 +45,12 @@ verification run sends nothing, so the variable goes to every Next.js process:
 
 ## Host, port and the ready line
 
-`next start -H <host> -p <port>` takes both as options, and the package manager passes them
-through to a `start` script that is `next start`. `-H 127.0.0.1` keeps the server on the loopback
-interface. `-p 0` lets the system choose a free port, and the server prints the port it got, so
-two instances run side by side and nothing collides with a port another app holds. Its output:
+`next start -H <host> -p <port>` takes both as options. pnpm hands options after the script's
+name on to a `start` script that is `next start` (`pnpm run start -H 127.0.0.1 -p 0`); with
+another package manager run the command by hand first and see what reaches `next`.
+`-H 127.0.0.1` keeps the server on the loopback interface. `-p 0` lets the system choose a free
+port, and the server prints the port it got, so two instances run side by side and nothing
+collides with a port another app holds. Its output:
 
 ```text
 ▲ Next.js 16.4.6
@@ -57,7 +61,7 @@ two instances run side by side and nothing collides with a port another app hold
 
 The address and the ready line are two lines, and `ready` matches one line. Wait for the last
 one and read the address from the `output` that `ctx.start` resolves with, which holds every line
-up to it:
+up to it. With pnpm:
 
 ```js
 const server = await ctx.start("pnpm", ["run", "start", "-H", "127.0.0.1", "-p", "0"], {
@@ -79,18 +83,12 @@ return { url: local[1], stop: server.stop };
   the page with its roles and names either way, and a click directly after `open` reached the
   component in every run measured.
 - What a component reads only in the browser (`localStorage`, the window) is not in the server's
-  HTML. It appears after an effect has run: the state a snapshot shows right after `open` can be
-  the server's default. Assert it after an action of the driver, or with the loop of snapshots
-  `web.md` describes.
-- State in a component lives in the page. A second `open` starts a new browser with an empty
-  profile, so it shows neither that state nor anything the page stored in the browser, and no
-  action reloads a page inside a session (`press F5` and the reload shortcuts do nothing in the
-  headless browser). A journey that needs a reload, such as "the setting is still there after
-  reloading", cannot be driven to its end: leave that feature a draft and say so in its
-  `Gotchas`.
+  HTML. It appears after an effect has run: the state a snapshot shows right after a page was
+  loaded can be the server's default. Assert it after an action of the driver, or with the loop
+  of snapshots `web.md` describes.
 - Every page of the App Router holds an empty `alert` at the end of its snapshot (the route
-  announcer). Never assert that there is no `alert`; assert the text of the one you mean, and its
-  absence with `excludes` on that text.
+  announcer). Never assert that an `alert` is there or is gone; assert the text of the one you
+  mean, and its absence with `excludes` on that text.
 
 ## Routes
 
@@ -101,7 +99,7 @@ the files behind it: `app/**/page.*` is a page, `app/**/route.*` a route handler
 A route handler is an HTTP interface without a page: its users are programs. Its driver needs no
 browser session. It requests the route from `app.url` with `ctx.run` and a client the machine has
 and asserts the status, the content type and the body, also for a method the handler does not
-export (the server answered 405 by itself):
+export (the server answered 405 by itself, without a content type and with an empty body):
 
 ```js
 export default async function drive(ctx, app) {

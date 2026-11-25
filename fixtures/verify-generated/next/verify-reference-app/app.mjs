@@ -1,26 +1,29 @@
-// The app entry of the verify-next-reference-app skill: `aletha verify doctor|drive` imports it and
-// calls its exports with the runner's ctx. Node builtins only, nothing from Aletha.
+// The app entry of the verify-reference-app skill: `aletha verify doctor|drive` imports it and calls its
+// exports with the runner's ctx. Node builtins only, nothing from Aletha.
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const INSTALL = "pnpm install --frozen-lockfile --ignore-scripts";
-/** Every Next.js process gets the variable: nothing else turns its telemetry off. */
+/** Every Next.js process gets the variable, the build a person runs included. */
 const BUILD = "NEXT_TELEMETRY_DISABLED=1 pnpm run build";
 /** `next build` writes this file anew each time (`distDir: "dist"` in next.config.mjs). */
 const BUILD_ID = "dist/BUILD_ID";
 /** What the build is made from. */
 const SOURCES = ["app", "next.config.mjs", "package.json", "pnpm-lock.yaml"];
 
-/** The newest modification time below `path`, a file or a folder. */
+/**
+ * The newest modification time of `path` and of everything below it: a removed or renamed file
+ * shows in the time of its folder.
+ */
 function newest(path) {
   const stat = statSync(path);
   if (!stat.isDirectory()) return stat.mtimeMs;
-  return Math.max(0, ...readdirSync(path).map((name) => newest(join(path, name))));
+  return Math.max(stat.mtimeMs, ...readdirSync(path).map((name) => newest(join(path, name))));
 }
 
 /**
  * Read-only: checks that what the app needs is there and names the fix for the first thing
- * missing (`ctx.fail` ends the step).
+ * missing (`ctx.fail` does not return).
  */
 export function doctor(ctx) {
   if (!existsSync(join(ctx.root, "node_modules/next/package.json"))) {

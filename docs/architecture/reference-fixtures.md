@@ -62,7 +62,7 @@ followed.
   keeps the build output under the ignored name above. The fixture has no TypeScript file, so
   `next build` writes no `tsconfig.json` or `next-env.d.ts`. The `reference-next` driver checks the
   build and start part after a local build: no recorded connection, nothing new for git.
-- **Generated verify skill: Next.js** (#373). `fixtures/verify-generated/next/verify-next-reference-app/`
+- **Generated verify skill: Next.js** (#373). `fixtures/verify-generated/next/verify-reference-app/`
   is what an agent wrote by following the installed generator `create-verification-skill` in a
   scratch copy of `fixtures/reference/next/` (tracked files only, `git init`, the fixture's
   install), copied here unchanged. It launches the built app with the package's own script,
@@ -71,16 +71,19 @@ followed.
   missing install, a missing build (`dist/BUILD_ID`) and a build older than its sources, and
   names `NEXT_TELEMETRY_DISABLED=1 pnpm run build`. Four features are mapped: `counter`, `todos`
   and the route handler `health` (`/api/health`, driven with `fetch`, no browser) have a recorded
-  passing run; `dark-mode` is a draft whose driver fails at its last step, because
-  `aletha drive web` cannot reload a page and a second `open` starts an empty browser profile, so
-  the stored setting is unproven. What the generator needed for this stack is the template's
-  `references/next.md`: build before start and the build check in `doctor` (`next start` prints
-  its ready line also without a build, then exits 1), the telemetry variable for every process,
-  the address and the ready line on two lines, what server rendering means for a snapshot, and
-  route handlers as features without a page. To drive it here:
+  passing run; `dark-mode` is a draft whose driver checks the box and then fails with its
+  reason: `aletha drive web` cannot reload a page, a second `open` starts an empty browser
+  profile and a snapshot holds no colours, so the stored setting and the dark page are unproven.
+  What the generator needed for this stack is the template's `references/next.md`: build before
+  start and the build check in `doctor` (`next start` prints its ready line also without a
+  build, then exits 1), the telemetry variable for every process, the address and the ready line
+  on two lines, what server rendering means for a snapshot, and route handlers as features
+  without a page. The skill has the same name as the Vite/React one, and both write their
+  screenshots to `.aletha/.cache/drive/verify-reference-app-<feature>/` when driven from this
+  checkout: drive one fixture's feature at a time. To drive it here:
   `pnpm --dir fixtures/reference/next install --frozen-lockfile --ignore-scripts`, then
   `NEXT_TELEMETRY_DISABLED=1 pnpm --dir fixtures/reference/next run build`, then
-  `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/next/verify-next-reference-app --root fixtures/reference/next`.
+  `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/next/verify-reference-app --root fixtures/reference/next`.
   The gate only lints the folder and its records (`verify lint --require-verified`); the drives
   need the fixture's install and run locally.
 - **Smoke contract.** `pnpm --dir fixtures/reference/<name> run smoke` runs `smoke.mjs` at the

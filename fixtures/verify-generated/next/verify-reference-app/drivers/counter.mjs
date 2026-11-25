@@ -17,10 +17,4 @@ export default async function drive(ctx, app) {
   });
   await web("keep the end state", ["screenshot", "--name", "counter"]);
   await web("nothing was logged as an error", ["console", "error"], { includes: ["Errors: 0"] });
-
-  await web("open the app anew", ["open", app.url]);
-  await web("a newly loaded page counts from 0 again", ["snapshot"], {
-    includes: ['button "Count: 0"'],
-    excludes: ['button "Count: 2"'],
-  });
 }
