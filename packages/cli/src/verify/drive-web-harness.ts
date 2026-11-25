@@ -216,6 +216,16 @@ function fragmented(text: string): Buffer {
   ]);
 }
 
+/** A page target as one message of `count` empty fragments and a last one that holds it all. */
+export function manyFragments(count: number): Buffer {
+  const empty = Array.from({ length: count - 1 }, () => serverFrame(CONTINUATION, "", 0));
+  const last = serverFrame(CONTINUATION, targetCreated("page"));
+  return Buffer.concat([serverFrame(TEXT, "", 0), ...empty, last]);
+}
+
+/** Only the header of a text frame that announces `bytes` of payload; the payload never comes. */
+export const frameHeader = (bytes: number) => Buffer.from(frameHead(FINAL | TEXT, bytes));
+
 /** The first client frame in `buffer` (masked, below 64 KiB), or null while it is incomplete. */
 function clientFrame(buffer: Buffer): { opcode: number; text: string; size: number } | null {
   if (buffer.length < 4) return null;
@@ -276,6 +286,8 @@ export interface FakeEndpoint {
    * of that type follows in the same write.
    */
   sayClose: (then?: string) => void;
+  /** Writes `bytes` as they are on every open socket. */
+  send: (bytes: Buffer) => void;
   /** Drops every open socket without a close handshake, as an app that quits does. */
   quit: () => void;
   close: () => Promise<void>;
@@ -382,6 +394,7 @@ export async function fakeEndpoint(options: EndpointOptions = {}): Promise<FakeE
       const after = then === undefined ? [] : [serverFrame(TEXT, targetCreated(then))];
       send(Buffer.concat([serverFrame(CLOSE), ...after]));
     },
+    send,
     quit,
     close: () => {
       quit();

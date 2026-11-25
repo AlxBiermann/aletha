@@ -36,8 +36,8 @@ stderr and answers the Chrome DevTools Protocol (CDP) on that port.
    The deadline is `--timeout` (1 to 600 s, default 30) as one `AbortSignal.timeout`. Both
    requests are made with `node:http` (`cli/src/verify/attach-http.ts`), the WebSocket client
    written by hand, so that each connection can be dropped the moment the wait ends. An answer,
-   a frame or a message above 4 MiB is refused instead of buffered (Chromium's are a few hundred
-   bytes).
+   a frame or a message above 4 MiB, and a message in more than 64 frames, is refused instead of
+   buffered (Chromium's messages are a few hundred bytes in one frame).
 3. Starts the session as `open` does (a stale session of the name is closed, unfinished recordings
    are discarded) with a config that holds the output directory only, and runs
    `playwright cli attach --cdp=<socket> --idle-timeout=900000`, where `<socket>` is the `ws:` URL

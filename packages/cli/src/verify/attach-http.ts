@@ -19,6 +19,11 @@ const CONTROL = 0x8;
  * refused instead of buffered.
  */
 const MAX_BYTES = 4 * 1024 * 1024;
+/**
+ * The most frames one message may come in. Chromium sends each DevTools message in one frame; a
+ * peer that never ends a message of empty fragments would otherwise be read without a bound.
+ */
+const MAX_FRAGMENTS = 64;
 
 /**
  * Status and body of `GET <url>`; rejects when nothing answers or `signal` aborts. A body above
@@ -105,20 +110,24 @@ interface Reading {
 /**
  * The handler of a socket's bytes: calls `message` with each complete message (its fragments
  * joined) and skips ping and pong. Reading ends, and later bytes are ignored, with `closed` on a
- * close frame and with `failed` on a frame or a message above `MAX_BYTES`.
+ * close frame and with `failed` on a frame or a message above `MAX_BYTES` and on a message in
+ * more than `MAX_FRAGMENTS` frames.
  */
 function frameReader({ message, ended }: Reading) {
   let pending: Buffer = Buffer.alloc(0);
   let parts: Buffer[] = [];
+  let held = 0;
   let done = false;
   /** Takes one frame; false once the message it belongs to holds too much. */
   const take = (frame: Frame): boolean => {
     if (frame.opcode >= CONTROL) return true;
     parts.push(frame.payload);
-    if (parts.reduce((sum, part) => sum + part.length, 0) > MAX_BYTES) return false;
+    held += frame.payload.length;
+    if (held > MAX_BYTES || parts.length > MAX_FRAGMENTS) return false;
     if (!frame.final) return true;
     message(Buffer.concat(parts).toString());
     parts = [];
+    held = 0;
     return true;
   };
   /** Handles the frame at the start of `pending`: more may follow, bytes are missing, or the end. */

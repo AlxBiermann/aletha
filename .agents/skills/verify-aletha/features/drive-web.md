@@ -33,8 +33,8 @@ status: verified
   ends the wait. Both requests go through `node:http` without an agent (`attach-http.ts`, the
   WebSocket client written by hand): no redirect is followed, no proxy setting applies, the
   connection is dropped the moment the wait ends, and an answer, a frame or a message above
-  4 MiB is refused instead of buffered. Refusals, one line and exit 1 each, no Playwright call
-  and nothing written:
+  4 MiB, or a message in more than 64 frames, is refused instead of buffered. Refusals, one line
+  and exit 1 each, no Playwright call and nothing written:
   `nothing answers at <endpoint>; start the app with --remote-debugging-port=<port> first`;
   `<endpoint> is not a DevTools endpoint: <what>; pass the port the app was started with (--remote-debugging-port)`
   with `<what>` one of `GET /json/version answered <status>`,

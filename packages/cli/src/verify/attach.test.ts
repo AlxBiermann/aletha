@@ -10,6 +10,8 @@ import {
   driveAsync,
   expectOneLine,
   fakeEndpoint,
+  frameHeader,
+  manyFragments,
   out,
   workspace,
 } from "./drive-web-harness.ts";
@@ -197,16 +199,21 @@ describe("drive web attach", () => {
     }
   });
 
-  it("refuses a message above 4 MiB that arrives in fragments below it", async () => {
-    const ws = workspace();
-    const endpoint = await fakeEndpoint();
-    const running = driveAsync(ws, ["attach", endpoint.url]);
-    await endpoint.discovering;
-    endpoint.createTarget("page", TOO_MUCH);
-    const result = await running;
-    expect(result.code).toBe(1);
-    expectOneLine(result.out, notDevTools(endpoint.url, "its DevTools socket failed"));
-    expect(actions(ws)).toEqual([]);
+  it("refuses what no DevTools server sends: a message above 4 MiB in fragments below it, a frame that announces more before its bytes come, a message in thousands of fragments", async () => {
+    const floods = [() => manyFragments(5000), () => frameHeader(5 * 1024 * 1024), () => undefined];
+    for (const flood of floods) {
+      const ws = workspace();
+      const endpoint = await fakeEndpoint();
+      const running = driveAsync(ws, ["attach", endpoint.url, "--timeout", "5"]);
+      await endpoint.discovering;
+      const bytes = flood();
+      if (bytes === undefined) endpoint.createTarget("page", TOO_MUCH);
+      else endpoint.send(bytes);
+      const result = await running;
+      expect(result.code).toBe(1);
+      expectOneLine(result.out, notDevTools(endpoint.url, "its DevTools socket failed"));
+      expect(actions(ws)).toEqual([]);
+    }
   });
 
   it("reads a target event that arrives in the same chunk as the answer to the upgrade", async () => {
