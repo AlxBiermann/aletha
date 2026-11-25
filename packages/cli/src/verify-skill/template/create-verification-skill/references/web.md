@@ -62,10 +62,12 @@ search box that reacts to each character, submitting with `Enter`.
 These actions and the recordings under `Evidence` are all there is. No action loads the page
 again: `press` sends its key to the page, so a shortcut of the browser such as `F5` does nothing,
 and a second `open` starts a new browser with an empty profile, without the cookies and the
-`localStorage` of the first. And a snapshot holds roles, names, states and text, no styles. What
-must survive a reload, and what shows only as a colour or a layout, a driver cannot assert; a
-screenshot shows it to a reviewer and proves nothing to the runner. Step 3 of the generator says
-what becomes of such a feature.
+`localStorage` of the first. So a second `open` shows what the server kept and nothing else:
+that a page starts over after it says nothing about the app, since whatever the browser had
+stored is gone as well. And a snapshot holds roles, names, states and text, no styles. What must
+survive a reload or must be gone after one, and what shows only as a colour or a layout, a
+driver cannot assert; a screenshot shows it to a reviewer and proves nothing to the runner. Step
+3 of the generator says what becomes of such a feature.
 
 ## Handles
 
@@ -80,11 +82,13 @@ shows what a user can reach:
 - status [ref=e5]: Hello, Ada
 ```
 
-A line whose name holds a colon is printed in single quotes as a whole
-(`- 'button "Count: 0" [ref=e5]'`), and a text that holds one in double quotes
-(`- listitem [ref=e9]: "Note: call back"`). A state stands in brackets between the name and the
-ref (`- checkbox "Agree" [checked] [ref=e7]`). `[active]` marks the element that has the focus
-and moves with every action.
+The snapshot is YAML, and it quotes what YAML would read as something else. A line whose name
+holds a colon followed by a blank is printed in single quotes as a whole
+(`- 'button "Count: 0" [ref=e5]'`). A text is printed in double quotes when it holds a colon
+followed by a blank, is a number or a word such as `yes`, `off` or `true`, or starts with a
+bracket (`- listitem [ref=e9]: "Note: call back"`, `"42"`, `"[draft]"`). A state stands in
+brackets between the name and the ref (`- checkbox "Agree" [checked] [ref=e7]`). `[active]` marks
+the element that has the focus and moves with every action.
 
 A target is, in this order of preference:
 
@@ -111,8 +115,8 @@ with a line naming `aletha drive web snapshot`.
   cannot say in which order two rows stand. Where the feature promises that, read `out` of what
   the snapshot call resolves to (`{ code, out }`), take the lines of the role with a regular
   expression that skips the ref (`/^\s*- listitem \[ref=\w+\]: (.*)$/gm`), compare them with what
-  must be there, and fail with `ctx.fail`. A text that holds a colon arrives with its quotes; keep
-  colons out of the texts a driver types.
+  must be there, and fail with `ctx.fail`. A text that the snapshot quotes arrives with its
+  quotes: have the driver type plain words.
 - Assert the state before the action as well as after it, and what must be gone with `excludes`.
   A check that would also pass on the untouched page proves nothing.
 - A snapshot shows the page at the moment it is taken, and there is no action that waits. Where a

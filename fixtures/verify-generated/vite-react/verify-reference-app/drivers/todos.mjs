@@ -1,5 +1,5 @@
-// Driver of features/todos.md: adds todos with Enter and with the Add button, checks that an
-// empty one is refused, and opens the page again to see the list start over.
+// Driver of features/todos.md: adds todos with Enter and with the Add button, and checks that an
+// empty one is refused.
 
 /** The texts of the list items in a snapshot, in the order of the page. */
 function listItems(snapshot) {
@@ -61,10 +61,4 @@ export default async function drive(ctx, app) {
 
   await web("keep the end state as a picture", ["screenshot", "--name", "todos"]);
   await web("nothing was logged as an error", ["console", "error"], { includes: ["Errors: 0"] });
-
-  await web("open the page again", ["open", app.url]);
-  await web("the list starts over, empty", ["snapshot"], {
-    includes: ['textbox "New todo"'],
-    excludes: ["listitem", "Buy milk", "Walk the dog"],
-  });
 }

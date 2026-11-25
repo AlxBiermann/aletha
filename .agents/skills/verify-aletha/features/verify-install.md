@@ -47,9 +47,10 @@ status: verified
   draft instead of being cut down, and that the repository's formatter runs over the skill
   folder before a run is recorded. `references/web.md` names the session
   (`verify-<app>-<feature>`, so two drives of one feature never run at once), what no action can
-  do (load the page again, read a colour), how a snapshot prints a colon, a state and the text
-  of a form field, how a driver compares lines read from a call's `out`, and the files a session
-  leaves in its output directory.
+  do (load the page again, read a colour) and that a second `open` shows only what the server
+  kept, what a snapshot puts in quotes and where it prints a state and the text of a form field,
+  how a driver compares lines read from a call's `out`, and the files a session leaves in its
+  output directory.
 
 ## How to get to it (user POV)
 

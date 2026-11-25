@@ -1,5 +1,4 @@
-// Driver of features/counter.md: clicks the counter button, reads the count from its name, and
-// opens the page again to see it start over.
+// Driver of features/counter.md: clicks the counter button and reads the count from its name.
 export default async function drive(ctx, app) {
   const web = (label, args, expect = {}) =>
     ctx.aletha(["drive", "web", ...args, "--session", ctx.session], { label, ...expect });
@@ -19,10 +18,4 @@ export default async function drive(ctx, app) {
   });
   await web("keep the end state as a picture", ["screenshot", "--name", "counter"]);
   await web("nothing was logged as an error", ["console", "error"], { includes: ["Errors: 0"] });
-
-  await web("open the page again", ["open", app.url]);
-  await web("the count starts over", ["snapshot"], {
-    includes: ['button "Count: 0"'],
-    excludes: ['button "Count: 2"'],
-  });
 }
