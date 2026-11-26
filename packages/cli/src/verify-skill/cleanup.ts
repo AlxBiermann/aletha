@@ -7,11 +7,13 @@ import {
   VERIFY_TEMP_PREFIX,
   verifyCleanupPlan,
 } from "@aletha/core";
-import type { VerifyLeftoverCandidate, VerifyProcessEntry } from "@aletha/core";
+import type { VerifyCleanupPlan, VerifyLeftoverCandidate, VerifyProcessEntry } from "@aletha/core";
 import { Command } from "commander";
 import { killGroup } from "../process/index.ts";
 import { loadVerifySkill } from "./lint.ts";
+import { closeSessionNow } from "./process.ts";
 import { processTable } from "./ps.ts";
+import { runEnvironment } from "./run.ts";
 import { locateSkill, targetOptions } from "./target.ts";
 import type { TargetOptions } from "./target.ts";
 
@@ -52,27 +54,28 @@ function leftoverCandidates(tempRoot: string, uid: number): VerifyLeftoverCandid
 }
 
 /**
- * What a cleanup works on: the temp dir, the skill's real path, the process table, the mode, and
- * the user whose leftovers count (default this process's).
+ * What a cleanup works on: the temp dir, the skill's real path, the process table, the mode, the
+ * CLI and environment a recorded session is closed with, and the user whose leftovers count
+ * (default this process's).
  */
 interface CleanupOptions {
   readonly tempRoot: string;
   readonly skill: string;
   readonly table: ReadonlyMap<number, VerifyProcessEntry>;
   readonly dryRun: boolean;
+  readonly cli: { readonly node: string; readonly script: string };
+  readonly env: NodeJS.ProcessEnv;
   readonly uid?: number;
 }
 
-/**
- * Stops the recorded process groups and removes the temp dirs that earlier runs of `skill` left
- * behind (`verifyCleanupPlan`), or with `dryRun` only lists them; returns the report's lines,
- * sorted by folder, the summary last.
- */
-export function cleanupLeftovers(options: CleanupOptions): string[] {
-  const { tempRoot, dryRun } = options;
-  const candidates = leftoverCandidates(tempRoot, options.uid ?? currentUid());
-  const plan = verifyCleanupPlan(candidates, options.table, options.skill);
-  const lines: string[] = [];
+/** The report: its lines, sorted by folder, the summary last; `ok` false when a close failed. */
+interface CleanupReport {
+  readonly lines: string[];
+  readonly ok: boolean;
+}
+
+/** Stops the plan's groups (with `dryRun` only lists them); returns how many it stopped. */
+function stopGroups(plan: VerifyCleanupPlan, dryRun: boolean, lines: string[]): number {
   let stopped = 0;
   for (const { dir, pgid, command } of plan.stop) {
     const group = `process group ${String(pgid)} (${command}) of ${dir}`;
@@ -83,12 +86,51 @@ export function cleanupLeftovers(options: CleanupOptions): string[] {
       lines.push(`stopped ${group}`);
     }
   }
+  return stopped;
+}
+
+/**
+ * Closes each session the plan names as the run would have (`closeSessionNow`), or with `dryRun`
+ * only lists it; returns false when one could not be closed, whose line names the command.
+ */
+function closeSessions(plan: VerifyCleanupPlan, options: CleanupOptions, lines: string[]): boolean {
+  let ok = true;
+  for (const { dir, session } of plan.close) {
+    const named = `session ${session.name} of ${dir}`;
+    if (options.dryRun) {
+      lines.push(`would close ${named}`);
+      continue;
+    }
+    const closed = closeSessionNow(options.cli, session, options.env);
+    if (closed.state === "failed") {
+      ok = false;
+      const by = `aletha drive web close --session ${session.name}`;
+      lines.push(`could not close ${named} (${closed.reason}); close it in ${session.cwd}: ${by}`);
+    } else {
+      lines.push(closed.state === "closed" ? `closed ${named}` : `${named} was not open`);
+    }
+  }
+  return ok;
+}
+
+/**
+ * Stops the recorded process groups, closes the recorded browser sessions and removes the temp
+ * dirs that earlier runs of `skill` left behind (`verifyCleanupPlan`), or with `dryRun` only
+ * lists them.
+ */
+export function cleanupLeftovers(options: CleanupOptions): CleanupReport {
+  const { tempRoot, dryRun } = options;
+  const candidates = leftoverCandidates(tempRoot, options.uid ?? currentUid());
+  const plan = verifyCleanupPlan(candidates, options.table, options.skill);
+  const lines: string[] = [];
+  const stopped = stopGroups(plan, dryRun, lines);
+  const ok = closeSessions(plan, options, lines);
   for (const dir of plan.remove) {
     if (!dryRun) rmSync(join(tempRoot, dir), { recursive: true, force: true, maxRetries: 3 });
     lines.push(`${dryRun ? "would remove" : "removed"} ${dir}`);
   }
   lines.push(summaryLine(dryRun, dryRun ? plan.stop.length : stopped, plan.remove.length));
-  return lines;
+  return { lines, ok };
 }
 
 /** This process's user id; -1 where there is none (so nothing counts as owned). */
@@ -108,8 +150,10 @@ function summaryLine(dryRun: boolean, groups: number, dirs: number): string {
 function cleanup(options: TargetOptions & { dryRun?: boolean }): number {
   const located = locateSkill(options);
   const loaded = located.ok ? loadVerifySkill(located.value.skillDir) : located;
-  if (!loaded.ok) {
-    console.error(`verify cleanup: ${loaded.refusal}`);
+  const script = process.argv[1];
+  if (!loaded.ok || script === undefined) {
+    const refusal = loaded.ok ? "cannot tell the CLI's entry script" : loaded.refusal;
+    console.error(`verify cleanup: ${refusal}`);
     return 1;
   }
   const table = processTable();
@@ -117,21 +161,25 @@ function cleanup(options: TargetOptions & { dryRun?: boolean }): number {
     console.error("verify cleanup: ps could not list the processes, so nothing was touched");
     return 1;
   }
-  const dryRun = options.dryRun === true;
-  const tempRoot = tmpdir();
-  for (const line of cleanupLeftovers({ tempRoot, skill: loaded.root, table, dryRun })) {
-    console.log(line);
-  }
-  return 0;
+  const report = cleanupLeftovers({
+    tempRoot: tmpdir(),
+    skill: loaded.root,
+    table,
+    dryRun: options.dryRun === true,
+    cli: { node: process.execPath, script },
+    env: runEnvironment(process.env),
+  });
+  for (const line of report.lines) console.log(line);
+  return report.ok ? 0 : 1;
 }
 
 /** `aletha verify cleanup [--dry-run]`: what killed runs of the skill left behind, and only that. */
 export function cleanupCommand(): Command {
   const command = new Command("cleanup")
     .description(
-      "stop the process groups and remove the temp dirs that killed runs of a verify skill left behind, only those whose owner process is gone",
+      "stop the process groups, close the browser session and remove the temp dirs that killed runs of a verify skill left behind, only those whose owner process is gone",
     )
-    .option("--dry-run", "list what would be stopped and removed; change nothing");
+    .option("--dry-run", "list what would be stopped, closed and removed; change nothing");
   return targetOptions(command).action((options: TargetOptions & { dryRun?: boolean }) => {
     process.exitCode = cleanup(options);
   });

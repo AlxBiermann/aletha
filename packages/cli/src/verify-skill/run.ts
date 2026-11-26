@@ -12,7 +12,14 @@ import type { GroupExit } from "../process/index.ts";
 import { answerCall, ending, runCommand } from "./calls.ts";
 import type { HostReply, HostSpec } from "./host.ts";
 import { RunOutput } from "./output.ts";
-import { RunResources, SYSTEM_CLOCK, guardSignals, startGroup } from "./process.ts";
+import {
+  CLOSE_SECONDS,
+  RunResources,
+  SYSTEM_CLOCK,
+  closeSessionNow,
+  guardSignals,
+  startGroup,
+} from "./process.ts";
 import type { Clock } from "./process.ts";
 import { RunDirs } from "./run-dirs.ts";
 import { record } from "./scope.ts";
@@ -44,8 +51,8 @@ const PASSED = new Set([
   "ALETHA_PLAYWRIGHT",
 ]);
 
-/** The environment of a run: the passed variables of `env`, colour off. */
-function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+/** The environment of a run and of the session close of `aletha verify cleanup`: the passed variables of `env`, colour off. */
+export function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const kept = Object.entries(env).filter(
     ([key, value]) =>
       value !== undefined &&
@@ -76,9 +83,6 @@ export interface VerifyRunResult {
   readonly session: string | null;
   readonly verdict: VerifyVerdict;
 }
-
-/** Seconds the closing of the browser session may take after the run. */
-const CLOSE_SECONDS = 60;
 
 /**
  * A step's end as the child reports it: resolved, or failed with an error the runner records
@@ -200,8 +204,9 @@ async function closeSession(scope: CallScope, session: string): Promise<void> {
 /**
  * Runs the skill's doctor, and for a feature also launch, the driver and stop, in a child process
  * of its own process group with the minimal environment, the budget and the run's cleanup: the
- * browser session closed and the temp dirs removed, also on failure and timeout. The verdict comes
- * from what this process observed (`verifyVerdict`), never from the skill's output.
+ * browser session closed and the temp dirs removed, also on failure, timeout and a signal (a
+ * SIGKILL leaves both to `aletha verify cleanup`, which the process record names them to). The
+ * verdict comes from what this process observed (`verifyVerdict`), never from the skill's output.
  */
 export async function runVerify(
   target: VerifyTarget,
@@ -209,6 +214,7 @@ export async function runVerify(
 ): Promise<VerifyRunResult> {
   const { feature, clock = SYSTEM_CLOCK } = options;
   const session = feature === null ? null : runSession(target, feature);
+  const env = runEnvironment(process.env);
   const state: RunState = {
     steps: verifyRunSteps(feature),
     resolved: [],
@@ -222,14 +228,17 @@ export async function runVerify(
     const problem = dirs.addGroup(pid, command);
     if (problem !== null) record(state, state.current ?? VERIFY_DOCTOR_STEP, problem);
   });
-  const dirs = new RunDirs(target.skill, resources);
-  const release = guardSignals(resources);
+  const recorded = session === null ? null : { name: session, cwd: target.root };
+  const dirs = new RunDirs(target.skill, resources, recorded);
+  const release = guardSignals(resources, () => {
+    const used = dirs.usedSession();
+    if (used !== null) closeSessionNow(options.cli, used, env);
+  });
   const budget = clock.after(options.timeoutSeconds * 1000);
   const output = new RunOutput(
     (text) => process.stdout.write(text),
     () => state.url,
   );
-  const env = runEnvironment(process.env);
   const scope = { cli: options.cli, root: target.root, env, dirs, clock };
   const callScope: CallScope = { ...scope, state, resources, budget, output };
   const drivers = target.lint.features.map(({ id }) => ({ id, file: `drivers/${id}.mjs` }));

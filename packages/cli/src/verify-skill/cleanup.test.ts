@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   readdirSync,
   realpathSync,
   rmSync,
@@ -21,6 +22,7 @@ import type { VerifyRecordedGroup } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanupLeftovers } from "./cleanup.ts";
 import { processTable, startTime } from "./ps.ts";
+import { runEnvironment } from "./run.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
@@ -117,10 +119,17 @@ function runDir(
   return dir;
 }
 
-function cleanup(tempRoot: string, dryRun: boolean): string[] {
+/** The CLI the cleanup closes a recorded session with: this checkout's, from its sources. */
+const CLI = { node: process.execPath, script: BIN };
+
+function cleanupReport(tempRoot: string, dryRun: boolean, env: NodeJS.ProcessEnv = process.env) {
   const table = processTable();
   if (table === null) throw new Error("ps failed");
-  return cleanupLeftovers({ tempRoot, skill: SKILL, table, dryRun });
+  return cleanupLeftovers({ tempRoot, skill: SKILL, table, dryRun, cli: CLI, env });
+}
+
+function cleanup(tempRoot: string, dryRun: boolean): string[] {
+  return cleanupReport(tempRoot, dryRun).lines;
 }
 
 describe("cleanupLeftovers: what earlier runs left behind, and only that", () => {
@@ -214,8 +223,8 @@ describe("cleanupLeftovers: what earlier runs left behind, and only that", () =>
     chmodSync(join(record, ".aletha-verify-processes.json"), 0o666);
     const mine = runDir(root, "aletha-verify-mine", gone);
     const table = processTable() ?? new Map();
-    const asOther = { tempRoot: root, skill: SKILL, table, dryRun: false };
-    expect(cleanupLeftovers({ ...asOther, uid: (process.getuid?.() ?? 0) + 1 })).toEqual([
+    const asOther = { tempRoot: root, skill: SKILL, table, dryRun: false, cli: CLI, env: {} };
+    expect(cleanupLeftovers({ ...asOther, uid: (process.getuid?.() ?? 0) + 1 }).lines).toEqual([
       "verify cleanup: stopped 0 process group(s), removed 0 temp dir(s)",
     ]);
     expect(cleanup(root, false)).toEqual([
@@ -334,5 +343,213 @@ describe("aletha verify cleanup after a run killed with SIGKILL", () => {
     expect(readdirSync(temp)).toEqual([]);
     await held;
     expect(await portFree(port)).toBe(true);
+  });
+});
+
+/**
+ * A stand-in for the Playwright executable: logs each call (its arguments and working directory)
+ * as a JSON line to `log`, and answers `close` with `reply`, `%s` standing for the session.
+ * Anything else it answers with nothing and exit 0. It never starts a browser.
+ */
+function fakePlaywright(reply: { out: string; code: number }): { exe: string; log: string } {
+  const dir = tempDir("aletha-cleanup-pw-");
+  const [exe, log] = [join(dir, "playwright"), join(dir, "calls.jsonl")];
+  const script = [
+    "#!/usr/bin/env node",
+    'import { appendFileSync } from "node:fs";',
+    "const args = process.argv.slice(2);",
+    `appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, cwd: process.cwd() }) + "\\n");`,
+    'const session = args.find((arg) => arg.startsWith("-s="))?.slice(3) ?? "";',
+    `if (args[2] === "close") process.stdout.write(${JSON.stringify(reply.out)}.replace("%s", session));`,
+    `if (args[2] === "close") process.exitCode = ${String(reply.code)};`,
+    "",
+  ];
+  writeFileSync(exe, script.join("\n"), { mode: 0o755 });
+  return { exe, log };
+}
+
+/** Playwright 1.65.1's answer to closing an open session. */
+const CLOSED = { out: "Browser '%s' closed\n", code: 0 };
+
+/** Each `close` the fake Playwright got: the session and the folder it ran in. */
+function closes(log: string): { session: string; cwd: string }[] {
+  if (!existsSync(log)) return [];
+  return readFileSync(log, "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as { args: string[]; cwd: string })
+    .filter(({ args }) => args[2] === "close")
+    .map(({ args, cwd }) => ({ session: (args[1] ?? "").replace(/^-s=/, ""), cwd }));
+}
+
+/** A run dir as `runDir` writes it, whose record names `session` as the runner writes it. */
+function sessionRunDir(
+  root: string,
+  name: string,
+  owner: { pid: number; started: string | null },
+  session: { name: string; cwd: string },
+): void {
+  const dir = runDir(root, name, owner);
+  const record = verifyProcessRecord(SKILL, owner, [], session);
+  writeFileSync(join(dir, ".aletha-verify-processes.json"), record, { mode: 0o600 });
+}
+
+describe("cleanupLeftovers: the browser session a run recorded", () => {
+  it("lists a gone run's session in a dry run, then closes it with aletha drive web close in the run's folder, and no session it has no record of", () => {
+    const root = tempDir("aletha-cleanup-test-");
+    const app = tempDir("aletha-cleanup-app-");
+    const pw = fakePlaywright(CLOSED);
+    const session = { name: "verify-under-test-counter-0a1b2c3d", cwd: app };
+    sessionRunDir(root, "aletha-verify-a", { pid: deadPid(), started: LONG_AGO }, session);
+    const live = { pid: process.pid, started: startTime(process.pid) };
+    const running = { name: "verify-under-test-counter-0a1b2c3e", cwd: app };
+    sessionRunDir(root, "aletha-verify-live", live, running);
+    const env = { ...runEnvironment(process.env), ALETHA_PLAYWRIGHT: pw.exe };
+    expect(cleanupReport(root, true, env)).toEqual({
+      lines: [
+        "would close session verify-under-test-counter-0a1b2c3d of aletha-verify-a",
+        "would remove aletha-verify-a",
+        "verify cleanup --dry-run: would stop 0 process group(s), would remove 1 temp dir(s)",
+      ],
+      ok: true,
+    });
+    expect(closes(pw.log)).toEqual([]);
+    expect(cleanupReport(root, false, env)).toEqual({
+      lines: [
+        "closed session verify-under-test-counter-0a1b2c3d of aletha-verify-a",
+        "removed aletha-verify-a",
+        "verify cleanup: stopped 0 process group(s), removed 1 temp dir(s)",
+      ],
+      ok: true,
+    });
+    expect(closes(pw.log)).toEqual([{ session: session.name, cwd: app }]);
+    expect(readdirSync(root)).toEqual(["aletha-verify-live"]);
+  });
+
+  it("reports a session it could not close with the command that closes it, and fails", () => {
+    const root = tempDir("aletha-cleanup-test-");
+    const app = tempDir("aletha-cleanup-app-");
+    const pw = fakePlaywright({ out: "Error: the daemon did not answer\n", code: 1 });
+    const session = { name: "verify-under-test-counter-0a1b2c3d", cwd: app };
+    sessionRunDir(root, "aletha-verify-a", { pid: deadPid(), started: LONG_AGO }, session);
+    const env = { ...runEnvironment(process.env), ALETHA_PLAYWRIGHT: pw.exe };
+    const report = cleanupReport(root, false, env);
+    expect(report.ok).toBe(false);
+    expect(report.lines[0]).toMatch(
+      /^could not close session verify-under-test-counter-0a1b2c3d of aletha-verify-a \(failed: drive web: .+\); close it in .+: aletha drive web close --session verify-under-test-counter-0a1b2c3d$/,
+    );
+    expect(report.lines[0]).toContain(`close it in ${app}: `);
+    expect(report.lines.slice(1)).toEqual([
+      "removed aletha-verify-a",
+      "verify cleanup: stopped 0 process group(s), removed 1 temp dir(s)",
+    ]);
+  });
+});
+
+/** The driver that opens the app in the run's session, prints `driving` and never settles. */
+const OPEN_AND_WAIT = [
+  "export default async function drive(ctx, app) {",
+  "  await ctx.aletha(['drive', 'web', 'open', app.url, '--session', ctx.session]);",
+  "  console.log('driving');",
+  "  await new Promise(() => {});",
+  "}",
+  "",
+].join("\n");
+
+/**
+ * A copy of the fixture skill whose driver is `OPEN_AND_WAIT`, driven against the fixture app
+ * with the fake Playwright and a scratch `TMPDIR`, ended by `signal` once it printed `driving`.
+ * Resolves to the transcript, the session it names, the session its process record named just
+ * before the signal, the scratch temp dir, the app's folder and a runner of `verify cleanup`.
+ */
+async function driveEndedBy(signal: NodeJS.Signals, pw: { exe: string }) {
+  const parent = tempDir("aletha-cleanup-test-");
+  cpSync(join(FIXTURES, "verify-ok"), join(parent, "verify-ok"), { recursive: true });
+  cpSync(join(FIXTURES, "app"), join(parent, "app"), { recursive: true });
+  writeFileSync(join(parent, "verify-ok/drivers/counter.mjs"), OPEN_AND_WAIT);
+  const temp = join(parent, "tmp");
+  mkdirSync(temp);
+  const env = { ...process.env, TMPDIR: temp, ALETHA_PLAYWRIGHT: pw.exe };
+  const target = ["--skill", "verify-ok", "--root", "app"];
+  const cli = spawn(process.execPath, [BIN, "verify", "drive", "counter", ...target], {
+    cwd: parent,
+    env,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  children.push(cli);
+  let out = "";
+  const closed = new Promise<void>((done) => {
+    cli.on("close", () => {
+      done();
+    });
+  });
+  const driving = new Promise<void>((done) => {
+    cli.stdout.setEncoding("utf8").on("data", (text: string) => {
+      out += text;
+      if (out.includes("| driving\n")) done();
+    });
+  });
+  await Promise.race([closed, driving]);
+  const recorded = recordedSessions(temp);
+  cli.kill(signal);
+  await closed;
+  const session = /--session (verify-ok-counter-[0-9a-f]{8})$/m.exec(out)?.[1] ?? "";
+  const cleanupCli = (args: string[]) => {
+    const all = [BIN, "verify", "cleanup", ...target, ...args];
+    const result = spawnSync(process.execPath, all, { cwd: parent, env, encoding: "utf8" });
+    return { code: result.status, out: result.stdout + result.stderr };
+  };
+  return { out, session, recorded, temp, app: join(parent, "app"), cleanupCli };
+}
+
+/**
+ * The sessions the run records in `temp` name; notes their server's group for `afterEach` in
+ * case the test fails before the cleanup stops it.
+ */
+function recordedSessions(temp: string): (string | undefined)[] {
+  const sessions: (string | undefined)[] = [];
+  for (const name of readdirSync(temp)) {
+    const file = join(temp, name, ".aletha-verify-processes.json");
+    if (!existsSync(file)) continue;
+    const record = JSON.parse(readFileSync(file, "utf8")) as {
+      groups: VerifyRecordedGroup[];
+      session: { name: string } | null;
+    };
+    stranded.push(...record.groups.filter((g) => g.command === "node").map(({ pgid }) => pgid));
+    sessions.push(record.session?.name);
+  }
+  return sessions;
+}
+
+describe("aletha verify cleanup: the browser session of a drive that was ended", () => {
+  it("closes the session a drive killed with SIGKILL recorded, after listing it in a dry run", async () => {
+    const pw = fakePlaywright(CLOSED);
+    const run = await driveEndedBy("SIGKILL", pw);
+    expect(run.out).toContain("| driving\n");
+    expect(run.session).toMatch(/^verify-ok-counter-[0-9a-f]{8}$/);
+    expect(run.recorded).toEqual([run.session]);
+    expect(closes(pw.log)).toHaveLength(1);
+    const dryRun = run.cleanupCli(["--dry-run"]);
+    expect(dryRun.code).toBe(0);
+    const dir = "aletha-verify-\\w+";
+    expect(dryRun.out).toMatch(new RegExp(`^would close session ${run.session} of ${dir}$`, "m"));
+    expect(closes(pw.log)).toHaveLength(1);
+    const done = run.cleanupCli([]);
+    expect(done.code).toBe(0);
+    expect(done.out).toMatch(new RegExp(`^closed session ${run.session} of ${dir}$`, "m"));
+    expect(closes(pw.log).slice(1)).toEqual([{ session: run.session, cwd: run.app }]);
+    expect(readdirSync(run.temp)).toEqual([]);
+  });
+
+  it("lets a drive ended by SIGTERM close its own session and leave no record of it", async () => {
+    const pw = fakePlaywright(CLOSED);
+    const run = await driveEndedBy("SIGTERM", pw);
+    expect(run.out).toContain("| driving\n");
+    expect(closes(pw.log).slice(1)).toEqual([{ session: run.session, cwd: run.app }]);
+    expect(readdirSync(run.temp).filter((name) => name.startsWith("aletha-verify-"))).toEqual([]);
+    expect(run.cleanupCli([])).toEqual({
+      code: 0,
+      out: "verify cleanup: stopped 0 process group(s), removed 0 temp dir(s)\n",
+    });
   });
 });
