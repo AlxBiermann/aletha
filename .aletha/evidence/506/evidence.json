@@ -10,8 +10,8 @@
       "expectOutput": "^verify lint ok: verify-[a-z0-9-]+ \\(([3-5]) feature\\(s\\), \\1 verified\\)$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/506/P1.txt",
-      "sourceHash": "d8a3f3b2a2c5821e5e3dc25a29b218456f2313148813138fe25febd4415d8c1f",
-      "changeHash": "8758a546dcd66919d03968b6e29147ab3fe78521d7a4964ad5a9a9f83f5322bc"
+      "sourceHash": "2f5f55dff00df02b38c3de829d6d2f83608608662fbac340819889c57f9d2d44",
+      "changeHash": "ad2f760ace3cef7a232e2ff635cc01226765b9687019cb158de5a951494b7256"
     },
     {
       "id": "P2",
@@ -20,8 +20,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/506/P2.txt",
-      "sourceHash": "d8a3f3b2a2c5821e5e3dc25a29b218456f2313148813138fe25febd4415d8c1f",
-      "changeHash": "8758a546dcd66919d03968b6e29147ab3fe78521d7a4964ad5a9a9f83f5322bc"
+      "sourceHash": "2f5f55dff00df02b38c3de829d6d2f83608608662fbac340819889c57f9d2d44",
+      "changeHash": "ad2f760ace3cef7a232e2ff635cc01226765b9687019cb158de5a951494b7256"
     },
     {
       "id": "P3",
@@ -30,8 +30,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/506/P3.txt",
-      "sourceHash": "d8a3f3b2a2c5821e5e3dc25a29b218456f2313148813138fe25febd4415d8c1f",
-      "changeHash": "8758a546dcd66919d03968b6e29147ab3fe78521d7a4964ad5a9a9f83f5322bc"
+      "sourceHash": "2f5f55dff00df02b38c3de829d6d2f83608608662fbac340819889c57f9d2d44",
+      "changeHash": "ad2f760ace3cef7a232e2ff635cc01226765b9687019cb158de5a951494b7256"
     },
     {
       "id": "P4",
@@ -41,8 +41,8 @@
       "expectOutput": "status verified without a recorded passing run",
       "exitCode": 1,
       "transcript": ".aletha/evidence/506/P4.txt",
-      "sourceHash": "d8a3f3b2a2c5821e5e3dc25a29b218456f2313148813138fe25febd4415d8c1f",
-      "changeHash": "8758a546dcd66919d03968b6e29147ab3fe78521d7a4964ad5a9a9f83f5322bc"
+      "sourceHash": "2f5f55dff00df02b38c3de829d6d2f83608608662fbac340819889c57f9d2d44",
+      "changeHash": "ad2f760ace3cef7a232e2ff635cc01226765b9687019cb158de5a951494b7256"
     }
   ]
 }
