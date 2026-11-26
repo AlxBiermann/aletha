@@ -4,7 +4,15 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["**/dist/**", ".aletha/evidence/**", ".omp/**", "tools/vendor/**"],
+    // fixtures/verify-generated: a cold run's output, kept byte for byte as the generator wrote it,
+    // which cannot see this repo's rules (#521, owner's decision; Prettier skips it since #516).
+    ignores: [
+      "**/dist/**",
+      ".aletha/evidence/**",
+      ".omp/**",
+      "tools/vendor/**",
+      "fixtures/verify-generated/**",
+    ],
   },
   {
     linterOptions: {

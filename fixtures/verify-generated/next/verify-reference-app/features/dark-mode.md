@@ -2,42 +2,44 @@
 covers:
   - app/reference-app.jsx
   - app/styles.css
-  - app/page.jsx
   - app/layout.jsx
 last_verified: 2026-11-26
 status: verified
 ---
 
-# Dark mode
-
 ## Sub-features
 
-- Dark mode starts off on a fresh browser: the box is unchecked and the page is light (`html` background `rgb(255, 255, 255)`, text `rgb(26, 26, 26)`).
-- Checking "Dark mode" makes the page dark (`html` background `rgb(26, 26, 26)`, text `rgb(240, 240, 240)`).
-- Dark mode on survives a reload: the box is checked again and the page dark.
-- Unchecking it makes the page light again.
-- Dark mode off survives a reload too: the box stays unchecked and the page light.
+- The page opens light: the box "Dark mode" is unchecked, the page's background white
+  (`rgb(255, 255, 255)`) and its text dark (`rgb(26, 26, 26)`).
+- Checking "Dark mode" turns the page dark: background `rgb(26, 26, 26)`, text
+  `rgb(240, 240, 240)`.
+- Checked, the setting survives a reload: the box is checked again and the page dark.
+- Unchecking it turns the page light again.
+- Unchecked, the setting survives a reload: the box stays unchecked and the page light.
 
 ## How to get to it (user POV)
 
-Open the app's address. The checkbox "Dark mode" is at the bottom of the page.
+Open the app's address. The box "Dark mode" is below the todo list.
 
 ## Driving it with aletha verify
 
-`aletha verify drive dark-mode` opens the page, asserts the box unchecked and the light colours of
-`html` with `style`; clicks the box and asserts it checked and the dark colours; reloads, takes
-snapshots until the box is checked again, asserts it and the dark background and saves
-`dark-mode.png`; clicks the box and asserts it unchecked and the light background; reloads, clicks
-the counter and asserts `Count: 1` so the page's code is known to run, then asserts the box
-unchecked and the light background. It ends with `console error` at `Errors: 0`.
+The driver opens the page and asserts the box unchecked and both light colours of `html`. It
+clicks the counter (kept only in memory) to `Count: 1`, checks "Dark mode" and asserts the box
+checked and both dark colours, then takes the screenshot `dark-mode-on.png`. It reloads, asserts
+the counter started over at `Count: 0` (so the page did load again), waits with a loop of
+snapshots until the box shows checked, and asserts both dark colours. It unchecks the box and
+asserts it unchecked and both light colours, clicks the counter to `Count: 1`, reloads, asserts
+`Count: 0`, clicks the counter again and asserts `Count: 1` (the page's code has taken over), and
+only then asserts the box unchecked and both light colours. Last it asserts that the console
+logged no error.
 
 ## Gotchas
 
-- The setting is kept in `localStorage` under `dark-mode` (`on`/`off`); the server renders the box
-  unchecked, and an effect after the load reads the stored value. So right after a reload the
-  snapshot can still show the server's unchecked box: the driver polls for the checked one, and
-  for the unchecked one it first waits for an answer of the page's code (the counter click).
-- The colours are set by `:root.dark` in `app/styles.css`, so they are read on `html`; `body`
-  has no background of its own.
-- A second `open` would start a browser without the stored setting; the promise about the next
-  load is driven with `reload`.
+- The colours are set on the root element (`:root` and `:root.dark` in `app/styles.css`), so the
+  driver reads them with `style html background-color` and `style html color`;
+  `style body background-color` printed `rgba(0, 0, 0, 0)`.
+- The setting is read from `localStorage` in an effect: the server renders the box unchecked, and
+  right after a reload a snapshot can still show that default. The driver therefore waits for the
+  checked box with a loop of snapshots, and before asserting the unchecked state after a reload
+  it first has the page's code answer a click (the counter).
+- Each drive starts with an empty browser profile, so the page always opens light.

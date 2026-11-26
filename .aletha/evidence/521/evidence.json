@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "issue": 521,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The regenerated skill is valid and every feature is verified",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/next/verify-* --require-verified",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-[a-z0-9-]+ \\(([3-5]) feature\\(s\\), \\1 verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/521/P1.txt",
+      "sourceHash": "46f31639801de93cf78a8787f7640fba639edec1f5a507c715f609b52ef08952",
+      "changeHash": "213a3198c3944b1d736bdd754db197eb72df697af6bdd860e9afb7b3ad1ba6c2"
+    },
+    {
+      "id": "P2",
+      "claim": "It found the app on its own",
+      "command": "! grep -rnE 'verify-aletha|reference-(vite-react|next|electron)|drive-(web|electron)|drive\\.mjs|verify-generated' fixtures/verify-generated/next",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/521/P2.txt",
+      "sourceHash": "46f31639801de93cf78a8787f7640fba639edec1f5a507c715f609b52ef08952",
+      "changeHash": "213a3198c3944b1d736bdd754db197eb72df697af6bdd860e9afb7b3ad1ba6c2"
+    },
+    {
+      "id": "P3",
+      "claim": "A change after the recorded run is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=$(echo fixtures/verify-generated/next/verify-*); printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d --require-verified'",
+      "expectExit": 1,
+      "expectOutput": "status verified without a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/521/P3.txt",
+      "sourceHash": "46f31639801de93cf78a8787f7640fba639edec1f5a507c715f609b52ef08952",
+      "changeHash": "213a3198c3944b1d736bdd754db197eb72df697af6bdd860e9afb7b3ad1ba6c2"
+    },
+    {
+      "id": "P4",
+      "claim": "Fewer guesses than #518's second run",
+      "command": "grep -E '^- Left guessing: ([0-9]|10) \\(before: 11\\)$' .aletha/evidence/521/summary.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/521/P4.txt",
+      "sourceHash": "46f31639801de93cf78a8787f7640fba639edec1f5a507c715f609b52ef08952",
+      "changeHash": "213a3198c3944b1d736bdd754db197eb72df697af6bdd860e9afb7b3ad1ba6c2"
+    },
+    {
+      "id": "P5",
+      "claim": "The measured repeats are recorded as they are (owner's decision)",
+      "command": "grep -E '^- Repeats of fixed points: 9$' .aletha/evidence/521/summary.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/521/P5.txt",
+      "sourceHash": "46f31639801de93cf78a8787f7640fba639edec1f5a507c715f609b52ef08952",
+      "changeHash": "213a3198c3944b1d736bdd754db197eb72df697af6bdd860e9afb7b3ad1ba6c2"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/521/P6.txt",
+      "sourceHash": "46f31639801de93cf78a8787f7640fba639edec1f5a507c715f609b52ef08952",
+      "changeHash": "213a3198c3944b1d736bdd754db197eb72df697af6bdd860e9afb7b3ad1ba6c2"
+    }
+  ]
+}

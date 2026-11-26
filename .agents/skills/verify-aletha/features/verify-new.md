@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/verify-skill/new*"
   - "packages/cli/src/verify-skill/template/verify-app/**"
-last_verified: 2026-11-25
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -18,9 +18,11 @@ status: verified
   angle-bracket placeholder line and, where they are the same in every repo, the `aletha verify`
   and `aletha evidence run` commands in inline code); `app.mjs`, whose `doctor` and `launch` fail
   with `app.mjs is not written yet: write doctor and launch for this app`; `features/README.md`
-  with the map format, the sentence that the folder is the list, `aletha verify list`, the rule
-  that only `aletha verify drive <id> --record` sets `verified`, and "Adding a feature", without a
-  table or a line per feature; and an empty `drivers/`.
+  with the map format, the placeholder rule (the lint finds placeholders only outside code; the
+  README asks to keep a marker in inline code or a code block only where it stands for any value),
+  the sentence that the folder is the list, `aletha verify list`, the rule that only
+  `aletha verify drive <id> --record` sets `verified`, and "Adding a feature", without a table or a
+  line per feature; and an empty `drivers/`.
 - The skeleton is a draft on purpose: `aletha verify lint` on it exits 1 with the missing feature
   map and one placeholder finding for the description and for each section, which is the list of
   what the generator skill has to write. It writes no feature map, so nothing is `verified`.

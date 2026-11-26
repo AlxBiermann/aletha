@@ -5,24 +5,27 @@ last_verified: 2026-11-26
 status: verified
 ---
 
-# Health route
-
 ## Sub-features
 
-- `GET /api/health` answers `200` with the content type `application/json` and the body `{"ok":true}`.
-- A method the handler does not export (`POST`) is answered `405` with no content type and an empty body.
+- `GET /api/health` answers status 200 with content type `application/json` and the body
+  `{"ok":true}`.
+- A method the route does not handle (`POST`) is answered 405, without a content type and with an
+  empty body.
 
 ## How to get to it (user POV)
 
-Its users are programs, such as a monitor or a load balancer: they request `/api/health` on the
-app's address. No page links to it.
+The users of this route handler are programs (a load balancer, a monitor): they request
+`/api/health` at the app's address. It has no page.
 
 ## Driving it with aletha verify
 
-`aletha verify drive health` opens no browser. It requests the route with `node` and `fetch`
-through `ctx.run`, once with `GET` and once with `POST`, and asserts the printed status, content
-type and body (the body printed as a JSON string).
+The driver needs no browser. It requests `<url>/api/health` with Node's `fetch` through `ctx.run`,
+once with `GET` and once with `POST`, prints status, content type and body as JSON, and asserts
+`200 application/json "{\"ok\":true}"` and `405 null ""`.
 
 ## Gotchas
 
-- The 405 for `POST` comes from Next.js itself, not from the route's code.
+- The route is rendered on the server for every request (`ƒ /api/health` in the build's route
+  list), so it answers at once after the ready line.
+- The 405 for `POST` comes from Next.js itself, which answers every method the file does not
+  export.
