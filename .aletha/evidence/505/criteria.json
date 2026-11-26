@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 505,
+  "hash": "f3f86c9c23ea82c721db2e9b0a20c29c334a8a1548057250cf3fb86715326b82",
+  "criteria": "- [ ] **P1** Both budget tests pass, the slowed app among them: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run.test.ts -t \"past its budget\"` exits 0 and its output matches `Tests +2 passed`.\n- [ ] **P2** The whole file passes by path: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The budget no longer comes from the wall clock directly: `grep -c 'AbortSignal.timeout(options.timeoutSeconds' packages/cli/src/verify-skill/run.ts` exits 1 (`--expect-exit 1`) and its output matches `^0$`.\n- [ ] **P4** A `playwright cli list` that does not end is killed and fails the drive with the refusal line: `node --input-type=module -e 'import { listSessions } from \"./.agents/skills/verify-aletha/drivers/verify-drive.mjs\"; listSessions([process.execPath, \"-e\", \"setInterval(() => {}, 1000)\"], 1000)'` exits 1 (`--expect-exit 1`) and its output matches `playwright cli list --all: killed \\(SIGKILL\\) after 1 s`.\n- [ ] **P5** The feature drives end to end with a real browser, every `playwright cli list` call bounded: `node .agents/skills/verify-aletha/scripts/drive.mjs verify-drive` exits 0 and its output matches `drive verify-drive: ok`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-26",
+  "changes": []
+}
