@@ -2,12 +2,12 @@ $ node packages/cli/src/bin.ts verify drive counter --skill fixtures/verify-gene
 ## start pnpm
 $ pnpm run start -H 127.0.0.1 -p 0
 | Already up to date
-| Done in 389ms using pnpm v11.25.0
+| Done in 160ms using pnpm v11.25.0
 | $ next start -H 127.0.0.1 -p 0
 | ▲ Next.js 16.4.6
 | - Local:         <url>
 | - Network:       <url>
-| ✓ Ready in 159ms
+| ✓ Ready in 108ms
 ready
 ## open the app
 $ aletha drive web open <url> --session verify-reference-app-counter-040a9be4
@@ -127,7 +127,7 @@ $ aletha drive web console error --session verify-reference-app-counter-040a9be4
 exit 0
 ## stop pnpm
 $ pnpm run start -H 127.0.0.1 -p 0
-| ✓ Running next.config.mjs took 15ms
+| ✓ Running next.config.mjs took 9ms
 | [ELIFECYCLE] Command failed with exit code 143.
 exit 143
 ## close the browser session
@@ -141,12 +141,12 @@ $ node packages/cli/src/bin.ts verify drive dark-mode --skill fixtures/verify-ge
 ## start pnpm
 $ pnpm run start -H 127.0.0.1 -p 0
 | Already up to date
-| Done in 379ms using pnpm v11.25.0
+| Done in 162ms using pnpm v11.25.0
 | $ next start -H 127.0.0.1 -p 0
 | ▲ Next.js 16.4.6
 | - Local:         <url>
 | - Network:       <url>
-| ✓ Ready in 161ms
+| ✓ Ready in 60ms
 ready
 ## open the app
 $ aletha drive web open <url> --session verify-reference-app-dark-mode-040a9be4
@@ -412,7 +412,7 @@ $ aletha drive web console error --session verify-reference-app-dark-mode-040a9b
 exit 0
 ## stop pnpm
 $ pnpm run start -H 127.0.0.1 -p 0
-| ✓ Running next.config.mjs took 12ms
+| ✓ Running next.config.mjs took 7ms
 | [ELIFECYCLE] Command failed with exit code 143.
 exit 143
 ## close the browser session
@@ -426,12 +426,12 @@ $ node packages/cli/src/bin.ts verify drive health --skill fixtures/verify-gener
 ## start pnpm
 $ pnpm run start -H 127.0.0.1 -p 0
 | Already up to date
-| Done in 240ms using pnpm v11.25.0
+| Done in 163ms using pnpm v11.25.0
 | $ next start -H 127.0.0.1 -p 0
 | ▲ Next.js 16.4.6
 | - Local:         <url>
 | - Network:       <url>
-| ✓ Ready in 94ms
+| ✓ Ready in 60ms
 ready
 ## GET /api/health answers ok as JSON
 $ node --input-type=module -e "const r = await fetch(process.argv[2], { method: process.argv[1] }); console.log(r.status, r.headers.get(\"content-type\"), JSON.stringify(await r.text()));" GET <url>/api/health
@@ -443,7 +443,7 @@ $ node --input-type=module -e "const r = await fetch(process.argv[2], { method: 
 exit 0
 ## stop pnpm
 $ pnpm run start -H 127.0.0.1 -p 0
-| ✓ Running next.config.mjs took 9ms
+| ✓ Running next.config.mjs took 6ms
 | [ELIFECYCLE] Command failed with exit code 143.
 exit 143
 ## close the browser session
@@ -457,12 +457,12 @@ $ node packages/cli/src/bin.ts verify drive todos --skill fixtures/verify-genera
 ## start pnpm
 $ pnpm run start -H 127.0.0.1 -p 0
 | Already up to date
-| Done in 262ms using pnpm v11.25.0
+| Done in 163ms using pnpm v11.25.0
 | $ next start -H 127.0.0.1 -p 0
 | ▲ Next.js 16.4.6
 | - Local:         <url>
 | - Network:       <url>
-| ✓ Ready in 93ms
+| ✓ Ready in 59ms
 ready
 ## open the app
 $ aletha drive web open <url> --session verify-reference-app-todos-040a9be4
@@ -600,7 +600,7 @@ $ aletha drive web console error --session verify-reference-app-todos-040a9be4
 exit 0
 ## stop pnpm
 $ pnpm run start -H 127.0.0.1 -p 0
-| ✓ Running next.config.mjs took 11ms
+| ✓ Running next.config.mjs took 6ms
 | [ELIFECYCLE] Command failed with exit code 143.
 exit 143
 ## close the browser session
