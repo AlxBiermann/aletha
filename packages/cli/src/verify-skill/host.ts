@@ -19,7 +19,7 @@ export interface HostSpec {
   readonly root: string;
   /** The feature to drive; null for `doctor`. */
   readonly feature: string | null;
-  /** `<skill name>-<feature>`; null for `doctor`. */
+  /** `<skill name>-<feature>-<8 hex>` (`runSession` in `run.ts`); null for `doctor`. */
   readonly session: string | null;
   /** Every feature with its driver path relative to the skill folder. */
   readonly drivers: readonly { readonly id: string; readonly file: string }[];

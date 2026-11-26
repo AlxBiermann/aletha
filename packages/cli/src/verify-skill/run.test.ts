@@ -268,6 +268,30 @@ describe("aletha verify drive: the verdict is the runner's", () => {
   });
 });
 
+describe("aletha verify drive: the browser session", () => {
+  const printing = { "drivers/counter.mjs": driver("  console.log(`session: ${ctx.session}`);") };
+
+  /** The `ctx.session` of a passing drive of `run`, checked to be the session the runner closed. */
+  function sessionOf(run: Run): string {
+    const { code, out } = drive(run);
+    expect(code).toBe(0);
+    const session = /^\| session: (.+)$/m.exec(out)?.[1] ?? "";
+    expect(out).toContain(`$ aletha drive web close --session ${session}\n`);
+    return session;
+  }
+
+  it("names the session <skill>-<feature>-<8 hex>, the same on each run of one skill and root", () => {
+    const run = setup(printing);
+    const session = sessionOf(run);
+    expect(session).toMatch(/^verify-ok-counter-[0-9a-f]{8}$/);
+    expect(sessionOf(run)).toBe(session);
+  });
+
+  it("gives two copies of one skill a session each, so they never share a browser", () => {
+    expect(sessionOf(setup(printing))).not.toBe(sessionOf(setup(printing)));
+  });
+});
+
 describe("aletha verify drive: the run's process", () => {
   it("passes neither tokens nor other variables outside the allowlist", () => {
     const run = setup({

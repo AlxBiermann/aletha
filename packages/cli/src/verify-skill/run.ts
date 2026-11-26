@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   VERIFY_DOCTOR_STEP,
   VERIFY_STOP_STEP,
@@ -165,7 +166,19 @@ async function runChild(scope: CallScope, spec: HostSpec): Promise<GroupExit> {
 }
 
 /**
- * Closes the browser session `<skill>-<feature>` once a run got to launch, so no browser outlives
+ * The browser session of a drive: `<skill name>-<feature>-<8 hex>`, the hex from the real paths of
+ * the skill folder and the root. Playwright keys a session by its name within one Playwright
+ * install, so two folders driven with the same install (two copies of a skill, two fixtures of one
+ * name) would otherwise share and close each other's browser; the same skill and root keep their
+ * name, and with it their output directory, across runs (#514).
+ */
+function runSession(target: VerifyTarget, feature: string): string {
+  const hash = createHash("sha256").update(`${target.skill}\0${target.root}`);
+  return `${target.lint.name}-${feature}-${hash.digest("hex").slice(0, 8)}`;
+}
+
+/**
+ * Closes the run's browser session (`runSession`) once a run got to launch, so no browser outlives
  * it; a session that is not open is no error. A failed close fails the step `stop` when the run
  * drove the browser through `ctx.aletha`; otherwise (no Playwright for a skill that needs none)
  * its transcript shows why.
@@ -194,7 +207,7 @@ export async function runVerify(
   options: VerifyRunOptions,
 ): Promise<VerifyRunResult> {
   const { feature, clock = SYSTEM_CLOCK } = options;
-  const session = feature === null ? null : `${target.lint.name}-${feature}`;
+  const session = feature === null ? null : runSession(target, feature);
   const state: RunState = {
     steps: verifyRunSteps(feature),
     resolved: [],
