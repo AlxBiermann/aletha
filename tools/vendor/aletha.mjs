@@ -15431,7 +15431,8 @@ const videoChaptersSchema = strictObject({
 const driveName = string().regex(DRIVE_NAME, "expected a drive name ([a-z0-9-], up to 63)");
 /**
 * Schema of `<out>/media-state.json`: the running video (name, start time in ms since the epoch,
-* chapters so far) and the running trace (name) of one `aletha drive web` session.
+* chapters so far), the running Playwright trace (name) and the running performance trace (name)
+* of one `aletha drive web` session.
 */
 const mediaStateSchema = strictObject({
 	video: strictObject({
@@ -15439,7 +15440,8 @@ const mediaStateSchema = strictObject({
 		startedAt: number().int("must be an integer").nonnegative("must not be negative"),
 		chapters: chaptersSchema
 	}).optional(),
-	trace: strictObject({ name: driveName }).optional()
+	trace: strictObject({ name: driveName }).optional(),
+	perf: strictObject({ name: driveName }).optional()
 });
 /** Invalid chapter file or media state; `issues` holds one `<dotted.key.path>: <message>` line per problem. */
 var VideoChaptersError = class extends Error {
@@ -26478,6 +26480,7 @@ function replaceable(file, shown) {
 	}
 }
 // packages/cli/src/verify/media-state.ts
+/** The state file's name in the output directory; no recording may be written over it. */
 const STATE_FILE = "media-state.json";
 /** The media state of `ctx`'s session; `{}` when there is no state file. */
 function readState(ctx) {
@@ -26496,7 +26499,7 @@ function writeState(ctx, state) {
 	const file = join(ctx.out, STATE_FILE);
 	const temporary = `${file}.${String(process.pid)}.tmp`;
 	try {
-		if (state.video === void 0 && state.trace === void 0) {
+		if (Object.keys(state).length === 0) {
 			rmSync(file, { force: true });
 			return;
 		}
@@ -26568,27 +26571,34 @@ function nextName(out, prefix, ext) {
 	return `${prefix}-${String(highest + 1)}`;
 }
 // packages/cli/src/verify/media.ts
-const KINDS = ["video", "trace"];
+const KINDS = [
+	"video",
+	"trace",
+	"perf"
+];
 const EXTENSION = {
 	video: ".webm",
-	trace: ".zip"
+	trace: ".zip",
+	perf: ".json"
 };
 /** Playwright 1.65.1's answers to a stop when the recording Aletha started is not there. */
 const GONE = {
 	video: /^No videos were recorded\./m,
-	trace: /Must start tracing before stopping/
+	trace: /Must start tracing before stopping/,
+	perf: /Tracing is not started/
 };
 /** Playwright 1.65.1's answers to a start while it already records, unknown to Aletha's state. */
 const UNTRACKED = {
 	video: /Video recording has already been started/,
-	trace: /Tracing has (?:been already|already been) started/
+	trace: /Tracing has (?:been already|already been) started/,
+	perf: /Cannot start recording trace while already recording trace/
 };
 const TRACE_START = "async page => { await page.context().tracing.start({ screenshots: true, snapshots: true }); }";
 /** `state` without its `kind` entry. */
 function without(state, kind) {
-	const { video, trace } = state;
-	if (kind === "video") return trace === void 0 ? {} : { trace };
-	return video === void 0 ? {} : { video };
+	const rest = { ...state };
+	Reflect.deleteProperty(rest, kind);
+	return rest;
 }
 /** Throws naming the stop command when a recording of `kind` already runs. */
 function refuseRunning(ctx, state, kind) {
@@ -26623,10 +26633,16 @@ function runStart(ctx, kind, args) {
 	if (!UNTRACKED[kind].test(out)) throw new DriveWebError(failureLine(out, ctx.session.name));
 	throw new DriveWebError(`session "${ctx.session.name}" already records a ${kind} that Aletha has no state for (another --out, or its state file was removed); run \`${suggest(ctx, "close")}\` and open the session again`);
 }
+/** The name of a new `kind` recording: `--name`, else counted; never the state file's own name. */
+function recordingName(ctx, kind) {
+	const name = ctx.name ?? nextName(ctx.out, kind, EXTENSION[kind]);
+	if (`${name}${EXTENSION[kind]}` !== "media-state.json") return name;
+	throw new DriveWebError(`--name "${name}" would write the ${kind} over the session's state file ${STATE_FILE}; pass another --name`);
+}
 /** Starts a recording of `kind` with the Playwright call `args(<absolute file>)`; returns its name. */
 function startRecording(ctx, kind, args) {
+	const name = recordingName(ctx, kind);
 	const created = makeOut(ctx.out);
-	const name = ctx.name ?? nextName(ctx.out, kind, EXTENSION[kind]);
 	const file = join(ctx.out, `${name}${EXTENSION[kind]}`);
 	const chapters = join(ctx.out, `${name}${VIDEO_CHAPTERS_SUFFIX}`);
 	try {
@@ -26702,26 +26718,41 @@ function videoStop(ctx) {
 	console.log(`chapters: ${artifactPath(ctx.base, file)}`);
 	for (const { title } of chapters.chapters) console.log(`chapter: ${title}`);
 }
-function traceStart(ctx) {
+/**
+* Starts a `kind` recording with the Playwright call `args(<absolute file>)` and keeps its name
+* in the state. One that runs already is refused here, before Playwright is called.
+*/
+function startNamed(ctx, kind, args) {
 	const state = readState(ctx);
-	refuseRunning(ctx, state, "trace");
-	const name = startRecording(ctx, "trace", () => ["run-code", TRACE_START]);
+	refuseRunning(ctx, state, kind);
+	const name = startRecording(ctx, kind, args);
 	writeState(ctx, {
 		...state,
-		trace: { name }
+		[kind]: { name }
 	});
+}
+/**
+* Stops the running `kind` recording with the Playwright call `args(<absolute file>)`, drops it
+* from the state and prints its artifact line once the file exists. Without a running one it
+* refuses before Playwright is called.
+*/
+function stopNamed(ctx, kind, args) {
+	const state = readState(ctx);
+	const file = join(ctx.out, `${current(ctx, state, kind).name}${EXTENSION[kind]}`);
+	runRecording(ctx, state, kind, args(file));
+	writeState(ctx, without(state, kind));
+	console.log(`artifact: ${kind} ${written(ctx, file)}`);
+}
+function traceStart(ctx) {
+	startNamed(ctx, "trace", () => ["run-code", TRACE_START]);
 }
 /** Stops the trace into one zip that `playwright show-trace` opens. */
 function traceStop(ctx) {
-	const state = readState(ctx);
-	const file = join(ctx.out, `${current(ctx, state, "trace").name}${EXTENSION.trace}`);
-	runRecording(ctx, state, "trace", ["run-code", `async page => { await page.context().tracing.stop({ path: ${JSON.stringify(file)} }); }`]);
-	writeState(ctx, without(state, "trace"));
-	console.log(`artifact: trace ${written(ctx, file)}`);
+	stopNamed(ctx, "trace", (file) => ["run-code", `async page => { await page.context().tracing.stop({ path: ${JSON.stringify(file)} }); }`]);
 }
 /**
-* For `open` and `close`: a restarted or ended session has lost whatever it recorded, so remove
-* the state, any partial file of an unfinished recording, and say what was discarded.
+* For `open`, `attach` and `close`: a restarted or ended session has lost whatever it recorded, so
+* remove the state, any partial file of an unfinished recording, and say what was discarded.
 */
 function discardRecordings(ctx) {
 	const state = takeState(ctx);
@@ -26862,6 +26893,89 @@ function style(ctx) {
 	if (value === "") throw new DriveWebError(`${target} has no computed value for "${property}"`);
 	console.log(value);
 }
+// packages/cli/src/verify/perf.ts
+/** Stops Chrome's trace; Playwright writes it to the path the start named. */
+const PERF_STOP = "async page => { await page.context().browser().stopTracing(); }";
+/**
+* Reads the page's counters on a CDP session of its own. The collection comes first because
+* Chromium counts objects that are garbage but not collected yet: without it a fresh page read 4
+* documents and 55 nodes, with it 1 and 41 in every read (docs/architecture/drive.md).
+*/
+const READ_COUNTERS = "async page => { const session = await page.context().newCDPSession(page); try { await session.send('HeapProfiler.collectGarbage'); await session.send('Performance.enable'); const { metrics } = await session.send('Performance.getMetrics'); return metrics; } finally { await session.detach(); } }";
+/** The counters `metrics` prints, in this order: what the page holds, not what it did. */
+const COUNTERS = [
+	"Documents",
+	"Frames",
+	"JSEventListeners",
+	"LayoutObjects",
+	"Nodes",
+	"Resources",
+	"JSHeapUsedSize",
+	"JSHeapTotalSize"
+];
+/** Printed, but no budget: what V8 reserved moves in steps while the page holds the same. */
+const UNBUDGETED = "JSHeapTotalSize";
+const BUDGETED = COUNTERS.filter((name) => name !== UNBUDGETED);
+/** `Name=number`: any name without `=`, then up to 15 digits (a whole number JS holds exactly). */
+const BUDGET = /^([^=]*)=(\d{1,15})$/;
+/** The budget one `--max` value sets; throws for a malformed one and for a name without budget. */
+function parseBudget(value) {
+	const [, name, max] = BUDGET.exec(value) ?? [];
+	if (name === void 0 || max === void 0) throw new DriveWebError(`--max takes Name=number, e.g. Nodes=1500, got ${JSON.stringify(value)}`);
+	if (name === UNBUDGETED) throw new DriveWebError(`--max takes no budget for ${UNBUDGETED} (what V8 reserved, not what the page holds); budget JSHeapUsedSize`);
+	if (!BUDGETED.includes(name)) throw new DriveWebError(`--max names no counter ${JSON.stringify(name)}; the counters that take a budget are ${BUDGETED.join(", ")}`);
+	return {
+		name,
+		max: Number(max)
+	};
+}
+/** The budgets of every `--max`, checked before any Playwright call; throws at the first bad one. */
+function parseBudgets(values) {
+	return values.map(parseBudget);
+}
+/** A counter as `Performance.getMetrics` lists it: a name and a non-negative number. */
+function isCounter(entry) {
+	if (typeof entry !== "object" || entry === null) return false;
+	const { name, value } = entry;
+	return typeof name === "string" && typeof value === "number" && value >= 0;
+}
+/**
+* The counters in the first line of Playwright's `run-code` answer, which is the returned list as
+* JSON; what follows it (the child's stderr) is not the answer. Refused unless all of `COUNTERS`
+* are there, so a changed Chromium cannot pass a budget with a counter that was never read.
+*/
+function countersOf(answer) {
+	const [first = ""] = answer.trim().split("\n");
+	let listed;
+	try {
+		listed = JSON.parse(first);
+	} catch {
+		listed = void 0;
+	}
+	const read = new Map((Array.isArray(listed) ? listed : []).filter(isCounter).map(({ name, value }) => [name, value]));
+	const missing = COUNTERS.filter((name) => !read.has(name));
+	if (missing.length > 0) throw new DriveWebError(`unexpected answer from \`playwright cli run-code\`: no counter ${missing.join(", ")} in "${first.slice(0, 80)}"; Aletha expects Playwright 1.65.1`);
+	return Object.fromEntries(COUNTERS.map((name) => [name, read.get(name)]));
+}
+/** Starts Chrome's performance trace of the page into `<out>/<name>.json`. */
+function perfStart(ctx) {
+	startNamed(ctx, "perf", (file) => ["run-code", `async page => { await page.context().browser().startTracing(page, { path: ${JSON.stringify(file)} }); }`]);
+}
+/** Stops the performance trace into the one JSON file Chrome DevTools' Performance panel loads. */
+function perfStop(ctx) {
+	stopNamed(ctx, "perf", () => ["run-code", PERF_STOP]);
+}
+/**
+* Collects garbage, prints each counter as `<Name> <value>`, then refuses with every counter
+* that is above its `--max`. The lines are printed either way: they are what was measured.
+*/
+function metrics(ctx) {
+	const budgets = parseBudgets(ctx.max);
+	const read = countersOf(run(ctx, ["run-code", READ_COUNTERS]));
+	for (const name of COUNTERS) console.log(`${name} ${String(read[name])}`);
+	const over = budgets.filter(({ name, max }) => read[name] > max).map(({ name, max }) => `${name} is ${String(read[name])} (max ${String(max)})`);
+	if (over.length > 0) throw new DriveWebError(`metric over --max: ${over.join(", ")}`);
+}
 // packages/cli/src/verify/web.ts
 const CONSOLE_LEVELS = [
 	"error",
@@ -26901,15 +27015,26 @@ function checkLevel(level) {
 function checkTitle(title) {
 	if (!/\S/.test(title) || /[\n\r]/.test(title)) throw new DriveWebError(`video chapter takes a non-blank title on one line, got ${JSON.stringify(title)}`);
 }
+const CHECKS = {
+	console: ([level]) => {
+		checkLevel(level);
+	},
+	"video chapter": ([title = ""]) => {
+		checkTitle(title);
+	},
+	attach: ([endpoint = ""]) => {
+		checkEndpoint(endpoint);
+	},
+	metrics: (_args, options) => {
+		parseBudgets(options.max ?? []);
+	}
+};
 /** Every check that needs no Playwright; returns the origins `open` allows. */
 function validate(action, args, options) {
 	checkName(options.session, "--session");
 	if (options.name !== void 0) checkName(options.name, "--name");
-	const [first] = args;
-	if (action === "console") checkLevel(first);
-	if (action === "video chapter") checkTitle(first ?? "");
-	if (action === "attach") checkEndpoint(first ?? "");
-	return action === "open" ? openOrigins(first ?? "", options.allowOrigin ?? []) : [];
+	CHECKS[action]?.(args, options);
+	return action === "open" ? openOrigins(args[0] ?? "", options.allowOrigin ?? []) : [];
 }
 /**
 * Closes a session left open, discards what it was recording, writes the config and opens the
@@ -26975,7 +27100,10 @@ const HANDLERS = {
 	"video chapter": videoChapter,
 	"video stop": videoStop,
 	"trace start": traceStart,
-	"trace stop": traceStop
+	"trace stop": traceStop,
+	"perf start": perfStart,
+	"perf stop": perfStop,
+	metrics
 };
 /**
 * `aletha drive web <action> <args…>`: validates, finds Playwright (`cliDir` is the CLI's own
@@ -26996,7 +27124,7 @@ async function runWebAction(action, args, options, cliDir) {
 		};
 		const outOption = options.out === void 0 ? void 0 : out;
 		const base = baseDir(cwd);
-		const name = options.name;
+		const { name, max = [] } = options;
 		await HANDLERS[action]({
 			session,
 			args,
@@ -27005,7 +27133,8 @@ async function runWebAction(action, args, options, cliDir) {
 			base,
 			origins,
 			timeout,
-			name
+			name,
+			max
 		});
 		return 0;
 	} catch (error) {
@@ -27104,12 +27233,29 @@ const ACTIONS = [
 		action: "trace stop",
 		args: "",
 		description: "stop the trace into one zip that `playwright show-trace` opens"
+	},
+	{
+		action: "perf start",
+		args: "",
+		description: "start recording Chrome's performance trace of the page",
+		name: "file name without .json"
+	},
+	{
+		action: "perf stop",
+		args: "",
+		description: "stop the performance trace into one JSON file that Chrome DevTools' Performance panel loads"
+	},
+	{
+		action: "metrics",
+		args: "",
+		description: "collect garbage, then print what the page holds, one counter per line: documents, frames, listeners, layout objects, nodes, resources, heap"
 	}
 ];
 /** The groups of two-word actions (`video start`): the parent command's description. */
 const GROUPS = {
 	video: "record a video of the session's page, with chapters",
-	trace: "record a Playwright trace of the session"
+	trace: "record a Playwright trace of the session",
+	perf: "record Chrome's performance trace of the session's page"
 };
 const collect = (value, previous) => [...previous, value];
 /** The command an action hangs below: `web` itself, or its group (`web video`), made once. */
@@ -27132,6 +27278,7 @@ function addAction(web, spec) {
 	if (action === "open") command.option("--allow-origin <origin>", "another origin the page may load from", collect, []);
 	if (action === "attach") command.option("--timeout <seconds>", TIMEOUT_HELP);
 	if (spec.name !== void 0) command.option("--name <name>", spec.name);
+	if (action === "metrics") command.option("--max <Name=number>", "exit 1 when the counter is above the number, e.g. Nodes=1500 (repeatable)", collect, []);
 	command.action(async (...params) => {
 		const self = params.at(-1);
 		const values = self.processedArgs.filter((value) => typeof value === "string");
