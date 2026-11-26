@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "counts": {
     "packages/cli/src/evidence/args.ts": {
       "complexity": 1
@@ -71,6 +71,76 @@
     },
     "tools/ticket/github.mjs": {
       "max-depth": 1
+    }
+  },
+  "values": {
+    "packages/cli/src/evidence/args.ts": {
+      "complexity": [18]
+    },
+    "packages/cli/src/gate/protected-paths.ts": {
+      "complexity": [12]
+    },
+    "packages/cli/src/ratchet/ratchet.ts": {
+      "complexity": [11]
+    },
+    "packages/core/src/baseline.ts": {
+      "complexity": [13]
+    },
+    "packages/core/src/correction-collect.ts": {
+      "complexity": [19],
+      "max-depth": [4]
+    },
+    "packages/core/src/feature-map.ts": {
+      "complexity": [15]
+    },
+    "packages/core/src/policy-paths.ts": {
+      "complexity": [11]
+    },
+    "tools/evidence.mjs": {
+      "complexity": [16]
+    },
+    "tools/gate/checks/actions-pinned.mjs": {
+      "complexity": [21, 19, 15, 11],
+      "max-depth": [4]
+    },
+    "tools/gate/checks/agents-md.mjs": {
+      "complexity": [17]
+    },
+    "tools/gate/checks/corrections.mjs": {
+      "complexity": [15]
+    },
+    "tools/gate/checks/protected-paths.mjs": {
+      "max-depth": [4]
+    },
+    "tools/gate/checks/skills.mjs": {
+      "complexity": [13]
+    },
+    "tools/gate/run.mjs": {
+      "complexity": [13]
+    },
+    "tools/hooks/command-guard.mjs": {
+      "complexity": [33, 20, 15, 13, 12, 11],
+      "max-depth": [5, 5, 4, 4, 4, 4, 4, 4, 4],
+      "max-lines": [684],
+      "max-lines-per-function": [124]
+    },
+    "tools/lib/evidence-bundle.mjs": {
+      "complexity": [16, 11]
+    },
+    "tools/lib/glob.mjs": {
+      "complexity": [11]
+    },
+    "tools/lib/sh.mjs": {
+      "complexity": [11]
+    },
+    "tools/review.mjs": {
+      "complexity": [13, 12]
+    },
+    "tools/ticket/body.mjs": {
+      "complexity": [18, 12]
+    },
+    "tools/ticket/github.mjs": {
+      "max-depth": [4]
     }
   },
   "cleared": ["max-params"]
