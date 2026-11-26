@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 503,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The guard's tests pass by path, the build of the real CLI bundle among them",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/promote.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/503/P1.txt",
+      "sourceHash": "264b49d3add69550af5d53718fa9e8d7c52d2247e877b570612aef8de884048a",
+      "changeHash": "43504d6829f1804a960b261d729103afb7845df864eb59a99290ecd64f65efea"
+    },
+    {
+      "id": "P2",
+      "claim": "The new cases pass: both text shapes accepted, every listed load refused, an unparsable bundle refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/promote.test.mjs -t 'reads code, not literal text'",
+      "expectExit": 0,
+      "expectOutput": "Tests +(1[1-9]|[2-9][0-9]) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/503/P2.txt",
+      "sourceHash": "264b49d3add69550af5d53718fa9e8d7c52d2247e877b570612aef8de884048a",
+      "changeHash": "43504d6829f1804a960b261d729103afb7845df864eb59a99290ecd64f65efea"
+    },
+    {
+      "id": "P3",
+      "claim": "The omp template line is plain text again",
+      "command": "grep -c '^import type { ExtensionAPI } from \"@oh-my-pi/pi-coding-agent\";$' packages/core/src/init-hooks.ts",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/503/P3.txt",
+      "sourceHash": "264b49d3add69550af5d53718fa9e8d7c52d2247e877b570612aef8de884048a",
+      "changeHash": "43504d6829f1804a960b261d729103afb7845df864eb59a99290ecd64f65efea"
+    },
+    {
+      "id": "P4",
+      "claim": "The workaround is gone",
+      "command": "grep -c 'OMP_API' packages/core/src/init-hooks.ts",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/503/P4.txt",
+      "sourceHash": "264b49d3add69550af5d53718fa9e8d7c52d2247e877b570612aef8de884048a",
+      "changeHash": "43504d6829f1804a960b261d729103afb7845df864eb59a99290ecd64f65efea"
+    },
+    {
+      "id": "P5",
+      "claim": "The omp file aletha init writes is byte-identical to the one on main at f2056fe",
+      "command": "node --input-type=module -e 'import { planStopHook } from \"./packages/core/src/init-hooks.ts\"; import { createHash } from \"node:crypto\"; console.log(createHash(\"sha256\").update(planStopHook({ harness: \"omp\", cli: \"aletha\", existing: null }).content).digest(\"hex\"))'",
+      "expectExit": 0,
+      "expectOutput": "^672bc6072d4937b4951aaf8fb37dcdc26fdf97ca4b478abb6717ebb59ea34d05$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/503/P5.txt",
+      "sourceHash": "264b49d3add69550af5d53718fa9e8d7c52d2247e877b570612aef8de884048a",
+      "changeHash": "43504d6829f1804a960b261d729103afb7845df864eb59a99290ecd64f65efea"
+    },
+    {
+      "id": "P6",
+      "claim": "The stop-hook planner's own tests still pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-hooks.test.ts -t 'planStopHook: omp'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/503/P6.txt",
+      "sourceHash": "264b49d3add69550af5d53718fa9e8d7c52d2247e877b570612aef8de884048a",
+      "changeHash": "43504d6829f1804a960b261d729103afb7845df864eb59a99290ecd64f65efea"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/503/P7.txt",
+      "sourceHash": "264b49d3add69550af5d53718fa9e8d7c52d2247e877b570612aef8de884048a",
+      "changeHash": "43504d6829f1804a960b261d729103afb7845df864eb59a99290ecd64f65efea"
+    }
+  ]
+}

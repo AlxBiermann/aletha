@@ -25,6 +25,9 @@ import {
   main,
   rolldownWarnings,
 } from "./promote.mjs";
+import { literalSpans, loadTypescript } from "./promote-parse.mjs";
+
+const { ts: TS } = loadTypescript(ROOT);
 
 const dirs = [];
 
@@ -81,7 +84,9 @@ describe("buildBundle of the ESLint plugin", () => {
 
 /**
  * A repo at a temp root whose `rolldown` is a stand-in: it writes the banner, a module comment
- * naming the entry and one export, or fails for an entry listed in `fail-entries`.
+ * naming the entry and one export, or fails for an entry listed in `fail-entries`; for an entry
+ * listed in `broken-entries` the export is the unparsable `export default (;`. The repo's
+ * `typescript` links to this repo's.
  */
 function fakeRepo() {
   const root = tempDir("aletha-promote-repo-");
@@ -98,11 +103,14 @@ function fakeRepo() {
       'if (failing.split("\\n").includes(entry)) { console.error(`cannot build ${entry}`); process.exit(2); }',
       'const out = args[args.indexOf("--file") + 1];',
       'const banner = args[args.indexOf("--banner") + 1];',
-      "writeFileSync(out, `${banner}\\n// ${entry}\\nexport default ${JSON.stringify(entry)};\\n`);",
+      'const broken = existsSync("broken-entries") ? readFileSync("broken-entries", "utf8") : "";',
+      'const body = broken.split("\\n").includes(entry) ? "(;" : JSON.stringify(entry);',
+      "writeFileSync(out, `${banner}\\n// ${entry}\\nexport default ${body};\\n`);",
       "",
     ].join("\n"),
   );
   chmodSync(bin, 0o755);
+  symlinkSync(join(ROOT, "node_modules", "typescript"), join(root, "node_modules", "typescript"));
   return root;
 }
 
@@ -179,6 +187,16 @@ describe("main with both bundles", () => {
       " tools/vendor/eslint-plugin.mjs",
     ]);
   });
+
+  it("fails without the repo's typescript, with the install hint, and writes no bundle", () => {
+    const root = fakeRepo();
+    rmSync(join(root, "node_modules", "typescript"));
+    const out = captureConsole();
+    expect(main([], root)).toBe(1);
+    const missing = `${join(root, "node_modules", "typescript")} cannot be loaded (MODULE_NOT_FOUND); run \`pnpm install\``;
+    expect(out.errors()).toEqual(BUNDLES.map(({ path }) => `promote: ${path}: ${missing}`));
+    expect(existsSync(join(root, BUNDLE))).toBe(false);
+  });
 });
 
 describe("foreignImports", () => {
@@ -250,12 +268,25 @@ describe("buildBundle of the CLI", () => {
     expect(built.error).toBeUndefined();
     const code = built.bytes.toString("utf8");
     const lines = code.split("\n");
-    const unmapped = foreignImports(code);
+    const { spans } = literalSpans(TS, code);
+    const unmapped = foreignImports(code, [], spans);
     expect(unmapped).toEqual([expect.stringMatching(/^import\(<expression>\) on line \d+$/)]);
     const line = Number(/\d+$/.exec(unmapped[0])[0]);
     expect(lines[line - 1].trim()).toBe(ADMITTED_IMPORT.line);
     expect(lines.filter((text) => text === `// ${HOST}`)).toHaveLength(1);
     expect(lines.indexOf(`// ${HOST}`)).toBeLessThan(line);
+    // Code `aletha init` writes as text passes as text (#503): the omp module's import at column 0
+    // of its template (init-hooks.ts), which the text alone takes for an import, and the ESLint
+    // config's array element (init-gate.ts).
+    expect(lines).toContain('import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";');
+    expect(foreignImports(code)).toContain("@oh-my-pi/pi-coding-agent");
+    expect(code).toContain('["import tseslint from \\"typescript-eslint\\";"]');
+    // Each literal span starts at its opening delimiter and ends past its closing one, in order.
+    expect(spans.length).toBeGreaterThan(1000);
+    expect(spans.filter(([start]) => !"\"'`}".includes(code[start]))).toEqual([]);
+    const closed = ([, end]) => /["'`]$|\$\{$/.test(code.slice(end - 2, end));
+    expect(spans.filter((span) => !closed(span))).toEqual([]);
+    expect(spans.filter(([start], i) => i > 0 && start < spans[i - 1][1])).toEqual([]);
   });
 });
 
@@ -294,7 +325,7 @@ function guard(files) {
   const lines = readFileSync(out, "utf8").split("\n");
   const linesOf = (text) =>
     lines.flatMap((line, i) => (line.includes(text) ? [`line ${String(i + 1)}`] : []));
-  return { ...result, linesOf };
+  return { ...result, linesOf, lines };
 }
 
 const refused = (...lines) =>
@@ -332,6 +363,120 @@ describe("the admitted import, through the real bundler", () => {
   it("refuses an unrelated import(x) beside the admitted one", () => {
     const built = guard({ [HOST]: HOST_SOURCE, "packages/cli/src/load.ts": UNRELATED });
     expect(built.error).toBe(refused(...built.linesOf("import(x)")));
+  });
+});
+
+const TEXT = "packages/cli/src/text.ts";
+// Code written as text in the two shapes `aletha init` uses (#503): the omp module's import line at
+// column 0 of a multi-line template (packages/core/src/init-hooks.ts) and the ESLint config's array
+// element (packages/core/src/init-gate.ts); and the dynamic forms inside a string.
+const TEXT_SOURCE = [
+  "export const omp = (command: string): string => `// stop gate",
+  'import { spawnSync } from "node:child_process";',
+  'import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";',
+  "const STOP_COMMAND = ${JSON.stringify(command)};",
+  "`;",
+  "export const config = (typescript: boolean): string[] => [",
+  "  ...(typescript ? ['import tseslint from \"typescript-eslint\";'] : []),",
+  '  \'await import("x"); require("y"); createRequire(z);\',',
+  "];",
+  "",
+].join("\n");
+
+/** The text module and `source` beside it, through the real bundler. */
+const withText = (source) => guard({ [TEXT]: TEXT_SOURCE, "packages/cli/src/load.ts": source });
+
+/** Each finding of the guard in `built.error` that names a bundle line holding `text`. */
+function findingsOn(built, text) {
+  expect(built.error.startsWith(REFUSED)).toBe(true);
+  const lines = built.linesOf(text);
+  expect(lines).toHaveLength(1);
+  const findings = built.error.slice(REFUSED.length).split(", ");
+  return findings.filter((finding) => finding.endsWith(` on ${lines[0]}`));
+}
+
+describe("foreignImports reads code, not literal text", () => {
+  it("accepts both shapes of code written as text, and loads inside a string", () => {
+    const built = guard({ [TEXT]: TEXT_SOURCE });
+    expect(built.error).toBeUndefined();
+    expect(built.lines).toContain('import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";');
+    expect(built.linesOf("import tseslint from")).toHaveLength(1);
+    expect(built.linesOf('await import(\\"x\\")')).toHaveLength(1);
+  });
+
+  it("refuses a static import beside them", () => {
+    expect(withText('import fs from "fs";\nexport const f = fs;\n').error).toBe(`${REFUSED}fs`);
+  });
+
+  it("refuses require() beside them", () => {
+    const built = withText('export const r = require("fs");\n');
+    expect(findingsOn(built, '__require("fs")')).toEqual([
+      `__require(fs) on ${built.linesOf('__require("fs")')[0]}`,
+    ]);
+  });
+
+  it("refuses import() beside them", () => {
+    const built = withText('export const m = import("fs");\n');
+    expect(built.error).toBe(`${REFUSED}import(fs) on ${built.linesOf('import("fs")')[0]}`);
+  });
+
+  it("refuses createRequire beside them", () => {
+    const source = 'import { createRequire } from "node:module";\n';
+    const built = withText(`${source}export const r = createRequire(import.meta.url);\n`);
+    const lines = [...built.linesOf("{ createRequire }"), ...built.linesOf("createRequire(import")];
+    expect(built.error).toBe(`${REFUSED}${lines.map((l) => `createRequire on ${l}`).join(", ")}`);
+  });
+
+  it("refuses import() in a substitution of the template, which is code", () => {
+    const load = '${String(import("fs"))}\nconst STOP_COMMAND';
+    const built = guard({ [TEXT]: TEXT_SOURCE.replace("const STOP_COMMAND", load) });
+    expect(built.error).toBe(`${REFUSED}import(fs) on ${built.linesOf('import("fs")')[0]}`);
+  });
+
+  it("refuses a load on the line directly after a template that holds import-like text", () => {
+    const template = ["export const t = `", 'import x from "y";', "await import(`;"].join("\n");
+    const built = withText(`${template}\nexport const m = import("fs");\n`);
+    const [line] = built.linesOf('import("fs")');
+    expect(built.linesOf("await import(`")).toEqual([`line ${String(Number(line.slice(5)) - 1)}`]);
+    expect(built.error).toBe(`${REFUSED}import(fs) on ${line}`);
+  });
+
+  it("refuses a load after a string that ends on the same line", () => {
+    const built = withText('export const s = (n: string) => "import(" + require(n) + ")";\n');
+    const line = built.linesOf('"import("')[0];
+    expect(findingsOn(built, '"import("')).toEqual([`__require(<expression>) on ${line}`]);
+  });
+
+  it("refuses a load after a regex literal that holds quotes and a backtick", () => {
+    const built = withText('export const r = [/["\'`]/, require("fs")];\n');
+    expect(built.linesOf("/[\"'`]/")).toEqual(built.linesOf('__require("fs")'));
+    expect(findingsOn(built, '__require("fs")')).toEqual([
+      `__require(fs) on ${built.linesOf('__require("fs")')[0]}`,
+    ]);
+  });
+
+  it("refuses a load after a comment that holds quotes and a backtick", () => {
+    const built = withText('export const c = { /** " \' ` */ a: import("fs") };\n');
+    expect(built.linesOf("/** \" ' ` */")).toEqual(built.linesOf('import("fs")'));
+    expect(built.error).toBe(`${REFUSED}import(fs) on ${built.linesOf('import("fs")')[0]}`);
+  });
+
+  it("refuses a statement that starts in a template and runs on into code", () => {
+    const code = 'const t = `\nimport ` \n/* */ export * from "fs";\n';
+    expect(foreignImports(code, [], literalSpans(TS, code).spans)).toEqual(["fs"]);
+  });
+
+  it("refuses a bundle the parser cannot parse, naming the first error and its line", () => {
+    expect(literalSpans(TS, 'const a = "import(";\nconst b = (;\n')).toEqual({
+      error: "the bundle does not parse: Expression expected. (line 2)",
+    });
+    const root = fakeRepo();
+    writeFileSync(join(root, "broken-entries"), `${BUNDLES[1].entry}\n`);
+    const out = captureConsole();
+    expect(main([], root)).toBe(1);
+    expect(out.errors()).toEqual([
+      `promote: ${PLUGIN_BUNDLE}: the bundle does not parse: Expression expected. (line 3)`,
+    ]);
   });
 });
 

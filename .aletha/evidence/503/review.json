@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 503,
+  "reviewer": "omp task Ticket503.Review503",
+  "changedHash": "43504d6829f1804a960b261d729103afb7845df864eb59a99290ecd64f65efea",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/promote.mjs",
+      "line": 192,
+      "summary": "A statement candidate whose start lies in a template but whose match runs past the template into code is dropped whole: the old guard refused `` const t = `\\nimport ` \\n/* */ export * from \"fs\"; `` with \"fs\" and the new guard returns nothing. Drop a statement candidate only when its whole match, through the specifier, lies inside one literal span (or require the `from` keyword's offset to be in the same span), and add a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/promote.md",
+      "line": 55,
+      "summary": "'The literal ranges … never overlap code' is true of the ranges but suggests no candidate reaching into code is ever dropped, which the finding above disproves. Either reword to 'a candidate whose match starts inside literal text is dropped' or fix the guard.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/promote.test.mjs",
+      "line": 460,
+      "summary": "The unparsable case only calls `literalSpans` directly; nothing pins that `refusal` / `buildBundle` returns the parse error. Add a unit test of that wiring (for example, export `refusal` or feed `buildBundle` a stub). Removing the wiring would not open the guard, since `foreignImports` without spans is stricter.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/promote.test.mjs",
+      "line": 86,
+      "summary": "The doc comment of `fakeRepo` names only `fail-entries`; add that an entry listed in `broken-entries` gets the unparsable body `export default (;`.",
+      "resolution": "fixed"
+    }
+  ]
+}

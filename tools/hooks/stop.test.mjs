@@ -122,7 +122,7 @@ describe("the launcher in a checkout", () => {
     if (root) rmSync(root, { recursive: true, force: true });
     root = mkdtempSync(join(tmpdir(), "aletha-stop-"));
     const files = ["tools/hooks/stop.mjs", "tools/lib/bundle.mjs", "tools/lib/sh.mjs"];
-    for (const file of [...files, "tools/promote.mjs"]) {
+    for (const file of [...files, "tools/promote.mjs", "tools/promote-parse.mjs"]) {
       mkdirSync(join(root, dirname(file)), { recursive: true });
       copyFileSync(join(ROOT, file), join(root, file));
     }

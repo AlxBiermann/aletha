@@ -9,7 +9,10 @@
 // discovered. Same sources and lockfile, same bytes, on every platform: `--check` builds every
 // bundle into a temp directory, writes nothing, and exits 1 naming each committed bundle that
 // differs from that build. The bundles change only in a human-merged PR, since `tools/` is
-// protected; a package change without a promote leaves the gate on the promoted version.
+// protected; a package change without a promote leaves the gate on the promoted version. Every
+// build passes a guard (`foreignImports`) that refuses a load of anything but a Node builtin and
+// the one admitted import; it tells code from string and template literal text with the
+// TypeScript parser (promote-parse.mjs).
 import {
   existsSync,
   mkdirSync,
@@ -22,6 +25,7 @@ import {
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { literalSpans, loadTypescript, spanAt } from "./promote-parse.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 
 /** Repo-relative path of the promoted CLI; the gate's Stage 1 checks run it. */
@@ -40,7 +44,15 @@ export const BUNDLES = [
 const USAGE = "usage: pnpm promote [--check]";
 
 const COMMENT_LINE = /^\s*(?:\*|\/\/|\/\*)/;
-const DYNAMIC_LOAD = /\b(import|require|__require)\s*\(\s*(?:(["'`])([^"'`\n]*)\2\s*\))?/g;
+// Each pattern consumes only where its candidate starts and looks ahead for the rest, so every
+// start is tried on its own: a candidate dropped as literal text cannot swallow the code after it.
+// A statement's lookahead captures its whole text, too.
+const STATEMENTS = [
+  /^(?=((?:import|export)\s[^;]*?\sfrom\s*["']([^"']+)["']))/gm,
+  /^(?=(import\s*["']([^"']+)["']))/gm,
+];
+const DYNAMIC_LOAD = /\b(import|require|__require)(?=\s*\(\s*(?:(["'`])([^"'`\n]*)\2\s*\))?)/g;
+const CREATE_REQUIRE = /\bcreateRequire\b/g;
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /**
@@ -91,16 +103,41 @@ export function lineSources({ mappings, sources }) {
   });
 }
 
-/** Every `import(…)`, `require(…)` and `__require(…)` on a code line, but of a `node:` literal. */
-function dynamicLoads(lines) {
+/** The offset in the whole text at which each of `lines` starts. Pure. */
+function lineStarts(lines) {
+  let offset = 0;
+  return lines.map((line) => {
+    const start = offset;
+    offset += line.length + 1;
+    return start;
+  });
+}
+
+/**
+ * Every `import(…)`, `require(…)` and `__require(…)` on a code line, but of a `node:` literal,
+ * with the offset where it starts.
+ */
+function dynamicLoads(lines, starts) {
   return lines.flatMap((line, i) => {
     if (COMMENT_LINE.test(line)) return [];
     return [...line.matchAll(DYNAMIC_LOAD)]
       .filter(([, , , literal]) => !literal?.startsWith("node:"))
-      .map(([, fn, , literal]) => ({
+      .map(({ 1: fn, 3: literal, index }) => ({
         index: i,
+        offset: starts[i] + index,
         found: `${fn}(${literal === undefined ? "<expression>" : literal}) on line ${i + 1}`,
       }));
+  });
+}
+
+/** `createRequire on line <n>` for each code line with a `createRequire` outside `spans`. */
+function createRequires(lines, starts, spans) {
+  return lines.flatMap((line, i) => {
+    if (COMMENT_LINE.test(line)) return [];
+    const code = [...line.matchAll(CREATE_REQUIRE)].some(
+      ({ index }) => spanAt(spans, starts[i] + index) === -1,
+    );
+    return code ? [`createRequire on line ${i + 1}`] : [];
   });
 }
 
@@ -138,22 +175,30 @@ export function banner(entry) {
  * `__require(…)` or `createRequire` on a code line whose argument is not a `node:` string literal
  * (`import(<expression>) on line 12`), but the one `ADMITTED_IMPORT`. `sourcesOf` (`lineSources`
  * of the bundle's source map, repo-relative) tells which module each line comes from; without it
- * nothing is admitted. Comment lines (`* @typedef { import("./x.js") }`) do not count. Empty means
- * the bundle loads only Node builtins and the admitted import. Pure.
+ * nothing is admitted. Comment lines (`* @typedef { import("./x.js") }`) do not count. Text in
+ * `spans` (`literalSpans` of the bundle: string and template literal tokens) is no load: a
+ * statement whose whole text lies in one span, and a dynamic load or `createRequire` that starts
+ * in one (its `(` then lies in the same span, since only whitespace may come between), do not
+ * count either. The admitted import is judged before, on every match, as without spans. Empty
+ * means the bundle loads only Node builtins and the admitted import. Pure.
  */
-export function foreignImports(code, sourcesOf = []) {
-  const statements = [
-    /^(?:import|export)\s[^;]*?\sfrom\s*["']([^"']+)["']/gm,
-    /^import\s*["']([^"']+)["']/gm,
-  ].flatMap((pattern) => [...code.matchAll(pattern)].map((m) => m[1]));
+export function foreignImports(code, sourcesOf = [], spans = []) {
+  const inText = (start, end) => {
+    const span = spanAt(spans, start);
+    return span !== -1 && span === spanAt(spans, end - 1);
+  };
+  const statements = STATEMENTS.flatMap((pattern) =>
+    [...code.matchAll(pattern)]
+      .filter(({ index, 1: text }) => !inText(index, index + text.length))
+      .map((m) => m[2]),
+  );
   const found = statements.filter((specifier) => !specifier.startsWith("node:"));
   const lines = code.split("\n");
-  for (const { found: load } of unadmitted(dynamicLoads(lines), lines, sourcesOf)) found.push(load);
-  lines.forEach((line, i) => {
-    if (!COMMENT_LINE.test(line) && /\bcreateRequire\b/.test(line)) {
-      found.push(`createRequire on line ${i + 1}`);
-    }
-  });
+  const starts = lineStarts(lines);
+  for (const load of unadmitted(dynamicLoads(lines, starts), lines, sourcesOf)) {
+    if (spanAt(spans, load.offset) === -1) found.push(load.found);
+  }
+  found.push(...createRequires(lines, starts, spans));
   return [...new Set(found)].sort();
 }
 
@@ -218,13 +263,28 @@ function sourcesByLine(outFile, root) {
 }
 
 /**
+ * Why the guard refuses the built `code` (`<outFile>` of the repo at `root`), parsed with the
+ * TypeScript module `ts`: the first syntax error, or every foreign load; `undefined` for none.
+ */
+function refusal(code, outFile, root, ts) {
+  const parsed = literalSpans(ts, code);
+  if (parsed.error !== undefined) return parsed.error;
+  const foreign = foreignImports(code, sourcesByLine(outFile, root), parsed.spans);
+  if (foreign.length > 0) return `the bundle loads modules outside itself: ${foreign.join(", ")}`;
+  return undefined;
+}
+
+/**
  * Builds `bundle` (an entry of `BUNDLES`) of the repo at `root` via `outFile`, with a hidden source
  * map beside it (`<outFile>.map`; the bundle's bytes do not mention it), which tells
- * `foreignImports` which module each line comes from; returns `{ error }` or `{ bytes }`.
+ * `foreignImports` which module each line comes from, and judges it with the TypeScript parser of
+ * the repo (`refusal`); returns `{ error }` or `{ bytes }`.
  */
 export function buildBundle(bundle, outFile, root) {
   const bin = join(root, "node_modules", ".bin", "rolldown");
   if (!existsSync(bin)) return { error: `${bin} not found; run \`pnpm install\`` };
+  const { ts, error } = loadTypescript(root);
+  if (error !== undefined) return { error };
   const args = [bundle.entry, "--file", outFile, "--format", "esm", "--platform", "node"];
   const options = ["--tsconfig", bundle.tsconfig, "--banner", banner(bundle.entry)];
   const map = ["--sourcemap", "hidden"];
@@ -243,10 +303,8 @@ export function buildBundle(bundle, outFile, root) {
   if (outside.length > 0) {
     return { error: `module paths outside the repo:\n  ${outside.join("\n  ")}` };
   }
-  const foreign = foreignImports(code, sourcesByLine(outFile, root));
-  if (foreign.length > 0) {
-    return { error: `the bundle loads modules outside itself: ${foreign.join(", ")}` };
-  }
+  const refused = refusal(code, outFile, root, ts);
+  if (refused !== undefined) return { error: refused };
   return { bytes: Buffer.from(code, "utf8") };
 }
 
