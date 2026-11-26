@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 460,
+  "hash": "aa040a29687bbf8ba9ae29bf692e17fb312ddb21ae43fd465e30bf2f110842ff",
+  "criteria": "- [ ] **P1** A real Chromium records a performance trace and is judged against a budget: `node .agents/skills/verify-aletha/scripts/drive.mjs drive-web` exits 0 and its output matches `^artifact: perf \\.aletha/\\.cache/drive/<session>/perf-1\\.json$[^]*^drive web: metric over --max: Nodes is <n> \\(max 1\\)$` (the angle-bracket words are the driver's literal stand-ins).\n- [ ] **P2** `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/perf.test.ts -t \"drive web perf\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm exec vitest run --config vitest.config.ts packages/core/src/video-chapters.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** A malformed budget is refused: `node packages/cli/src/bin.ts drive web metrics --max Nodes` exits 1 and its output matches `^drive web: --max takes Name=number, e\\.g\\. Nodes=1500, got \"Nodes\"$`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-26",
+  "changes": []
+}
