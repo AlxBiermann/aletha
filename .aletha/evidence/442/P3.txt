@@ -1,0 +1,2 @@
+fixtures/verify-skill/verify-ok/lib/x.mjs: a module that is neither app.mjs nor a driver: no run record binds it, so an edit would not make a recorded run stale; move it into app.mjs or a driver
+verify lint: 1 finding(s) in verify-ok

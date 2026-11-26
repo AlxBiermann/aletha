@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 442,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The SKILL.md row names the 64-character limit",
+      "command": "grep -c 'at most 64 characters' docs/architecture/verify-skill.md",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/442/P1.txt",
+      "sourceHash": "559493988fb556f08b16f5c329ff19f14ec5bb5e30037a56a6876c6bd770a249",
+      "changeHash": "79ea80a0c355797b5c523c32d62d6ce348b8085548e1e29dbcd6f78466189157"
+    },
+    {
+      "id": "P2",
+      "claim": "The row points to packages/core/src/skill.ts",
+      "command": "grep -c 'packages/core/src/skill\\.ts' docs/architecture/verify-skill.md",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/442/P2.txt",
+      "sourceHash": "559493988fb556f08b16f5c329ff19f14ec5bb5e30037a56a6876c6bd770a249",
+      "changeHash": "79ea80a0c355797b5c523c32d62d6ce348b8085548e1e29dbcd6f78466189157"
+    },
+    {
+      "id": "P3",
+      "claim": "verify lint refuses a module outside app.mjs and drivers/",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=fixtures/verify-skill/verify-ok; mkdir $d/lib && printf \"export {};\\n\" > $d/lib/x.mjs && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "lib/x\\.mjs: .*app\\.mjs or a driver",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/442/P3.txt",
+      "sourceHash": "559493988fb556f08b16f5c329ff19f14ec5bb5e30037a56a6876c6bd770a249",
+      "changeHash": "79ea80a0c355797b5c523c32d62d6ce348b8085548e1e29dbcd6f78466189157"
+    },
+    {
+      "id": "P4",
+      "claim": "The fixture skill still passes verify lint",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-skill/verify-ok",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-ok \\(1 feature\\(s\\), 0 verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/442/P4.txt",
+      "sourceHash": "559493988fb556f08b16f5c329ff19f14ec5bb5e30037a56a6876c6bd770a249",
+      "changeHash": "79ea80a0c355797b5c523c32d62d6ce348b8085548e1e29dbcd6f78466189157"
+    },
+    {
+      "id": "P5",
+      "claim": "The three committed generated skills pass --require-verified unchanged",
+      "command": "for d in fixtures/verify-generated/*/verify-reference-app; do node packages/cli/src/bin.ts verify lint \"$d\" --require-verified || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-reference-app \\(4 feature\\(s\\), 4 verified\\)\\nverify lint ok: verify-reference-app \\(4 feature\\(s\\), 4 verified\\)\\nverify lint ok: verify-reference-app \\(3 feature\\(s\\), 3 verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/442/P5.txt",
+      "sourceHash": "559493988fb556f08b16f5c329ff19f14ec5bb5e30037a56a6876c6bd770a249",
+      "changeHash": "79ea80a0c355797b5c523c32d62d6ce348b8085548e1e29dbcd6f78466189157"
+    },
+    {
+      "id": "P6",
+      "claim": "The two new tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill.test.ts packages/cli/src/verify-skill/lint.test.ts -t \"outside app.mjs and drivers/\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/442/P6.txt",
+      "sourceHash": "559493988fb556f08b16f5c329ff19f14ec5bb5e30037a56a6876c6bd770a249",
+      "changeHash": "79ea80a0c355797b5c523c32d62d6ce348b8085548e1e29dbcd6f78466189157"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/442/P7.txt",
+      "sourceHash": "559493988fb556f08b16f5c329ff19f14ec5bb5e30037a56a6876c6bd770a249",
+      "changeHash": "79ea80a0c355797b5c523c32d62d6ce348b8085548e1e29dbcd6f78466189157"
+    }
+  ]
+}
