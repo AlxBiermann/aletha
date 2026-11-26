@@ -19,7 +19,11 @@ const COMPILE_CACHE_DIR = join(tmpdir(), "aletha-node-compile-cache");
 
 export default defineConfig({
   test: {
-    include: ["packages/*/src/**/*.test.ts", "tools/**/*.test.mjs"],
+    include: [
+      "packages/*/src/**/*.test.ts",
+      "tools/**/*.test.mjs",
+      ".agents/skills/verify-aletha/scripts/*.test.mjs",
+    ],
     testTimeout: SPAWNING_TESTS_MS,
     hookTimeout: SPAWNING_TESTS_MS,
     env: { NODE_COMPILE_CACHE: COMPILE_CACHE_DIR },

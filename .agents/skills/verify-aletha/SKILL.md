@@ -89,14 +89,24 @@ checkout, so it must not depend on anything outside the repo besides `pnpm insta
 
 Every temp directory is created by `mkdtemp` under `os.tmpdir()` with the prefix `aletha-verify-`,
 holds an owner marker `.aletha-verify-pid` with the PID of the process that created it, and is
-removed in a `finally`, also when a case fails. Leftovers from a killed run:
+removed in a `finally`, also when a case fails. Leftovers from a killed run (`--dry-run` only
+lists what would go):
 
+    node .agents/skills/verify-aletha/scripts/drive.mjs cleanup --dry-run
     node .agents/skills/verify-aletha/scripts/drive.mjs cleanup
+    node packages/cli/src/bin.ts verify cleanup --skill <skill dir> --root <app dir>
 
-`cleanup` removes an `aletha-verify-*` directory only when the PID in its marker no longer runs, or
-when it has no marker and is older than one hour. Directories of a concurrent run stay; so does a
-leftover whose PID the system has since given to an unrelated process (remove that one by hand).
-Check that nothing is left once no other run is active:
+`drive.mjs cleanup` removes an `aletha-verify-*` directory only when the PID in its marker no
+longer runs, or when it has no valid marker and is older than one hour. Directories of a
+concurrent run stay (a `with-copy.mjs` copy in use too: its marker holds the PID of the
+`with-copy.mjs` process); so does a leftover whose PID the system has since given to an unrelated
+process (remove that one by hand). It never removes a directory of an `aletha verify doctor|drive`
+run, one holding the process record `.aletha-verify-processes.json`: its count line then ends with
+`kept <n> of aletha verify runs; run aletha verify cleanup`, which stops the processes and closes
+the browser session such a killed run left, then removes its directories. Only real directories
+directly in `os.tmpdir()` are candidates; a symlink is never followed, and the output directories
+under `.aletha/.cache/drive/` are never touched. The rule is in `features/drive-cleanup.md`. Check
+that nothing is left once no other run is active:
 
     test -z "$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'aletha-verify-*')"
 
@@ -166,6 +176,7 @@ copy:
 - `expectExact({ label, args, cwd, exit, out })`: like `expectRun`, but the whole output must
   equal `out`.
 
-Subcommands: `doctor`, `cleanup`, `list`, and one per driver file. `scripts/doctor.test.mjs` tests
-`doctor`, driver discovery and the runner's verdict on scratch layouts:
-`pnpm exec vitest run --root .agents/skills/verify-aletha/scripts`.
+Subcommands: `doctor`, `cleanup [--dry-run]`, `list`, and one per driver file.
+`scripts/doctor.test.mjs` tests `doctor`, driver discovery and the runner's verdict on scratch
+layouts, `scripts/drive.test.mjs` the deletion rule of `cleanup`; both run in the gate's `test`
+check: `pnpm exec vitest run --config vitest.config.ts .agents/skills/verify-aletha/scripts`.
