@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 61,
+  "reviewer": "omp task Ticket61.Review61",
+  "changedHash": "f15e5481bd31ab7f4bc893b0b382d379d00aaa213de43c7fe45e1a4243c92599",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/61/evidence.json",
+      "line": null,
+      "summary": "The evidence bundle has not been captured: no evidence.json or P1–P8 transcripts exist, so the gate's evidence check is red and P3/P7, which the summary cites, have no recorded run; capture P1–P8 with node tools/evidence.mjs run before ship.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.mjs",
+      "line": 172,
+      "summary": "proofEnv (and packages/cli/src/evidence/proof.ts) drops GIT_CONFIG_PARAMETERS but passes GIT_CONFIG_COUNT/GIT_CONFIG_KEY_n/GIT_CONFIG_VALUE_n through, which can carry the same http.extraheader token from the parent (the launcher neutralises this by appending resets, and session-check's fileConfigEnv strips them); also drop /^GIT_CONFIG_(COUNT|KEY_\\d+|VALUE_\\d+)$/ and add cases to fixtures/evidence/proof-env-cases.json.",
+      "resolution": "wontfix: the launcher keeps these variables and appends its resets to them; dropping them in a proof would also drop a launched session's credential.helper reset, so the ticket's rule (the launcher's) keeps them"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/index.ts",
+      "line": 125,
+      "summary": "When runs are stale but every proof passes, the product's rerun --check ends with 'evidence: n proofs pass, 0 fail' (matching CI's pattern) yet exits 1; print the count before the stale line or mention stale runs in the count, so the last line does not read as green.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/index.ts",
+      "line": 164,
+      "summary": "The product's off-branch line 'evidence: not on a ticket branch (agent/<N>-…), nothing to re-run' does not match the Re-run evidence step's pattern 'not an .+ branch, nothing to re-run'; align it with Stage 0's line (or note the gap in docs) before CI switches to the product.",
+      "resolution": "wontfix: CI runs Stage 0's tools/evidence.mjs; the step changes with #402 when the product takes over run and rerun"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/identity/app-token.mjs",
+      "line": 37,
+      "summary": "GITHUB_TOKEN_VARS is still exported but no module imports it any more after evidence.mjs switched to TOKEN_VAR; drop the export.",
+      "resolution": "wontfix: app-token.mjs is outside this ticket's Scope and the gate's dead-code check is green on it"
+    }
+  ]
+}

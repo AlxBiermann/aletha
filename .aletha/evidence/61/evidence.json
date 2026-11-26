@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 61,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "rerun --check and coverage end with the result line the CI steps assert, on a ticket branch and off one",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/evidence.test.mjs tools/ticket/commands/coverage.test.mjs -t \"result line\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/61/P1.txt",
+      "sourceHash": "9263d3306085f73878232c07e7e0d6655031d9fabc1f560d031fa298b954a45a",
+      "changeHash": "f15e5481bd31ab7f4bc893b0b382d379d00aaa213de43c7fe45e1a4243c92599"
+    },
+    {
+      "id": "P2",
+      "claim": "both CI steps assert their result line, next to the two assertions main has",
+      "command": "grep -c 'exited 0 without' .github/workflows/gate.yml",
+      "expectExit": 0,
+      "expectOutput": "^[4-9]$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/61/P2.txt",
+      "sourceHash": "9263d3306085f73878232c07e7e0d6655031d9fabc1f560d031fa298b954a45a",
+      "changeHash": "f15e5481bd31ab7f4bc893b0b382d379d00aaa213de43c7fe45e1a4243c92599"
+    },
+    {
+      "id": "P3",
+      "claim": "the Re-run evidence step's script fails a tools/evidence.mjs that exits 0 silently",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node --input-type=module -e \"import { readFileSync, writeFileSync } from \\\"node:fs\\\"; import { parseWorkflowYaml } from \\\"./tools/ci/workflow-yaml.mjs\\\"; const { steps } = parseWorkflowYaml(readFileSync(\\\".github/workflows/gate.yml\\\", \\\"utf8\\\")).jobs[\\\"gate-exec\\\"]; writeFileSync(\\\"step.sh\\\", steps.find((s) => s.name === \\\"Re-run evidence\\\").run);\" && : > tools/evidence.mjs && RUNNER_TEMP=\"$PWD\" bash --noprofile --norc -eo pipefail step.sh'",
+      "expectExit": 1,
+      "expectOutput": "exited 0 without its result line",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/61/P3.txt",
+      "sourceHash": "9263d3306085f73878232c07e7e0d6655031d9fabc1f560d031fa298b954a45a",
+      "changeHash": "f15e5481bd31ab7f4bc893b0b382d379d00aaa213de43c7fe45e1a4243c92599"
+    },
+    {
+      "id": "P4",
+      "claim": "a repeated --expect-output (and --expect-exit) is refused with a usage error; one joined pattern is captured",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/evidence.test.mjs -t \"repeated --expect-output\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/61/P4.txt",
+      "sourceHash": "9263d3306085f73878232c07e7e0d6655031d9fabc1f560d031fa298b954a45a",
+      "changeHash": "f15e5481bd31ab7f4bc893b0b382d379d00aaa213de43c7fe45e1a4243c92599"
+    },
+    {
+      "id": "P5",
+      "claim": "the product's proofEnv follows the shared cases",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/proof.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/61/P5.txt",
+      "sourceHash": "9263d3306085f73878232c07e7e0d6655031d9fabc1f560d031fa298b954a45a",
+      "changeHash": "f15e5481bd31ab7f4bc893b0b382d379d00aaa213de43c7fe45e1a4243c92599"
+    },
+    {
+      "id": "P6",
+      "claim": "Stage 0's proofEnv follows the shared cases",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/evidence.test.mjs -t \"proofEnv\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/61/P6.txt",
+      "sourceHash": "9263d3306085f73878232c07e7e0d6655031d9fabc1f560d031fa298b954a45a",
+      "changeHash": "f15e5481bd31ab7f4bc893b0b382d379d00aaa213de43c7fe45e1a4243c92599"
+    },
+    {
+      "id": "P7",
+      "claim": "a proof captured by the product sees none of the withheld names and the neutral gh config",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'export GITHUB_PERSONAL_ACCESS_TOKEN=t GIT_CONFIG_PARAMETERS=\"'\\''color.ui=never'\\''\" SSH_AUTH_SOCK=/tmp/s GH_CONFIG_DIR=/tmp/gh && node packages/cli/src/bin.ts evidence run P1 \"environment\" -- env >/dev/null && echo \"names: $(grep -cE \"^(GITHUB_PERSONAL_ACCESS_TOKEN|GIT_CONFIG_PARAMETERS|SSH_AUTH_SOCK)=\" .aletha/evidence/999/P1.txt), neutral gh config: $(grep -c \"^GH_CONFIG_DIR=/dev/null/\" .aletha/evidence/999/P1.txt)\"'",
+      "expectExit": 0,
+      "expectOutput": "^names: 0, neutral gh config: 1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/61/P7.txt",
+      "sourceHash": "9263d3306085f73878232c07e7e0d6655031d9fabc1f560d031fa298b954a45a",
+      "changeHash": "f15e5481bd31ab7f4bc893b0b382d379d00aaa213de43c7fe45e1a4243c92599"
+    },
+    {
+      "id": "P8",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/61/P8.txt",
+      "sourceHash": "9263d3306085f73878232c07e7e0d6655031d9fabc1f560d031fa298b954a45a",
+      "changeHash": "f15e5481bd31ab7f4bc893b0b382d379d00aaa213de43c7fe45e1a4243c92599"
+    }
+  ]
+}
