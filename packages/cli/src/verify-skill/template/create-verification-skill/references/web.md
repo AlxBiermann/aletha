@@ -75,6 +75,8 @@ over": assert the state, reload, take a new snapshot and assert it again.
 
 **`style`** reads what a snapshot does not hold: a snapshot has roles, names, states and text, no
 styles. Its whole output is one line with the value, so `includes` on that call asserts it.
+`includes` finds its string anywhere in that line: where the value could be part of a longer one
+(`12px` in `112px`), compare the call's `out`, trimmed, with the value and fail with `ctx.fail`.
 
 - The value is the computed one, not the text of the stylesheet. A colour written `#1a1a1a` was
   printed `rgb(26, 26, 26)`, a background nobody set `rgba(0, 0, 0, 0)`, `max-width: 32rem`
@@ -87,10 +89,11 @@ styles. Its whole output is one line with the value, so `includes` on that call 
   `style body background-color` printed `rgba(0, 0, 0, 0)` in both states.
 - The target is one element, written like every target (`Handles`); one that matches several is
   refused. A property is written in lower case (`background-color`).
-- A custom property (`--accent`) is printed as the stylesheet has it (`#ff0000`). It needs `--`
+- A custom property (`--accent`) is printed as the stylesheet has it (`#ff0000`). A property
+  that starts with `-`, a custom one or a prefixed one such as `-webkit-line-clamp`, needs `--`
   before the two arguments and every option before that:
   `["drive", "web", "style", "--session", ctx.session, "--", "html", "--accent"]`. The `web`
-  function of the example above puts `--session` last, so this one call goes to `ctx.aletha`
+  function of the example above puts `--session` last, so such a call goes to `ctx.aletha`
   directly; without the `--` the answer is `error: unknown option '--accent'`.
 - Exit 1 with one line: a property the element has no value for, which is also what a misspelt
   property and a custom property nobody set give (`html has no computed value for "--accent"`),
