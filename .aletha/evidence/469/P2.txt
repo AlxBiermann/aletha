@@ -10,7 +10,7 @@ fix: run the proofs again
 gate: RED (proofs)
 {
   "schema": 1,
-  "head": "41dd6845dec9a804f4301500ea38620a0cc1726b",
+  "head": "190a03aa97e9ea8a5dae03e2dd359f609b2a04ac",
   "config": {
     "path": "fixtures/gate/groups.json",
     "sha256": "2b6e4eb14a5d51932d0569a2bbbb381a646c7aa25bbe66b4128bd4c70169a974"
@@ -20,12 +20,12 @@ gate: RED (proofs)
     {
       "id": "format",
       "status": "pass",
-      "seconds": 0.024
+      "seconds": 0.026
     },
     {
       "id": "lint",
       "status": "pass",
-      "seconds": 0.026,
+      "seconds": 0.024,
       "group": "guardrails"
     },
     {
