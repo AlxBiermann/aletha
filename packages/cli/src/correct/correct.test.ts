@@ -259,7 +259,11 @@ describe("aletha correct add", () => {
     writeFileSync(queue, read(queue).replaceAll("\n", "\r\n"));
     const before = readFileSync(queue);
     const second = aletha(dir, "add", ...args);
-    if (localToday() !== first.date) return; // the day changed between the runs: no identical line
+    // Local midnight between the runs: the second entry has another date, so it is appended.
+    if (localToday() !== first.date) {
+      expect(second.code).toBe(0);
+      return;
+    }
     expect(second).toEqual({
       code: 1,
       stdout: "",

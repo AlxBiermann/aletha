@@ -3,6 +3,7 @@ covers:
   - "packages/core/src/correction-github*"
   - "packages/cli/src/correct/fetch*"
   - "packages/cli/src/correct/index.ts"
+  - "packages/cli/src/github/snapshot-fetch*"
   - "fixtures/corrections/api/**"
 last_verified: 2026-11-26
 status: verified
@@ -95,7 +96,9 @@ and leaves the snapshot byte-identical; finally the defaults in a temp repo with
   (`packages/core/src/correction-github.test.ts`, `packages/cli/src/correct/fetch.test.ts`) a
   stub `fetch`. They cover the author kinds, a second page of reviews, a redirect to another
   host, the rate limits with and without a complete day, `GH_TOKEN`, an echoed token and GitHub
-  Enterprise Server.
+  Enterprise Server. `packages/cli/src/github/snapshot-fetch.test.ts` covers the shared steps:
+  the order of the option checks, the defaults from git, a git that cannot start (refused as
+  `correct fetch: cannot run git: …` since #110) and a write that cannot finish.
 - GraphQL gives a bot's login without `[bot]` and `__typename` `Bot`; REST adds the suffix. Both
   count as `bot`. An app that opened the pull request and comments on it is `bot`, not
   `pr-author`: neither is a human signal.
