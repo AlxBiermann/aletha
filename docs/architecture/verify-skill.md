@@ -50,7 +50,7 @@ Report order, each group sorted by file and line, one line per finding naming th
 structure (symlinks out, `features` and `drivers` not folders), required files, `SKILL.md`
 (frontmatter, sections, placeholders), each map (`lintFeatureMap`, the same findings and messages as
 `aletha map lint`), map and driver pairs, the README rule, modules outside `app.mjs` and `drivers/`
-(not repeated under a folder with a protected name), protected names. `SKILL.md` and the maps
+(none for a path that carries a protected name), protected names. `SKILL.md` and the maps
 share one implementation: `lintMarkdownContract` in `core/src/feature-map.ts` takes a frontmatter
 schema, the required sections and the file kind. A path that is no folder with a `SKILL.md` is
 refused with one line `verify lint: cannot read <dir>: <reason>`.
@@ -268,16 +268,20 @@ lint reads it):
   edit there would make every feature's record stale.
 - **Other modules: refused, not bound (#446).** A module elsewhere in the skill that `app.mjs` or
   a driver imported could change what a recorded run executed without making its record stale.
-  `verify lint` refuses every module file outside `app.mjs` and the drivers (the contract table
-  above), so the record keeps its three files. The other way, binding each imported module, was
-  not taken: finding them needs a parse of the imports (the skill's code is never run), which
+  `verify lint` refuses every file with a module extension (`.js`, `.mjs`, `.cjs`, `.ts`, `.mts`,
+  `.cts`) outside `app.mjs` and the drivers (the contract table above), so the record keeps its
+  three files. The other way, binding each imported module, was not taken: finding them needs a
+  parse of the imports (the skill's code is never run), which
   cannot follow a dynamic `import()` or `createRequire` with a computed specifier; an import that
   leaves the skill folder would bind repo code, the evidence system's job; and a wider `files`
   list would change the record's shape and make every committed record invalid. None of the three
   generated reference skills had such a module (#372–#374), and the generator template already
   put helpers in `app.mjs` or a driver. What stays outside the record, and so with the reviewer:
-  `node:` and package imports, an import that leaves the skill folder, and one driver importing
-  another (only its own driver is in a feature's record).
+  `node:` and package imports, an import that leaves the skill folder, one driver importing
+  another (only its own driver is in a feature's record), and a skill file loaded as code without
+  one of those extensions: an extensionless file imported by path, a JSON module
+  (`with { type: "json" }`), or any file through `createRequire`. Refusing these would need the
+  import parse that was not taken.
 - **What it does not bind: the app.** The drive exercised whatever `--root` held, but hashing an
   application is the evidence system's job (`evidence.md`: `sourceHash` and `rerun`), not the
   skill's. A record says: these skill files, at this content, passed one run on this day with this

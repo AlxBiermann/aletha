@@ -365,15 +365,15 @@ function readmeFindings(text: string | undefined, ids: readonly string[]): Verif
 
 /**
  * A place where no run record binds a module (#370): not `app.mjs`, not a driver (a non-dot entry
- * of `drivers/`), and not under a protected folder, which `forbiddenFindings` reports once.
+ * of `drivers/`), and no protected name in the path, which `forbiddenFindings` reports instead.
  */
 function unrecordedPlace(path: string): boolean {
   const driver = DRIVER_PATH.exec(path)?.[1];
   if (path === VERIFY_SKILL_FILES.app || (driver !== undefined && !driver.startsWith("."))) {
     return false;
   }
-  const folders = path.split("/").slice(0, -1);
-  return !folders.some((name) => FORBIDDEN_NAMES.some((forbidden) => forbidden.name.test(name)));
+  const names = path.split("/");
+  return !names.some((name) => FORBIDDEN_NAMES.some((forbidden) => forbidden.name.test(name)));
 }
 
 /** A module there could change what a recorded run executed without making it stale (#446). */

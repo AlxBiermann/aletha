@@ -35,8 +35,8 @@ status: verified
   `drivers/<id>.mjs` per map, nothing else in `drivers/`), the README rule (no table line, no line
   naming a map file: the folder is the list), modules outside `app.mjs` and `drivers/` (a `.js`,
   `.mjs`, `.cjs`, `.ts`, `.mts` or `.cts` file anywhere else, a dotfile in `drivers/` included, is
-  refused with the fix "move it into app.mjs or a driver", since no run record binds it; not
-  repeated under a folder with a protected name, #446), and protected names anywhere and in any case
+  refused with the fix "move it into app.mjs or a driver", since no run record binds it; none for
+  a path that carries a protected name, #446), and protected names anywhere and in any case
   (`scripts/`, `AGENTS.md`, `CLAUDE.md`, `package.json`, lockfiles and pnpm config,
   `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`).
 - Run records (#370): a map with `status: verified` needs `features/<id>.run.json` that parses
@@ -102,9 +102,11 @@ next to a draft map is ignored.
   depend on.
 - A record is evidence for a reviewer, not a signature: a record written by hand with the right
   hashes passes. It binds `app.mjs`, the driver and the map, not `SKILL.md` (instructions the run
-  never reads) and not the app's source. A module elsewhere in the skill is refused by the lint
-  instead of bound (#446); `node:` and package imports, an import that leaves the skill folder and
-  one driver importing another stay outside the record.
+  never reads) and not the app's source. A file with a module extension elsewhere in the skill is
+  refused by the lint instead of bound (#446); `node:` and package imports, an import that leaves
+  the skill folder, one driver importing another, and code loaded from a file without a module
+  extension (extensionless, a JSON module, anything through `createRequire`) stay outside the
+  record.
 - The record cases record with a browserless driver so this drive needs no Playwright; the real
   browser record runs in the `verify-drive` drive.
 - `packages/cli/src/verify-skill/index.ts` also exports `installGenerator` for `aletha init`

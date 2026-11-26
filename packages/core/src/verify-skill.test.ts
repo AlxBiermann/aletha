@@ -385,7 +385,7 @@ describe("lintVerifySkill", () => {
       { path: "out.mjs", kind: "symlink", target: "../out.mjs", outside: true },
       { path: "lib/dir.mjs", kind: "dir" },
       { path: "scripts", kind: "dir" },
-      ...files("scripts/run.mjs"),
+      ...files("scripts/run.mjs", "references/eslint.config.mjs"),
     ]);
     const rule =
       "a module that is neither app.mjs nor a driver: no run record binds it, so an edit would not make a recorded run stale; move it into app.mjs or a driver";
@@ -399,6 +399,7 @@ describe("lintVerifySkill", () => {
       `lib/linked.mjs: ${rule}`,
       `references/types.mts: ${rule}`,
       `util.js: ${rule}`,
+      "references/eslint.config.mjs: not allowed in a generated skill (a protected name, so its PR would wait for a human); the skill is plain .mjs under the repo's own config",
       "scripts/: not allowed in a generated skill (a protected name, so its PR would wait for a human); helpers belong in app.mjs or a driver",
     ]);
   });
