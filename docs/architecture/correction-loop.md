@@ -158,8 +158,8 @@ cannot start (exit 126 or 127), is killed by a signal (also a command the shell 
 128 + a signal's number), times out, or whose setup fails is refused, since none of these is a
 failure the check found; the refusal shows the last 40 lines of that run's output (the copy's
 path as `<copy>`, the temp directory as `<copy>/..`) and a `fix:` line; no output line holds a
-temp path or a duration. The runner mirrors `gate/run-exec.ts` instead of sharing it (#301 could
-not change the gate module); #332 moves both onto one. `--transcripts <dir>`
+temp path or a duration. The runner is the gate's: both run on the CLI's one process-group runner
+(`cli/src/process`, see [the gate runner](gate-runner.md), #217). `--transcripts <dir>`
 writes each side's full output to `fails-at.txt` and `working-tree.txt` (an earlier run's are
 removed first); nothing else is written, the queue never. The
 SIGINT, SIGTERM and SIGHUP handlers are installed before the temp directory exists (class

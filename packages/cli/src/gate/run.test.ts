@@ -979,6 +979,63 @@ describe("budget", () => {
     await gone(Number(readFileSync(join(dir, "spawned.pid"), "utf8")), held);
   });
 
+  it("budget: a SIGTERM caught between two checks ends the gate by it, with no report and no check left running", async () => {
+    // The patched `spawn` raises SIGTERM from the first check's `exit` event, ahead of the gate's
+    // own listener: libuv dispatches it to JavaScript only on a later turn of the event loop
+    // (later still when the kernel hands it to another of the process's threads, as under load),
+    // after the gate went on to the second check (#217). With handlers removed at a check's end
+    // a signal caught then was dropped and the gate went on; installed once around the loop, the
+    // handler is there whenever it comes, kills the running group and the gate ends by SIGTERM.
+    // The second check runs until it is killed, so the signal always finds it running. Every
+    // spawned shell gets the FIFO's write end, which the driver also holds until it ends, so the
+    // FIFO's end means the gate and every process of both checks are gone.
+    const held = fifo(join(dir, "between.fifo"));
+    const driver = [
+      'import childProcess from "node:child_process";',
+      'import { appendFileSync, openSync } from "node:fs";',
+      'import { syncBuiltinESMExports } from "node:module";',
+      "const spawn = childProcess.spawn;",
+      'const holder = openSync(process.argv[3], "w");',
+      "let spawned = 0;",
+      "childProcess.spawn = (command, args, options) => {",
+      "  const child = spawn(command, args, { ...options, stdio: [...options.stdio, holder] });",
+      '  appendFileSync("between.pids", `${child.pid}\\n`);',
+      "  spawned += 1;",
+      '  if (spawned === 1) child.once("exit", () => process.kill(process.pid, "SIGTERM"));',
+      "  return child;",
+      "};",
+      "syncBuiltinESMExports();",
+      "const { runGate } = await import(process.argv[1]);",
+      "process.stdout.write((await runGate(process.argv[2])).report);",
+    ].join("\n");
+    // A budget below vitest's timeout: should the signal be dropped again, the gate kills the
+    // second check itself, prints its report and the test fails at once with nothing left behind.
+    const checks = [
+      { id: "first", run: "true" },
+      { id: "second", run: "exec sleep 300" },
+    ];
+    const file = config("budget-between-checks", checks, { budgetSeconds: 30 });
+    const entry = pathToFileURL(join(import.meta.dirname, "index.ts")).href;
+    const args = ["--input-type=module", "-e", driver, entry, file, join(dir, "between.fifo")];
+    const gate = spawn(process.execPath, args, { cwd: dir, env: ENV, stdio: "pipe" });
+    const printed: string[] = [];
+    gate.stdout.setEncoding("utf8").on("data", (text: string) => printed.push(text));
+    const exited = new Promise<NodeJS.Signals | null>((done) => {
+      gate.on("exit", (_code, signal) => {
+        done(signal);
+      });
+    });
+    expect(await exited).toBe("SIGTERM");
+    expect(printed.join("")).toBe("");
+    await held;
+    const pids = readFileSync(join(dir, "between.pids"), "utf8").trim().split("\n");
+    expect(pids.length).toBeGreaterThanOrEqual(1);
+    for (const pid of pids) {
+      const state = spawnSync("ps", ["-o", "stat=", "-p", pid], { encoding: "utf8" }).stdout;
+      expect(state.trim() === "" || state.trim().startsWith("Z")).toBe(true);
+    }
+  });
+
   it("budget: a check whose spawn throws leaves no signal handler behind", async () => {
     // A `run` beyond the kernel's argument limit (128 KiB per argument on Linux, 1 MiB in all on
     // macOS): Node's `spawn` throws `E2BIG` instead of emitting an error.

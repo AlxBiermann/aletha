@@ -6,8 +6,9 @@ import {
   verifyOneLine,
 } from "@aletha/core";
 import type { VerifyCall } from "@aletha/core";
+import { killGroup } from "../process/index.ts";
 import type { HostReply } from "./host.ts";
-import { killGroup, superviseGroup } from "./process.ts";
+import { startGroup } from "./process.ts";
 import { record } from "./scope.ts";
 import type { CallScope } from "./scope.ts";
 import { startCall, stopCall } from "./start.ts";
@@ -29,7 +30,7 @@ export async function runCommand(
   command: string,
   args: readonly string[],
 ): Promise<CommandResult> {
-  const { child, ended } = superviseGroup(
+  const { child, ended } = startGroup(
     command,
     args,
     { cwd: scope.root, env: scope.env, stdio: ["ignore", "pipe", "pipe"] },

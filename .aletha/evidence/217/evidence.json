@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "issue": 217,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A SIGTERM caught as the first of two checks ends ends the gate by SIGTERM with no report and no check left running",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts -t \"between two checks\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/217/P1.txt",
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
+    },
+    {
+      "id": "P2",
+      "claim": "Only one definition of the group kill remains",
+      "command": "grep -rn \"process.kill(-\" packages/cli/src --include='*.ts' | grep -vc '\\.test\\.ts:'",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/217/P2.txt",
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
+    },
+    {
+      "id": "P3",
+      "claim": "The callers' tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts packages/cli/src/correct/propose.test.ts packages/cli/src/verify-skill",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/217/P3.txt",
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
+    },
+    {
+      "id": "P4",
+      "claim": "drive gate-run passes on the shared runner",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-run: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/217/P4.txt",
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
+    },
+    {
+      "id": "P5",
+      "claim": "drive correct-propose passes on the shared runner",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct-propose",
+      "expectExit": 0,
+      "expectOutput": "^drive correct-propose: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/217/P5.txt",
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
+    },
+    {
+      "id": "P6",
+      "claim": "drive verify-drive passes on the shared runner",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-drive",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-drive: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/217/P6.txt",
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/217/P7.txt",
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
+    },
+    {
+      "id": "P8",
+      "claim": "The shared runner's own tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/process",
+      "expectExit": 0,
+      "expectOutput": "Tests +[4-9] passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/217/P8.txt",
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
+    }
+  ]
+}

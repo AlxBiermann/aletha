@@ -7,9 +7,10 @@ import {
   verifyOneLine,
 } from "@aletha/core";
 import type { VerifyCall } from "@aletha/core";
+import { killGroup } from "../process/index.ts";
+import type { GroupExit, Supervised } from "../process/index.ts";
 import type { HostReply } from "./host.ts";
-import { killGroup, settlesBefore, superviseGroup } from "./process.ts";
-import type { GroupExit, Supervised } from "./process.ts";
+import { settlesBefore, startGroup } from "./process.ts";
 import { processTable } from "./ps.ts";
 import { record } from "./scope.ts";
 import type { CallScope } from "./scope.ts";
@@ -239,7 +240,7 @@ function spawnStarted(
   where: { cwd: string; timeoutSeconds: number },
 ): Started {
   const hold = { active: false };
-  const group = superviseGroup(
+  const group = startGroup(
     call.command,
     call.args,
     { cwd: where.cwd, env: { ...scope.env, ...call.env }, stdio: ["ignore", "pipe", "pipe"] },

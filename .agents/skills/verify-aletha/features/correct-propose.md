@@ -92,7 +92,8 @@ status: verified
   inside the repository, also through a symlink (under pnpm: the repository's
   `node_modules/.bin`). Each gets `--timeout` seconds (default 600) on an `AbortSignal.timeout`;
   at the budget, after the shell exits, and on more than 64 MiB of output the whole group is
-  killed (SIGKILL).
+  killed (SIGKILL), by the CLI's one process-group runner (`packages/cli/src/process`, as for
+  `gate run`).
 - The cited commit first: the check must exit non-zero there (`fails at <commit>: exit <n>`),
   then 0 on the working tree (`passes on the working tree: exit 0`), then
   `correct propose: <class>: valid`, exit 0. Otherwise exit 1 after the lines so far with

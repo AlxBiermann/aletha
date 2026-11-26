@@ -8,11 +8,12 @@ import {
   verifyVerdict,
 } from "@aletha/core";
 import type { VerifyChildMessage, VerifyVerdict } from "@aletha/core";
+import type { GroupExit } from "../process/index.ts";
 import { answerCall, ending, runCommand } from "./calls.ts";
 import type { HostReply, HostSpec } from "./host.ts";
 import { RunOutput } from "./output.ts";
-import { RunResources, SYSTEM_CLOCK, guardSignals, superviseGroup } from "./process.ts";
-import type { Clock, GroupExit } from "./process.ts";
+import { RunResources, SYSTEM_CLOCK, guardSignals, startGroup } from "./process.ts";
+import type { Clock } from "./process.ts";
 import { RunDirs } from "./run-dirs.ts";
 import { record } from "./scope.ts";
 import type { CallScope, RunState, AlethaCli } from "./scope.ts";
@@ -125,7 +126,7 @@ function onMessage(
 
 /** Starts the skill's process (`aletha verify host`) and resolves once it ended. */
 async function runChild(scope: CallScope, spec: HostSpec): Promise<GroupExit> {
-  const { child, ended } = superviseGroup(
+  const { child, ended } = startGroup(
     scope.cli.node,
     [scope.cli.script, "verify", "host"],
     { cwd: spec.root, env: scope.env, stdio: ["ignore", "pipe", "pipe", "ipc"] },

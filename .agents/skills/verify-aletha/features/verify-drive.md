@@ -152,6 +152,10 @@ drive against the broken page prints
   fixture edit), so every recorded drive runs in a copy.
 - `packages/cli/src/verify-skill/index.ts` also exports `installGenerator` for `aletha init`
   (#468); that line changes nothing `verify drive` does. Its feature is `init`.
+- The skill's process, `ctx.aletha`/`ctx.run` commands and `ctx.start` processes run on the CLI's
+  one process-group runner (`packages/cli/src/process`, shared with `gate run` and
+  `correct propose`, #217); `process.ts` keeps `RunResources`, the clock and the signal cleanup.
+  Nothing a drive prints changed with it.
 - The run's budget (`--timeout`) and the waits of its calls (start, stop grace) come from one
   `Clock` (`process.ts`); only the browser close after the run keeps its own 60 s on the wall
   clock. The CLI uses the system clock, so a real run past its budget is stopped on wall time (the
