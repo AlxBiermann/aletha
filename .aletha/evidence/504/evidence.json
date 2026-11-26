@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 504,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The web reference's action table lists perf start, perf stop and metrics",
+      "command": "grep -cE '^\\| `(perf start|perf stop|metrics)' packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "expectExit": 0,
+      "expectOutput": "^3$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/504/P1.txt",
+      "sourceHash": "79a55a1e5a8bf66be217489654f5c6985b708ce2d012fca099f8a0e6b83ba14e",
+      "changeHash": "b82ea7b58d313bc95af17ff318882744c246faaf291dee213154f083eac3f5c9"
+    },
+    {
+      "id": "P2",
+      "claim": "The web reference says how a budget fails a call",
+      "command": "grep -c -- '--max Nodes=' packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/504/P2.txt",
+      "sourceHash": "79a55a1e5a8bf66be217489654f5c6985b708ce2d012fca099f8a0e6b83ba14e",
+      "changeHash": "b82ea7b58d313bc95af17ff318882744c246faaf291dee213154f083eac3f5c9"
+    },
+    {
+      "id": "P3",
+      "claim": "The Electron reference names reload, style, perf and metrics as code",
+      "command": "f=packages/cli/src/verify-skill/template/create-verification-skill/references/electron.md; for a in reload style perf metrics; do grep -qE \"\\`$a[^\\`-]*\\`\" $f || { echo \"missing $a\"; exit 1; }; done; echo \"all four named\"",
+      "expectExit": 0,
+      "expectOutput": "^all four named$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/504/P3.txt",
+      "sourceHash": "79a55a1e5a8bf66be217489654f5c6985b708ce2d012fca099f8a0e6b83ba14e",
+      "changeHash": "b82ea7b58d313bc95af17ff318882744c246faaf291dee213154f083eac3f5c9"
+    },
+    {
+      "id": "P4",
+      "claim": "Neither reference carries this repo or the fixtures",
+      "command": "! grep -nE 'verify-aletha|tools/|AlxBiermann|fixtures/reference' packages/cli/src/verify-skill/template/create-verification-skill/references/web.md packages/cli/src/verify-skill/template/create-verification-skill/references/electron.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/504/P4.txt",
+      "sourceHash": "79a55a1e5a8bf66be217489654f5c6985b708ce2d012fca099f8a0e6b83ba14e",
+      "changeHash": "b82ea7b58d313bc95af17ff318882744c246faaf291dee213154f083eac3f5c9"
+    },
+    {
+      "id": "P5",
+      "claim": "The installed generator carries the new text",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "expectOutput": "drive verify-install: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/504/P5.txt",
+      "sourceHash": "79a55a1e5a8bf66be217489654f5c6985b708ce2d012fca099f8a0e6b83ba14e",
+      "changeHash": "b82ea7b58d313bc95af17ff318882744c246faaf291dee213154f083eac3f5c9"
+    }
+  ]
+}
