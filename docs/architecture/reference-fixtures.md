@@ -141,20 +141,23 @@ followed.
   maps' `last_verified`.
 - **Generated verify skills** (#372). `fixtures/verify-generated/<fixture>/verify-<app>/` holds
   what V-1's generator wrote for the reference fixture of that name, with its run records; the
-  first is `fixtures/verify-generated/vite-react/verify-reference-app/` (features `counter`,
-  `todos` and `dark-mode` verified; `dark-mode` was a draft until #495 generated that one feature
-  again with `aletha drive web reload` and `style`, the other features' files and records
-  unchanged). How one is produced: the fixture's tracked files are copied to a folder outside this
-  repo and committed there as a fresh git repository, the copy gets its install and
-  `aletha verify install`, and an agent follows the installed `create-verification-skill` to its
-  end, reading only the copy and the generator, never the `verify-aletha` skill, whose
-  `reference-*` drivers drive the same apps. The folder it wrote is then committed here byte for
-  byte and never edited: where the generator's text leads wrong, the template under
-  `packages/cli/src/verify-skill/template/create-verification-skill/` is fixed and the skill
-  generated again. It sits beside the fixture, not inside (**No Aletha hints inside**), holds no
-  protected name, and its maps' `covers` are relative to the fixture's root, so `gate:feature-map`
-  and `gate:map-drift` do not read them; `format` and `lint` do, and a formatter that rewrote
-  `app.mjs`, a driver or a map would make the run records stale.
+  first is `fixtures/verify-generated/vite-react/verify-reference-app/`, generated again as a whole
+  by #506 from the generator after #504 and #506's own template fix (a driver asserts a state its
+  own action produced), by a fresh agent from step 1 (features `counter`, `todos` and
+  `dark-mode`, all three verified). How one is produced: the fixture's tracked files are
+  copied to a folder outside this repo and committed there as a fresh git repository, the copy
+  gets its install and `aletha verify install`, and an agent follows the installed
+  `create-verification-skill` to its end, reading only the copy and the generator, never the
+  `verify-aletha` skill, whose `reference-*` drivers drive the same apps. The folder it wrote is
+  then committed here byte for byte and never edited: where the generator's text leads wrong, the
+  template under `packages/cli/src/verify-skill/template/create-verification-skill/` is fixed and
+  the skill generated again. It sits beside the fixture, not inside (**No Aletha hints inside**),
+  holds no protected name, and its maps' `covers` are relative to the fixture's root, so
+  `gate:feature-map` and `gate:map-drift` do not read them. `format` does not read them either
+  (#506): `fixtures/verify-generated` is in `.prettierignore`, because the generator runs the
+  formatter of the repository it works in, a fixture copy has none, and this repo's Prettier may
+  not rewrite a cold run's output (a rewrite of `app.mjs`, a driver or a map would also make the
+  run records stale). `lint` still reads them.
   `aletha verify lint <folder> --require-verified` needs only the root install and is a ticket's
   proof in `gate-exec`. A drive
   (`aletha verify drive <feature> --skill <folder> --root fixtures/reference/<fixture>`) needs the

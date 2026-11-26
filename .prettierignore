@@ -5,3 +5,4 @@ docs/prd.md
 tools/vendor
 coverage
 .aletha/.cache
+fixtures/verify-generated

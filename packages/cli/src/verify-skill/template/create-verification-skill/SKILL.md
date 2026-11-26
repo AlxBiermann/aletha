@@ -196,6 +196,9 @@ shows a complete driver. What a good driver does:
   (refs change from run to run).
 - It asserts the resulting state after each action that matters, and a side effect where the
   feature has one, with `ctx.run` against the data directory or the app's own interface.
+- It asserts a state the action itself produced: if what you assert (an alert, an error text, a
+  checked box) is already on screen before the action, first reach a state without it (a fresh
+  page, or after an action that clears it), or the assertion proves nothing.
 - It needs nothing a previous drive left: every run starts from the launch's fresh state.
 
 A journey the seed data cannot satisfy fails. Leave it failing, say in the map's `Gotchas` what is

@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 506,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the generated skill is valid and every feature is verified",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/vite-react/verify-* --require-verified",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-[a-z0-9-]+ \\(([3-5]) feature\\(s\\), \\1 verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/506/P1.txt",
+      "sourceHash": "4efd618347bc8394a7eec03ad4a296c75aff90c7e9639818b951f6df15584b32",
+      "changeHash": "dc5b8c1d1abfe622baec37e27a7a1cd8431b0f4869b68800c04c557c50c31f4c"
+    },
+    {
+      "id": "P2",
+      "claim": "no map says a page cannot be loaded again",
+      "command": "! grep -rnE 'cannot load the|No driver shows that' fixtures/verify-generated/vite-react",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/506/P2.txt",
+      "sourceHash": "4efd618347bc8394a7eec03ad4a296c75aff90c7e9639818b951f6df15584b32",
+      "changeHash": "dc5b8c1d1abfe622baec37e27a7a1cd8431b0f4869b68800c04c557c50c31f4c"
+    },
+    {
+      "id": "P3",
+      "claim": "the generated skill holds no hint of this repo's own verify skill or drivers",
+      "command": "! grep -rnE 'verify-aletha|reference-(vite-react|next|electron)|drive-(web|electron)|drive\\.mjs|verify-generated' fixtures/verify-generated/vite-react",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/506/P3.txt",
+      "sourceHash": "4efd618347bc8394a7eec03ad4a296c75aff90c7e9639818b951f6df15584b32",
+      "changeHash": "dc5b8c1d1abfe622baec37e27a7a1cd8431b0f4869b68800c04c557c50c31f4c"
+    },
+    {
+      "id": "P4",
+      "claim": "a change after the recorded run is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=$(echo fixtures/verify-generated/vite-react/verify-*); printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d --require-verified'",
+      "expectExit": 1,
+      "expectOutput": "status verified without a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/506/P4.txt",
+      "sourceHash": "4efd618347bc8394a7eec03ad4a296c75aff90c7e9639818b951f6df15584b32",
+      "changeHash": "dc5b8c1d1abfe622baec37e27a7a1cd8431b0f4869b68800c04c557c50c31f4c"
+    },
+    {
+      "id": "P5",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/506/P5.txt",
+      "sourceHash": "4efd618347bc8394a7eec03ad4a296c75aff90c7e9639818b951f6df15584b32",
+      "changeHash": "dc5b8c1d1abfe622baec37e27a7a1cd8431b0f4869b68800c04c557c50c31f4c"
+    }
+  ]
+}

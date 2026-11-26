@@ -45,7 +45,8 @@ status: verified
   real run (#372) the text also says which name `<app>` is (the one users know, without
   organisation and framework), that `SKILL.md` must be complete before the first drive and is
   corrected after it, that `ctx.fail` does not return, that the driver asserts every bullet under
-  `Sub-features`, that a journey the driver cannot finish fails with its reason and stays a
+  `Sub-features`, each as a state its own action produced and not one already on screen before it
+  (#506), that a journey the driver cannot finish fails with its reason and stays a
   draft instead of being cut down, and that the repository's formatter runs over the skill
   folder before a run is recorded. `references/web.md` names the session
   (`verify-<app>-<feature>-<8 hex>` of the skill folder and root, so two drives of one feature
@@ -61,7 +62,8 @@ status: verified
   and what stays out of a driver's reach (layout, timings, what is no computed value of one
   element and no counter), what a snapshot puts in quotes, that it trims and collapses blanks,
   where it prints a state and the text of a form field, how a driver compares lines read from a
-  call's `out`, where the session's output directory lies and the files a session leaves in it,
+  call's `out`, where the session's output directory lies and the files a session leaves in it
+  (#506: `cli.config.json` among them),
   and that `video chapter` logs one console error under a Content-Security-Policy without inline
   styles. `references/electron.md` points there and names `reload`, `style`, `perf` and
   `metrics` among the actions measured on an attached app (#504: a reload keeps the window and

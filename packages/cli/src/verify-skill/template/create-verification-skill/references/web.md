@@ -267,9 +267,10 @@ lies at the top of the git repository that holds the app's root, and in the root
 folder above it holds a `.git`. For an app in a subfolder of a larger repository that is the
 repository's top folder, not the app's. The directory `aletha` is called from changes nothing:
 `aletha verify drive --root <app>` run from another folder wrote to the same place. The calls
-also leave small files of the browser tool there (`page-<time>.yml`, `console-<time>.log`); the
-directory is the same in every run, so these add up until someone removes it. Nothing keeps that
-directory out of git for you. Before the first drive, run
+also leave small files of the browser tool there (`cli.config.json`, `page-<time>.yml`,
+`console-<time>.log`); the directory is the same in every run, so the timestamped ones add up
+until someone removes it. Nothing keeps that directory out of git for you. Before the first
+drive, run
 `git check-ignore -q .aletha/.cache/probe` at the top of that repository: exit 0 means it is
 ignored. Otherwise add the line `.aletha/.cache/` to the `.gitignore` there and name that change
 in the hand-over. Give each file a fixed `--name`, so the next run replaces it:

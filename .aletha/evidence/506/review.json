@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 506,
+  "reviewer": "omp task Ticket506.Review506b (round 2; round 1 by Ticket506.Review506)",
+  "changedHash": "dc5b8c1d1abfe622baec37e27a7a1cd8431b0f4869b68800c04c557c50c31f4c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/vite-react/verify-reference-app/drivers/todos.mjs",
+      "line": 114,
+      "summary": "Round 1: The sub-feature 'blanks only are refused the same way' is only half proven: the alert from the earlier empty-click step stays on screen (App.jsx never clears it on input), so `includes: [ALERT]` at line 117 would also pass if the app refused blanks without showing the alert; fix it in the generator's text (each refusal case starts from a state without the alert, e.g. a fresh page or after a successful add) and run a new cold generation, not a hand edit.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-generated/vite-react/verify-reference-app/SKILL.md",
+      "line": 81,
+      "summary": "Round 1: 'at the top of this git repository (this app's root)' and line 87's '`.gitignore` keeps `.aletha/.cache/` out of git' describe the scratch copy: committed here, the repository top is the Aletha checkout and only the root `.gitignore` holds that line (the fixture has none); this follows from the generator's step 4.6 (summary point 8) and is answered by that template ticket, not by a hand edit.",
+      "resolution": "wontfix: generated output is never hand-edited; the second cold run's text is true in this repo too (round 2 confirmed: this repo's .gitignore ignores .aletha/.cache/)"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/506/summary.md",
+      "line": null,
+      "summary": "Round 1: P5 (`pnpm gate --phase static`) has no transcript in the evidence and the summary does not say it ran; state that the static gate was green in the worktree, or capture it, so the owner does not have to infer it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 199,
+      "summary": "Round 2: Read literally, the new bullet ('if what you assert ... is already on screen before the action, first reach a state without it ..., or the assertion proves nothing') rules out a persistence check, where a state already on screen before a reload is exactly the claim (as in dark-mode's 'kept after a reload'); add a clause such as 'unless the promise is that the state survives the action, as after a reload' so a later cold agent does not drop or work around such checks.",
+      "resolution": "wontfix: the committed skill was generated from the template as it stands and kept its reload checks; a template change now would need a third cold run, which the orchestrator ruled out; the clause is reported to the orchestrator for a later template change"
+    }
+  ]
+}

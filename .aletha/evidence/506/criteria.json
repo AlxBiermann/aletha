@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 506,
+  "hash": "8b53ea0f173529f8bde451dd6d0396946f66d3a9be6e67d04fd2a2c5b5a150db",
+  "criteria": "- [ ] **P1** The generated skill is valid and every feature is verified: `node packages/cli/src/bin.ts verify lint fixtures/verify-generated/vite-react/verify-* --require-verified` exits 0 and its output matches `^verify lint ok: verify-[a-z0-9-]+ \\(([3-5]) feature\\(s\\), \\1 verified\\)$`.\n- [ ] **P2** No map says a page cannot be loaded again: `! grep -rnE 'cannot load the|No driver shows that' fixtures/verify-generated/vite-react` exits 0 (on `main` it finds `counter.md` and `todos.md`).\n- [ ] **P3** It found the app on its own: `! grep -rnE 'verify-aletha|reference-(vite-react|next|electron)|drive-(web|electron)|drive\\.mjs|verify-generated' fixtures/verify-generated/vite-react` exits 0.\n- [ ] **P4** A change after the recorded run is refused: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=$(echo fixtures/verify-generated/vite-react/verify-*); printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d --require-verified'` exits 1 (`--expect-exit 1`) and its output matches `status verified without a recorded passing run`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-26",
+  "changes": []
+}
