@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 508,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The generated skill is valid and every feature is verified",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/electron/verify-* --require-verified",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-[a-z0-9-]+ \\(([3-5]) feature\\(s\\), \\1 verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/508/P1.txt",
+      "sourceHash": "94bfa3d49daaea93645bdd6b33499e76ae86596b7dda177f74be48a1d94ebf99",
+      "changeHash": "9da5830a1b7d67472fb4581def6a27d130b5a71d1ecc304da18d29c0dab8e425"
+    },
+    {
+      "id": "P2",
+      "claim": "No map says an action is missing to load the page again",
+      "command": "! grep -rnE 'a way to load the page again|draft until' fixtures/verify-generated/electron",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/508/P2.txt",
+      "sourceHash": "94bfa3d49daaea93645bdd6b33499e76ae86596b7dda177f74be48a1d94ebf99",
+      "changeHash": "9da5830a1b7d67472fb4581def6a27d130b5a71d1ecc304da18d29c0dab8e425"
+    },
+    {
+      "id": "P3",
+      "claim": "It starts the app with a debugging port, and a driver attaches, loads the page again and reads a computed style",
+      "command": "grep -l 'remote-debugging-port' fixtures/verify-generated/electron/verify-*/app.mjs && grep -rlE '\"reload\"' fixtures/verify-generated/electron/verify-*/drivers && grep -rlE '\"style\"' fixtures/verify-generated/electron/verify-*/drivers",
+      "expectExit": 0,
+      "expectOutput": "drivers/[a-z0-9-]+\\.mjs$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/508/P3.txt",
+      "sourceHash": "94bfa3d49daaea93645bdd6b33499e76ae86596b7dda177f74be48a1d94ebf99",
+      "changeHash": "9da5830a1b7d67472fb4581def6a27d130b5a71d1ecc304da18d29c0dab8e425"
+    },
+    {
+      "id": "P4",
+      "claim": "It still covers the stack's IPC journey",
+      "command": "grep -rl 'app.version' fixtures/verify-generated/electron/verify-*/features",
+      "expectExit": 0,
+      "expectOutput": "features/[a-z0-9-]+\\.md$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/508/P4.txt",
+      "sourceHash": "94bfa3d49daaea93645bdd6b33499e76ae86596b7dda177f74be48a1d94ebf99",
+      "changeHash": "9da5830a1b7d67472fb4581def6a27d130b5a71d1ecc304da18d29c0dab8e425"
+    },
+    {
+      "id": "P5",
+      "claim": "It found the app on its own",
+      "command": "! grep -rnE 'verify-aletha|reference-(vite-react|next|electron)|drive-(web|electron)|drive\\.mjs|verify-generated' fixtures/verify-generated/electron",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/508/P5.txt",
+      "sourceHash": "94bfa3d49daaea93645bdd6b33499e76ae86596b7dda177f74be48a1d94ebf99",
+      "changeHash": "9da5830a1b7d67472fb4581def6a27d130b5a71d1ecc304da18d29c0dab8e425"
+    },
+    {
+      "id": "P6",
+      "claim": "A change after the recorded run is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=$(echo fixtures/verify-generated/electron/verify-*); printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d --require-verified'",
+      "expectExit": 1,
+      "expectOutput": "status verified without a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/508/P6.txt",
+      "sourceHash": "94bfa3d49daaea93645bdd6b33499e76ae86596b7dda177f74be48a1d94ebf99",
+      "changeHash": "9da5830a1b7d67472fb4581def6a27d130b5a71d1ecc304da18d29c0dab8e425"
+    }
+  ]
+}
