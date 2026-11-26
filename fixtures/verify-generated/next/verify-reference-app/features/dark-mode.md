@@ -1,44 +1,43 @@
 ---
 covers:
-  - "app/reference-app.jsx"
-  - "app/styles.css"
-  - "app/page.jsx"
-  - "app/layout.jsx"
-last_verified: 2026-11-25
-status: draft
+  - app/reference-app.jsx
+  - app/styles.css
+  - app/page.jsx
+  - app/layout.jsx
+last_verified: 2026-11-26
+status: verified
 ---
 
 # Dark mode
 
 ## Sub-features
 
-- The checkbox "Dark mode" at the bottom of the page is unchecked in a browser that never used
-  the app, and each click checks or unchecks it.
-- While it is checked the page is dark (light text on a dark background), otherwise light.
-- The setting is stored in the browser (`localStorage`, key `dark-mode`, `on` or `off`) and is
-  applied again when the page is loaded the next time.
+- Dark mode starts off on a fresh browser: the box is unchecked and the page is light (`html` background `rgb(255, 255, 255)`, text `rgb(26, 26, 26)`).
+- Checking "Dark mode" makes the page dark (`html` background `rgb(26, 26, 26)`, text `rgb(240, 240, 240)`).
+- Dark mode on survives a reload: the box is checked again and the page dark.
+- Unchecking it makes the page light again.
+- Dark mode off survives a reload too: the box stays unchecked and the page light.
 
 ## How to get to it (user POV)
 
-Open the app's address. The checkbox "Dark mode" is the last control on the page, below the todos.
+Open the app's address. The checkbox "Dark mode" is at the bottom of the page.
 
 ## Driving it with aletha verify
 
-`aletha verify drive dark-mode` opens the page, asserts the unchecked box, checks it and asserts
-`checkbox "Dark mode" [checked]`, saves the screenshot `dark-mode-on.png`, unchecks it and asserts
-the unchecked box, checks it again and asserts a console without errors. That is the first
-bullet. Then it fails with `ctx.fail`, naming what it cannot do: assert the colours, and load the
-page again to see the stored setting applied.
+`aletha verify drive dark-mode` opens the page, asserts the box unchecked and the light colours of
+`html` with `style`; clicks the box and asserts it checked and the dark colours; reloads, takes
+snapshots until the box is checked again, asserts it and the dark background and saves
+`dark-mode.png`; clicks the box and asserts it unchecked and the light background; reloads, clicks
+the counter and asserts `Count: 1` so the page's code is known to run, then asserts the box
+unchecked and the light background. It ends with `console error` at `Errors: 0`.
 
 ## Gotchas
 
-- This feature has no recorded pass, and the fault is not in the app. `aletha drive web` has no
-  action that loads a page again (`press F5`, `press Meta+r`, `press Control+r` and
-  `press ControlOrMeta+r` ended with `ok` and left the page as it was), and a second `open`
-  starts a browser with an empty profile, which holds no stored setting. A snapshot holds no
-  styles, so the dark page is only in the screenshot, for a person to look at. The feature
-  passes on the day a driver can reload a page and read a colour; until then it stays a draft
-  and is not cut down to the checkbox.
-- The server renders the box unchecked for everyone; the stored setting is applied by the
-  browser's code after the page has loaded. A driver that can reload must take snapshots in a
-  loop until the box is checked instead of asserting the first one.
+- The setting is kept in `localStorage` under `dark-mode` (`on`/`off`); the server renders the box
+  unchecked, and an effect after the load reads the stored value. So right after a reload the
+  snapshot can still show the server's unchecked box: the driver polls for the checked one, and
+  for the unchecked one it first waits for an answer of the page's code (the counter click).
+- The colours are set by `:root.dark` in `app/styles.css`, so they are read on `html`; `body`
+  has no background of its own.
+- A second `open` would start a browser without the stored setting; the promise about the next
+  load is driven with `reload`.

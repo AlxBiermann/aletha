@@ -1,9 +1,9 @@
 ---
 covers:
-  - "app/reference-app.jsx"
-  - "app/page.jsx"
-  - "app/layout.jsx"
-last_verified: 2026-11-25
+  - app/reference-app.jsx
+  - app/page.jsx
+  - app/layout.jsx
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -11,27 +11,25 @@ status: verified
 
 ## Sub-features
 
-- The button under the heading shows `Count: 0` on a page that was just opened.
-- Each click raises the number by one; the button's name changes with it.
+- The counter button starts at `Count: 0` on a fresh page.
+- Each click raises the count by one (`Count: 1`, then `Count: 3` after two more clicks).
+- The count lives in the page's memory: after a reload it starts over at `Count: 0`.
 
 ## How to get to it (user POV)
 
-Open the app's address. The page "Aletha reference app" shows the button `Count: 0` first, above
-the todos.
+Open the app's address. The counter is the button under the heading "Aletha reference app"; its
+label is its count.
 
 ## Driving it with aletha verify
 
-`aletha verify drive counter` opens the page, asserts the heading and `button "Count: 0"`, clicks
-the button twice and asserts after each click the new name (`Count: 1`, then `Count: 2`) and that
-the earlier names are gone. It saves the screenshot `counter.png` and asserts that the console
-holds no error.
+`aletha verify drive counter` opens the page, asserts `button "Count: 0"`, clicks the button once
+and asserts `Count: 1`, clicks twice more and asserts `Count: 3`, reloads and asserts
+`Count: 0` again, and ends with `console error` at `Errors: 0`. The target is
+`role=button[name=/^Count: /]`, since the name changes with each click.
 
 ## Gotchas
 
-- The button's accessible name holds the count, so its handle changes with every click:
-  `role=button[name="Count: 0"]`, then `role=button[name="Count: 1"]`.
-- A snapshot prints the button's line in single quotes because of the colon
-  (`'button "Count: 0" …'`); assert `button "Count: 0"` without the outer quote.
-- The count is kept in the page, not on the server and not in the browser's storage, so a
-  reloaded page counts from 0. No driver asserts that: no action loads a page again, and a second
-  `open` starts an empty browser, which would show 0 whatever the app stored.
+- The snapshot prints the button quoted as a whole (`- 'button "Count: 0" [ref=e4]'`), because its
+  name holds a colon and a blank; `includes: ['button "Count: 0"']` still matches.
+- The page logs one `info` message, `reference app ready`, when its client code loads; it is no
+  error and `console error` does not count it.
