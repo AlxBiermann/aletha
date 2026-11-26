@@ -45,7 +45,8 @@ const driveName = z.string().regex(DRIVE_NAME, "expected a drive name ([a-z0-9-]
 
 /**
  * Schema of `<out>/media-state.json`: the running video (name, start time in ms since the epoch,
- * chapters so far) and the running trace (name) of one `aletha drive web` session.
+ * chapters so far), the running Playwright trace (name) and the running performance trace (name)
+ * of one `aletha drive web` session.
  */
 const mediaStateSchema = z.strictObject({
   video: z
@@ -56,6 +57,7 @@ const mediaStateSchema = z.strictObject({
     })
     .optional(),
   trace: z.strictObject({ name: driveName }).optional(),
+  perf: z.strictObject({ name: driveName }).optional(),
 });
 
 export type VideoChapters = z.infer<typeof videoChaptersSchema>;

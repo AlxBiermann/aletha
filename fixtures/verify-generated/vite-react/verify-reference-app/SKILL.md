@@ -56,8 +56,9 @@ snapshot and asserts what must be there and what must be gone; it asks
 `aletha drive web console error` for the errors of the page, which must count `Errors: 0`. There
 is no account: the app has no sign-in.
 
-`counter` and `todos` pass. `dark-mode` is a draft whose driver fails on purpose after the part it
-can drive; its map says what is missing.
+All three features pass. `dark-mode` also reads the page's colours with
+`aletha drive web style html <property>` and loads the page again with `aletha drive web reload`,
+which keeps the browser's `localStorage`.
 
 ## Evidence
 
@@ -96,4 +97,6 @@ The map format and how to add a feature are in `features/README.md`.
 `ctx.aletha` and resolves to the call's `{ code, out }`. `drivers/todos.mjs` has three more:
 `listItems(snapshot)` and `inputText(snapshot)` read the todos and the text of the input out of a
 snapshot, and `expectState(label, { todos, input })` takes a snapshot and fails unless both are
-exactly as given.
+exactly as given. `drivers/dark-mode.mjs` has one: `expectMode(when, dark)` takes a snapshot and
+two `style` readings and fails unless the checkbox and the page's colours are those of the given
+mode.

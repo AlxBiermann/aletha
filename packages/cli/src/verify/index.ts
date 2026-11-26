@@ -79,12 +79,31 @@ const ACTIONS: readonly { action: WebAction; args: string; description: string; 
       args: "",
       description: "stop the trace into one zip that `playwright show-trace` opens",
     },
+    {
+      action: "perf start",
+      args: "",
+      description: "start recording Chrome's performance trace of the page",
+      name: "file name without .json",
+    },
+    {
+      action: "perf stop",
+      args: "",
+      description:
+        "stop the performance trace into one JSON file that Chrome DevTools' Performance panel loads",
+    },
+    {
+      action: "metrics",
+      args: "",
+      description:
+        "collect garbage, then print what the page holds, one counter per line: documents, frames, listeners, layout objects, nodes, resources, heap",
+    },
   ];
 
 /** The groups of two-word actions (`video start`): the parent command's description. */
 const GROUPS: Record<string, string> = {
   video: "record a video of the session's page, with chapters",
   trace: "record a Playwright trace of the session",
+  perf: "record Chrome's performance trace of the session's page",
 };
 
 const collect = (value: string, previous: string[]) => [...previous, value];
@@ -116,6 +135,10 @@ function addAction(web: Command, spec: (typeof ACTIONS)[number]): void {
   }
   if (action === "attach") command.option("--timeout <seconds>", TIMEOUT_HELP);
   if (spec.name !== undefined) command.option("--name <name>", spec.name);
+  if (action === "metrics") {
+    const help = "exit 1 when the counter is above the number, e.g. Nodes=1500 (repeatable)";
+    command.option("--max <Name=number>", help, collect, []);
+  }
   command.action(async (...params: unknown[]) => {
     const self = params.at(-1) as Command;
     const values = self.processedArgs.filter((value): value is string => typeof value === "string");

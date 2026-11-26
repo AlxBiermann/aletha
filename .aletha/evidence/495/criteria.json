@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 495,
+  "hash": "edd9249ae39ab889ab53e8b8ad25bc040be8d42d17fc7fd231a79697172d01a7",
+  "criteria": "- [ ] **P1** The shipped reference names both actions and no longer says that no action reloads: `grep -c \"No action loads the page again\" packages/cli/src/verify-skill/template/create-verification-skill/references/web.md` exits 1 (`--expect-exit 1`) and its output matches `^0$`.\n- [ ] **P2** The reference's action table lists both: `grep -cE '^\\| `(reload|style <target> <property>)`' packages/cli/src/verify-skill/template/create-verification-skill/references/web.md` exits 0 and its output matches `^2$`.\n- [ ] **P3** The installed generator skill carries the new text: `node .agents/skills/verify-aletha/scripts/drive.mjs verify-install` exits 0 and its output matches `drive verify-install: ok`.\n- [ ] **P4** The generated Vite/React skill has one more verified feature and the records of the others still match their files: `node packages/cli/src/bin.ts verify lint fixtures/verify-generated/vite-react/verify-reference-app --require-verified` exits 0 and its output matches `3 feature\\(s\\), 3 verified`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-26",
+  "changes": []
+}

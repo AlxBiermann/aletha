@@ -23,6 +23,23 @@ import { expect } from "vitest";
 const BIN = resolve(import.meta.dirname, "../bin.ts");
 
 /**
+ * What the fake Playwright answers to the counter read of `metrics`: `Performance.getMetrics` as
+ * Chromium lists it, the eight counters Aletha prints among others it does not.
+ */
+export const FAKE_COUNTERS: readonly { name: string; value: number }[] = [
+  { name: "Timestamp", value: 595808.702009 },
+  { name: "Documents", value: 1 },
+  { name: "Frames", value: 1 },
+  { name: "JSEventListeners", value: 16 },
+  { name: "LayoutObjects", value: 24 },
+  { name: "Nodes", value: 41 },
+  { name: "Resources", value: 0 },
+  { name: "LayoutCount", value: 0 },
+  { name: "JSHeapUsedSize", value: 1491384 },
+  { name: "JSHeapTotalSize", value: 2179072 },
+];
+
+/**
  * A stand-in for the Playwright executable: logs each call (arguments, environment, the config
  * file `--config=` names) as a JSON line to `FAKE_PW_LOG` and answers with the reply that
  * `FAKE_PW_REPLIES` (JSON, action → { out, code }) holds for the action. Without one it answers
@@ -31,7 +48,10 @@ const BIN = resolve(import.meta.dirname, "../bin.ts");
  * video (`No videos were recorded.` when no `video-start` came before), anything else prints
  * nothing. On success it writes an empty file at `screenshot --filename=`, at the `video-start`
  * path on `video-stop`, and at the path of a `run-code` `tracing.stop({ path })`, unless
- * `FAKE_PW_NO_FILE` is set. It never starts a browser.
+ * `FAKE_PW_NO_FILE` is set. Chrome's trace through `run-code`: a `startTracing(page, { path })`
+ * while one runs and a `stopTracing()` while none runs fail with Playwright's two errors, a
+ * `stopTracing()` writes the file the start named, and a `Performance.getMetrics` read answers
+ * `FAKE_COUNTERS`. It never starts a browser.
  */
 const FAKE_PLAYWRIGHT = `#!/usr/bin/env node
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -42,6 +62,16 @@ const configFile = value("--config=");
 const config = configFile ? JSON.parse(readFileSync(configFile, "utf8")) : null;
 appendFileSync(process.env.FAKE_PW_LOG, JSON.stringify({ args, env: process.env, config }) + "\\n");
 const video = process.env.FAKE_PW_LOG + ".video";
+const perf = process.env.FAKE_PW_LOG + ".perf";
+const code = action === "run-code" ? args[3] ?? "" : "";
+const perfPath = /startTracing\\(page, \\{ path: ("(?:[^"\\\\]|\\\\.)*")/.exec(code)?.[1];
+const perfStop = code.includes("stopTracing()");
+const refused = (call, why) => ({ out: "### Error\\nError: browser." + call + ": " + why + "\\n", code: 1 });
+const scripted = () => {
+  if (perfPath && existsSync(perf)) return refused("startTracing", "Cannot start recording trace while already recording trace.");
+  if (perfStop && !existsSync(perf)) return refused("stopTracing", "Protocol error (Tracing.end): Tracing is not started");
+  if (code.includes("Performance.getMetrics")) return { out: ${JSON.stringify(JSON.stringify(FAKE_COUNTERS))} + "\\n", code: 0 };
+};
 const defaults = {
   attach: "### Session \`" + value("-s=") + "\` created, attached to \`" + value("--cdp=") + "\`.\\n",
   close: "Browser '" + value("-s=") + "' is not open.\\n",
@@ -49,7 +79,7 @@ const defaults = {
   "video-chapter": "Chapter '" + args[3] + "' added.\\n",
   "video-stop": existsSync(video) ? "- [Video](video.webm)\\n" : "No videos were recorded.\\n",
 };
-const reply = JSON.parse(process.env.FAKE_PW_REPLIES || "{}")[action] ??
+const reply = JSON.parse(process.env.FAKE_PW_REPLIES || "{}")[action] ?? scripted() ??
   { out: defaults[action] ?? "", code: 0 };
 const files = [];
 if (reply.code === 0) {
@@ -59,6 +89,9 @@ if (reply.code === 0) {
   if (action === "video-stop") rmSync(video, { force: true });
   const trace = /tracing\\.stop\\(\\{ path: ("(?:[^"\\\\]|\\\\.)*")/.exec(args[3] ?? "")?.[1];
   if (trace) files.push(JSON.parse(trace));
+  if (perfStop && existsSync(perf)) files.push(readFileSync(perf, "utf8"));
+  if (perfStop) rmSync(perf, { force: true });
+  if (perfPath) writeFileSync(perf, JSON.parse(perfPath));
 }
 if (!process.env.FAKE_PW_NO_FILE) for (const file of files) if (file) writeFileSync(file, "");
 process.stdout.write(reply.out);

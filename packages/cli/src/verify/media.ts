@@ -3,39 +3,44 @@ import { join } from "node:path";
 import { VIDEO_CHAPTERS_SUFFIX, parseVideoChapters } from "@aletha/core";
 import type { MediaState } from "@aletha/core";
 import { DriveWebError, failureLine, isNotOpen } from "./failure.ts";
-import { readState, takeState, writeState } from "./media-state.ts";
+import { STATE_FILE, readState, takeState, writeState } from "./media-state.ts";
 import { artifactPath, nextName } from "./paths.ts";
 import { playwright } from "./playwright.ts";
 import { makeOut, reasonOf, removeCreated, replaceable, suggest } from "./session.ts";
 import type { Context } from "./session.ts";
 
-// `aletha drive web video start|chapter|stop` and `trace start|stop`. Playwright CLI 1.65.1
-// answers `video-chapter` and `video-stop` without a recording with exit 0 and loses a recording
-// when the session closes, so Aletha decides from its own state (media-state.ts) whether a
-// recording runs, and drops it when Playwright's answer shows it is gone.
+// `aletha drive web video start|chapter|stop` and `trace start|stop`, and what `perf start|stop`
+// (perf.ts) shares with them. Playwright CLI 1.65.1 answers `video-chapter` and `video-stop`
+// without a recording with exit 0 and loses a recording when the session closes, so Aletha decides
+// from its own state (media-state.ts) whether a recording runs, and drops it when Playwright's
+// answer shows it is gone.
 
-type Kind = "video" | "trace";
+type Kind = "video" | "trace" | "perf";
+/** A recording whose state is its name alone. */
+type NamedKind = "trace" | "perf";
 
-const KINDS: readonly Kind[] = ["video", "trace"];
-const EXTENSION: Record<Kind, string> = { video: ".webm", trace: ".zip" };
+const KINDS: readonly Kind[] = ["video", "trace", "perf"];
+const EXTENSION: Record<Kind, string> = { video: ".webm", trace: ".zip", perf: ".json" };
 /** Playwright 1.65.1's answers to a stop when the recording Aletha started is not there. */
 const GONE: Record<Kind, RegExp> = {
   video: /^No videos were recorded\./m,
   trace: /Must start tracing before stopping/,
+  perf: /Tracing is not started/,
 };
 /** Playwright 1.65.1's answers to a start while it already records, unknown to Aletha's state. */
 const UNTRACKED: Record<Kind, RegExp> = {
   video: /Video recording has already been started/,
   trace: /Tracing has (?:been already|already been) started/,
+  perf: /Cannot start recording trace while already recording trace/,
 };
 const TRACE_START =
   "async page => { await page.context().tracing.start({ screenshots: true, snapshots: true }); }";
 
 /** `state` without its `kind` entry. */
 function without(state: MediaState, kind: Kind): MediaState {
-  const { video, trace } = state;
-  if (kind === "video") return trace === undefined ? {} : { trace };
-  return video === undefined ? {} : { video };
+  const rest = { ...state };
+  Reflect.deleteProperty(rest, kind);
+  return rest;
 }
 
 /** Throws naming the stop command when a recording of `kind` already runs. */
@@ -83,10 +88,19 @@ function runStart(ctx: Context, kind: Kind, args: readonly string[]): void {
   );
 }
 
+/** The name of a new `kind` recording: `--name`, else counted; never the state file's own name. */
+function recordingName(ctx: Context, kind: Kind): string {
+  const name = ctx.name ?? nextName(ctx.out, kind, EXTENSION[kind]);
+  if (`${name}${EXTENSION[kind]}` !== STATE_FILE) return name;
+  throw new DriveWebError(
+    `--name "${name}" would write the ${kind} over the session's state file ${STATE_FILE}; pass another --name`,
+  );
+}
+
 /** Starts a recording of `kind` with the Playwright call `args(<absolute file>)`; returns its name. */
 function startRecording(ctx: Context, kind: Kind, args: (file: string) => string[]): string {
+  const name = recordingName(ctx, kind);
   const created = makeOut(ctx.out);
-  const name = ctx.name ?? nextName(ctx.out, kind, EXTENSION[kind]);
   const file = join(ctx.out, `${name}${EXTENSION[kind]}`);
   const chapters = join(ctx.out, `${name}${VIDEO_CHAPTERS_SUFFIX}`);
   try {
@@ -149,26 +163,45 @@ export function videoStop(ctx: Context): void {
   for (const { title } of chapters.chapters) console.log(`chapter: ${title}`);
 }
 
-export function traceStart(ctx: Context): void {
+/**
+ * Starts a `kind` recording with the Playwright call `args(<absolute file>)` and keeps its name
+ * in the state. One that runs already is refused here, before Playwright is called.
+ */
+export function startNamed(ctx: Context, kind: NamedKind, args: (file: string) => string[]): void {
   const state = readState(ctx);
-  refuseRunning(ctx, state, "trace");
-  const name = startRecording(ctx, "trace", () => ["run-code", TRACE_START]);
-  writeState(ctx, { ...state, trace: { name } });
+  refuseRunning(ctx, state, kind);
+  const name = startRecording(ctx, kind, args);
+  writeState(ctx, { ...state, [kind]: { name } });
+}
+
+/**
+ * Stops the running `kind` recording with the Playwright call `args(<absolute file>)`, drops it
+ * from the state and prints its artifact line once the file exists. Without a running one it
+ * refuses before Playwright is called.
+ */
+export function stopNamed(ctx: Context, kind: NamedKind, args: (file: string) => string[]): void {
+  const state = readState(ctx);
+  const file = join(ctx.out, `${current(ctx, state, kind).name}${EXTENSION[kind]}`);
+  runRecording(ctx, state, kind, args(file));
+  writeState(ctx, without(state, kind));
+  console.log(`artifact: ${kind} ${written(ctx, file)}`);
+}
+
+export function traceStart(ctx: Context): void {
+  startNamed(ctx, "trace", () => ["run-code", TRACE_START]);
 }
 
 /** Stops the trace into one zip that `playwright show-trace` opens. */
 export function traceStop(ctx: Context): void {
-  const state = readState(ctx);
-  const file = join(ctx.out, `${current(ctx, state, "trace").name}${EXTENSION.trace}`);
-  const code = `async page => { await page.context().tracing.stop({ path: ${JSON.stringify(file)} }); }`;
-  runRecording(ctx, state, "trace", ["run-code", code]);
-  writeState(ctx, without(state, "trace"));
-  console.log(`artifact: trace ${written(ctx, file)}`);
+  stopNamed(ctx, "trace", (file) => [
+    "run-code",
+    `async page => { await page.context().tracing.stop({ path: ${JSON.stringify(file)} }); }`,
+  ]);
 }
 
 /**
- * For `open` and `close`: a restarted or ended session has lost whatever it recorded, so remove
- * the state, any partial file of an unfinished recording, and say what was discarded.
+ * For `open`, `attach` and `close`: a restarted or ended session has lost whatever it recorded, so
+ * remove the state, any partial file of an unfinished recording, and say what was discarded.
  */
 export function discardRecordings(ctx: Context): void {
   const state = takeState(ctx);

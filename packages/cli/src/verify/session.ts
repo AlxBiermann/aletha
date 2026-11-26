@@ -16,6 +16,8 @@ export interface Context {
   /** Seconds `attach` waits for the app's window. */
   readonly timeout: number;
   readonly name: string | undefined;
+  /** Each `--max <Name>=<n>` of `metrics`, as given. */
+  readonly max: readonly string[];
 }
 
 /** `aletha drive web <words>` for `ctx`'s session, with its `--out` (shell-quoted) when chosen. */
