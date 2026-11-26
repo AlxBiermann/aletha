@@ -76,8 +76,31 @@ export default async function drive(ctx, app) {
   wait of its own: the first `snapshot` after `attach` showed the loaded page in every run.
 - What the page logged before the session was attached is in `console` as well.
 - The session works on the app's one window. The handles, the assertions and the recordings are
-  those of `web.md`; `snapshot`, `click`, `fill`, `press`, `console`, `screenshot`, `video` and
-  `trace` were run on an attached app.
+  those of `web.md`; `snapshot`, `click`, `fill`, `press`, `console`, `screenshot`, `video`,
+  `trace`, `reload`, `style`, `perf` and `metrics` were run on an attached app, in a window that
+  was not shown. The last four, measured on an app whose page keeps a counter in memory and a
+  dark-mode setting in `localStorage`, answered as follows.
+- `reload` loads the app's page again in its window and prints `ok: reload`. The window and the
+  app's processes stay (the same processes ran before and after, and the DevTools address still
+  answered), and the session goes on without a new `attach`. As on a web page, what the page kept
+  in memory starts over (`button "Count: 1"` became `button "Count: 0"`) and what it stored stays
+  (the setting kept in `localStorage` was still checked and its colours still applied), and every
+  ref is a new one (`e12` became `f1e12`). It is how a driver shows a promise about the page
+  loading again; a promise about the next start of the app stays out of reach (below).
+- `style` reads the colour from the element the stylesheet sets it on, as `web.md` says. The app's
+  rules were `:root { … }` and `:root.dark { … }`: `style html background-color` printed
+  `rgb(255, 255, 255)`, and `rgb(26, 26, 26)` after the setting was switched on, while
+  `style body background-color` printed `rgba(0, 0, 0, 0)` in both states. `color` is inherited,
+  so `style body color` printed the same as `style html color` (`rgb(240, 240, 240)` when dark).
+- `perf start` and `perf stop` record the page's trace into the session's output directory, as
+  on the web. Around one click the file was 626 KB, with no action 148 KB. A second `perf start`
+  was refused with the line of `web.md`.
+- `metrics` counts what the page holds, as on the web. On that app, freshly started, it printed
+  `Nodes 58` and `JSEventListeners 16` after `attach`, and the same after each of five reloads in
+  a row; the first `click` or `style` after a load made them 60 (59 after `style`) and 29 until
+  the next `reload`: as `web.md` says, the driver's own actions count. A second `attach` without a
+  reload in between found 42 listeners: what the first session added stays in the page. `--max`
+  and the counter without a budget answered as `web.md` shows.
 
 ## `close`, and who stops the app
 
