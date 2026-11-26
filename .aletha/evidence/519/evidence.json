@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 519,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The committed CLI bundle is the build of this tree's sources",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "^promote: tools/vendor/aletha\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/519/P1.txt",
+      "sourceHash": "b664c8334479082c7cd5c76f6cd72801755d53ef1f1a85c0b9595709829aa611",
+      "changeHash": "f3f2eb5411c02c683a626494335d0f378904c58d9b8733bbc81f782b1175b9c0"
+    },
+    {
+      "id": "P2",
+      "claim": "Two copies of the fixture skill drive counter through the bundle under two different per-place session names",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'for d in a b; do mkdir $d && cp -R fixtures/verify-skill/verify-ok fixtures/verify-skill/app $d/ || exit 1; done; names=; for d in a b; do out=$(cd $d && node ../tools/vendor/aletha.mjs verify drive counter --skill verify-ok --root app 2>&1) || { echo \"$out\"; exit 1; }; names=\"$names $(echo \"$out\" | grep -o \"verify-ok-counter-[0-9a-f]*\" | head -n 1)\"; done; echo \"sessions:$names\"'",
+      "expectExit": 0,
+      "expectOutput": "^sessions: (verify-ok-counter-[0-9a-f]{8}) (?!\\1)verify-ok-counter-[0-9a-f]{8}$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/519/P2.txt",
+      "sourceHash": "b664c8334479082c7cd5c76f6cd72801755d53ef1f1a85c0b9595709829aa611",
+      "changeHash": "f3f2eb5411c02c683a626494335d0f378904c58d9b8733bbc81f782b1175b9c0"
+    },
+    {
+      "id": "P3",
+      "claim": "aletha init through the bundle writes the omp hook module and the ESLint config byte for byte as the sources do, with the plain template lines",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'cp -R packages/cli/src/verify-skill/template tools/vendor/template && for w in bundle sources; do mkdir $w && git -C $w init -q && echo \"{\\\"name\\\":\\\"w\\\",\\\"private\\\":true,\\\"devDependencies\\\":{\\\"typescript\\\":\\\"5\\\"}}\" > $w/package.json || exit 1; done && (cd bundle && node ../tools/vendor/aletha.mjs init --harness omp --repo acme/widgets --cli aletha > /dev/null) && (cd sources && node ../packages/cli/src/bin.ts init --harness omp --repo acme/widgets --cli aletha > /dev/null) && cmp bundle/.omp/hooks/pre/aletha.ts sources/.omp/hooks/pre/aletha.ts && cmp bundle/eslint.config.ratchet.mjs sources/eslint.config.ratchet.mjs && grep -h -e pi-coding-agent -e \"tseslint from\" bundle/.omp/hooks/pre/aletha.ts bundle/eslint.config.ratchet.mjs'",
+      "expectExit": 0,
+      "expectOutput": "^import type \\{ ExtensionAPI \\} from \"@oh-my-pi/pi-coding-agent\";$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/519/P3.txt",
+      "sourceHash": "b664c8334479082c7cd5c76f6cd72801755d53ef1f1a85c0b9595709829aa611",
+      "changeHash": "f3f2eb5411c02c683a626494335d0f378904c58d9b8733bbc81f782b1175b9c0"
+    }
+  ]
+}
