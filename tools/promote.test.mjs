@@ -84,7 +84,9 @@ describe("buildBundle of the ESLint plugin", () => {
 
 /**
  * A repo at a temp root whose `rolldown` is a stand-in: it writes the banner, a module comment
- * naming the entry and one export, or fails for an entry listed in `fail-entries`.
+ * naming the entry and one export, or fails for an entry listed in `fail-entries`; for an entry
+ * listed in `broken-entries` the export is the unparsable `export default (;`. The repo's
+ * `typescript` links to this repo's.
  */
 function fakeRepo() {
   const root = tempDir("aletha-promote-repo-");
