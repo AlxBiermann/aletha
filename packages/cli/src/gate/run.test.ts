@@ -1008,10 +1008,13 @@ describe("budget", () => {
       "const { runGate } = await import(process.argv[1]);",
       "process.stdout.write((await runGate(process.argv[2])).report);",
     ].join("\n");
-    const file = config("budget-between-checks", [
+    // A budget below vitest's timeout: should the signal be dropped again, the gate kills the
+    // second check itself, prints its report and the test fails at once with nothing left behind.
+    const checks = [
       { id: "first", run: "true" },
       { id: "second", run: "exec sleep 300" },
-    ]);
+    ];
+    const file = config("budget-between-checks", checks, { budgetSeconds: 30 });
     const entry = pathToFileURL(join(import.meta.dirname, "index.ts")).href;
     const args = ["--input-type=module", "-e", driver, entry, file, join(dir, "between.fifo")];
     const gate = spawn(process.execPath, args, { cwd: dir, env: ENV, stdio: "pipe" });
