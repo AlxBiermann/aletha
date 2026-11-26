@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 505,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Both budget tests pass, the slowed app among them",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run.test.ts -t \"past its budget\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/505/P1.txt",
+      "sourceHash": "db8a25e1b144c8f5af99ce9f0c0e9de371cf03ed1965576e53d7ebf47c53c03a",
+      "changeHash": "f0087bddf680fd366ef3483a087375838c36b08677a5f95d1ad7e9ad182ab815"
+    },
+    {
+      "id": "P2",
+      "claim": "The whole run.test.ts passes by path",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/505/P2.txt",
+      "sourceHash": "db8a25e1b144c8f5af99ce9f0c0e9de371cf03ed1965576e53d7ebf47c53c03a",
+      "changeHash": "f0087bddf680fd366ef3483a087375838c36b08677a5f95d1ad7e9ad182ab815"
+    },
+    {
+      "id": "P3",
+      "claim": "The budget no longer comes from the wall clock directly",
+      "command": "grep -c 'AbortSignal.timeout(options.timeoutSeconds' packages/cli/src/verify-skill/run.ts",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/505/P3.txt",
+      "sourceHash": "db8a25e1b144c8f5af99ce9f0c0e9de371cf03ed1965576e53d7ebf47c53c03a",
+      "changeHash": "f0087bddf680fd366ef3483a087375838c36b08677a5f95d1ad7e9ad182ab815"
+    },
+    {
+      "id": "P4",
+      "claim": "A playwright cli list that does not end is killed and fails the drive with the refusal line",
+      "command": "node --input-type=module -e 'import { listSessions } from \"./.agents/skills/verify-aletha/drivers/verify-drive.mjs\"; listSessions([process.execPath, \"-e\", \"setInterval(() => {}, 1000)\"], 1000)'",
+      "expectExit": 1,
+      "expectOutput": "playwright cli list --all: killed \\(SIGKILL\\) after 1 s",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/505/P4.txt",
+      "sourceHash": "db8a25e1b144c8f5af99ce9f0c0e9de371cf03ed1965576e53d7ebf47c53c03a",
+      "changeHash": "f0087bddf680fd366ef3483a087375838c36b08677a5f95d1ad7e9ad182ab815"
+    },
+    {
+      "id": "P5",
+      "claim": "The feature drives end to end with a real browser, every playwright cli list call bounded",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-drive",
+      "expectExit": 0,
+      "expectOutput": "drive verify-drive: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/505/P5.txt",
+      "sourceHash": "db8a25e1b144c8f5af99ce9f0c0e9de371cf03ed1965576e53d7ebf47c53c03a",
+      "changeHash": "f0087bddf680fd366ef3483a087375838c36b08677a5f95d1ad7e9ad182ab815"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/505/P6.txt",
+      "sourceHash": "db8a25e1b144c8f5af99ce9f0c0e9de371cf03ed1965576e53d7ebf47c53c03a",
+      "changeHash": "f0087bddf680fd366ef3483a087375838c36b08677a5f95d1ad7e9ad182ab815"
+    }
+  ]
+}

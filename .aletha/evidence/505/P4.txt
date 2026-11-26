@@ -1,0 +1,13 @@
+file:///Users/alexanderbiermann/Develop/trellis-worktrees/505/.agents/skills/verify-aletha/drivers/verify-drive.mjs:68
+    throw new DriveFailure(
+          ^
+
+DriveFailure [Error]: playwright cli list --all: killed (SIGKILL) after 1 s
+    at listSessions (file:///Users/alexanderbiermann/Develop/trellis-worktrees/505/.agents/skills/verify-aletha/drivers/verify-drive.mjs:68:11)
+    at file:///Users/alexanderbiermann/Develop/trellis-worktrees/505/[eval1]:1:89
+    at ModuleJob.run (node:internal/modules/esm/module_job:430:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:268:26)
+    at async ModuleLoader.executeModuleJob (node:internal/modules/esm/loader:265:20)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.14.1
