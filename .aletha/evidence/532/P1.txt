@@ -1,0 +1,6 @@
+bash: line 1: 11037 Terminated: 15          node tools/gate/launch.mjs > launcher.out 2>&1
+launcher exit: 143
+left: bundle 11038     1 10780
+left: check 11039 11038 11039
+left: cat 11040 11039 11039
+still running: 3
