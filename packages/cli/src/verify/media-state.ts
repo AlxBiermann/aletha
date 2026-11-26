@@ -7,11 +7,12 @@ import { reasonOf, suggest } from "./session.ts";
 import type { Context } from "./session.ts";
 
 // What runs in a session between two calls of `aletha drive web`: nothing but Playwright's own
-// session survives a call, so the running video (name, start time, chapters so far) and trace
-// (name) live in `<out>/media-state.json` (schema: `parseMediaState` in `@aletha/core`). `open`
-// and `close` take it away: a fresh or ended browser records nothing.
+// session survives a call, so the running video (name, start time, chapters so far), trace (name)
+// and performance trace (name) live in `<out>/media-state.json` (schema: `parseMediaState` in
+// `@aletha/core`). `open` and `close` take it away: a fresh or ended browser records nothing.
 
-const STATE_FILE = "media-state.json";
+/** The state file's name in the output directory; no recording may be written over it. */
+export const STATE_FILE = "media-state.json";
 
 /** The media state of `ctx`'s session; `{}` when there is no state file. */
 export function readState(ctx: Context): MediaState {
@@ -33,7 +34,7 @@ export function writeState(ctx: Context, state: MediaState): void {
   const file = join(ctx.out, STATE_FILE);
   const temporary = `${file}.${String(process.pid)}.tmp`;
   try {
-    if (state.video === undefined && state.trace === undefined) {
+    if (Object.keys(state).length === 0) {
       rmSync(file, { force: true });
       return;
     }

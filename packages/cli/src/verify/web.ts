@@ -14,6 +14,7 @@ import {
 } from "./media.ts";
 import { artifactPath, baseDir, nextName, outDir } from "./paths.ts";
 import { style } from "./page.ts";
+import { metrics, parseBudgets, perfStart, perfStop } from "./perf.ts";
 import { childEnv, findPlaywright, sessionConfig } from "./playwright.ts";
 import { closeSession, startSession } from "./session-start.ts";
 import { makeOut, removeCreated, replaceable, run } from "./session.ts";
@@ -36,11 +37,14 @@ export type WebAction =
   | "video chapter"
   | "video stop"
   | "trace start"
-  | "trace stop";
+  | "trace stop"
+  | "perf start"
+  | "perf stop"
+  | "metrics";
 
 /**
  * Options of every action; `allowOrigin` belongs to `open`, `timeout` to `attach`, `name` to
- * `screenshot` and the starts.
+ * `screenshot` and the starts, `max` to `metrics`.
  */
 export interface WebOptions {
   session: string;
@@ -48,6 +52,7 @@ export interface WebOptions {
   allowOrigin?: string[] | undefined;
   timeout?: string | undefined;
   name?: string | undefined;
+  max?: string[] | undefined;
 }
 
 const CONSOLE_LEVELS = ["error", "warning", "info", "debug"];
@@ -101,15 +106,30 @@ function checkTitle(title: string): void {
   }
 }
 
+/** What an action checks in its own arguments and options. */
+type Check = (args: readonly string[], options: WebOptions) => void;
+
+const CHECKS: Partial<Record<WebAction, Check>> = {
+  console: ([level]) => {
+    checkLevel(level);
+  },
+  "video chapter": ([title = ""]) => {
+    checkTitle(title);
+  },
+  attach: ([endpoint = ""]) => {
+    checkEndpoint(endpoint);
+  },
+  metrics: (_args, options) => {
+    parseBudgets(options.max ?? []);
+  },
+};
+
 /** Every check that needs no Playwright; returns the origins `open` allows. */
 function validate(action: WebAction, args: readonly string[], options: WebOptions): string[] {
   checkName(options.session, "--session");
   if (options.name !== undefined) checkName(options.name, "--name");
-  const [first] = args;
-  if (action === "console") checkLevel(first);
-  if (action === "video chapter") checkTitle(first ?? "");
-  if (action === "attach") checkEndpoint(first ?? "");
-  return action === "open" ? openOrigins(first ?? "", options.allowOrigin ?? []) : [];
+  CHECKS[action]?.(args, options);
+  return action === "open" ? openOrigins(args[0] ?? "", options.allowOrigin ?? []) : [];
 }
 
 /**
@@ -179,6 +199,9 @@ const HANDLERS: Record<WebAction, (ctx: Context) => void | Promise<void>> = {
   "video stop": videoStop,
   "trace start": traceStart,
   "trace stop": traceStop,
+  "perf start": perfStart,
+  "perf stop": perfStop,
+  metrics,
 };
 
 /**
@@ -201,8 +224,8 @@ export async function runWebAction(
     const session = { exe, name: options.session, env: childEnv(process.env, out) };
     const outOption = options.out === undefined ? undefined : out;
     const base = baseDir(cwd);
-    const name = options.name;
-    await HANDLERS[action]({ session, args, out, outOption, base, origins, timeout, name });
+    const { name, max = [] } = options;
+    await HANDLERS[action]({ session, args, out, outOption, base, origins, timeout, name, max });
     return 0;
   } catch (error) {
     if (!(error instanceof DriveWebError)) throw error;
