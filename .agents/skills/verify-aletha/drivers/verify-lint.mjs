@@ -24,6 +24,8 @@ export const fixtures = [
 const SKILL = "verify-skill/verify-ok";
 const PROTECTED =
   "not allowed in a generated skill (a protected name, so its PR would wait for a human)";
+const MODULE_OUTSIDE =
+  "a module that is neither app.mjs nor a driver: no run record binds it, so an edit would not make a recorded run stale; move it into app.mjs or a driver";
 
 /** A temp dir holding a copy of the fixture skill as `<name>/`, after `change(skillDir)`. */
 function skillCopy(change, name = "verify-ok") {
@@ -129,6 +131,18 @@ const CASES = [
     [
       'verify-ok/features/README.md:29 lists the features; the folder is the list (keep the format and "Adding a feature")',
       "verify-ok/features/README.md:31 lists the features",
+    ],
+  ],
+  [
+    "modules: one outside app.mjs and drivers/, also as a dotfile in drivers/",
+    (s) => {
+      mkdirSync(join(s, "lib"));
+      writeFileSync(join(s, "lib/helpers.mjs"), "export const helper = 1;\n");
+      writeFileSync(join(s, "drivers/.shared.mjs"), "export {};\n");
+    },
+    [
+      `verify-ok/drivers/.shared.mjs: ${MODULE_OUTSIDE}`,
+      `verify-ok/lib/helpers.mjs: ${MODULE_OUTSIDE}`,
     ],
   ],
   [

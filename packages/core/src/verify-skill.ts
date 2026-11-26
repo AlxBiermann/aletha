@@ -81,7 +81,7 @@ export interface VerifySkillLint {
   name: string;
   /** Every feature map, sorted by id. */
   features: VerifySkillFeature[];
-  /** In report order: structure, required files, SKILL.md, maps, map–driver pairs, README, names. */
+  /** Report order: structure, required files, SKILL.md, maps, pairs, README, modules, names. */
   findings: VerifySkillFinding[];
 }
 
@@ -139,6 +139,12 @@ const FORBIDDEN_NAMES: readonly { name: RegExp; fix: string }[] = [
 const MAP_PATH = /^features\/([^/]+)\.md$/;
 const DRIVER_PATH = /^drivers\/([^/]+)$/;
 
+/** The extensions Node 24 loads as modules, TypeScript included (type stripping). */
+const MODULE_FILE = /\.(?:[cm]?js|[cm]?ts)$/i;
+
+const MODULE_OUTSIDE =
+  "a module that is neither app.mjs nor a driver: no run record binds it, so an edit would not make a recorded run stale; move it into app.mjs or a driver";
+
 /** The feature id of a map path `features/<id>.md` (not `README.md`), or null. */
 function mapId(path: string): string | null {
   const id = MAP_PATH.exec(path)?.[1];
@@ -175,6 +181,7 @@ export function lintVerifySkill(input: VerifySkillInput): VerifySkillLint {
     maps.flatMap(({ id, entry }) => mapFindings(id, entry, input.texts[entry.path])),
     pairFindings(entries, ids, drivers),
     readmeFindings(input.texts[VERIFY_SKILL_FILES.readme], ids),
+    moduleFindings(entries),
     forbiddenFindings(entries),
   ];
   const features = ids.map((id) => ({
@@ -354,6 +361,27 @@ function readmeFindings(text: string | undefined, ids: readonly string[]): Verif
       ? [{ file: VERIFY_SKILL_FILES.readme, line: index + 1, message: README_LISTS }]
       : [];
   });
+}
+
+/**
+ * A place where no run record binds a module (#370): not `app.mjs`, not a driver (a non-dot entry
+ * of `drivers/`), and no protected name in the path, which `forbiddenFindings` reports instead.
+ */
+function unrecordedPlace(path: string): boolean {
+  const driver = DRIVER_PATH.exec(path)?.[1];
+  if (path === VERIFY_SKILL_FILES.app || (driver !== undefined && !driver.startsWith("."))) {
+    return false;
+  }
+  const names = path.split("/");
+  return !names.some((name) => FORBIDDEN_NAMES.some((forbidden) => forbidden.name.test(name)));
+}
+
+/** A module there could change what a recorded run executed without making it stale (#446). */
+function moduleFindings(entries: readonly VerifySkillEntry[]): VerifySkillFinding[] {
+  return entries
+    .filter((entry) => (entry.kind === "file" || entry.kind === "symlink") && !isOutside(entry))
+    .filter((entry) => MODULE_FILE.test(entry.path) && unrecordedPlace(entry.path))
+    .map((entry) => ({ file: entry.path, line: null, message: MODULE_OUTSIDE }));
 }
 
 function forbiddenFindings(entries: readonly VerifySkillEntry[]): VerifySkillFinding[] {

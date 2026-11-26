@@ -72,6 +72,25 @@ describe("aletha verify lint", () => {
     });
   });
 
+  it("names a module outside app.mjs and drivers/ with its fix, and keeps app.mjs and drivers", () => {
+    const parent = copy();
+    const skill = join(parent, "verify-ok");
+    mkdirSync(join(skill, "lib"));
+    writeFileSync(join(skill, "lib/helpers.mjs"), "export const helper = 1;\n");
+    writeFileSync(join(skill, "drivers/.shared.mjs"), "export {};\n");
+    const rule =
+      "a module that is neither app.mjs nor a driver: no run record binds it, so an edit would not make a recorded run stale; move it into app.mjs or a driver";
+    expect(aletha(parent, "verify", "lint", "verify-ok")).toEqual({
+      code: 1,
+      out: [
+        `verify-ok/drivers/.shared.mjs: ${rule}`,
+        `verify-ok/lib/helpers.mjs: ${rule}`,
+        "verify lint: 2 finding(s) in verify-ok",
+        "",
+      ].join("\n"),
+    });
+  });
+
   it("names the skill's real folder when reached through a symlink", () => {
     const parent = copy();
     symlinkSync("verify-ok", join(parent, "linked"));

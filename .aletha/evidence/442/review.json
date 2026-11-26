@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 442,
+  "reviewer": "omp task Ticket442.Review442 (first review at 1ea7e5db: approve, 1 minor, 1 nit; re-review of 1ea7e5db..59e4d3b2: approve, 0 findings)",
+  "changedHash": "79ea80a0c355797b5c523c32d62d6ce348b8085548e1e29dbcd6f78466189157",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 271,
+      "summary": "The text says `verify lint` refuses \"every module file\" outside `app.mjs` and the drivers, and the list at line 278 says what stays outside the record, but both leave out three cases I confirmed on Node v24.14.1 that the six-extension rule does not catch: an extensionless file (`import \"./lib/helpers\"` loads and runs it as ESM even without `type: module`), a JSON module (`import … with {type:\"json\"}`), and a file of any extension loaded through `createRequire` (`require(\"./lib/h.txt\")` runs it as CommonJS), so any of them can still change a recorded run unseen; fix by adding them to the \"stays outside the record\" list here and in `.agents/skills/verify-aletha/features/verify-lint.md` (Gotchas) and narrowing \"every module file\" to the six extensions, or by also refusing extensionless files.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/verify-skill.ts",
+      "line": 375,
+      "summary": "`unrecordedPlace` checks only the folders of a path for a protected name, not the file's own name, so `eslint.config.mjs` or `.pnpmfile.cjs` gets two findings, the first with the wrong fix \"move it into app.mjs or a driver\" (seen in a with-copy run); fix by testing every segment including the base name (drop `.slice(0, -1)`) and adding a core test case for a module with a protected name.",
+      "resolution": "fixed"
+    }
+  ]
+}

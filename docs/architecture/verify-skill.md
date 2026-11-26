@@ -15,22 +15,25 @@ Cleanup, Helpers and a seed feature map (PRD J1 steps 3 and 4). Aletha has no mo
 
 A skill folder, in a user's repo `.agents/skills/verify-<app>/`, holds:
 
-| Path                     | Rule                                                                                                                                                                                                                                                        |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SKILL.md`               | Frontmatter `name` equal to the folder name, matching `^verify-[a-z0-9]+(-[a-z0-9]+)*$`; `description` of 1 to 1024 characters containing `Use when`. Body H2s exactly `Launch`, `Doctor`, `Drive`, `Evidence`, `Cleanup`, `Helpers`, in order, none empty. |
-| `app.mjs`                | A regular file exporting `doctor(ctx)` and `launch(ctx)` (`aletha verify doctor` checks the exports).                                                                                                                                                       |
-| `features/README.md`     | The feature-map format and "Adding a feature"; no list of the features (no table line, no line naming a map file): the folder is the list (#294, #351).                                                                                                     |
-| `features/<id>.md`       | At least one; `<id>` kebab-case; each valid by the feature-map rules of `aletha map lint`. `status: verified` only with a matching run record (below). Other files in `features/` are allowed.                                                              |
-| `features/<id>.run.json` | The run record of a feature (#370), written only by `aletha verify drive <id> --record` and committed with the skill; needed by a map with `status: verified`.                                                                                              |
-| `drivers/<id>.mjs`       | Exactly one regular file per map, nothing else in `drivers/` (dotfiles aside).                                                                                                                                                                              |
+| Path                     | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SKILL.md`               | Frontmatter `name` equal to the folder name, matching `^verify-[a-z0-9]+(-[a-z0-9]+)*$`, of at most 64 characters; `description` of 1 to 1024 characters containing `Use when`. These are the rules of `aletha skills lint`, defined once in `packages/core/src/skill.ts` (`skillFrontmatterRules`), plus the `verify-` prefix. Body H2s exactly `Launch`, `Doctor`, `Drive`, `Evidence`, `Cleanup`, `Helpers`, in order, none empty. |
+| `app.mjs`                | A regular file exporting `doctor(ctx)` and `launch(ctx)` (`aletha verify doctor` checks the exports).                                                                                                                                                                                                                                                                                                                                 |
+| `features/README.md`     | The feature-map format and "Adding a feature"; no list of the features (no table line, no line naming a map file): the folder is the list (#294, #351).                                                                                                                                                                                                                                                                               |
+| `features/<id>.md`       | At least one; `<id>` kebab-case; each valid by the feature-map rules of `aletha map lint`. `status: verified` only with a matching run record (below). Other files in `features/` are allowed.                                                                                                                                                                                                                                        |
+| `features/<id>.run.json` | The run record of a feature (#370), written only by `aletha verify drive <id> --record` and committed with the skill; needed by a map with `status: verified`.                                                                                                                                                                                                                                                                        |
+| `drivers/<id>.mjs`       | Exactly one regular file per map, nothing else in `drivers/` (dotfiles aside, but a dotfile module is refused as below).                                                                                                                                                                                                                                                                                                              |
+| any other module         | None: a `.js`, `.mjs`, `.cjs`, `.ts`, `.mts` or `.cts` file anywhere but `app.mjs` and `drivers/<id>.mjs` is refused ("move it into app.mjs or a driver", #446), since no run record binds it.                                                                                                                                                                                                                                        |
 
 No placeholder outside code in `SKILL.md` or a map (`TODO`, `TBD`, angle-bracket markers). Nothing
 in the folder, at any depth and in any case, carries a name this repo's policy protects wherever it
 is (`scripts/`, `AGENTS.md`, `CLAUDE.md`, lockfiles and pnpm config, `tsconfig*.json`,
 `eslint.config.*`, `.gitattributes`, `CODEOWNERS`) or `package.json`: in a repo Aletha guards, a
 generated skill holding one would send every PR that touches it to a human. Other folders, such as
-`references/`, are free. The frontmatter is read with the feature map's YAML subset: scalars,
-lists, `>` and `|` block scalars, and one level of nested maps.
+`references/`, are free, but hold no module: helpers are functions in `app.mjs` or a driver, and a
+driver that shares code imports it from `app.mjs`, which every run record binds (below). The
+frontmatter is read with the feature map's YAML subset: scalars, lists, `>` and `|` block scalars,
+and one level of nested maps.
 
 ## `aletha verify lint <skill-dir>`
 
@@ -46,7 +49,8 @@ findings and the features (`id`, `map`, `driver`, and the map's `status`).
 Report order, each group sorted by file and line, one line per finding naming the rule and its fix:
 structure (symlinks out, `features` and `drivers` not folders), required files, `SKILL.md`
 (frontmatter, sections, placeholders), each map (`lintFeatureMap`, the same findings and messages as
-`aletha map lint`), map and driver pairs, the README rule, protected names. `SKILL.md` and the maps
+`aletha map lint`), map and driver pairs, the README rule, modules outside `app.mjs` and `drivers/`
+(none for a path that carries a protected name), protected names. `SKILL.md` and the maps
 share one implementation: `lintMarkdownContract` in `core/src/feature-map.ts` takes a frontmatter
 schema, the required sections and the file kind. A path that is no folder with a `SKILL.md` is
 refused with one line `verify lint: cannot read <dir>: <reason>`.
@@ -261,8 +265,23 @@ lint reads it):
   `app.mjs` and `drivers/<id>.mjs`, the code the run executed, and the map, the description it
   verified, hashed without its frontmatter lines `status` and `last_verified` so that the command
   can set them. `SKILL.md` is out: the run never reads it (it is the agent's instructions), and an
-  edit there would make every feature's record stale. A module that `app.mjs` or a driver imports
-  from elsewhere in the skill is out as well; the contract keeps helpers in `app.mjs` or a driver.
+  edit there would make every feature's record stale.
+- **Other modules: refused, not bound (#446).** A module elsewhere in the skill that `app.mjs` or
+  a driver imported could change what a recorded run executed without making its record stale.
+  `verify lint` refuses every file with a module extension (`.js`, `.mjs`, `.cjs`, `.ts`, `.mts`,
+  `.cts`) outside `app.mjs` and the drivers (the contract table above), so the record keeps its
+  three files. The other way, binding each imported module, was not taken: finding them needs a
+  parse of the imports (the skill's code is never run), which
+  cannot follow a dynamic `import()` or `createRequire` with a computed specifier; an import that
+  leaves the skill folder would bind repo code, the evidence system's job; and a wider `files`
+  list would change the record's shape and make every committed record invalid. None of the three
+  generated reference skills had such a module (#372–#374), and the generator template already
+  put helpers in `app.mjs` or a driver. What stays outside the record, and so with the reviewer:
+  `node:` and package imports, an import that leaves the skill folder, one driver importing
+  another (only its own driver is in a feature's record), and a skill file loaded as code without
+  one of those extensions: an extensionless file imported by path, a JSON module
+  (`with { type: "json" }`), or any file through `createRequire`. Refusing these would need the
+  import parse that was not taken.
 - **What it does not bind: the app.** The drive exercised whatever `--root` held, but hashing an
   application is the evidence system's job (`evidence.md`: `sourceHash` and `rerun`), not the
   skill's. A record says: these skill files, at this content, passed one run on this day with this
