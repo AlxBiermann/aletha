@@ -64,14 +64,14 @@ export function listSessions(command, timeoutMs) {
   const [file, ...args] = command;
   const options = { encoding: "utf8", env: ENV, timeout: timeoutMs, killSignal: "SIGKILL" };
   const list = spawnSync(file, args, options);
-  if (list.signal !== null) {
+  if (list.error?.code === "ETIMEDOUT") {
     throw new DriveFailure(
       `playwright cli list --all: killed (${list.signal}) after ${timeoutMs / 1000} s`,
     );
   }
   const out = `${list.stdout}${list.stderr}`;
   if (list.status !== 0 || !/### Browsers|\(no browsers\)/.test(out)) {
-    throw new DriveFailure(`playwright cli list failed: exit ${list.status}`);
+    throw new DriveFailure(`playwright cli list failed: exit ${list.status ?? list.signal}`);
   }
   return out;
 }

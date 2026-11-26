@@ -158,6 +158,7 @@ async function expectBudgetEnds(run: Run, clock: TestClock, running: Promise<Out
   expect(first).toContain("aletha-verify-");
   const [budget] = clock.waits;
   expect(budget?.ms).toBe(5000);
+  expect(clock.waits.filter(({ ms }) => ms === 5000)).toHaveLength(1);
   budget?.controller.abort();
   const { code, out } = await running;
   expect(out.trimEnd().split("\n").slice(-2)).toEqual([

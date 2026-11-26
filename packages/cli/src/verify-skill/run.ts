@@ -54,7 +54,8 @@ function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 
 /**
  * A run to start: the skill and app, the feature (null: doctor only), the budget, the CLI, and the
- * clock the budget and every wait of the run come from (default: the system's).
+ * clock the budget and the waits of the run's calls come from (default: the system's); the browser
+ * close after the run keeps its own wall-clock limit.
  */
 export interface VerifyRunOptions {
   readonly feature: string | null;
