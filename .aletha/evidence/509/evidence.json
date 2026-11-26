@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 509,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The committed baseline is schema 2 and holds measured values",
+      "command": "node -e 'const b=JSON.parse(require(\"fs\").readFileSync(\".aletha/baseline.json\",\"utf8\"));console.log(\"schema \"+b.schema+\", values in \"+Object.keys(b.values).length+\" file(s)\")'",
+      "expectExit": 0,
+      "expectOutput": "^schema 2, values in [1-9][0-9]* file\\(s\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/509/P1.txt",
+      "sourceHash": "3224c95adb751384d0bc62652212aea1bf364707a9115fe2648afb884985ae2d",
+      "changeHash": "004b24ae39e0740172084bbad02048267372f4addc21e8c04bdadd4772ecd9cb"
+    },
+    {
+      "id": "P2",
+      "claim": "The gate's ratchet row is green on the schema 2 baseline, without the schema 1 notice",
+      "command": "pnpm gate --only ratchet",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/509/P2.txt",
+      "sourceHash": "3224c95adb751384d0bc62652212aea1bf364707a9115fe2648afb884985ae2d",
+      "changeHash": "004b24ae39e0740172084bbad02048267372f4addc21e8c04bdadd4772ecd9cb"
+    },
+    {
+      "id": "P3",
+      "claim": "A grown complexity value of parse in command-guard.mjs is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'perl -0pi -e '\\''s/(function parse\\(cmd\\) \\{\\n  const segments = )\\[\\];/$1cmd === 0 ? [] : [];/'\\'' tools/hooks/command-guard.mjs && grep -c \"cmd === 0 ? \\[\\] : \\[\\]\" tools/hooks/command-guard.mjs && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "^tools/hooks/command-guard\\.mjs: complexity value [0-9]+ > [0-9]+ allowed$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/509/P3.txt",
+      "sourceHash": "3224c95adb751384d0bc62652212aea1bf364707a9115fe2648afb884985ae2d",
+      "changeHash": "004b24ae39e0740172084bbad02048267372f4addc21e8c04bdadd4772ecd9cb"
+    },
+    {
+      "id": "P4",
+      "claim": "The baseline is formatted",
+      "command": "pnpm exec prettier --check .aletha/baseline.json",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/509/P4.txt",
+      "sourceHash": "3224c95adb751384d0bc62652212aea1bf364707a9115fe2648afb884985ae2d",
+      "changeHash": "004b24ae39e0740172084bbad02048267372f4addc21e8c04bdadd4772ecd9cb"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/509/P5.txt",
+      "sourceHash": "3224c95adb751384d0bc62652212aea1bf364707a9115fe2648afb884985ae2d",
+      "changeHash": "004b24ae39e0740172084bbad02048267372f4addc21e8c04bdadd4772ecd9cb"
+    }
+  ]
+}

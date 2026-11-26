@@ -1,0 +1,18 @@
+1
+$ node tools/gate/launch.mjs --only ratchet
+✖ ratchet
+
+✖ ratchet
+tools/hooks/command-guard.mjs: complexity value 34 > 33 allowed
+  tools/hooks/command-guard.mjs:79:1 Function 'scanArgs' has a complexity of 13. Maximum allowed is 10.
+  tools/hooks/command-guard.mjs:117:1 Function 'parse' has a complexity of 34. Maximum allowed is 10.
+  tools/hooks/command-guard.mjs:256:1 Function 'resolveProgram' has a complexity of 11. Maximum allowed is 10.
+  tools/hooks/command-guard.mjs:398:1 Function 'checkPush' has a complexity of 20. Maximum allowed is 10.
+  tools/hooks/command-guard.mjs:450:1 Function 'checkCommit' has a complexity of 12. Maximum allowed is 10.
+  … 1 more
+ratchet check failed: 0 count(s) above the baseline, 0 message(s) without a rule id, 1 measured value(s) above the baseline
+fix: an existing violation grew: bring the function or file back to its recorded value or below; the baseline only shrinks
+fix: split the function or file (thresholds in eslint.config.ratchet.js); the baseline only shrinks: after fixing, lower it with `node tools/gate/checks/ratchet.mjs update` and commit it; a count above origin/main's that this branch did not raise, or no baseline in the tree: `git merge origin/main`; raising the baseline is an owner decision
+
+gate: RED (ratchet)
+[ELIFECYCLE] Command failed with exit code 1.

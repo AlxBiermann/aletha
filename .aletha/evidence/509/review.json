@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 509,
+  "reviewer": "omp task Ticket509.Review509",
+  "changedHash": "004b24ae39e0740172084bbad02048267372f4addc21e8c04bdadd4772ecd9cb",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/ratchet.md",
+      "line": 234,
+      "summary": "The sentence \"This repository's own `.aletha/baseline.json` therefore stays schema 1 until a promote carries #116; then … --measure writes its values\" is now false; rewrite it to say the baseline is schema 2 since #509, or at least list it in summary.md's Risks next to the stale `tools/gate/checks/ratchet.mjs` header comment.",
+      "resolution": "wontfix: outside this ticket's Scope (a feature map change needs its feature re-driven); named in summary.md Risks for the orchestrator to decide"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/509/summary.md",
+      "line": null,
+      "summary": "The Summary says an existing violation 'cannot grow past its recorded value', but values are compared by position in a sorted list, so a smaller violation may grow up to a removed larger one in the same change; add that caveat (as docs/architecture/ratchet.md does) so the summary does not claim more than the proofs show.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/ratchet.md",
+      "line": 33,
+      "summary": "'the counts of the `node` preset's rules carry no values' leaves out the `test` preset's rules and `@typescript-eslint/max-params`, which are also counted only; say 'rules other than the five threshold rules carry no values'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/ratchet.md",
+      "line": 30,
+      "summary": "The **Limits** bullet now opens with a sentence that is not a limit (the baseline is schema 2), and the rewrite leaves an odd short line ('values. A schema 2'); move the schema 2 statement into the paragraph above and start Limits at 'A schema 2 baseline compares the values … by position', reflowing the lines.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/ratchet.mjs",
+      "line": 12,
+      "summary": "The header comment 'The counts do not measure size: a function already over a threshold can grow further (#116)' is out of date now; summary.md already names it as out of Scope, so it needs a protected follow-up change by the owner.",
+      "resolution": "wontfix: protected `tools/` is untouched as the ticket demands; named in summary.md Risks"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/ratchet.md",
+      "line": 34,
+      "summary": "After the rewrite the Limits bullet still breaks after 'sorted list, not by', leaving a short line before 'function:'; reflow the paragraph.",
+      "resolution": "wontfix: cosmetic line break in Markdown prose that renders as one paragraph; a reflow would only reopen the review"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/509/summary.md",
+      "line": null,
+      "summary": "'Nothing else on `main` assumes schema 1 for the committed file' contradicts the later Risks bullet saying the feature map `.agents/skills/verify-aletha/features/ratchet.md` still says it stays schema 1; narrow the sentence to code and tests (e.g. 'no code or test on `main` assumes schema 1').",
+      "resolution": "fixed"
+    }
+  ]
+}

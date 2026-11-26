@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 509,
+  "hash": "3884ea87edc6c74a5ce216b42cd10299ac1b696ca16ca1f7a3dbd1326c15166d",
+  "criteria": "- [ ] **P1** The committed baseline is schema 2 and holds measured values: `node -e 'const b=JSON.parse(require(\"fs\").readFileSync(\".aletha/baseline.json\",\"utf8\"));console.log(\"schema \"+b.schema+\", values in \"+Object.keys(b.values).length+\" file(s)\")'` exits 0 and its output matches `^schema 2, values in [1-9][0-9]* file\\(s\\)$`.\n- [ ] **P2** The gate's ratchet row is green on it and prints no schema 1 notice: `pnpm gate --only ratchet` exits 0, its output matches `^gate: GREEN$`.\n- [ ] **P3** A grown value is refused with this repository's baseline: the function with the highest recorded `complexity` value is `parse` in `tools/hooks/command-guard.mjs` (33 in a trial migration on 2026-11-26); in a `--git` copy the probe turns its first statement `const segments = [];` into `const segments = cmd === 0 ? [] : [];` (one more branch, same line count, found by pattern, not by line number) and runs the gate's ratchet row: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'perl -0pi -e '\\''s/(function parse\\(cmd\\) \\{\\n  const segments = )\\[\\];/$1cmd === 0 ? [] : [];/'\\'' tools/hooks/command-guard.mjs && grep -c \"cmd === 0 ? \\[\\] : \\[\\]\" tools/hooks/command-guard.mjs && pnpm gate --only ratchet'` exits 1 and its output matches `^tools/hooks/command-guard\\.mjs: complexity value [0-9]+ > [0-9]+ allowed$`.\n- [ ] **P4** The file is formatted: `pnpm exec prettier --check .aletha/baseline.json` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-26",
+  "changes": []
+}
