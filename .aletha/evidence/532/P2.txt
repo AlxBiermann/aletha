@@ -1,6 +1,2 @@
-bash: line 1: 11853 Terminated: 15          node tools/hooks/stop.mjs --harness omp < stop.in > launcher.out 2>&1
 launcher exit: 143
-left: bundle 11858     1 11565
-left: check 11981 11858 11981
-left: cat 11982 11981 11981
-still running: 3
+still running: 0

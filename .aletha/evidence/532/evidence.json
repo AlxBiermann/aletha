@@ -4,25 +4,36 @@
   "runs": [
     {
       "id": "P1",
-      "claim": "Before the fix: a SIGTERM to the gate launcher leaves bundle, check and cat running",
+      "claim": "A SIGTERM to the gate launcher ends the bundle and its check; the launcher exits 143 and nothing of the run is left",
       "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkfifo hold.fifo ready.fifo || exit 1; printf '\\''%s\\n'\\'' '\\''{\"schema\":1,\"budgetSeconds\":600,\"checks\":[{\"id\":\"hold\",\"run\":\"cat hold.fifo & echo \\\"$$ $!\\\" > ready.fifo; wait\"}]}'\\'' > .aletha/gate.json; node tools/gate/launch.mjs > launcher.out 2>&1 & launcher=$!; read -r shell cat < ready.fifo; bundle=$(ps -o ppid= -p \"$shell\" | tr -d '\\'' '\\''); kill -TERM \"$launcher\"; wait \"$launcher\"; code=$?; echo \"launcher exit: $code\"; left=\"\"; for role in \"launcher $launcher\" \"bundle $bundle\" \"check $shell\" \"cat $cat\"; do set -- $role; case \"$(ps -o stat= -p \"$2\" | tr -d '\\'' '\\'')\" in \"\" | Z*) ;; *) left=\"$left $2\"; echo \"left: $1 $(ps -o pid=,ppid=,pgid= -p \"$2\")\" ;; esac; done; echo \"still running: $(echo $left | wc -w | tr -d '\\'' '\\'')\"; for pid in $left; do kill -KILL \"$pid\"; done; [ -z \"$left\" ] && [ \"$code\" = 143 ]'",
-      "expectExit": 1,
-      "expectOutput": "^still running: 3$",
-      "exitCode": 1,
+      "expectExit": 0,
+      "expectOutput": "^still running: 0$",
+      "exitCode": 0,
       "transcript": ".aletha/evidence/532/P1.txt",
-      "sourceHash": "6b44fe763fb67954fdf956a0b450c1481f306cf5b30fac268f57357c2ba96470",
-      "changeHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "sourceHash": "a89db67f8d31e0808d4776680cd8e5744dec7e9b46e2fa152d60df6bcccad102",
+      "changeHash": "0d21ea6734f8df0667c03e06249260900f023553a687e4870e97e4a162a6ea0f"
     },
     {
       "id": "P2",
-      "claim": "Before the fix: a SIGTERM to the omp stop hook leaves bundle, check and cat running",
+      "claim": "A SIGTERM to the omp stop hook ends the bundle and its check; the hook exits 143 and nothing of the run is left",
       "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkfifo hold.fifo ready.fifo || exit 1; printf '\\''%s\\n'\\'' '\\''{\"schema\":1,\"budgetSeconds\":600,\"checks\":[{\"id\":\"hold\",\"run\":\"cat hold.fifo & echo \\\"$$ $!\\\" > ready.fifo; wait\"}]}'\\'' > .aletha/gate.json; echo '\\''{\"stop_hook_active\":false}'\\'' > stop.in; node tools/hooks/stop.mjs --harness omp < stop.in > launcher.out 2>&1 & launcher=$!; read -r shell cat < ready.fifo; bundle=$(ps -o ppid= -p \"$shell\" | tr -d '\\'' '\\''); kill -TERM \"$launcher\"; wait \"$launcher\"; code=$?; echo \"launcher exit: $code\"; left=\"\"; for role in \"launcher $launcher\" \"bundle $bundle\" \"check $shell\" \"cat $cat\"; do set -- $role; case \"$(ps -o stat= -p \"$2\" | tr -d '\\'' '\\'')\" in \"\" | Z*) ;; *) left=\"$left $2\"; echo \"left: $1 $(ps -o pid=,ppid=,pgid= -p \"$2\")\" ;; esac; done; echo \"still running: $(echo $left | wc -w | tr -d '\\'' '\\'')\"; for pid in $left; do kill -KILL \"$pid\"; done; [ -z \"$left\" ] && [ \"$code\" = 143 ]'",
-      "expectExit": 1,
-      "expectOutput": "^still running: 3$",
-      "exitCode": 1,
+      "expectExit": 0,
+      "expectOutput": "^still running: 0$",
+      "exitCode": 0,
       "transcript": ".aletha/evidence/532/P2.txt",
-      "sourceHash": "6b44fe763fb67954fdf956a0b450c1481f306cf5b30fac268f57357c2ba96470",
-      "changeHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "sourceHash": "a89db67f8d31e0808d4776680cd8e5744dec7e9b46e2fa152d60df6bcccad102",
+      "changeHash": "0d21ea6734f8df0667c03e06249260900f023553a687e4870e97e4a162a6ea0f"
+    },
+    {
+      "id": "P3",
+      "claim": "The launchers' existing tests pass unchanged and the new signal tests pass",
+      "command": "CI=true env -u GH_TOKEN -u GITHUB_TOKEN pnpm exec vitest run --config vitest.config.ts tools/gate/launch.test.mjs tools/hooks/stop.test.mjs tools/hooks/omp-extension.test.mjs tools/lib/bundle-callers.test.mjs tools/lib/sh.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/532/P3.txt",
+      "sourceHash": "a89db67f8d31e0808d4776680cd8e5744dec7e9b46e2fa152d60df6bcccad102",
+      "changeHash": "0d21ea6734f8df0667c03e06249260900f023553a687e4870e97e4a162a6ea0f"
     }
   ]
 }
