@@ -45,29 +45,61 @@ export default async function drive(ctx, app) {
 
 ## Actions
 
-| Action                 | What it does                                                              |
-| ---------------------- | ------------------------------------------------------------------------- |
-| `open <url>`           | opens the page; a session of that name that is still open is closed first |
-| `snapshot`             | prints the page's accessibility tree, one line per element                |
-| `click <target>`       | clicks an element                                                         |
-| `fill <target> <text>` | replaces the content of an editable element                               |
-| `type <text>`          | types into the focused element, key by key                                |
-| `press <key>`          | presses a key, for example `Enter`, `Escape`, `ArrowDown`                 |
-| `console [level]`      | lists the console messages (`error`, `warning`, `info`, `debug`)          |
-| `screenshot`           | saves a PNG and prints `artifact: screenshot <path>`                      |
+| Action                      | What it does                                                              |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `open <url>`                | opens the page; a session of that name that is still open is closed first |
+| `snapshot`                  | prints the page's accessibility tree, one line per element                |
+| `click <target>`            | clicks an element                                                         |
+| `fill <target> <text>`      | replaces the content of an editable element                               |
+| `type <text>`               | types into the focused element, key by key                                |
+| `press <key>`               | presses a key, for example `Enter`, `Escape`, `ArrowDown`                 |
+| `console [level]`           | lists the console messages (`error`, `warning`, `info`, `debug`)          |
+| `screenshot`                | saves a PNG and prints `artifact: screenshot <path>`                      |
+| `reload`                    | loads the page again in the same browser and prints `ok: reload`          |
+| `style <target> <property>` | prints the computed value of one CSS property of one element              |
 
 `fill` is right for a form field. `type` and `press` are for what listens to keys: a shortcut, a
 search box that reacts to each character, submitting with `Enter`.
 
-These actions and the recordings under `Evidence` are all there is. No action loads the page
-again: `press` sends its key to the page, so a shortcut of the browser such as `F5` does nothing,
-and a second `open` starts a new browser with an empty profile, without the cookies and the
-`localStorage` of the first. So a second `open` shows what the server kept and nothing else:
-that a page starts over after it says nothing about the app, since whatever the browser had
-stored is gone as well. And a snapshot holds roles, names, states and text, no styles. What must
-survive a reload or must be gone after one, and what shows only as a colour or a layout, a
-driver cannot assert; a screenshot shows it to a reviewer and proves nothing to the runner. Step
-3 of the generator says what becomes of such a feature.
+These actions and the recordings under `Evidence` are all there is.
+
+**`reload`** returns when the page has loaded again. What the page kept in memory starts over;
+what it stored in the browser is still there (measured: a count in a component's state went from
+1 to 0, a setting in `localStorage` and a value in `sessionStorage` stayed). No other action
+does that. `press` sends its key to the page, so a shortcut of the browser such as `F5` is
+accepted (`ok: press F5`) and reloads nothing. A second `open` starts a new browser with an empty
+profile, without the cookies and the `localStorage` of the first: it shows what the server kept
+and nothing else, and that a page starts over after it says nothing about the app. So a promise
+about the next load of the page is driven with `reload`, whether it is "still there" or "starts
+over": assert the state, reload, take a new snapshot and assert it again.
+
+**`style`** reads what a snapshot does not hold: a snapshot has roles, names, states and text, no
+styles. Its whole output is one line with the value, so `includes` on that call asserts it.
+
+- The value is the computed one, not the text of the stylesheet. A colour written `#1a1a1a` was
+  printed `rgb(26, 26, 26)`, a background nobody set `rgba(0, 0, 0, 0)`, `max-width: 32rem`
+  `512px`. Run the call by hand in both states and assert what it printed.
+- Ask for one property, not a shorthand: `background-color`, since `background` printed
+  `rgb(255, 255, 255) none repeat scroll 0% 0% / auto padding-box border-box`.
+- Read it from the element the app's CSS rule sets it on; find that rule in the stylesheet
+  first. A page whose rule paints the root element (`:root.dark { background: … }`) answers on
+  `html`: `style html background-color` changed with the setting, while
+  `style body background-color` printed `rgba(0, 0, 0, 0)` in both states.
+- The target is one element, written like every target (`Handles`); one that matches several is
+  refused. A property is written in lower case (`background-color`).
+- A custom property (`--accent`) is printed as the stylesheet has it (`#ff0000`). It needs `--`
+  before the two arguments and every option before that:
+  `["drive", "web", "style", "--session", ctx.session, "--", "html", "--accent"]`. The `web`
+  function of the example above puts `--session` last, so this one call goes to `ctx.aletha`
+  directly; without the `--` the answer is `error: unknown option '--accent'`.
+- Exit 1 with one line: a property the element has no value for, which is also what a misspelt
+  property and a custom property nobody set give (`html has no computed value for "--accent"`),
+  and a target that is empty or starts with `-`.
+
+What is still out of reach: where an element is on the page, whether one covers another, what a
+picture or a canvas shows, and everything else that is no computed value of one element. A
+screenshot shows that to a reviewer and proves nothing to the runner. Step 3 of the generator
+says what becomes of a feature that promises it.
 
 ## Handles
 
@@ -101,6 +133,9 @@ page as it is at that moment, so one written into a driver points at another ele
 the page holds one element more. A target that matches several elements is refused; make the
 name more specific instead of picking by position. A target that matches nothing fails at once
 with a line naming `aletha drive web snapshot`.
+After a `reload` every ref is a new one (`e12` became `f1e12`), and the old one is refused with
+`Ref e12 not found in the current page snapshot`. A role with its name, a selector and a locator
+stay what they were.
 
 ## Assertions that stay stable
 
@@ -119,6 +154,11 @@ with a line naming `aletha drive web snapshot`.
   quotes: have the driver type plain words.
 - Assert the state before the action as well as after it, and what must be gone with `excludes`.
   A check that would also pass on the untouched page proves nothing.
+- A snapshot prints every text trimmed, and each run of blanks in it as one blank: a field filled
+  with `  two   words  ` was printed `- textbox "New todo" [active] [ref=e9]: two words` before
+  anything was submitted. So no snapshot shows that the app trims what was typed, or that it
+  kept the blanks as typed; a sub-feature that promises either is one whose result nothing a
+  driver can read shows.
 - A snapshot shows the page at the moment it is taken, and there is no action that waits. Where a
   result arrives after a request, take snapshots without `includes` in a loop with a fixed number
   of rounds, read `out` of what the call resolves to, and stop when the result is there; then
@@ -134,18 +174,29 @@ with a line naming `aletha drive web snapshot`.
 
 A drive's transcript is on its standard output: each call with its label, command, output and
 exit code, the launch's address shown as `<url>`. Files a driver asks for go to the session's
-output directory, `.aletha/.cache/drive/<session>/` in the app's repository, which the run's
-cleanup leaves in place. The calls also leave small files of the browser tool there
-(`page-<time>.yml`, `console-<time>.log`); the directory is the same in every run, so these add
-up until someone removes it. Nothing keeps that directory out of git for you. Before the first
-drive, run `git check-ignore -q .aletha/.cache/probe` in the app's repository: exit 0 means it is
-ignored. Otherwise add the line `.aletha/.cache/` to the repository's `.gitignore` and name that
-change in the hand-over. Give each file a fixed `--name`, so the next run replaces it:
+output directory, `.aletha/.cache/drive/<session>/`, which the run's cleanup leaves in place. It
+lies at the top of the git repository that holds the app's root, and in the root itself when no
+folder above it holds a `.git`. For an app in a subfolder of a larger repository that is the
+repository's top folder, not the app's. The directory `aletha` is called from changes nothing:
+`aletha verify drive --root <app>` run from another folder wrote to the same place. The calls
+also leave small files of the browser tool there (`page-<time>.yml`, `console-<time>.log`); the
+directory is the same in every run, so these add up until someone removes it. Nothing keeps that
+directory out of git for you. Before the first drive, run
+`git check-ignore -q .aletha/.cache/probe` at the top of that repository: exit 0 means it is
+ignored. Otherwise add the line `.aletha/.cache/` to the `.gitignore` there and name that change
+in the hand-over. Give each file a fixed `--name`, so the next run replaces it:
 
 - `screenshot --name <name>` at the states a reviewer wants to see, after the assertion that
   proves them.
 - `video start --name <name>`, then `video chapter "<title>"` before each part of the journey,
-  then `video stop`: one WebM with a chapter list beside it. Start it after `open`.
+  then `video stop`: one WebM with a chapter list beside it. Start it after `open`. In a page
+  whose Content-Security-Policy allows no inline styles (`style-src 'self'`; measured with the
+  policy in a `meta` tag), every `video chapter` adds one error to the console
+  (`Applying inline style violates the following Content Security Policy directive`): after two
+  chapters `console error` counted `Errors: 2`. The chapters are still written to the chapter
+  list, and `video start`, `video stop`, `screenshot` and `style` added none. A driver that
+  records a video of such a page asserts `console error` before the first chapter, not after
+  it.
 - `trace start --name <name>` and `trace stop` around the journey for a Playwright trace (DOM
   snapshots, network, console) that `playwright show-trace` opens. Use it for the feature that is
   hard to debug, not for all of them.

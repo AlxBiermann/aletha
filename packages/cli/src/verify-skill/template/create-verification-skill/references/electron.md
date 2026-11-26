@@ -116,10 +116,8 @@ A window that is not shown is driven like a shown one. In such a window `snapsho
 `screenshot` recorded normally. A shown window was attached to and read the same way.
 
 A page of an Electron app often has a Content-Security-Policy that allows no inline styles
-(`style-src 'self'`). In such a page `video chapter` adds one error to the console
-(`Applying inline style violates the following Content Security Policy directive`); the chapter
-is still written to the chapter list. A driver that records a video there asserts
-`console error` before the first chapter, not after it.
+(`style-src 'self'`). What `video chapter` does to the console of such a page, and where a driver
+that records a video asserts `console error` then, is in `web.md` under `Evidence`.
 
 ## The display on Linux
 
