@@ -77,7 +77,7 @@ export function listSessions(command, timeoutMs) {
 
 /** The browser session a run's transcript `out` names: `--session verify-ok-counter-<8 hex>`. */
 function sessionOf(out) {
-  const session = /--session (verify-ok-counter\S*)/.exec(out)?.[1];
+  const session = /--session (verify-ok-counter-[0-9a-f]{8})\b/.exec(out)?.[1];
   if (session === undefined) throw new DriveFailure("the run's transcript names no session");
   return session;
 }
@@ -139,7 +139,7 @@ function appears(file, ended) {
     watcher = watch(dirname(file), () => existsSync(file) && done());
     void ended.then(done);
     if (existsSync(file)) done();
-  }).finally(() => watcher.close());
+  }).finally(() => watcher?.close());
 }
 
 /**
@@ -156,6 +156,14 @@ async function driveTwoCopiesAtOnce() {
   runner.stdout.setEncoding("utf8").on("data", (text) => (out += text));
   runner.stderr.setEncoding("utf8").on("data", (text) => (out += text));
   const closed = new Promise((done) => runner.on("close", done));
+  /** Lets the first copy go on and prints its transcript once it ended; returns its exit code. */
+  const firstEnds = async () => {
+    writeFileSync(join(first, "app/go"), "");
+    const code = await closed;
+    console.log(`## the first copy goes on\n$ aletha ${args.join(" ")}   (cwd: temp copy)`);
+    process.stdout.write(`${out}exit ${code}\n`);
+    return code;
+  };
   await appears(join(first, "app/opened"), closed);
   let other;
   try {
@@ -167,13 +175,13 @@ async function driveTwoCopiesAtOnce() {
       includes: ['button "Count: 1"'],
       last: "verify drive counter: ok",
     });
-  } finally {
-    writeFileSync(join(first, "app/go"), "");
+  } catch (error) {
+    await firstEnds();
+    throw error;
   }
-  const code = await closed;
-  console.log(`## the first copy goes on\n$ aletha ${args.join(" ")}   (cwd: temp copy)`);
-  process.stdout.write(`${out}exit ${code}\n`);
-  if (code !== 0) throw new DriveFailure("the first copy failed while the second one drove");
+  if ((await firstEnds()) !== 0) {
+    throw new DriveFailure("the first copy failed while the second one drove");
+  }
   const [mine, theirs] = [noSessionLeft(out), noSessionLeft(other)];
   if (mine === theirs) throw new DriveFailure(`both copies used the session ${mine}`);
   console.log(`two copies at once: ${mine} and ${theirs} both passed\n`);

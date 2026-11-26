@@ -48,7 +48,8 @@ status: verified
   `Sub-features`, that a journey the driver cannot finish fails with its reason and stays a
   draft instead of being cut down, and that the repository's formatter runs over the skill
   folder before a run is recorded. `references/web.md` names the session
-  (`verify-<app>-<feature>`, so two drives of one feature never run at once), the thirteen
+  (`verify-<app>-<feature>-<8 hex>` of the skill folder and root, so two drives of one feature
+  from one folder never run at once, #514), the thirteen
   actions with `reload`, `style <target> <property>`, `perf start`, `perf stop` and `metrics`
   among them (#495: what a reload keeps and that `press F5` and a second `open` are none, that
   `style` prints a computed value and is read from the element the app's CSS rule names, `--`

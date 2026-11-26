@@ -271,9 +271,19 @@ describe("aletha verify drive: the verdict is the runner's", () => {
 describe("aletha verify drive: the browser session", () => {
   const printing = { "drivers/counter.mjs": driver("  console.log(`session: ${ctx.session}`);") };
 
-  /** The `ctx.session` of a passing drive of `run`, checked to be the session the runner closed. */
-  function sessionOf(run: Run): string {
-    const { code, out } = drive(run);
+  /**
+   * The `ctx.session` of a passing drive of the skill folder `skill` against `root` (default:
+   * `run`'s), checked to be the session the runner closed.
+   */
+  function sessionOf(run: Run, skill = run.skill, root = run.root): string {
+    const { code, out } = verify(run.parent, [
+      "drive",
+      "counter",
+      "--skill",
+      skill,
+      "--root",
+      root,
+    ]);
     expect(code).toBe(0);
     const session = /^\| session: (.+)$/m.exec(out)?.[1] ?? "";
     expect(out).toContain(`$ aletha drive web close --session ${session}\n`);
@@ -287,8 +297,12 @@ describe("aletha verify drive: the browser session", () => {
     expect(sessionOf(run)).toBe(session);
   });
 
-  it("gives two copies of one skill a session each, so they never share a browser", () => {
-    expect(sessionOf(setup(printing))).not.toBe(sessionOf(setup(printing)));
+  it("gives another root and another copy of the skill a session each, so they never share one", () => {
+    const [run, other] = [setup(printing), setup(printing)];
+    const session = sessionOf(run);
+    const otherRoot = sessionOf(run, run.skill, other.root);
+    const otherSkill = sessionOf(run, other.skill, run.root);
+    expect(new Set([session, otherRoot, otherSkill]).size).toBe(3);
   });
 });
 

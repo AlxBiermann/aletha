@@ -119,8 +119,9 @@ sees:
   resolved to. It passes by resolving; it fails by throwing, by `ctx.fail`, or by a failed
   `expect`.
 - `ctx`: `root`, `skill`, `feature`, `session` (`<skill name>-<feature>-<8 hex>`, the hex from the
-  real paths of the skill folder and the root, so stable across runs of one skill and root and
-  never shared by two folders that drive with one Playwright install, #514),
+  real paths of the skill folder and the root, so stable across runs of one skill and root and,
+  short of a hash collision, not shared by two folders that drive with one Playwright install,
+  #514),
   `fail(message)` (throws), `tempDir()` (a promise of an `aletha-verify-*` dir with the owner
   marker `.aletha-verify-pid`, removed at the run's end), `aletha(args, expect)` (the CLI that
   runs the runner) and `run(command, args, expect)`. Both run in the app's root in a process group
@@ -132,12 +133,13 @@ excludes? }`. Each prints a transcript block (`## <label>`, `$ <command>`, the o
 Steps: `doctor` (exports first, each missing one reported with its fix, then `doctor(ctx)`), and
 for a drive `launch`, the feature id and `stop` (whenever `launch` resolved to something with a
 `stop`). After the child ended the CLI kills the rest of its group, closes the browser session
-`<skill name>-<feature>-<8 hex>` with `aletha drive web close` once the run got to `launch` (a session that is
-not open is no error; a failed close fails the step `stop` when the run called `drive web` through
-`ctx.aletha`, and is only shown otherwise, so a skill without Playwright needs none), and removes
-the temp dirs; the session's output directory stays as the evidence. `--timeout <seconds>`
-(default 300) bounds the whole run with an `AbortSignal.timeout`, no timer of its own: at the
-budget every group is killed and the run fails with `✖ timeout: no verdict after <s> s`. SIGINT,
+`<skill name>-<feature>-<8 hex>` with `aletha drive web close` once the run got to `launch` (a
+session that is not open is no error; a failed close fails the step `stop` when the run called
+`drive web` through `ctx.aletha`, and is only shown otherwise, so a skill without Playwright needs
+none), and removes the temp dirs; the session's output directory stays as the evidence.
+`--timeout <seconds>` (default 300) bounds the whole run with an `AbortSignal.timeout`, no timer
+of its own: at the budget every group is killed and the run fails with
+`✖ timeout: no verdict after <s> s`. SIGINT,
 SIGTERM and SIGHUP kill the groups and remove the temp dirs before the signal is raised again; the
 browser session is not closed then and ends with Playwright's idle timeout of 15 minutes.
 

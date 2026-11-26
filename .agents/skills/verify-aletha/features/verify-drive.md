@@ -34,10 +34,10 @@ status: verified
   `verify doctor ok: <name> (<n> feature(s))`, or `✖ doctor: <message>` lines and
   `verify doctor failed: <name>`, exit 1.
 - `aletha verify drive <feature>` runs doctor, `launch(ctx)`, the driver `drive(ctx, app)` and
-  `stop()`, then closes the run's browser session `<skill>-<feature>-<8 hex>` once the run got to `launch` and
-  removes the run's temp dirs. The last line is `verify drive <feature>: ok` (exit 0) or, after
-  one `✖ <step>: <message>` line per failure, `verify drive <feature>: failed` (exit 1). A doctor
-  failure never launches; an unknown feature is refused naming the known ones.
+  `stop()`, then closes the run's browser session `<skill>-<feature>-<8 hex>` once the run got to
+  `launch` and removes the run's temp dirs. The last line is `verify drive <feature>: ok` (exit 0)
+  or, after one `✖ <step>: <message>` line per failure, `verify drive <feature>: failed` (exit 1).
+  A doctor failure never launches; an unknown feature is refused naming the known ones.
 - All three take `--skill <dir>` (default: the root's only `.agents/skills/verify-*/` folder; none
   or several are refused) and `--root <dir>` (default: the working directory) and refuse a skill
   with `aletha verify lint` findings. `doctor` and `drive` take `--timeout <seconds>` (default
@@ -92,9 +92,10 @@ names and that the server's `## stop node` block shows it killed by SIGTERM. The
 the skill drive `counter` at once (#514): the first opens its page, writes `opened` into its root
 and waits for `go`; the second drives to its end; then `go` is written and the first goes on.
 Both must pass under different session names, printed as
-`two copies at once: <session> and <session> both passed`. A copy whose driver makes a `ctx.tempDir()`, catches the failed expectation and prints
-`verify drive counter: ok` itself must still end with `verify drive counter: failed`, its line
-shown as `| verify drive counter: ok`, and the temp dir must be gone. `verify-slow` must fail with
+`two copies at once: <session> and <session> both passed`. A copy whose driver makes a
+`ctx.tempDir()`, catches the failed expectation and prints `verify drive counter: ok` itself must
+still end with `verify drive counter: failed`, its line shown as `| verify drive counter: ok`, and
+the temp dir must be gone. `verify-slow` must fail with
 `node not ready after 3 s` and, with `--timeout 2`, with `✖ timeout: no verdict after 2 s`. Last
 a killed run: a copy whose driver waits forever is driven with `TMPDIR` set to a scratch dir and
 killed with SIGKILL once it printed `| driving`; `ps` must list the server's group,

@@ -23,8 +23,9 @@ empty profile: no logins, no extensions, nothing of the user's browser.
 
 Every call is a process of its own; what connects them is the session. Use `ctx.session` for all
 calls of a run: the runner closes that session when the run ends, so a driver never calls `close`.
-Its name is `verify-<app>-<feature>`, the same in every run of a feature. So two drives of one
-feature must never run at the same time, even where two instances of the app may: the second
+Its name is `verify-<app>-<feature>-<8 hex>`, the hex from the skill folder and the root, so it is
+the same in every run of a feature from one folder. So two drives of one feature from the same
+folder must never run at the same time, even where two instances of the app may: the second
 `open` closes the browser of the first. Options follow the action.
 
 ```js
