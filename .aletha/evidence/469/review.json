@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 469,
+  "reviewer": "omp task Ticket469.Review469",
+  "changedHash": "8a5e9feb2c79d6242b9672b15c2fea3105f5c63a5b0ea2d3c382f53fab1754f1",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/469/summary.md",
+      "line": 30,
+      "summary": "\"Why the gate's output does not change\" says `ratchet check` differs only in the notice and in a value comparison that needs schema 2, but `readLinted` now also refuses any measured-rule message without a readable number on a schema 1 baseline, and `ratchet update --init` through the wrapper now writes schema 2; name both as differences that do not fire on today's tree.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/469/summary.md",
+      "line": 18,
+      "summary": "The \"After merge\" migration step omits its consequences: once `origin/main` is schema 2, every open branch with a schema 1 baseline (#460, #495) gets a red `ratchet` row (\"the measured values would be dropped\") until it merges `origin/main`, and a value that shrinks then counts as slack until `ratchet update`; add both to the step.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/469/evidence.json",
+      "line": 43,
+      "summary": "P5 shows only the green path of \"judged by counts\" with no rejecting case (a grown count turning red with the new bundle); that case is covered only by `tools/gate/checks/ratchet.test.mjs`, so add one or cite the test in the summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/469/P2.txt",
+      "line": 11,
+      "summary": "The transcript holds run-dependent text (the copy's `head` sha and `seconds` per check); `expectOutput` does not depend on it, but printing only the `groups` array (for example with `node -e`) would keep the transcript stable across reruns.",
+      "resolution": "wontfix: P2 is the ticket's command as frozen at start; its verdict does not read the run-dependent lines, and a rerun rewrites a transcript only when the result or the key changes."
+    },
+    {
+      "severity": "nit",
+      "file": "/tmp/aletha-469/ticket.md",
+      "line": null,
+      "summary": "The ticket's \"Before `start`\" probe (`gate publish --help` exits 0 on `main`) cannot tell the bundles apart, because the old bundle also exits 0 by printing the parent `gate` help; a future promote ticket should probe with a command that fails without the subcommand, such as P4's refusal.",
+      "resolution": "wontfix: the probe is ticket text that this branch cannot change after start; `pnpm promote --check` on main decided it here, and the point is in the report to the orchestrator for the next promote ticket."
+    }
+  ]
+}
