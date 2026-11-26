@@ -1,0 +1,49 @@
+## an aletha verify drive killed with SIGKILL once its app is up
+$ aletha verify drive counter --skill verify-ok --root app   (cwd: aletha-verify-own-copy)
+killed by SIGKILL
+
+ps: the server's process group outlived the killed run
+
+## an unknown argument is refused with the usage, before anything is listed
+$ TMPDIR=<scratch> node .agents/skills/verify-aletha/scripts/drive.mjs cleanup --force
+✖ cleanup takes only --dry-run, not --force
+usage: drive.mjs doctor|cleanup [--dry-run]|list|<feature>
+exit 1
+ok
+
+## a dry run names this script's leftovers and removes nothing
+$ TMPDIR=<scratch> node .agents/skills/verify-aletha/scripts/drive.mjs cleanup --dry-run
+would remove aletha-verify-own-dead
+would remove aletha-verify-own-invalid-old
+would remove aletha-verify-own-old
+cleanup --dry-run: would remove 3 temp dir(s), kept 2 in use, kept 3 of aletha verify runs; run aletha verify cleanup
+exit 0
+ok
+
+## cleanup removes this script's leftovers, keeps the killed run's dirs and its copy
+$ TMPDIR=<scratch> node .agents/skills/verify-aletha/scripts/drive.mjs cleanup
+removed aletha-verify-own-dead
+removed aletha-verify-own-invalid-old
+removed aletha-verify-own-old
+cleanup: removed 3 temp dir(s), kept 2 in use, kept 3 of aletha verify runs; run aletha verify cleanup
+exit 0
+ok
+
+ls: the run's dir, record and copy are there; the symlink's target and the file too
+
+## aletha verify cleanup still finds the run and cleans it
+$ aletha verify cleanup --skill verify-ok --root app   (cwd: aletha-verify-own-copy)
+stopped process group N (node) of aletha-verify-XXXXXX
+removed aletha-verify-XXXXXX
+verify cleanup: stopped 1 process group(s), removed 1 temp dir(s)
+exit 0
+ps: no process of the server's group is left; the run's dir is gone
+
+## once the run is cleaned, cleanup removes the copy it drove
+$ TMPDIR=<scratch> node .agents/skills/verify-aletha/scripts/drive.mjs cleanup
+removed aletha-verify-own-copy
+cleanup: removed 1 temp dir(s), kept 2 in use, kept 1 of aletha verify runs; run aletha verify cleanup
+exit 0
+ok
+
+drive drive-cleanup: ok
