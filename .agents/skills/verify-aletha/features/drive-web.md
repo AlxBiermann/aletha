@@ -256,9 +256,10 @@ the same six object counters (`Documents` to `Resources`); `metrics --max Nodes=
 own `Nodes` line printed; `--max Nodes`, `--max --filename=pwned.json=1`, `--max Bogus=1` and
 `--max JSHeapTotalSize=1` exit 1 with one line each, no counter printed. Every counter value is
 shown as `<n>`. A `video start`, a `perf start` and then `close` prints
-`closed: session <session>` and the discard lines for `video-2` and `perf-2`, leaving none of
-`video-2.webm`, `perf-2.json` and
-`media-state.json`; `playwright cli list` no longer shows the session; `video stop` and a click
+`closed: session <session>` and the discard lines for `video-2` and `perf-2`, leaving neither
+`video-2.webm` nor `media-state.json` (a perf trace has no partial file to leave: Playwright
+writes it on `perf stop` only; the unit test covers the removal of a file of that name);
+`playwright cli list` no longer shows the session; `video stop` and a click
 after `close` exit 1 with one line. Attach: the driver starts Playwright's own headless Chromium
 through the `playwright` package of the root install
 (`chromium.launchPersistentContext(<temp profile>, { args: ["--remote-debugging-port=0"] })`),

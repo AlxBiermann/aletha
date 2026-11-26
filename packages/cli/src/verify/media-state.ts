@@ -9,7 +9,8 @@ import type { Context } from "./session.ts";
 // What runs in a session between two calls of `aletha drive web`: nothing but Playwright's own
 // session survives a call, so the running video (name, start time, chapters so far), trace (name)
 // and performance trace (name) live in `<out>/media-state.json` (schema: `parseMediaState` in
-// `@aletha/core`). `open` and `close` take it away: a fresh or ended browser records nothing.
+// `@aletha/core`). `open`, `attach` and `close` take it away: a fresh or ended session records
+// nothing.
 
 /** The state file's name in the output directory; no recording may be written over it. */
 export const STATE_FILE = "media-state.json";

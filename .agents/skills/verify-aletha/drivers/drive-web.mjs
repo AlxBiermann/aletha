@@ -650,10 +650,11 @@ async function driveCloseWhileRecording(origin) {
       'drive web: discarded the unfinished perf "perf-2"\n',
     ],
   });
-  const gone = ["video-2.webm", "perf-2.json", "media-state.json"];
+  // No `perf-2.json` to look for: Playwright writes a perf trace on `perf stop` only.
+  const gone = ["video-2.webm", "media-state.json"];
   const left = gone.filter((file) => existsSync(join(OUT, file)));
   if (left.length > 0) throw new DriveFailure(`close left ${left.join(", ")} behind`);
-  console.log(`no ${gone.join(", ")} left\n`);
+  console.log(`no ${gone.join(" and no ")} left\n`);
   const list = await run(PLAYWRIGHT, ["cli", "list"], DRIVE_ENV);
   const listed = list.code === 0 && /### Browsers|\(no browsers\)/.test(list.out);
   if (!listed) throw new DriveFailure(`playwright cli list failed: exit ${list.code}`);

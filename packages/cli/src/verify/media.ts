@@ -200,8 +200,8 @@ export function traceStop(ctx: Context): void {
 }
 
 /**
- * For `open` and `close`: a restarted or ended session has lost whatever it recorded, so remove
- * the state, any partial file of an unfinished recording, and say what was discarded.
+ * For `open`, `attach` and `close`: a restarted or ended session has lost whatever it recorded, so
+ * remove the state, any partial file of an unfinished recording, and say what was discarded.
  */
 export function discardRecordings(ctx: Context): void {
   const state = takeState(ctx);
