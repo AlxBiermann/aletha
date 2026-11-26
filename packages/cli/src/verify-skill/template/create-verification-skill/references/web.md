@@ -45,18 +45,21 @@ export default async function drive(ctx, app) {
 
 ## Actions
 
-| Action                      | What it does                                                              |
-| --------------------------- | ------------------------------------------------------------------------- |
-| `open <url>`                | opens the page; a session of that name that is still open is closed first |
-| `snapshot`                  | prints the page's accessibility tree, one line per element                |
-| `click <target>`            | clicks an element                                                         |
-| `fill <target> <text>`      | replaces the content of an editable element                               |
-| `type <text>`               | types into the focused element, key by key                                |
-| `press <key>`               | presses a key, for example `Enter`, `Escape`, `ArrowDown`                 |
-| `console [level]`           | lists the console messages (`error`, `warning`, `info`, `debug`)          |
-| `screenshot`                | saves a PNG and prints `artifact: screenshot <path>`                      |
-| `reload`                    | loads the page again in the same browser and prints `ok: reload`          |
-| `style <target> <property>` | prints the computed value of one CSS property of one element              |
+| Action                      | What it does                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------- |
+| `open <url>`                | opens the page; a session of that name that is still open is closed first         |
+| `snapshot`                  | prints the page's accessibility tree, one line per element                        |
+| `click <target>`            | clicks an element                                                                 |
+| `fill <target> <text>`      | replaces the content of an editable element                                       |
+| `type <text>`               | types into the focused element, key by key                                        |
+| `press <key>`               | presses a key, for example `Enter`, `Escape`, `ArrowDown`                         |
+| `console [level]`           | lists the console messages (`error`, `warning`, `info`, `debug`)                  |
+| `screenshot`                | saves a PNG and prints `artifact: screenshot <path>`                              |
+| `reload`                    | loads the page again in the same browser and prints `ok: reload`                  |
+| `style <target> <property>` | prints the computed value of one CSS property of one element                      |
+| `perf start`                | starts Chrome's performance trace of the page and prints `recording: perf <path>` |
+| `perf stop`                 | writes that trace as one JSON file and prints `artifact: perf <path>`             |
+| `metrics`                   | collects garbage, then prints what the page holds, one counter per line           |
 
 `fill` is right for a form field. `type` and `press` are for what listens to keys: a shortcut, a
 search box that reacts to each character, submitting with `Enter`.
@@ -99,10 +102,91 @@ styles. Its whole output is one line with the value, so `includes` on that call 
   property and a custom property nobody set give (`html has no computed value for "--accent"`),
   and a target that is empty or starts with `-`.
 
+**`metrics`** counts what the page holds at that moment. It collects garbage first, so a counter
+shows what is still reachable and not what waits to be collected: two calls in a row on a page
+nobody touched printed the same numbers, `JSHeapUsedSize` apart, which moved by a few bytes. Its
+output is eight lines `<Name> <n>`, always these, in this order (a page of a small React app):
+
+```text
+Documents 1
+Frames 1
+JSEventListeners 161
+LayoutObjects 26
+Nodes 43
+Resources 0
+JSHeapUsedSize 2048016
+JSHeapTotalSize 2703360
+```
+
+- `--max <Name>=<n>` sets the most a counter may be; repeat it for each counter with a budget:
+  `["metrics", "--max", "Nodes=60", "--max", "JSEventListeners=180"]`. The eight lines are
+  printed either way; then a counter above its budget fails the call, and with it the drive, with
+  exit 1 and one line that names each counter over it, its value and its budget:
+  `--max Nodes=1 --max Documents=0` ended with
+  `drive web: metric over --max: Nodes is 43 (max 1), Documents is 1 (max 0)`. A budget is a
+  maximum: a counter that reads lower never fails it.
+- Every counter takes a budget except `JSHeapTotalSize`, which is what V8 reserved, not what the
+  page holds. `--max JSHeapTotalSize=<n>` is refused before anything is read, with
+  `drive web: --max takes no budget for JSHeapTotalSize (what V8 reserved, not what the page holds); budget JSHeapUsedSize`.
+  So is a name that is no counter (the line lists the ones that take a budget) and a value that
+  is no whole number (`--max takes Name=number, e.g. Nodes=1500`).
+- The driver's own actions count. The first action with a target (`click`, `fill`, `style`) after
+  the page loaded added 13 to `JSEventListeners` (161 to 174) and 1 to 3 to `Nodes`, 1 even for a
+  `style`, which changes nothing on the page. A second such action, `snapshot`, `screenshot`,
+  `press` and `console` added nothing, and a `reload` took it all back. So measure a budget by
+  hand at the place in the journey where the driver calls `metrics`, after the same actions.
+- `JSHeapUsedSize` read between 2048016 and 2075452 on the same page in the same state, and
+  2944280 after two clicks, while `Nodes` went from 43 to 44. Budget the counts of things
+  (`Nodes`, `JSEventListeners`, `LayoutObjects`, `Documents`, `Frames`) before the heap, and give
+  the heap a wide margin when a feature promises something about it.
+
+A budget belongs to a feature that promises that something does not pile up: a list that is
+cleared again, a dialog opened and closed, a view left and entered again. Write the number into
+the map's `Sub-features` ("the page holds at most 60 nodes after the dialog was opened and closed
+three times") and have the driver call `metrics` with that `--max` at that place. Take the number
+from a call by hand after the same actions, plus a margin you choose: the counts of things did
+not move between runs, so a margin of a few covers them and still fails on what piles up with
+each repetition. A budget counts what the page holds, never how long something took: `metrics`
+prints no time, and a driver asserts no duration, neither of a call nor one read out of a `perf`
+trace. A time differs between runs and machines; the counts above were the same in every run in
+the same state.
+
+**`perf start`** and **`perf stop`** record Chrome's performance trace of the page between them,
+for a reviewer who wants to see what an interaction cost. Like every action they need the
+session's page, so they come after `open` (or `attach`). The file goes to the session's output
+directory (`Evidence`); give it a fixed `--name` on `perf start`, which a later run replaces, or it
+is `perf-<n>.json`. A second `perf start` before `perf stop` is refused with exit 1 and the line
+`drive web: perf "<name>" is already recording in session "<session>"`, which names the
+`perf stop` to run first. A `perf stop` with nothing recording is refused with exit 1 and
+`drive web: no perf is recording in session "<session>"`, which names the `perf start`. The file is JSON with
+`traceEvents` and `metadata`, and large: 130 to 150 KB with no action between start and stop, 520
+to 600 KB around one click, 1.2 MB around three. It recorded beside a running `trace` and a
+running `video`. A driver asserts only that `perf stop` printed its `artifact: perf` line, and
+reads nothing out of the file: the trace is evidence to attach, not a result to check.
+
+In a driver, with the `web` function of the example above:
+
+```js
+await web("start the perf trace", ["perf", "start", "--name", "counter"]);
+for (let i = 0; i < 3; i += 1) {
+  // A name between slashes is a regular expression: the counter's name changes with each click.
+  await web("click the counter", ["click", "role=button[name=/^Count: /]"]);
+}
+await web("stop the perf trace", ["perf", "stop"], { includes: ["artifact: perf"] });
+await web("the page holds what the map allows", [
+  "metrics",
+  "--max",
+  "Nodes=50",
+  "--max",
+  "JSEventListeners=180",
+]);
+```
+
 What is still out of reach: where an element is on the page, whether one covers another, what a
-picture or a canvas shows, and everything else that is no computed value of one element. A
-screenshot shows that to a reviewer and proves nothing to the runner. Step 3 of the generator
-says what becomes of a feature that promises it.
+picture or a canvas shows, how long anything takes, and everything else that is no computed value
+of one element and no counter of `metrics`. A screenshot or a trace shows that to a reviewer and
+proves nothing to the runner. Step 3 of the generator says what becomes of a feature that
+promises it.
 
 ## Handles
 
@@ -203,10 +287,15 @@ in the hand-over. Give each file a fixed `--name`, so the next run replaces it:
 - `trace start --name <name>` and `trace stop` around the journey for a Playwright trace (DOM
   snapshots, network, console) that `playwright show-trace` opens. Use it for the feature that is
   hard to debug, not for all of them.
+- `perf start --name <name>` and `perf stop` around the interaction whose cost a reviewer should
+  see: `<name>.json` in the same directory, Chrome's performance trace, which the CLI's help says
+  the Performance panel of Chrome's DevTools loads. It is evidence beside a feature, never its
+  proof: a feature that promises a speed stays a draft (step 3 of the generator), with the trace
+  beside it for a reviewer. Record one where a reviewer should look, not in every driver.
 
-A video or trace that was started must be stopped by the driver, also on the path where an
-assertion fails afterwards: stop them before the last assertions, or the file is discarded with
-the session.
+A video, trace or perf trace that was started must be stopped by the driver, also on the path
+where an assertion fails afterwards: stop them before the last assertions, or the file is
+discarded with the session (`close` printed `drive web: discarded the unfinished perf "<name>"`).
 
 ## What goes into the generated skill
 

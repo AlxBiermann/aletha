@@ -48,16 +48,23 @@ status: verified
   `Sub-features`, that a journey the driver cannot finish fails with its reason and stays a
   draft instead of being cut down, and that the repository's formatter runs over the skill
   folder before a run is recorded. `references/web.md` names the session
-  (`verify-<app>-<feature>`, so two drives of one feature never run at once), the ten actions
-  with `reload` and `style <target> <property>` among them (#495: what a reload keeps and that
-  `press F5` and a second `open` are none, that `style` prints a computed value and is read from
-  the element the app's CSS rule names, `--` before a custom property, new refs after a reload)
-  and what stays out of a driver's reach (layout, what is no computed value of one element),
-  what a snapshot puts in quotes, that it trims and collapses blanks, where it prints a state
-  and the text of a form field, how a driver compares lines read from a call's `out`, where the
-  session's output directory lies and the files a session leaves in it, and that
-  `video chapter` logs one console error under a Content-Security-Policy without inline styles
-  (`references/electron.md` points there).
+  (`verify-<app>-<feature>`, so two drives of one feature never run at once), the thirteen
+  actions with `reload`, `style <target> <property>`, `perf start`, `perf stop` and `metrics`
+  among them (#495: what a reload keeps and that `press F5` and a second `open` are none, that
+  `style` prints a computed value and is read from the element the app's CSS rule names, `--`
+  before a custom property, new refs after a reload; #504: that `metrics` collects garbage first
+  and prints eight `<Name> <n>` lines, that `--max` fails the call over budget and refuses a
+  budget for `JSHeapTotalSize`, that the driver's own first action with a
+  target adds listeners, that a budget comes from a map and never a duration, where a perf trace
+  lands, that a second `perf start` is refused and that a driver reads nothing out of the trace)
+  and what stays out of a driver's reach (layout, timings, what is no computed value of one
+  element and no counter), what a snapshot puts in quotes, that it trims and collapses blanks,
+  where it prints a state and the text of a form field, how a driver compares lines read from a
+  call's `out`, where the session's output directory lies and the files a session leaves in it,
+  and that `video chapter` logs one console error under a Content-Security-Policy without inline
+  styles. `references/electron.md` points there and names `reload`, `style`, `perf` and
+  `metrics` among the actions measured on an attached app (#504: a reload keeps the window and
+  the process, `style` reads the colour from `html`).
 
 ## How to get to it (user POV)
 

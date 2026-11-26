@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 504,
+  "hash": "42506d937bef1a8f8b6a4dea6e797b6d73f47c47df1122609051c4f5a31fa3f9",
+  "criteria": "- [ ] **P1** The web reference's action table lists the three: `grep -cE '^\\| `(perf start|perf stop|metrics)' packages/cli/src/verify-skill/template/create-verification-skill/references/web.md` exits 0 and its output matches `^3$`.\n- [ ] **P2** It says how a budget fails a call: `grep -c -- '--max Nodes=' packages/cli/src/verify-skill/template/create-verification-skill/references/web.md` exits 0 and its output matches `^[1-9][0-9]*$`.\n- [ ] **P3** The Electron reference names all four actions as code: `f=packages/cli/src/verify-skill/template/create-verification-skill/references/electron.md; for a in reload style perf metrics; do grep -qE \"\\`$a[^\\`-]*\\`\" $f || { echo \"missing $a\"; exit 1; }; done; echo \"all four named\"` exits 0 and its output matches `^all four named$` (on `main` it prints `missing reload` and exits 1).\n- [ ] **P4** Neither reference carries this repo or the fixtures: `! grep -nE 'verify-aletha|tools/|AlxBiermann|fixtures/reference' packages/cli/src/verify-skill/template/create-verification-skill/references/web.md packages/cli/src/verify-skill/template/create-verification-skill/references/electron.md` exits 0.\n- [ ] **P5** The installed generator carries the new text: `node .agents/skills/verify-aletha/scripts/drive.mjs verify-install` exits 0 and its output matches `drive verify-install: ok`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-26",
+  "changes": []
+}
