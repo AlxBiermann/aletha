@@ -10,8 +10,8 @@
       "expectOutput": "^verify lint ok: verify-[a-z0-9-]+ \\(([3-5]) feature\\(s\\), \\1 verified\\)$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/506/P1.txt",
-      "sourceHash": "2f5f55dff00df02b38c3de829d6d2f83608608662fbac340819889c57f9d2d44",
-      "changeHash": "ad2f760ace3cef7a232e2ff635cc01226765b9687019cb158de5a951494b7256"
+      "sourceHash": "4efd618347bc8394a7eec03ad4a296c75aff90c7e9639818b951f6df15584b32",
+      "changeHash": "dc5b8c1d1abfe622baec37e27a7a1cd8431b0f4869b68800c04c557c50c31f4c"
     },
     {
       "id": "P2",
@@ -20,8 +20,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/506/P2.txt",
-      "sourceHash": "2f5f55dff00df02b38c3de829d6d2f83608608662fbac340819889c57f9d2d44",
-      "changeHash": "ad2f760ace3cef7a232e2ff635cc01226765b9687019cb158de5a951494b7256"
+      "sourceHash": "4efd618347bc8394a7eec03ad4a296c75aff90c7e9639818b951f6df15584b32",
+      "changeHash": "dc5b8c1d1abfe622baec37e27a7a1cd8431b0f4869b68800c04c557c50c31f4c"
     },
     {
       "id": "P3",
@@ -30,8 +30,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/506/P3.txt",
-      "sourceHash": "2f5f55dff00df02b38c3de829d6d2f83608608662fbac340819889c57f9d2d44",
-      "changeHash": "ad2f760ace3cef7a232e2ff635cc01226765b9687019cb158de5a951494b7256"
+      "sourceHash": "4efd618347bc8394a7eec03ad4a296c75aff90c7e9639818b951f6df15584b32",
+      "changeHash": "dc5b8c1d1abfe622baec37e27a7a1cd8431b0f4869b68800c04c557c50c31f4c"
     },
     {
       "id": "P4",
@@ -41,8 +41,8 @@
       "expectOutput": "status verified without a recorded passing run",
       "exitCode": 1,
       "transcript": ".aletha/evidence/506/P4.txt",
-      "sourceHash": "2f5f55dff00df02b38c3de829d6d2f83608608662fbac340819889c57f9d2d44",
-      "changeHash": "ad2f760ace3cef7a232e2ff635cc01226765b9687019cb158de5a951494b7256"
+      "sourceHash": "4efd618347bc8394a7eec03ad4a296c75aff90c7e9639818b951f6df15584b32",
+      "changeHash": "dc5b8c1d1abfe622baec37e27a7a1cd8431b0f4869b68800c04c557c50c31f4c"
     },
     {
       "id": "P5",
