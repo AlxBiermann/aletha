@@ -10,8 +10,8 @@
       "expectOutput": "^artifact: perf \\.aletha/\\.cache/drive/<session>/perf-1\\.json$[^]*^drive web: metric over --max: Nodes is <n> \\(max 1\\)$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/460/P1.txt",
-      "sourceHash": "5f65ab7e6572dbb10ad187bdaba19e951ea5e4282a71046a1757ce910932c367",
-      "changeHash": "14b3b10de49f2f58b37f828011749994022718992249edbf16e7f1908c7cec19"
+      "sourceHash": "84b3ace4af5bc04e6e6f70150ac1e67f03f426424bf789ae44f492b71fc59f84",
+      "changeHash": "0a94e25c6e517a3a8e8294dec0e3ada90fde50dc7866a94cfaa72edbeda7e113"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/460/P2.txt",
-      "sourceHash": "5f65ab7e6572dbb10ad187bdaba19e951ea5e4282a71046a1757ce910932c367",
-      "changeHash": "14b3b10de49f2f58b37f828011749994022718992249edbf16e7f1908c7cec19"
+      "sourceHash": "84b3ace4af5bc04e6e6f70150ac1e67f03f426424bf789ae44f492b71fc59f84",
+      "changeHash": "0a94e25c6e517a3a8e8294dec0e3ada90fde50dc7866a94cfaa72edbeda7e113"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/460/P3.txt",
-      "sourceHash": "5f65ab7e6572dbb10ad187bdaba19e951ea5e4282a71046a1757ce910932c367",
-      "changeHash": "14b3b10de49f2f58b37f828011749994022718992249edbf16e7f1908c7cec19"
+      "sourceHash": "84b3ace4af5bc04e6e6f70150ac1e67f03f426424bf789ae44f492b71fc59f84",
+      "changeHash": "0a94e25c6e517a3a8e8294dec0e3ada90fde50dc7866a94cfaa72edbeda7e113"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^drive web: --max takes Name=number, e\\.g\\. Nodes=1500, got \"Nodes\"$",
       "exitCode": 1,
       "transcript": ".aletha/evidence/460/P4.txt",
-      "sourceHash": "5f65ab7e6572dbb10ad187bdaba19e951ea5e4282a71046a1757ce910932c367",
-      "changeHash": "14b3b10de49f2f58b37f828011749994022718992249edbf16e7f1908c7cec19"
+      "sourceHash": "84b3ace4af5bc04e6e6f70150ac1e67f03f426424bf789ae44f492b71fc59f84",
+      "changeHash": "0a94e25c6e517a3a8e8294dec0e3ada90fde50dc7866a94cfaa72edbeda7e113"
     }
   ]
 }
