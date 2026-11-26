@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 504,
+  "reviewer": "omp task Ticket504.Review504 (round 1), Ticket504.Review504r2 (round 2)",
+  "changedHash": "2a94987c27ae8e49eb39fc0d7a5fb6211f77d087ec19553a341e87d99fc647af",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 290,
+      "summary": "\"Use it for the feature that promises to stay fast\" contradicts the no-duration rule, \"how long anything takes\" being out of reach, and SKILL.md step 3; say the trace is for an interaction a reviewer should see and that a speed promise stays a draft with the trace only beside it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 160,
+      "summary": "\"so is a perf stop with nothing recording\" implies the same line as a second perf start, but the code prints \"no perf is recording in session\"; quote that line separately.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 156,
+      "summary": "\"they come after open\" is wrong for an attached Electron session; write \"after open (or attach)\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/504/evidence.json",
+      "line": null,
+      "summary": "The criteria list P6 (pnpm gate --phase static) but evidence.json has no P6 run; record P6 before ship.",
+      "resolution": "wontfix: P6 is captured last, after this review record, as the work-ticket skill prescribes"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/electron.md",
+      "line": 101,
+      "summary": "The 42 listeners after a second attach leave the reader guessing what the first session did; say what it did and that each new session adds its own.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/electron.md",
+      "line": 100,
+      "summary": "\"made them 60 (59 after style) and 29\" makes the reader map numbers to counters; name the counters.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 171,
+      "summary": "The driver example uses a regex name target that the Handles section never documents; document it or use an exact name.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 289,
+      "summary": "\"which the CLI writes for the Performance panel\" comes from the CLI help and was not checked; write it as what the help says or drop it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 161,
+      "summary": "The new line runs to 109 characters while the prose is wrapped at 100; re-wrap the paragraph.",
+      "resolution": "wontfix: cosmetic, Prettier keeps the line and the format gate is green; a re-wrap would only cost another review round"
+    }
+  ]
+}

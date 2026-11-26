@@ -10,8 +10,8 @@
       "expectOutput": "^3$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/504/P1.txt",
-      "sourceHash": "79a55a1e5a8bf66be217489654f5c6985b708ce2d012fca099f8a0e6b83ba14e",
-      "changeHash": "b82ea7b58d313bc95af17ff318882744c246faaf291dee213154f083eac3f5c9"
+      "sourceHash": "c8aa224b8e7613350caebbe7a173f77d80afe39d57d0a43ddfb5526d7d5d0b06",
+      "changeHash": "2a94987c27ae8e49eb39fc0d7a5fb6211f77d087ec19553a341e87d99fc647af"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^[1-9][0-9]*$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/504/P2.txt",
-      "sourceHash": "79a55a1e5a8bf66be217489654f5c6985b708ce2d012fca099f8a0e6b83ba14e",
-      "changeHash": "b82ea7b58d313bc95af17ff318882744c246faaf291dee213154f083eac3f5c9"
+      "sourceHash": "c8aa224b8e7613350caebbe7a173f77d80afe39d57d0a43ddfb5526d7d5d0b06",
+      "changeHash": "2a94987c27ae8e49eb39fc0d7a5fb6211f77d087ec19553a341e87d99fc647af"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^all four named$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/504/P3.txt",
-      "sourceHash": "79a55a1e5a8bf66be217489654f5c6985b708ce2d012fca099f8a0e6b83ba14e",
-      "changeHash": "b82ea7b58d313bc95af17ff318882744c246faaf291dee213154f083eac3f5c9"
+      "sourceHash": "c8aa224b8e7613350caebbe7a173f77d80afe39d57d0a43ddfb5526d7d5d0b06",
+      "changeHash": "2a94987c27ae8e49eb39fc0d7a5fb6211f77d087ec19553a341e87d99fc647af"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/504/P4.txt",
-      "sourceHash": "79a55a1e5a8bf66be217489654f5c6985b708ce2d012fca099f8a0e6b83ba14e",
-      "changeHash": "b82ea7b58d313bc95af17ff318882744c246faaf291dee213154f083eac3f5c9"
+      "sourceHash": "c8aa224b8e7613350caebbe7a173f77d80afe39d57d0a43ddfb5526d7d5d0b06",
+      "changeHash": "2a94987c27ae8e49eb39fc0d7a5fb6211f77d087ec19553a341e87d99fc647af"
     },
     {
       "id": "P5",
@@ -53,8 +53,8 @@
       "expectOutput": "drive verify-install: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/504/P5.txt",
-      "sourceHash": "79a55a1e5a8bf66be217489654f5c6985b708ce2d012fca099f8a0e6b83ba14e",
-      "changeHash": "b82ea7b58d313bc95af17ff318882744c246faaf291dee213154f083eac3f5c9"
+      "sourceHash": "c8aa224b8e7613350caebbe7a173f77d80afe39d57d0a43ddfb5526d7d5d0b06",
+      "changeHash": "2a94987c27ae8e49eb39fc0d7a5fb6211f77d087ec19553a341e87d99fc647af"
     }
   ]
 }
