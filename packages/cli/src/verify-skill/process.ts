@@ -1,5 +1,7 @@
+import { spawnSync } from "node:child_process";
 import type { SpawnOptions } from "node:child_process";
 import { rmSync } from "node:fs";
+import type { VerifyRecordedSession } from "@aletha/core";
 import { ProcessGroups, forwardSignals, superviseGroup } from "../process/index.ts";
 import type { Supervised } from "../process/index.ts";
 
@@ -54,16 +56,52 @@ export class RunResources extends ProcessGroups {
 
 /**
  * Installs SIGINT, SIGTERM and SIGHUP handlers (`forwardSignals`) before the first spawn: a signal
- * kills every registered group (the `ctx.start` processes among them, without their grace),
- * removes the temp dirs and is raised again, so the CLI ends as it would have. A group is
- * registered in the same step as its spawn and a handler runs only from the event loop, so none
- * is missed. Returns the handlers' remover.
+ * kills every registered group (the `ctx.start` processes among them, without their grace), runs
+ * `beforeRemove` (close the browser session), removes the temp dirs and is raised again, so the
+ * CLI ends as it would have. A group is registered in the same step as its spawn and a handler
+ * runs only from the event loop, so none is missed. Returns the handlers' remover.
  */
-export function guardSignals(resources: RunResources): () => void {
+export function guardSignals(resources: RunResources, beforeRemove: () => void): () => void {
   return forwardSignals(() => {
     resources.killAll();
+    beforeRemove();
     resources.removeTempDirs();
   });
+}
+
+/** Seconds the closing of a browser session may take. */
+export const CLOSE_SECONDS = 60;
+
+/** How `closeSessionNow` ended: the session was open and is closed, was not open, or failed. */
+export type SessionClose =
+  { readonly state: "closed" | "not open" } | { readonly state: "failed"; readonly reason: string };
+
+/**
+ * Closes `session` the way a run closes its own: `aletha drive web close --session <name>`, run
+ * by the CLI `cli` in the folder the run's `drive web` calls ran in, with the run's environment
+ * `env` (Playwright keys the session's socket by the temp dir), killed after `CLOSE_SECONDS`.
+ * Synchronous, for a signal handler and for `aletha verify cleanup`; never a kill by PID.
+ */
+export function closeSessionNow(
+  cli: { readonly node: string; readonly script: string },
+  session: VerifyRecordedSession,
+  env: NodeJS.ProcessEnv,
+): SessionClose {
+  const args = [cli.script, "drive", "web", "close", "--session", session.name];
+  const result = spawnSync(cli.node, args, {
+    cwd: session.cwd,
+    env,
+    encoding: "utf8",
+    timeout: CLOSE_SECONDS * 1000,
+    killSignal: "SIGKILL",
+  });
+  const lines = `${result.stdout}${result.stderr}`.trim().split("\n");
+  if (result.error === undefined && result.status === 0) {
+    const notOpen = lines.includes(`closed: session ${session.name} was not open`);
+    return { state: notOpen ? "not open" : "closed" };
+  }
+  const ended = result.status === null ? `killed by ${String(result.signal)}` : "failed";
+  return { state: "failed", reason: result.error?.message ?? `${ended}: ${lines[0] ?? ""}` };
 }
 
 /**

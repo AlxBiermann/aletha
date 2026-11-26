@@ -62,6 +62,16 @@ export function ending(result: CommandResult): string {
   return `exit ${String(result.code)}`;
 }
 
+/**
+ * Before a `ctx.aletha` call runs `drive web`: the session is closed at the run's end, and the
+ * process record names it from now on, so `aletha verify cleanup` closes it after a killed run.
+ */
+function beforeDriveWeb(scope: CallScope, step: string): void {
+  scope.state.usedDriveWeb = true;
+  const problem = scope.dirs.useSession();
+  if (problem !== null) record(scope.state, step, problem);
+}
+
 /** `ctx.aletha` and `ctx.run`: runs, prints the transcript block, checks `expect`. */
 async function commandCall(
   scope: CallScope,
@@ -70,9 +80,7 @@ async function commandCall(
 ): Promise<Omit<HostReply, "type" | "id">> {
   const isAletha = call.kind === "aletha";
   const shown = isAletha ? "aletha" : call.command;
-  if (isAletha && call.args[0] === "drive" && call.args[1] === "web") {
-    scope.state.usedDriveWeb = true;
-  }
+  if (isAletha && call.args[0] === "drive" && call.args[1] === "web") beforeDriveWeb(scope, step);
   const line = verifyCommandLine(shown, call.args);
   const expect = call.expect ?? {};
   const label = verifyOneLine(expect.label ?? line);
