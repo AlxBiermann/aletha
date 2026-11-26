@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 523,
+  "reviewer": "omp task Ticket523.Review523",
+  "changedHash": "5200a7b5273895721b9a4682554d769d20b1803bc984b01e2d43ac3699db270a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/core/src/verify-skill-run-processes.ts",
+      "line": 212,
+      "summary": "The session name comes only from the skill path and root (`runSession`, run.ts:180), so a killed run and a later live run of the same skill, feature and root record the same `{name, cwd}`. `verifyCleanupPlan` skips the live run's folder with `continue` without noting its session, so `planRun` (line 171) still plans to close the killed run's session, which is the live run's open browser. Fix: gather the sessions named by every folder whose owner still runs and never close those (best if the run records its session from its first folder, not only on first use). Add a core test with two owners naming the same session, one gone and one alive, expecting `close: []`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/523/summary.md",
+      "line": 9,
+      "summary": "The summary says no session of a run that still runs is closed, which the blocker above disproves and no proof covers. Correct it with the fix; the same claim in `references/web.md` and `docs/architecture/verify-skill.md` should then be true too.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/cleanup.ts",
+      "line": 129,
+      "summary": "When a close fails, the folder holding the record is removed anyway, so running cleanup again cannot retry the close (checklist 5) and the session's only trace is one printed line. Fix: keep that folder (or its record) when its session close failed, so a rerun closes it; update the docs sentence 'the folder is removed all the same'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/cleanup.ts",
+      "line": null,
+      "summary": "The summary line `verify cleanup: stopped <n> process group(s), removed <m> temp dir(s)` does not count the sessions closed (or that would be closed); add a `closed <k> session(s)` count so the summary matches the per-line report.",
+      "resolution": "wontfix: each session has its own report line; the summary line stays unchanged for the tests, drivers and docs that read it"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/cleanup.ts",
+      "line": 110,
+      "summary": "If a kept dir's recorded folder no longer exists, its close can never start (spawnSync fails with ENOENT), so every later `aletha verify cleanup` exits 1 and keeps the dir, and the printed hint 'close it in <cwd>' points at a missing folder. Fix: when `session.cwd` is gone, name the dir to remove by hand, or run the close from the skill root, since the session is keyed by TMPDIR and name rather than the folder.",
+      "resolution": "wontfix: only when the app's root was deleted after a killed run; the failure line names the kept dir and the reason, and closing from another folder could reach another Playwright install's session"
+    }
+  ]
+}

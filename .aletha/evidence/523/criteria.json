@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 523,
+  "hash": "0519265cf673ac5cbba3f2fb2614ec1a89a7a03545b1b4789dbb802e9fde16db",
+  "criteria": "- [ ] **P1** The cleanup plan closes the session of a killed run and of no other: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/cleanup.test.ts -t \"session\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `node .agents/skills/verify-aletha/scripts/drive.mjs verify-drive` exits 0 and its output matches `^drive verify-drive: ok$`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.\n- [ ] **P4** The core plan names a killed run's recorded session once and no session of a live run or another skill: `pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill-run-processes.test.ts -t \"session\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.",
+  "frozenAt": "2026-11-26",
+  "changes": []
+}

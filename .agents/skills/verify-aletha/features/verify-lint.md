@@ -111,3 +111,6 @@ next to a draft map is ignored.
   browser record runs in the `verify-drive` drive.
 - `packages/cli/src/verify-skill/index.ts` also exports `installGenerator` for `aletha init`
   (#468); that line changes nothing `verify lint` does. Its feature is `init`.
+- `packages/core/src/verify-skill-run-processes.ts`, under this map's `verify-skill*` glob, holds
+  the process record and the plan of `aletha verify cleanup` (feature `verify-drive`); its
+  `session` field (#523) changes nothing `verify lint` does.

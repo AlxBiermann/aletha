@@ -113,7 +113,8 @@ The body has exactly these six sections, in this order, none empty:
   effects (a row written, a file saved, a message sent) checked beside what is visible; a mock
   only where production already has a boundary to an outside system.
 - `Cleanup`: that the runner stops what a run started; the command `aletha verify cleanup`, which
-  stops the process groups and removes the temp folders a killed run left, and nothing else;
+  stops the process groups, closes the browser session and removes the temp folders a killed run
+  left, and nothing else;
   which state a launch creates and where; that neither of them removes evidence, and the command
   a person runs to remove it once nobody needs its files.
 - `Helpers`: every helper the skill has, with its exact parameters, read from `app.mjs` and the

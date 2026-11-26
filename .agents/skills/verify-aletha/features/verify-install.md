@@ -73,9 +73,11 @@ status: verified
   the process, `style` reads the colour from `html`). #520 adds what the cold runs of #516 to
   #518 guessed: exploring through the runner instead of a start by hand, what `reload` waits
   for, the organisation's name in `<app>`, the build inputs `doctor` compares, how `ctx.start`
-  matches `ready`, what `aletha evidence run` needs, that nothing removes evidence and a killed
-  run's browser session stays open, the `pgrep` check after a drive, how pnpm passes `--`, and
-  what step 4.6 commits.
+  matches `ready`, what `aletha evidence run` needs, that nothing removes evidence, the `pgrep`
+  check after a drive, how pnpm passes `--`, and what step 4.6 commits. Since #523 the `Cleanup`
+  bullet of `references/web.md` says the browser session is closed however a drive ends (by
+  `aletha verify cleanup` after a `kill -9`), and the generator's `Cleanup` bullet names the
+  session among what `aletha verify cleanup` handles.
 
 ## How to get to it (user POV)
 

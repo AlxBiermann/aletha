@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 523,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The cleanup plan closes the session of a killed run and of no other",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/cleanup.test.ts -t \"session\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/523/P1.txt",
+      "sourceHash": "3326535479d58afd97a3dafc2db0ecc2e1577309fc46e9347595fe361f8ac1b1",
+      "changeHash": "5200a7b5273895721b9a4682554d769d20b1803bc984b01e2d43ac3699db270a"
+    },
+    {
+      "id": "P2",
+      "claim": "The verify-drive feature drives through a real browser, including a SIGKILLed run whose session cleanup closes while a hand-opened one survives",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-drive",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-drive: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/523/P2.txt",
+      "sourceHash": "3326535479d58afd97a3dafc2db0ecc2e1577309fc46e9347595fe361f8ac1b1",
+      "changeHash": "5200a7b5273895721b9a4682554d769d20b1803bc984b01e2d43ac3699db270a"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/523/P3.txt",
+      "sourceHash": "3326535479d58afd97a3dafc2db0ecc2e1577309fc46e9347595fe361f8ac1b1",
+      "changeHash": "5200a7b5273895721b9a4682554d769d20b1803bc984b01e2d43ac3699db270a"
+    },
+    {
+      "id": "P4",
+      "claim": "The core plan names a killed run's recorded session once and no session of a live run or another skill",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill-run-processes.test.ts -t \"session\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/523/P4.txt",
+      "sourceHash": "3326535479d58afd97a3dafc2db0ecc2e1577309fc46e9347595fe361f8ac1b1",
+      "changeHash": "5200a7b5273895721b9a4682554d769d20b1803bc984b01e2d43ac3699db270a"
+    }
+  ]
+}
