@@ -31,6 +31,8 @@ const SKILL = "fixtures/verify-skill/verify-ok";
 const APP = "fixtures/verify-skill/app";
 const SESSION = "verify-ok-counter";
 const PLAYWRIGHT = join(ROOT, "node_modules/.bin/playwright");
+/** Milliseconds a `playwright cli list --all` may take before it is killed, as drive-electron's steps. */
+const LIST_TIMEOUT_MS = 120_000;
 
 /** Runs `aletha <args>` in `cwd`, prints the transcript, asserts exit, texts and the last line. */
 function step({ label, args, cwd = ROOT, exit, includes = [], last }) {
@@ -54,13 +56,29 @@ function step({ label, args, cwd = ROOT, exit, includes = [], last }) {
   return out;
 }
 
-/** No Playwright session of the run is left. */
-function noSessionLeft() {
-  const list = spawnSync(PLAYWRIGHT, ["cli", "list", "--all"], { encoding: "utf8", env: ENV });
+/**
+ * The output of `playwright cli list --all`, run as `command` (the binary and its arguments) and
+ * killed with SIGKILL after `timeoutMs`: a call that hangs fails the drive instead of blocking it.
+ */
+export function listSessions(command, timeoutMs) {
+  const [file, ...args] = command;
+  const options = { encoding: "utf8", env: ENV, timeout: timeoutMs, killSignal: "SIGKILL" };
+  const list = spawnSync(file, args, options);
+  if (list.signal !== null) {
+    throw new DriveFailure(
+      `playwright cli list --all: killed (${list.signal}) after ${timeoutMs / 1000} s`,
+    );
+  }
   const out = `${list.stdout}${list.stderr}`;
   if (list.status !== 0 || !/### Browsers|\(no browsers\)/.test(out)) {
     throw new DriveFailure(`playwright cli list failed: exit ${list.status}`);
   }
+  return out;
+}
+
+/** No Playwright session of the run is left. */
+function noSessionLeft() {
+  const out = listSessions([PLAYWRIGHT, "cli", "list", "--all"], LIST_TIMEOUT_MS);
   if (out.includes(`- ${SESSION}:`)) throw new DriveFailure(`session ${SESSION} survived the run`);
   console.log(`playwright cli list: no session ${SESSION}\n`);
 }
