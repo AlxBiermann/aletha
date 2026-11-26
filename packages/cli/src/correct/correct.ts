@@ -1,15 +1,13 @@
-import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   mkdirSync,
-  readFileSync,
   realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import {
   CORRECTIONS_PATH,
   CorrectionError,
@@ -26,46 +24,30 @@ import {
   newCorrections,
   parseCommitLog,
   parseCorrection,
-  parseCorrectionQueue,
   parseReviewAdditions,
   queueAppendix,
   reviewRecordGlobs,
+  serializeCorrection,
   unenforcedClasses,
 } from "@aletha/core";
 import type { AddedReview, CollectResult, CollectScope, Correction } from "@aletha/core";
 import { readGithubSignals } from "./github.ts";
 import type { GithubSignals, OriginRepo } from "./github.ts";
+import { CorrectFailure, queueAt, readQueue, repoRoot, runGit } from "./queue.ts";
+import type { Queue } from "./queue.ts";
 
 /** The branch whose history `collect` reads. */
 const BRANCH = "main";
 
-/** A refusal: its lines go to stderr and the command exits 1. */
-export class CorrectFailure extends Error {
-  readonly lines: readonly string[];
-
-  constructor(lines: readonly string[]) {
-    super(lines.join("\n"));
-    this.lines = lines;
-  }
-}
-
-/** The refusal outside a git repository (git ran and found none). */
-export class NotInRepository extends CorrectFailure {}
+/** How `add`, `collect` and `report` name themselves when the queue is invalid. */
+const WRITES = { command: "correct", consequence: "nothing written" };
 
 /** Runs git in `cwd`; returns stdout, or `null` on a non-zero exit when `allowFailure` is set. */
 function git(args: readonly string[], cwd: string, allowFailure = false): string | null {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
-  if (result.error) throw new CorrectFailure([`correct: cannot run git: ${result.error.message}`]);
+  const result = runGit("correct", args, cwd);
   if (result.status === 0) return result.stdout;
   if (allowFailure) return null;
   throw new CorrectFailure([`correct: \`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`]);
-}
-
-/** Root of the git repository of the working directory; `hint` ends the refusal outside one. */
-function repoRoot(hint: string): string {
-  const root = git(["rev-parse", "--show-toplevel"], process.cwd(), true);
-  if (root === null) throw new NotInRepository([`correct: not inside a git repository; ${hint}`]);
-  return root.trim();
 }
 
 /** `path` relative to the repository `root` with `/` separators, or `null` when outside it. */
@@ -79,46 +61,6 @@ function repoRelative(root: string, path: string): string | null {
   }
   const rel = relative(root, real);
   return rel === "" || rel.startsWith("..") || isAbsolute(rel) ? null : rel.split(sep).join("/");
-}
-
-/** The queue to work on: `--file` relative to the cwd, else the queue at the repo root. */
-export interface Queue {
-  /** As the user names it in messages. */
-  readonly shown: string;
-  readonly path: string;
-}
-
-export function queueAt(file: string | undefined, root?: string): Queue {
-  if (file !== undefined) return { shown: file, path: resolve(file) };
-  const repo = root ?? repoRoot("run it in one, or pass --file <path>");
-  return { shown: CORRECTIONS_PATH, path: join(repo, CORRECTIONS_PATH) };
-}
-
-/** Reads and validates the queue; a missing file is an empty queue. */
-function readQueue(queue: Queue): { text: string; entries: Correction[] } {
-  let text: string;
-  try {
-    text = readFileSync(queue.path, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { text: "", entries: [] };
-    throw new CorrectFailure([
-      `correct: cannot read ${queue.shown}: ${error instanceof Error ? error.message : String(error)}`,
-    ]);
-  }
-  try {
-    return { text, entries: parseCorrectionQueue(text) };
-  } catch (error) {
-    if (!(error instanceof CorrectionError)) throw error;
-    throw new CorrectFailure([
-      `correct: ${queue.shown} is invalid; nothing written`,
-      ...error.issues.map(({ line, key, message }) =>
-        line === null
-          ? `  ${formatCorrectionIssue({ line, key, message })}`
-          : `  ${queue.shown}:${String(line)}: ${formatCorrectionIssue({ line: null, key, message })}`,
-      ),
-      "fix: correct each named line; the line format is in the `correct` skill",
-    ]);
-  }
 }
 
 /**
@@ -171,12 +113,10 @@ export interface AddOptions {
   readonly file?: string | undefined;
 }
 
-function add(options: AddOptions): void {
-  const queue = queueAt(options.file);
-  const { text } = readQueue(queue);
-  let entry: Correction;
+/** The entry `add` appends: today's date and `rule: null`; refuses an invalid value. */
+function newEntry(options: AddOptions): Correction {
   try {
-    entry = parseCorrection({
+    return parseCorrection({
       date: localToday(),
       class: options.class,
       source: options.source,
@@ -190,6 +130,26 @@ function add(options: AddOptions): void {
       ...error.issues.map((issue) => `  ${formatCorrectionIssue(issue)}`),
     ]);
   }
+}
+
+/**
+ * Refuses `entry` when a line of the queue `text` is already its line: appended, it would be a
+ * duplicate, which every queue validator rejects (`parseCorrectionQueue` compares the raw lines).
+ */
+function refuseIdentical(queue: Queue, text: string, entry: Correction): void {
+  const line = serializeCorrection(entry).slice(0, -1);
+  const index = text.replace(/\r\n/g, "\n").split("\n").indexOf(line);
+  if (index === -1) return;
+  throw new CorrectFailure([
+    `correct add: line ${String(index + 1)} of ${queue.shown} is already this entry; nothing written`,
+  ]);
+}
+
+function add(options: AddOptions): void {
+  const queue = queueAt(options.file);
+  const { text } = readQueue(queue, WRITES);
+  const entry = newEntry(options);
+  refuseIdentical(queue, text, entry);
   append(queue, text, [entry]);
   console.log(`correct add: appended ${entry.class} (${entry.date}) to ${queue.shown}`);
 }
@@ -243,9 +203,9 @@ function collect({ since, file, github: snapshotFile }: CollectOptions): void {
       `correct collect: --since must be a YYYY-MM-DD date, got ${JSON.stringify(since)}`,
     ]);
   }
-  const root = repoRoot("collect reads the history of a repository's main branch");
+  const root = repoRoot("correct", "collect reads the history of a repository's main branch");
   const queue = queueAt(file, root);
-  const { text, entries } = readQueue(queue);
+  const { text, entries } = readQueue(queue, WRITES);
   const remote = git(["remote", "get-url", "origin"], root, true);
   const github = remote === null ? null : githubRepo(remote);
   // The snapshot and the policy are checked before git history is read.
@@ -371,7 +331,7 @@ function countsByKind(added: readonly Correction[], kinds: Record<string, string
 const TRIAGE_GUIDE = ".agents/skills/correct/references/triage.md";
 
 function report({ file }: { readonly file?: string | undefined }): void {
-  const { entries } = readQueue(queueAt(file));
+  const { entries } = readQueue(queueAt(file), WRITES);
   for (const { class: name, count } of unenforcedClasses(entries)) {
     console.log(`${name} ${String(count)}`);
   }

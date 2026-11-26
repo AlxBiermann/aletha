@@ -136,8 +136,12 @@ under a symlink or file refuses before anything runs. `working-tree/` holds what
 `git ls-files --cached --others --exclude-standard` names, so uncommitted and untracked work is
 proven before it is committed and ignored files stay out. Neither copy holds `.git` or
 `node_modules` (class `temp-copy-writes-real-install`): dependencies come from `check.setup`, in
-this repo `pnpm install --frozen-lockfile --offline --ignore-scripts`, about a second per copy
-with a warm store; offline, it fails when the store lacks a package. In each copy `setup` (when set) and
+this repo `pnpm install --frozen-lockfile --offline --ignore-scripts --trust-lockfile`, about a
+second per copy with a warm store. Offline, pnpm 11 would check the lockfile against its
+supply-chain policies, which needs registry metadata that CI's `gate-exec` runner lacks
+(`ERR_PNPM_NO_OFFLINE_META`, #302); `--trust-lockfile` skips that check, so the install reads the
+store alone, and the cited commit's lockfile installs offline only when every package it names is
+already in the store. In each copy `setup` (when set) and
 the check run with `/bin/sh -c` in their own process group, stdin `/dev/null`, each with
 `--timeout` seconds (default 600, at most a day) on the gate runner's mechanism: an
 `AbortSignal.timeout`, no timer of its own (#282), the group killed with SIGKILL at the budget,

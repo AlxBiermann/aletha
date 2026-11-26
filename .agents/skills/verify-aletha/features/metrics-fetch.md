@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "packages/cli/src/metrics/jobs.ts"
   - "fixtures/metrics/api/**"
-last_verified: 2026-11-25
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -124,7 +124,9 @@ repo with a GitHub `origin` and that this repository git-ignores the default pat
   body ends while it is read is a refusal naming the call
   (`… <status> the response ended early: <reason>`) instead of a crash, a rate limit is decided
   by status and headers before the body is read, and the token is blanked in an API message
-  before the message is cut to 200 characters.
+  before the message is cut to 200 characters. The steps around it, the option checks in their
+  order, the `--repo` and `--out` defaults and the write through a temp file, are shared with
+  `correct fetch` in `packages/cli/src/github/snapshot-fetch.ts` (#110).
 - GitHub clears a run's `pull_requests` once the PR's branch is deleted, so runs are matched to
   PRs by `headBranch`/`headSha` against `headRefName`/`headSha`, never by `pull_requests`.
 - The snapshot holds no logins, names or e-mail addresses; it does hold branch names, SHAs and

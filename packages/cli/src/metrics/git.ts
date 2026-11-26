@@ -90,11 +90,6 @@ export function originUrl(cwd: string): string | null {
   return git(["remote", "get-url", "origin"], cwd, true)?.trim() ?? null;
 }
 
-/** The top directory of the work tree at `cwd`; null outside a git work tree. */
-export function repoRoot(cwd: string): string | null {
-  return git(["rev-parse", "--show-toplevel"], cwd, true)?.trim() ?? null;
-}
-
 /** The first-parent history of `sha`, oldest first, with the paths each commit added or modified. */
 export function readFirstParentLog(sha: string, cwd: string): LoggedCommit[] {
   const log = git(

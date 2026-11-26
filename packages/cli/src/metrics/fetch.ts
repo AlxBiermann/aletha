@@ -1,16 +1,10 @@
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
 import {
   GithubSnapshotError,
   GITHUB_SNAPSHOT_PATH,
   PULLS_QUERY,
-  REPO_NAME,
   buildGithubSnapshot,
-  checkApiUrl,
   daysBack,
-  githubRepo,
   graphqlUrl,
-  isIsoDate,
   parseAttempt,
   parsePullsPage,
   parseRunsPage,
@@ -26,9 +20,15 @@ import type {
   SnapshotPull,
   SnapshotRun,
 } from "@aletha/core";
-import { MetricsFailure, originUrl, repoRoot } from "./git.ts";
-import { GithubApi, GithubFailure, RateLimited, githubToken } from "../github/index.ts";
-import type { FetchFn, GithubCaller, Reply } from "../github/index.ts";
+import { MetricsFailure } from "./git.ts";
+import {
+  GithubApi,
+  GithubFailure,
+  RateLimited,
+  planSnapshotFetch,
+  writeSnapshotFile,
+} from "../github/index.ts";
+import type { FetchFn, GithubCaller, Reply, SnapshotFetchPlan } from "../github/index.ts";
 import { fetchJobs, previousRuns } from "./jobs.ts";
 
 /** GitHub lists at most this many results of one `created` query. */
@@ -60,15 +60,7 @@ export interface FetchContext {
 }
 
 /** A checked `metrics fetch` call: everything it needs before the first request. */
-interface Plan {
-  readonly owner: string;
-  readonly name: string;
-  readonly since: string;
-  readonly fetchedAt: string;
-  readonly base: string;
-  readonly token: string;
-  readonly out: { readonly path: string; readonly shown: string };
-}
+type Plan = SnapshotFetchPlan;
 
 /**
  * The runs collected so far, the oldest day from which on they are complete (null: none), the
@@ -84,48 +76,6 @@ interface Progress {
 
 function refuse(...lines: string[]): never {
   throw new MetricsFailure(lines.map((line) => `metrics fetch: ${line}`));
-}
-
-/** `--repo`, or the GitHub repository of the `origin` remote. */
-function repoOf(option: string | undefined, cwd: string): string {
-  if (option !== undefined) {
-    if (!REPO_NAME.test(option)) refuse(`--repo ${JSON.stringify(option)} is not <owner>/<name>`);
-    return option;
-  }
-  const remote = originUrl(cwd);
-  const github = remote === null ? null : githubRepo(remote);
-  if (github === null) {
-    refuse("--repo <owner/name> is required: there is no origin remote on GitHub here");
-  }
-  return `${github.owner}/${github.repo}`;
-}
-
-/** The snapshot file: `--out` from `cwd`, or the default path at the repository root. */
-function outOf(option: string | undefined, cwd: string): Plan["out"] {
-  if (option !== undefined) return { path: resolve(cwd, option), shown: option };
-  const root = repoRoot(cwd);
-  if (root === null) refuse("--out <file> is required outside a git repository");
-  return { path: join(root, GITHUB_SNAPSHOT_PATH), shown: GITHUB_SNAPSHOT_PATH };
-}
-
-/**
- * Checks the options in this order, each refusal before anything is sent: `--since`, `--repo`,
- * `--api-url` (before the token is read), the token, `--out`.
- */
-function planFetch(options: FetchOptions, context: FetchContext): Plan {
-  const fetchedAt = context
-    .now()
-    .toISOString()
-    .replace(/\.\d+Z$/, "Z");
-  const { since } = options;
-  if (!isIsoDate(since)) refuse(`--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
-  if (since > fetchedAt.slice(0, 10)) refuse(`--since ${since} is after today (UTC)`);
-  const [owner = "", name = ""] = repoOf(options.repo, context.cwd).split("/");
-  const api = checkApiUrl(options.apiUrl);
-  if ("problem" in api) refuse(api.problem);
-  const token = githubToken(context.env, CALLER);
-  const out = outOf(options.out, context.cwd);
-  return { owner, name, since, fetchedAt, base: api.base, token, out };
 }
 
 /** The merged PRs, page by page, until a page ends before `since`. */
@@ -212,17 +162,9 @@ async function fetchRuns(api: GithubApi, plan: Plan, progress: Progress): Promis
   }
 }
 
-/** Writes `snapshot` to a temp file next to the target, then renames it over the target. */
+/** Writes `snapshot` to `out` through a temp file renamed over it (`writeSnapshotFile`). */
 function writeSnapshot(out: Plan["out"], snapshot: GithubSnapshot): void {
-  const temp = `${out.path}.${String(process.pid)}.tmp`;
-  try {
-    mkdirSync(dirname(out.path), { recursive: true });
-    writeFileSync(temp, serializeGithubSnapshot(snapshot));
-    renameSync(temp, out.path);
-  } catch (error) {
-    rmSync(temp, { force: true });
-    refuse(`cannot write ${out.shown}: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  writeSnapshotFile(CALLER, out, serializeGithubSnapshot(snapshot));
 }
 
 /** The runs of `snapshot` without job data: unfinished, or not reached before a rate limit. */
@@ -323,7 +265,7 @@ export async function runFetch(
 ): Promise<number> {
   let token = "";
   try {
-    const plan = planFetch(options, context);
+    const plan = planSnapshotFetch(CALLER, GITHUB_SNAPSHOT_PATH, options, context);
     token = plan.token;
     const now = () => context.now().getTime();
     const api = new GithubApi({ ...CALLER, base: plan.base, token, fetch: context.fetch, now });

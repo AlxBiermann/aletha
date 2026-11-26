@@ -10,7 +10,7 @@ covers:
   - "packages/cli/src/metrics/index.ts"
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
-last_verified: 2026-11-25
+last_verified: 2026-11-26
 status: verified
 ---
 

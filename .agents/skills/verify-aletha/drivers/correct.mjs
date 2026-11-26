@@ -198,6 +198,31 @@ function expectCheck(label, dir, exit, ...lines) {
   expectExact({ label, args: ["correct", "check"], cwd: dir, exit, out });
 }
 
+/**
+ * Runs the `add` of `args` that appended `last` to the queue in `dir` again: it must refuse, name
+ * the line of `last` and leave the queue byte for byte as it was. After a local midnight since the
+ * first run (`today` is no longer its date) there is nothing to refuse and the step is left out.
+ */
+function expectRepeatedAddRefused(dir, args, last, today) {
+  if (JSON.parse(last).date !== today) {
+    console.log("## a repeated add: left out, the local date changed since the first one\n");
+    return;
+  }
+  const file = join(dir, ".aletha/corrections.jsonl");
+  const before = readFileSync(file, "utf8");
+  const line = before.split("\n").indexOf(last) + 1;
+  expectExact({
+    label: "add refuses the same entry again, names its line, writes nothing",
+    args,
+    cwd: dir,
+    exit: 1,
+    out: `correct add: line ${line} of .aletha/corrections.jsonl is already this entry; nothing written\n`,
+  });
+  if (readFileSync(file, "utf8") !== before) {
+    throw new DriveFailure("the refused add changed the queue");
+  }
+}
+
 export default function drive() {
   withFixtures(
     [
@@ -224,18 +249,19 @@ export default function drive() {
         out: "missing-evidence 2\n",
       });
       expectCheck("check accepts the queue", queue, 0, "corrections ok: 5 line(s)");
+      const flaky = [
+        "correct",
+        "add",
+        "--class",
+        "flaky-test",
+        "--source",
+        "https://github.com/acme/widgets/pull/8",
+        "--note",
+        "A test raced its own temp directory.",
+      ];
       expectRun({
         label: "add appends a second flaky-test entry with today's date",
-        args: [
-          "correct",
-          "add",
-          "--class",
-          "flaky-test",
-          "--source",
-          "https://github.com/acme/widgets/pull/8",
-          "--note",
-          "A test raced its own temp directory.",
-        ],
+        args: flaky,
         cwd: queue,
         exit: 0,
         includes: ["correct add: appended flaky-test (", ") to .aletha/corrections.jsonl\n"],
@@ -257,6 +283,7 @@ export default function drive() {
       if (!expected.includes(last)) {
         throw new DriveFailure(`add wrote ${last}, expected ${expected.join(" or ")}`);
       }
+      expectRepeatedAddRefused(queue, flaky, last, localToday());
       expectStage0AcceptsQueue(queue, ".aletha/corrections.jsonl");
       expectExact({
         label: "report now lists both classes, by name at equal counts",

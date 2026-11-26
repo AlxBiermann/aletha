@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "issue": 110,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "a second identical add exits 1, names the existing line and leaves the queue byte-identical",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/correct.test.ts -t 'identical entry'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/110/P1.txt",
+      "sourceHash": "c33c20ac9f75004d0ecaaa7feb707a51dd81352cc9ec8d2e8e010ece67f4e1be",
+      "changeHash": "4737c12355f828d81114927cd2afdd11ab995d6160b2402808e824ceb89e39ba"
+    },
+    {
+      "id": "P2",
+      "claim": "the correct driver passes, including the repeated add it expects refused",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "^drive correct: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/110/P2.txt",
+      "sourceHash": "c33c20ac9f75004d0ecaaa7feb707a51dd81352cc9ec8d2e8e010ece67f4e1be",
+      "changeHash": "4737c12355f828d81114927cd2afdd11ab995d6160b2402808e824ceb89e39ba"
+    },
+    {
+      "id": "P3",
+      "claim": "metrics fetch drives unchanged through the shared fetch steps",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-fetch",
+      "expectExit": 0,
+      "expectOutput": "6 API calls",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/110/P3.txt",
+      "sourceHash": "c33c20ac9f75004d0ecaaa7feb707a51dd81352cc9ec8d2e8e010ece67f4e1be",
+      "changeHash": "4737c12355f828d81114927cd2afdd11ab995d6160b2402808e824ceb89e39ba"
+    },
+    {
+      "id": "P4",
+      "claim": "correct fetch drives unchanged through the shared fetch steps",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct-fetch",
+      "expectExit": 0,
+      "expectOutput": "fetched 3 pull requests \\(2 reviews, 4 review threads\\)",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/110/P4.txt",
+      "sourceHash": "c33c20ac9f75004d0ecaaa7feb707a51dd81352cc9ec8d2e8e010ece67f4e1be",
+      "changeHash": "4737c12355f828d81114927cd2afdd11ab995d6160b2402808e824ceb89e39ba"
+    },
+    {
+      "id": "P5",
+      "claim": "neither fetch command writes the snapshot itself",
+      "command": "grep -c renameSync packages/cli/src/metrics/fetch.ts packages/cli/src/correct/fetch.ts",
+      "expectExit": 1,
+      "expectOutput": "fetch\\.ts:0[\\s\\S]*fetch\\.ts:0",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/110/P5.txt",
+      "sourceHash": "c33c20ac9f75004d0ecaaa7feb707a51dd81352cc9ec8d2e8e010ece67f4e1be",
+      "changeHash": "4737c12355f828d81114927cd2afdd11ab995d6160b2402808e824ceb89e39ba"
+    },
+    {
+      "id": "P6",
+      "claim": "the github, fetch, correct and propose tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/github packages/cli/src/metrics/fetch.test.ts packages/cli/src/correct/fetch.test.ts packages/cli/src/correct/correct.test.ts packages/cli/src/correct/propose.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/110/P6.txt",
+      "sourceHash": "c33c20ac9f75004d0ecaaa7feb707a51dd81352cc9ec8d2e8e010ece67f4e1be",
+      "changeHash": "4737c12355f828d81114927cd2afdd11ab995d6160b2402808e824ceb89e39ba"
+    },
+    {
+      "id": "P7",
+      "claim": "the correct-propose driver passes unchanged",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct-propose",
+      "expectExit": 0,
+      "expectOutput": "is not a strict ancestor of HEAD",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/110/P7.txt",
+      "sourceHash": "c33c20ac9f75004d0ecaaa7feb707a51dd81352cc9ec8d2e8e010ece67f4e1be",
+      "changeHash": "4737c12355f828d81114927cd2afdd11ab995d6160b2402808e824ceb89e39ba"
+    },
+    {
+      "id": "P8",
+      "claim": "propose.ts no longer parses the queue itself",
+      "command": "grep -c parseCorrectionQueue packages/cli/src/correct/propose.ts",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/110/P8.txt",
+      "sourceHash": "c33c20ac9f75004d0ecaaa7feb707a51dd81352cc9ec8d2e8e010ece67f4e1be",
+      "changeHash": "4737c12355f828d81114927cd2afdd11ab995d6160b2402808e824ceb89e39ba"
+    },
+    {
+      "id": "P9",
+      "claim": "both documents name --trust-lockfile for the offline setup",
+      "command": "grep -q -- \"--offline --ignore-scripts --trust-lockfile\" docs/architecture/correction-loop.md && grep -q -- \"--offline --ignore-scripts --trust-lockfile\" .agents/skills/verify-aletha/features/correct-propose.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/110/P9.txt",
+      "sourceHash": "c33c20ac9f75004d0ecaaa7feb707a51dd81352cc9ec8d2e8e010ece67f4e1be",
+      "changeHash": "4737c12355f828d81114927cd2afdd11ab995d6160b2402808e824ceb89e39ba"
+    },
+    {
+      "id": "P10",
+      "claim": "the maps covering metrics/git.ts still drive",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-changes && node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary",
+      "expectExit": 0,
+      "expectOutput": "^drive metrics-summary: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/110/P10.txt",
+      "sourceHash": "c33c20ac9f75004d0ecaaa7feb707a51dd81352cc9ec8d2e8e010ece67f4e1be",
+      "changeHash": "4737c12355f828d81114927cd2afdd11ab995d6160b2402808e824ceb89e39ba"
+    },
+    {
+      "id": "P11",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/110/P11.txt",
+      "sourceHash": "c33c20ac9f75004d0ecaaa7feb707a51dd81352cc9ec8d2e8e010ece67f4e1be",
+      "changeHash": "4737c12355f828d81114927cd2afdd11ab995d6160b2402808e824ceb89e39ba"
+    }
+  ]
+}

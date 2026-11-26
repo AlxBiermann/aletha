@@ -8,10 +8,11 @@ import {
   overlayCheckFiles,
   placementProblems,
 } from "./propose-copy.ts";
-import { ProposeRefusal, bareGit, git } from "./propose-git.ts";
+import { bareGit, git } from "./propose-git.ts";
 import type { GitRunner } from "./propose-git.ts";
 import { checkEnvironment, runInCopy } from "./propose-run.ts";
 import type { Guard, RunLimits } from "./propose-run.ts";
+import { CorrectFailure } from "./queue.ts";
 import { checkProblem, setupProblem, tail, transcript } from "./propose-verdict.ts";
 import type { Problem, Run, Side } from "./propose-verdict.ts";
 
@@ -73,7 +74,7 @@ function makeCopies(proof: Proof, guard: Guard): [SideCopy, SideCopy] {
   extractCommit(read, commit, copyRoot, failsAt.dir);
   const placement = placementProblems(failsAt.dir, proposal.check.files);
   if (placement.length > 0) {
-    throw new ProposeRefusal([
+    throw new CorrectFailure([
       `correct propose: ${file}: ${proposal.class} refused; check not run`,
       ...placement.map((problem) => `  ${problem}`),
       `fix: give the file another path: at ${commit} its path must not be a directory or pass through a symlink or a file`,
@@ -128,7 +129,7 @@ async function proveSide(proof: Proof, side: SideCopy, runner: Runner): Promise<
     );
     return;
   }
-  throw new ProposeRefusal([
+  throw new CorrectFailure([
     `correct propose: ${proof.file}: ${proof.proposal.class} refused: ${problem.message}`,
     ...tail(last, side),
     problem.fix,

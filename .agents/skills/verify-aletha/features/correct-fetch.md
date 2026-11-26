@@ -3,8 +3,9 @@ covers:
   - "packages/core/src/correction-github*"
   - "packages/cli/src/correct/fetch*"
   - "packages/cli/src/correct/index.ts"
+  - "packages/cli/src/github/snapshot-fetch*"
   - "fixtures/corrections/api/**"
-last_verified: 2026-11-24
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -25,7 +26,9 @@ status: verified
   into the `Authorization` header of requests to the origin of `--api-url`; never `gh`, never
   created, printed (an API message that echoes it is printed with `***`) or written. Same-origin
   redirects of a GET only; a POST is never redirected and a redirect to another host is refused
-  before anything is sent there.
+  before anything is sent there. The option checks and their order, the `--repo` and `--out`
+  defaults and the write through a temp file are the steps it shares with `metrics fetch` in
+  `packages/cli/src/github/snapshot-fetch.ts` (#110).
 - Calls, one at a time, all GraphQL `POST /graphql`: `pullRequests` ordered by update time,
   newest first, 50 a page, each with its number, URL, head branch, state, creation, close, merge
   and update times and its author's login, its first 100 reviews (URL, state, submission time,
@@ -93,7 +96,9 @@ and leaves the snapshot byte-identical; finally the defaults in a temp repo with
   (`packages/core/src/correction-github.test.ts`, `packages/cli/src/correct/fetch.test.ts`) a
   stub `fetch`. They cover the author kinds, a second page of reviews, a redirect to another
   host, the rate limits with and without a complete day, `GH_TOKEN`, an echoed token and GitHub
-  Enterprise Server.
+  Enterprise Server. `packages/cli/src/github/snapshot-fetch.test.ts` covers the shared steps:
+  the order of the option checks, the defaults from git, a git that cannot start (refused as
+  `correct fetch: cannot run git: …` since #110) and a write that cannot finish.
 - GraphQL gives a bot's login without `[bot]` and `__typename` `Bot`; REST adds the suffix. Both
   count as `bot`. An app that opened the pull request and comments on it is `bot`, not
   `pr-author`: neither is a human signal.

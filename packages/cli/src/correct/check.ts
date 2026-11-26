@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { CorrectionError, parseCorrectionQueue } from "@aletha/core";
-import { CorrectFailure, NotInRepository, queueAt } from "./correct.ts";
-import type { Queue } from "./correct.ts";
+import { CorrectFailure, NotInRepository, queueAt } from "./queue.ts";
+import type { Queue } from "./queue.ts";
 
 /** The verdict of `correct check` on one queue file: its result line, or its problem lines. */
 export type QueueVerdict =
