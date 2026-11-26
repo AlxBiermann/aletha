@@ -90,7 +90,7 @@ return { url: local[1], stop: server.stop };
   is driven too: first make an action that only the browser's code answers (a click that changes
   the page) and assert its result, then assert the state; the effects of the load have run by
   then. Measured: an app that did not store the unchecked state showed the box checked again
-  after a reload and such a click in every run.
+  after a reload and such a click in each of the 3 runs measured.
 - Every page of the App Router holds an empty `alert` at the end of its snapshot (the route
   announcer). Never assert that an `alert` is there or is gone; assert the text of the one you
   mean, and its absence with `excludes` on that text.
