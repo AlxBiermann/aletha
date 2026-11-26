@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 532,
+  "reviewer": "omp task Ticket532.Review532 (round 1, d9800ba1), Ticket532.Rereview532 (round 2, c8eadb69)",
+  "changedHash": "f4047d2b4c884760e8380dd8fe5f908c33f49c5715c75093bb7c1c4ccc82c750",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/lib/sh.mjs",
+      "line": 69,
+      "summary": "The handler passes on every signal, not just the first, so a second Ctrl-C or SIGTERM reaches the bundle after #217's handler has already removed itself; that is the same double-delivery race the summary measured (the bundle dies by default while killing its checks' groups, and checks are left). Pass on only the first signal and let later ones do nothing (the 5 s SIGKILL already bounds the wait).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/sh.test.mjs",
+      "line": 124,
+      "summary": "The SIGKILL-after-grace test waits on a real 100 ms timer through the test-only `opts.grace`, not on a clock or event the test controls as the ticket asks (#217's `group.test.ts` uses an `AbortController` budget). Let `runForwarding` take an AbortSignal for the grace and have the test abort it by event.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/launch.mjs",
+      "line": 129,
+      "summary": "On a signal the launcher exits normally with 128+n instead of removing its handlers and raising the signal on itself again (as #217's `forwardSignals` does). A bash caller then sees a normal exit, decides the child handled the SIGINT, and keeps going, so Ctrl-C no longer breaks a shell loop around `pnpm gate`. Raise the signal again after printing; for omp that also gives `status null, signal SIGTERM` as before.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/sh.mjs",
+      "line": 70,
+      "summary": "The grace SIGKILL goes to the bundle's pid only. A bundle that ignores the passed-on signal therefore leaves its checks' own process groups running; the ticket asks for exactly this, but neither the docs paragraph nor summary.md says checks can survive in that case. Say so in both (or also `kill(-pid)`, though that does not reach the checks' separate groups).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/532/summary.md",
+      "line": null,
+      "summary": "'the same notes for a spawn error' is not byte-exact: async `spawn` errors read `spawn <cmd> ENOENT` where `spawnSync` gives `spawnSync <cmd> ENOENT` (which is why sh.test.mjs checks the missing-binary case only with a regex), and there is no 256 MiB `maxBuffer` limit. Neither affects the launchers, which run `process.execPath`; correct the wording.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/launch.mjs",
+      "line": 119,
+      "summary": "`launch` returns a value or a promise depending on `options.signals`, kept only so the existing in-process test stays unchanged. Document the dual return type in the JSDoc @returns, or split it into a sync function and an async one.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/sh.test.mjs",
+      "line": 100,
+      "summary": "The SIGTERM pass-on test (and the stop/launch SIGTERM tests and the pre-push group test, which starts the hook `detached`) never adds the bundle's or the hook's pid to `seen`, so a failing run could leave them behind. Report `globalThis.childPid` there as well, or kill the detached hook's group in afterEach.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/sh.mjs",
+      "line": 133,
+      "summary": "On the spawn-throws path, `finish` releases the handlers synchronously, so a signal libuv caught but has not dispatched yet is dropped and the launcher exits 1 instead of 128+n. Nothing is orphaned there; at least note it in the comment.",
+      "resolution": "fixed"
+    }
+  ]
+}
