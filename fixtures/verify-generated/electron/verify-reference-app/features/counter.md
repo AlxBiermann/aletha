@@ -1,8 +1,8 @@
 ---
 covers:
-  - "index.html"
-  - "renderer.js"
-last_verified: 2026-11-25
+  - renderer.js
+  - index.html
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -10,25 +10,26 @@ status: verified
 
 ## Sub-features
 
-- The button under the version line starts as `Count: 0` when the app starts.
-- Every click on it adds one: `Count: 1`, then `Count: 2`.
+- The counter button starts at `Count: 0`.
+- Each click on it adds one to the number on the button.
+- The count lives only in the page: it starts over at `Count: 0` when the page loads again.
 
 ## How to get to it (user POV)
 
-Start the app (`pnpm run start`). Its one window shows the heading "Aletha reference app", a line
-with the Electron version and below it the button `Count: 0`. Click the button.
+The button `Count: 0` stands under the version line at the top of the app's only window. A user
+clicks it and its label counts up.
 
 ## Driving it with aletha verify
 
-`aletha verify drive counter` attaches to the running app and asserts the button
-`Count: 0` in a snapshot. It clicks the button by its role and name, asserts `Count: 1` and that
-`Count: 0` is gone, clicks again and asserts `Count: 2`. It ends with `console error` showing
-`Errors: 0` and the screenshot `counter.png`.
+`drivers/counter.mjs` attaches to the app, asserts `button "Count: 0"`, clicks the button twice
+(target `role=button[name=/^Count: /]`, since its name changes with each click) and asserts
+`Count: 1` and then `Count: 2`, each time without the previous label. It saves the screenshot
+`counter-2`, reloads the page and asserts `button "Count: 0"` again, then `console error` with
+`Errors: 0`.
 
 ## Gotchas
 
-- The count is the button's accessible name, so the name changes with every click: the target of
-  the second click is `role=button[name="Count: 1"]`, not the one of the first.
-- The name holds a colon and a blank, so the snapshot prints the whole line in single quotes
-  (`- 'button "Count: 1" [ref=e13]'`). Assert `button "Count: 1"`, without the quote in front.
-- The count lives in the page's memory only. Every start of the app begins at 0; nothing is kept.
+- The snapshot prints the button's line in single quotes as a whole (`'button "Count: 0" [ref=e5]'`),
+  because its name holds a colon and a blank; `includes: ['button "Count: 0"']` still matches.
+- The button's name changes with each click, so a target with a fixed name finds it only once;
+  the driver uses the regular expression `/^Count: /`.

@@ -1,44 +1,41 @@
 ---
 covers:
-  - "index.html"
-  - "renderer.js"
-  - "styles.css"
-last_verified: 2026-11-25
-status: draft
+  - renderer.js
+  - index.html
+  - styles.css
+last_verified: 2026-11-26
+status: verified
 ---
 
 # Dark mode
 
 ## Sub-features
 
-- The box "Dark mode" starts unchecked in a new profile.
-- Checking it turns the page dark (light text on a dark background); unchecking it turns the page
-  light again.
-- The setting is kept in the profile: after the app was quit and started again, the box is
-  checked and the page is dark from the start.
+- Dark mode starts off on a fresh profile: the box is unchecked and the page is light (background
+  `rgb(255, 255, 255)`, text `rgb(26, 26, 26)`).
+- Checking `Dark mode` makes the page dark (background `rgb(26, 26, 26)`, text `rgb(240, 240, 240)`).
+- The setting stays when the page loads again, checked and dark.
+- Unchecking it makes the page light again, and that stays when the page loads again.
 
 ## How to get to it (user POV)
 
-Start the app (`pnpm run start`). The box "Dark mode" is the last element of the window. Check
-it and the page turns dark; quit the app, start it again, and it opens dark.
+The checkbox `Dark mode` at the bottom of the app's window. A user checks it and the whole window
+turns dark; unchecking it turns it light.
 
 ## Driving it with aletha verify
 
-`aletha verify drive dark-mode` attaches to the running app and asserts in snapshots that the
-box starts unchecked, is checked after a click, unchecked after a second and checked after a
-third. It takes the screenshot `dark-mode.png` of the dark page and then fails on purpose,
-naming the two sub-features it cannot assert. This feature is a draft until a driver can assert
-them.
+`drivers/dark-mode.mjs` attaches to the app, asserts the unchecked box and reads `background-color`
+and `color` of `html` with `style`, comparing each trimmed value exactly. It clicks the box and
+asserts `checkbox "Dark mode" [checked]` and the dark colours, saves the screenshot
+`dark-mode-on`, reloads the page and asserts the checked box and the dark colours again. Then it
+clicks the box off, asserts the unchecked box and the light colours, reloads and asserts both
+again, and ends with `console error` and `Errors: 0`.
 
 ## Gotchas
 
-- The colours cannot be asserted: a snapshot holds roles, names and states, no styles, and no
-  action reads a colour. The screenshot shows the dark page to a reviewer and proves nothing to
-  the runner.
-- The kept setting cannot be asserted: it lives in the `localStorage` of the profile (key
-  `dark-mode`, `on` or `off`), every run starts the app once on a new, empty profile, and a
-  driver cannot quit the app and start it a second time on the same one. No action loads the
-  page again either.
-- What is missing: an action that reads a style of an element, and a way to load the page again
-  or to start the app again on the profile of the run.
-- The page sets the stored value on every start, also to `off`.
+- The colours are set by the rules `:root` and `:root.dark` in `styles.css`, so they answer on
+  `html`; `body` has no background of its own.
+- The setting is kept in the page's `localStorage` under `dark-mode` (`on`/`off`), inside the
+  profile folder `launch` makes. Whether it is still there after the app was quit and started
+  again is out of reach: a driver cannot start the app a second time, and every launch has a new
+  profile. That promise is not driven.

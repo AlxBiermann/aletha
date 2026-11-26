@@ -1,0 +1,2 @@
+fixtures/verify-generated/electron/verify-reference-app/features/app-version.run.json
+fixtures/verify-generated/electron/verify-reference-app/features/app-version.md

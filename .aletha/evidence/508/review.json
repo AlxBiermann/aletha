@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 508,
+  "reviewer": "omp task Ticket508.Review508",
+  "changedHash": "9da5830a1b7d67472fb4581def6a27d130b5a71d1ecc304da18d29c0dab8e425",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/electron/verify-reference-app/drivers/dark-mode.mjs",
+      "line": 38,
+      "summary": "The post-reload asserts in dark-mode (lines 38-40, 49-54) and app-version (drivers/app-version.mjs lines 25-28) check a state already on screen before the reload, so only the tool's `ok: reload` shows the page actually loaded again (counter proves it by its reset); fix with a sentence in the generator's SKILL.md step 3 (near line 199) asking a kept-across-reload assertion to also assert something the reload resets, then a new cold run in a follow-up ticket.",
+      "resolution": "wontfix: not the refusal-or-error class this ticket checks for; each driver asserts the CLI's own `ok: reload`, the same pattern #506 merged for dark-mode; the generated folder may not be edited by hand, and whether the template should ask for a reset marker is left to the orchestrator in summary.md (Risks and deviations)"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-generated/electron/verify-reference-app/drivers/app-version.mjs",
+      "line": 26,
+      "summary": "The post-reload snapshot asserts the version without waiting for the main process's IPC answer, which the page fills only after its top-level await, so it relies on timing (the map's Gotchas lines 40-41 admit it); fix with a sentence in the template's references/electron.md (near line 76) to wait for the page's ready signal after a reload, not by hand in the fixture.",
+      "resolution": "wontfix: the assertion passed in every drive so far (the cold agent's record, my scratch and worktree drives, the reviewer's two), a hand edit is not allowed, and a template sentence is the orchestrator's call; named in summary.md (Risks and deviations)"
+    }
+  ]
+}

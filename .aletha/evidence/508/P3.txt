@@ -1,0 +1,5 @@
+fixtures/verify-generated/electron/verify-reference-app/app.mjs
+fixtures/verify-generated/electron/verify-reference-app/drivers/dark-mode.mjs
+fixtures/verify-generated/electron/verify-reference-app/drivers/app-version.mjs
+fixtures/verify-generated/electron/verify-reference-app/drivers/counter.mjs
+fixtures/verify-generated/electron/verify-reference-app/drivers/dark-mode.mjs
