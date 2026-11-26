@@ -26,7 +26,7 @@
     },
     {
       "id": "P3",
-      "claim": "aletha init through the bundle writes the omp hook module and the ESLint config byte for byte as the sources do, with the plain template lines",
+      "claim": "aletha init through the bundle writes the omp hook module and the ESLint config byte for byte as the sources do, and the omp module holds the plain type import line",
       "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'cp -R packages/cli/src/verify-skill/template tools/vendor/template && for w in bundle sources; do mkdir $w && git -C $w init -q && echo \"{\\\"name\\\":\\\"w\\\",\\\"private\\\":true,\\\"devDependencies\\\":{\\\"typescript\\\":\\\"5\\\"}}\" > $w/package.json || exit 1; done && (cd bundle && node ../tools/vendor/aletha.mjs init --harness omp --repo acme/widgets --cli aletha > /dev/null) && (cd sources && node ../packages/cli/src/bin.ts init --harness omp --repo acme/widgets --cli aletha > /dev/null) && cmp bundle/.omp/hooks/pre/aletha.ts sources/.omp/hooks/pre/aletha.ts && cmp bundle/eslint.config.ratchet.mjs sources/eslint.config.ratchet.mjs && grep -h -e pi-coding-agent -e \"tseslint from\" bundle/.omp/hooks/pre/aletha.ts bundle/eslint.config.ratchet.mjs'",
       "expectExit": 0,
       "expectOutput": "^import type \\{ ExtensionAPI \\} from \"@oh-my-pi/pi-coding-agent\";$",
