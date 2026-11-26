@@ -10,8 +10,8 @@
       "expectOutput": "Tests +1 passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/217/P1.txt",
-      "sourceHash": "7932a74dfc030fa4f518021e87e0c20aba4594fa3d4655e6918e1ecabfff4302",
-      "changeHash": "55a6540b2b53de0782be4d1d948655f837246876efe5b5626e54b9f57d14aa03"
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^1$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/217/P2.txt",
-      "sourceHash": "7932a74dfc030fa4f518021e87e0c20aba4594fa3d4655e6918e1ecabfff4302",
-      "changeHash": "55a6540b2b53de0782be4d1d948655f837246876efe5b5626e54b9f57d14aa03"
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
     },
     {
       "id": "P3",
@@ -30,10 +30,10 @@
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts packages/cli/src/correct/propose.test.ts packages/cli/src/verify-skill",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
-      "exitCode": 1,
+      "exitCode": 0,
       "transcript": ".aletha/evidence/217/P3.txt",
-      "sourceHash": "7932a74dfc030fa4f518021e87e0c20aba4594fa3d4655e6918e1ecabfff4302",
-      "changeHash": "55a6540b2b53de0782be4d1d948655f837246876efe5b5626e54b9f57d14aa03"
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^drive gate-run: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/217/P4.txt",
-      "sourceHash": "7932a74dfc030fa4f518021e87e0c20aba4594fa3d4655e6918e1ecabfff4302",
-      "changeHash": "55a6540b2b53de0782be4d1d948655f837246876efe5b5626e54b9f57d14aa03"
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "^drive correct-propose: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/217/P5.txt",
-      "sourceHash": "7932a74dfc030fa4f518021e87e0c20aba4594fa3d4655e6918e1ecabfff4302",
-      "changeHash": "55a6540b2b53de0782be4d1d948655f837246876efe5b5626e54b9f57d14aa03"
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "^drive verify-drive: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/217/P6.txt",
-      "sourceHash": "7932a74dfc030fa4f518021e87e0c20aba4594fa3d4655e6918e1ecabfff4302",
-      "changeHash": "55a6540b2b53de0782be4d1d948655f837246876efe5b5626e54b9f57d14aa03"
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
     },
     {
       "id": "P7",
@@ -76,8 +76,8 @@
       "expectOutput": "^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/217/P7.txt",
-      "sourceHash": "7932a74dfc030fa4f518021e87e0c20aba4594fa3d4655e6918e1ecabfff4302",
-      "changeHash": "55a6540b2b53de0782be4d1d948655f837246876efe5b5626e54b9f57d14aa03"
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
     },
     {
       "id": "P8",
@@ -87,8 +87,8 @@
       "expectOutput": "Tests +[4-9] passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/217/P8.txt",
-      "sourceHash": "7932a74dfc030fa4f518021e87e0c20aba4594fa3d4655e6918e1ecabfff4302",
-      "changeHash": "55a6540b2b53de0782be4d1d948655f837246876efe5b5626e54b9f57d14aa03"
+      "sourceHash": "90fa4a83d58c0ac9506d0be46eb89d5fbba531075ef19842909e47618c139cbc",
+      "changeHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c"
     }
   ]
 }

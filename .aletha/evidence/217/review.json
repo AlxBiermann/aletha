@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 217,
   "reviewer": "omp task Ticket217.Review217",
-  "changedHash": "55a6540b2b53de0782be4d1d948655f837246876efe5b5626e54b9f57d14aa03",
+  "changedHash": "cc75ddfcd5fe878168a424fd55d37179c8523595bc8d8436ced5debaf34ce48c",
   "verdict": "approve",
   "findings": [
     {
@@ -31,6 +31,13 @@
       "file": ".aletha/evidence/217/summary.md",
       "line": 11,
       "summary": "The Changes bullet lists the updated feature maps as gate-run, correct-propose and correct; since 6d19a45f, verify-drive.md is updated too (a new bullet on the shared runner), so add verify-drive to that list.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run.test.ts",
+      "line": 1013,
+      "summary": "With check 2 as `exec sleep 300`, a regression (the signal dropped again) now fails only at vitest's timeout and leaves the gate driver and its `sleep 300` running, since nothing kills them; a gate `budgetSeconds` below the test timeout in this config would make it fail fast with a report printed, and the gate's budget kill would clean up the sleep.",
       "resolution": "fixed"
     }
   ]

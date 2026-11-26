@@ -114,27 +114,27 @@ $ node serve.mjs
 | listening on <url>
 ready
 ## open the app
-$ aletha drive web open <url> --session verify-ok-counter-fca2129b
-| opened: <url> (session verify-ok-counter-fca2129b)
+$ aletha drive web open <url> --session verify-ok-counter-23ceede2
+| opened: <url> (session verify-ok-counter-23ceede2)
 exit 0
 ## the counter starts at 0
-$ aletha drive web snapshot --session verify-ok-counter-fca2129b
+$ aletha drive web snapshot --session verify-ok-counter-23ceede2
 | - 'button "Count: 0" [ref=e2]'
 exit 0
 ## click the counter
-$ aletha drive web click #count --session verify-ok-counter-fca2129b
+$ aletha drive web click #count --session verify-ok-counter-23ceede2
 | ok: click #count
 exit 0
 ## one click counts to 1
-$ aletha drive web snapshot --session verify-ok-counter-fca2129b
+$ aletha drive web snapshot --session verify-ok-counter-23ceede2
 | - 'button "Count: 1" [active] [ref=e3]'
 exit 0
 ## stop node
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-fca2129b
-| closed: session verify-ok-counter-fca2129b
+$ aletha drive web close --session verify-ok-counter-23ceede2
+| closed: session verify-ok-counter-23ceede2
 exit 0
 verify drive counter: ok
 exit 0
@@ -147,35 +147,35 @@ $ node serve.mjs
 | listening on <url>
 ready
 ## open the app
-$ aletha drive web open <url> --session verify-ok-counter-118c394b
-| opened: <url> (session verify-ok-counter-118c394b)
+$ aletha drive web open <url> --session verify-ok-counter-608ff02d
+| opened: <url> (session verify-ok-counter-608ff02d)
 exit 0
 ## the counter starts at 0
-$ aletha drive web snapshot --session verify-ok-counter-118c394b
+$ aletha drive web snapshot --session verify-ok-counter-608ff02d
 | - 'button "Count: 0" [ref=e2]'
 exit 0
 ## click the counter
-$ aletha drive web click #count --session verify-ok-counter-118c394b
+$ aletha drive web click #count --session verify-ok-counter-608ff02d
 | ok: click #count
 exit 0
 ## one click counts to 1
-$ aletha drive web snapshot --session verify-ok-counter-118c394b
+$ aletha drive web snapshot --session verify-ok-counter-608ff02d
 | - 'button "Count: 1" [active] [ref=e3]'
 exit 0
 ## stop node
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-118c394b
-| closed: session verify-ok-counter-118c394b
+$ aletha drive web close --session verify-ok-counter-608ff02d
+| closed: session verify-ok-counter-608ff02d
 exit 0
 verify drive counter: ok
 exit 0
-playwright cli list: no session verify-ok-counter-118c394b
+playwright cli list: no session verify-ok-counter-608ff02d
 
-playwright cli list: no session verify-ok-counter-fca2129b
+playwright cli list: no session verify-ok-counter-23ceede2
 
-two copies at once: verify-ok-counter-118c394b and verify-ok-counter-fca2129b both passed
+two copies at once: verify-ok-counter-608ff02d and verify-ok-counter-23ceede2 both passed
 
 ## a passing drive with --record writes the run record and marks the map verified
 $ aletha verify drive counter --record --skill verify-ok --root app   (cwd: temp copy)
@@ -184,34 +184,34 @@ $ node serve.mjs
 | listening on <url>
 ready
 ## open the app
-$ aletha drive web open <url> --session verify-ok-counter-97bf7519
-| opened: <url> (session verify-ok-counter-97bf7519)
+$ aletha drive web open <url> --session verify-ok-counter-2a74bc87
+| opened: <url> (session verify-ok-counter-2a74bc87)
 exit 0
 ## the counter starts at 0
-$ aletha drive web snapshot --session verify-ok-counter-97bf7519
+$ aletha drive web snapshot --session verify-ok-counter-2a74bc87
 | - 'button "Count: 0" [ref=e2]'
 exit 0
 ## click the counter
-$ aletha drive web click #count --session verify-ok-counter-97bf7519
+$ aletha drive web click #count --session verify-ok-counter-2a74bc87
 | ok: click #count
 exit 0
 ## one click counts to 1
-$ aletha drive web snapshot --session verify-ok-counter-97bf7519
+$ aletha drive web snapshot --session verify-ok-counter-2a74bc87
 | - 'button "Count: 1" [active] [ref=e3]'
 exit 0
 ## stop node
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-97bf7519
-| closed: session verify-ok-counter-97bf7519
+$ aletha drive web close --session verify-ok-counter-2a74bc87
+| closed: session verify-ok-counter-2a74bc87
 exit 0
 recorded features/counter.run.json: features/counter.md is verified, last_verified 2026-11-26
 verify drive counter: ok
 exit 0
 ok
 
-playwright cli list: no session verify-ok-counter-97bf7519
+playwright cli list: no session verify-ok-counter-2a74bc87
 
 ## list shows the recorded feature as verified
 $ aletha verify list --skill verify-ok   (cwd: temp copy)
@@ -232,27 +232,27 @@ $ node serve.mjs
 | listening on <url>
 ready
 ## open the app
-$ aletha drive web open <url> --session verify-ok-counter-00eba229
-| opened: <url> (session verify-ok-counter-00eba229)
+$ aletha drive web open <url> --session verify-ok-counter-fd96b807
+| opened: <url> (session verify-ok-counter-fd96b807)
 exit 0
 ## the counter starts at 0
-$ aletha drive web snapshot --session verify-ok-counter-00eba229
+$ aletha drive web snapshot --session verify-ok-counter-fd96b807
 | - 'button "Count: 0" [ref=e2]'
 exit 0
 ## click the counter
-$ aletha drive web click #count --session verify-ok-counter-00eba229
+$ aletha drive web click #count --session verify-ok-counter-fd96b807
 | ok: click #count
 exit 0
 ## one click counts to 1
-$ aletha drive web snapshot --session verify-ok-counter-00eba229
+$ aletha drive web snapshot --session verify-ok-counter-fd96b807
 | - 'button "Count: 0" [active] [ref=e2]'
 exit 0
 ## stop node
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-00eba229
-| closed: session verify-ok-counter-00eba229
+$ aletha drive web close --session verify-ok-counter-fd96b807
+| closed: session verify-ok-counter-fd96b807
 exit 0
 features/counter.md is a draft; removed features/counter.run.json
 ✖ counter: one click counts to 1: expected output to contain "button \"Count: 1\""
@@ -260,7 +260,7 @@ verify drive counter: failed
 exit 1
 ok
 
-playwright cli list: no session verify-ok-counter-00eba229
+playwright cli list: no session verify-ok-counter-fd96b807
 
 ## list shows the feature as a draft again
 $ aletha verify list --skill verify-ok   (cwd: temp copy)
@@ -275,19 +275,19 @@ $ node serve.mjs
 | listening on <url>
 ready
 ## open the app
-$ aletha drive web open <url> --session verify-ok-counter-23028e03
-| opened: <url> (session verify-ok-counter-23028e03)
+$ aletha drive web open <url> --session verify-ok-counter-b53d2b3d
+| opened: <url> (session verify-ok-counter-b53d2b3d)
 exit 0
 ## the counter starts at 0
-$ aletha drive web snapshot --session verify-ok-counter-23028e03
+$ aletha drive web snapshot --session verify-ok-counter-b53d2b3d
 | - 'button "Count: 0" [ref=e2]'
 exit 0
 ## click the counter
-$ aletha drive web click #count --session verify-ok-counter-23028e03
+$ aletha drive web click #count --session verify-ok-counter-b53d2b3d
 | ok: click #count
 exit 0
 ## one click counts to 1
-$ aletha drive web snapshot --session verify-ok-counter-23028e03
+$ aletha drive web snapshot --session verify-ok-counter-b53d2b3d
 | - 'button "Count: 0" [active] [ref=e2]'
 exit 0
 | verify drive counter: ok
@@ -295,8 +295,8 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-23028e03
-| closed: session verify-ok-counter-23028e03
+$ aletha drive web close --session verify-ok-counter-b53d2b3d
+| closed: session verify-ok-counter-b53d2b3d
 exit 0
 ✖ counter: one click counts to 1: expected output to contain "button \"Count: 1\""
 verify drive counter: failed
@@ -305,13 +305,13 @@ ok
 
 the run's aletha-verify-* temp dir is gone
 
-playwright cli list: no session verify-ok-counter-23028e03
+playwright cli list: no session verify-ok-counter-b53d2b3d
 
 ## a server that never prints its ready line fails the launch at the start's timeout
 $ aletha verify drive counter --skill fixtures/verify-skill/verify-slow --root fixtures/verify-skill/app
 ## start node
 $ node serve.mjs
-| listening on http://127.0.0.1:62802/
+| listening on http://127.0.0.1:56436/
 node not ready after 3 s; killed by SIGTERM
 ## close the browser session
 $ aletha drive web close --session verify-slow-counter-d1e8cd71
@@ -326,7 +326,7 @@ ok
 $ aletha verify drive counter --skill fixtures/verify-skill/verify-slow --root fixtures/verify-skill/app --timeout 2
 ## start node
 $ node serve.mjs
-| listening on http://127.0.0.1:62854/
+| listening on http://127.0.0.1:56453/
 stopped: the run's time ran out; killed by SIGKILL
 ## close the browser session
 $ aletha drive web close --session verify-slow-counter-d1e8cd71

@@ -1,34 +1,9 @@
 
  RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/217
 
- ❯ packages/cli/src/gate/run.test.ts (56 tests | 1 failed) 100745ms
-   ❯ budget (11)
-     × budget: a SIGTERM caught between two checks ends the gate by it, with no report and no check left running 809ms
 
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
-
- FAIL  packages/cli/src/gate/run.test.ts > budget > budget: a SIGTERM caught between two checks ends the gate by it, with no report and no check left running
-AssertionError: expected null to be 'SIGTERM' // Object.is equality
-
-- Expected:
-"SIGTERM"
-
-+ Received:
-null
-
- ❯ packages/cli/src/gate/run.test.ts:1023:26
-    1021|       });
-    1022|     });
-    1023|     expect(await exited).toBe("SIGTERM");
-       |                          ^
-    1024|     expect(printed.join("")).toBe("");
-    1025|     await held;
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
-
-
- Test Files  1 failed | 8 passed (9)
-      Tests  1 failed | 179 passed (180)
-   Start at  20:06:38
-   Duration  102.56s (tests 99%, import 1%)
+ Test Files  9 passed (9)
+      Tests  180 passed (180)
+   Start at  20:18:03
+   Duration  28.04s (tests 98%, import 1%, transform 1%)
 
