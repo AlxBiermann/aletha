@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 495,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The shipped web reference no longer says that no action loads the page again",
+      "command": "grep -c \"No action loads the page again\" packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/495/P1.txt",
+      "sourceHash": "7e6c75410bc0fd3ccfa68e5e84dc94ff1837f610d90f8844beb42b6492a92f94",
+      "changeHash": "13c16cd4215a5dd96ec842647022d6785a6cd2a384d7e2a6bd0cf2a57944f0f9"
+    },
+    {
+      "id": "P2",
+      "claim": "The action table of the web reference lists reload and style",
+      "command": "grep -cE '^\\| `(reload|style <target> <property>)`' packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "expectExit": 0,
+      "expectOutput": "^2$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/495/P2.txt",
+      "sourceHash": "7e6c75410bc0fd3ccfa68e5e84dc94ff1837f610d90f8844beb42b6492a92f94",
+      "changeHash": "13c16cd4215a5dd96ec842647022d6785a6cd2a384d7e2a6bd0cf2a57944f0f9"
+    },
+    {
+      "id": "P3",
+      "claim": "The installed generator skill is the template byte for byte and passes the skills lint",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "expectOutput": "drive verify-install: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/495/P3.txt",
+      "sourceHash": "7e6c75410bc0fd3ccfa68e5e84dc94ff1837f610d90f8844beb42b6492a92f94",
+      "changeHash": "13c16cd4215a5dd96ec842647022d6785a6cd2a384d7e2a6bd0cf2a57944f0f9"
+    },
+    {
+      "id": "P4",
+      "claim": "The generated Vite/React skill has three verified features and every record matches its files",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/vite-react/verify-reference-app --require-verified",
+      "expectExit": 0,
+      "expectOutput": "3 feature\\(s\\), 3 verified",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/495/P4.txt",
+      "sourceHash": "7e6c75410bc0fd3ccfa68e5e84dc94ff1837f610d90f8844beb42b6492a92f94",
+      "changeHash": "13c16cd4215a5dd96ec842647022d6785a6cd2a384d7e2a6bd0cf2a57944f0f9"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/495/P5.txt",
+      "sourceHash": "7e6c75410bc0fd3ccfa68e5e84dc94ff1837f610d90f8844beb42b6492a92f94",
+      "changeHash": "13c16cd4215a5dd96ec842647022d6785a6cd2a384d7e2a6bd0cf2a57944f0f9"
+    }
+  ]
+}

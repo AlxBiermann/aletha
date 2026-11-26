@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 495,
+  "reviewer": "omp task Ticket495.Review495",
+  "changedHash": "13c16cd4215a5dd96ec842647022d6785a6cd2a384d7e2a6bd0cf2a57944f0f9",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/495/summary.md",
+      "line": 20,
+      "summary": "The risk note names `features/counter.md` as the file that still says `aletha drive web` cannot load the page again, but that sentence is in `features/todos.md` line 51 of the generated Vite/React skill and `counter.md` has none; name `features/todos.md` and the record of `todos`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 90,
+      "summary": "The `--` rule is stated only for a custom property (`--accent`), while the ticket's Goal asks for \"a property … starting with `-`\" and a vendor-prefixed one fails the same way (`style --session s html -webkit-line-clamp` gives `error: unknown option '-webkit-line-clamp'`); say \"a property that starts with `-` (custom `--accent`, vendor-prefixed `-webkit-…`)\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 77,
+      "summary": "\"`includes` on that call asserts it\" is a substring test, so `includes: [\"12px\"]` also passes on `112px`; add that a value which can be part of a longer one is compared exactly from the call's `out`.",
+      "resolution": "fixed"
+    }
+  ]
+}
