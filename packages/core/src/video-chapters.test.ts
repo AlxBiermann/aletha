@@ -93,9 +93,10 @@ describe("parseVideoChapters", () => {
 describe("parseMediaState", () => {
   const video = { name: "video-1", startedAt: 1795349343009, chapters: valid.chapters };
 
-  it("returns a running video and trace, and an empty state", () => {
-    const state = { video, trace: { name: "trace-1" } };
+  it("returns a running video, trace and perf trace, and an empty state", () => {
+    const state = { video, trace: { name: "trace-1" }, perf: { name: "perf-1" } };
     expect(parseMediaState(state)).toEqual(state);
+    expect(parseMediaState({ perf: { name: "load" } })).toEqual({ perf: { name: "load" } });
     expect(parseMediaState({})).toEqual({});
   });
 
@@ -114,5 +115,15 @@ describe("parseMediaState", () => {
       "video.startedAt: must be an integer",
     ]);
     expect(issuesOf({ audio: {} }, parseMediaState)[0]).toMatch(/^\(root\): .*"audio"/);
+  });
+
+  it("refuses a perf entry with a bad name, without a name or with an unknown key", () => {
+    expect(issuesOf({ perf: { name: "../x" } }, parseMediaState)).toEqual([
+      "perf.name: expected a drive name ([a-z0-9-], up to 63)",
+    ]);
+    expect(issuesOf({ perf: {} }, parseMediaState)[0]).toMatch(/^perf\.name: /);
+    expect(issuesOf({ perf: { name: "perf-1", path: "/tmp/x.json" } }, parseMediaState)[0]).toMatch(
+      /^perf: .*"path"/,
+    );
   });
 });

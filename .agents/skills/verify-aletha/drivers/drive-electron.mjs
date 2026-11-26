@@ -69,11 +69,21 @@ const standIns = [
   [ROOT, "<repo>"],
 ];
 
-/** Replaces the run's port and session name, so transcripts are identical between runs. */
+/** A counter value of `metrics`, in its own line and in the over-budget line: shown as `<n>`. */
+const COUNTER_LINE =
+  /^(Documents|Frames|JSEventListeners|LayoutObjects|Nodes|Resources|JSHeapUsedSize|JSHeapTotalSize) \d+$/gm;
+const OVER_BUDGET = /(\w+) is \d+ \(max /g;
+
+/**
+ * Replaces the run's port and session name and every counter value, so transcripts are identical
+ * between runs.
+ */
 const stable = (text) =>
   standIns
     .toSorted(([a], [b]) => b.length - a.length)
-    .reduce((shown, [value, standIn]) => shown.replaceAll(value, standIn), text);
+    .reduce((shown, [value, standIn]) => shown.replaceAll(value, standIn), text)
+    .replace(COUNTER_LINE, "$1 <n>")
+    .replace(OVER_BUDGET, "$1 is <n> (max ");
 
 /** The last lines of the app's own output, for a failure message. */
 const tail = (app) => app.output.trim().split("\n").slice(-OUTPUT_LINES).join("\n");
@@ -249,7 +259,7 @@ async function drivePage(app) {
 /** The first four bytes of `file` in the output directory, as hex. */
 const magicOf = (file) => readFileSync(join(OUT, file)).subarray(0, 4).toString("hex");
 
-/** A screenshot of the hidden window: before video and trace on purpose (it froze them once). */
+/** A screenshot of the hidden window: before perf, video and trace on purpose (it froze them once). */
 async function driveScreenshot(app) {
   await step(app, {
     label: "screenshot of the hidden window, before video and trace",
@@ -259,6 +269,58 @@ async function driveScreenshot(app) {
   const png = magicOf("screenshot-1.png");
   if (png !== PNG_SIGNATURE) throw new DriveFailure(`screenshot is no PNG (starts with ${png})`);
   console.log(`screenshot-1.png starts with ${png}: PNG\n`);
+}
+
+/** Chrome's trace format: JSON whose non-empty `traceEvents` hold the dispatch of a click. */
+function checkPerf(file) {
+  let trace;
+  try {
+    trace = JSON.parse(readFileSync(join(OUT, file), "utf8"));
+  } catch {
+    throw new DriveFailure(`${file} is no JSON`);
+  }
+  const events = trace?.traceEvents;
+  if (!Array.isArray(events) || events.length === 0) {
+    throw new DriveFailure(`${file} has no traceEvents`);
+  }
+  const isClick = (event) => event?.name === "EventDispatch" && event.args?.data?.type === "click";
+  if (!events.some(isClick)) {
+    throw new DriveFailure(`${file} holds no EventDispatch event of type click`);
+  }
+  console.log(
+    `${file} parses as JSON; its traceEvents hold an EventDispatch event of type click\n`,
+  );
+}
+
+/**
+ * Chrome's performance trace around a click, and the app's counters against two budgets. Before
+ * video and trace on purpose: `metrics` opens and detaches a CDP session of its own, and the
+ * frames those two record afterwards show that the focus emulation of `attach` is still on.
+ */
+async function drivePerf(app) {
+  await step(app, {
+    label: "perf start",
+    args: ["perf", "start"],
+    includes: [`recording: perf ${SHOWN_OUT}/perf-1.json`],
+  });
+  await step(app, { label: "click while Chrome traces", args: ["click", "#counter"] });
+  await step(app, {
+    label: "perf stop writes one JSON file",
+    args: ["perf", "stop"],
+    includes: [`artifact: perf ${SHOWN_OUT}/perf-1.json`],
+  });
+  checkPerf("perf-1.json");
+  await step(app, {
+    label: "metrics with a budget above the app's node count exits 0",
+    args: ["metrics", "--max", "Nodes=100000"],
+    matches: [/^Documents <n>\nFrames <n>\nJSEventListeners <n>\nLayoutObjects <n>\nNodes <n>\n/],
+  });
+  await step(app, {
+    label: "metrics with a budget below it exits 1 naming the counter",
+    args: ["metrics", "--max", "Nodes=1"],
+    exit: 1,
+    includes: ["drive web: metric over --max: Nodes is <n> (max 1)\n"],
+  });
 }
 
 /**
@@ -366,9 +428,9 @@ async function driveTrace(app) {
     `trace-1.zip starts with ${magic}; its central directory lists trace.trace and at least one entry below screencast/: zip\n`,
   );
   await step(app, {
-    label: "the counter shows the three clicks",
+    label: "the counter shows the four clicks",
     args: ["snapshot"],
-    includes: ['button "Count: 3"'],
+    includes: ['button "Count: 4"'],
   });
 }
 
@@ -509,6 +571,7 @@ async function driveApp(app) {
   );
   await drivePage(app);
   await driveScreenshot(app);
+  await drivePerf(app);
   await driveVideo(app);
   await driveTrace(app);
   await driveClose(app);

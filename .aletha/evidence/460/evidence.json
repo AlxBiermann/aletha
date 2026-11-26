@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 460,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A real Chromium records a performance trace with the click in it and metrics --max Nodes=1 fails with the measured count",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs drive-web",
+      "expectExit": 0,
+      "expectOutput": "^artifact: perf \\.aletha/\\.cache/drive/<session>/perf-1\\.json$[^]*^drive web: metric over --max: Nodes is <n> \\(max 1\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/460/P1.txt",
+      "sourceHash": "84b3ace4af5bc04e6e6f70150ac1e67f03f426424bf789ae44f492b71fc59f84",
+      "changeHash": "0a94e25c6e517a3a8e8294dec0e3ada90fde50dc7866a94cfaa72edbeda7e113"
+    },
+    {
+      "id": "P2",
+      "claim": "The unit tests of perf start, perf stop and metrics pass against the fake Playwright",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/perf.test.ts -t \"drive web perf\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/460/P2.txt",
+      "sourceHash": "84b3ace4af5bc04e6e6f70150ac1e67f03f426424bf789ae44f492b71fc59f84",
+      "changeHash": "0a94e25c6e517a3a8e8294dec0e3ada90fde50dc7866a94cfaa72edbeda7e113"
+    },
+    {
+      "id": "P3",
+      "claim": "The media state accepts a perf entry and rejects an unknown key inside it",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/video-chapters.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/460/P3.txt",
+      "sourceHash": "84b3ace4af5bc04e6e6f70150ac1e67f03f426424bf789ae44f492b71fc59f84",
+      "changeHash": "0a94e25c6e517a3a8e8294dec0e3ada90fde50dc7866a94cfaa72edbeda7e113"
+    },
+    {
+      "id": "P4",
+      "claim": "A malformed budget is refused with one line",
+      "command": "node packages/cli/src/bin.ts drive web metrics --max Nodes",
+      "expectExit": 1,
+      "expectOutput": "^drive web: --max takes Name=number, e\\.g\\. Nodes=1500, got \"Nodes\"$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/460/P4.txt",
+      "sourceHash": "84b3ace4af5bc04e6e6f70150ac1e67f03f426424bf789ae44f492b71fc59f84",
+      "changeHash": "0a94e25c6e517a3a8e8294dec0e3ada90fde50dc7866a94cfaa72edbeda7e113"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/460/P5.txt",
+      "sourceHash": "84b3ace4af5bc04e6e6f70150ac1e67f03f426424bf789ae44f492b71fc59f84",
+      "changeHash": "0a94e25c6e517a3a8e8294dec0e3ada90fde50dc7866a94cfaa72edbeda7e113"
+    }
+  ]
+}

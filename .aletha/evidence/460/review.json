@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 460,
+  "reviewer": "omp task subagent (Ticket460.Review460, two rounds)",
+  "changedHash": "0a94e25c6e517a3a8e8294dec0e3ada90fde50dc7866a94cfaa72edbeda7e113",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 149,
+      "summary": "The generated-skill reference lists `trace start|stop` but not `perf start|stop` or `metrics`, and `summary.md` says \"No ticket filed\". Fix: file the follow-up with `node tools/ticket.mjs new` and a `(follow-up-of)` line to #460, and name it in `summary.md`.",
+      "resolution": "wontfix: the file is outside this ticket's Scope and #495 is rewriting it now; by the owner's rule of 2026-11-25 a review finding outside the Scope is written under \"Risks and deviations\" and reported to the orchestrator, who decides on a ticket"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/460/summary.md",
+      "line": 35,
+      "summary": "It says \"P5 is captured as `pnpm gate --phase static`\", but `evidence.json` at HEAD holds only P1 to P4 and there is no `P5.txt`. Fix: capture P5 before `ship`, or reword the line until it is.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/drive-web.mjs",
+      "line": 653,
+      "summary": "The \"close left perf-2.json behind\" check cannot fail in a real browser, because Playwright writes the perf file only on `stopTracing`; the feature map's \"leaving none of … `perf-2.json`\" therefore proves nothing in the driver. Fix: drop `perf-2.json` from that list, or say in the map that only the unit test (which writes a partial file) covers it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/perf.ts",
+      "line": 88,
+      "summary": "`countersOf` parses the first line of stdout and stderr merged, where checklist item 10 asks for stdout only; with an empty stdout it would read stderr's first line (it still fails closed). Fix: have `playwright()` return stdout separately and parse that; `page.ts` has the same pattern.",
+      "resolution": "wontfix: the same pattern as `style` in `page.ts`, reviewed in #219; `playwright()` hands one merged string to every caller, and an empty stdout fails closed here"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/media-state.ts",
+      "line": 12,
+      "summary": "The comments still say \"`open` and `close` take it away\" although `attach` discards too and the header comment was edited in this diff (also `media.ts`, line 203). Fix: name `attach` in both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/460/evidence.json",
+      "line": null,
+      "summary": "P1 to P4 are stale after the round-2 commits, and `P1.txt` line 490 still shows the old driver line `no video-2.webm, perf-2.json, media-state.json left`, which the driver now prints as `no video-2.webm and no media-state.json left`. Fix: run `aletha evidence rerun` (and capture P5) before `ship`.",
+      "resolution": "fixed"
+    }
+  ]
+}

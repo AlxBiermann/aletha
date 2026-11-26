@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/verify/attach*"
   - "fixtures/reference/electron/**"
-last_verified: 2026-11-25
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -20,7 +20,9 @@ status: verified
   `attach` waits for the window itself, so it can run the moment the line is there.
 - Every verb carries over to the app's page: `snapshot` (the ARIA tree of the window), `click`,
   `fill`, `type` (to the focused element), `press`, `console` (also what the page logged before
-  the attach), `screenshot`, `video start|chapter|stop`, `trace start|stop`, `close`.
+  the attach), `screenshot`, `video start|chapter|stop`, `trace start|stop`, `perf start|stop`
+  (Chrome's own performance trace of the app's page), `metrics` (the page's counters, with
+  `--max` budgets), `close`.
 - The main process shows through the page: the fixture's `Electron 45.4.1` paragraph is the main
   process's answer over IPC (`ipcMain.handle("app:version")`) to `window.app.version()`.
 - A window that is not shown (`--hidden`, the fixture's own argument for `show: false`) is driven
@@ -41,7 +43,9 @@ Start the app with a DevTools port, for example in the app's folder
 `aletha drive web click "#counter"`, `aletha drive web fill "#new-todo" "Buy milk"`,
 `aletha drive web press Enter`, `aletha drive web console`, `aletha drive web screenshot`,
 `aletha drive web video start`, `aletha drive web video chapter Counter`,
-`aletha drive web video stop`, `aletha drive web trace start`, `aletha drive web trace stop`, and
+`aletha drive web video stop`, `aletha drive web trace start`, `aletha drive web trace stop`,
+`aletha drive web perf start`, `aletha drive web perf stop`,
+`aletha drive web metrics --max Nodes=1500`, and
 `aletha drive web close` at the end; then quit the app. The user sees
 `attached: http://127.0.0.1:9222 (session aletha)`, one `ok:` line per action, the snapshot YAML,
 the console list and one `artifact:` line per file. On Linux without a display the app is started
@@ -74,13 +78,20 @@ in this order:
   each on its own line.
 - `console` lists `[INFO] reference app ready`.
 - `screenshot` writes `screenshot-1.png`, which starts with the PNG signature `89 50 4e 47`. It
-  comes before video and trace on purpose.
+  comes before perf, video and trace on purpose.
+- `perf start`, `click #counter`, `perf stop`: `perf-1.json` parses as JSON, its `traceEvents`
+  is a non-empty array and holds an `EventDispatch` event whose `args.data.type` is `click`.
+- `metrics --max Nodes=100000` exits 0 and prints the counters, `Documents` first;
+  `metrics --max Nodes=1` exits 1 with `drive web: metric over --max: Nodes is <n> (max 1)`.
+  Every counter value is shown as `<n>`. Both come before video and trace on purpose: `metrics`
+  opens and detaches a CDP session of its own, and the two assertions below on frames fail if
+  that ended the focus emulation of `attach`.
 - `video start`, `video chapter Counter`, `click #counter`, `video stop`: the video starts with
   `1a 45 df a3`, has DocType `webm` and is larger than the 1530 bytes of a recording without a
   frame; the chapter file has schema 1, `video-1.webm` and the title `Counter`.
 - `trace start`, `click #counter`, `trace stop`: the zip starts with `50 4b 03 04` and its
   central directory (read with Node builtins) lists `trace.trace` and at least one entry below
-  `screencast/`. The snapshot then shows `button "Count: 3"`.
+  `screencast/`. The snapshot then shows `button "Count: 4"`.
 - `close` prints `closed: session <session>`; the started process has not exited and
   `GET <endpoint>/json/version` answers 200.
 - `click #counter` after `close` exits 1 with the one line that names `open` and `attach`.
@@ -115,6 +126,15 @@ a drive that passed. A start that fails (no `xvfb-run`, for example) is reported
 - `console` prints the script's `file:` URL with the absolute path of the checkout; the driver
   shows it as `<repo>`.
 - `console` lists `reference app ready` although the page logged it before the attach.
+- Measured 2026-11-26 by hand on the hidden fixture through `attach` (`playwright@1.65.1`,
+  `electron@45.4.1`, macOS): `metrics` read
+  `Documents=1 Frames=1 JSEventListeners=16 LayoutObjects=31 Nodes=58 Resources=2` right after
+  the attach, twice in a row, and again after one and after three reloads; after one `click`
+  `JSEventListeners=29` and `Nodes=60`, until the next reload.
+  The perf trace of one click was 659 KB. A second `perf start` was refused by Aletha. A
+  `perf start` and then `close`, a new `attach` and `perf start` recorded again: the app does not
+  go on tracing for a session that is gone. A video recorded after all of it was 34 KB, not the
+  1530 bytes of one without frames.
 - `type` has no target: it goes to the focused element, so the driver clicks the input first.
   After the first `press Enter` the fixture empties the input and keeps the focus.
 - Electron's helper processes (GPU, network, renderer) carry `--user-data-dir` on their command

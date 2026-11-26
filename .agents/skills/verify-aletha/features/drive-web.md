@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/verify/**"
   - "packages/core/src/video-chapters*"
   - "fixtures/drive/web/**"
-last_verified: 2026-11-25
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -134,23 +134,56 @@ status: verified
   `<out>/<n>.zip` (default `trace-<k>`), checks the file exists and prints `artifact: trace <path>`.
   The zip holds `trace.trace`, `trace.network`, `trace.stacks` and screencast frames;
   `playwright show-trace <zip>` opens it.
+- `perf start [--name <n>]` starts Chrome's own performance trace of the page (CDP `Tracing`)
+  through `run-code` with `page.context().browser().startTracing(page, { path: "<file>" })` and
+  prints `recording: perf <path>`; `perf stop` runs `browser().stopTracing()`, checks the file
+  exists and prints `artifact: perf <path>`. The file is `<out>/<n>.json` (default `perf-<k>`, one
+  above the highest `perf-<n>.json`; an older file of the name is removed first):
+  `{ "traceEvents": […], "metadata": {…} }`, which Chrome DevTools' Performance panel loads. The
+  path is absolute, built from the output directory and the checked name, and enters the function
+  as a JSON string; `--name media-state` is refused before Playwright runs
+  (`drive web: --name "media-state" would write the perf over the session's state file media-state.json; pass another --name`).
+  It runs next to a video and a Playwright trace, and on a session started by `attach`.
+- `metrics [--max <Name>=<n>]…` runs one fixed `run-code` function that opens a CDP session on
+  the page, sends `HeapProfiler.collectGarbage`, `Performance.enable` and
+  `Performance.getMetrics`, and detaches the session. It prints one line `<Name> <value>` for each
+  of `Documents`, `Frames`, `JSEventListeners`, `LayoutObjects`, `Nodes`, `Resources`,
+  `JSHeapUsedSize`, `JSHeapTotalSize`, in this order, read from the first line of the answer. Each
+  `--max` (repeatable) is a budget: a counter above it still prints all lines and exits 1 with
+  `drive web: metric over --max: Nodes is 51 (max 10)` (several joined with `, `, in the order
+  given); a counter equal to its budget passes. Refused before Playwright is looked up, one line
+  each, nothing read: a value that is not `Name=number` with a whole number of up to 15 digits
+  (`drive web: --max takes Name=number, e.g. Nodes=1500, got "<value>"`, the value as a JSON
+  string); `JSHeapTotalSize`
+  (`drive web: --max takes no budget for JSHeapTotalSize (what V8 reserved, not what the page holds); budget JSHeapUsedSize`);
+  any other name
+  (`drive web: --max names no counter "<name>"; the counters that take a budget are Documents, Frames, JSEventListeners, LayoutObjects, Nodes, Resources, JSHeapUsedSize`).
+  No counter name and no `--max` value is sent to Playwright. An answer without all eight
+  counters is refused
+  (`drive web: unexpected answer from`, the call `playwright cli run-code` in backticks,
+  `no counter <names> in "<first 80 characters>"; Aletha expects Playwright 1.65.1`).
 - Recording state: `<out>/media-state.json` (schema `parseMediaState` in `@aletha/core`) holds
-  the running video (name, start time, chapters) and trace (name), written through a temporary
-  file and a rename. `open` and `close` remove it, delete a partial file of an unfinished
-  recording and print `drive web: discarded the unfinished video "<n>"` (or `trace`) per
-  recording; a corrupt state file goes without a word, an empty directory at its path is removed,
-  and a non-empty one is never deleted: `open` and `close` then refuse with
-  `cannot remove <path> (…); remove it by hand`. Every call of a session needs the same `--out`.
-- Media refusals, one `drive web:` line each, exit 1: `video chapter` or `video stop` with no video
-  and `trace stop` with no trace name `aletha drive web video start|trace start --session <s>`
-  without calling Playwright; a second `video start` or `trace start` names the stop; a blank or
+  the running video (name, start time, chapters), trace (name) and perf trace (name), written
+  through a temporary file and a rename. `open`, `attach` and `close` remove it, delete a partial
+  file of an unfinished recording and print `drive web: discarded the unfinished video "<n>"` (or
+  `trace`, or `perf`) per recording; a corrupt state file goes without a word, an empty directory
+  at its path is removed, and a non-empty one is never deleted: `open` and `close` then refuse
+  with `cannot remove <path> (…); remove it by hand`. Every call of a session needs the same
+  `--out`.
+- Media refusals, one `drive web:` line each, exit 1: `video chapter` or `video stop` with no
+  video, `trace stop` with no trace and `perf stop` with no perf trace name
+  `aletha drive web video start|trace start|perf start --session <s>`
+  without calling Playwright; a second `video start`, `trace start` or `perf start` names the stop
+  without calling Playwright; a blank or
   multi-line title is refused before Playwright runs. When Playwright's answer shows the recording
-  is gone (`No videos were recorded.`, `Must start tracing before stopping`, or a session that is
+  is gone (`No videos were recorded.`, `Must start tracing before stopping`,
+  `Tracing is not started` for a perf trace, or a session that is
   not open), the state entry is dropped and the line names the start again (or the not-open line
   for a closed session). A start Playwright refuses because it already records (state lost, or
-  another `--out`) names `close`. A state file that cannot be read names `open`; one that cannot
+  another `--out`; for a perf trace `Cannot start recording trace while already recording trace`)
+  names `close`. A state file that cannot be read names `open`; one that cannot
   be written names `close`; a chapter file that cannot be written names the video and says the
-  chapters are lost; a video or trace Playwright reported without a file is
+  chapters are lost; a video, trace or perf trace Playwright reported without a file is
   `Playwright reported <path> but wrote no file`. Suggested commands carry a chosen `--out`
   (shell-quoted when it holds other characters than letters, digits, `_`, `.`, `/` and `-`).
 
@@ -163,7 +196,11 @@ repo: `aletha drive web open http://127.0.0.1:5173/`, `aletha drive web snapshot
 `aletha drive web screenshot`, and `aletha drive web close` at the end. For a video:
 `aletha drive web video start`, `aletha drive web video chapter "Sign in"` before each part,
 `aletha drive web video stop`; for a trace: `aletha drive web trace start`, the actions,
-`aletha drive web trace stop`, then `pnpm exec playwright show-trace <zip>`. For an Electron app:
+`aletha drive web trace stop`, then `pnpm exec playwright show-trace <zip>`. For a performance
+claim: `aletha drive web perf start`, the actions, `aletha drive web perf stop`, then load the
+JSON file in Chrome DevTools (Performance panel, "Load profile…"); and
+`aletha drive web metrics --max Nodes=1500 --max JSEventListeners=200`, which prints the counters
+and exits 1 when one is above its budget. For an Electron app:
 start it with `--remote-debugging-port=<port>` (it prints
 `DevTools listening on ws://127.0.0.1:<port>/…` on stderr), run
 `aletha drive web attach http://127.0.0.1:<port>`, then
@@ -207,9 +244,22 @@ and both titles; the video starts with `1a 45 df a3` and has DocType `webm`; the
 schema 1, `video-1.webm`, both titles in order and integer `atMs` that never decrease (no exact
 values). `trace start`, a second `trace start` (exit 1 naming `trace stop`), `click #greet`,
 `trace stop` prints `trace-1.zip`; the zip starts with `50 4b 03 04` and its central directory
-(read with Node builtins) lists `trace.trace`. A `video start` and then `close` prints
-`closed: session <session>` and the discard line for `video-2`, leaving neither `video-2.webm` nor
-`media-state.json`; `playwright cli list` no longer shows the session; `video stop` and a click
+(read with Node builtins) lists `trace.trace`. Perf: `perf stop` before any start exits 1 naming
+`perf start`; `perf start` prints `perf-1.json`; a second `perf start --name other` exits 1
+naming `perf stop`; `click #greet`; `perf stop` prints `artifact: perf` with `perf-1.json`; the
+file parses as JSON, its `traceEvents` is a non-empty array and holds an `EventDispatch` event
+whose `args.data.type` is `click`, and there is no `other.json`; `perf start --name ../outside`
+and `--name media-state` exit 1 with one line each. Metrics: after a `reload`, `metrics` prints
+the eight names in order with a whole number each; after another `reload` a second read prints
+the same six object counters (`Documents` to `Resources`); `metrics --max Nodes=100000` exits 0;
+`metrics --max Nodes=1` exits 1 and its last line is the over-budget line with the number its
+own `Nodes` line printed; `--max Nodes`, `--max --filename=pwned.json=1`, `--max Bogus=1` and
+`--max JSHeapTotalSize=1` exit 1 with one line each, no counter printed. Every counter value is
+shown as `<n>`. A `video start`, a `perf start` and then `close` prints
+`closed: session <session>` and the discard lines for `video-2` and `perf-2`, leaving neither
+`video-2.webm` nor `media-state.json` (a perf trace has no partial file to leave: Playwright
+writes it on `perf stop` only; the unit test covers the removal of a file of that name);
+`playwright cli list` no longer shows the session; `video stop` and a click
 after `close` exit 1 with one line. Attach: the driver starts Playwright's own headless Chromium
 through the `playwright` package of the root install
 (`chromium.launchPersistentContext(<temp profile>, { args: ["--remote-debugging-port=0"] })`),
@@ -224,15 +274,21 @@ with every page of the browser closed, `attach <endpoint> --timeout 1` prints th
 `attach <origin>` (the fixture's page server) prints the not-a-DevTools-endpoint line with
 `GET /json/version answered 404`; after the driver closed the browser, `attach <endpoint>` prints
 the nothing-answers line with the port as `<port>`. In the attached session, before the fill,
-`style body background-color` prints `rgba(0, 0, 0, 0)` and `reload` prints `ok: reload`. No
-durations or byte sizes are printed or asserted. A `finally` closes the session and the browser,
+`style body background-color` prints `rgba(0, 0, 0, 0)`, `reload` prints `ok: reload` and
+`perf start --name attached` prints `attached.json`; after the click `perf stop` prints the
+artifact line, the file holds the click's `EventDispatch`, and `metrics --max Nodes=1` exits 1
+with the over-budget line that names the count of its `Nodes` line. No
+durations, byte sizes or counter values are printed or asserted. A `finally` closes the session and the browser,
 stops the server and removes the session's output directory; the runner removes the temp profile.
 Unit tests
 (`packages/cli/src/verify/drive-web.test.ts`, `drive-web-media.test.ts`, `attach.test.ts`,
-`page.test.ts` for `reload` and `style`, harness
+`page.test.ts` for `reload` and `style`, `perf.test.ts` for `perf start|stop` and `metrics`,
+harness
 `drive-web-harness.ts`) use a fake Playwright executable through `ALETHA_PLAYWRIGHT` and, for
 `attach`, a fake DevTools endpoint (`node:http`, the WebSocket upgrade done by hand), and never
-start a browser; `packages/core/src/video-chapters.test.ts` covers both schemas.
+start a browser; the fake fails a second `startTracing` and a `stopTracing` without a start with
+Playwright's two errors and answers the counter read with a fixed list;
+`packages/core/src/video-chapters.test.ts` covers both schemas.
 
 ## Gotchas
 
@@ -307,3 +363,35 @@ start a browser; `packages/core/src/video-chapters.test.ts` covers both schemas.
 - The unit tests (`drive-web*.test.ts`) spawn the CLI and the fake Playwright for every step and
   run under the suite-wide 60 s timeout of `vitest.config.ts` (#200); they took up to 13 s each
   with four gates on one machine under the gate's worker cap, and 31 s without it.
+- Measured 2026-11-25 and again 2026-11-26 (Playwright 1.65.1): a second
+  `browser.startTracing(page, { path })` is refused with
+  `Cannot start recording trace while already recording trace.`, but Playwright has taken the
+  refused call's path by then: `stopTracing` wrote the running trace to the second file name and
+  nothing to the first. So `perf start` is refused from Aletha's own state, before Playwright is
+  called. With another `--out` there is no state to refuse from: the line names `close`, the
+  trace's file name has moved, and `perf stop` with the first `--out` then reports
+  `Playwright reported <path> but wrote no file`.
+- Chromium's counters include garbage that is not collected yet. Measured 2026-11-26 on the
+  fixture page: a fresh `open` read `Documents=4 Frames=4 Nodes=55`, after two `reload`
+  `Documents=5 Nodes=135`; with `HeapProfiler.collectGarbage` first, every read gave
+  `Documents=1 Frames=1 JSEventListeners=16 LayoutObjects=24 Nodes=41 Resources=0` (18 reads in
+  three fresh sessions, after reloads, and 6 reads with 40 busy processes, 1-minute load up to
+  31). `JSHeapUsedSize` was 1491384 in five of six reads per fresh session and 1498100 in the
+  sixth, under load too; `JSHeapTotalSize` read 2179072, 2441216 and 2703360 for the same page,
+  which is why it takes no budget.
+- Playwright's instrumentation is in the counters: after one `click`, `JSEventListeners` read 29
+  instead of 16 until the next `reload`; with a Playwright trace running, `Nodes` read 42 instead
+  of 41. Read the counters at the same point of the same steps and leave room in a budget.
+- The cumulative counters of `Performance.getMetrics` (`LayoutCount`, `RecalcStyleCount`,
+  `ScriptDuration`) count from `Performance.enable` on a CDP session that lives for one call:
+  they read 0 right after a click and are not printed. `metrics` has no timing and no time budget.
+- A perf trace of one click was 507 to 533 KB on an opened session, 852 KB on the attached
+  headless Chromium and 659 KB on the Electron fixture; one minute with ten clicks was 6.6 MB.
+  The files stay in the git-ignored output directory, which the driver removes, and
+  `aletha evidence artifacts` registers `screenshot`, `video` and `trace` lines only, so no perf
+  trace reaches the evidence folder.
+- A perf trace that runs when `close` ends an attached session ends with the connection: after
+  `close`, a new `attach` and `perf start` recorded again (headless Chromium and the Electron
+  fixture, 2026-11-26).
+- `metrics --max` takes its value as the next argument even when it starts with `-`
+  (`--max --filename=x=1` is refused as a value, not read as an option).
