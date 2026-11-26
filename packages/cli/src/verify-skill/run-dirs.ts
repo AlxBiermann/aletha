@@ -13,11 +13,12 @@ import { startTime } from "./ps.ts";
 
 /**
  * The temp dirs of one run and its process record. Every dir gets the record (the skill, the
- * owner: this process with its start time) and then the owner marker; the first dir made for a
- * process group or the session also lists every group the run started, rewritten as each one is
- * spawned, and the browser session once a `drive web` call is about to use it, so
- * `aletha verify cleanup` can stop and close them after the CLI was killed. All are removed at
- * the run's end (`RunResources.removeTempDirs`).
+ * owner: this process with its start time, a drive's session) and then the owner marker; the
+ * first dir made for a process group also lists every group the run started, rewritten as each
+ * one is spawned, and marks the session used once a `drive web` call is about to use it, so
+ * `aletha verify cleanup` can stop and close them after the CLI was killed, and never closes the
+ * session while this run still runs. All are removed at the run's end
+ * (`RunResources.removeTempDirs`).
  */
 export class RunDirs {
   readonly #skill: string;
@@ -48,7 +49,7 @@ export class RunDirs {
   make(): string {
     const dir = mkdtempSync(join(tmpdir(), VERIFY_TEMP_PREFIX));
     this.#resources.tempDirs.push(dir);
-    this.#write(dir, [], null);
+    this.#write(dir, [], false);
     writeFileSync(join(dir, VERIFY_OWNER_MARKER), String(process.pid), { mode: 0o600 });
     return dir;
   }
@@ -86,7 +87,7 @@ export class RunDirs {
     try {
       change();
       this.#processDir ??= this.make();
-      this.#write(this.#processDir, this.#groups, this.usedSession());
+      this.#write(this.#processDir, this.#groups, this.#inUse);
       return null;
     } catch (error) {
       if (this.#unrecorded) return null;
@@ -97,13 +98,10 @@ export class RunDirs {
   }
 
   /** Writes the record into `dir` by a rename, so a reader never sees half of it. */
-  #write(
-    dir: string,
-    groups: readonly VerifyRecordedGroup[],
-    session: VerifyRecordedSession | null,
-  ): void {
+  #write(dir: string, groups: readonly VerifyRecordedGroup[], used: boolean): void {
     this.#owner ??= { pid: process.pid, started: startTime(process.pid) };
     const file = join(dir, VERIFY_PROCESS_RECORD);
+    const session = this.#session === null ? null : { ...this.#session, used };
     const text = verifyProcessRecord(this.#skill, this.#owner, groups, session);
     writeFileSync(`${file}.next`, text, { mode: 0o600 });
     renameSync(`${file}.next`, file);

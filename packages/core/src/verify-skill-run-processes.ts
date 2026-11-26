@@ -21,10 +21,9 @@ const pidSchema = z.number().int().positive();
 const startedSchema = z.string().min(1).nullable();
 
 /**
- * The browser session a drive opened through `aletha drive web`: its name and the absolute folder
- * its `drive web` calls ran in, where `aletha drive web close --session <name>` reaches it again.
- * Its daemon is started by the Playwright CLI in a process group of its own, so no recorded group
- * holds it.
+ * The browser session of a drive: its name and the absolute folder its `drive web` calls run in,
+ * where `aletha drive web close --session <name>` reaches it again. Its daemon is started by the
+ * Playwright CLI in a process group of its own, so no recorded group holds it.
  */
 const sessionSchema = z.strictObject({
   name: z.string().regex(DRIVE_NAME),
@@ -40,10 +39,15 @@ const verifyProcessRecordSchema = z.strictObject({
   /** Every process group the run started, each by its leader (PID = group id). */
   groups: z.array(z.strictObject({ pgid: pidSchema, started: startedSchema, command: z.string() })),
   /**
-   * The session, written before the run's first `drive web` call; null before it and in every
-   * other dir of the run. A record of a CLI before #523 has none.
+   * A drive's session, in every dir of the run from its start, so a cleanup never closes the
+   * session of a run that still runs; `used` once a `drive web` call is about to use it (written
+   * into the dir that lists the groups before that call runs). Null for `doctor`; a record of a
+   * CLI before #523 has none.
    */
-  session: sessionSchema.nullable().optional(),
+  session: z
+    .strictObject({ ...sessionSchema.shape, used: z.boolean() })
+    .nullable()
+    .optional(),
 });
 
 export type VerifyProcessRecord = z.infer<typeof verifyProcessRecordSchema>;
@@ -164,30 +168,42 @@ function leaderRuns(
   return entry.pgid === group.pgid && sameStart(entry.started, group.started);
 }
 
-/**
- * Adds what a run that is no more left in `dir` to `plan`: every recorded group whose leader is
- * still the recorded process, the recorded session unless an earlier folder named it, the folder.
- */
-function planRun(
-  plan: VerifyCleanupPlan,
-  dir: string,
-  run: VerifyProcessRecord,
+/** A folder of a run whose owner is gone, with its record. */
+interface EndedRun {
+  readonly dir: string;
+  readonly run: VerifyProcessRecord;
+}
+
+/** Every recorded group of an ended run whose leader is still the recorded process. */
+function groupsToStop(
+  { dir, run }: EndedRun,
   table: ReadonlyMap<number, VerifyProcessEntry>,
-): void {
-  const seen = new Set<number>();
+): VerifyCleanupPlan["stop"] {
+  const stop: VerifyCleanupPlan["stop"] = [];
   for (const group of run.groups) {
-    if (seen.has(group.pgid) || !leaderRuns(table, group)) continue;
-    seen.add(group.pgid);
-    plan.stop.push({ dir, pgid: group.pgid, command: group.command });
+    if (stop.some(({ pgid }) => pgid === group.pgid) || !leaderRuns(table, group)) continue;
+    stop.push({ dir, pgid: group.pgid, command: group.command });
   }
-  const session = run.session ?? null;
-  const named =
-    session !== null &&
-    plan.close.some(
-      ({ session: other }) => other.name === session.name && other.cwd === session.cwd,
-    );
-  if (session !== null && !named) plan.close.push({ dir, session });
-  plan.remove.push(dir);
+  return stop;
+}
+
+/**
+ * The sessions ended runs used, each once, except a name a run that still runs records: the
+ * session is named after the skill, feature and root, so a later run of the same feature uses the
+ * name the killed one did, and closing it would close the live run's browser.
+ */
+function sessionsToClose(
+  ended: readonly EndedRun[],
+  busy: ReadonlySet<string>,
+): VerifyCleanupPlan["close"] {
+  const close: VerifyCleanupPlan["close"] = [];
+  for (const { dir, run } of ended) {
+    const session = run.session ?? null;
+    if (session?.used !== true || busy.has(session.name)) continue;
+    if (close.some((entry) => entry.session.name === session.name)) continue;
+    close.push({ dir, session: { name: session.name, cwd: session.cwd } });
+  }
+  return close;
 }
 
 /**
@@ -195,32 +211,42 @@ function planRun(
  * without the owner marker, without a valid process record, of another skill, or whose marker
  * does not name the record's owner is never touched; one whose owner still runs stays. Of the
  * others, every recorded group whose leader is still the recorded process is stopped, the
- * recorded browser session is closed, and the folder is removed. A group whose leader is gone or
- * is another process now is left alone: its group id alone does not prove it is the one the run
- * started. Only a session a record names is ever closed, never one found by its name's look.
+ * browser session the run used is closed unless a run that still runs records that name, and
+ * the folder is removed. A group whose leader is gone or is another process now is left alone:
+ * its group id alone does not prove it is the one the run started. Only a session a record names
+ * is ever closed, never one found by its name's look.
  */
 export function verifyCleanupPlan(
   candidates: readonly VerifyLeftoverCandidate[],
   table: ReadonlyMap<number, VerifyProcessEntry>,
   skill: string,
 ): VerifyCleanupPlan {
-  const plan: VerifyCleanupPlan = { stop: [], close: [], remove: [] };
+  const ended: EndedRun[] = [];
+  const busy = new Set<string>();
   const sorted = [...candidates].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   for (const candidate of sorted) {
     if (!candidate.name.startsWith(VERIFY_TEMP_PREFIX)) continue;
     const run = runOf(candidate, skill);
-    if (run === null || ownerRuns(table, run.owner)) continue;
-    planRun(plan, candidate.name, run, table);
+    if (run === null) continue;
+    if (!ownerRuns(table, run.owner)) ended.push({ dir: candidate.name, run });
+    else if (run.session) busy.add(run.session.name);
   }
-  return plan;
+  return {
+    stop: ended.flatMap((entry) => groupsToStop(entry, table)),
+    close: sessionsToClose(ended, busy),
+    remove: ended.map(({ dir }) => dir),
+  };
 }
 
-/** The process record of a run as written into its temp dirs; `session` once it is in use. */
+/**
+ * The process record of a run as written into its temp dirs; a drive's `session` with `used`
+ * once a `drive web` call is about to use it.
+ */
 export function verifyProcessRecord(
   skill: string,
   owner: VerifyProcessRecord["owner"],
   groups: readonly VerifyRecordedGroup[],
-  session: VerifyRecordedSession | null = null,
+  session: (VerifyRecordedSession & { used: boolean }) | null = null,
 ): string {
   const record: VerifyProcessRecord = { schema: 1, skill, owner, groups: [...groups], session };
   return `${JSON.stringify(record, null, 2)}\n`;

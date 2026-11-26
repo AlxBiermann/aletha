@@ -214,10 +214,11 @@ the skill's real path, the owner's PID and start time, and in the run's first di
 group the run spawned (the skill's host, each `ctx.aletha`, `ctx.run` and `ctx.start` process)
 with its leader's start time, rewritten by a rename as each one starts; the dir is the CLI's
 `mkdtemp` (mode 700), the files mode 600. Start times come from `ps -o pid=,pgid=,stat=,lstart=`
-with `LC_ALL=C` and `TZ=UTC`. The same dir names the run's browser session (`session`: its name
-and the root its `drive web` calls run in) from just before the first `drive web` call through
-`ctx.aletha`, `null` before that and in the other dirs (#523): Playwright starts the session's
-daemon and its browser in a process group of their own, so no recorded group holds them. A group
+with `LC_ALL=C` and `TZ=UTC`. Every dir of a drive also names the run's browser session
+(`session`: its name, the root its `drive web` calls run in, and `used`), and the dir that lists
+the groups sets `used` just before the first `drive web` call through `ctx.aletha` (#523):
+Playwright starts the session's daemon and its browser in a process group of their own, so no
+recorded group holds them. A group
 or session that cannot be recorded (no `ps`, no temp dir) fails the run once, naming why. The run
 removes its dirs when it ends; only a CLI killed with SIGKILL (or a crash of the machine) leaves
 them.
@@ -230,11 +231,13 @@ cleanup kill this user's own processes. The pure `verifyCleanupPlan` decides the
 without the marker, without a valid record, of another skill, or whose marker does not name the
 record's owner is never touched; one whose owner runs (same PID and start time) stays. Of the
 rest, each recorded group is stopped (SIGKILL to the group) only while its leader is the recorded
-process (same PID, group id and start time), the recorded session is closed once (with
+process (same PID, group id and start time), the session the run used is closed once (with
 `aletha drive web close --session <name>` run by the same CLI in the recorded root and with the
 run's environment, the way the run closes it, never by PID), and the folder is removed. A session
 no record names, such as one opened by hand with `aletha drive web --session`, is never closed,
-whatever its name. Start times match within
+whatever its name, and neither is a name a run that still runs records: the name comes from the
+skill, feature and root, so a later drive of the same feature reuses the killed run's name.
+Start times match within
 2 s: Linux's `ps` derives `lstart` from the boot time in `/proc/stat`, whole seconds that move
 when the clock is stepped. A group whose leader is gone is left alone even if other processes
 still carry its id: the id alone does not prove it is the run's. The report lists
@@ -243,8 +246,8 @@ still carry its id: the id alone does not prove it is the run's. The report list
 `verify cleanup: stopped <n> process group(s), removed <m> temp dir(s)`, exit 0; `--dry-run`
 prints `would stop …`, `would close session <name> of <dir>`, `would remove …` and changes
 nothing. A close that fails prints
-`could not close session <name> of <dir> (<why>); close it in <root>: aletha drive web close --session <name>`
-and makes the exit 1; the folder is removed all the same. A skill that no longer passes
+`could not close session <name> of <dir> (<why>); kept <dir> for the next cleanup; or close it in <root>: aletha drive web close --session <name>`,
+keeps that folder for the next cleanup and makes the exit 1. A skill that no longer passes
 `verify lint` can still be cleaned up; a failing `ps` refuses with exit 1 and touches nothing.
 Dirs of a run with another `TMPDIR` are found only with that `TMPDIR`, which the close needs as
 well: Playwright puts the session's socket below it.

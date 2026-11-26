@@ -121,12 +121,19 @@ describe("verifyCleanupPlan", () => {
 
 describe("verifyCleanupPlan: the browser session a run recorded", () => {
   const session = { name: "verify-web-counter-0a1b2c3d", cwd: "/repo/app" };
+  const used = { ...session, used: true };
   const owned = { pid: 100, started: OWNER_STARTED };
-  const withSession = (name: string, recorded = session, skill = SKILL) =>
-    runDir(name, { record: verifyProcessRecord(skill, owned, [], recorded) });
+  const live = { pid: 300, started: OWNER_STARTED };
+  const liveOwner: VerifyProcessEntry = { ...owner, pid: 300 };
+  const withSession = (name: string, recorded = used, skill = SKILL, by = owned) => ({
+    name,
+    marker: String(by.pid),
+    record: verifyProcessRecord(skill, by, [], recorded),
+  });
 
-  it("closes the session of a run whose owner is gone, once, however many of its dirs name it", () => {
-    const candidates = [withSession("aletha-verify-b"), withSession("aletha-verify-a")];
+  it("closes the session a gone run used, once, however many of its dirs name it", () => {
+    const unused = { ...session, used: false };
+    const candidates = [withSession("aletha-verify-b", unused), withSession("aletha-verify-a")];
     expect(verifyCleanupPlan(candidates, table(), SKILL)).toEqual({
       stop: [],
       close: [{ dir: "aletha-verify-a", session }],
@@ -134,22 +141,43 @@ describe("verifyCleanupPlan: the browser session a run recorded", () => {
     });
   });
 
-  it("never closes the session of a run that still runs, of another skill, or of no record", () => {
+  it("never closes the session of a run that still runs, of another skill, of no record, or one no drive web call used", () => {
     const candidates = [
       withSession("aletha-verify-live"),
-      withSession("aletha-verify-other-skill", session, "/other/skill"),
-      runDir("aletha-verify-before-drive-web"),
+      withSession("aletha-verify-other-skill", used, "/other/skill"),
+      withSession("aletha-verify-unused", {
+        ...used,
+        name: "verify-web-other-0a1b2c3d",
+        used: false,
+      }),
+      runDir("aletha-verify-doctor"),
     ];
     expect(verifyCleanupPlan(candidates, table(owner), SKILL).close).toEqual([]);
     const gone = verifyCleanupPlan(candidates.slice(1), table(), SKILL);
-    expect(gone).toEqual({ stop: [], close: [], remove: ["aletha-verify-before-drive-web"] });
+    expect(gone).toEqual({
+      stop: [],
+      close: [],
+      remove: ["aletha-verify-doctor", "aletha-verify-unused"],
+    });
+  });
+
+  it("never closes a session whose name a run that still runs records, even before that run used it", () => {
+    const dead = withSession("aletha-verify-a");
+    for (const recorded of [used, { ...used, used: false }]) {
+      const running = withSession("aletha-verify-b", recorded, SKILL, live);
+      expect(verifyCleanupPlan([dead, running], table(liveOwner), SKILL)).toEqual({
+        stop: [],
+        close: [],
+        remove: ["aletha-verify-a"],
+      });
+    }
   });
 
   it("reads a record without a session (a CLI before #523) and refuses a session name or folder it could not close", () => {
     const old = JSON.stringify({ schema: 1, skill: SKILL, owner: owned, groups: [] });
     const bad = [
-      { name: "../escape", cwd: "/repo/app" },
-      { name: "verify-web-counter-0a1b2c3d", cwd: "relative/app" },
+      { name: "../escape", cwd: "/repo/app", used: true },
+      { name: "verify-web-counter-0a1b2c3d", cwd: "relative/app", used: true },
     ].map((recorded, index) => withSession(`aletha-verify-bad-${String(index)}`, recorded));
     const plan = verifyCleanupPlan(
       [runDir("aletha-verify-old", { record: old }), ...bad],

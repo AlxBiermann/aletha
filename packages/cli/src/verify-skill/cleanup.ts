@@ -91,10 +91,14 @@ function stopGroups(plan: VerifyCleanupPlan, dryRun: boolean, lines: string[]): 
 
 /**
  * Closes each session the plan names as the run would have (`closeSessionNow`), or with `dryRun`
- * only lists it; returns false when one could not be closed, whose line names the command.
+ * only lists it; returns the dirs whose session could not be closed, whose lines name the command.
  */
-function closeSessions(plan: VerifyCleanupPlan, options: CleanupOptions, lines: string[]): boolean {
-  let ok = true;
+function closeSessions(
+  plan: VerifyCleanupPlan,
+  options: CleanupOptions,
+  lines: string[],
+): Set<string> {
+  const kept = new Set<string>();
   for (const { dir, session } of plan.close) {
     const named = `session ${session.name} of ${dir}`;
     if (options.dryRun) {
@@ -103,20 +107,22 @@ function closeSessions(plan: VerifyCleanupPlan, options: CleanupOptions, lines: 
     }
     const closed = closeSessionNow(options.cli, session, options.env);
     if (closed.state === "failed") {
-      ok = false;
+      kept.add(dir);
       const by = `aletha drive web close --session ${session.name}`;
-      lines.push(`could not close ${named} (${closed.reason}); close it in ${session.cwd}: ${by}`);
+      lines.push(
+        `could not close ${named} (${closed.reason}); kept ${dir} for the next cleanup; or close it in ${session.cwd}: ${by}`,
+      );
     } else {
       lines.push(closed.state === "closed" ? `closed ${named}` : `${named} was not open`);
     }
   }
-  return ok;
+  return kept;
 }
 
 /**
  * Stops the recorded process groups, closes the recorded browser sessions and removes the temp
  * dirs that earlier runs of `skill` left behind (`verifyCleanupPlan`), or with `dryRun` only
- * lists them.
+ * lists them. A dir whose session could not be closed stays, so the next cleanup tries again.
  */
 export function cleanupLeftovers(options: CleanupOptions): CleanupReport {
   const { tempRoot, dryRun } = options;
@@ -124,13 +130,14 @@ export function cleanupLeftovers(options: CleanupOptions): CleanupReport {
   const plan = verifyCleanupPlan(candidates, options.table, options.skill);
   const lines: string[] = [];
   const stopped = stopGroups(plan, dryRun, lines);
-  const ok = closeSessions(plan, options, lines);
-  for (const dir of plan.remove) {
+  const kept = closeSessions(plan, options, lines);
+  const remove = plan.remove.filter((dir) => !kept.has(dir));
+  for (const dir of remove) {
     if (!dryRun) rmSync(join(tempRoot, dir), { recursive: true, force: true, maxRetries: 3 });
     lines.push(`${dryRun ? "would remove" : "removed"} ${dir}`);
   }
-  lines.push(summaryLine(dryRun, dryRun ? plan.stop.length : stopped, plan.remove.length));
-  return { lines, ok };
+  lines.push(summaryLine(dryRun, dryRun ? plan.stop.length : stopped, remove.length));
+  return { lines, ok: kept.size === 0 };
 }
 
 /** This process's user id; -1 where there is none (so nothing counts as owned). */

@@ -382,7 +382,7 @@ function closes(log: string): { session: string; cwd: string }[] {
     .map(({ args, cwd }) => ({ session: (args[1] ?? "").replace(/^-s=/, ""), cwd }));
 }
 
-/** A run dir as `runDir` writes it, whose record names `session` as the runner writes it. */
+/** A run dir as `runDir` writes it, whose record names `session`, used, as the runner writes it. */
 function sessionRunDir(
   root: string,
   name: string,
@@ -390,7 +390,7 @@ function sessionRunDir(
   session: { name: string; cwd: string },
 ): void {
   const dir = runDir(root, name, owner);
-  const record = verifyProcessRecord(SKILL, owner, [], session);
+  const record = verifyProcessRecord(SKILL, owner, [], { ...session, used: true });
   writeFileSync(join(dir, ".aletha-verify-processes.json"), record, { mode: 0o600 });
 }
 
@@ -426,23 +426,52 @@ describe("cleanupLeftovers: the browser session a run recorded", () => {
     expect(readdirSync(root)).toEqual(["aletha-verify-live"]);
   });
 
-  it("reports a session it could not close with the command that closes it, and fails", () => {
+  it("never closes the session of a killed run while a later run of the same session name still runs", () => {
     const root = tempDir("aletha-cleanup-test-");
     const app = tempDir("aletha-cleanup-app-");
-    const pw = fakePlaywright({ out: "Error: the daemon did not answer\n", code: 1 });
+    const pw = fakePlaywright(CLOSED);
     const session = { name: "verify-under-test-counter-0a1b2c3d", cwd: app };
     sessionRunDir(root, "aletha-verify-a", { pid: deadPid(), started: LONG_AGO }, session);
+    const live = { pid: process.pid, started: startTime(process.pid) };
+    sessionRunDir(root, "aletha-verify-live", live, session);
     const env = { ...runEnvironment(process.env), ALETHA_PLAYWRIGHT: pw.exe };
+    expect(cleanupReport(root, false, env)).toEqual({
+      lines: [
+        "removed aletha-verify-a",
+        "verify cleanup: stopped 0 process group(s), removed 1 temp dir(s)",
+      ],
+      ok: true,
+    });
+    expect(closes(pw.log)).toEqual([]);
+  });
+
+  it("keeps the dir of a session it could not close, names the command that closes it, fails, and closes it on the next cleanup", () => {
+    const root = tempDir("aletha-cleanup-test-");
+    const app = tempDir("aletha-cleanup-app-");
+    const broken = fakePlaywright({ out: "Error: the daemon did not answer\n", code: 1 });
+    const session = { name: "verify-under-test-counter-0a1b2c3d", cwd: app };
+    sessionRunDir(root, "aletha-verify-a", { pid: deadPid(), started: LONG_AGO }, session);
+    const env = { ...runEnvironment(process.env), ALETHA_PLAYWRIGHT: broken.exe };
     const report = cleanupReport(root, false, env);
     expect(report.ok).toBe(false);
     expect(report.lines[0]).toMatch(
-      /^could not close session verify-under-test-counter-0a1b2c3d of aletha-verify-a \(failed: drive web: .+\); close it in .+: aletha drive web close --session verify-under-test-counter-0a1b2c3d$/,
+      /^could not close session verify-under-test-counter-0a1b2c3d of aletha-verify-a \(failed: drive web: .+\); kept aletha-verify-a for the next cleanup; or close it in .+: aletha drive web close --session verify-under-test-counter-0a1b2c3d$/,
     );
     expect(report.lines[0]).toContain(`close it in ${app}: `);
     expect(report.lines.slice(1)).toEqual([
-      "removed aletha-verify-a",
-      "verify cleanup: stopped 0 process group(s), removed 1 temp dir(s)",
+      "verify cleanup: stopped 0 process group(s), removed 0 temp dir(s)",
     ]);
+    expect(readdirSync(root)).toEqual(["aletha-verify-a"]);
+    const working = fakePlaywright(CLOSED);
+    const again = cleanupReport(root, false, { ...env, ALETHA_PLAYWRIGHT: working.exe });
+    expect(again).toEqual({
+      lines: [
+        "closed session verify-under-test-counter-0a1b2c3d of aletha-verify-a",
+        "removed aletha-verify-a",
+        "verify cleanup: stopped 0 process group(s), removed 1 temp dir(s)",
+      ],
+      ok: true,
+    });
   });
 });
 
@@ -503,20 +532,20 @@ async function driveEndedBy(signal: NodeJS.Signals, pw: { exe: string }) {
 }
 
 /**
- * The sessions the run records in `temp` name; notes their server's group for `afterEach` in
- * case the test fails before the cleanup stops it.
+ * The sessions the run's records in `temp` name as used; notes their server's group for
+ * `afterEach` in case the test fails before the cleanup stops it.
  */
-function recordedSessions(temp: string): (string | undefined)[] {
-  const sessions: (string | undefined)[] = [];
+function recordedSessions(temp: string): string[] {
+  const sessions: string[] = [];
   for (const name of readdirSync(temp)) {
     const file = join(temp, name, ".aletha-verify-processes.json");
     if (!existsSync(file)) continue;
     const record = JSON.parse(readFileSync(file, "utf8")) as {
       groups: VerifyRecordedGroup[];
-      session: { name: string } | null;
+      session: { name: string; used: boolean } | null;
     };
     stranded.push(...record.groups.filter((g) => g.command === "node").map(({ pgid }) => pgid));
-    sessions.push(record.session?.name);
+    if (record.session?.used === true) sessions.push(record.session.name);
   }
   return sessions;
 }
