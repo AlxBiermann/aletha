@@ -67,15 +67,19 @@ search box that reacts to each character, submitting with `Enter`.
 
 These actions and the recordings under `Evidence` are all there is.
 
-**`reload`** returns when the page has loaded again. What the page kept in memory starts over;
-what it stored in the browser is still there (measured: a count in a component's state went from
-1 to 0, a setting in `localStorage` and a value in `sessionStorage` stayed). No other action
-does that. `press` sends its key to the page, so a shortcut of the browser such as `F5` is
-accepted (`ok: press F5`) and reloads nothing. A second `open` starts a new browser with an empty
-profile, without the cookies and the `localStorage` of the first: it shows what the server kept
-and nothing else, and that a page starts over after it says nothing about the app. So a promise
-about the next load of the page is driven with `reload`, whether it is "still there" or "starts
-over": assert the state, reload, take a new snapshot and assert it again.
+**`reload`** returns once the browser fired the page's `load` event (it runs Playwright's
+`page.reload()`, which waits for `load`). What the page fills in after that, such as an answer of
+a server or of Electron's main process, may not be there yet: assert it with the loop of
+snapshots under `Assertions that stay stable`, as after any request. What the page kept in
+memory starts over; what it stored in the browser is still there (measured: a count in a
+component's state went from 1 to 0, a setting in `localStorage` and a value in `sessionStorage`
+stayed). No other action does that. `press` sends its key to the page, so a shortcut of the
+browser such as `F5` is accepted (`ok: press F5`) and reloads nothing. A second `open` starts a
+new browser with an empty profile, without the cookies and the `localStorage` of the first: it
+shows what the server kept and nothing else, and that a page starts over after it says nothing
+about the app. So a promise about the next load of the page is driven with `reload`, whether it
+is "still there" or "starts over": assert the state, reload, take a new snapshot and assert it
+again. How a driver shows that the reload happened is in `SKILL.md`, step 3.
 
 **`style`** reads what a snapshot does not hold: a snapshot has roles, names, states and text, no
 styles. Its whole output is one line with the value, so `includes` on that call asserts it.
@@ -191,9 +195,8 @@ promises it.
 
 ## Handles
 
-Run `aletha drive web open <url>` and `aletha drive web snapshot` by hand first, with a session
-name of your own, and close it with `aletha drive web close` when you are done. The snapshot
-shows what a user can reach:
+Take the first snapshot through the runner, with a driver that only opens the page and calls
+`snapshot` (`SKILL.md`, step 3). It shows what a user can reach:
 
 ```text
 - heading "Greeter" [level=1] [ref=e2]
@@ -216,7 +219,7 @@ A target is, in this order of preference:
 2. a label, a test id or another attribute the app's own tests use: `[data-testid="greet"]`, `#greet`;
 3. a Playwright locator when neither says it: `getByRole("row", { name: "Ada" })`.
 
-A ref (`e4`) is a target too, but only for exploring by hand: refs number the elements of the
+A ref (`e4`) is a target too, but never one to write into a driver: refs number the elements of the
 page as it is at that moment, so one written into a driver points at another element as soon as
 the page holds one element more. A target that matches several elements is refused; make the
 name more specific instead of picking by position. A target that matches nothing fails at once
@@ -261,11 +264,14 @@ stay what they were.
 ## Evidence
 
 A drive's transcript is on its standard output: each call with its label, command, output and
-exit code, the launch's address shown as `<url>`. Files a driver asks for go to the session's
-output directory, `.aletha/.cache/drive/<session>/`, which the run's cleanup leaves in place. It
-lies at the top of the git repository that holds the app's root, and in the root itself when no
-folder above it holds a `.git`. For an app in a subfolder of a larger repository that is the
-repository's top folder, not the app's. The directory `aletha` is called from changes nothing:
+exit code, the launch's address shown as `<url>`. The blocks that start and stop the app also hold
+the package manager's own lines, and they are no failure: with `pnpm preview` the stop block of
+a passing run read `[ELIFECYCLE] Command failed.` and `killed by SIGTERM`. Files a driver asks
+for go to the session's output directory, `.aletha/.cache/drive/<session>/`, which the run's
+cleanup leaves in place. It lies at the top of the git repository that holds the app's root, and
+in the root itself when no folder above it holds a `.git`. For an app in a subfolder of a larger
+repository that is the repository's top folder, not the app's. The directory `aletha` is called
+from changes nothing:
 `aletha verify drive --root <app>` run from another folder wrote to the same place. The calls
 also leave small files of the browser tool there (`cli.config.json`, `page-<time>.yml`,
 `console-<time>.log`); the directory is the same in every run, so the timestamped ones add up
@@ -307,9 +313,15 @@ discarded with the session (`close` printed `drive web: discarded the unfinished
   installs it; `doctor` itself does not check for the browser.
 - `Drive`: where the handles come from (roles and names, or the test ids of the app's own tests)
   and the account the drivers sign in with.
-- `Evidence`: the output directory above, that `.gitignore` keeps `.aletha/.cache/` out of git,
-  and which features take screenshots or a video.
-- `Cleanup`: that the output directory stays and grows with every run, and the command that
-  removes it once nobody needs its files.
+- `Evidence`: the output directory above, the file that keeps `.aletha/.cache/` out of git as
+  `git check-ignore -v .aletha/.cache/probe` names it, and which features take screenshots or a
+  video.
+- `Cleanup`: that the output directory stays and grows with every run, that neither the runner
+  nor `aletha verify cleanup` removes it, and the command that removes it once nobody needs its
+  files. And that a killed run leaves its browser session open: after `aletha verify cleanup`,
+  Playwright's session process and its `chrome-headless-shell` still ran (measured), until
+  `aletha drive web close --session <session>` with the name the transcript shows, or the next
+  drive of that feature, whose `open` closes it. This replaces the skeleton's words that the
+  runner closes the session however a drive ends.
 - Each map's `Gotchas`: what the page does that a driver must know (a result that arrives late, a
   dialog that steals focus, a list whose order is not fixed).

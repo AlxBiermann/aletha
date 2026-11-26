@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "issue": 520,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every point T1-T27 has its bullet in summary.md",
+      "command": "for i in $(seq 1 27); do grep -q \"^- \\*\\*T$i\\*\\* \" .aletha/evidence/520/summary.md || { echo \"T$i missing\"; exit 1; }; done; echo \"27 points accounted for\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/520/P1.txt",
+      "sourceHash": "619a3c7b8525a4a87a6395c804bc977c2ba7088ba3a0fb6e2a95db7dfa1b8fcd",
+      "changeHash": "4ee749f406bffdd68f0fbe13c797bf8a6476c1afe5d345104bc6dcc02f827b35"
+    },
+    {
+      "id": "P2",
+      "claim": "The generator no longer says that evidence is never removed",
+      "command": "! grep -n 'that evidence is never' packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/520/P2.txt",
+      "sourceHash": "619a3c7b8525a4a87a6395c804bc977c2ba7088ba3a0fb6e2a95db7dfa1b8fcd",
+      "changeHash": "4ee749f406bffdd68f0fbe13c797bf8a6476c1afe5d345104bc6dcc02f827b35"
+    },
+    {
+      "id": "P3",
+      "claim": "The generator is still installed whole and its map is current",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-install: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/520/P3.txt",
+      "sourceHash": "619a3c7b8525a4a87a6395c804bc977c2ba7088ba3a0fb6e2a95db7dfa1b8fcd",
+      "changeHash": "4ee749f406bffdd68f0fbe13c797bf8a6476c1afe5d345104bc6dcc02f827b35"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/520/P4.txt",
+      "sourceHash": "619a3c7b8525a4a87a6395c804bc977c2ba7088ba3a0fb6e2a95db7dfa1b8fcd",
+      "changeHash": "4ee749f406bffdd68f0fbe13c797bf8a6476c1afe5d345104bc6dcc02f827b35"
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "issue": 520,
+  "reviewer": "omp task Ticket520.Review520",
+  "changedHash": "4ee749f406bffdd68f0fbe13c797bf8a6476c1afe5d345104bc6dcc02f827b35",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 52,
+      "summary": "Step 1 ('the start is tried by the first drive … never start the app yourself … leave no skill behind') and step 3 (line 223, 'Explore the app through the runner, never by starting it yourself') contradict references/no-driver.md: for a surface without a driver launch fails by design, so a literal reader drops the skill, and is forbidden to start the TUI/mobile app while Drive must describe its screens from observation; scope both sentences to surfaces aletha drive web drives and say how a surface without a driver checks its start (by hand, in the foreground, as no-driver.md has a person do).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 320,
+      "summary": "The new measured Cleanup sentence (a killed run's browser session survives aletha verify cleanup) contradicts the non-placeholder skeleton text every generated SKILL.md keeps ('closes the browser session when a drive ends, however it ends'), so the generated skill states both; have this bullet (or SKILL.md step 4.4) tell the agent to replace that skeleton sentence with the measured one.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 117,
+      "summary": "'A driver may import from app.mjs, never from another driver or module' read literally forbids node:fs/node:child_process, which this repository's own drivers import; say 'never from another driver or another file; Node's built-in modules are fine'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 223,
+      "summary": "With the start no longer run by hand, no sentence tells how to find the ready line or fix a wrong ready pattern, so a cold agent guesses or starts the app by hand anyway; add from the code that a start that never gets ready fails after timeout seconds with its start block showing the last 20 lines of its output (start.ts failedReply, TAIL_LINES).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 291,
+      "summary": "'pgrep -f \"$(pwd -P)\" … prints nothing' also matches unrelated processes whose arguments hold the repository path (an editor's language server, a user's dev server), so a cold agent would read a clean run as a leak; say that it lists no process of the app's start command and no Playwright session (cliDaemon.js/chrome-headless-shell), keeping the measured outputs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 262,
+      "summary": "'break the promise once in a scratch copy … drive the check' leaves open what the copy is and how a drive reaches it, while step 4.2 breaks things 'inside the checkout'; name the steps (a copy of the repository with the skill folder, installed and built, and aletha verify drive <feature> without --record there, or a reverted change in the checkout as step 4.2 does).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 137,
+      "summary": "'output holding the lines up to it' leaves open whether the matching line is included; it is (readyReply joins lines.before, which holds it), so write 'up to and including it'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 202,
+      "summary": "'the stylesheet into dark-mode's' reads as if every app had a dark-mode feature; write 'for example, a shared stylesheet into the covers of a dark-mode feature'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 103,
+      "summary": "'Keep that command only where the repository works its tickets with Aletha' leaves the test to a guess and the branch condition is per run, not per repository, so an agent on main may drop it; make the test 'where the repository has .aletha/policy.json' and keep the branch and origin/main as conditions of running it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 269,
+      "summary": "The new line is 127 characters against the file's hard wrap at 100 (SKILL.md line 183 is at 101); rewrap both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 222,
+      "summary": "With exploring by hand gone and refs never written into a driver, 'A ref (e4) is a target too' now names no use; drop the clause or say where a ref is still taken.",
+      "resolution": "wontfix: the CLI does accept a ref as a target, and the sentence warns against writing one into a driver"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/520/summary.md",
+      "line": null,
+      "summary": "The T17 bullet does not say T6/T18 share its change as the ticket requires, the first Changes bullet omits T1 and lists T14 under steps 1-4 though it sits in the intro, and T10 cites electron.md line 182 where the install fix is on 181; correct the three bullets.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 56,
+      "summary": "On a web surface the start is now first tried in step 3, so 'When one of them fails … leave no skill behind' triggers after verify new wrote the folder and on a failed first drive that is usually the agent's own launch (a wrong ready pattern), and a literal reader deletes a skill it only needs to fix; say the base is broken only when the start block shows the repository's own start command failing (an error or exit before ready, not a timeout of your ready), then remove .agents/skills/verify-<app>/, otherwise fix launch.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 271,
+      "summary": "The rewrap left a ragged short line ('cleanup leaves in place. It') before the old wrapping; rewrap the paragraph through 'lies at the top of the git repository…'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 274,
+      "summary": "The rewrap still ends on a short line ('from changes nothing:') before the pre-existing line break; pull the next sentence up and rewrap the rest of the paragraph.",
+      "resolution": "wontfix: a ragged line in Markdown prose renders the same; rewrapping the rest of the paragraph would widen the diff into unchanged sentences"
+    }
+  ]
+}

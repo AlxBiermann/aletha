@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 520,
+  "hash": "bc0f56ab6575d38048ea0f4d9bae5791dbe36fcb8d81822e35a7d7f29261f482",
+  "criteria": "- [ ] **P1** Every point is accounted for: `for i in $(seq 1 27); do grep -q \"^- \\*\\*T$i\\*\\* \" .aletha/evidence/520/summary.md || { echo \"T$i missing\"; exit 1; }; done` exits 0.\n- [ ] **P2** The generator no longer says that evidence is never removed while `references/web.md` asks for the command that removes it: `! grep -n 'that evidence is never' packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md` exits 0 (on `main` it finds line 99).\n- [ ] **P3** The generator is still installed whole and its map is current: `node .agents/skills/verify-aletha/scripts/drive.mjs verify-install` exits 0 and its output matches `^drive verify-install: ok$`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-26",
+  "changes": []
+}

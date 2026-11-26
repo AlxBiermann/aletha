@@ -1,0 +1,75 @@
+## the generator goes into the working directory's skills folder
+$ aletha verify install   (cwd: temp copy)
+installed: .agents/skills/create-verification-skill (5 files)
+exit 0
+ok
+
+## the installed files are the template's, byte for byte
+.agents/skills/create-verification-skill/SKILL.md
+.agents/skills/create-verification-skill/references/electron.md
+.agents/skills/create-verification-skill/references/next.md
+.agents/skills/create-verification-skill/references/no-driver.md
+.agents/skills/create-verification-skill/references/web.md
+ok
+
+## every reference file SKILL.md names is installed
+references/next.md
+references/no-driver.md
+references/web.md
+ok
+
+## --root names the repository from elsewhere; the report stays relative to it
+$ aletha verify install --root app   (cwd: temp copy)
+installed: .agents/skills/create-verification-skill (5 files)
+exit 0
+ok
+
+## the files are under --root
+.agents/skills/create-verification-skill/SKILL.md
+.agents/skills/create-verification-skill/references/electron.md
+.agents/skills/create-verification-skill/references/next.md
+.agents/skills/create-verification-skill/references/no-driver.md
+.agents/skills/create-verification-skill/references/web.md
+ok
+
+## an existing generator is refused
+$ aletha verify install   (cwd: temp copy)
+verify install: .agents/skills/create-verification-skill already exists; nothing written (remove it to install the generator again)
+exit 1
+ok
+
+## the refused install wrote nothing: the edited file and the file list are as before
+ok
+
+## a root that does not exist is refused with one line
+$ aletha verify install --root nope   (cwd: temp copy)
+verify install: --root nope: no such folder
+exit 1
+ok
+
+## a root that is a file is refused with one line
+$ aletha verify install --root index.html   (cwd: temp copy)
+verify install: --root index.html: not a folder
+exit 1
+ok
+
+## a fresh install for the skills lint
+$ aletha verify install   (cwd: temp copy)
+installed: .agents/skills/create-verification-skill (5 files)
+exit 0
+ok
+
+## the installed generator passes aletha skills lint
+$ aletha skills lint   (cwd: temp copy)
+skills ok: 1 skill(s)
+exit 0
+ok
+
+## under another folder name the skills lint refuses it: the lint reads the installed skill
+$ aletha skills lint   (cwd: temp copy)
+.agents/skills/generator/SKILL.md: `name` "create-verification-skill" must equal the folder name "generator"
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+drive verify-install: ok
