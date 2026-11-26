@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 519,
+  "reviewer": "omp task Ticket519.Review519",
+  "changedHash": "f3f2eb5411c02c683a626494335d0f378904c58d9b8733bbc81f782b1175b9c0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/519/evidence.json",
+      "line": 32,
+      "summary": "P3's expectOutput asserts only the omp `import type … \"@oh-my-pi/pi-coding-agent\"` line, so the `import tseslint from \"typescript-eslint\";` line in the claim \"with the plain template lines\" is printed but never checked; the claim needs a regex that requires both lines (a criteria change through `ship --criteria-changed`), or a claim that names only the omp line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/519/summary.md",
+      "line": 3,
+      "summary": "The opening paragraph lists \"the omp hook module that `aletha init` writes holds its type import as plain text (#503)\" as a product change, but the written module is byte for byte the same as before (P3, and Changes says \"The old bundle wrote the same text too\"); say instead that the generator source now holds the line as text and the output does not change.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/519/summary.md",
+      "line": 21,
+      "summary": "The run.ts entry of the module diff does not name two of the differing lines, the reworded `closeSession` doc comment and `clock: SYSTEM_CLOCK` → `clock` in the call scope; add both so every differing line is named, as the ticket asks.",
+      "resolution": "fixed"
+    }
+  ]
+}
