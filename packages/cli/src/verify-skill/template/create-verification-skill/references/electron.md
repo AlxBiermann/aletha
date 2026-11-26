@@ -97,10 +97,12 @@ export default async function drive(ctx, app) {
   was refused with the line of `web.md`.
 - `metrics` counts what the page holds, as on the web. On that app, freshly started, it printed
   `Nodes 58` and `JSEventListeners 16` after `attach`, and the same after each of five reloads in
-  a row; the first `click` or `style` after a load made them 60 (59 after `style`) and 29 until
-  the next `reload`: as `web.md` says, the driver's own actions count. A second `attach` without a
-  reload in between found 42 listeners: what the first session added stays in the page. `--max`
-  and the counter without a budget answered as `web.md` shows.
+  a row; the first `click` or `style` after a load made them `Nodes 60` (59 after `style`) and
+  `JSEventListeners 29` until the next `reload`: as `web.md` says, the driver's own actions count.
+  They also outlive the session: a session whose last action was a `style` after a reload left 29
+  listeners, and a second `attach` without a reload in between read 42 before any action of its
+  own. A driver attaches once to an app its run just started, so its counts start from the fresh
+  ones. `--max` and the counter without a budget answered as `web.md` shows.
 
 ## `close`, and who stops the app
 

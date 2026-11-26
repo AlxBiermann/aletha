@@ -153,11 +153,12 @@ the same state.
 
 **`perf start`** and **`perf stop`** record Chrome's performance trace of the page between them,
 for a reviewer who wants to see what an interaction cost. Like every action they need the
-session's page, so they come after `open`. The file goes to the session's output directory
-(`Evidence`); give it a fixed `--name` on `perf start`, which a later run replaces, or it is
-`perf-<n>.json`. A second `perf start` before `perf stop` is refused with exit 1 and the line
+session's page, so they come after `open` (or `attach`). The file goes to the session's output
+directory (`Evidence`); give it a fixed `--name` on `perf start`, which a later run replaces, or it
+is `perf-<n>.json`. A second `perf start` before `perf stop` is refused with exit 1 and the line
 `drive web: perf "<name>" is already recording in session "<session>"`, which names the
-`perf stop` to run first; so is a `perf stop` with nothing recording. The file is JSON with
+`perf stop` to run first. A `perf stop` with nothing recording is refused with exit 1 and
+`drive web: no perf is recording in session "<session>"`, which names the `perf start`. The file is JSON with
 `traceEvents` and `metadata`, and large: 130 to 150 KB with no action between start and stop, 520
 to 600 KB around one click, 1.2 MB around three. It recorded beside a running `trace` and a
 running `video`. A driver asserts only that `perf stop` printed its `artifact: perf` line, and
@@ -168,6 +169,7 @@ In a driver, with the `web` function of the example above:
 ```js
 await web("start the perf trace", ["perf", "start", "--name", "counter"]);
 for (let i = 0; i < 3; i += 1) {
+  // A name between slashes is a regular expression: the counter's name changes with each click.
   await web("click the counter", ["click", "role=button[name=/^Count: /]"]);
 }
 await web("stop the perf trace", ["perf", "stop"], { includes: ["artifact: perf"] });
@@ -286,9 +288,10 @@ in the hand-over. Give each file a fixed `--name`, so the next run replaces it:
   snapshots, network, console) that `playwright show-trace` opens. Use it for the feature that is
   hard to debug, not for all of them.
 - `perf start --name <name>` and `perf stop` around the interaction whose cost a reviewer should
-  see: `<name>.json` in the same directory, Chrome's performance trace, which the CLI writes for
-  the Performance panel of Chrome's DevTools. Use it for the feature that promises to stay fast,
-  not for all of them.
+  see: `<name>.json` in the same directory, Chrome's performance trace, which the CLI's help says
+  the Performance panel of Chrome's DevTools loads. It is evidence beside a feature, never its
+  proof: a feature that promises a speed stays a draft (step 3 of the generator), with the trace
+  beside it for a reviewer. Record one where a reviewer should look, not in every driver.
 
 A video, trace or perf trace that was started must be stopped by the driver, also on the path
 where an assertion fails afterwards: stop them before the last assertions, or the file is
