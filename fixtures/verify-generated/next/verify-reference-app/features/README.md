@@ -20,7 +20,9 @@ Body: exactly these H2 sections, in this order, none empty:
 3. `Driving it with aletha verify`: what the driver does and what it asserts.
 4. `Gotchas`: what surprised the last person who drove it.
 
-No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty sections.
+No placeholders outside code: no `TODO`, no `TBD`, no marker in angle brackets, no empty sections.
+The lint skips inline code and code blocks: keep a marker there only where it stands for any value
+(`<id>` in a file name), never where this app has one.
 
 ## Adding a feature
 
