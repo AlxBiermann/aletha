@@ -375,6 +375,34 @@ describe("lintVerifySkill", () => {
     ]);
   });
 
+  it("refuses a module outside app.mjs and drivers/, which no run record binds", () => {
+    const input = withEntries((entries) => [
+      ...entries,
+      ...files("lib/helpers.mjs", "util.js", "features/seed.cjs", "references/types.mts"),
+      ...files("drivers/.shared.mjs", "drivers/lib/x.ts", "references/web.md", "data.json"),
+      { path: "drivers/lib", kind: "dir" },
+      { path: "lib/linked.mjs", kind: "symlink", target: "helpers.mjs", outside: false },
+      { path: "out.mjs", kind: "symlink", target: "../out.mjs", outside: true },
+      { path: "lib/dir.mjs", kind: "dir" },
+      { path: "scripts", kind: "dir" },
+      ...files("scripts/run.mjs"),
+    ]);
+    const rule =
+      "a module that is neither app.mjs nor a driver: no run record binds it, so an edit would not make a recorded run stale; move it into app.mjs or a driver";
+    expect(lines(input)).toEqual([
+      "out.mjs: symlink to ../out.mjs points out of the skill folder and is not followed; put the file itself here",
+      "drivers/lib: not a driver; drivers/ holds one <id>.mjs per feature map and nothing else",
+      `drivers/.shared.mjs: ${rule}`,
+      `drivers/lib/x.ts: ${rule}`,
+      `features/seed.cjs: ${rule}`,
+      `lib/helpers.mjs: ${rule}`,
+      `lib/linked.mjs: ${rule}`,
+      `references/types.mts: ${rule}`,
+      `util.js: ${rule}`,
+      "scripts/: not allowed in a generated skill (a protected name, so its PR would wait for a human); helpers belong in app.mjs or a driver",
+    ]);
+  });
+
   it("refuses a symlink that points out of the folder once, and reports groups in order", () => {
     const input = withEntries((entries) => [
       ...entries.filter((e) => e.path !== "app.mjs"),

@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/verify-skill/record*"
   - "packages/cli/src/verify-skill/skill-dir*"
   - "fixtures/verify-skill/verify-ok/**"
-last_verified: 2026-11-25
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -33,7 +33,10 @@ status: verified
   feature map with the findings and messages of `aletha map lint` (shared code in
   `packages/core/src/feature-map.ts`) and a kebab-case id, map and driver pairs (one regular
   `drivers/<id>.mjs` per map, nothing else in `drivers/`), the README rule (no table line, no line
-  naming a map file: the folder is the list), and protected names anywhere and in any case
+  naming a map file: the folder is the list), modules outside `app.mjs` and `drivers/` (a `.js`,
+  `.mjs`, `.cjs`, `.ts`, `.mts` or `.cts` file anywhere else, a dotfile in `drivers/` included, is
+  refused with the fix "move it into app.mjs or a driver", since no run record binds it; not
+  repeated under a folder with a protected name, #446), and protected names anywhere and in any case
   (`scripts/`, `AGENTS.md`, `CLAUDE.md`, `package.json`, lockfiles and pnpm config,
   `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`).
 - Run records (#370): a map with `status: verified` needs `features/<id>.run.json` that parses
@@ -47,7 +50,7 @@ status: verified
   `verify lint: <name> is a draft: no feature has a recorded passing run; run aletha verify drive <feature> --record (features: <ids>)`,
   exit 1.
 - Other files in `features/` (the run records), other folders (`references/`) and dotfiles in
-  `drivers/` (`.DS_Store`, as `drive.mjs` skips them) are allowed.
+  `drivers/` (`.DS_Store`, as `drive.mjs` skips them) are allowed, as long as none is a module.
 
 ## How to get to it (user POV)
 
@@ -64,7 +67,8 @@ a missing folder and for a folder without `SKILL.md`; and for each check one ref
 line and rule: a symlink out of the folder, missing `app.mjs`, missing `features/README.md`, no
 map, a renamed folder, a description without `Use when`, a missing `## Cleanup`, a placeholder,
 a map without `## Gotchas`, a map without driver, a driver without map, a stray file in
-`drivers/`, a table line and a map name in the README, and the four protected names. A last case
+`drivers/`, a table line and a map name in the README, a module in `lib/` and a dotfile module in
+`drivers/`, and the four protected names. A last case
 with four problems asserts the whole output: grouped order, one line each, the count. The record
 cases: `--require-verified` refuses the draft fixture, a hand-set `status: verified` is refused,
 then a copy whose driver is replaced by one without a browser is recorded with
@@ -98,7 +102,9 @@ next to a draft map is ignored.
   depend on.
 - A record is evidence for a reviewer, not a signature: a record written by hand with the right
   hashes passes. It binds `app.mjs`, the driver and the map, not `SKILL.md` (instructions the run
-  never reads), not a module they import from elsewhere in the skill, and not the app's source.
+  never reads) and not the app's source. A module elsewhere in the skill is refused by the lint
+  instead of bound (#446); `node:` and package imports, an import that leaves the skill folder and
+  one driver importing another stay outside the record.
 - The record cases record with a browserless driver so this drive needs no Playwright; the real
   browser record runs in the `verify-drive` drive.
 - `packages/cli/src/verify-skill/index.ts` also exports `installGenerator` for `aletha init`
