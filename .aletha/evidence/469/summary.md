@@ -17,7 +17,7 @@ This PR re-promotes the CLI bundle `tools/vendor/aletha.mjs` from `main` at `984
 
 - Nothing is needed for the merge itself. The gate keeps judging the ratchet by counts.
 - The next step, in its own PR that changes only `.aletha/baseline.json` and after this one is merged: write this repository's measured values once, from the repository root, with the four commands of PR #492: `out="$(mktemp -d)/eslint.json"`, then `ALETHA_ESLINT_PLUGIN="$PWD/tools/vendor/eslint-plugin.mjs" node_modules/.bin/eslint --config eslint.config.ratchet.js --format json --output-file "$out" packages tools` (it exits 1 because violations exist), then `node tools/vendor/aletha.mjs ratchet update --eslint-json "$out" --baseline .aletha/baseline.json --measure`, then `pnpm exec prettier --write .aletha/baseline.json`, and commit `.aletha/baseline.json`. Do not run it before this merge: the bundle on `main` today reads schema 1 only, and a schema 2 file would turn `main` red.
-- #401 asks for a promote that carries #133, #192, #399 and #400. All four are on `main` at `984032f`, so this bundle carries them: close #401 naming this PR, or tell its agent to check that first (`gh issue close 401 --comment "carried by the promote of #469"`).
+- Ticket #401 asks for a promote that carries #133, #192, #399 and #400. All four are on `main` at `984032f`, so this bundle carries them, and the two commands of that ticket's own P2 and P3 give the output it asks for with this bundle. It needs no promote of its own any more; end it naming this PR: `gh issue close 401 --comment "carried by the promote of ticket 469"`.
 
 ## Risks and deviations
 
