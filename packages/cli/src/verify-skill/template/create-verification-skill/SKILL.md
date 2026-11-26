@@ -198,7 +198,9 @@ shows a complete driver. What a good driver does:
   feature has one, with `ctx.run` against the data directory or the app's own interface.
 - It asserts a state the action itself produced: if what you assert (an alert, an error text, a
   checked box) is already on screen before the action, first reach a state without it (a fresh
-  page, or after an action that clears it), or the assertion proves nothing.
+  page, or after an action that clears it), or the assertion proves nothing. The exception is a
+  promise that a state survives the action, as a setting after a reload: there the state is on
+  screen before the action by design, and the driver asserts it again after the action.
 - It needs nothing a previous drive left: every run starts from the launch's fresh state.
 
 A journey the seed data cannot satisfy fails. Leave it failing, say in the map's `Gotchas` what is

@@ -46,7 +46,8 @@ status: verified
   organisation and framework), that `SKILL.md` must be complete before the first drive and is
   corrected after it, that `ctx.fail` does not return, that the driver asserts every bullet under
   `Sub-features`, each as a state its own action produced and not one already on screen before it
-  (#506), that a journey the driver cannot finish fails with its reason and stays a
+  (#506), unless the promise is that the state survives the action, as after a reload (#507),
+  that a journey the driver cannot finish fails with its reason and stays a
   draft instead of being cut down, and that the repository's formatter runs over the skill
   folder before a run is recorded. `references/web.md` names the session
   (`verify-<app>-<feature>-<8 hex>` of the skill folder and root, so two drives of one feature
