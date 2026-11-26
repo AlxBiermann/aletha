@@ -1,0 +1,2 @@
+codeowners ok: .github/CODEOWNERS
+packages/cli/Scripts/a.mjs ← **/scripts/**: a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths

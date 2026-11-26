@@ -1,0 +1,3 @@
+ratchet: .aletha/baseline.json is schema 1 and holds no measured values: an existing violation can still grow; write them with `aletha ratchet update --eslint-json <file> --measure`
+ratchet ok: 426 file(s) linted, 46 violation(s) within the baseline .aletha/baseline.json
+ratchet base ok: .aletha/baseline.json is within refs/remotes/origin/main

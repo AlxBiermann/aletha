@@ -1,0 +1,4 @@
+policy ok: .aletha/policy.json
+policy ok: fixtures/policy/cases/valid/auto-merge-off-without-override.json
+policy invalid: fixtures/policy/cases/invalid/autoMerge.override--missing-when-enabled.json
+  autoMerge.override: Invalid input: expected object, received undefined

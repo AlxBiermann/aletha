@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 469,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The committed bundles are the build of this tree's source",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "^promote: tools/vendor/aletha\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/469/P1.txt",
+      "sourceHash": "2c47532cfd3b3aa06ad11a09776f958c9d1cd96e543884402f13cff06fd36329",
+      "changeHash": "8a5e9feb2c79d6242b9672b15c2fea3105f5c63a5b0ea2d3c382f53fab1754f1"
+    },
+    {
+      "id": "P2",
+      "claim": "The bundle writes one verdict per group into the results file",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node tools/vendor/aletha.mjs gate run --config fixtures/gate/groups.json --results result.json; code=$?; cat result.json; exit $code'",
+      "expectExit": 1,
+      "expectOutput": "\"name\": \"aletha/guardrails\",\\n +\"conclusion\": \"success\"[\\s\\S]*\"name\": \"aletha/evidence\",\\n +\"conclusion\": \"failure\"",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/469/P2.txt",
+      "sourceHash": "2c47532cfd3b3aa06ad11a09776f958c9d1cd96e543884402f13cff06fd36329",
+      "changeHash": "8a5e9feb2c79d6242b9672b15c2fea3105f5c63a5b0ea2d3c382f53fab1754f1"
+    },
+    {
+      "id": "P3",
+      "claim": "The bundle prints the pull-request workflow that publishes with the bundle",
+      "command": "node tools/vendor/aletha.mjs gate workflow --cli \"node tools/vendor/aletha.mjs\"",
+      "expectExit": 0,
+      "expectOutput": "run: node tools/vendor/aletha\\.mjs gate publish --results ",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/469/P3.txt",
+      "sourceHash": "2c47532cfd3b3aa06ad11a09776f958c9d1cd96e543884402f13cff06fd36329",
+      "changeHash": "8a5e9feb2c79d6242b9672b15c2fea3105f5c63a5b0ea2d3c382f53fab1754f1"
+    },
+    {
+      "id": "P4",
+      "claim": "The bundle's gate publish refuses results that judged another commit",
+      "command": "GITHUB_TOKEN=dummy node tools/vendor/aletha.mjs gate publish --results fixtures/gate/results/red.json --sha 2222222222222222222222222222222222222222 --repo acme/widgets --api-url http://127.0.0.1:9",
+      "expectExit": 1,
+      "expectOutput": "nothing was published$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/469/P4.txt",
+      "sourceHash": "2c47532cfd3b3aa06ad11a09776f958c9d1cd96e543884402f13cff06fd36329",
+      "changeHash": "8a5e9feb2c79d6242b9672b15c2fea3105f5c63a5b0ea2d3c382f53fab1754f1"
+    },
+    {
+      "id": "P5",
+      "claim": "The bundle judges this repository's schema 1 baseline by counts and names the flag that writes the values",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'ALETHA_ESLINT_PLUGIN=\"$PWD/tools/vendor/eslint-plugin.mjs\" node_modules/.bin/eslint --config eslint.config.ratchet.js --format json --output-file eslint.json packages tools; node tools/vendor/aletha.mjs ratchet check --eslint-json eslint.json --baseline .aletha/baseline.json --base refs/remotes/origin/main'",
+      "expectExit": 0,
+      "expectOutput": "^ratchet: \\.aletha/baseline\\.json is schema 1 .*--measure.\\nratchet ok: [0-9]+ file\\(s\\) linted, [0-9]+ violation\\(s\\) within the baseline \\.aletha/baseline\\.json\\nratchet base ok: ",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/469/P5.txt",
+      "sourceHash": "2c47532cfd3b3aa06ad11a09776f958c9d1cd96e543884402f13cff06fd36329",
+      "changeHash": "8a5e9feb2c79d6242b9672b15c2fea3105f5c63a5b0ea2d3c382f53fab1754f1"
+    },
+    {
+      "id": "P6",
+      "claim": "The bundle's gate codeowners --check passes this repository and refuses a case variant of a protected name inside agentPaths",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node tools/vendor/aletha.mjs gate codeowners --check .github/CODEOWNERS && mkdir -p packages/cli/Scripts && echo \"// probe\" > packages/cli/Scripts/a.mjs && node tools/vendor/aletha.mjs gate codeowners --check .github/CODEOWNERS'",
+      "expectExit": 1,
+      "expectOutput": "^codeowners ok: \\.github/CODEOWNERS\\npackages/cli/Scripts/a\\.mjs ← \\*\\*/scripts/\\*\\*: a case variant of a protected name",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/469/P6.txt",
+      "sourceHash": "2c47532cfd3b3aa06ad11a09776f958c9d1cd96e543884402f13cff06fd36329",
+      "changeHash": "8a5e9feb2c79d6242b9672b15c2fea3105f5c63a5b0ea2d3c382f53fab1754f1"
+    },
+    {
+      "id": "P7",
+      "claim": "The bundle's policy check passes this repository's policy, accepts no autoMerge.override while auto-merge is off and refuses that while it is on",
+      "command": "node tools/vendor/aletha.mjs policy check && node tools/vendor/aletha.mjs policy check fixtures/policy/cases/valid/auto-merge-off-without-override.json && node tools/vendor/aletha.mjs policy check fixtures/policy/cases/invalid/autoMerge.override--missing-when-enabled.json",
+      "expectExit": 1,
+      "expectOutput": "^policy ok: \\.aletha/policy\\.json\\npolicy ok: fixtures/policy/cases/valid/auto-merge-off-without-override\\.json\\npolicy invalid: fixtures/policy/cases/invalid/autoMerge\\.override--missing-when-enabled\\.json\\n +autoMerge\\.override: ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/469/P7.txt",
+      "sourceHash": "2c47532cfd3b3aa06ad11a09776f958c9d1cd96e543884402f13cff06fd36329",
+      "changeHash": "8a5e9feb2c79d6242b9672b15c2fea3105f5c63a5b0ea2d3c382f53fab1754f1"
+    }
+  ]
+}
