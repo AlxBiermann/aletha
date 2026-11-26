@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 505,
+  "reviewer": "omp task Ticket505.Review505",
+  "changedHash": "f0087bddf680fd366ef3483a087375838c36b08677a5f95d1ad7e9ad182ab815",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/run.ts",
+      "line": 57,
+      "summary": "The new doc comment, and the Gotcha in .agents/skills/verify-aletha/features/verify-drive.md, say the budget and every wait of the run come from the clock, but closeSession (run.ts:174) still uses its own wall-clock AbortSignal.timeout(CLOSE_SECONDS * 1000); reword both to name this exception, or move closeSession onto scope.clock.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/run.test.ts",
+      "line": 157,
+      "summary": "expectBudgetEnds only checks that the clock's first wait is 5000 ms, not that the run asked for exactly one 5000 ms budget as the ticket requires for the first test; add an assertion such as clock.waits.filter(w => w.ms === 5000).length === 1, or check the wait list at the point the budget is aborted.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/run.test.ts",
+      "line": 88,
+      "summary": "The test TestClock never aborts the stop-grace waits that start.ts asks for (graceOver at start.ts:184 and stopGroup at start.ts:201), so a path that needs the grace would hang until the 60 s testTimeout instead of failing at once; let the test abort later waits once the budget has ended, or assert on what the clock was asked for, so such a hang fails clearly.",
+      "resolution": "wontfix: the budget SIGKILLs every group before a grace is asked, so the grace waits settle through group.ended; ending them early would change what the run reports, and a hang still fails at the test timeout"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/run.test.ts",
+      "line": 88,
+      "summary": "TestClock repeats the class in start.test.ts:42; move one shared copy into a test helper and import it in both files.",
+      "resolution": "wontfix: start.test.ts is outside the ticket's Scope and a shared test module needs an entry in the protected tools/gate/checks/dead-code.json"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/verify-drive.mjs",
+      "line": 67,
+      "summary": "listSessions reports every signal as 'killed (<signal>) after <n> s', so a crash such as SIGSEGV would be reported as a timeout; give that message only when list.error?.code === 'ETIMEDOUT' and report other signals as a plain failure.",
+      "resolution": "fixed"
+    }
+  ]
+}

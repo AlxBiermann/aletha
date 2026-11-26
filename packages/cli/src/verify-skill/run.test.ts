@@ -7,19 +7,27 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  watch,
   writeFileSync,
 } from "node:fs";
+import type { FSWatcher } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { dirname, join, resolve } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Clock } from "./process.ts";
+import { printVerdict, runVerify } from "./run.ts";
+import { resolveTarget } from "./target.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const FIXTURES = join(REPO_ROOT, "fixtures/verify-skill");
 
 const temps: string[] = [];
+const watchers: FSWatcher[] = [];
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  for (const watcher of watchers.splice(0)) watcher.close();
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -75,6 +83,91 @@ const driver = (body: string): string =>
     "}",
     "",
   ].join("\n");
+
+/** The clock of an in-process run: each wait the runner asks for is a signal only the test aborts. */
+class TestClock implements Clock {
+  readonly waits: { ms: number; controller: AbortController }[] = [];
+
+  after(ms: number): AbortSignal {
+    const controller = new AbortController();
+    this.waits.push({ ms, controller });
+    return controller.signal;
+  }
+}
+
+/**
+ * Resolves with the text of `file` once it holds text `ready` accepts, woken by `fs.watch` on its
+ * folder: an event, no timer.
+ */
+function appears(file: string, ready: (text: string) => boolean = () => true): Promise<string> {
+  return new Promise((resolve) => {
+    const check = (): void => {
+      const text = existsSync(file) ? readFileSync(file, "utf8") : null;
+      if (text !== null && ready(text)) resolve(text);
+    };
+    watchers.push(watch(dirname(file), check));
+    check();
+  });
+}
+
+/** A run's exit code and the output the CLI would print. */
+interface Outcome {
+  code: number;
+  out: string;
+}
+
+/** `verify drive counter` of `run`'s skill in this process, its budget `timeoutSeconds` from `clock`. */
+function driveInProcess(run: Run, clock: Clock, timeoutSeconds: number): Promise<Outcome> {
+  const target = resolveTarget({ skill: run.skill, root: run.root });
+  if (!target.ok) throw new Error(target.refusal);
+  const printed: string[] = [];
+  vi.spyOn(process.stdout, "write").mockImplementation((text: string | Uint8Array) => {
+    printed.push(String(text));
+    return true;
+  });
+  vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+    printed.push(`${args.join(" ")}\n`);
+  });
+  const cli = { node: process.execPath, script: BIN };
+  const options = { feature: "counter", timeoutSeconds, cli, clock };
+  return runVerify(target.value, options).then((result) => {
+    const code = printVerdict(result, target.value.lint.features.length);
+    vi.restoreAllMocks();
+    return { code, out: printed.join("") };
+  });
+}
+
+/** A driver that notes its `ctx.tempDir()` in the app's `temp-dir.txt`, then never settles. */
+const TEMP_DIR_DRIVER = driver(
+  [
+    "  const dir = await ctx.tempDir();",
+    "  (await import('node:fs')).writeFileSync(ctx.root + '/temp-dir.txt', dir);",
+    "  await new Promise(() => {});",
+  ].join("\n"),
+);
+
+/**
+ * Ends the budget of a run of `TEMP_DIR_DRIVER` once the driver wrote `temp-dir.txt` (or the run
+ * ended without it), then asserts the timeout's verdict, the one budget of 5000 ms the run asked
+ * the clock for, and that the noted temp dir is gone.
+ */
+async function expectBudgetEnds(run: Run, clock: TestClock, running: Promise<Outcome>) {
+  const noted = join(run.root, "temp-dir.txt");
+  const written = appears(noted, (text) => text.includes("aletha-verify-"));
+  const first = await Promise.race([written, running.then(() => "the run ended first")]);
+  expect(first).toContain("aletha-verify-");
+  const [budget] = clock.waits;
+  expect(budget?.ms).toBe(5000);
+  expect(clock.waits.filter(({ ms }) => ms === 5000)).toHaveLength(1);
+  budget?.controller.abort();
+  const { code, out } = await running;
+  expect(out.trimEnd().split("\n").slice(-2)).toEqual([
+    "✖ timeout: no verdict after 5 s",
+    "verify drive counter: failed",
+  ]);
+  expect(existsSync(first)).toBe(false);
+  expect(code).toBe(1);
+}
 
 describe("aletha verify drive: the verdict is the runner's", () => {
   it("passes a driver whose expectations hold and shows the launched URL as <url>", () => {
@@ -211,25 +304,37 @@ describe("aletha verify drive: the run's process", () => {
     expect(code).toBe(0);
   });
 
-  it("fails a run past its budget, stops it, and removes its temp dirs", () => {
-    const run = setup({
-      "drivers/counter.mjs": driver(
-        [
-          "  const dir = await ctx.tempDir();",
-          "  (await import('node:fs')).writeFileSync(ctx.root + '/temp-dir.txt', dir);",
-          "  await new Promise(() => {});",
-        ].join("\n"),
-      ),
-    });
-    const { code, out } = drive(run, ["--timeout", "5"]);
-    expect(out.trimEnd().split("\n").slice(-2)).toEqual([
-      "✖ timeout: no verdict after 5 s",
-      "verify drive counter: failed",
+  it("fails a run past its budget, stops it, and removes its temp dirs", async () => {
+    const run = setup({ "drivers/counter.mjs": TEMP_DIR_DRIVER });
+    const clock = new TestClock();
+    const running = driveInProcess(run, clock, 5);
+    await expectBudgetEnds(run, clock, running);
+  });
+
+  it("fails a run past its budget when its app is slow to start", async () => {
+    const app = readFileSync(join(FIXTURES, "verify-ok/app.mjs"), "utf8").replace(
+      "export async function launch(ctx) {",
+      [
+        "export async function launch(ctx) {",
+        "  const { existsSync, watch, writeFileSync } = await import('node:fs');",
+        "  const release = ctx.root + '/release';",
+        "  await new Promise((go) => {",
+        "    const watcher = watch(ctx.root, () => { if (existsSync(release)) { watcher.close(); go(); } });",
+        "    writeFileSync(ctx.root + '/launching', '');",
+        "  });",
+      ].join("\n"),
+    );
+    const run = setup({ "drivers/counter.mjs": TEMP_DIR_DRIVER, "app.mjs": app });
+    const clock = new TestClock();
+    const running = driveInProcess(run, clock, 5);
+    const held = await Promise.race([
+      appears(join(run.root, "launching")).then(() => true),
+      running.then(() => false),
     ]);
-    const dir = readFileSync(join(run.root, "temp-dir.txt"), "utf8");
-    expect(dir).toContain("aletha-verify-");
-    expect(existsSync(dir)).toBe(false);
-    expect(code).toBe(1);
+    expect(held).toBe(true);
+    expect(clock.waits.map(({ ms }) => ms)).toEqual([5000]);
+    writeFileSync(join(run.root, "release"), "");
+    await expectBudgetEnds(run, clock, running);
   });
 
   it("checks launch's result and still stops what it started", () => {

@@ -17,7 +17,7 @@ covers:
   - "packages/cli/src/verify-skill/target*"
   - "packages/core/src/verify-skill*"
   - "fixtures/verify-skill/**"
-last_verified: 2026-11-25
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -136,3 +136,13 @@ drive against the broken page prints
   fixture edit), so every recorded drive runs in a copy.
 - `packages/cli/src/verify-skill/index.ts` also exports `installGenerator` for `aletha init`
   (#468); that line changes nothing `verify drive` does. Its feature is `init`.
+- The run's budget (`--timeout`) and the waits of its calls (start, stop grace) come from one
+  `Clock` (`process.ts`); only the browser close after the run keeps its own 60 s on the wall
+  clock. The CLI uses the system clock, so a real run past its budget is stopped on wall time (the
+  `verify-slow` drive with `--timeout 2`). `runVerify` takes another clock in its options: the
+  budget tests of `run.test.ts` run in-process and end the budget only after the event they need
+  (the driver wrote `temp-dir.txt`), so a slow start under load cannot end it first (#505).
+- Each `playwright cli list --all` of the driver (`listSessions`) is killed with SIGKILL after
+  120 s and fails the drive with `playwright cli list --all: killed (SIGKILL) after 120 s`; on
+  2026-11-26 one hung 15 minutes at load 14 to 22 (#505). The driver's other `spawnSync` calls
+  have no deadline.

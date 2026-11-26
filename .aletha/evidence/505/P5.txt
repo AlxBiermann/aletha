@@ -1,0 +1,299 @@
+## doctor passes on the fixture skill and app
+$ aletha verify doctor --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app   (cwd: temp copy)
+verify doctor ok: verify-ok (1 feature(s))
+exit 0
+ok
+
+## list prints each feature with its map's status
+$ aletha verify list --skill fixtures/verify-skill/verify-ok   (cwd: temp copy)
+counter	draft
+exit 0
+ok
+
+## an unknown feature is refused naming the known ones
+$ aletha verify drive nope --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app   (cwd: temp copy)
+verify drive: unknown feature "nope"; features: counter
+exit 1
+ok
+
+## a root without a verify skill and no --skill is refused
+$ aletha verify list --root fixtures/verify-skill/app   (cwd: temp copy)
+verify list: no verify skill in fixtures/verify-skill/app/.agents/skills; pass --skill <dir>
+exit 1
+ok
+
+## an app.mjs without launch is refused with its fix
+$ aletha verify doctor --skill verify-ok --root app   (cwd: temp copy)
+✖ doctor: app.mjs: no exported function "launch"; export async function launch(ctx) that resolves to { url, stop }
+verify doctor failed: verify-ok
+exit 1
+ok
+
+## a failed doctor stops the run before launch
+$ aletha verify drive counter --skill verify-ok --root app   (cwd: temp copy)
+✖ doctor: not installed; run the install
+verify drive counter: failed
+exit 1
+ok
+
+## a feature drives to a pass through a real browser
+$ aletha verify drive counter --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+## open the app
+$ aletha drive web open <url> --session verify-ok-counter
+| opened: <url> (session verify-ok-counter)
+exit 0
+## the counter starts at 0
+$ aletha drive web snapshot --session verify-ok-counter
+| - 'button "Count: 0" [ref=e2]'
+exit 0
+## click the counter
+$ aletha drive web click #count --session verify-ok-counter
+| ok: click #count
+exit 0
+## one click counts to 1
+$ aletha drive web snapshot --session verify-ok-counter
+| - 'button "Count: 1" [active] [ref=e3]'
+exit 0
+## stop node
+$ node serve.mjs
+killed by SIGTERM
+## close the browser session
+$ aletha drive web close --session verify-ok-counter
+| closed: session verify-ok-counter
+exit 0
+verify drive counter: ok
+exit 0
+ok
+
+playwright cli list: no session verify-ok-counter
+
+## a page whose button does not count fails the run in the feature's step
+$ aletha verify drive counter --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app-broken
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+## open the app
+$ aletha drive web open <url> --session verify-ok-counter
+| opened: <url> (session verify-ok-counter)
+exit 0
+## the counter starts at 0
+$ aletha drive web snapshot --session verify-ok-counter
+| - 'button "Count: 0" [ref=e2]'
+exit 0
+## click the counter
+$ aletha drive web click #count --session verify-ok-counter
+| ok: click #count
+exit 0
+## one click counts to 1
+$ aletha drive web snapshot --session verify-ok-counter
+| - 'button "Count: 0" [active] [ref=e2]'
+exit 0
+## stop node
+$ node serve.mjs
+killed by SIGTERM
+## close the browser session
+$ aletha drive web close --session verify-ok-counter
+| closed: session verify-ok-counter
+exit 0
+✖ counter: one click counts to 1: expected output to contain "button \"Count: 1\""
+verify drive counter: failed
+exit 1
+ok
+
+playwright cli list: no session verify-ok-counter
+
+## a passing drive with --record writes the run record and marks the map verified
+$ aletha verify drive counter --record --skill verify-ok --root app   (cwd: temp copy)
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+## open the app
+$ aletha drive web open <url> --session verify-ok-counter
+| opened: <url> (session verify-ok-counter)
+exit 0
+## the counter starts at 0
+$ aletha drive web snapshot --session verify-ok-counter
+| - 'button "Count: 0" [ref=e2]'
+exit 0
+## click the counter
+$ aletha drive web click #count --session verify-ok-counter
+| ok: click #count
+exit 0
+## one click counts to 1
+$ aletha drive web snapshot --session verify-ok-counter
+| - 'button "Count: 1" [active] [ref=e3]'
+exit 0
+## stop node
+$ node serve.mjs
+killed by SIGTERM
+## close the browser session
+$ aletha drive web close --session verify-ok-counter
+| closed: session verify-ok-counter
+exit 0
+recorded features/counter.run.json: features/counter.md is verified, last_verified 2026-11-26
+verify drive counter: ok
+exit 0
+ok
+
+playwright cli list: no session verify-ok-counter
+
+## list shows the recorded feature as verified
+$ aletha verify list --skill verify-ok   (cwd: temp copy)
+counter	verified
+exit 0
+ok
+
+## an edit after the run leaves the map verified but unrecorded
+$ aletha verify list --skill verify-ok   (cwd: temp copy)
+counter	unrecorded
+exit 0
+ok
+
+## a failed drive with --record removes the record and makes the map a draft
+$ aletha verify drive counter --record --skill verify-ok --root app-broken   (cwd: temp copy)
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+## open the app
+$ aletha drive web open <url> --session verify-ok-counter
+| opened: <url> (session verify-ok-counter)
+exit 0
+## the counter starts at 0
+$ aletha drive web snapshot --session verify-ok-counter
+| - 'button "Count: 0" [ref=e2]'
+exit 0
+## click the counter
+$ aletha drive web click #count --session verify-ok-counter
+| ok: click #count
+exit 0
+## one click counts to 1
+$ aletha drive web snapshot --session verify-ok-counter
+| - 'button "Count: 0" [active] [ref=e2]'
+exit 0
+## stop node
+$ node serve.mjs
+killed by SIGTERM
+## close the browser session
+$ aletha drive web close --session verify-ok-counter
+| closed: session verify-ok-counter
+exit 0
+features/counter.md is a draft; removed features/counter.run.json
+✖ counter: one click counts to 1: expected output to contain "button \"Count: 1\""
+verify drive counter: failed
+exit 1
+ok
+
+playwright cli list: no session verify-ok-counter
+
+## list shows the feature as a draft again
+$ aletha verify list --skill verify-ok   (cwd: temp copy)
+counter	draft
+exit 0
+ok
+
+## a driver that catches the failure and prints the verdict line itself still fails
+$ aletha verify drive counter --skill verify-ok --root app   (cwd: temp copy)
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+## open the app
+$ aletha drive web open <url> --session verify-ok-counter
+| opened: <url> (session verify-ok-counter)
+exit 0
+## the counter starts at 0
+$ aletha drive web snapshot --session verify-ok-counter
+| - 'button "Count: 0" [ref=e2]'
+exit 0
+## click the counter
+$ aletha drive web click #count --session verify-ok-counter
+| ok: click #count
+exit 0
+## one click counts to 1
+$ aletha drive web snapshot --session verify-ok-counter
+| - 'button "Count: 0" [active] [ref=e2]'
+exit 0
+| verify drive counter: ok
+## stop node
+$ node serve.mjs
+killed by SIGTERM
+## close the browser session
+$ aletha drive web close --session verify-ok-counter
+| closed: session verify-ok-counter
+exit 0
+✖ counter: one click counts to 1: expected output to contain "button \"Count: 1\""
+verify drive counter: failed
+exit 1
+ok
+
+the run's aletha-verify-* temp dir is gone
+
+playwright cli list: no session verify-ok-counter
+
+## a server that never prints its ready line fails the launch at the start's timeout
+$ aletha verify drive counter --skill fixtures/verify-skill/verify-slow --root fixtures/verify-skill/app
+## start node
+$ node serve.mjs
+| listening on http://127.0.0.1:60933/
+node not ready after 3 s; killed by SIGTERM
+## close the browser session
+$ aletha drive web close --session verify-slow-counter
+| closed: session verify-slow-counter was not open
+exit 0
+✖ launch: node not ready after 3 s
+verify drive counter: failed
+exit 1
+ok
+
+## the run's own --timeout ends the run first and kills the server
+$ aletha verify drive counter --skill fixtures/verify-skill/verify-slow --root fixtures/verify-skill/app --timeout 2
+## start node
+$ node serve.mjs
+| listening on http://127.0.0.1:60994/
+stopped: the run's time ran out; killed by SIGKILL
+## close the browser session
+$ aletha drive web close --session verify-slow-counter
+| closed: session verify-slow-counter was not open
+exit 0
+✖ timeout: no verdict after 2 s
+verify drive counter: failed
+exit 1
+ok
+
+## a drive killed with SIGKILL once its app is up
+$ aletha verify drive counter --skill verify-ok --root app
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+| driving
+killed by SIGKILL
+
+ps: the server's process group outlived the killed run
+
+## a dry run lists the leftovers and changes nothing
+$ aletha verify cleanup --skill verify-ok --root app --dry-run
+would stop process group N (node) of aletha-verify-XXXXXX
+would remove aletha-verify-XXXXXX
+verify cleanup --dry-run: would stop 1 process group(s), would remove 1 temp dir(s)
+exit 0
+ok
+
+## cleanup stops the stranded server and removes the run's dir
+$ aletha verify cleanup --skill verify-ok --root app
+stopped process group N (node) of aletha-verify-XXXXXX
+removed aletha-verify-XXXXXX
+verify cleanup: stopped 1 process group(s), removed 1 temp dir(s)
+exit 0
+ok
+
+ps: no process of the server's group is left; the run's temp dir is gone
+
+drive verify-drive: ok

@@ -11,7 +11,7 @@ import { answerCall, ending, runCommand } from "./calls.ts";
 import type { HostReply, HostSpec } from "./host.ts";
 import { RunOutput } from "./output.ts";
 import { RunResources, SYSTEM_CLOCK, guardSignals, superviseGroup } from "./process.ts";
-import type { GroupExit } from "./process.ts";
+import type { Clock, GroupExit } from "./process.ts";
 import { RunDirs } from "./run-dirs.ts";
 import { record } from "./scope.ts";
 import type { CallScope, RunState, AlethaCli } from "./scope.ts";
@@ -52,11 +52,16 @@ function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return { ...Object.fromEntries(kept), NO_COLOR: "1", FORCE_COLOR: "0" };
 }
 
-/** A run to start: the skill and app, the feature (null: doctor only), the budget, the CLI. */
+/**
+ * A run to start: the skill and app, the feature (null: doctor only), the budget, the CLI, and the
+ * clock the budget and the waits of the run's calls come from (default: the system's); the browser
+ * close after the run keeps its own wall-clock limit.
+ */
 export interface VerifyRunOptions {
   readonly feature: string | null;
   readonly timeoutSeconds: number;
   readonly cli: AlethaCli;
+  readonly clock?: Clock;
 }
 
 /**
@@ -188,7 +193,7 @@ export async function runVerify(
   target: VerifyTarget,
   options: VerifyRunOptions,
 ): Promise<VerifyRunResult> {
-  const { feature } = options;
+  const { feature, clock = SYSTEM_CLOCK } = options;
   const session = feature === null ? null : `${target.lint.name}-${feature}`;
   const state: RunState = {
     steps: verifyRunSteps(feature),
@@ -205,13 +210,13 @@ export async function runVerify(
   });
   const dirs = new RunDirs(target.skill, resources);
   const release = guardSignals(resources);
-  const budget = AbortSignal.timeout(options.timeoutSeconds * 1000);
+  const budget = clock.after(options.timeoutSeconds * 1000);
   const output = new RunOutput(
     (text) => process.stdout.write(text),
     () => state.url,
   );
   const env = runEnvironment(process.env);
-  const scope = { cli: options.cli, root: target.root, env, dirs, clock: SYSTEM_CLOCK };
+  const scope = { cli: options.cli, root: target.root, env, dirs, clock };
   const callScope: CallScope = { ...scope, state, resources, budget, output };
   const drivers = target.lint.features.map(({ id }) => ({ id, file: `drivers/${id}.mjs` }));
   const spec: HostSpec = {
