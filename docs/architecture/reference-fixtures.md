@@ -140,9 +140,10 @@ followed.
   maps' `last_verified`.
 - **Generated verify skills** (#372). `fixtures/verify-generated/<fixture>/verify-<app>/` holds
   what V-1's generator wrote for the reference fixture of that name, with its run records; the
-  first is `fixtures/verify-generated/vite-react/verify-reference-app/` (features `counter` and
-  `todos` verified, `dark-mode` a draft: `aletha drive web` cannot load a page again or read its
-  colours). How one is produced: the fixture's tracked files are copied to a folder outside this
+  first is `fixtures/verify-generated/vite-react/verify-reference-app/` (features `counter`,
+  `todos` and `dark-mode` verified; `dark-mode` was a draft until #495 generated that one feature
+  again with `aletha drive web reload` and `style`, the other features' files and records
+  unchanged). How one is produced: the fixture's tracked files are copied to a folder outside this
   repo and committed there as a fresh git repository, the copy gets its install and
   `aletha verify install`, and an agent follows the installed `create-verification-skill` to its
   end, reading only the copy and the generator, never the `verify-aletha` skill, whose
