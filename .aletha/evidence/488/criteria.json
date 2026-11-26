@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 488,
+  "hash": "a212654d9eccbac76fa8a615253561fe55c20546991c3a2b935badfa81b1df30",
+  "criteria": "- [ ] **P1** Without any fixture install the test passes: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** With an install and build output present in every reference fixture the test passes: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'for f in electron next vite-react; do mkdir -p fixtures/reference/$f/node_modules/marker fixtures/reference/$f/.next fixtures/reference/$f/dist; done && pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts'` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-25",
+  "changes": []
+}

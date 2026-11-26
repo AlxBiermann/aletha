@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 488,
+  "reviewer": "omp task Ticket488.Review488",
+  "changedHash": "7bb8524fb9d1c3484d0095ca1075f2818f4a5ca173d1c9a31a1ef735acc6439c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/gate-plan.test.ts",
+      "line": 128,
+      "summary": "UNTRACKED duplicates the constant of the same name in .agents/skills/verify-aletha/drivers/init-detect.mjs:20 with a different list (the driver lacks coverage, .playwright-cli, out); bring the driver's list in line in a follow-up, or name it in each comment, so the two do not drift.",
+      "resolution": "wontfix: the driver is outside this ticket's Scope and already skips what its detection reads; the difference is named under Risks and deviations in summary.md for the orchestrator to decide on a ticket."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/gate-plan.test.ts",
+      "line": 125,
+      "summary": "The comment says the list holds the directories the root .gitignore names, but .aletha/.cache/ and .DS_Store are not filtered, so a Finder .DS_Store is still copied and committed in the scratch repo (harmless to the assertions); either add .DS_Store or word the comment as \"the directories an install, build or drive leaves\".",
+      "resolution": "wontfix: the comment's first clause already limits the list to directories an install, a build or a drive leaves in a reference fixture; .DS_Store is a file and .aletha/.cache/ cannot appear inside a fixture, and neither changes an assertion."
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/488/summary.md",
+      "line": null,
+      "summary": "The summary says the repro ran on \"the test file of origin/main (57b6384)\", but origin/main has moved to d602287c; call 57b6384 the branch base, or rebase before ship.",
+      "resolution": "fixed"
+    }
+  ]
+}

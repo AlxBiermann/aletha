@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import {
   GATE_CONFIG_PATH,
   RATCHET_ESLINT_CONFIG_PATH,
@@ -118,6 +118,25 @@ function plannedRepo(name: string): string {
     cpSync(join(REACT_FIXTURES, file), join(dir, "src", file));
   }
   commitAsMain(dir);
+  return dir;
+}
+
+/**
+ * Directories an install, a build or a drive leaves in a reference fixture and git does not
+ * track: those the root `.gitignore` names, and Next's default output directories.
+ */
+const UNTRACKED = ["node_modules", "dist", "coverage", ".playwright-cli", ".next", "out"];
+
+/**
+ * A copy of the reference fixture `stack` as the repository tracks it, so the planned gate sees
+ * the same files in a fresh checkout and in one where the fixture is installed or built.
+ */
+function referenceCopy(stack: string): string {
+  const dir = join(SCRATCH, `reference-${stack}`);
+  cpSync(join(REPO_ROOT, "fixtures/reference", stack), dir, {
+    recursive: true,
+    filter: (source) => !UNTRACKED.includes(basename(source)),
+  });
   return dir;
 }
 
@@ -238,8 +257,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
   it.each(["vite-react", "next", "electron"])(
     "is accepted by the runner in a copy of the %s reference fixture, its preset loaded",
     async (stack) => {
-      const dir = join(SCRATCH, `reference-${stack}`);
-      cpSync(join(REPO_ROOT, "fixtures/reference", stack), dir, { recursive: true });
+      const dir = referenceCopy(stack);
       const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
         scripts?: Record<string, string>;
       };
