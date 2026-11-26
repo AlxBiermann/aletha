@@ -62,10 +62,10 @@ followed.
   keeps the build output under the ignored name above. The fixture has no TypeScript file, so
   `next build` writes no `tsconfig.json` or `next-env.d.ts`. The `reference-next` driver checks the
   build and start part after a local build: no recorded connection, nothing new for git.
-- **Generated verify skill: Next.js** (#373, generated again by #507).
-  `fixtures/verify-generated/next/verify-reference-app/` is what a fresh agent wrote by following
-  the installed generator `create-verification-skill` from step 1, after #504 and #507's own
-  template fixes, in a scratch copy of `fixtures/reference/next/` (tracked files only,
+- **Generated verify skill: Next.js** (#373, generated again by #507 and by #521).
+  `fixtures/verify-generated/next/verify-reference-app/` is what a fresh agent wrote on
+  2026-11-26 by following the installed generator `create-verification-skill` from step 1, with
+  the template after #520, in a scratch copy of `fixtures/reference/next/` (tracked files only,
   `git init`, the fixture's install and build), copied here unchanged. It launches the built app
   with the package's own script, `pnpm run start -H 127.0.0.1 -p 0` with
   `NEXT_TELEMETRY_DISABLED=1`, waits for `✓ Ready in` and takes the address from the `Local:`
@@ -159,7 +159,12 @@ followed.
   (#506): `fixtures/verify-generated` is in `.prettierignore`, because the generator runs the
   formatter of the repository it works in, a fixture copy has none, and this repo's Prettier may
   not rewrite a cold run's output (a rewrite of `app.mjs`, a driver or a map would also make the
-  run records stale). `lint` still reads them.
+  run records stale). `lint` does not read them either (#521, owner's decision): a cold run in a
+  fixture copy cannot see this repo's ESLint rules, and the Next.js skill's `drivers/todos.mjs`
+  holds two `no-useless-assignment` findings that stay as written. What judges them is
+  `aletha verify lint` and their drives; `secrets` and `repo-files` read every file git would
+  commit, these included; `dead-code`, `ratchet`, `boundaries` and `typecheck` look only at
+  `packages/` and `tools/`, `skills`, `feature-map` and `map-drift` only at `.agents/skills/`.
   `aletha verify lint <folder> --require-verified` needs only the root install and is a ticket's
   proof in `gate-exec`. A drive
   (`aletha verify drive <feature> --skill <folder> --root fixtures/reference/<fixture>`) needs the
