@@ -1,5 +1,5 @@
 import { RatchetInputError, parseBaseline } from "@aletha/core";
-import type { KnownCounts } from "@aletha/core";
+import type { Baseline } from "@aletha/core";
 
 /** A refusal: its lines go to stderr and the command exits 1. */
 export class RatchetFailure extends Error {
@@ -15,14 +15,10 @@ export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * Parses baseline JSON `text` into its counts and cleared rules; a refusal starts with `header` and
- * names each key path.
- */
-export function parseBaselineText(text: string, header: string): KnownCounts {
+/** Parses baseline JSON `text`; a refusal starts with `header` and names each key path. */
+export function parseBaselineText(text: string, header: string): Baseline {
   try {
-    const { counts, cleared } = parseBaseline(JSON.parse(text) as unknown);
-    return { counts, cleared };
+    return parseBaseline(JSON.parse(text) as unknown);
   } catch (error) {
     const issues = error instanceof RatchetInputError ? error.issues : [errorText(error)];
     throw new RatchetFailure([header, ...issues.map((line) => `  ${line}`)]);

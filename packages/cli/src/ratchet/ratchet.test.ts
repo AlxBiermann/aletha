@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
+import { parseBaseline, serializeBaseline } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -129,8 +130,9 @@ describe("aletha ratchet", () => {
       out: `ratchet update --init: wrote ${BASELINE}, 2 violation(s) in 2 file(s)\n`,
     });
     expect(JSON.parse(read(dir))).toEqual({
-      schema: 1,
+      schema: 2,
       counts: { "src/a.ts": { "no-unused-vars": 1 }, "src/b.ts": { eqeqeq: 1 } },
+      values: {},
     });
     expect(ratchet(dir, "check", TWO)).toEqual({
       code: 0,
@@ -178,8 +180,9 @@ describe("aletha ratchet", () => {
         `ratchet update: wrote ${BASELINE}, 1 count(s) lowered, 1 violation(s) remain\n`,
     });
     expect(JSON.parse(read(dir))).toEqual({
-      schema: 1,
+      schema: 2,
       counts: { "src/b.ts": { eqeqeq: 1 } },
+      values: {},
       cleared: ["no-unused-vars"],
     });
     expect(ratchet(dir, "update", ONE)).toEqual({
@@ -246,9 +249,9 @@ describe("aletha ratchet", () => {
       expect(read(dir)).toBe(text);
     });
 
-    it("P5: check and update reject a baseline whose schema is not 1", () => {
+    it("P5: check and update reject a baseline whose schema is not 1 or 2", () => {
       const dir = workspace();
-      const text = JSON.stringify({ schema: 2, counts: {} });
+      const text = JSON.stringify({ schema: 3, counts: {} });
       writeFileSync(join(dir, BASELINE), text);
       for (const action of ["check", "update"]) {
         const { code, out } = ratchet(dir, action, TWO);
@@ -333,8 +336,9 @@ describe("aletha ratchet", () => {
 
     // The warning counts; the eqeqeq violation under eslint-disable is suppressed and does not.
     const expected = {
-      schema: 1,
+      schema: 2,
       counts: { "src/a.js": { eqeqeq: 1, "no-console": 1, "no-unused-vars": 1 } },
+      values: {},
     };
 
     it("P6: absolute filePaths become repo-relative POSIX keys", () => {
@@ -463,13 +467,13 @@ describe("aletha ratchet", () => {
 
     it("messages: a message without a position shows the path; a line break becomes a space", () => {
       const dir = initialised();
-      const message = "File has too many lines (500).\n  Maximum allowed is 400.";
-      writeResults(dir, "odd.json", [["src/c.ts", [{ ruleId: "max-lines", message }]]]);
+      const message = "Function has too many statements (50).\n  Maximum allowed is 40.";
+      writeResults(dir, "odd.json", [["src/c.ts", [{ ruleId: "max-statements", message }]]]);
       const { code, out } = ratchet(dir, "check", "odd.json");
       expect(code).toBe(1);
       expect(out).toContain(
-        "src/c.ts: max-lines 1 > 0 allowed\n" +
-          "  src/c.ts File has too many lines (500). Maximum allowed is 400.\n" +
+        "src/c.ts: max-statements 1 > 0 allowed\n" +
+          "  src/c.ts Function has too many statements (50). Maximum allowed is 40.\n" +
           "ratchet check failed",
       );
     });
@@ -481,17 +485,17 @@ describe("aletha ratchet", () => {
         [
           "src/c.ts",
           [
-            { ruleId: "max-lines", message: coloured, line: 3 },
-            { ruleId: "max-lines", message: "column only", column: 5 },
-            { ruleId: "max-lines", message: "Expected one of:\n[x] or [y]", line: 4 },
-            { ruleId: "max-lines", message: "col\t[error] here", line: 5 },
+            { ruleId: "max-statements", message: coloured, line: 3 },
+            { ruleId: "max-statements", message: "column only", column: 5 },
+            { ruleId: "max-statements", message: "Expected one of:\n[x] or [y]", line: 4 },
+            { ruleId: "max-statements", message: "col\t[error] here", line: 5 },
           ],
         ],
       ]);
       const { code, out } = ratchet(dir, "check", "raw.json");
       expect(code).toBe(1);
       expect(out).toContain(
-        "src/c.ts: max-lines 4 > 0 allowed\n" +
+        "src/c.ts: max-statements 4 > 0 allowed\n" +
           "  src/c.ts column only\n" +
           "  src/c.ts:3 red text second part third\n" +
           "  src/c.ts:4 Expected one of: [x] or [y]\n" +
@@ -783,19 +787,20 @@ describe("aletha ratchet", () => {
           `ratchet update: wrote ${BASELINE}, 0 count(s) lowered, 1 new rule(s) admitted, 3 violation(s) remain\n`,
       });
       expect(JSON.parse(read(dir))).toEqual({
-        schema: 1,
+        schema: 2,
         counts: {
           "src/a.ts": { "no-unused-vars": 1 },
           "src/b.ts": { eqeqeq: 1 },
           "src/c.ts": { "prefer-const": 1 },
         },
+        values: {},
       });
       expect(ratchet(dir, "check", THREE).code).toBe(0);
     });
 
     it("admit: sums a new rule over its files and lowers known counts in the same run", () => {
       const dir = initialised();
-      const long = (line: number): Message => ({ ruleId: "max-lines", message: "long", line });
+      const long = (line: number): Message => ({ ruleId: "max-statements", message: "long", line });
       writeResults(dir, "mixed.json", [
         ["src/a.ts", []],
         ["src/b.ts", [{ ruleId: "eqeqeq", message: "within the baseline", line: 5 }]],
@@ -806,16 +811,17 @@ describe("aletha ratchet", () => {
         code: 0,
         out:
           "lowered: src/a.ts: no-unused-vars 1 → 0\n" +
-          "admitted: max-lines 3 count(s) in 2 file(s)\n" +
+          "admitted: max-statements 3 count(s) in 2 file(s)\n" +
           `ratchet update: wrote ${BASELINE}, 1 count(s) lowered, 1 new rule(s) admitted, 4 violation(s) remain\n`,
       });
       expect(JSON.parse(read(dir))).toEqual({
-        schema: 1,
+        schema: 2,
         counts: {
           "src/b.ts": { eqeqeq: 1 },
-          "src/c.ts": { "max-lines": 2 },
-          "src/d.ts": { "max-lines": 1 },
+          "src/c.ts": { "max-statements": 2 },
+          "src/d.ts": { "max-statements": 1 },
         },
+        values: {},
         cleared: ["no-unused-vars"],
       });
     });
@@ -848,7 +854,9 @@ describe("aletha ratchet", () => {
       expect(ratchet(dir, "update", THREE, "--init").code).toBe(0);
       expect(ratchet(dir, "update", TWO).code).toBe(0);
       const cleared = read(dir);
-      expect(cleared).toContain('  },\n  "cleared": [\n    "prefer-const"\n  ]\n}\n');
+      expect(cleared).toContain(
+        '  },\n  "values": {},\n  "cleared": [\n    "prefer-const"\n  ]\n}\n',
+      );
       const { code, out } = admit(dir, THREE);
       expect(code).toBe(1);
       expect(out).toContain("src/c.ts: prefer-const 1 > 0 allowed\n");
@@ -958,5 +966,311 @@ describe("aletha ratchet", () => {
           BASE_FIX,
       });
     });
+  });
+});
+
+describe("aletha ratchet: measured values", () => {
+  const MEASURED = "measured.json";
+  const COMPLEXITY_GROWN = "measured-complexity-grown.json";
+  const LINES_GROWN = "measured-lines-grown.json";
+  const SHRUNK = "measured-shrunk.json";
+  const UNREADABLE = "measured-unreadable.json";
+  const SCHEMA_2 = "baseline-measured.json";
+  const SCHEMA_1 = "baseline-measured-v1.json";
+  /** Stage 0's patterns (`tools/gate/checks/ratchet.mjs`): the output must keep matching them. */
+  const OK =
+    /^ratchet ok: .*\n(?:ratchet base: new rule .* admitted: .*\n)*(?:ratchet base ok: |ratchet base: no baseline at )/m;
+  const SLACK = /^ratchet ok: .*; \d+ count\(s\) below it/m;
+  const FIX_VALUE =
+    "fix: an existing violation grew: bring the function or file back to its recorded value or " +
+    "below; the baseline only shrinks\n";
+  const NOTICE = `ratchet: ${BASELINE} is schema 1 and holds no measured values: an existing violation can still grow; write them with \`aletha ratchet update --eslint-json <file> --measure\`\n`;
+  const OK_LINE = `ratchet ok: 3 file(s) linted, 4 violation(s) within the baseline ${BASELINE}`;
+  const complexity = (value: number, line: number): Message => ({
+    ruleId: "complexity",
+    message: `Function 'f' has a complexity of ${String(value)}. Maximum allowed is 10.`,
+    line,
+    column: 1,
+  });
+
+  /** A temp dir whose baseline is a copy of the fixture `name`. */
+  function withBaseline(name: string): string {
+    const dir = workspace();
+    copyFileSync(join(dir, name), join(dir, BASELINE));
+    return dir;
+  }
+
+  /** Rewrites the baseline in `dir` with `change` applied to its parsed values. */
+  function editValues(
+    dir: string,
+    change: (values: Record<string, Record<string, number[]>>) => void,
+  ) {
+    const baseline = JSON.parse(read(dir)) as { values: Record<string, Record<string, number[]>> };
+    change(baseline.values);
+    writeFileSync(join(dir, BASELINE), JSON.stringify(baseline));
+  }
+
+  it("measured: check refuses a function already over complexity that grew, count unchanged", () => {
+    const dir = withBaseline(SCHEMA_2);
+    expect(ratchet(dir, "check", COMPLEXITY_GROWN)).toEqual({
+      code: 1,
+      out:
+        "src/a.js: complexity value 14 > 13 allowed\n" +
+        "  src/a.js:3:1 Function 'run' has a complexity of 14. Maximum allowed is 10.\n" +
+        "ratchet check failed: 0 count(s) above the baseline, 0 message(s) without a rule id, 1 measured value(s) above the baseline\n" +
+        FIX_VALUE,
+    });
+  });
+
+  it("measured: check refuses a file already over max-lines that grew", () => {
+    const dir = withBaseline(SCHEMA_2);
+    const { code, out } = ratchet(dir, "check", LINES_GROWN);
+    expect(code).toBe(1);
+    expect(out).toContain("src/big.js: max-lines value 694 > 684 allowed\n");
+    expect(out).toContain(
+      "  src/big.js:401:1 File has too many lines (694). Maximum allowed is 400.\n",
+    );
+  });
+
+  it("measured: check accepts the values the baseline holds, without a notice", () => {
+    const dir = withBaseline(SCHEMA_2);
+    expect(ratchet(dir, "check", MEASURED)).toEqual({ code: 0, out: `${OK_LINE}\n` });
+  });
+
+  it("measured: a second function may not grow under the largest one; their order is free", () => {
+    const dir = withBaseline(SCHEMA_2);
+    editBaseline(dir, (counts) => (counts["src/a.js"] = { complexity: 2 }));
+    editValues(dir, (values) => (values["src/a.js"] = { complexity: [13, 11] }));
+    const lint = (first: number, second: number) => {
+      writeResults(dir, "two.json", [["src/a.js", [complexity(first, 3), complexity(second, 40)]]]);
+    };
+    lint(11, 13);
+    expect(ratchet(dir, "check", "two.json").code).toBe(0);
+    lint(13, 12);
+    const { code, out } = ratchet(dir, "check", "two.json");
+    expect(code).toBe(1);
+    expect(out).toContain("src/a.js: complexity value 12 > 11 allowed\n");
+    expect(out).not.toContain("value 13 >");
+  });
+
+  it("measured: a grown count and a grown value of one rule show the messages once", () => {
+    const dir = withBaseline(SCHEMA_2);
+    writeResults(dir, "more.json", [["src/a.js", [complexity(14, 3), complexity(11, 40)]]]);
+    expect(ratchet(dir, "check", "more.json")).toEqual({
+      code: 1,
+      out:
+        "src/a.js: complexity 2 > 1 allowed\n" +
+        "  src/a.js:3:1 Function 'f' has a complexity of 14. Maximum allowed is 10.\n" +
+        "  src/a.js:40:1 Function 'f' has a complexity of 11. Maximum allowed is 10.\n" +
+        "src/a.js: complexity value 14 > 13 allowed\n" +
+        "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id, 1 measured value(s) above the baseline\n" +
+        "fix: fix the new violation at its cause; the baseline only shrinks\n" +
+        FIX_VALUE,
+    });
+  });
+
+  it("measured: a value below the baseline is slack until update lowers it", () => {
+    const dir = withBaseline(SCHEMA_2);
+    expect(ratchet(dir, "check", SHRUNK)).toEqual({
+      code: 0,
+      out: `${OK_LINE}; 1 count(s) below it, run \`aletha ratchet update\` to lower it\n`,
+    });
+    expect(ratchet(dir, "update", SHRUNK)).toEqual({
+      code: 0,
+      out:
+        "lowered: src/a.js: complexity value 13 → 12\n" +
+        `ratchet update: wrote ${BASELINE}, 0 count(s) lowered, 1 measured value(s) lowered, 4 violation(s) remain\n`,
+    });
+    expect(read(dir)).toBe(read(dir, SCHEMA_2).replace("[13]", "[12]"));
+    expect(ratchet(dir, "check", SHRUNK)).toEqual({ code: 0, out: `${OK_LINE}\n` });
+    expect(ratchet(dir, "check", MEASURED).out).toContain("complexity value 13 > 12 allowed\n");
+  });
+
+  it("measured: update refuses a grown value, also with --measure, and writes nothing", () => {
+    const dir = withBaseline(SCHEMA_2);
+    for (const flags of [[], ["--measure"]]) {
+      expect(ratchet(dir, "update", COMPLEXITY_GROWN, ...flags)).toEqual({
+        code: 1,
+        out:
+          "src/a.js: complexity value 14 > 13 allowed\n" +
+          "  src/a.js:3:1 Function 'run' has a complexity of 14. Maximum allowed is 10.\n" +
+          "ratchet update refused: 0 count(s) above the baseline, 0 message(s) without a rule id, 1 measured value(s) above the baseline\n" +
+          FIX_VALUE +
+          `ratchet update: nothing written to ${BASELINE}\n`,
+      });
+    }
+    expect(read(dir)).toBe(read(dir, SCHEMA_2));
+  });
+
+  it("measured: a message whose number cannot be read is refused by check, update and --init", () => {
+    const refusal =
+      "ratchet: cannot read the measured value of complexity in src/a.js:3: \"Function 'run' is too complex.\"\n";
+    for (const name of [SCHEMA_2, SCHEMA_1]) {
+      const dir = withBaseline(name);
+      expect(ratchet(dir, "check", UNREADABLE)).toEqual({ code: 1, out: refusal });
+      expect(ratchet(dir, "update", UNREADABLE)).toEqual({ code: 1, out: refusal });
+      expect(read(dir)).toBe(read(dir, name));
+    }
+    const fresh = workspace();
+    expect(ratchet(fresh, "update", UNREADABLE, "--init")).toEqual({ code: 1, out: refusal });
+    expect(existsSync(join(fresh, BASELINE))).toBe(false);
+  });
+
+  it("measured: a schema 1 baseline is judged by counts, with the notice naming --measure", () => {
+    const dir = withBaseline(SCHEMA_1);
+    expect(ratchet(dir, "check", COMPLEXITY_GROWN)).toEqual({
+      code: 0,
+      out: `${NOTICE}${OK_LINE}\n`,
+    });
+    expect(ratchet(dir, "update", COMPLEXITY_GROWN)).toEqual({
+      code: 0,
+      out: `ratchet update: ${BASELINE} unchanged\n`,
+    });
+    expect(read(dir)).toBe(read(dir, SCHEMA_1));
+  });
+
+  it("measured: update --measure writes schema 2, after which the grown value is refused", () => {
+    const dir = withBaseline(SCHEMA_1);
+    expect(ratchet(dir, "update", MEASURED, "--measure")).toEqual({
+      code: 0,
+      out: `ratchet update: wrote ${BASELINE}, 0 count(s) lowered, 3 measured value(s) written (schema 2), 4 violation(s) remain\n`,
+    });
+    expect(read(dir)).toBe(read(dir, SCHEMA_2));
+    expect(ratchet(dir, "check", COMPLEXITY_GROWN).out).toContain(
+      "src/a.js: complexity value 14 > 13 allowed\n",
+    );
+    expect(ratchet(dir, "update", MEASURED, "--measure")).toEqual({
+      code: 0,
+      out:
+        `ratchet update --measure: ${BASELINE} already holds measured values (schema 2); \`aletha ratchet update\` lowers them\n` +
+        `ratchet update: ${BASELINE} unchanged\n`,
+    });
+    expect(read(dir)).toBe(read(dir, SCHEMA_2));
+  });
+
+  it("measured: update --measure refuses a grown count and writes nothing", () => {
+    const dir = withBaseline(SCHEMA_1);
+    writeResults(dir, "more.json", [["src/a.js", [complexity(13, 3), complexity(11, 40)]]]);
+    const { code, out } = ratchet(dir, "update", "more.json", "--measure");
+    expect(code).toBe(1);
+    expect(out).toContain("src/a.js: complexity 2 > 1 allowed\n");
+    expect(out).toContain(`ratchet update: nothing written to ${BASELINE}\n`);
+    expect(read(dir)).toBe(read(dir, SCHEMA_1));
+  });
+
+  it("measured: --measure with --admit-new-rules is a usage error", () => {
+    const dir = withBaseline(SCHEMA_1);
+    const { code, out } = ratchet(dir, "update", MEASURED, "--measure", "--admit-new-rules");
+    expect(code).toBe(1);
+    expect(out).toContain("--measure and --admit-new-rules exclude each other");
+    expect(read(dir)).toBe(read(dir, SCHEMA_1));
+  });
+
+  it("measured: update --init writes schema 2 with the values of the lint run", () => {
+    const dir = workspace();
+    expect(ratchet(dir, "update", MEASURED, "--init").code).toBe(0);
+    expect(read(dir)).toBe(read(dir, SCHEMA_2));
+  });
+
+  it("measured: --admit-new-rules writes the values of an admitted measured rule with its counts", () => {
+    const dir = initialised();
+    expect(JSON.parse(read(dir))).toMatchObject({ schema: 2, values: {} });
+    const two = JSON.parse(read(dir, TWO)) as { filePath: string; messages: Message[] }[];
+    writeResults(dir, "new-rule.json", [
+      ...two.map(({ filePath, messages }): [string, Message[]] => [filePath, messages]),
+      ["src/d.js", [complexity(12, 1)]],
+    ]);
+    const admitted = ratchet(dir, "update", "new-rule.json", "--admit-new-rules");
+    expect(admitted.out).toContain("admitted: complexity 1 count(s) in 1 file(s)\n");
+    expect(JSON.parse(read(dir))).toMatchObject({
+      schema: 2,
+      counts: { "src/d.js": { complexity: 1 } },
+      values: { "src/d.js": { complexity: [12] } },
+    });
+  });
+
+  it("measured: a baseline whose values do not match its counts is refused with the key path", () => {
+    const dir = withBaseline(SCHEMA_2);
+    editValues(dir, (values) => (values["src/c.js"] = { eqeqeq: [1] }));
+    const { code, out } = ratchet(dir, "check", MEASURED);
+    expect(code).toBe(1);
+    expect(out).toContain(
+      `baseline invalid: ${BASELINE}\n  values."src/c.js".eqeqeq: eqeqeq is not a measured rule`,
+    );
+  });
+
+  describe("check --base", () => {
+    const check = (dir: string, eslintJson: string) =>
+      ratchet(dir, "check", eslintJson, "--base", BASE);
+
+    /** A repo whose base commit holds the fixture `name` as its baseline. */
+    function based(name: string): string {
+      const dir = withBaseline(name);
+      commitBase(dir);
+      return dir;
+    }
+
+    it("measured: both schema 2: a value raised above the base's fails, naming the ref", () => {
+      const dir = based(SCHEMA_2);
+      expect(check(dir, MEASURED)).toEqual({
+        code: 0,
+        out: `${OK_LINE}\nratchet base ok: ${BASELINE} is within ${BASE}\n`,
+      });
+      editValues(dir, (values) => (values["src/a.js"] = { complexity: [14], "max-depth": [5] }));
+      expect(check(dir, COMPLEXITY_GROWN)).toEqual({
+        code: 1,
+        out:
+          `src/a.js: complexity value 14 > 13 allowed on ${BASE}\n` +
+          `ratchet check failed: 1 measured value(s) of ${BASELINE} above ${BASE}:${BASELINE}\n` +
+          "fix: the baseline only shrinks: restore these values from the base and shrink the function " +
+          "or file instead; raising the baseline is an owner decision\n",
+      });
+    });
+
+    it("measured: base schema 1, branch schema 2: counts are compared (the change that writes the values)", () => {
+      const dir = based(SCHEMA_1);
+      expect(ratchet(dir, "update", MEASURED, "--measure").code).toBe(0);
+      expect(check(dir, MEASURED)).toEqual({
+        code: 0,
+        out: `${OK_LINE}\nratchet base ok: ${BASELINE} is within ${BASE}\n`,
+      });
+    });
+
+    it("measured: base schema 2, branch schema 1: refused, naming both schemas", () => {
+      const dir = based(SCHEMA_2);
+      copyFileSync(join(dir, SCHEMA_1), join(dir, BASELINE));
+      expect(check(dir, MEASURED)).toEqual({
+        code: 1,
+        out:
+          `ratchet check failed: ${BASELINE} is schema 1 and ${BASE}:${BASELINE} is schema 2: the measured values would be dropped\n` +
+          "fix: keep the measured values: restore the baseline from the base, then lower it with `aletha ratchet update`\n",
+      });
+    });
+
+    it("measured: Stage 0's OK and SLACK patterns keep matching the output", () => {
+      const two = based(SCHEMA_2);
+      const clean = check(two, MEASURED).out;
+      expect(OK.test(clean)).toBe(true);
+      expect(SLACK.test(clean)).toBe(false);
+      const slack = check(two, SHRUNK).out;
+      expect(slack).toContain("; 1 count(s) below it, run `aletha ratchet update` to lower it\n");
+      expect(OK.test(slack)).toBe(true);
+      expect(SLACK.test(slack)).toBe(true);
+      const one = check(based(SCHEMA_1), COMPLEXITY_GROWN);
+      expect(one).toEqual({
+        code: 0,
+        out: `${NOTICE}${OK_LINE}\nratchet base ok: ${BASELINE} is within ${BASE}\n`,
+      });
+      expect(OK.test(one.out)).toBe(true);
+      expect(SLACK.test(one.out)).toBe(false);
+    });
+  });
+
+  it("measured: this repository's committed baseline (schema 1 or 2) is valid for the product", () => {
+    const text = readFileSync(join(REPO_ROOT, ".aletha/baseline.json"), "utf8");
+    const parsed = parseBaseline(JSON.parse(text) as unknown);
+    expect(parsed.counts.size).toBeGreaterThan(0);
+    const rewritten = serializeBaseline(parsed.counts, parsed.cleared, parsed.values);
+    expect(JSON.parse(rewritten)).toEqual(JSON.parse(text));
   });
 });

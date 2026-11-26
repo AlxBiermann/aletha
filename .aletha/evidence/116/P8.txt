@@ -1,0 +1,5 @@
+ratchet update: wrote fixtures/ratchet/baseline-measured-v1.json, 0 count(s) lowered, 3 measured value(s) written (schema 2), 4 violation(s) remain
+src/a.js: complexity value 14 > 13 allowed
+  src/a.js:3:1 Function 'run' has a complexity of 14. Maximum allowed is 10.
+ratchet check failed: 0 count(s) above the baseline, 0 message(s) without a rule id, 1 measured value(s) above the baseline
+fix: an existing violation grew: bring the function or file back to its recorded value or below; the baseline only shrinks

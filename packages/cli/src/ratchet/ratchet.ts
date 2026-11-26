@@ -8,20 +8,25 @@ import {
   countViolations,
   isRepoPath,
   knownRules,
+  measureViolations,
   parseEslintResults,
   serializeBaseline,
 } from "@aletha/core";
 import type {
   AdmittedRule,
+  Baseline,
   CountChange,
-  KnownCounts,
+  MeasuredValues,
   RuleLessMessage,
+  ValueChange,
   ViolationCounts,
 } from "@aletha/core";
 import { compareWithBase } from "./base.ts";
 import { RatchetFailure, errorText, newRuleNote, parseBaselineText } from "./failure.ts";
 import { indexMessages, located, messageLines } from "./messages.ts";
 import type { MessageIndex } from "./messages.ts";
+import { FIX_VALUE, schemaNotice, sizeChanges, unreadableLines, valueLines } from "./values.ts";
+import type { Offenders } from "./values.ts";
 
 const FIX_GROWN = "fix: fix the new violation at its cause; the baseline only shrinks";
 const FIX_RULE_LESS =
@@ -29,12 +34,16 @@ const FIX_RULE_LESS =
   "unused disable directive, or stop passing ignored files";
 const ADMIT_HOW = "enters it only with `aletha ratchet update --admit-new-rules`";
 
-/** One run of `aletha ratchet`: its files, the base ref of `check`, and `--admit-new-rules`. */
+/**
+ * One run of `aletha ratchet`: its files, the base ref of `check`, `--admit-new-rules`, and
+ * `--measure` of `update`.
+ */
 export interface RatchetRun {
   readonly eslintJson: string;
   readonly baseline: string;
   readonly base?: string | undefined;
   readonly admit: boolean;
+  readonly measure: boolean;
 }
 
 /**
@@ -51,11 +60,16 @@ function toRepoPath(filePath: string, root: string): string | null {
 interface Linted {
   readonly files: number;
   readonly counts: ViolationCounts;
+  readonly values: MeasuredValues;
   readonly ruleLess: readonly RuleLessMessage[];
   readonly messages: MessageIndex;
 }
 
-/** Counts the violations in the `eslint -f json` output at `path`, file paths relative to the cwd. */
+/**
+ * Counts the violations in the `eslint -f json` output at `path`, file paths relative to the cwd,
+ * and reads the value of every message of a measured rule; one without a readable number is a
+ * refusal.
+ */
 function readLinted(path: string): Linted {
   const header = `eslint json invalid: ${path}`;
   let results;
@@ -78,15 +92,18 @@ function readLinted(path: string): Linted {
       ...outside,
     ]);
   }
+  const { values, unreadable } = measureViolations(files);
+  if (unreadable.length > 0) throw new RatchetFailure(unreadableLines(unreadable));
   return {
     files: new Set(files.map(({ file }) => file)).size,
     ...countViolations(files),
+    values,
     messages: indexMessages(files),
   };
 }
 
-/** Reads and validates the baseline at `path`; returns its text, counts and cleared rules. */
-function readBaseline(path: string): KnownCounts & { readonly text: string } {
+/** Reads and validates the baseline at `path`; returns it with its text. */
+function readBaseline(path: string): Baseline & { readonly text: string } {
   let text: string;
   try {
     text = readFileSync(path, "utf8");
@@ -108,25 +125,47 @@ function total(counts: ViolationCounts): number {
 }
 
 /**
- * The offender lines, each grown one followed by its ESLint messages, a summary naming `verdict`,
- * and the fix lines for what was found.
+ * The offender lines, each grown count followed by its ESLint messages, then the measured values
+ * above the baseline (`valueLines`), a summary naming `verdict`, and the fix lines for what was
+ * found.
  */
 function offenderReport(
-  grown: readonly CountChange[],
+  offenders: Offenders,
   { ruleLess, messages }: Pick<Linted, "ruleLess" | "messages">,
   verdict: string,
 ): string[] {
+  const { counts, values } = offenders;
+  const sizes =
+    values.length === 0 ? "" : `, ${String(values.length)} measured value(s) above the baseline`;
   return [
     ...ruleLess.map(
       ({ file, line, column, message }) => `${located(file, line, column)} no rule id: ${message}`,
     ),
-    ...grown.flatMap((change) => [
+    ...counts.flatMap((change) => [
       `${change.file}: ${change.rule} ${String(change.current)} > ${String(change.allowed)} allowed`,
       ...messageLines(change, messages),
     ]),
-    `${verdict}: ${String(grown.length)} count(s) above the baseline, ${String(ruleLess.length)} message(s) without a rule id`,
-    ...(grown.length > 0 ? [FIX_GROWN] : []),
+    ...valueLines(offenders, messages),
+    `${verdict}: ${String(counts.length)} count(s) above the baseline, ${String(ruleLess.length)} message(s) without a rule id${sizes}`,
+    ...(counts.length > 0 ? [FIX_GROWN] : []),
+    ...(values.length > 0 ? [FIX_VALUE] : []),
     ...(ruleLess.length > 0 ? [FIX_RULE_LESS] : []),
+  ];
+}
+
+/**
+ * The report of `check` on what is above the baseline, with the line naming `--admit-new-rules`
+ * for a count of a rule the baseline does not know; no lines when nothing is above it and every
+ * message has a rule id.
+ */
+function countedReport(linted: Linted, baseline: Baseline, offenders: Offenders): string[] {
+  const found = offenders.counts.length + offenders.values.length + linted.ruleLess.length;
+  if (found === 0) return [];
+  const split = admitNewRules(offenders.counts, knownRules(baseline));
+  const unknown = split.admitted.map(({ rule }) => rule);
+  return [
+    ...offenderReport(offenders, linted, "ratchet check failed"),
+    ...newRuleNote(unknown, "the baseline", ADMIT_HOW),
   ];
 }
 
@@ -134,7 +173,7 @@ function offenderReport(
  * `compareWithBase`, or `null` without a base. A refusal from it (unknown ref, invalid base file)
  * keeps the `counted` report in front, so neither report is lost.
  */
-function compareBase(run: RatchetRun, branch: KnownCounts, counted: readonly string[]) {
+function compareBase(run: RatchetRun, branch: Baseline, counted: readonly string[]) {
   if (run.base === undefined) return null;
   try {
     return compareWithBase(run.baseline, branch, run.base, run.admit);
@@ -145,30 +184,28 @@ function compareBase(run: RatchetRun, branch: KnownCounts, counted: readonly str
 }
 
 /**
- * With `base`, the baseline is also compared with the same file at that ref (`compareWithBase`);
- * `admit` lets counts of rules the base does not know pass there. A count of a rule the baseline
- * does not know adds the line naming `--admit-new-rules`.
+ * Fails on a count above the baseline, on a measured value above its recorded one (schema 2), and
+ * on a message without a rule id. With `base`, the baseline is also compared with the same file at
+ * that ref (`compareWithBase`); `admit` lets counts of rules the base does not know pass there. A
+ * schema 1 baseline is judged by counts, with a notice before the `ratchet ok:` line.
  */
 function check(run: RatchetRun): void {
   const linted = readLinted(run.eslintJson);
   const baseline = readBaseline(run.baseline);
   const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
-  const failed = grown.length > 0 || linted.ruleLess.length > 0;
-  const unknown = admitNewRules(grown, knownRules(baseline)).admitted.map(({ rule }) => rule);
-  const counted = failed
-    ? [
-        ...offenderReport(grown, linted, "ratchet check failed"),
-        ...newRuleNote(unknown, "the baseline", ADMIT_HOW),
-      ]
-    : [];
+  const sized = sizeChanges(linted.values, baseline.values);
+  const counted = countedReport(linted, baseline, { counts: grown, values: sized.grown });
+  const failed = counted.length > 0;
   const based = compareBase(run, baseline, counted);
   if (failed || based?.failed === true) {
     throw new RatchetFailure([...counted, ...(based?.failed === true ? based.lines : [])]);
   }
+  const slack = shrunk.length + sized.shrunk.length;
   const below =
-    shrunk.length === 0
+    slack === 0
       ? ""
-      : `; ${String(shrunk.length)} count(s) below it, run \`aletha ratchet update\` to lower it`;
+      : `; ${String(slack)} count(s) below it, run \`aletha ratchet update\` to lower it`;
+  if (baseline.values === null) console.log(schemaNotice(run.baseline));
   console.log(
     `ratchet ok: ${String(linted.files)} file(s) linted, ${String(total(linted.counts))} violation(s) within the baseline ${run.baseline}${below}`,
   );
@@ -177,21 +214,22 @@ function check(run: RatchetRun): void {
 
 /**
  * The rules `update` admits, or a refusal: a grown count of a rule the baseline knows (of any rule
- * without `admit`), a message without a rule id, or `admit` with no new rule. So admitting never
- * raises a known rule's count and a second admission of the same counts writes nothing.
+ * without `admit`), a measured value above its recorded one, a message without a rule id, or
+ * `admit` with no new rule. So admitting never raises a known rule's count and a second admission
+ * of the same counts writes nothing.
  */
 function admissible(
   { eslintJson, baseline: path, admit }: RatchetRun,
   linted: Linted,
-  baseline: KnownCounts,
-  grown: readonly CountChange[],
+  baseline: Baseline,
+  { counts: grown, values }: Offenders,
 ): readonly AdmittedRule[] {
   const split = admitNewRules(grown, knownRules(baseline));
   const refused = admit ? split.refused : grown;
-  if (refused.length > 0 || linted.ruleLess.length > 0) {
+  if (refused.length + values.length + linted.ruleLess.length > 0) {
     const unadmitted = admit ? [] : split.admitted.map(({ rule }) => rule);
     throw new RatchetFailure([
-      ...offenderReport(refused, linted, "ratchet update refused"),
+      ...offenderReport({ counts: refused, values }, linted, "ratchet update refused"),
       ...newRuleNote(unadmitted, "the baseline", ADMIT_HOW),
       `ratchet update: nothing written to ${path}`,
     ]);
@@ -216,31 +254,71 @@ function writeBaseline(path: string, text: string): void {
   }
 }
 
+/** What `update` wrote: the lowered counts and values, and whether schema 1 became schema 2. */
+interface Written {
+  readonly counts: readonly CountChange[];
+  readonly values: readonly ValueChange[];
+  readonly converted: boolean;
+}
+
+/** The lines of a written update: each lowered count and value, each admitted rule, the summary. */
+function reportUpdate(
+  run: RatchetRun,
+  linted: Linted,
+  lowered: Written,
+  admitted: readonly AdmittedRule[],
+): void {
+  for (const { file, rule, current, allowed } of lowered.counts) {
+    console.log(`lowered: ${file}: ${rule} ${String(allowed)} → ${String(current)}`);
+  }
+  for (const { file, rule, current, allowed } of lowered.values) {
+    console.log(`lowered: ${file}: ${rule} value ${String(allowed)} → ${String(current)}`);
+  }
+  for (const { rule, count, files } of admitted) {
+    console.log(`admitted: ${rule} ${String(count)} count(s) in ${String(files)} file(s)`);
+  }
+  let measured = 0;
+  for (const rules of linted.values.values())
+    for (const list of rules.values()) measured += list.length;
+  const parts = [
+    `${String(lowered.counts.length)} count(s) lowered`,
+    ...(lowered.values.length > 0
+      ? [`${String(lowered.values.length)} measured value(s) lowered`]
+      : []),
+    ...(run.admit ? [`${String(admitted.length)} new rule(s) admitted`] : []),
+    ...(lowered.converted ? [`${String(measured)} measured value(s) written (schema 2)`] : []),
+    `${String(total(linted.counts))} violation(s) remain`,
+  ];
+  console.log(`ratchet update: wrote ${run.baseline}, ${parts.join(", ")}`);
+}
+
 /**
  * Writes the current counts when none grew (with `admit`, also those of rules the baseline does
- * not know). A rule whose last count went to zero stays known under `cleared`.
+ * not know). A rule whose last count went to zero stays known under `cleared`. A schema 2
+ * baseline also gets the current measured values and refuses a grown one; a schema 1 baseline
+ * stays schema 1 unless `measure` asks for the values. On a schema 2 baseline `measure` changes
+ * nothing: the run says so and goes on as a plain update.
  */
 function update(run: RatchetRun): void {
   const linted = readLinted(run.eslintJson);
   const baseline = readBaseline(run.baseline);
   const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
-  const admitted = admissible(run, linted, baseline, grown);
-  const text = serializeBaseline(linted.counts, clearedRules(baseline, linted.counts));
+  const sized = sizeChanges(linted.values, baseline.values);
+  const admitted = admissible(run, linted, baseline, { counts: grown, values: sized.grown });
+  const converted = run.measure && baseline.values === null;
+  if (run.measure && !converted) {
+    console.log(
+      `ratchet update --measure: ${run.baseline} already holds measured values (schema 2); \`aletha ratchet update\` lowers them`,
+    );
+  }
+  const values = converted || baseline.values !== null ? linted.values : null;
+  const text = serializeBaseline(linted.counts, clearedRules(baseline, linted.counts), values);
   if (text === baseline.text) {
     console.log(`ratchet update: ${run.baseline} unchanged`);
     return;
   }
   writeBaseline(run.baseline, text);
-  for (const { file, rule, current, allowed } of shrunk) {
-    console.log(`lowered: ${file}: ${rule} ${String(allowed)} → ${String(current)}`);
-  }
-  for (const { rule, count, files } of admitted) {
-    console.log(`admitted: ${rule} ${String(count)} count(s) in ${String(files)} file(s)`);
-  }
-  const admittedPart = run.admit ? `, ${String(admitted.length)} new rule(s) admitted` : "";
-  console.log(
-    `ratchet update: wrote ${run.baseline}, ${String(shrunk.length)} count(s) lowered${admittedPart}, ${String(total(linted.counts))} violation(s) remain`,
-  );
+  reportUpdate(run, linted, { counts: shrunk, values: sized.shrunk, converted }, admitted);
 }
 
 function init(eslintJson: string, baselinePath: string): void {
@@ -249,13 +327,14 @@ function init(eslintJson: string, baselinePath: string): void {
   const linted = readLinted(eslintJson);
   if (linted.ruleLess.length > 0) {
     throw new RatchetFailure([
-      ...offenderReport([], linted, "ratchet update --init refused"),
+      ...offenderReport({ counts: [], values: [] }, linted, "ratchet update --init refused"),
       `ratchet update --init: nothing written to ${baselinePath}`,
     ]);
   }
   mkdirSync(dirname(resolve(baselinePath)), { recursive: true });
   try {
-    writeFileSync(baselinePath, serializeBaseline(linted.counts), { flag: "wx" });
+    const text = serializeBaseline(linted.counts, new Set(), linted.values);
+    writeFileSync(baselinePath, text, { flag: "wx" });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new RatchetFailure([exists]);
     throw error;
@@ -265,9 +344,20 @@ function init(eslintJson: string, baselinePath: string): void {
   );
 }
 
-/** Refuses `--admit-new-rules` where it has no meaning: `check` without a base, and `--init`. */
-function refuseUsage(action: "check" | "update" | "init", { base, admit }: RatchetRun): void {
+/**
+ * Refuses `--admit-new-rules` where it has no meaning: `check` without a base, `--init`, and next
+ * to `--measure` (one run either admits rules or writes the values).
+ */
+function refuseUsage(
+  action: "check" | "update" | "init",
+  { base, admit, measure }: RatchetRun,
+): void {
   if (!admit) return;
+  if (measure) {
+    throw new RatchetFailure([
+      "ratchet update: --measure and --admit-new-rules exclude each other; admit the new rules first, then write the measured values",
+    ]);
+  }
   if (action === "check" && base === undefined) {
     throw new RatchetFailure([
       "ratchet check: --admit-new-rules needs --base <ref>; check alone compares with the working baseline, which `aletha ratchet update --admit-new-rules` writes",

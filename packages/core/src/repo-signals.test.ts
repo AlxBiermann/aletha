@@ -286,8 +286,24 @@ describe("ratchet-baseline", () => {
       ),
     });
 
-  it("is 1 for the three files as init and `ratchet update --init` leave them", () => {
+  it("is 1 for a schema 1 baseline (counts only), as an older `aletha` wrote it", () => {
+    expect(baseline).toContain('"schema": 1');
     expect(ratchet(ready)).toEqual({
+      value: 1,
+      detail:
+        '.aletha/baseline.json is valid, eslint.config.ratchet.mjs exists, check "ratchet" of .aletha/gate.json runs ratchet check',
+    });
+  });
+
+  it("is 1 for a schema 2 baseline with measured values, as `ratchet update --init` writes it", () => {
+    const measured = serializeBaseline(
+      new Map([["src/a.js", new Map([["complexity", 2]])]]),
+      new Set(),
+      new Map([["src/a.js", new Map([["complexity", [13, 11]]])]]),
+    );
+    expect(measured).toContain('"schema": 2');
+    expect(measured).toContain('"complexity": [13, 11]');
+    expect(ratchet({ ...ready, [BASELINE_PATH]: measured })).toEqual({
       value: 1,
       detail:
         '.aletha/baseline.json is valid, eslint.config.ratchet.mjs exists, check "ratchet" of .aletha/gate.json runs ratchet check',
@@ -317,9 +333,25 @@ describe("ratchet-baseline", () => {
   });
 
   it("rejects a baseline that breaks the schema, naming the key, and one that is no JSON", () => {
-    const wrong = ratchet({ ...ready, [BASELINE_PATH]: '{"schema":2,"counts":{}}' });
+    const wrong = ratchet({ ...ready, [BASELINE_PATH]: '{"schema":3,"counts":{}}' });
     expect(wrong.value).toBe(0);
     expect(wrong.detail).toMatch(/^\.aletha\/baseline\.json: invalid: schema: /);
+    const uncounted = '{"schema":2,"counts":{},"values":{"src/a.js":{"complexity":[13]}}}';
+    expect(ratchet({ ...ready, [BASELINE_PATH]: uncounted })).toEqual({
+      value: 0,
+      detail:
+        '.aletha/baseline.json: invalid: values."src/a.js".complexity: expected 0 value(s), one per count of complexity in this file; found 1',
+    });
+    const unmeasured = '{"schema":2,"counts":{"src/a.js":{"complexity":1}},"values":{}}';
+    expect(ratchet({ ...ready, [BASELINE_PATH]: unmeasured })).toEqual({
+      value: 0,
+      detail:
+        '.aletha/baseline.json: invalid: values."src/a.js".complexity: complexity has a count in this file and no measured values',
+    });
+    const mixed = '{"schema":1,"counts":{},"values":{}}';
+    expect(ratchet({ ...ready, [BASELINE_PATH]: mixed }).detail).toBe(
+      ".aletha/baseline.json: invalid: values: a schema 1 baseline holds no measured values; they need schema 2",
+    );
     const broken = ratchet({ ...ready, [BASELINE_PATH]: '{\n  "schema": 1,\n' });
     expect(broken.value).toBe(0);
     expect(broken.detail).toMatch(/^\.aletha\/baseline\.json: not valid JSON \([^\n]+\)$/);

@@ -2,8 +2,10 @@ import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { join, parse, relative, resolve, sep } from "node:path";
 import { admitNewRules, compareCounts, forgottenRules, knownRules } from "@aletha/core";
-import type { CountChange, KnownCounts } from "@aletha/core";
+import type { Baseline, CountChange } from "@aletha/core";
 import { RatchetFailure, newRuleNote, parseBaselineText } from "./failure.ts";
+import { baseValueLines, droppedValuesLines, sizeChanges } from "./values.ts";
+import type { Where } from "./values.ts";
 
 const FIX_BASE =
   "fix: the baseline only shrinks: restore these counts from the base and fix the violations " +
@@ -103,13 +105,6 @@ interface BaseReport {
   readonly lines: readonly string[];
 }
 
-/** The baseline being judged (`path` as given), the base ref, and `<ref>:<repo path>`. */
-interface Where {
-  readonly path: string;
-  readonly ref: string;
-  readonly spec: string;
-}
-
 /** One line per count above the base, a summary and the fix; no lines without such counts. */
 function grownLines(grown: readonly CountChange[], { path, ref, spec }: Where): string[] {
   if (grown.length === 0) return [];
@@ -136,19 +131,15 @@ function forgottenLines(forgotten: readonly string[], { path, spec }: Where): st
 /**
  * Judges `branch` against `base`: every count above the base fails, except, with `admit`, the
  * counts of rules the base does not know (each reported as admitted); a rule the base knows and
- * the branch lost fails too.
+ * the branch lost fails too, and so does a measured value above the base's when both hold values.
  */
-function judgeBase(
-  branch: KnownCounts,
-  base: KnownCounts,
-  admit: boolean,
-  where: Where,
-): BaseReport {
+function judgeBase(branch: Baseline, base: Baseline, admit: boolean, where: Where): BaseReport {
   const { grown } = compareCounts(branch.counts, base.counts);
   const split = admitNewRules(grown, knownRules(base));
   const refused = admit ? split.refused : grown;
   const forgotten = forgottenRules(base, branch);
-  if (refused.length === 0 && forgotten.length === 0) {
+  const sized = sizeChanges(branch.values, base.values).grown;
+  if (refused.length + forgotten.length + sized.length === 0) {
     const admitted = (admit ? split.admitted : []).map(
       ({ rule, count, files }) =>
         `ratchet base: new rule ${rule} admitted: ${String(count)} count(s) in ${String(files)} file(s), not in ${where.ref}'s baseline`,
@@ -164,6 +155,7 @@ function judgeBase(
     failed: true,
     lines: [
       ...grownLines(refused, where),
+      ...baseValueLines(sized, where),
       ...newRuleNote(unadmitted, `${where.ref}'s baseline`, how),
       ...forgottenLines(forgotten, where),
     ],
@@ -172,13 +164,15 @@ function judgeBase(
 
 /**
  * Compares the baseline at `baselinePath` (`branch`) with the same file at `ref`. Fails on every
- * count above the base (with `admit`, except those of rules the base does not know) and on every
- * rule the base knows that `branch` lost; a base without the file has nothing to compare. A ref
- * that is no commit and a base file that fails the schema are refusals.
+ * count above the base (with `admit`, except those of rules the base does not know), on every
+ * measured value above the base's, and on every rule the base knows that `branch` lost; a base
+ * without the file has nothing to compare. A schema 1 baseline over a schema 2 base fails: its
+ * values would be dropped. A ref that is no commit and a base file that fails the schema are
+ * refusals.
  */
 export function compareWithBase(
   baselinePath: string,
-  branch: KnownCounts,
+  branch: Baseline,
   ref: string,
   admit: boolean,
 ): BaseReport {
@@ -192,5 +186,9 @@ export function compareWithBase(
   const blob = git(["cat-file", "blob", oid]);
   if (!blob.ok) throw new RatchetFailure([`ratchet: cannot read ${spec}: ${blob.stderr}`]);
   const base = parseBaselineText(blob.stdout, `base baseline invalid: ${spec}`);
-  return judgeBase(branch, base, admit, { path: baselinePath, ref, spec });
+  const where = { path: baselinePath, ref, spec };
+  const dropped = droppedValuesLines(branch, base, where);
+  return dropped.length > 0
+    ? { failed: true, lines: dropped }
+    : judgeBase(branch, base, admit, where);
 }

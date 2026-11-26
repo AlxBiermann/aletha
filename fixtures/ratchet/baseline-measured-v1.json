@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "counts": {
+    "src/a.js": {
+      "complexity": 1,
+      "max-depth": 1
+    },
+    "src/big.js": {
+      "max-lines": 1
+    },
+    "src/c.js": {
+      "eqeqeq": 1
+    }
+  }
+}

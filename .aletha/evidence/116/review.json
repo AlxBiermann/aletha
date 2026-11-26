@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 116,
+  "reviewer": "omp task subagent Ticket116.Review116",
+  "changedHash": "9da3da37d3eedab8f91ea0b57cb5f34dbe68fce74e153426c540d46a4f8ac6d6",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/116/summary.md",
+      "line": 31,
+      "summary": "The position-wise comparison lets a smaller violation grow unseen when a larger one in the same file and rule is removed in the same change, and the summary only names the harmless 13/11 swap; fix: state this limit in the summary's risks and under \"Limits\" in `docs/architecture/ratchet.md` (line 30).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/baseline.ts",
+      "line": 233,
+      "summary": "`serializeBaseline` writes every value list on one line, but Prettier at `printWidth: 100` wraps a long list, so `update` and `prettier` would disagree on the canonical bytes for such a file; fix: write lists in the form Prettier keeps, or document the limit.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": 23,
+      "summary": "`compareValues`, `isMeasuredRule` and `measuredValue` (lines 23, 24, 26) are exported from the package index but imported only by `baseline-values.test.ts` (checklist item 14); fix: let the test import them from `./baseline-values.ts` and drop the three index exports.",
+      "resolution": "wontfix: they are the package's public API for the measured rules, the feature playbook tests through the public entry, and the ticket asks for one export block of `./baseline-values.ts`."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/ratchet.ts",
+      "line": 355,
+      "summary": "`refuseUsage` returns early without `--admit-new-rules`, so `update --init --measure` silently ignores `--measure`; fix: refuse the pair like the other excluded pairs, or say in the option help that `--init` already writes values.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/ratchet.ts",
+      "line": null,
+      "summary": "In `check`, `slack = shrunk.length + sized.shrunk.length` counts one file and rule twice in the `count(s) below it` clause when both its count and a value dropped; fix: none needed for the gate, optionally count each file and rule once.",
+      "resolution": "wontfix: the clause counts each `lowered:` line `update` would print, and a lowered count and a lowered value are two lines."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/repo-signals.test.ts",
+      "line": 289,
+      "summary": "The title \"is 1 for the three files as init leaves them, with a schema 1 baseline (counts only)\" names a state no init path produces, because `ratchet update --init` now writes schema 2; fix: reword it to \"a schema 1 baseline (counts only), as an older `aletha` wrote it\".",
+      "resolution": "fixed"
+    }
+  ]
+}

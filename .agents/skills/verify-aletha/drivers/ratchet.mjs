@@ -24,7 +24,20 @@ export const fixtures = [
   "ratchet/one-violation.json",
   "ratchet/parse-error.json",
   "ratchet/existing-rule-new-file.json",
+  "ratchet/measured.json",
+  "ratchet/measured-complexity-grown.json",
+  "ratchet/measured-lines-grown.json",
+  "ratchet/measured-shrunk.json",
+  "ratchet/measured-unreadable.json",
+  "ratchet/baseline-measured.json",
+  "ratchet/baseline-measured-v1.json",
 ];
+const GROWN =
+  "src/a.js: complexity value 14 > 13 allowed\n" +
+  "  src/a.js:3:1 Function 'run' has a complexity of 14. Maximum allowed is 10.\n";
+const FIX_VALUE =
+  "fix: an existing violation grew: bring the function or file back to its recorded value or " +
+  "below; the baseline only shrinks\n";
 
 /** Asserts that the baseline in `dir` holds exactly `expected`. */
 function expectBaseline(dir, label, expected) {
@@ -170,8 +183,8 @@ function drivePaths(dir) {
   expectBaseline(
     dir,
     "the baseline holds the remaining violation and keeps the fixed rule known under cleared",
-    '{\n  "schema": 1,\n  "counts": {\n    "src/b.ts": {\n      "eqeqeq": 1\n    }\n  },\n' +
-      '  "cleared": [\n    "no-unused-vars"\n  ]\n}\n',
+    '{\n  "schema": 2,\n  "counts": {\n    "src/b.ts": {\n      "eqeqeq": 1\n    }\n  },\n' +
+      '  "values": {},\n  "cleared": [\n    "no-unused-vars"\n  ]\n}\n',
   );
 }
 
@@ -269,8 +282,9 @@ function driveCleared(dir) {
     includes: ["lowered: src/c.ts: prefer-const 1 → 0"],
   });
   const cleared =
-    '{\n  "schema": 1,\n  "counts": {\n    "src/a.ts": {\n      "no-unused-vars": 1\n    },\n' +
-    '    "src/b.ts": {\n      "eqeqeq": 1\n    }\n  },\n  "cleared": [\n    "prefer-const"\n  ]\n}\n';
+    '{\n  "schema": 2,\n  "counts": {\n    "src/a.ts": {\n      "no-unused-vars": 1\n    },\n' +
+    '    "src/b.ts": {\n      "eqeqeq": 1\n    }\n  },\n  "values": {},\n' +
+    '  "cleared": [\n    "prefer-const"\n  ]\n}\n';
   expectBaseline(dir, "the baseline keeps prefer-const known under cleared", cleared);
   expectRun({
     label: "admission refuses the cleared rule: it is known, not new",
@@ -286,9 +300,111 @@ function driveCleared(dir) {
   );
 }
 
+/** Measured values in a schema 2 baseline: a grown one is refused, a lowered one written. */
+function driveMeasured(dir) {
+  const check = (name) => ["ratchet", "check", "--eslint-json", name];
+  const update = (name) => ["ratchet", "update", "--eslint-json", name];
+  expectRun({
+    label: "measured: update --init writes schema 2 with the value of each threshold violation",
+    args: [...update("measured.json"), "--init"],
+    cwd: dir,
+    exit: 0,
+    includes: ["wrote .aletha/baseline.json, 4 violation(s) in 3 file(s)"],
+  });
+  const initial = readFileSync(join(dir, "baseline-measured.json"), "utf8");
+  process.stdout.write(`$ cat .aletha/baseline.json\n${initial}\n`);
+  expectBaseline(
+    dir,
+    "the written baseline equals fixtures/ratchet/baseline-measured.json",
+    initial,
+  );
+  expectExact({
+    label: "measured: check refuses a function whose complexity grew while its count stayed 1",
+    args: check("measured-complexity-grown.json"),
+    cwd: dir,
+    exit: 1,
+    out:
+      GROWN +
+      "ratchet check failed: 0 count(s) above the baseline, 0 message(s) without a rule id, 1 measured value(s) above the baseline\n" +
+      FIX_VALUE,
+  });
+  expectRun({
+    label: "measured: check refuses a file that grew by ten lines",
+    args: check("measured-lines-grown.json"),
+    cwd: dir,
+    exit: 1,
+    includes: ["src/big.js: max-lines value 694 > 684 allowed\n"],
+  });
+  expectRun({
+    label: "measured: update refuses the grown value",
+    args: update("measured-complexity-grown.json"),
+    cwd: dir,
+    exit: 1,
+    includes: [GROWN, "nothing written to .aletha/baseline.json"],
+  });
+  expectBaseline(dir, "the refused update left the baseline byte-identical", initial);
+  expectExact({
+    label: "measured: a message of a measured rule without a readable number is refused",
+    args: check("measured-unreadable.json"),
+    cwd: dir,
+    exit: 1,
+    out: "ratchet: cannot read the measured value of complexity in src/a.js:3: \"Function 'run' is too complex.\"\n",
+  });
+  expectRun({
+    label: "measured: a value below the baseline is reported until the baseline is lowered",
+    args: check("measured-shrunk.json"),
+    cwd: dir,
+    exit: 0,
+    includes: ["4 violation(s) within the baseline", "; 1 count(s) below it"],
+  });
+  expectRun({
+    label: "measured: update lowers the value",
+    args: update("measured-shrunk.json"),
+    cwd: dir,
+    exit: 0,
+    includes: ["lowered: src/a.js: complexity value 13 → 12\n", "1 measured value(s) lowered"],
+  });
+  expectBaseline(dir, "the baseline holds the lowered value", initial.replace("[13]", "[12]"));
+  driveSchema1(dir, initial);
+}
+
+/** A schema 1 baseline: judged by counts with a notice, until `update --measure` writes values. */
+function driveSchema1(dir, measured) {
+  const v1 = ["--baseline", "baseline-measured-v1.json"];
+  const grown = ["ratchet", "check", "--eslint-json", "measured-complexity-grown.json", ...v1];
+  expectExact({
+    label: "schema 1: check judges by counts, so the grown value passes, and names --measure",
+    args: grown,
+    cwd: dir,
+    exit: 0,
+    out:
+      "ratchet: baseline-measured-v1.json is schema 1 and holds no measured values: an existing " +
+      "violation can still grow; write them with `aletha ratchet update --eslint-json <file> --measure`\n" +
+      "ratchet ok: 3 file(s) linted, 4 violation(s) within the baseline baseline-measured-v1.json\n",
+  });
+  expectExact({
+    label: "schema 1: update --measure writes schema 2 with the values of the lint run",
+    args: ["ratchet", "update", "--measure", "--eslint-json", "measured.json", ...v1],
+    cwd: dir,
+    exit: 0,
+    out: "ratchet update: wrote baseline-measured-v1.json, 0 count(s) lowered, 3 measured value(s) written (schema 2), 4 violation(s) remain\n",
+  });
+  const written = readFileSync(join(dir, "baseline-measured-v1.json"), "utf8");
+  if (written !== measured) throw new DriveFailure(`update --measure wrote:\n${written}`);
+  console.log("## the measured baseline equals fixtures/ratchet/baseline-measured.json\nok\n");
+  expectRun({
+    label: "schema 2 after --measure: the same grown value is now refused",
+    args: grown,
+    cwd: dir,
+    exit: 1,
+    includes: [GROWN, FIX_VALUE],
+  });
+}
+
 export default function drive() {
-  withFixtures(["ratchet", "ratchet"], (counts, admission) => {
+  withFixtures(["ratchet", "ratchet", "ratchet"], (counts, admission, measured) => {
     driveCounts(counts);
     driveAdmission(admission);
+    driveMeasured(measured);
   });
 }
