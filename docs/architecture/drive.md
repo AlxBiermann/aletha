@@ -13,7 +13,7 @@ and only the way the session starts differs.
 
 After either start the actions are the same calls on the same kind of session: `click`, `type`,
 `fill`, `press`, `reload`, `style`, `snapshot`, `screenshot`, `console`,
-`video start|chapter|stop`, `trace start|stop`, `close`.
+`video start|chapter|stop`, `trace start|stop`, `perf start|stop`, `metrics`, `close`.
 
 ## Web sessions
 
@@ -94,9 +94,9 @@ The PRD row names "CDP, Chrome DevTools MCP" as the means. Aletha uses CDP throu
 it already pins and adds no MCP server: an MCP server is no CLI, so it would not meet the row's own
 acceptance ("über eine CLI"); it would be a new dependency with its own telemetry switches
 (`--no-usage-statistics`, `--no-performance-crux`); and Playwright 1.65.1 already speaks CDP to a
-running app with `attach --cdp`. The performance half of the row (traces of load and runtime
-performance) is not built here; `trace start|stop` records Playwright's trace, not a DevTools
-performance profile.
+running app with `attach --cdp`. The performance half of the row is built the same way, on CDP
+through Playwright ("Performance" below): `trace start|stop` records Playwright's trace,
+`perf start|stop` Chrome's own performance trace.
 
 ### Measured facts
 
@@ -196,3 +196,107 @@ shown: the drive passed three times in a row with the same transcript, about 17 
 traces recorded after a screenshot listed 2 entries below `screencast/`, and the video was 50 KB.
 The same steps through Playwright's own `attach --cdp`, without focus emulation, gave a video of
 1530 bytes and a trace zip without a `screencast/` entry: the two results the driver refuses.
+
+## Performance
+
+A performance claim needs two things: a trace a person can open, and a number a command can
+judge. Both work on every session, one started by `open` and one attached to an app, because both
+are CDP calls that Playwright's Chromium API reaches through the session's `run-code`.
+
+| Artifact                  | Commands                               | What it is                                                                                                                                                               |
+| ------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| a trace a person opens    | `perf start [--name <n>]`, `perf stop` | Chrome's own performance trace (CDP `Tracing`) as one JSON file `<out>/<n>.json`, `{ "traceEvents": […], "metadata": {…} }`; Chrome DevTools' Performance panel loads it |
+| a number a command judges | `metrics [--max <Name>=<n>]…`          | what the page holds right now, one counter per line; with `--max`, exit 1 when a counter is above its budget                                                             |
+
+**The trace.** `perf start` runs `page.context().browser().startTracing(page, { path })` with
+Playwright's default categories and without screenshots; `perf stop` runs
+`browser().stopTracing()`, and Playwright writes the file at the path the start named. Aletha
+builds that path: the output directory plus a name that is a drive name (`--name`, default
+`perf-<k>`) plus `.json`, written into the function as a JSON string. The name `media-state` is
+refused, because `<out>/media-state.json` is the session's state file. The running trace is a
+third recording in that state file, next to video and Playwright trace, and it runs next to them.
+Aletha refuses a second `perf start` from this state, before Playwright is called: Playwright
+refuses it too (`Cannot start recording trace while already recording trace.`), but it has taken
+the refused call's path by then, and the running trace is written under the second name (measured
+on both days below). A trace that still runs when the session ends is lost with the connection,
+so `open`, `attach` and `close` discard it and say so. After `close` on an attached app, a new
+`attach` and `perf start` recorded again, on headless Chromium and on the Electron fixture: the
+app does not go on tracing for a session that is gone.
+
+**The counters.** `metrics` runs one fixed function: it opens a CDP session of its own on the
+page, sends `HeapProfiler.collectGarbage`, `Performance.enable` and `Performance.getMetrics`, and
+detaches the session. Of the counters Chromium lists it prints eight, in this order: `Documents`,
+`Frames`, `JSEventListeners`, `LayoutObjects`, `Nodes`, `Resources`, `JSHeapUsedSize`,
+`JSHeapTotalSize`. An answer that lacks one of them is refused, so a changed Chromium cannot pass
+a budget on a counter that was never read. No counter name and no `--max` value reaches
+Playwright: a budget is `Name=number` with a whole number of up to 15 digits and a name from the
+list below, checked before Playwright is looked up, and judged in Aletha's process. Detaching the
+CDP session of `metrics` does not end the focus emulation that `attach` keeps in another one: the
+`drive-electron` driver records its video and its trace after `metrics` and still finds frames.
+
+**Why the collection comes first.** Chromium counts objects that are garbage but not collected
+yet, so without it a counter tells when the collector last ran. On the `drive-web` fixture page a
+fresh `open` read `Documents=4 Frames=4 Nodes=55`, and after two `reload` `Documents=5 Nodes=135`.
+With `HeapProfiler.collectGarbage` sent first, every read of that page gave
+`Documents=1 Frames=1 JSEventListeners=16 LayoutObjects=24 Nodes=41 Resources=0`: 18 reads in
+three fresh sessions, after one and after two reloads, and 6 reads with 40 busy processes next to
+the browser (1-minute load rising from 10 to 31). The `drive-web` driver asserts the same in
+every run: two reads around a `reload` print the same six object counters.
+
+**Which counters take a budget.**
+
+| Counter                                                                          | `--max` | Why                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Documents`, `Frames`, `JSEventListeners`, `LayoutObjects`, `Nodes`, `Resources` | yes     | they count the objects the page holds; after the collection they were the same number in every read of the same state, at load 2 and at load 31                                                                                                                                                                           |
+| `JSHeapUsedSize`                                                                 | yes     | the live bytes after the collection: 1491384 in five of six reads of each of three fresh sessions and 1498100 in the sixth, and the same series with 40 busy processes. The step came at the same read every time, so it follows the calls made, not the time. A budget is a ceiling: leave room above the measured value |
+| `JSHeapTotalSize`                                                                | no      | what V8 reserved, not what the page holds: it read 2179072, 2441216 and 2703360 for the same page. It is printed; `--max JSHeapTotalSize=<n>` is refused with a line that names `JSHeapUsedSize`                                                                                                                          |
+
+Any other name is refused with the list of the seven; a check on a counter Aletha does not read
+would otherwise pass in silence.
+
+**Why budgets and not timings.** A duration depends on the machine and on what else runs on it,
+so a proof built on one gives different results at load 1 and at load 80; the ratchet keeps such
+checks out of this repo's tests (`aletha/no-flake-workarounds`, `aletha/no-imperative-timers`),
+and the same holds for a proof. So `metrics` prints no duration and has no time budget. The
+cumulative counters of `Performance.getMetrics` (`LayoutCount`, `RecalcStyleCount`,
+`ScriptDuration`) count from `Performance.enable` on a CDP session that lives for one call: they
+read 0 right after a click, and are not printed. Timing metrics (LCP, long tasks) and CPU or
+network throttling are not built: they need
+a decision on what is stable enough to gate on. Timings are in the trace, for a person to read.
+
+**What the counters include.** Playwright's own instrumentation lives in the page: after one
+`click` the fixture page read `JSEventListeners=29` instead of 16 until the next `reload`, and
+with a Playwright trace running `Nodes=42` instead of 41. So a budget is set with room above a
+measured value, and a drive reads its counters at the same point of the same steps.
+
+**How big a trace is.** The trace of the `drive-web` driver (one click between start and stop)
+was 507 to 533 KB on the session `open` started and 852 KB on the attached Chromium; on the
+Electron fixture 659 KB. A trace of one minute with ten clicks on the fixture page was 6.6 MB:
+about 0.1 MB per second of an idle page, more for a busy one. Nothing commits one: the output
+directory `.aletha/.cache/` is git-ignored, the drivers remove their session's directory at the
+end, and `aletha evidence artifacts` registers only `artifact: screenshot|video|trace` lines
+(`.png`, `.webm`, `.zip`), not `artifact: perf`.
+
+**Why no Chrome DevTools MCP** is answered above for the whole row: Playwright's Chromium API
+reaches the `Tracing`, `HeapProfiler` and `Performance` domains, so the performance half needs no
+new dependency either.
+
+**Measured** on 2026-11-25 while grooming and again on 2026-11-26, on macOS with
+`playwright@1.65.1`: Playwright's headless Chromium (`open`, and `attach` to one started with a
+DevTools port) and the Electron reference fixture (`electron@45.4.1`, hidden, `attach`). The
+Electron fixture read, after the collection and the same after one and after three reloads:
+`Documents=1 Frames=1 JSEventListeners=16 LayoutObjects=31 Nodes=58 Resources=2`. Without the
+collection the groomer had read `Documents=2 Nodes=64` there. `stopTracing` without a start answers
+`browser.stopTracing: Protocol error (Tracing.end): Tracing is not started`; Aletha then drops its
+state entry and names `perf start`.
+
+**Limits.**
+
+- Chromium only, like the rest of `drive web`.
+- Every call of a session needs the same `--out`. After `perf start` with one `--out`, a
+  `perf start` with another has no state to refuse from: Playwright refuses it, Aletha names
+  `close`, and the running trace's file name has moved by then. The later `perf stop` with the
+  first `--out` reports `Playwright reported <path> but wrote no file`.
+- `perf stop` checks that the file exists, not what is in it; the drivers check the content.
+- Not run on Linux yet: `gate-exec` runs the `drive-web` driver there, and no Actions job runs
+  before 2026-12-01.
