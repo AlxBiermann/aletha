@@ -26,13 +26,13 @@
   `check --base` compares them with the base's, and a message of one of the five rules whose
   number cannot be read is a refusal (`baseline-values.ts` in `core` pins each message format).
   A schema 1 baseline stays valid and is judged by counts, with a notice before `ratchet ok:`;
-  `aletha ratchet update --eslint-json <file> --measure` turns it into schema 2.
-  - **Limits.** This repository's `.aletha/baseline.json` is schema 2 since #509: one run of
-    `node tools/vendor/aletha.mjs ratchet update --eslint-json <eslint json> --baseline .aletha/baseline.json --measure`
-    (the lint run as `ratchet.mjs` makes it) wrote the values of every threshold violation, so
-    an existing violation here cannot grow; the counts of the `node` preset's rules carry no
-    values. A schema 2
-    baseline compares the values of one file and rule by position in the sorted list, not by
+  `aletha ratchet update --eslint-json <file> --measure` turns it into schema 2. This
+  repository's `.aletha/baseline.json` is schema 2 since #509: one run of
+  `node tools/vendor/aletha.mjs ratchet update --eslint-json <eslint json> --baseline .aletha/baseline.json --measure`
+  (the lint run as `ratchet.mjs` makes it) wrote the values of every violation of the five
+  threshold rules; the counts of all other rules carry no values.
+  - **Limits.** A schema 2 baseline compares the values of one file and rule by position in the
+    sorted list, not by
     function: when the largest violation of a file is removed, a smaller one of the same rule
     in that file may grow up to the removed value in the same change (the count below the
     baseline is then red until `update`, which records the new list). Code outside
