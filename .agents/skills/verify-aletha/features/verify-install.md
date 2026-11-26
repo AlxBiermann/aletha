@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/verify-skill/install*"
   - "packages/cli/src/verify-skill/template/create-verification-skill/**"
-last_verified: 2026-11-25
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -48,11 +48,16 @@ status: verified
   `Sub-features`, that a journey the driver cannot finish fails with its reason and stays a
   draft instead of being cut down, and that the repository's formatter runs over the skill
   folder before a run is recorded. `references/web.md` names the session
-  (`verify-<app>-<feature>`, so two drives of one feature never run at once), what no action can
-  do (load the page again, read a colour) and that a second `open` shows only what the server
-  kept, what a snapshot puts in quotes and where it prints a state and the text of a form field,
-  how a driver compares lines read from a call's `out`, and the files a session leaves in its
-  output directory.
+  (`verify-<app>-<feature>`, so two drives of one feature never run at once), the ten actions
+  with `reload` and `style <target> <property>` among them (#495: what a reload keeps and that
+  `press F5` and a second `open` are none, that `style` prints a computed value and is read from
+  the element the app's CSS rule names, `--` before a custom property, new refs after a reload)
+  and what stays out of a driver's reach (layout, what is no computed value of one element),
+  what a snapshot puts in quotes, that it trims and collapses blanks, where it prints a state
+  and the text of a form field, how a driver compares lines read from a call's `out`, where the
+  session's output directory lies and the files a session leaves in it, and that
+  `video chapter` logs one console error under a Content-Security-Policy without inline styles
+  (`references/electron.md` points there).
 
 ## How to get to it (user POV)
 
