@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 521,
+  "reviewer": "omp task Ticket521.Review521",
+  "changedHash": "213a3198c3944b1d736bdd754db197eb72df697af6bdd860e9afb7b3ad1ba6c2",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/521/criteria.json",
+      "line": null,
+      "summary": "The frozen P5 still requires `- Repeats of fixed points: 0` with `changes: []`, while evidence.json's P5 runs the `…: 9` command and summary.md says the change was recorded with `ship --criteria-changed`; run `ship --criteria-changed` so the criteria match the owner's decision, or reword the summary until it has run.",
+      "resolution": "wontfix: `ship --criteria-changed` is the last step and records the change; the summary now says it does so in the PR"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/verify-new.mjs",
+      "line": 36,
+      "summary": "The verify-new map now claims the skeleton's features/README.md states the placeholder rule as the lint applies it, but the driver checks the README only for table lines and `aletha verify list`, so driving it again proves nothing about the changed sentence; assert the new placeholder sentence (for example 'No placeholders outside code' and 'The lint skips inline code and code blocks') in expectSkeleton.",
+      "resolution": "wontfix: the driver is outside this ticket's Scope and the sentence is template data `verify new` copies unchanged (the cold run's README equals it byte for byte); reported to the orchestrator"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/verify-new.md",
+      "line": 21,
+      "summary": "'the rule on placeholders as the lint applies it (… inside inline code or a code block only a marker that stands for any value)' presents the README's advice as lint behaviour, though the lint accepts any marker inside code; split it into what the lint skips and what the README advises.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/reference-fixtures.md",
+      "line": 166,
+      "summary": "'`dead-code`, `ratchet`, `boundaries` and `typecheck` look only at `packages/` and `tools/`' is too broad for typecheck, which reads only `packages/*/tsconfig.json`; say typecheck reads only `packages/`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/521/summary.md",
+      "line": null,
+      "summary": "The per-feature check says for todos 'the field empty (it held the text before)', but the driver never takes a snapshot of the filled field (that it held text is only implied by `Buy milk` being listed); say it is inferred from the listed item rather than asserted.",
+      "resolution": "fixed"
+    }
+  ]
+}
