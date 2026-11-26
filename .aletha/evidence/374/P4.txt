@@ -1,0 +1,1 @@
+fixtures/verify-generated/electron/verify-reference-app/features/version.md

@@ -177,3 +177,37 @@ followed.
   `window.close()` and checks with `ps` that no process of the app is left. No sandbox flag: the
   job's `sysctl kernel.apparmor_restrict_unprivileged_userns=0` step lets Chromium's namespace
   sandbox start on Ubuntu 24.04 and later. The driver `reference-electron` runs the smoke locally.
+- **Generated verify skill: Electron** (#374). `fixtures/verify-generated/electron/verify-reference-app/`
+  is what an agent wrote by following the installed generator `create-verification-skill` for a
+  scratch copy of `fixtures/reference/electron/` (tracked files only, `git init`, the fixture's
+  install and Electron's binary). No driver starts an Electron app, so the skill starts it
+  itself: `launch` runs the package's own script through `ctx.start`,
+  `pnpm run start --hidden --remote-debugging-port=0 --user-data-dir=<a temp folder of the run>`
+  (on Linux under `xvfb-run -a`, because a run's environment holds no `DISPLAY`), waits for
+  `DevTools listening on ws://127.0.0.1:<port>/…` and resolves to `http://127.0.0.1:<port>`, so
+  it binds no fixed port and the runner owns the process. Every driver begins with
+  `aletha drive web attach <that address> --session <the run's session>` and then uses the
+  ordinary `drive web` actions; the runner stops the app and closes the session. Its `doctor`
+  refuses a missing install and a missing Electron binary (`node_modules/electron/path.txt` and
+  the executable it names) and names `pnpm exec install-electron`. Four features are mapped:
+  `counter`, `todos` and `version` (the stack's own: the page shows what the main process
+  answers to `window.app.version()` over IPC, compared with the version of the installed
+  `electron` package) have a recorded passing run; `dark-mode` is a draft whose driver checks
+  the box and then fails with its reason: a snapshot holds no colours, and a driver can neither
+  load the page again nor start the app a second time on the run's profile, so the dark page
+  and the kept setting are unproven. What the generator needed for this stack is the template's
+  `references/electron.md`: the two switches and the ready line, `attach` in place of `open`,
+  that closing a session leaves the app running and the runner's stop ends it (a passing
+  transcript ends with `exited with signal SIGTERM` and `exit 1` in the stop block), the hidden
+  window, the binary check in `doctor` (started without it, Electron's launcher downloads it),
+  the virtual display on Linux, and what is not driven (the main process, native menus and
+  dialogs, a second window). The skill has the same name as the two web ones and writes its
+  screenshots to the same `.aletha/.cache/drive/verify-reference-app-<feature>/` when driven
+  from this checkout: drive one fixture's feature at a time. To drive it here:
+  `pnpm --dir fixtures/reference/electron install --frozen-lockfile --ignore-scripts`, then
+  `pnpm --dir fixtures/reference/electron exec install-electron` (about 120 MB once), then
+  `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/electron/verify-reference-app --root fixtures/reference/electron`.
+  The drives need that install and the binary, so they run locally and the committed run
+  records are their evidence; the gate only lints the folder and its records
+  (`verify lint --require-verified`). All drives so far ran on macOS: the start under
+  `xvfb-run` on Linux is unproven until the `fixtures` job drives this skill (#375).

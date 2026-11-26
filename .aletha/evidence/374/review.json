@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 374,
+  "reviewer": "omp task (Review374, three rounds: changes-requested at 17e7c51e, approve at 7dcbe4ca, approve at 19c405e3)",
+  "changedHash": "7b22a612e793f45aed822358324823142e3877f0363b7369ee14f172a5cb4b69",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "fixtures/verify-generated/electron/verify-reference-app/drivers/todos.mjs",
+      "line": 40,
+      "summary": "The verified sub-feature \"Blanks around a todo are removed before it is listed\" (features/todos.md:17) is asserted only by comparing `listitem` text from a snapshot, but Playwright's aria snapshot trims and collapses whitespace itself (`normalizeWhiteSpace` in playwright-core 1.65.1: `.trim().replace(/\\s+/g,\" \")`), so the check passes on an app that never trims; move that bullet to `Gotchas` as not assertable (and drop \"without the blanks\" from the step label and map text), then record `todos` again.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/electron/verify-reference-app/drivers/version.mjs",
+      "line": 15,
+      "summary": "The map promises \"exactly that version\" but `includes: [\": Electron ${version}\"]` is a substring check that also passes for a longer version such as `45.4.10`; read `out` and match the paragraph line to its end (`/^\\s*- paragraph \\[ref=\\w+\\]: Electron <version>$/m`) with `ctx.fail` otherwise, then record `version` again.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/electron/verify-reference-app/SKILL.md",
+      "line": 64,
+      "summary": "\"the app has no test ids and no tests of its own\" is untrue of the fixture, whose tracked `smoke.mjs` (script `smoke` in `package.json`) is an end-to-end check of the counter, todos and dark mode over CDP; say that its only test is that smoke, which uses ids through `Runtime.evaluate` and gives no role handles (`SKILL.md` is in no run record, so no new recording is needed).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/374/summary.md",
+      "line": null,
+      "summary": "The summary lists \"the `localhost` form of the endpoint\" as \"not measured and not in the template\", but `references/electron.md` says `attach` takes `http://127.0.0.1:<port>` \"(or `localhost`)\" (true per `docs/architecture/drive.md`); correct the summary line, or drop the parenthesis from the template if it should hold only what this ticket measured.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-generated/electron/verify-reference-app/SKILL.md",
+      "line": 24,
+      "summary": "The profile is called \"new and empty in every run\" (and `electron.md` says \"an empty profile\"), but `ctx.tempDir()` returns a folder that already holds the runner's process record and owner marker (`run-dirs.ts` `make()`); say \"new in every run\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/electron.md",
+      "line": null,
+      "summary": "The `doctor` section opens with \"Two things\" while its example checks three (install, binary, `xvfb-run` on Linux); write \"Two things, and `xvfb-run` on Linux\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/electron.md",
+      "line": 72,
+      "summary": "\"the same address with a path was refused\" reads as a measurement, but the summary's list of probes names no attach with a path; either add that probe to the summary or state it as the rule (\"no path is accepted\", as `docs/architecture/drive.md` has it).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/electron.md",
+      "line": 135,
+      "summary": "\"Two things, and `xvfb-run` on Linux, each with the command of the repository's package manager as its fix\" is untrue for `xvfb-run`, whose fix is a system package; end the sentence after the two things and give `xvfb-run` its own clause.",
+      "resolution": "fixed"
+    }
+  ]
+}

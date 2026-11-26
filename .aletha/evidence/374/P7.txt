@@ -1,0 +1,2 @@
+✖ doctor: dependencies are not installed; run pnpm install --frozen-lockfile --ignore-scripts, then pnpm exec install-electron
+verify doctor failed: verify-reference-app

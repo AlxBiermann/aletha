@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "issue": 374,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The generated skill is valid and has recorded verified features",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/electron/verify-* --require-verified",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-[a-z0-9-]+ \\([3-5] feature\\(s\\), [1-5] verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/374/P1.txt",
+      "sourceHash": "4d40cddf242dbb174c27e9ce99c66fcfcd5c942abd8cdb0cbd80ef60ef3b5fca",
+      "changeHash": "7b22a612e793f45aed822358324823142e3877f0363b7369ee14f172a5cb4b69"
+    },
+    {
+      "id": "P2",
+      "claim": "It seeds three to five feature maps",
+      "command": "n=$(ls fixtures/verify-generated/electron/verify-*/features/*.md | grep -cv '/README\\.md$'); echo \"$n maps\"; test \"$n\" -ge 3 && test \"$n\" -le 5",
+      "expectExit": 0,
+      "expectOutput": "^[3-5] maps$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/374/P2.txt",
+      "sourceHash": "4d40cddf242dbb174c27e9ce99c66fcfcd5c942abd8cdb0cbd80ef60ef3b5fca",
+      "changeHash": "7b22a612e793f45aed822358324823142e3877f0363b7369ee14f172a5cb4b69"
+    },
+    {
+      "id": "P3",
+      "claim": "app.mjs starts the app with a debugging port and the drivers attach",
+      "command": "grep -l 'remote-debugging-port' fixtures/verify-generated/electron/verify-*/app.mjs && grep -rl 'attach' fixtures/verify-generated/electron/verify-*/drivers",
+      "expectExit": 0,
+      "expectOutput": "drivers/[a-z0-9-]+\\.mjs$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/374/P3.txt",
+      "sourceHash": "4d40cddf242dbb174c27e9ce99c66fcfcd5c942abd8cdb0cbd80ef60ef3b5fca",
+      "changeHash": "7b22a612e793f45aed822358324823142e3877f0363b7369ee14f172a5cb4b69"
+    },
+    {
+      "id": "P4",
+      "claim": "A feature map covers the IPC journey window.app.version()",
+      "command": "grep -rl 'app.version' fixtures/verify-generated/electron/verify-*/features",
+      "expectExit": 0,
+      "expectOutput": "features/[a-z0-9-]+\\.md$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/374/P4.txt",
+      "sourceHash": "4d40cddf242dbb174c27e9ce99c66fcfcd5c942abd8cdb0cbd80ef60ef3b5fca",
+      "changeHash": "7b22a612e793f45aed822358324823142e3877f0363b7369ee14f172a5cb4b69"
+    },
+    {
+      "id": "P5",
+      "claim": "The generated folder names nothing of this repo's own verify skill or the other generated skills",
+      "command": "! grep -rnE 'verify-aletha|reference-electron|drive-electron|drive\\.mjs|verify-generated/(vite-react|next)' fixtures/verify-generated/electron",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/374/P5.txt",
+      "sourceHash": "4d40cddf242dbb174c27e9ce99c66fcfcd5c942abd8cdb0cbd80ef60ef3b5fca",
+      "changeHash": "7b22a612e793f45aed822358324823142e3877f0363b7369ee14f172a5cb4b69"
+    },
+    {
+      "id": "P6",
+      "claim": "A change to app.mjs after the recorded run is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=$(echo fixtures/verify-generated/electron/verify-*); printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "status verified without a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/374/P6.txt",
+      "sourceHash": "4d40cddf242dbb174c27e9ce99c66fcfcd5c942abd8cdb0cbd80ef60ef3b5fca",
+      "changeHash": "7b22a612e793f45aed822358324823142e3877f0363b7369ee14f172a5cb4b69"
+    },
+    {
+      "id": "P7",
+      "claim": "doctor fails closed without the fixture's install and names it",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts verify doctor --skill fixtures/verify-generated/electron/verify-* --root fixtures/reference/electron'",
+      "expectExit": 1,
+      "expectOutput": "^✖ doctor: .*install",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/374/P7.txt",
+      "sourceHash": "4d40cddf242dbb174c27e9ce99c66fcfcd5c942abd8cdb0cbd80ef60ef3b5fca",
+      "changeHash": "7b22a612e793f45aed822358324823142e3877f0363b7369ee14f172a5cb4b69"
+    },
+    {
+      "id": "P8",
+      "claim": "The generator's Electron reference exists and carries nothing of this repo or of the fixture",
+      "command": "f=packages/cli/src/verify-skill/template/create-verification-skill/references/electron.md; test -f $f && grep -c 'remote-debugging-port' $f && ! grep -nE 'verify-aletha|tools/|AlxBiermann|fixtures/reference|--hidden' $f",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/374/P8.txt",
+      "sourceHash": "4d40cddf242dbb174c27e9ce99c66fcfcd5c942abd8cdb0cbd80ef60ef3b5fca",
+      "changeHash": "7b22a612e793f45aed822358324823142e3877f0363b7369ee14f172a5cb4b69"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/374/P9.txt",
+      "sourceHash": "4d40cddf242dbb174c27e9ce99c66fcfcd5c942abd8cdb0cbd80ef60ef3b5fca",
+      "changeHash": "7b22a612e793f45aed822358324823142e3877f0363b7369ee14f172a5cb4b69"
+    }
+  ]
+}
