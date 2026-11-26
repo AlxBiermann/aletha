@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 217,
+  "reviewer": "omp task Ticket217.Review217",
+  "changedHash": "55a6540b2b53de0782be4d1d948655f837246876efe5b5626e54b9f57d14aa03",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/process.ts",
+      "line": 84,
+      "summary": "`startGroup`'s try/catch now wraps the whole `superviseGroup` call, not just `spawn` as on main. If anything after the spawn threw (the `onGroup` callback inside `addGroup`), a process that is running and registered would be reported as never spawned, with `child: null`. Nothing there throws today (`RunDirs.addGroup` returns its problem instead). Fix: catch only the spawn error, e.g. have `superviseGroup` take a flag or return a spawn-failure result.",
+      "resolution": "wontfix: nothing after the spawn throws (the reviewer confirms `RunDirs.addGroup` returns its problem), and a flag or a second result shape on the shared runner for a case that cannot happen would widen its API for every caller."
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/gate-run.md",
+      "line": 8,
+      "summary": "Only the `gate-run` map lists `packages/cli/src/process/**` under `covers`, so a later change to the shared runner makes `map-drift` ask for a `gate-run` drive but not for `correct-propose` or `verify-drive`, which run on it too. Fix: add the path to the `covers` of those two maps, here or in a follow-up, since the ticket's scope limited those maps to one sentence and `last_verified`.",
+      "resolution": "wontfix: both maps are shared with tickets in flight (#110, #442) and this ticket may only touch its own sentence and `last_verified` there; named under Risks in summary.md for the orchestrator to decide."
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/217/summary.md",
+      "line": null,
+      "summary": "The summary says the `correct` map was 'driven again' and `correct.md`'s `last_verified` was moved to 2026-11-26, but no proof criterion drives `correct` (P4–P6 cover only gate-run, correct-propose and verify-drive). I ran it in a copy and `drive correct: ok`, so the date is right; the fix is to name that run in the summary or drop 'driven again' for `correct`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/217/summary.md",
+      "line": 11,
+      "summary": "The Changes bullet lists the updated feature maps as gate-run, correct-propose and correct; since 6d19a45f, verify-drive.md is updated too (a new bullet on the shared runner), so add verify-drive to that list.",
+      "resolution": "fixed"
+    }
+  ]
+}
