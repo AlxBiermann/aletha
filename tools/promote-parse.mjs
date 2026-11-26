@@ -65,8 +65,8 @@ export function literalSpans(ts, code) {
   return { spans };
 }
 
-/** Whether `offset` lies inside one of `spans` (sorted by start, disjoint). Pure. */
-export function inSpans(spans, offset) {
+/** The index of the span of `spans` (sorted by start, disjoint) that holds `offset`, or -1. Pure. */
+export function spanAt(spans, offset) {
   let low = 0;
   let high = spans.length - 1;
   while (low <= high) {
@@ -74,7 +74,7 @@ export function inSpans(spans, offset) {
     const [start, end] = spans[middle];
     if (offset < start) high = middle - 1;
     else if (offset >= end) low = middle + 1;
-    else return true;
+    else return middle;
   }
-  return false;
+  return -1;
 }

@@ -101,7 +101,9 @@ function fakeRepo() {
       'if (failing.split("\\n").includes(entry)) { console.error(`cannot build ${entry}`); process.exit(2); }',
       'const out = args[args.indexOf("--file") + 1];',
       'const banner = args[args.indexOf("--banner") + 1];',
-      "writeFileSync(out, `${banner}\\n// ${entry}\\nexport default ${JSON.stringify(entry)};\\n`);",
+      'const broken = existsSync("broken-entries") ? readFileSync("broken-entries", "utf8") : "";',
+      'const body = broken.split("\\n").includes(entry) ? "(;" : JSON.stringify(entry);',
+      "writeFileSync(out, `${banner}\\n// ${entry}\\nexport default ${body};\\n`);",
       "",
     ].join("\n"),
   );
@@ -457,10 +459,22 @@ describe("foreignImports reads code, not literal text", () => {
     expect(built.error).toBe(`${REFUSED}import(fs) on ${built.linesOf('import("fs")')[0]}`);
   });
 
+  it("refuses a statement that starts in a template and runs on into code", () => {
+    const code = 'const t = `\nimport ` \n/* */ export * from "fs";\n';
+    expect(foreignImports(code, [], literalSpans(TS, code).spans)).toEqual(["fs"]);
+  });
+
   it("refuses a bundle the parser cannot parse, naming the first error and its line", () => {
     expect(literalSpans(TS, 'const a = "import(";\nconst b = (;\n')).toEqual({
       error: "the bundle does not parse: Expression expected. (line 2)",
     });
+    const root = fakeRepo();
+    writeFileSync(join(root, "broken-entries"), `${BUNDLES[1].entry}\n`);
+    const out = captureConsole();
+    expect(main([], root)).toBe(1);
+    expect(out.errors()).toEqual([
+      `promote: ${PLUGIN_BUNDLE}: the bundle does not parse: Expression expected. (line 3)`,
+    ]);
   });
 });
 

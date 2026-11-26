@@ -25,7 +25,7 @@ import {
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { inSpans, literalSpans, loadTypescript } from "./promote-parse.mjs";
+import { literalSpans, loadTypescript, spanAt } from "./promote-parse.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 
 /** Repo-relative path of the promoted CLI; the gate's Stage 1 checks run it. */
@@ -46,9 +46,10 @@ const USAGE = "usage: pnpm promote [--check]";
 const COMMENT_LINE = /^\s*(?:\*|\/\/|\/\*)/;
 // Each pattern consumes only where its candidate starts and looks ahead for the rest, so every
 // start is tried on its own: a candidate dropped as literal text cannot swallow the code after it.
+// A statement's lookahead captures its whole text, too.
 const STATEMENTS = [
-  /^(?=(?:import|export)\s[^;]*?\sfrom\s*["']([^"']+)["'])/gm,
-  /^(?=import\s*["']([^"']+)["'])/gm,
+  /^(?=((?:import|export)\s[^;]*?\sfrom\s*["']([^"']+)["']))/gm,
+  /^(?=(import\s*["']([^"']+)["']))/gm,
 ];
 const DYNAMIC_LOAD = /\b(import|require|__require)(?=\s*\(\s*(?:(["'`])([^"'`\n]*)\2\s*\))?)/g;
 const CREATE_REQUIRE = /\bcreateRequire\b/g;
@@ -134,7 +135,7 @@ function createRequires(lines, starts, spans) {
   return lines.flatMap((line, i) => {
     if (COMMENT_LINE.test(line)) return [];
     const code = [...line.matchAll(CREATE_REQUIRE)].some(
-      ({ index }) => !inSpans(spans, starts[i] + index),
+      ({ index }) => spanAt(spans, starts[i] + index) === -1,
     );
     return code ? [`createRequire on line ${i + 1}`] : [];
   });
@@ -174,22 +175,28 @@ export function banner(entry) {
  * `__require(…)` or `createRequire` on a code line whose argument is not a `node:` string literal
  * (`import(<expression>) on line 12`), but the one `ADMITTED_IMPORT`. `sourcesOf` (`lineSources`
  * of the bundle's source map, repo-relative) tells which module each line comes from; without it
- * nothing is admitted. Comment lines (`* @typedef { import("./x.js") }`) do not count. A match
- * that starts inside one of `spans` (`literalSpans` of the bundle: string and template literal
- * text) is text, not a load, and does not count either; the admitted import is judged before, on
- * every match, as without spans. Empty means the bundle loads only Node builtins and the admitted
- * import. Pure.
+ * nothing is admitted. Comment lines (`* @typedef { import("./x.js") }`) do not count. Text in
+ * `spans` (`literalSpans` of the bundle: string and template literal tokens) is no load: a
+ * statement whose whole text lies in one span, and a dynamic load or `createRequire` that starts
+ * in one (its `(` then lies in the same span, since only whitespace may come between), do not
+ * count either. The admitted import is judged before, on every match, as without spans. Empty
+ * means the bundle loads only Node builtins and the admitted import. Pure.
  */
 export function foreignImports(code, sourcesOf = [], spans = []) {
-  const isCode = (offset) => !inSpans(spans, offset);
+  const inText = (start, end) => {
+    const span = spanAt(spans, start);
+    return span !== -1 && span === spanAt(spans, end - 1);
+  };
   const statements = STATEMENTS.flatMap((pattern) =>
-    [...code.matchAll(pattern)].filter(({ index }) => isCode(index)).map((m) => m[1]),
+    [...code.matchAll(pattern)]
+      .filter(({ index, 1: text }) => !inText(index, index + text.length))
+      .map((m) => m[2]),
   );
   const found = statements.filter((specifier) => !specifier.startsWith("node:"));
   const lines = code.split("\n");
   const starts = lineStarts(lines);
   for (const load of unadmitted(dynamicLoads(lines, starts), lines, sourcesOf)) {
-    if (isCode(load.offset)) found.push(load.found);
+    if (spanAt(spans, load.offset) === -1) found.push(load.found);
   }
   found.push(...createRequires(lines, starts, spans));
   return [...new Set(found)].sort();

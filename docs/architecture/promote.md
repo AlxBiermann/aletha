@@ -46,14 +46,17 @@
   `require()`, `createRequire`), but the one admitted import. The guard reads the bundle by
   syntax (#503): the text matches of these forms are the candidates, as before, and the TypeScript
   parser of the root's `node_modules` (`tools/promote-parse.mjs`; syntax only, nothing of the
-  bundle runs) says where string and template literal text lies. A candidate that starts inside
-  that text is text, not a load: `aletha init` writes hook modules and ESLint configs as template
-  literals, and their `import` lines are no load of the CLI. Code inside a `${…}` substitution is
-  code and still refused. Each pattern consumes only the start of its candidate, so a candidate
-  dropped as text cannot swallow a real load after it on the same line. The literal ranges are the
-  parser's own tokens (`node.getStart()` to `node.end` of each string literal and template head,
-  middle and tail), which never overlap code; a bundle the parser reports a syntax error for is
-  refused as a whole (`the bundle does not parse: …`), so no recovered parse decides. Comment
+  bundle runs) says where string and template literal text lies. A candidate that lies in that
+  text is text, not a load: `aletha init` writes hook modules and ESLint configs as template
+  literals, and their `import` lines are no load of the CLI. A statement counts as text only when
+  its whole match, through the specifier, lies in one literal; an `import(`, `require(` or
+  `createRequire` when it starts in one (only whitespace may stand between the name and its `(`).
+  Code inside a `${…}` substitution is code and still refused. Each pattern consumes only the
+  start of its candidate, so a candidate dropped as text cannot swallow a real load after it on
+  the same line. The literal ranges are the parser's own tokens (`node.getStart()` to `node.end`
+  of each string literal and template head, middle and tail), which never cover a character of
+  code; a bundle the parser reports a syntax error for is refused as a whole
+  (`the bundle does not parse: …`), so no recovered parse decides. Comment
   lines stay ignored, and the admitted import is judged on every candidate, text included, as
   before. A missing `typescript` fails `promote` with the install hint, as a missing rolldown
   does. Loading `typescript` and parsing the 1 MB CLI bundle add about 0.2 s to a run of `promote`
