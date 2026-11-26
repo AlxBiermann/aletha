@@ -318,10 +318,9 @@ discarded with the session (`close` printed `drive web: discarded the unfinished
   video.
 - `Cleanup`: that the output directory stays and grows with every run, that neither the runner
   nor `aletha verify cleanup` removes it, and the command that removes it once nobody needs its
-  files. And that a killed run leaves its browser session open: after `aletha verify cleanup`,
-  Playwright's session process and its `chrome-headless-shell` still ran (measured), until
-  `aletha drive web close --session <session>` with the name the transcript shows, or the next
-  drive of that feature, whose `open` closes it. This replaces the skeleton's words that the
-  runner closes the session however a drive ends.
+  files. And that the browser session is closed however a drive ends: by the runner at the run's
+  end and on Ctrl-C or a `kill`, and for a run killed with `kill -9` by `aletha verify cleanup`,
+  which closes the session that run recorded (`closed session <session> of <dir>`) and no session
+  opened by hand. The skeleton's `Cleanup` words say this already; keep them.
 - Each map's `Gotchas`: what the page does that a driver must know (a result that arrives late, a
   dialog that steals focus, a list whose order is not fixed).

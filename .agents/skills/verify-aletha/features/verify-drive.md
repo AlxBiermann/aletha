@@ -35,9 +35,10 @@ status: verified
   `verify doctor failed: <name>`, exit 1.
 - `aletha verify drive <feature>` runs doctor, `launch(ctx)`, the driver `drive(ctx, app)` and
   `stop()`, then closes the run's browser session `<skill>-<feature>-<8 hex>` once the run got to
-  `launch` and removes the run's temp dirs. The last line is `verify drive <feature>: ok` (exit 0)
-  or, after one `✖ <step>: <message>` line per failure, `verify drive <feature>: failed` (exit 1).
-  A doctor failure never launches; an unknown feature is refused naming the known ones.
+  `launch` and removes the run's temp dirs; SIGINT, SIGTERM and SIGHUP to the CLI close the
+  session too once a `drive web` call used it (#523). The last line is `verify drive <feature>: ok`
+  (exit 0) or, after one `✖ <step>: <message>` line per failure, `verify drive <feature>: failed`
+  (exit 1). A doctor failure never launches; an unknown feature is refused naming the known ones.
 - All three take `--skill <dir>` (default: the root's only `.agents/skills/verify-*/` folder; none
   or several are refused) and `--root <dir>` (default: the working directory) and refuse a skill
   with `aletha verify lint` findings. `doctor` and `drive` take `--timeout <seconds>` (default
@@ -57,11 +58,16 @@ status: verified
   `stop()` and the end of every run (pass, failure, thrown error, `process.exit`) send SIGTERM to
   the group and SIGKILL to whatever of it still runs 5 s later; the run's `--timeout` and SIGINT,
   SIGTERM and SIGHUP to the CLI kill the group at once.
-- `aletha verify cleanup [--dry-run]` stops the recorded process groups and removes the
-  `aletha-verify-*` dirs of runs of the skill whose owner process is gone (a CLI killed with
-  SIGKILL), one line per group and dir, sorted, then
+- `aletha verify cleanup [--dry-run]` stops the recorded process groups, closes the recorded
+  browser session (`aletha drive web close --session <name>` in the run's root, #523) and removes
+  the `aletha-verify-*` dirs of runs of the skill whose owner process is gone (a CLI killed with
+  SIGKILL), one line per group, session and dir, sorted, then
   `verify cleanup: stopped <n> process group(s), removed <m> temp dir(s)`; `--dry-run` prints
-  `would stop …`/`would remove …` and changes nothing.
+  `would stop …`/`would close session <name> of <dir>`/`would remove …` and changes nothing. A
+  session that could not be closed is reported as
+  `could not close session <name> of <dir> (<why>); close it in <root>: aletha drive web close --session <name>`,
+  exit 1. A session no run recorded (one opened by hand with `aletha drive web --session`) is
+  never closed, whatever its name.
 - `aletha verify drive <feature> --record` (#370) hashes `app.mjs`, the driver and the map before
   the run. After a pass with the files unchanged it writes `features/<feature>.run.json` (a temp
   file and a rename) and sets the map's `status: verified` and `last_verified` in place, every
@@ -100,7 +106,13 @@ the temp dir must be gone. `verify-slow` must fail with
 a killed run: a copy whose driver waits forever is driven with `TMPDIR` set to a scratch dir and
 killed with SIGKILL once it printed `| driving`; `ps` must list the server's group,
 `cleanup --dry-run` must list it and leave it running, `cleanup` must stop it and remove the
-run's dir, and `ps` must then list no process of that group. Right after the pass and the failure,
+run's dir, and `ps` must then list no process of that group. Then a killed run with an open
+browser session (#523): a copy whose driver opens the page and then waits is killed with SIGKILL
+once it printed `| driving`, in the real temp dir; `playwright cli list` must list its session; a
+session opened by hand with `aletha drive web open` under the run's name with its last hex digit
+changed must open; `cleanup --dry-run` must print `would close session <run's session> of …` and
+leave it open, `cleanup` must print `closed session <run's session> of …`, and then the list must
+show the hand-opened session and not the run's; both are closed at the end. Right after the pass and the failure,
 `drive --record` runs in a copy through the real browser: the pass prints the `recorded …` line
 and `list` shows `counter\tverified`; an edit to `app.mjs` turns it to `unrecorded`; a recorded
 drive against the broken page prints
@@ -124,8 +136,17 @@ drive against the broken page prints
   until removed by hand.
 - A failed close of the session fails the step `stop` only when the run called
   `ctx.aletha(["drive", "web", …])`; otherwise (a skill without Playwright) its transcript block
-  shows why. A run ended by SIGINT or SIGTERM leaves the session to Playwright's 15-minute idle
-  timeout.
+  shows why. A run ended by SIGINT, SIGTERM or SIGHUP closes the session in its signal handler,
+  with the same `aletha drive web close` the run's end runs, before the signal is raised again.
+- Playwright starts a session's daemon (`cliDaemon.js <session>`) and its
+  `chrome-headless-shell` in a process group of its own, so no recorded group holds them: a run
+  killed with SIGKILL left them running after `verify cleanup` until #523. The run's process
+  record names the session (`session: { name, cwd }`) before its first `drive web` call through
+  `ctx.aletha` runs, and `verify cleanup` closes it with `aletha drive web close` in that folder,
+  never by PID. The daemon's socket lies under the OS temp dir (`<TMPDIR>/pw-<hash>/`), so the
+  close needs the run's `TMPDIR`, which cleanup has (it found the record there); on macOS a long
+  scratch `TMPDIR` makes the daemon refuse to start (`Daemon process exited with code 1`), which
+  is why the driver's session case runs in the real temp dir.
 - A process that starts a session of its own (a daemon) leaves its group: neither a group kill nor
   `verify cleanup` reaches it, because both only signal recorded groups and never kill by PID or
   name. If it keeps the started process's output open, the stop block says so after a second

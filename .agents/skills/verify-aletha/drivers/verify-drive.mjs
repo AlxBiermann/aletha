@@ -337,7 +337,10 @@ function liveGroups() {
   return new Set(rows.filter(([, stat]) => stat && !stat.startsWith("Z")).map(([g]) => Number(g)));
 }
 
-/** Starts `verify drive` in `cwd` and kills it with SIGKILL once its driver printed `driving`. */
+/**
+ * Starts `verify drive` in `cwd` and kills it with SIGKILL (by its PID) once its driver printed
+ * `driving`; returns the run's transcript.
+ */
 async function killedOnceUp(cwd, env) {
   const args = ["verify", "drive", "counter", "--skill", "verify-ok", "--root", "app"];
   const runner = spawn(process.execPath, [BIN, ...args], {
@@ -361,6 +364,7 @@ async function killedOnceUp(cwd, env) {
   console.log(`## a drive killed with SIGKILL once its app is up\n$ aletha ${args.join(" ")}`);
   process.stdout.write(out);
   console.log("killed by SIGKILL\n");
+  return out;
 }
 
 /** `aletha verify cleanup <args>` with `env`; prints it with PIDs and temp dir names masked. */
@@ -436,6 +440,109 @@ function checkKilledRun(dir, env, temp) {
   console.log("ps: no process of the server's group is left; the run's temp dir is gone\n");
 }
 
+/** The fixture driver that opens the app in the run's session, prints `driving`, never settles. */
+const OPEN_AND_WAIT = [
+  "export default async function drive(ctx, app) {",
+  "  await ctx.aletha(['drive', 'web', 'open', app.url, '--session', ctx.session]);",
+  "  console.log('driving');",
+  "  await new Promise(() => {});",
+  "}",
+  "",
+].join("\n");
+
+/** Starts the fixture app's server in `dir`; resolves to it and its URL once it listens. */
+async function startServer(dir) {
+  const server = spawn(process.execPath, ["serve.mjs"], {
+    cwd: dir,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const url = await new Promise((done) => {
+    let out = "";
+    server.stdout.setEncoding("utf8").on("data", (text) => {
+      out += text;
+      const match = /^listening on (http:\/\/\S+)$/m.exec(out);
+      if (match) done(match[1]);
+    });
+    server.on("close", () => done(null));
+  });
+  if (url === null) throw new DriveFailure("the fixture app's server ended before it listened");
+  return { server, url };
+}
+
+/** Whether `playwright cli list` (this checkout's sessions) lists `session`. */
+function listed(session) {
+  return listSessions([PLAYWRIGHT, "cli", "list"], LIST_TIMEOUT_MS).includes(`- ${session}:`);
+}
+
+/**
+ * A run killed with SIGKILL after its driver opened the page leaves its browser session open:
+ * Playwright starts the session's daemon in a process group of its own, so no recorded group
+ * holds it. `verify cleanup --dry-run` names the session the run recorded, `verify cleanup`
+ * closes it the way `drive web close` does, and a session opened by hand under a name one hex
+ * digit apart, which no run recorded, is still open afterwards. Runs in the real temp dir, not a
+ * scratch `TMPDIR`: Playwright puts the session's socket below it, and a long one is refused on
+ * macOS. Whatever fails, both sessions are closed and `verify cleanup` runs at the end.
+ */
+async function driveKilledSession() {
+  const dir = copy("app", { "drivers/counter.mjs": OPEN_AND_WAIT });
+  const cleanupArgs = ["verify", "cleanup", "--skill", "verify-ok", "--root", "app"];
+  let run = null;
+  let hand = null;
+  try {
+    run = sessionOf(await killedOnceUp(dir, ENV));
+    if (!listed(run))
+      throw new DriveFailure(
+        `the killed run's session ${run} is not open, so the case proves nothing`,
+      );
+    console.log(`playwright cli list: the killed run's session ${run} is open\n`);
+    hand = `${run.slice(0, -1)}${run.endsWith("0") ? "1" : "0"}`;
+    await openByHand(dir, hand);
+    checkKilledSession(dir, run, hand);
+  } finally {
+    for (const session of [hand, run].filter(Boolean))
+      aletha(["drive", "web", "close", "--session", session], dir);
+    spawnSync(process.execPath, [BIN, ...cleanupArgs], { cwd: dir, env: ENV });
+  }
+}
+
+/** Opens the fixture page in `session` by hand, outside any verify run, then stops its server. */
+async function openByHand(dir, session) {
+  const { server, url } = await startServer(join(dir, "app"));
+  try {
+    step({
+      label: "a session opened by hand under a similar name, outside any verify run",
+      args: ["drive", "web", "open", url, "--session", session],
+      cwd: dir,
+      exit: 0,
+      last: `opened: ${url} (session ${session})`,
+    });
+  } finally {
+    server.kill("SIGKILL");
+  }
+}
+
+/** The checks of `driveKilledSession`: dry run, cleanup, and which sessions are open after. */
+function checkKilledSession(dir, run, hand) {
+  cleanupStep(
+    "a dry run names the session the killed run recorded, and no other",
+    dir,
+    ENV,
+    ["--dry-run"],
+    [`would close session ${run} of aletha-verify-XXXXXX`],
+  );
+  if (!listed(run)) throw new DriveFailure("the dry run closed the session");
+  cleanupStep(
+    "cleanup closes the killed run's session the way drive web close does",
+    dir,
+    ENV,
+    [],
+    [`closed session ${run} of aletha-verify-XXXXXX`],
+  );
+  if (listed(run)) throw new DriveFailure(`playwright cli list still lists ${run}`);
+  if (!listed(hand)) throw new DriveFailure(`cleanup closed the hand-opened session ${hand}`);
+  console.log(`playwright cli list: ${run} is closed; the hand-opened ${hand} is still open\n`);
+}
+
 /**
  * `drive --record` through the real browser in a copy: a pass writes the record and marks the map
  * verified; an edit after it shows as `unrecorded`; a failed recorded run against the broken page
@@ -500,4 +607,5 @@ export default async function drive() {
   driveForgedVerdict();
   driveLaunchTimeouts();
   await driveKilledRun();
+  await driveKilledSession();
 }
