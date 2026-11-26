@@ -4,7 +4,7 @@
 // harness's stdin unchanged, and prints the verdict in the harness's format. It judges nothing
 // itself; it only fails closed when the bundle gives no verdict.
 // Usage: node tools/hooks/stop.mjs --harness claude|omp  (hook JSON on stdin; exit 0, or 2 on a
-// usage error at a fresh stop)
+// usage error at a fresh stop, or 128 + n with no verdict when signal n ended it)
 import fs from "node:fs";
 import { parseArgs } from "node:util";
 import { runBundle } from "../lib/bundle.mjs";
@@ -104,16 +104,31 @@ export function failClosed(harness, problem, active) {
   return { stdout: render(harness, { block: true, reason }), stderr: "" };
 }
 
-/** Runs the bundle of the checkout at `root` in its top level: the hook's `{ stdout, stderr }`. */
-export function launch(harness, stdin, root = ROOT) {
-  const options = { input: stdin, timeout: BUNDLE_TIMEOUT_MS };
-  const result = runBundle(BUNDLE_ARGS, root, root, options);
+/**
+ * The hook's `{ stdout, stderr }` for the bundle's run `result` (`launch`), or `{ code }` when a
+ * signal to this process ended it: the signal's code (143 for SIGTERM) and nothing to print. The
+ * gate gave no verdict, and the harness that sent the signal reads none: omp's `spawnSync`
+ * timeout closes the hook's pipes, so even a line on stderr would fail with EPIPE.
+ */
+function answer(harness, stdin, result) {
+  if (result.signal !== undefined) return { code: result.code };
   if (result.missing) {
     return failClosed(harness, `${BUNDLE} is missing; ${RESTORE}`, stopHookActive(stdin));
   }
   const { verdict, problem } = readVerdict(result);
   if (problem !== undefined) return failClosed(harness, problem, stopHookActive(stdin));
   return { stdout: render(harness, verdict), stderr: result.stderr };
+}
+
+/**
+ * Runs the bundle of the checkout at `root` in its top level: a promise of the hook's `answer`.
+ * A SIGINT, SIGTERM or SIGHUP to this process meanwhile is passed on to the bundle, which ends
+ * its checks, before the hook answers (#532).
+ */
+export function launch(harness, stdin, root = ROOT) {
+  const options = { input: stdin, timeout: BUNDLE_TIMEOUT_MS, signals: true };
+  const result = runBundle(BUNDLE_ARGS, root, root, options);
+  return Promise.resolve(result).then((settled) => answer(harness, stdin, settled));
 }
 
 /** `--harness`, or null after a usage error. */
@@ -126,7 +141,7 @@ function harnessArg() {
   }
 }
 
-function main() {
+async function main() {
   const stdin = readStdin();
   const harness = harnessArg();
   if (harness === null) {
@@ -136,14 +151,18 @@ function main() {
     if (!stopHookActive(stdin)) process.exitCode = 2;
     return;
   }
-  const { stdout, stderr } = launch(harness, stdin);
+  const { stdout, stderr, code } = await launch(harness, stdin);
+  if (code !== undefined) {
+    process.exitCode = code;
+    return;
+  }
   process.stdout.write(stdout);
   process.stderr.write(stderr);
 }
 
 if (import.meta.main) {
   try {
-    main();
+    await main();
   } catch (error) {
     process.stderr.write(`stop: ${error instanceof Error ? error.message : String(error)}\n`);
   }

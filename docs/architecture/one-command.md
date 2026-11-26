@@ -38,6 +38,14 @@
   which without `--root` is the checkout's own runner on the checkout;
   [Self-hosting](self-hosting.md)) one check after another within the config's `budgetSeconds`
   of 150; a spent budget shows the checks that ran, the one that timed out and the ones not run.
+  Both launchers start the bundle as the leader of its own process group and pass a SIGINT,
+  SIGTERM or SIGHUP they get on to it (#532; `runForwarding` in `tools/lib/sh.mjs`, the handlers
+  installed before the spawn): the bundle ends its checks' groups and itself, a bundle that has
+  not ended 5 s later gets SIGKILL, and only then does the launcher exit, with 128 + the signal's
+  number (143 for SIGTERM, 130 for Ctrl-C). `pnpm gate` then prints what the bundle printed and
+  `gate: ended by <signal>, passed on to …; no verdict` on stderr; the stop hook prints nothing,
+  since the harness that ended it reads no verdict (omp's `spawnSync` timeout of 180 s closes its
+  pipes). Ctrl-C during `git push` reaches the launcher's group only, so the bundle gets it once.
   The judging job `gate` still runs Stage 0 (`node base/tools/gate/run.mjs`) with the same checks
   until #387. CI splits it into two jobs of `.github/workflows/gate.yml`:
   - **`gate`**, a required status check on `main`, checks out the PR head into `pr/` and the

@@ -1,5 +1,13 @@
-import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { spawn as spawnAsync, spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -253,6 +261,23 @@ describe("the launcher in a checkout", () => {
     }
   });
 
+  it("passes a SIGTERM it gets on to the bundle, waits for its end and exits 143 without a verdict", () => {
+    // The stand-in raises the signal in the launcher by event, once its own handler is installed.
+    checkout(
+      [
+        "const keep = setInterval(() => {}, 60_000);",
+        'process.on("SIGTERM", () => { process.stderr.write("bundle: SIGTERM\\n"); clearInterval(keep); });',
+        'console.log("✔ lint");',
+        'process.kill(process.ppid, "SIGTERM");',
+      ].join("\n"),
+    );
+    expect(launch([])).toEqual({
+      status: 143,
+      stdout: "✔ lint\n",
+      stderr: `bundle: SIGTERM\ngate: ended by SIGTERM, passed on to ${COMMAND}; no verdict\n`,
+    });
+  });
+
   describe(".githooks/pre-push", () => {
     const SHA = "1".repeat(40);
     const ZERO = "0".repeat(40);
@@ -288,6 +313,26 @@ describe("the launcher in a checkout", () => {
         stderr:
           "pre-push: pushing to main is blocked. Finish ticket work with: node tools/ticket.mjs ship\n",
       });
+    });
+
+    it("ends the gate on a Ctrl-C to its process group: the bundle gets the SIGINT once, passed on", async () => {
+      // The hook leads its own group, as a terminal's foreground job does; the stand-in sends
+      // SIGINT to that group by event, once its own handler is installed, and counts what arrives.
+      checkout(
+        [
+          'import { appendFileSync } from "node:fs";',
+          "const keep = setInterval(() => {}, 60_000);",
+          'process.on("SIGINT", () => { appendFileSync("sigint", "1\\n"); clearInterval(keep); });',
+          'process.kill(-process.ppid, "SIGINT");',
+        ].join("\n"),
+      );
+      const env = { PATH: process.env.PATH, HOME: root };
+      const args = [".githooks/pre-push", "origin", "https://github.com/o/r.git"];
+      const hook = spawnAsync("sh", args, { cwd: root, env, detached: true });
+      hook.stdin.end(pushTo("agent/1-x"));
+      const status = await new Promise((resolve) => hook.on("close", resolve));
+      expect(status).toBe(130);
+      expect(readFileSync(join(root, "sigint"), "utf8")).toBe("1\n");
     });
   });
 });

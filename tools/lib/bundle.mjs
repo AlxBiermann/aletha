@@ -6,7 +6,7 @@
 // the judged tree's `node_modules`.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, run } from "./sh.mjs";
+import { ROOT, run, runForwarding } from "./sh.mjs";
 import { BUNDLE } from "../promote.mjs";
 
 /**
@@ -19,14 +19,17 @@ export const BASE_REF = "refs/remotes/origin/main";
 /**
  * Runs the bundle of the checkout at `toolsRoot` with `args` in `root`: the result of `run`
  * (`{ code, stdout, stderr, out }`), or `{ missing }` naming the absent bundle. `options.input`
- * is its stdin, `options.timeout` (ms) ends it with `code` 124.
+ * is its stdin, `options.timeout` (ms) ends it with `code` 124. With `options.signals` (the
+ * launchers, #532) it runs through `runForwarding` and returns a promise of that result: a
+ * SIGINT, SIGTERM or SIGHUP to this process is passed on to the bundle, which ends its checks.
  */
 export function runBundle(args, root = ROOT, toolsRoot = ROOT, options = {}) {
   const bundle = join(toolsRoot, BUNDLE);
   if (!existsSync(bundle)) {
     return { missing: `${bundle} not found; run \`pnpm promote\` in ${toolsRoot}` };
   }
-  return run(process.execPath, [bundle, ...args], {
+  const runner = options.signals === true ? runForwarding : run;
+  return runner(process.execPath, [bundle, ...args], {
     cwd: root,
     env: { NO_COLOR: "1", FORCE_COLOR: "0" },
     input: options.input,

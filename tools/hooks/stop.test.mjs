@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -201,6 +202,25 @@ describe("the launcher in a checkout", () => {
         stderr: usage,
         status: 0,
       });
+    }
+  });
+
+  it("passes a SIGTERM it gets on to the bundle, prints nothing, not even a verdict the bundle printed, and exits 143", () => {
+    // The stand-in raises the signal in the hook by event, once its own handler is installed, and
+    // marks in its checkout that the signal was passed on to it.
+    checkout(
+      [
+        'import { writeFileSync } from "node:fs";',
+        "const keep = setInterval(() => {}, 60_000);",
+        'process.on("SIGTERM", () => { writeFileSync("got-SIGTERM", ""); clearInterval(keep); });',
+        'process.stdout.write(\'{"block":true,"reason":"red"}\\n\');',
+        'process.kill(process.ppid, "SIGTERM");',
+      ].join("\n"),
+    );
+    for (const harness of ["claude", "omp"]) {
+      expect(launch(["--harness", harness], "{}")).toEqual({ stdout: "", stderr: "", status: 143 });
+      expect(existsSync(join(root, "got-SIGTERM"))).toBe(true);
+      rmSync(join(root, "got-SIGTERM"));
     }
   });
 });
