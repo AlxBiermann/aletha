@@ -30,7 +30,7 @@
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts packages/cli/src/correct/propose.test.ts packages/cli/src/verify-skill",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
-      "exitCode": 0,
+      "exitCode": 1,
       "transcript": ".aletha/evidence/217/P3.txt",
       "sourceHash": "7932a74dfc030fa4f518021e87e0c20aba4594fa3d4655e6918e1ecabfff4302",
       "changeHash": "55a6540b2b53de0782be4d1d948655f837246876efe5b5626e54b9f57d14aa03"

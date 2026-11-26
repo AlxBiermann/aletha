@@ -981,12 +981,14 @@ describe("budget", () => {
 
   it("budget: a SIGTERM caught between two checks ends the gate by it, with no report and no check left running", async () => {
     // The patched `spawn` raises SIGTERM from the first check's `exit` event, ahead of the gate's
-    // own listener: libuv catches it at once but dispatches it only on the next turn of the event
-    // loop, after the gate went on to the second check (#217). With handlers removed at a check's
-    // end the signal was dropped there and the gate printed its report; installed once around the
-    // loop, the handler kills the running group and the gate ends by SIGTERM. Every spawned
-    // shell gets the FIFO's write end, which the driver also holds until it ends, so the FIFO's
-    // end means the gate and every process of both checks are gone.
+    // own listener: libuv dispatches it to JavaScript only on a later turn of the event loop
+    // (later still when the kernel hands it to another of the process's threads, as under load),
+    // after the gate went on to the second check (#217). With handlers removed at a check's end
+    // a signal caught then was dropped and the gate went on; installed once around the loop, the
+    // handler is there whenever it comes, kills the running group and the gate ends by SIGTERM.
+    // The second check runs until it is killed, so the signal always finds it running. Every
+    // spawned shell gets the FIFO's write end, which the driver also holds until it ends, so the
+    // FIFO's end means the gate and every process of both checks are gone.
     const held = fifo(join(dir, "between.fifo"));
     const driver = [
       'import childProcess from "node:child_process";',
@@ -1008,7 +1010,7 @@ describe("budget", () => {
     ].join("\n");
     const file = config("budget-between-checks", [
       { id: "first", run: "true" },
-      { id: "second", run: "echo second" },
+      { id: "second", run: "exec sleep 300" },
     ]);
     const entry = pathToFileURL(join(import.meta.dirname, "index.ts")).href;
     const args = ["--input-type=module", "-e", driver, entry, file, join(dir, "between.fifo")];
