@@ -129,3 +129,131 @@ describe("GithubApi", () => {
     ]);
   });
 });
+
+describe("GithubApi.post", () => {
+  it("sends the body as JSON with the token to the base's host and maps the answer", async () => {
+    const { seen, fetch } = stub(() => new Response('{"id":7}', { status: 201 }));
+    const api = client(fetch);
+    expect(await api.post(api.url("/repos/a/b/check-runs"), { name: "n" }, parse)).toEqual({
+      id: 7,
+    });
+    const [request] = seen;
+    expect([request?.url.href, request?.init.method, request?.init.body]).toEqual([
+      `${BASE}/repos/a/b/check-runs`,
+      "POST",
+      '{"name":"n"}',
+    ]);
+    expect(request?.init.redirect).toBe("manual");
+    expect(request?.init.headers).toMatchObject({
+      authorization: "Bearer tok-1",
+      "content-type": "application/json",
+    });
+    expect([seen.length, api.calls]).toEqual([1, 1]);
+  });
+
+  it("refuses a redirect, to another host or the same, and sends nothing a second time", async () => {
+    for (const [location, message] of [
+      [
+        "https://elsewhere.test/x",
+        "redirect to another host (https://elsewhere.test) refused; the token is only sent to the --api-url host",
+      ],
+      [`${BASE}/y`, "redirect not followed (a POST, or more than 3 in a row)"],
+    ] as const) {
+      const { seen, fetch } = stub(
+        () => new Response(null, { status: 307, headers: { location } }),
+      );
+      const api = client(fetch);
+      expect(await failure(api.post(api.url("/x"), {}, parse))).toEqual([
+        `probe fetch: POST /x: 307 ${message}`,
+      ]);
+      expect(seen.map(({ url }) => url.href)).toEqual([`${BASE}/x`]);
+    }
+  });
+
+  it("reports a rate limit with its reset after one call, without retrying", async () => {
+    const limited = {
+      status: 403,
+      headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "120" },
+    };
+    const { seen, fetch } = stub(() => new Response('{"message":"limit"}', limited));
+    const api = client(fetch);
+    const error: unknown = await api
+      .post(api.url("/x"), {}, parse)
+      .catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(RateLimited);
+    expect(error).toMatchObject({ call: "POST /x: 403", resetAt: "1970-01-01T00:02:00.000Z" });
+    expect([seen.length, api.calls]).toEqual([1, 1]);
+  });
+
+  it("names the caller's access when the token may not write, and an answer that is not JSON", async () => {
+    const denied = stub(
+      () => new Response('{"message":"Resource not accessible"}', { status: 403 }),
+    );
+    const api = client(denied.fetch);
+    expect(await failure(api.post(api.url("/x"), {}, parse))).toEqual([
+      "probe fetch: POST /x: 403 Resource not accessible",
+      "probe fetch: the token needs read access to Pull requests",
+    ]);
+    const page = client(stub(() => new Response("<html>", { status: 201 })).fetch);
+    expect(await failure(page.post(page.url("/x"), {}, parse))).toEqual([
+      "probe fetch: POST /x: 201 the response is not JSON",
+    ]);
+  });
+
+  /** An answer whose body fails when it is read or cancelled. */
+  const broken = (status: number, headers: Record<string, string> = {}): Response =>
+    new Response(
+      new ReadableStream({
+        start: (controller) => {
+          controller.error(new TypeError("terminated"));
+        },
+      }),
+      { status, headers },
+    );
+
+  it("refuses an answer whose body ends before it is read, naming the call", async () => {
+    const api = client(stub(() => broken(201)).fetch);
+    expect(await failure(api.post(api.url("/x"), {}, parse))).toEqual([
+      "probe fetch: POST /x: 201 the response ended early: terminated",
+    ]);
+    expect(await failure(api.get(api.url("/x"), parse))).toEqual([
+      "probe fetch: GET /x: 201 the response ended early: terminated",
+    ]);
+  });
+
+  it("decides access, rate limit and redirect by status and headers when the body fails", async () => {
+    const denied = client(stub(() => broken(403)).fetch);
+    expect(await failure(denied.post(denied.url("/x"), {}, parse))).toEqual([
+      "probe fetch: POST /x: 403 the response ended early: terminated",
+      "probe fetch: the token needs read access to Pull requests",
+    ]);
+    const limited = client(stub(() => broken(429, { "retry-after": "60" })).fetch);
+    const error: unknown = await limited
+      .post(limited.url("/x"), {}, parse)
+      .catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(RateLimited);
+    expect(error).toMatchObject({ call: "POST /x: 429", resetAt: "1970-01-01T00:01:00.000Z" });
+    const moved = client(stub(() => broken(307, { location: `${BASE}/y` })).fetch);
+    expect(await failure(moved.post(moved.url("/x"), {}, parse))).toEqual([
+      "probe fetch: POST /x: 307 redirect not followed (a POST, or more than 3 in a row)",
+    ]);
+  });
+
+  it("blanks the token in an error message before the message is cut", async () => {
+    // 201 characters: the cut at 199 would fall inside the token `tok-1`.
+    const message = `${"y".repeat(195)} tok-1`;
+    const shown = `${"y".repeat(195)} ***`;
+    const rest = client(
+      stub(() => new Response(JSON.stringify({ message }), { status: 422 })).fetch,
+    );
+    expect(await failure(rest.post(rest.url("/x"), {}, parse))).toEqual([
+      `probe fetch: POST /x: 422 ${shown}`,
+    ]);
+    const graphql = client(
+      stub(() => new Response(JSON.stringify({ errors: [{ message }] }))).fetch,
+    );
+    expect(await failure(graphql.graphql(graphql.url("/graphql"), {}, parse))).toEqual([
+      `probe fetch: POST /graphql: 200 ${shown}`,
+    ]);
+  });
+});

@@ -2,6 +2,7 @@ import { Command } from "commander";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 import { runCodeowners } from "./codeowners.ts";
 import { checkProtectedPaths } from "./protected-paths.ts";
+import { addPublishCommand } from "./publish.ts";
 import { addRunCommand } from "./run.ts";
 import { addWorkflowCommand } from "./workflow.ts";
 
@@ -41,5 +42,6 @@ export function gateCommand(): Command {
     });
   addRunCommand(gate);
   addWorkflowCommand(gate);
+  addPublishCommand(gate);
   return gate;
 }

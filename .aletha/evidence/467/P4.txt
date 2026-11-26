@@ -1,0 +1,2 @@
+gate publish: no token: set GITHUB_TOKEN or GH_TOKEN in the environment; this command never creates or looks one up
+gate publish: the token needs write access to Checks (in a workflow: permissions: { checks: write }); a pull request from a fork gets a read-only token

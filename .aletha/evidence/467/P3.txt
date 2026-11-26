@@ -1,0 +1,2 @@
+gate publish: results invalid: fixtures/gate/results/invalid.json
+  groups.1.conclusion: must be failure, as its checks imply

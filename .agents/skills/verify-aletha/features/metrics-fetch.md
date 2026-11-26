@@ -117,6 +117,12 @@ repo with a GitHub `origin` and that this repository git-ignores the default pat
   client alone) a stub `fetch`. They cover the per-day split with `Link` pages, a day above 1000
   runs, a same-host redirect (followed and counted), a next page on another host, the rate limits
   and the partial write, `GH_TOKEN` and GitHub Enterprise Server.
+- The client (`packages/cli/src/github/client.ts`) is shared with `correct fetch` and, through its
+  REST `post`, with `gate publish` (#467; feature map `gate-publish`). Since #467 an answer whose
+  body ends while it is read is a refusal naming the call
+  (`… <status> the response ended early: <reason>`) instead of a crash, a rate limit is decided
+  by status and headers before the body is read, and the token is blanked in an API message
+  before the message is cut to 200 characters.
 - GitHub clears a run's `pull_requests` once the PR's branch is deleted, so runs are matched to
   PRs by `headBranch`/`headSha` against `headRefName`/`headSha`, never by `pull_requests`.
 - The snapshot holds no logins, names or e-mail addresses; it does hold branch names, SHAs and

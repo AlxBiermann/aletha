@@ -143,6 +143,8 @@ export {
   unreadableRefusal,
 } from "./evidence-page.ts";
 export type { CheckedMedia, PageMedia, PageProbe } from "./evidence-page.ts";
+export { checkRunRequests } from "./check-run.ts";
+export type { CheckRunRequest } from "./check-run.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
 export {
   InitHookError,

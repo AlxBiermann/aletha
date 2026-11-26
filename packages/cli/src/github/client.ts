@@ -86,13 +86,28 @@ function resetAt(response: Response, now: number): string | null {
   return Number.isFinite(reset) ? new Date(reset * 1000).toISOString() : null;
 }
 
-/** The `message` of an error body on one line, cut short; null without one. */
-function errorMessage(json: unknown): string | null {
+/**
+ * The `message` of an error body on one line, cut short; null without one. `secret` (the token)
+ * is blanked before the cut, so a message that echoes it never shows a part of it.
+ */
+function errorMessage(json: unknown, secret: string): string | null {
   if (typeof json !== "object" || json === null || !("message" in json)) return null;
   const { message } = json;
   if (typeof message !== "string") return null;
-  const line = message.replace(/\s+/g, " ").trim();
+  const blanked = secret === "" ? message : message.replaceAll(secret, "***");
+  const line = blanked.replace(/\s+/g, " ").trim();
   return line.length <= MESSAGE_MAX ? line : `${line.slice(0, MESSAGE_MAX - 1)}…`;
+}
+
+/** Why a request failed below HTTP: the message of the error's cause, else of the error. */
+function reasonOf(error: unknown): string {
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+/** Drops a body nobody reads; one that has already failed changes nothing for the caller. */
+async function discard(response: Response): Promise<void> {
+  await response.body?.cancel().catch(() => undefined);
 }
 
 /**
@@ -142,8 +157,19 @@ export class GithubApi {
       throw new RateLimited(`${call}: ${status}`, resetAt(response, this.#options.now()));
     }
     if (problem !== null) {
-      this.#refuse(`${call}: ${status} ${errorMessage(problem) ?? "GraphQL error"}`);
+      const message = errorMessage(problem, this.#options.token) ?? "GraphQL error";
+      this.#refuse(`${call}: ${status} ${message}`);
     }
+    return this.#mapped(call, () => parse(json));
+  }
+
+  /**
+   * POSTs `body` as JSON to the REST `url` and maps the response's JSON with `parse`. Sent once:
+   * a redirect is refused and nothing is retried, since a POST sent twice creates twice.
+   */
+  async post<T>(url: URL, body: object, parse: (json: unknown) => T): Promise<T> {
+    const { response, call } = await this.#send("POST", url, JSON.stringify(body));
+    const json = await this.#read(response, call);
     return this.#mapped(call, () => parse(json));
   }
 
@@ -183,7 +209,7 @@ export class GithubApi {
         redirect: "manual",
       });
       if (response.status < 300 || response.status > 399) return { response, call };
-      await response.body?.cancel();
+      await discard(response);
       url = this.#redirect(response, url, call, method === "GET" && hops < MAX_REDIRECTS);
     }
   }
@@ -193,9 +219,7 @@ export class GithubApi {
     try {
       return await this.#options.fetch(url, init);
     } catch (error) {
-      const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-      const reason = cause instanceof Error ? cause.message : String(cause);
-      return this.#refuse(`${call}: no response: ${reason}`);
+      return this.#refuse(`${call}: no response: ${reasonOf(error)}`);
     }
   }
 
@@ -228,23 +252,43 @@ export class GithubApi {
     };
   }
 
+  /** Refuses an answer with `first`, then the access the caller needs on 401 and 403. */
+  #refuseAnswer(response: Response, first: string): never {
+    const denied = response.status === 401 || response.status === 403;
+    return this.#refuse(first, ...(denied ? [this.#options.access] : []));
+  }
+
+  /** The body of `response`; a connection that ends while it is read is a refusal naming the call. */
+  async #body(response: Response, call: string): Promise<string> {
+    try {
+      return await response.text();
+    } catch (error) {
+      const status = String(response.status);
+      return this.#refuseAnswer(
+        response,
+        `${call}: ${status} the response ended early: ${reasonOf(error)}`,
+      );
+    }
+  }
+
   /** The JSON of `response`; a rate limit throws `RateLimited`, any other error a `GithubFailure`. */
   async #read(response: Response, call: string): Promise<unknown> {
-    const text = await response.text();
+    const status = String(response.status);
+    // Status and headers decide it, so a rate limit is one also when its body never arrives.
+    if (isRateLimit(response)) {
+      await discard(response);
+      throw new RateLimited(`${call}: ${status}`, resetAt(response, this.#options.now()));
+    }
+    const text = await this.#body(response, call);
     let json: unknown = undefined;
     try {
       json = JSON.parse(text);
     } catch {
       // Not JSON: an error page or a body this command cannot read; reported below.
     }
-    const status = String(response.status);
     if (response.ok && json !== undefined) return json;
     if (response.ok) this.#refuse(`${call}: ${status} the response is not JSON`);
-    if (isRateLimit(response)) {
-      throw new RateLimited(`${call}: ${status}`, resetAt(response, this.#options.now()));
-    }
-    const lines = [`${call}: ${status} ${errorMessage(json) ?? response.statusText}`];
-    if (response.status === 401 || response.status === 403) lines.push(this.#options.access);
-    return this.#refuse(...lines);
+    const message = errorMessage(json, this.#options.token) ?? response.statusText;
+    return this.#refuseAnswer(response, `${call}: ${status} ${message}`);
   }
 }
