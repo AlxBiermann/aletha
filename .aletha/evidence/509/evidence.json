@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 509,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The committed baseline is schema 2 and holds measured values",
+      "command": "node -e 'const b=JSON.parse(require(\"fs\").readFileSync(\".aletha/baseline.json\",\"utf8\"));console.log(\"schema \"+b.schema+\", values in \"+Object.keys(b.values).length+\" file(s)\")'",
+      "expectExit": 0,
+      "expectOutput": "^schema 2, values in [1-9][0-9]* file\\(s\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/509/P1.txt",
+      "sourceHash": "e4b0f15b170b1e119558cadb1f55b3c5f9fc8d5c4c4dc53d0ea7e542ce3fc259",
+      "changeHash": "557bbc1856b00d4c046c34adb233b495c3bd3be0b1691b82adbfb01818ab868e"
+    },
+    {
+      "id": "P2",
+      "claim": "The gate's ratchet row is green on the schema 2 baseline, without the schema 1 notice",
+      "command": "pnpm gate --only ratchet",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/509/P2.txt",
+      "sourceHash": "e4b0f15b170b1e119558cadb1f55b3c5f9fc8d5c4c4dc53d0ea7e542ce3fc259",
+      "changeHash": "557bbc1856b00d4c046c34adb233b495c3bd3be0b1691b82adbfb01818ab868e"
+    },
+    {
+      "id": "P3",
+      "claim": "A grown complexity value of parse in command-guard.mjs is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'perl -0pi -e '\\''s/(function parse\\(cmd\\) \\{\\n  const segments = )\\[\\];/$1cmd === 0 ? [] : [];/'\\'' tools/hooks/command-guard.mjs && grep -c \"cmd === 0 ? \\[\\] : \\[\\]\" tools/hooks/command-guard.mjs && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "^tools/hooks/command-guard\\.mjs: complexity value [0-9]+ > [0-9]+ allowed$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/509/P3.txt",
+      "sourceHash": "e4b0f15b170b1e119558cadb1f55b3c5f9fc8d5c4c4dc53d0ea7e542ce3fc259",
+      "changeHash": "557bbc1856b00d4c046c34adb233b495c3bd3be0b1691b82adbfb01818ab868e"
+    },
+    {
+      "id": "P4",
+      "claim": "The baseline is formatted",
+      "command": "pnpm exec prettier --check .aletha/baseline.json",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/509/P4.txt",
+      "sourceHash": "e4b0f15b170b1e119558cadb1f55b3c5f9fc8d5c4c4dc53d0ea7e542ce3fc259",
+      "changeHash": "557bbc1856b00d4c046c34adb233b495c3bd3be0b1691b82adbfb01818ab868e"
+    }
+  ]
+}
