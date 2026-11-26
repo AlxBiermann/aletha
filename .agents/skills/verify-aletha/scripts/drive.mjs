@@ -490,19 +490,45 @@ function isCandidate({ name, kind, mine }) {
   return kind === "dir" && mine && name.startsWith(TEMP_PREFIX);
 }
 
+/** Whether a valid owner marker `markerText` names a PID that runs. */
+function ownerRuns(markerText, isRunning) {
+  const marker = markerText?.trim() ?? "";
+  return VALID_MARKER.test(marker) && isRunning(Number(marker));
+}
+
+/** Whether `path` is `dir` or lies below it. */
+function within(path, dir) {
+  return path === dir || path.startsWith(`${dir}${sep}`);
+}
+
 /**
- * What `cleanup` does with a listing of `os.tmpdir()`, each entry `{ name, kind ("dir",
- * "symlink" or "other", by lstat), mine, markerText, hasProcessRecord, mtimeMs }`: the names it
- * removes, those it keeps in use, and those it keeps for `aletha verify cleanup`, each sorted.
- * Entries that are no candidate (`isCandidate`) appear in none.
+ * Where `cleanupPlan` puts the candidate `entry`, given the candidates holding a process record
+ * (`runs`): a run's dir is `inUse` while its owner runs, else `runs`. A dir without a record that
+ * holds a path a record names (the skill or session folder of a run, typically a dead drive's
+ * fixture copy) goes where that run goes: `aletha verify cleanup --skill` needs it.
  */
-export function cleanupPlan(entries, { now, isRunning }) {
+function placeOf(entry, runs, { now, isRunning, tempRoot }) {
+  if (entry.hasProcessRecord) return ownerRuns(entry.markerText, isRunning) ? "inUse" : "runs";
+  const dir = join(tempRoot, entry.name);
+  const naming = runs.filter((run) => (run.recordPaths ?? []).some((path) => within(path, dir)));
+  if (naming.length > 0)
+    return naming.every((run) => ownerRuns(run.markerText, isRunning)) ? "inUse" : "runs";
+  return isLeftover({ ...entry, now, isRunning }) ? "remove" : "inUse";
+}
+
+/**
+ * What `cleanup` does with a listing of the temp dir `tempRoot` (its real path), each entry
+ * `{ name, kind ("dir", "symlink" or "other", by lstat), mine, markerText, hasProcessRecord,
+ * recordPaths, mtimeMs }`, `recordPaths` the folders the entry's process record names: the names
+ * it removes, those it keeps in use, and those it keeps for `aletha verify cleanup` (`runs`), each
+ * sorted. Entries that are no candidate (`isCandidate`) appear in none.
+ */
+export function cleanupPlan(entries, { now, isRunning, tempRoot }) {
   const plan = { remove: [], inUse: [], runs: [] };
-  const candidates = entries.filter(isCandidate).map((entry) => ({ ...entry, now, isRunning }));
-  for (const entry of candidates.sort((a, b) => (a.name < b.name ? -1 : 1))) {
-    if (entry.hasProcessRecord) plan.runs.push(entry.name);
-    else if (isLeftover(entry)) plan.remove.push(entry.name);
-    else plan.inUse.push(entry.name);
+  const candidates = entries.filter(isCandidate).sort((a, b) => (a.name < b.name ? -1 : 1));
+  const runs = candidates.filter((entry) => entry.hasProcessRecord);
+  for (const entry of candidates) {
+    plan[placeOf(entry, runs, { now, isRunning, tempRoot })].push(entry.name);
   }
   return plan;
 }
@@ -528,6 +554,18 @@ function fileText(path) {
   }
 }
 
+/** The folders the process record in `dir` names (its skill, its session's folder); none if unread. */
+function recordPaths(dir) {
+  const text = fileText(join(dir, PROCESS_RECORDS[0]));
+  if (text === null) return [];
+  try {
+    const record = JSON.parse(text);
+    return [record?.skill, record?.session?.cwd].filter((path) => typeof path === "string");
+  } catch {
+    return []; // half written or not a record: the dir is kept for its record file anyway
+  }
+}
+
 /** The listing entry of `name` in `root` for `cleanupPlan`, read by lstat; null once it is gone. */
 function listEntry(root, name, uid) {
   const path = join(root, name);
@@ -535,11 +573,14 @@ function listEntry(root, name, uid) {
   if (stat === null) return null;
   const kind = stat.isSymbolicLink() ? "symlink" : stat.isDirectory() ? "dir" : "other";
   const entry = { name, kind, mine: stat.uid === uid, mtimeMs: stat.mtimeMs };
-  if (!isCandidate(entry)) return { ...entry, markerText: null, hasProcessRecord: false };
+  const none = { markerText: null, hasProcessRecord: false, recordPaths: [] };
+  if (!isCandidate(entry)) return { ...entry, ...none };
+  const hasProcessRecord = PROCESS_RECORDS.some((file) => lstatOrNull(join(path, file)) !== null);
   return {
     ...entry,
     markerText: fileText(join(path, OWNER_MARKER)),
-    hasProcessRecord: PROCESS_RECORDS.some((file) => lstatOrNull(join(path, file)) !== null),
+    hasProcessRecord,
+    recordPaths: hasProcessRecord ? recordPaths(path) : [],
   };
 }
 
@@ -567,7 +608,9 @@ function cleanup(args) {
     .filter((name) => name.startsWith(TEMP_PREFIX))
     .map((name) => listEntry(root, name, uid))
     .filter((entry) => entry !== null);
-  const plan = cleanupPlan(entries, { now: Date.now(), isRunning });
+  // Records name real paths (`aletha verify` resolves the skill folder).
+  const tempRoot = realpathSync(root);
+  const plan = cleanupPlan(entries, { now: Date.now(), isRunning, tempRoot });
   for (const name of plan.remove) {
     if (!dryRun) rmSync(join(root, name), { recursive: true, force: true, maxRetries: 3 });
     console.log(`${dryRun ? "would remove" : "removed"} ${name}`);

@@ -101,12 +101,14 @@ longer runs, or when it has no valid marker and is older than one hour. Director
 concurrent run stay (a `with-copy.mjs` copy in use too: its marker holds the PID of the
 `with-copy.mjs` process); so does a leftover whose PID the system has since given to an unrelated
 process (remove that one by hand). It never removes a directory of an `aletha verify doctor|drive`
-run, one holding the process record `.aletha-verify-processes.json`: its count line then ends with
-`kept <n> of aletha verify runs; run aletha verify cleanup`, which stops the processes and closes
-the browser session such a killed run left, then removes its directories. Only real directories
-directly in `os.tmpdir()` are candidates; a symlink is never followed, and the output directories
-under `.aletha/.cache/drive/` are never touched. The rule is in `features/drive-cleanup.md`. Check
-that nothing is left once no other run is active:
+run, one holding the process record `.aletha-verify-processes.json`, nor the directory holding the
+skill or session folder such a record names (the fixture copy of a killed drive): its count line
+then ends with `kept <n> of aletha verify runs; run aletha verify cleanup`, which stops the
+processes and closes the browser session such a killed run left, then removes its directories; a
+second `drive.mjs cleanup` then removes the copies. Either command may run first. Only real
+directories directly in `os.tmpdir()` are candidates; a symlink is never followed, and the output
+directories under `.aletha/.cache/drive/` are never touched. The rule is in
+`features/drive-cleanup.md`. Check that nothing is left once no other run is active:
 
     test -z "$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'aletha-verify-*')"
 
