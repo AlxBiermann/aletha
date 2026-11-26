@@ -2,7 +2,7 @@
 
 What differs for an app built with Next.js; everything else is in `web.md`. Measured on Next.js
 16.4 with the App Router and pnpm. Check each point against the version the lockfile names: run
-the commands once by hand and read their output before you write `app.mjs`.
+the build once and the start through the runner (`SKILL.md`, step 3), and read their output.
 
 ## Build, then start
 
@@ -17,7 +17,9 @@ Next.js has two servers. Drive the built one.
   `console`. A driver written against it asserts things the built app does not have.
 
 The build is not part of `launch`: it takes far longer than a start and is the same for every
-drive. `doctor` checks that it is there and current, and names the build command as the fix.
+drive. `doctor` checks that it is there and current, and names the build command as the fix; for
+missing dependencies it names the package manager's install command
+(`pnpm install --frozen-lockfile`).
 
 - The build is there when `<distDir>/BUILD_ID` exists; `next build` writes that file anew each
   time, so its modification time is the time of the build.
@@ -47,7 +49,7 @@ does not rely on how a machine was set up, so the variable goes to every Next.js
 
 `next start -H <host> -p <port>` takes both as options. pnpm hands options after the script's
 name on to a `start` script that is `next start` (`pnpm run start -H 127.0.0.1 -p 0`); with
-another package manager run the command by hand first and see what reaches `next`.
+another package manager drive it once and read in the start block what reached `next`.
 `-H 127.0.0.1` keeps the server on the loopback interface. `-p 0` lets the system choose a free
 port, and the server prints the port it got, so two instances run side by side and nothing
 collides with a port another app holds. Its output:
@@ -72,6 +74,11 @@ const local = /Local:\s+(http:\/\/\S+)/.exec(server.output);
 if (local === null) ctx.fail("next start printed no Local address before its ready line");
 return { url: local[1], stop: server.stop };
 ```
+
+The start block of the transcript holds pnpm's own lines before `next start` (`Already up to date`,
+`Done in 229ms using pnpm v11.25.0`), and every stop block of a passing run ended with
+`[ELIFECYCLE] Command failed with exit code 143.` and `exit 143`, the exit of a process stopped by
+SIGTERM: no failure.
 
 `next start` reads no data directory and writes nothing into the checkout, so `launch` needs no
 `ctx.tempDir()` unless the app itself keeps data.
@@ -104,14 +111,15 @@ the files behind it: `app/**/page.*` is a page, `app/**/route.*` a route handler
 A route handler is an HTTP interface without a page: its users are programs. Its driver needs no
 browser session. It requests the route from `app.url` with `ctx.run` and a client the machine has
 and asserts the status, the content type and the body, also for a method the handler does not
-export (the server answered 405 by itself, without a content type and with an empty body):
+export (the server answered 405 by itself, without a content type and with an empty body, which
+`JSON.stringify` prints as `""` where a plain body prints nothing: `405 null ""`):
 
 ```js
 export default async function drive(ctx, app) {
-  const request = `const r = await fetch(process.argv[1]); console.log(r.status, r.headers.get("content-type"), await r.text());`;
+  const request = `const r = await fetch(process.argv[1]); console.log(r.status, r.headers.get("content-type"), JSON.stringify(await r.text()));`;
   await ctx.run("node", ["--input-type=module", "-e", request, `${app.url}/api/health`], {
     label: "the route answers",
-    includes: ['200 application/json {"ok":true}'],
+    includes: ['200 application/json "{\\"ok\\":true}"'],
   });
 }
 ```

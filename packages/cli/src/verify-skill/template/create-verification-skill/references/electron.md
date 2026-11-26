@@ -7,8 +7,8 @@ with a debugging port, and each driver puts a `drive web` session on the running
 
 Measured on Electron 45.4 with pnpm on macOS. Nothing here was run on Linux or Windows: the part
 about the Linux display says what follows from the runner's environment and is marked so. Check
-each point against the version the lockfile names: start the app once by hand with the switches
-below and attach to it before you write `app.mjs`.
+each point against the version the lockfile names: drive the app once through the runner with the
+switches below and a driver that only attaches and takes a snapshot (`SKILL.md`, step 3).
 
 ## What `launch` starts
 
@@ -33,9 +33,10 @@ The app's own Electron, through the repository's start script, with two switches
 
 A start script that is `electron .` passes both on with pnpm
 (`pnpm run start --remote-debugging-port=0 --user-data-dir=<folder>` printed the ready line).
-With another package manager or a start script that wraps Electron in another tool, run the
-command by hand and see whether the ready line comes; if the switches do not arrive, run the
-Electron of the repository on the app's folder instead (`<package manager> exec electron . …`).
+With another package manager or a start script that wraps Electron in another tool, drive it once
+and read the start block of the transcript: whether the ready line came; if the switches do not
+arrive, run the Electron of the repository on the app's folder instead
+(`<package manager> exec electron . …`).
 
 `launch` resolves to the address of the port as `url`, and to the `stop` that `ctx.start` gave:
 
@@ -86,7 +87,8 @@ export default async function drive(ctx, app) {
   in memory starts over (`button "Count: 1"` became `button "Count: 0"`) and what it stored stays
   (the setting kept in `localStorage` was still checked and its colours still applied), and every
   ref is a new one (`e12` became `f1e12`). It is how a driver shows a promise about the page
-  loading again; a promise about the next start of the app stays out of reach (below).
+  loading again, and `SKILL.md` step 3 says how it shows that the reload happened; a promise
+  about the next start of the app stays out of reach (below).
 - `style` reads the colour from the element the stylesheet sets it on, as `web.md` says. The app's
   rules were `:root { … }` and `:root.dark { … }`: `style html background-color` printed
   `rgb(255, 255, 255)`, and `rgb(26, 26, 26)` after the setting was switched on, while
@@ -200,9 +202,10 @@ generator's `SKILL.md` say for any build.
 
 - **The main process.** A session sees the page. What the main process does shows where it
   reaches the page (the answer to a call the preload script exposes, a value it sends to the
-  window), and that is where a driver asserts it. What the app prints after its ready line is in
-  the run's transcript, in the block the runner writes when it stops the app; a driver cannot
-  read it.
+  window), and that is where a driver asserts it. Such an answer can arrive after the page
+  loaded: after `attach` and after a `reload` the driver asserts it with the loop of snapshots of
+  `web.md`. What the app prints after its ready line is in the run's transcript, in the block the
+  runner writes when it stops the app; a driver cannot read it.
 - **What is not a page.** The application menu, a native dialog (open, save, message box), the
   tray, a notification: no snapshot shows them and no action reaches them. A feature that needs
   one is a journey the driver cannot finish.

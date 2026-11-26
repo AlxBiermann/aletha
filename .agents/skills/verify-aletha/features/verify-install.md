@@ -70,7 +70,12 @@ status: verified
   and that `video chapter` logs one console error under a Content-Security-Policy without inline
   styles. `references/electron.md` points there and names `reload`, `style`, `perf` and
   `metrics` among the actions measured on an attached app (#504: a reload keeps the window and
-  the process, `style` reads the colour from `html`).
+  the process, `style` reads the colour from `html`). #520 adds what the cold runs of #516 to
+  #518 guessed: exploring through the runner instead of a start by hand, what `reload` waits
+  for, the organisation's name in `<app>`, the build inputs `doctor` compares, how `ctx.start`
+  matches `ready`, what `aletha evidence run` needs, that nothing removes evidence and a killed
+  run's browser session stays open, the `pgrep` check after a drive, how pnpm passes `--`, and
+  what step 4.6 commits.
 
 ## How to get to it (user POV)
 

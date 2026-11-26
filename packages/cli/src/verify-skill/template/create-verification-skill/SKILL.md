@@ -14,7 +14,9 @@ the verdict: `aletha verify lint` checks the folder, `aletha verify doctor` and
 
 You write for the next agent, not for a human: it reads the generated skill cold, in the middle of
 a task, without ever having seen the app. `aletha` below is the Aletha CLI as this repository runs
-it (through its package manager, or by path).
+it (through its package manager, or by path). The generated skill writes it as `aletha …`; when
+the repository neither depends on the CLI nor has a script for it, the hand-over says how this
+run reached it.
 
 Work through the five steps in order. Each one ends with something you can check.
 
@@ -47,9 +49,11 @@ the repository cannot show (a credential, which of two apps matters), and ask ev
 - **Features.** What a user can do, taken from routes, pages and components, menus, commands and
   the docs. Existing end-to-end tests are the best source of real flows and stable handles.
 
-**Stop here if the checkout does not build or start as it is.** Report precisely what you ran,
-what failed and what is missing, and generate nothing: a skill written against a broken base
-teaches wrong steps.
+**Stop here if the checkout does not build or start as it is.** Run the install and the build the
+interview found once, in the checkout. The start is tried by the first drive (step 3), through
+the runner, which stops it again: never start the app yourself in the background. When one of
+them fails, report precisely what you ran, what failed and what is missing, and leave no skill
+behind: a skill written against a broken base teaches wrong steps.
 
 Then read the references in this skill's `references/` folder that fit what you found. The rule,
 which holds whatever files the folder contains:
@@ -68,16 +72,20 @@ which holds whatever files the folder contains:
 Run `aletha verify new <app>`. `<app>` is the name its users know the app by (the title of its
 page or window, the product's name in the docs), in kebab-case and without the name of the
 organisation or of the framework; take the package's or the folder's name only when the app
-shows none. The command writes the skeleton
-`.agents/skills/verify-<app>/` and refuses when that folder exists: then a skill is there already,
-and you improve it instead of replacing it. The skeleton is a draft on purpose:
-`aletha verify lint .agents/skills/verify-<app>` lists every placeholder and every missing file,
-and that list is what is left to write. Replace each placeholder with what the interview found;
-leave none, and write nothing you did not observe. `aletha verify doctor` and `aletha verify drive`
-refuse a skill folder the lint still has a finding for (a placeholder, a missing file or
-section; a missing or stale run record does not stop them), so `SKILL.md` is complete before the
-first drive: what only a drive shows (what a run leaves behind, and where) you write from the
-surface's reference now and correct in step 4.
+shows none. The organisation's name is the maker's: the company, the project or the product
+family whose other apps carry it too (an app titled "Aletha reference app" in Aletha's repository
+is `reference-app`). The command writes the skeleton `.agents/skills/verify-<app>/` and refuses
+when that folder exists: then a skill is there already, and you improve it instead of replacing
+it. The skeleton is a draft on purpose: `aletha verify lint .agents/skills/verify-<app>` lists
+every placeholder (`TODO`, `TBD`, a marker in angle brackets) and every missing file, and that
+list is what is left to write. The lint does not look inside backticks or code blocks: leave a
+marker there only where it stands for any value (`<feature>` in a command line), never where
+this app has one. Replace each placeholder with what the interview found; leave none, and write
+nothing you did not observe. `aletha verify doctor` and `aletha verify drive` refuse a skill
+folder the lint still has a finding for (a placeholder, a missing file or section; a missing or
+stale run record does not stop them), so `SKILL.md` is complete before the first drive: what
+only a drive shows (what a run leaves behind, and where) you write from the surface's reference
+now and correct in step 4.
 
 **`SKILL.md`.** The frontmatter keeps `name: verify-<app>`, equal to the folder name. The
 `description` names the app, its surface and when to reach for the skill, and contains `Use when`.
@@ -90,32 +98,47 @@ The body has exactly these six sections, in this order, none empty:
   for each thing it can report.
 - `Drive`: the command `aletha verify drive <feature>`, how the drivers reach the app (the
   handles they use and where those come from), and `aletha verify list` for the features.
-- `Evidence`: what a run leaves behind and where, and how to capture a drive as a proof. State
-  the standard a proof meets: the real user path, not an internal setter or a test-only endpoint;
+- `Evidence`: what a run leaves behind and where, and how to capture a drive as a proof:
+  `aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`, `P1` being the id of a
+  proof criterion of the ticket whose change the drive proves. Keep that command only where the
+  repository works its tickets with Aletha: it needs a valid `.aletha/policy.json`, a branch
+  `<branchPrefix><N>-…` and `origin/main` (measured: each one missing was refused with exit 1 and
+  a line naming it); elsewhere a drive's proof is its transcript and its run record. State the
+  standard a proof meets: the real user path, not an internal setter or a test-only endpoint;
   the action and the resulting state, not only the last screen; side effects (a row written, a
   file saved, a message sent) checked beside what is visible; a mock only where production
   already has a boundary to an outside system.
-- `Cleanup`: that the runner stops what a run started, the command `aletha verify cleanup` for
-  what a killed run left, which state a launch creates and where, and that evidence is never
-  removed.
-- `Helpers`: every helper the skill has, with how it is called. Helpers are functions in
-  `app.mjs` or in a driver; the skill has no `scripts/` folder and no manifest of its own.
+- `Cleanup`: that the runner stops what a run started; the command `aletha verify cleanup`, which
+  stops the process groups and removes the temp folders a killed run left, and nothing else;
+  which state a launch creates and where; that neither of them removes evidence, and the command
+  a person runs to remove it once nobody needs its files.
+- `Helpers`: every helper the skill has, with its exact parameters, read from `app.mjs` and the
+  drivers after their last edit. Helpers are functions in `app.mjs` or in a driver. A driver may
+  import from `app.mjs`, never from another driver or module: a run record binds only `app.mjs`,
+  the driver and the map, so a change elsewhere would leave the record current. The skill has no
+  `scripts/` folder and no manifest of its own.
 
 **`app.mjs`.** It exports two functions; both get the runner's `ctx`.
 
 - `doctor(ctx)` answers "is this checkout worth driving?" and only reads: dependencies installed,
-  the build there and not older than what it was built from, required files and configuration in
-  place. For each missing piece it calls `ctx.fail("<what is missing>; <the command that fixes it>")`.
-  It installs nothing, builds nothing and starts nothing.
-- `launch(ctx)` brings the app from an empty data directory to a usable state and resolves to
-  `{ url, stop }`. Take the data directory from `await ctx.tempDir()`, which the runner removes
-  after the run; run migrations and seed commands with `ctx.run`; start every server with
-  `ctx.start(command, args, { cwd, env, ready, timeout })`. `ready` is a regular expression for
-  the output line that means usable; the call resolves to `{ match, output, stop }` when that
-  line has arrived, and fails the run when the process ends first or the line does not come
-  within `timeout` seconds (60 unless you set it). A whole run, launch included, has 300 seconds
-  unless `aletha verify drive` gets `--timeout <seconds>`; an app that needs longer gets both
-  numbers written into `Launch`.
+  the build there and not older than its inputs, required files and configuration in place. The
+  inputs are what the build command reads (the source folders, the build tool's configuration,
+  the package manifest and the lockfile), every file and folder below them compared by
+  modification time, as `references/next.md` shows; the package manager's own settings belong to
+  the check of the install. For each missing piece it calls
+  `ctx.fail("<what is missing>; <the command that fixes it>")`. It installs nothing, builds
+  nothing and starts nothing.
+- `launch(ctx)` brings the app to a usable state and resolves to `{ url, stop }`. When the app
+  keeps data or a browser profile, give it an empty directory from `await ctx.tempDir()`, which
+  the runner removes after the run; an app that keeps none needs none. Run migrations and seed
+  commands with `ctx.run`; start every server with `ctx.start(command, args, { cwd, env, ready, timeout })`.
+  `cwd` is the app's root unless you set it, and must be a folder inside it. `ready` is a regular
+  expression tried on each line of standard output and standard error, a trailing carriage
+  return removed and its `g` and `y` flags dropped; the first line that matches resolves the
+  call to `{ match, output, stop }`, `output` holding the lines up to it. The call fails the run
+  when the process ends first or no line matches within `timeout` seconds (60 unless you set it).
+  A whole run, launch included, has 300 seconds unless `aletha verify drive` gets
+  `--timeout <seconds>`; an app that needs longer gets both numbers written into `Launch`.
   Return the `stop` that `ctx.start` gave you: the runner owns the process and stops it and its
   children however the run ends. Never spawn a server yourself, never start one in the
   background or as a daemon, never wait a fixed time, and never stop a process by name or by a
@@ -155,6 +178,10 @@ export async function launch(ctx) {
 }
 ```
 
+The `--` of `npm run seed -- --data` is npm's; pnpm takes options without it and hands a `--` on
+to the script (measured with pnpm 11.25 on `vite preview`: `pnpm run preview -- --port 0` ran
+`vite preview -- --port 0`, which ignored the port; `npm run preview --port 0` ran `vite preview 0`).
+
 **`features/README.md`** is finished as the skeleton wrote it. It holds the format of a feature
 map and how to add a feature. Never add a table or a line per feature: the folder is the list,
 and `aletha verify list` prints it.
@@ -171,11 +198,14 @@ with the same id (kebab-case): the map `features/<id>.md` and the driver `driver
 
 **The map** describes the feature from the user's point of view; its format is in
 `features/README.md`. Frontmatter: `covers` (globs of the source files that implement the
-feature, so a change to them shows that the feature must be driven again), `last_verified` (the
-format needs a date: the day you write the map, which a recorded pass overwrites with its own
-day) and `status: draft`. Body: `Sub-features` (one behaviour per bullet),
-`How to get to it (user POV)`, `Driving it with aletha verify` (what the driver does and which
-end state it asserts) and `Gotchas` (what surprised you while driving it). Every bullet under
+feature, so a change to them shows that the feature must be driven again; a file several
+features share goes into the `covers` of each one whose promise a change to it can break, the
+stylesheet into `dark-mode`'s, not into every map), `last_verified` (the format needs a date:
+the day you write the map, which a recorded pass overwrites with its own day) and
+`status: draft`. Body: `Sub-features` (one behaviour per bullet), `How to get to it (user POV)`,
+`Driving it with aletha verify` (what the driver does and which end state it asserts) and
+`Gotchas` (first what the interview showed a driver must know, such as a result that arrives
+late; after a drive, what surprised you, and drive with `--record` again). Every bullet under
 `Sub-features` is a promise the driver keeps: it asserts each one, or it fails where it cannot
 and the feature stays a draft (below). A behaviour you choose not to drive is no sub-feature:
 say it in `Gotchas`, or leave it out.
@@ -188,19 +218,35 @@ records every failure when it happens and decides alone. `ctx.aletha(args, expec
 `ctx.run(command, args, expect)` any other command, both in the app's root; `expect` is
 `{ label, exit, includes, excludes }`, and each call prints its command and output into the run's
 transcript. `ctx.session` is the name of the run's driver session. The reference for the surface
-shows a complete driver. What a good driver does:
+shows a complete driver.
+
+Explore the app through the runner, never by starting it yourself: once the lint is clean (step
+2), give the first feature a driver that only opens the page (or attaches) and takes a snapshot,
+and run `aletha verify drive <feature>` without `--record`. The transcript holds the snapshot
+(the address shows as `<url>`), and the runner stops the app (measured on a Vite app: no process
+of it was left). Grow the driver from there; a call a reference says to run by hand (a `style`,
+a `metrics`) goes into it the same way.
+
+What a good driver does:
 
 - It drives the real user path: the clicks and keys a user needs, from the page a user starts on.
 - It uses stable handles: roles and accessible names as `aletha drive web snapshot` prints them,
   labels, test ids, routes. Never coordinates, tab order, or a snapshot ref written into the file
   (refs change from run to run).
 - It asserts the resulting state after each action that matters, and a side effect where the
-  feature has one, with `ctx.run` against the data directory or the app's own interface.
+  feature has one: with `ctx.run` against the data directory or the app's own interface, and
+  what the page keeps in the browser's storage with `reload` (`references/web.md`).
 - It asserts a state the action itself produced: if what you assert (an alert, an error text, a
   checked box) is already on screen before the action, first reach a state without it (a fresh
   page, or after an action that clears it), or the assertion proves nothing. The exception is a
   promise that a state survives the action, as a setting after a reload: there the state is on
   screen before the action by design, and the driver asserts it again after the action.
+- A driver that asserts a state survived a reload first changes something the page keeps only
+  in memory (a count) and asserts after the reload that it started over: otherwise only the
+  CLI's `ok: reload` shows that the page loaded again. Where the page keeps nothing such, the
+  map's `Gotchas` say that only `ok: reload` shows it.
+- Where the map defines a state by several values (light and dark by background and text
+  colour), every assertion of that state checks all of them.
 - It needs nothing a previous drive left: every run starts from the launch's fresh state.
 
 A journey the seed data cannot satisfy fails. Leave it failing, say in the map's `Gotchas` what is
@@ -213,6 +259,12 @@ goes as far as it can and then fails with `ctx.fail`, naming what it could not d
 stays a draft, and its `Gotchas` say what is missing. Never cut a feature down to the part that
 can be driven and record that part under the feature's name.
 
+Before you leave a promise out because its check could never fail, break the promise once in a
+scratch copy (remove the behaviour), drive the check and see whether it fails. Measured: a
+setting kept off over a reload, left out of a Next.js map as unfailable, failed in 3 of 3 runs
+once the app stopped storing it. A check that fails stays in; one that still passes needs a
+different assertion, not a smaller promise.
+
 ## 4. Prove it
 
 Run the skill's own instructions once, in this order. Fix the skill where a step fails; when the
@@ -220,23 +272,32 @@ app itself is at fault, keep the failing feature as a draft and describe the fau
 `Gotchas`.
 
 1. `aletha verify lint .agents/skills/verify-<app>` until it prints `verify lint ok`. If the
-   repository has a formatter or a linter (in its scripts, its commit hooks or its CI), run it
-   over the skill folder now, over nothing else, and lint again: a run record holds the hashes of
-   `app.mjs`, the driver and the map, and a formatter that rewrites one of them after the
-   recording makes the record stale.
-2. `aletha verify doctor` until it prints `verify doctor ok`. Break one thing on purpose once (move
-   the build away) and check that doctor names it with its fix.
+   repository configures a formatter or a linter (a script, a commit hook, a CI step) and its
+   installed dependencies can run it, run it over the skill folder now, over nothing else, and
+   lint again: a run record holds the hashes of `app.mjs`, the driver and the map, and a
+   formatter that rewrites one of them after the recording makes the record stale. A mention in
+   a comment is no such configuration; one whose tool is not installed is run by nobody: name it
+   in the hand-over.
+2. `aletha verify doctor` until it prints `verify doctor ok`. Break one thing it checks once,
+   inside the checkout: rename the build output (for an app without a build, another file
+   `doctor` checks, such as Electron's `path.txt`), run `doctor` and read its fix, rename it back
+   and see `verify doctor ok` again.
 3. `aletha verify drive <feature> --record` for at least one feature, ideally for every one.
    After a pass the command writes the run record `features/<feature>.run.json` and sets the
    map's `status` and `last_verified` itself. After a failure it removes the record and the map
    is a draft again.
 4. Check that the evidence survived the run's cleanup at the place `Evidence` names, and that
-   nothing the launch started still runs. Correct `Evidence` and `Cleanup` where the run left
-   something else than they say; `SKILL.md` is no part of a run record, so that needs no new
-   recording.
+   nothing the launch started still runs: the stop block of the transcript does not end in
+   `aletha cannot stop it`, and `pgrep -f "$(pwd -P)"` at the top of the repository prints nothing
+   (measured: during a drive it listed the server and the browser session, after the pass
+   nothing). `aletha verify cleanup --dry-run` looks only at what killed runs left. Correct
+   `Evidence` and `Cleanup` where the run left something else than they say; `SKILL.md` is no
+   part of a run record, so that needs no new recording.
 5. `aletha verify lint .agents/skills/verify-<app> --require-verified`. It passes once one
    feature has a recorded passing run of the files as they are now.
-6. Commit the skill folder, the run records `features/*.run.json` included.
+6. Commit the skill folder with its run records `features/*.run.json`, the `.gitignore` change
+   `references/web.md` asks for, and this generator's folder
+   `.agents/skills/create-verification-skill/`: both skills are files of the repository.
 
 Every map starts as `status: draft`, and that is the only `status` you ever write. Never write
 `status: verified`, never change `status` or `last_verified` of an existing map, and never edit
