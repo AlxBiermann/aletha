@@ -59,8 +59,9 @@ status: verified
   line per stale run, judged before any proof runs: `stale: <id>, recorded without changeHash`,
   or `stale: <id>, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)`.
   A merge of `main` that changes other files, or other parts of the branch's files further than 3
-  lines from its hunks, keeps every run current. On a ticket branch its last line is the count
-  `evidence: <n> proofs pass, <m> fail`, as Stage 0's (#61; `rerun-cases.test.ts` pins both).
+  lines from its hunks, keeps every run current. On a ticket branch the count
+  `evidence: <n> proofs pass, <m> fail` follows the runs, as Stage 0's last line (#61;
+  `rerun-cases.test.ts` pins both); the stale summary, if any, comes after it.
 - `evidence check` (#400) judges the record as data: it runs no proof and writes nothing to the
   working tree. On the ticket branch the record must exist under the current evidence root
   (`.aletha/evidence/<N>/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>`;

@@ -11,8 +11,9 @@
   `evidence: not an <branchPrefix><N>-… branch, nothing to re-run`, and
   `coverage: proof criteria are …` or the line that ends `branch, nothing to check`; the tests
   of both tools read the pattern from `gate.yml` and pin their lines to it.
-  The product's `aletha evidence rerun --check` ends with the same count line. CI installs with
-  `--ignore-scripts`, so no lifecycle script from an unprotected `package.json` runs.
+  The product's `aletha evidence rerun --check` prints the same count line after its runs, and its
+  stale summary after that. CI installs with `--ignore-scripts`, so no lifecycle script from an
+  unprotected `package.json` runs.
 - **Evidence re-runs in CI.** Both jobs check out the PR head commit, not the merge ref.
   `gate-exec` runs `node tools/evidence.mjs rerun --check` (exit code and output, no hash);
   `gate` runs `ticket.mjs coverage --root pr` from the base's tools. **When a proof is current.**

@@ -338,7 +338,13 @@ describe("aletha evidence rerun", () => {
     expect(out).toContain(
       "stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)\n",
     );
-    expect(out).toContain("evidence: 1 run(s) stale; capture again: aletha evidence rerun");
+    // The count comes before the stale summary, so a stale record never ends on the line CI accepts.
+    expect(out).toContain(
+      "evidence: 1 proofs pass, 0 fail\nevidence: 1 run(s) stale; capture again: aletha evidence rerun\n",
+    );
+    expect(out.endsWith("evidence: 1 run(s) stale; capture again: aletha evidence rerun\n")).toBe(
+      true,
+    );
   });
 
   it("--check reports a run recorded without changeHash as stale, whatever its sourceHash", () => {
