@@ -95,7 +95,10 @@ status: verified
   misnamed skill their reports equal Stage 0's `corrections`, `skills` and `codeowners` checks,
   green and red, but for `codeowners`' `codeowners: ` prefix and its fix; on the error paths (a
   missing `CODEOWNERS`, a missing, invalid or unrenderable policy) only the verdict matches and
-  the wording differs, and `skills` differs in the cases below.
+  the wording differs, and `skills` differs in the cases below. Since #141
+  `gate codeowners --check` lists the files of the tree it runs in with git, so `aletha/codeowners`
+  is red in a judged tree that is no git work tree
+  (`codeowners: cannot list the tree's files (…); run it in the repository`).
 - `--root <dir>` judges another tree (CI's `pr/` checkout) with the caller's config. The caller's
   working directory is the judge: `--config` resolves against it and the config is never read
   from `<dir>`, so a judged tree that carries its own permissive `.aletha/gate.json` changes
@@ -307,7 +310,8 @@ fix. Made a git repo (`refs/remotes/origin/main` at the first commit): `map drif
 `src/greet/index.js` both red, the same way. Then the built-ins `aletha/corrections`,
 `aletha/skills` and `aletha/codeowners` (`builtins-self-host.json`) in another copy of
 `fixtures/gate/` with this repo's `.agents/skills`, `.aletha/corrections.jsonl`,
-`.aletha/policy.json` and `.github/CODEOWNERS` copied in, and again in its subfolder `judged/`:
+`.aletha/policy.json` and `.github/CODEOWNERS` copied in and `git init` run (`gate codeowners
+--check` lists the tree's files with git), and again in its subfolder `judged/`:
 each standalone command green and the three green; after a `not json` queue line, a skill
 `bad-skill` named `other-name` and `/extra @someone` appended to `CODEOWNERS`, each standalone
 command red and the three red, each block exactly the command's output without `skills lint`'s

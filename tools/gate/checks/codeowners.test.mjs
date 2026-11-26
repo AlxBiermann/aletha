@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -13,12 +14,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadPolicy, validatePolicy } from "../../lib/policy.mjs";
+import { run } from "../../lib/sh.mjs";
 import {
   CODEOWNERS_FILE,
   CodeownersError,
   check,
   codeownersDifference,
   renderCodeowners,
+  unownedProtectedLines,
 } from "./codeowners.mjs";
 
 // The rendering and refusal lines are shared with the product's `renderCodeowners`
@@ -44,6 +47,27 @@ describe("shared CODEOWNERS rendering", () => {
     } catch (error) {
       expect(error.issues).toEqual(issues);
     }
+  });
+});
+
+// The product's `aletha gate codeowners --check` prints the same lines for the same files
+// (packages/cli/src/gate/codeowners.test.ts reads the same fixture).
+describe("shared unowned cases", () => {
+  const unowned = readJson("unowned.json");
+  it.each(unowned.cases)("case variant: $name", ({ set = {}, unset = [], files, hits }) => {
+    const input = { ...readJson(unowned.policy), ...unowned.set, ...set };
+    for (const key of unset) delete input[key];
+    expect(unownedProtectedLines(files, validatePolicy(input))).toEqual(
+      hits.map((hit) => `${hit}${unowned.suffix}`),
+    );
+  });
+
+  it("case variant: no committable path of this repository is one", () => {
+    const listed = run("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: ROOT });
+    expect(listed.code).toBe(0);
+    const files = listed.stdout.split("\0").filter(Boolean);
+    expect(files.length).toBeGreaterThan(100);
+    expect(unownedProtectedLines(files, loadPolicy())).toEqual([]);
   });
 });
 
@@ -88,8 +112,11 @@ describe("gate check and CLI on a scratch tree", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  /** A tree with the repo's policy (`policy` overrides keys) and `codeowners` as its file. */
-  function tree({ policy = {}, codeowners } = {}) {
+  /**
+   * A git work tree with the repo's policy (`policy` overrides keys), `codeowners` as its file
+   * and an untracked file at each of `files`; `git: false` leaves it a plain directory.
+   */
+  function tree({ policy = {}, codeowners, files = [], git = true } = {}) {
     const root = join(dir, `tree-${++trees}`);
     mkdirSync(join(root, ".aletha"), { recursive: true });
     mkdirSync(join(root, ".github"));
@@ -97,6 +124,11 @@ describe("gate check and CLI on a scratch tree", () => {
     for (const [key, value] of Object.entries(policy)) if (value === undefined) delete merged[key];
     writeFileSync(join(root, ".aletha/policy.json"), JSON.stringify(merged));
     if (codeowners !== undefined) writeFileSync(join(root, CODEOWNERS_FILE), codeowners);
+    for (const file of files) {
+      mkdirSync(join(root, file, ".."), { recursive: true });
+      writeFileSync(join(root, file), "x\n");
+    }
+    if (git) expect(run("git", ["init", "-q"], { cwd: root }).code).toBe(0);
     return root;
   }
 
@@ -104,9 +136,11 @@ describe("gate check and CLI on a scratch tree", () => {
     // The script finds its repo root from its own location, so it runs from a copy in the tree.
     for (const file of [
       "tools/lib/sh.mjs",
+      "tools/lib/git.mjs",
       "tools/lib/glob.mjs",
       "tools/lib/policy.mjs",
       "tools/gate/checks/codeowners.mjs",
+      "tools/gate/checks/protected-paths.mjs",
     ]) {
       cpSync(join(ROOT, file), join(root, file), { recursive: true });
     }
@@ -119,6 +153,81 @@ describe("gate check and CLI on a scratch tree", () => {
 
   it("passes on the current rendering", () => {
     expect(check(tree({ codeowners: current() }))).toEqual({ status: "pass" });
+  });
+
+  it("case variant: fails on a file inside agentPaths, naming file, protected name and fix", () => {
+    const files = ["packages/x/Scripts/a.mjs", "docs/x/agents.md", "packages/x/src/a.ts"];
+    const root = tree({ codeowners: current(), files });
+    expect(check(root)).toEqual({
+      status: "fail",
+      output: [
+        "docs/x/agents.md ← **/AGENTS.md: a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths",
+        "packages/x/Scripts/a.mjs ← **/scripts/**: a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths",
+      ].join("\n"),
+    });
+    const result = cli(root);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toMatch(/^codeowners: docs\/x\/agents\.md ← \*\*\/AGENTS\.md: a case/);
+  });
+
+  it("case variant: a directory variant outside agentPaths (Tools/) stays accepted", () => {
+    const files = ["Tools/x.mjs", ".GitHub/workflows/x.yml", "packages/x/scripts/a.mjs"];
+    expect(check(tree({ codeowners: current(), files }))).toEqual({ status: "pass" });
+  });
+
+  it("case variant: an ignored file is not judged, git would not commit it", () => {
+    const root = tree({ codeowners: current(), files: ["packages/x/Scripts/a.mjs"] });
+    writeFileSync(join(root, ".gitignore"), "Scripts/\n");
+    expect(check(root)).toEqual({ status: "pass" });
+  });
+
+  it("case variant: judges the name git lists, which a case-insensitive file system folds", () => {
+    const root = tree({ codeowners: current(), files: ["packages/x/scripts/a.mjs"] });
+    // Where case is ignored (macOS, Windows) `Scripts` is the existing directory `scripts`: the
+    // write lands there, git lists the lower-case path, and its protected line owns the file.
+    // Where it is not (Linux, GitHub) a second directory appears, and its file is unowned.
+    const folds = existsSync(join(root, "packages/x/Scripts"));
+    mkdirSync(join(root, "packages/x/Scripts"), { recursive: true });
+    writeFileSync(join(root, "packages/x/Scripts/b.mjs"), "x\n");
+    const refused = {
+      status: "fail",
+      output:
+        "packages/x/Scripts/b.mjs ← **/scripts/**: a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths",
+    };
+    expect(check(root)).toEqual(folds ? { status: "pass" } : refused);
+  });
+
+  it("case variant: the difference is reported first, the tree only for a current file", () => {
+    const files = ["packages/x/Scripts/a.mjs"];
+    const result = check(tree({ codeowners: `${current()}/tools/\n`, files }));
+    expect(result.output).toMatch(/^\.github\/CODEOWNERS differs from the rendering/);
+    expect(result.output).not.toContain("case variant");
+  });
+
+  it("case variant: fails outside a git work tree, where the files cannot be listed", () => {
+    const result = check(tree({ codeowners: current(), git: false }));
+    expect(result.status).toBe("fail");
+    // git's own words follow the command; a translated git says them in another language.
+    expect(result.output).toMatch(
+      /^cannot list the tree's files \(git ls-files -co --exclude-standard -z failed \(exit 128\): .+\); run it in the repository$/,
+    );
+  });
+
+  it("case variant: a name that is not valid UTF-8 keeps the listing's own refusal", () => {
+    const root = tree({ codeowners: current() });
+    const blob = run("git", ["hash-object", "-w", "--stdin"], { cwd: root, input: "" });
+    const entry = Buffer.concat([
+      Buffer.from(`100644 ${blob.stdout.trim()}\tpackages/x/`),
+      Buffer.from([0xff]),
+      Buffer.from(".ts\0"),
+    ]);
+    const added = run("git", ["update-index", "-z", "--index-info"], { cwd: root, input: entry });
+    expect(added.code).toBe(0);
+    expect(check(root)).toEqual({
+      status: "fail",
+      output:
+        "file names that are not valid UTF-8 (shown with U+FFFD): packages/x/\uFFFD.ts; rename them",
+    });
   });
 
   it("names the first differing line of a hand-edited file", () => {

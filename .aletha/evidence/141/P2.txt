@@ -1,0 +1,1 @@
+docs/x/agents.md ← **/AGENTS.md: a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths

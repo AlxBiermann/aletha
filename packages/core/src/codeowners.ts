@@ -3,7 +3,10 @@ import type { Policy } from "./policy.ts";
 // CODEOWNERS that fails closed (https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners):
 // everything is owned, the `agentPaths` allowlist is unowned, and the protected patterns are owned
 // again; the last matching line wins and a line without owners leaves a path unowned. CODEOWNERS
-// paths are case sensitive, so a case variant of an agent path (`Packages/x`) stays owned.
+// paths are case sensitive, so a case variant of an agent path (`Packages/x`) stays owned, and a
+// case variant of a protected name inside an agent path (`packages/x/Scripts/a.mjs`) is owned by
+// nobody: no rendering can list every casing, so `unownedProtectedFiles` (`policy-paths.ts`) names
+// such files and `aletha gate codeowners --check` refuses a tree that holds one (#141).
 
 /** The rendered file's header; it names the policy as the source and the regeneration command. */
 const CODEOWNERS_HEADER = [

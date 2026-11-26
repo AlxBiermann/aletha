@@ -299,13 +299,17 @@ const CODEOWNERS_FIX =
   "fix: aletha gate codeowners --policy .aletha/policy.json > .github/CODEOWNERS";
 const SELF_HOST_GREEN = "✔ corrections\n✔ skills\n✔ codeowners\n\ngate: GREEN\n";
 
-/** A scratch tree with this repo's skills, queue, policy and CODEOWNERS, and `gate.json`. */
+/**
+ * A scratch git work tree with this repo's skills, queue, policy and CODEOWNERS, and `gate.json`:
+ * `gate codeowners --check` lists the tree's files with git.
+ */
 function selfHostTree(name: string, checks: object[] = SELF_HOST): string {
   const dir = join(SCRATCH, name);
   for (const file of SELF_HOST_FILES) {
     cpSync(join(REPO_ROOT, file), join(dir, file), { recursive: true });
   }
   writeFileSync(join(dir, "gate.json"), JSON.stringify({ schema: 1, checks }));
+  git(dir, "init", "-q");
   return dir;
 }
 

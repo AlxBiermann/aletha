@@ -37,6 +37,35 @@ status: verified
   the expected and the found line JSON-quoted (`(end of file)` past the last line), and a `fix:`
   line with the command that regenerates the file; exit 1. An unreadable file: `codeowners:` and
   the read error, exit 1.
+- `--check` accepts only a regular file (#139, folded into #141): a symlink or a directory at
+  `<file>` exits 1 with `codeowners: <file> must be a regular file, not a symlink or directory`
+  (`lstat`, as Stage 0's check does). GitHub reads a symlink's blob, which is its target path, not
+  the file it points to.
+- `--check` refuses a tree with a case variant of a protected name inside `agentPaths` (#141).
+  After the comparison passed it lists the files of the working directory with
+  `git ls-files -co --exclude-standard -z` (tracked and untracked, not ignored) and prints on
+  stderr, for each file that an `agentPaths` pattern matches (case sensitive), that no
+  `protectedPaths` pattern matches case-sensitively and that one matches with case ignored:
+  `<file> ← <pattern>: a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths`,
+  exit 1; the file name is printed as `gate protected-paths` prints it and the pattern is the
+  first that matches with case ignored. Such a file needs a human by `gate protected-paths` but
+  no CODEOWNERS line owns it. Case is ignored as `gate protected-paths` ignores it (a regular
+  expression's `i` flag) and, when that finds no pattern, after writing as their letters the
+  twelve non-ASCII characters that a Unicode case mapping turns into ASCII letters only: `ſ`
+  (U+017F) as `s`, the Kelvin sign (U+212A) as `k`, `ß` and `ẞ` as `ss`, the dotless `ı` as `i`
+  and the ligatures U+FB00 to U+FB06 (`ﬁ` as `fi`, `ﬆ` as `st`). APFS opens `tsconfig.json` for
+  `tſconfig.json` and for `tsconﬁg.json` (measured over all code points: these characters without
+  `ı`). A variant outside `agentPaths` (`Tools/x.mjs`) is owned by `*` and accepted. The names
+  are listed sorted, each once, with git's repository variables (`GIT_DIR`, `GIT_WORK_TREE` and
+  the like) removed and `LC_ALL=C`. Without a git work tree it exits 1 with
+  `codeowners: cannot list the tree's files (<git's first line>); run it in the repository`;
+  below a work tree's top level, where git lists names the policy's patterns do not match, with
+  `codeowners: --check lists a work tree from its top level; the working directory is <path> below it`.
+  Printing the rendering (no `--check`) lists nothing and needs no git.
+- `fixtures/codeowners/unowned.json` holds the shared cases of that rule: a policy, path lists
+  and the expected lines. Stage 0's `unownedProtectedLines` (`tools/gate/checks/codeowners.mjs`,
+  run by the gate check `codeowners` over the committable paths) and this command (over a git
+  index built from the lists) give the same lines.
 - `fixtures/codeowners/` pins the exact text Stage 0 produces too: `policy.json` and its expected
   `CODEOWNERS`, and `refused.json` with the refusals and their exact issue lines. Since #128 the
   Stage 0 renderer `tools/gate/checks/codeowners.mjs` renders this repo's `.github/CODEOWNERS`
@@ -57,12 +86,18 @@ the command is `node packages/cli/src/bin.ts gate codeowners`. A user sees the f
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs gate-codeowners`. It copies
 `fixtures/codeowners/` into an `aletha-verify-*` temp directory and asserts: `--policy policy.json`
 prints the fixture `CODEOWNERS`; with the policy copied to `.aletha/policy.json`,
-`--check CODEOWNERS` without `--policy` exits 0 with `codeowners ok: CODEOWNERS`; a copy with an
-appended `/docs/ @someone` line exits 1 naming the line past the rendering's end and the `fix:`
-command; a copy whose `/tools/**` line lost its owner exits 1 showing both versions of that line.
-It writes three policies into the copy: one without both code-owner keys exits 1 (`codeOwner and
-agentPaths are required`), one with `codeOwner` only exits 1 as an invalid policy naming
-`agentPaths`, and one with an `agentPaths` pattern holding a space exits 1 naming its index.
+`--check CODEOWNERS` without `--policy` exits 1 while the copy is no git work tree (`cannot list
+the tree's files`), and after `git init` exits 0 with `codeowners ok: CODEOWNERS`; with
+`packages/x/Scripts/a.mjs`, `packages/x/TSCONFIG.json` and `Tools/x.mjs` written it exits 1 with
+one `a case variant of a protected name` line for each of the first two and none for `Tools/`;
+with `packages/` removed, a symlink `link` to `CODEOWNERS` and the directory `Tools` each exit 1
+with `must be a regular file, not a symlink or directory`, and `--check CODEOWNERS` exits 0 again;
+a copy with an appended `/docs/ @someone` line exits 1 naming the line past the rendering's end
+and the `fix:` command; a copy whose `/tools/**` line lost its owner exits 1 showing both versions
+of that line. It writes three policies into the copy: one without both code-owner keys exits 1
+(`codeOwner and agentPaths are required`), one with `codeOwner` only exits 1 as an invalid policy
+naming `agentPaths`, and one with an `agentPaths` pattern holding a space exits 1 naming its
+index.
 
 ## Gotchas
 
@@ -74,7 +109,15 @@ agentPaths are required`), one with `codeOwner` only exits 1 as an invalid polic
 - CODEOWNERS paths are case sensitive and the policy's `protectedPaths` matching is not: a case
   variant of a protected file inside the allowlist (`packages/cli/TSCONFIG.json` under
   `packages/**`) is unowned in the rendered file while `aletha gate protected-paths` still asks
-  for a human. The `protected-paths` verdict is the stricter of the two.
+  for a human. No rendering can list every casing, so `--check` refuses the file instead (#141).
+- On a case-insensitive file system (macOS, `core.ignorecase=true`) a write to
+  `packages/x/Scripts/b.mjs` next to an existing `packages/x/scripts/` lands in that directory and
+  git lists `packages/x/scripts/b.mjs`, which its protected line owns: no hit. The variant can
+  exist there only as a directory or file of its own, and on Linux (GitHub) next to the
+  lower-case one. `--check` judges the names git lists.
+- `gate protected-paths` itself does not fold those twelve characters: `packages/x/tſconfig.json`
+  needs no human by its verdict. Inside `agentPaths` `--check` refuses the file; outside them the
+  `*` line owns it; a policy without `agentPaths` has neither.
 - CODEOWNERS follows gitignore rules, under which `/README.md` would also cover a directory of that
   name and everything below it, while the policy matcher matches only the file (not verified on
   GitHub). Agent paths written as directory globs (`docs/**`) or exact files avoid the difference.

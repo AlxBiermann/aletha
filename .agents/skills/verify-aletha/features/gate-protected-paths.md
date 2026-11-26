@@ -112,8 +112,11 @@ exits 1 naming `Packages/a.ts` and `.gitignore` as outside `agentPaths` and the 
   reason).
 - `agentPaths` matching is case sensitive but `protectedPaths` matching is not, so
   `packages/cli/TSCONFIG.json` is protected while `Packages/a.ts` is merely outside the allowlist;
-  both need a human. CODEOWNERS (`aletha gate codeowners`) cannot ignore case, so for a case
-  variant of a protected file inside the allowlist this verdict is stricter than code-owner review.
+  both need a human. CODEOWNERS (`aletha gate codeowners`) cannot ignore case, so a case variant
+  of a protected file inside the allowlist is owned by nobody; this command still asks for a
+  human, and since #141 `aletha gate codeowners --check` and `gate:codeowners` refuse a tree that
+  holds such a file (`unownedProtectedFiles` in the same `policy-paths.ts`, feature map
+  `gate-codeowners`).
 - The matcher in `packages/core/src/policy-paths.ts` is shared: `matchingFiles` (case sensitive,
   as `agentPaths`) also decides which changed files a gate check's `files` globs select in
   `aletha gate run --changed` (`features/gate-run.md`). A change to the glob semantics changes

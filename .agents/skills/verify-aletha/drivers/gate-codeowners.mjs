@@ -1,9 +1,75 @@
 // Driver of features/gate-codeowners.md: `aletha gate codeowners`. Contract: ../SKILL.md.
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expectRun, withFixtures } from "../scripts/drive.mjs";
+import { expectRun, git, withFixtures } from "../scripts/drive.mjs";
 
 export const fixtures = ["codeowners/policy.json", "codeowners/CODEOWNERS"];
+
+const UNOWNED =
+  ": a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths\n";
+
+/**
+ * What `--check` asks of the tree around a current file: a git work tree, no case variant of a
+ * protected name inside `agentPaths`, and a regular file to check.
+ */
+function driveTree(dir) {
+  const check = ["gate", "codeowners", "--check"];
+  expectRun({
+    label: "--check outside a git work tree cannot list the files and refuses",
+    args: [...check, "CODEOWNERS"],
+    cwd: dir,
+    exit: 1,
+    includes: [
+      "codeowners: cannot list the tree's files (fatal: not a git repository",
+      "); run it in the repository\n",
+    ],
+  });
+  git(["init", "-q"], dir);
+  expectRun({
+    label: "--check without --policy reads .aletha/policy.json and accepts the rendering",
+    args: [...check, "CODEOWNERS"],
+    cwd: dir,
+    exit: 0,
+    includes: ["codeowners ok: CODEOWNERS\n"],
+  });
+  mkdirSync(join(dir, "packages/x/Scripts"), { recursive: true });
+  mkdirSync(join(dir, "Tools"));
+  for (const file of ["packages/x/Scripts/a.mjs", "packages/x/TSCONFIG.json", "Tools/x.mjs"]) {
+    writeFileSync(join(dir, file), "x\n");
+  }
+  expectRun({
+    label: "--check refuses a case variant of a protected name inside agentPaths, not Tools/",
+    args: [...check, "CODEOWNERS"],
+    cwd: dir,
+    exit: 1,
+    includes: [
+      `packages/x/Scripts/a.mjs ← **/scripts/**${UNOWNED}packages/x/TSCONFIG.json ← **/tsconfig*.json${UNOWNED}`,
+    ],
+  });
+  rmSync(join(dir, "packages"), { recursive: true });
+  symlinkSync("CODEOWNERS", join(dir, "link"));
+  expectRun({
+    label: "--check refuses a symlink to the current file",
+    args: [...check, "link"],
+    cwd: dir,
+    exit: 1,
+    includes: ["codeowners: link must be a regular file, not a symlink or directory\n"],
+  });
+  expectRun({
+    label: "--check refuses a directory too",
+    args: [...check, "Tools"],
+    cwd: dir,
+    exit: 1,
+    includes: ["codeowners: Tools must be a regular file, not a symlink or directory\n"],
+  });
+  expectRun({
+    label: "--check accepts the tree again once the variants are gone",
+    args: [...check, "CODEOWNERS"],
+    cwd: dir,
+    exit: 0,
+    includes: ["codeowners ok: CODEOWNERS\n"],
+  });
+}
 
 export default function drive() {
   withFixtures(["codeowners"], (dir) => {
@@ -17,13 +83,7 @@ export default function drive() {
     });
     mkdirSync(join(dir, ".aletha"));
     cpSync(join(dir, "policy.json"), join(dir, ".aletha/policy.json"));
-    expectRun({
-      label: "--check without --policy reads .aletha/policy.json and accepts the rendering",
-      args: ["gate", "codeowners", "--check", "CODEOWNERS"],
-      cwd: dir,
-      exit: 0,
-      includes: ["codeowners ok: CODEOWNERS\n"],
-    });
+    driveTree(dir);
     writeFileSync(join(dir, "stale"), `${expected}/docs/ @someone\n`);
     expectRun({
       label: "--check names the first line of a stale file",
