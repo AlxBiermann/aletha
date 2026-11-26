@@ -1,0 +1,4 @@
+fixtures/verify-generated/vite-react/verify-reference-app/features/counter.md:6 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive counter --record
+fixtures/verify-generated/vite-react/verify-reference-app/features/dark-mode.md:7 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive dark-mode --record
+fixtures/verify-generated/vite-react/verify-reference-app/features/todos.md:6 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive todos --record
+verify lint: 3 finding(s) in verify-reference-app
