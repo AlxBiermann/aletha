@@ -64,11 +64,32 @@ function run(command, args, env) {
 /** What a transcript shows instead of a value of this run; the attach part adds its endpoint. */
 const standIns = [[SESSION, "<session>"]];
 
-/** Replaces the run's ports and session name, so transcripts are identical between runs. */
+/** The counters `metrics` prints, in its order: six that count objects, two heap sizes in bytes. */
+const COUNTERS = [
+  "Documents",
+  "Frames",
+  "JSEventListeners",
+  "LayoutObjects",
+  "Nodes",
+  "Resources",
+  "JSHeapUsedSize",
+  "JSHeapTotalSize",
+];
+const OBJECT_COUNTERS = 6;
+/** A counter's value, in its own line and in the over-budget line: shown as `<n>`. */
+const COUNTER_LINE = new RegExp(`^(${COUNTERS.join("|")}) \\d+$`, "gm");
+const OVER_BUDGET = /(\w+) is \d+ \(max /g;
+
+/**
+ * Replaces the run's ports and session name and every counter value, so transcripts are identical
+ * between runs and machines.
+ */
 const stable = (text, origin) =>
   [[origin, "<origin>"], ...standIns]
     .sort(([a], [b]) => b.length - a.length)
-    .reduce((shown, [value, standIn]) => shown.replaceAll(value, standIn), text);
+    .reduce((shown, [value, standIn]) => shown.replaceAll(value, standIn), text)
+    .replace(COUNTER_LINE, "$1 <n>")
+    .replace(OVER_BUDGET, "$1 is <n> (max ");
 
 /** What is wrong with a step's result: exit code, missing lines, more than one line. */
 function problemsOf({ code, out }, { exit, includes, oneLine }, origin) {
@@ -332,6 +353,10 @@ async function driveMediaRefusals(origin) {
       "trace start",
     ),
   );
+  await step(
+    origin,
+    refusal("perf stop without perf start exits 1", ["perf", "stop"], none("perf"), "perf start"),
+  );
   for (const title of [" ", "two\nlines"]) {
     await step(origin, {
       label: `a chapter title ${JSON.stringify(title)} exits 1 before Playwright runs`,
@@ -467,7 +492,144 @@ async function driveTrace(origin) {
   checkTrace("trace-1.zip");
 }
 
-/** A video left running is discarded by close; then actions after close. */
+/** Chrome's trace format: JSON whose non-empty `traceEvents` hold the dispatch of a click. */
+function checkPerf(file) {
+  let trace;
+  try {
+    trace = JSON.parse(readFileSync(join(OUT, file), "utf8"));
+  } catch {
+    throw new DriveFailure(`${file} is no JSON`);
+  }
+  const events = trace?.traceEvents;
+  if (!Array.isArray(events) || events.length === 0) {
+    throw new DriveFailure(`${file} has no traceEvents`);
+  }
+  const isClick = (event) => event?.name === "EventDispatch" && event.args?.data?.type === "click";
+  if (!events.some(isClick)) {
+    throw new DriveFailure(`${file} holds no EventDispatch event of type click`);
+  }
+  console.log(
+    `${file} parses as JSON; its traceEvents hold an EventDispatch event of type click\n`,
+  );
+}
+
+/** Chrome's performance trace around a click, as one JSON file; the names `perf start` refuses. */
+async function drivePerf(origin) {
+  const dir = ".aletha/.cache/drive/<session>";
+  await step(origin, {
+    label: "perf start",
+    args: ["perf", "start"],
+    includes: [`recording: perf ${dir}/perf-1.json`],
+  });
+  await step(
+    origin,
+    refusal(
+      "a second perf start exits 1, whatever name it asks for",
+      ["perf", "start", "--name", "other"],
+      'perf "perf-1" is already recording',
+      "perf stop",
+    ),
+  );
+  await step(origin, { label: "click while Chrome traces", args: ["click", "#greet"] });
+  await step(origin, {
+    label: "perf stop writes one JSON file",
+    args: ["perf", "stop"],
+    includes: [`artifact: perf ${dir}/perf-1.json`],
+  });
+  checkPerf("perf-1.json");
+  if (existsSync(join(OUT, "other.json"))) {
+    throw new DriveFailure("the refused second perf start wrote other.json");
+  }
+  console.log("no other.json: the refused start did not move the running trace to its name\n");
+  const refused = [
+    ["../outside", "does not match ^[a-z0-9][a-z0-9-]{0,62}$\n"],
+    ["media-state", "would write the perf over the session's state file media-state.json;"],
+  ];
+  for (const [name, cause] of refused) {
+    await step(origin, {
+      label: `perf start --name ${name} exits 1 before Playwright runs`,
+      args: ["perf", "start", "--name", name],
+      exit: 1,
+      oneLine: true,
+      includes: [`drive web: --name "${name}" ${cause}`],
+    });
+  }
+}
+
+/** The eight values a `metrics` output starts with; fails unless they come in order, whole numbers. */
+function countersOf(label, out) {
+  const lines = out.split("\n");
+  const values = COUNTERS.map(
+    (name, i) => new RegExp(`^${name} (\\d+)$`).exec(lines[i] ?? "")?.[1],
+  );
+  if (values.includes(undefined)) {
+    throw new DriveFailure(
+      `${label}: expected the lines ${COUNTERS.join(", ")} in this order, a whole number each`,
+    );
+  }
+  return values.map(Number);
+}
+
+/** What `metrics` refuses before it reads anything: one line, no counter printed. */
+const BUDGET_REFUSALS = [
+  ["Nodes", 'drive web: --max takes Name=number, e.g. Nodes=1500, got "Nodes"\n'],
+  [
+    "--filename=pwned.json=1",
+    'drive web: --max takes Name=number, e.g. Nodes=1500, got "--filename=pwned.json=1"\n',
+  ],
+  [
+    "Bogus=1",
+    'drive web: --max names no counter "Bogus"; the counters that take a budget are Documents, Frames, JSEventListeners, LayoutObjects, Nodes, Resources, JSHeapUsedSize\n',
+  ],
+  [
+    "JSHeapTotalSize=1",
+    "drive web: --max takes no budget for JSHeapTotalSize (what V8 reserved, not what the page holds); budget JSHeapUsedSize\n",
+  ],
+];
+
+/** `metrics --max Nodes=1`: exit 1, and the line names the count the same output printed. */
+async function driveOverBudget(origin, label) {
+  const out = await step(origin, {
+    label,
+    args: ["metrics", "--max", "Nodes=1"],
+    exit: 1,
+    includes: ["drive web: metric over --max: Nodes is <n> (max 1)\n"],
+  });
+  const nodes = countersOf(label, out)[COUNTERS.indexOf("Nodes")];
+  if (!out.endsWith(`\ndrive web: metric over --max: Nodes is ${nodes} (max 1)\n`)) {
+    throw new DriveFailure(`${label}: the last line does not name the count of the Nodes line`);
+  }
+  console.log("the over-budget line names the count that the Nodes line printed\n");
+}
+
+/** `metrics`: the counters in order, the same after a reload; budgets that pass, fail, are refused. */
+async function driveMetrics(origin) {
+  const read = async (label) => countersOf(label, await step(origin, { label, args: ["metrics"] }));
+  await step(origin, { label: "reload, so the page is in its first state", args: ["reload"] });
+  const first = await read("metrics prints the eight counters in order");
+  await step(origin, { label: "reload again", args: ["reload"] });
+  const second = await read("metrics after the second reload");
+  if (String(first.slice(0, OBJECT_COUNTERS)) !== String(second.slice(0, OBJECT_COUNTERS))) {
+    throw new DriveFailure("metrics: the object counters differ between two reads of one state");
+  }
+  console.log("the six object counters are the same in both reads: the reload left no garbage\n");
+  await step(origin, {
+    label: "a budget above the count exits 0",
+    args: ["metrics", "--max", "Nodes=100000"],
+  });
+  await driveOverBudget(origin, "a budget below the count exits 1 with the count");
+  for (const [value, line] of BUDGET_REFUSALS) {
+    await step(origin, {
+      label: `metrics --max ${value} exits 1 before Playwright runs`,
+      args: ["metrics", "--max", value],
+      exit: 1,
+      oneLine: true,
+      includes: [line],
+    });
+  }
+}
+
+/** A video and a perf trace left running are discarded by close; then actions after close. */
 async function driveCloseWhileRecording(origin) {
   await step(origin, {
     label: "a video that close will discard",
@@ -475,16 +637,23 @@ async function driveCloseWhileRecording(origin) {
     includes: ["recording: video "],
   });
   await step(origin, {
-    label: "close ends the session and discards the unfinished video",
+    label: "a perf trace that close will discard",
+    args: ["perf", "start"],
+    includes: ["recording: perf "],
+  });
+  await step(origin, {
+    label: "close ends the session and discards the unfinished video and perf trace",
     args: ["close"],
     includes: [
       "closed: session <session>\n",
       'drive web: discarded the unfinished video "video-2"\n',
+      'drive web: discarded the unfinished perf "perf-2"\n',
     ],
   });
-  const left = ["video-2.webm", "media-state.json"].filter((file) => existsSync(join(OUT, file)));
+  const gone = ["video-2.webm", "perf-2.json", "media-state.json"];
+  const left = gone.filter((file) => existsSync(join(OUT, file)));
   if (left.length > 0) throw new DriveFailure(`close left ${left.join(", ")} behind`);
-  console.log("no video-2.webm and no media-state.json left\n");
+  console.log(`no ${gone.join(", ")} left\n`);
   const list = await run(PLAYWRIGHT, ["cli", "list"], DRIVE_ENV);
   const listed = list.code === 0 && /### Browsers|\(no browsers\)/.test(list.out);
   if (!listed) throw new DriveFailure(`playwright cli list failed: exit ${list.code}`);
@@ -580,8 +749,20 @@ async function driveAttached(origin, { context, page, endpoint }) {
     oneLine: true,
     includes: ["ok: reload\n"],
   });
+  await step(origin, {
+    label: "perf start in the attached app",
+    args: ["perf", "start", "--name", "attached"],
+    includes: ["recording: perf .aletha/.cache/drive/<session>/attached.json"],
+  });
   await step(origin, { label: "fill in the attached app", args: ["fill", "#name", "Ada"] });
   await step(origin, { label: "click in the attached app", args: ["click", "#greet"] });
+  await step(origin, {
+    label: "perf stop in the attached app",
+    args: ["perf", "stop"],
+    includes: ["artifact: perf .aletha/.cache/drive/<session>/attached.json"],
+  });
+  checkPerf("attached.json");
+  await driveOverBudget(origin, "metrics judges the attached app's page against a budget");
   await step(origin, {
     label: "the app shows the greeting",
     args: ["snapshot"],
@@ -672,6 +853,8 @@ export default async function drive() {
     await driveMediaRefusals(origin);
     await driveVideo(origin);
     await driveTrace(origin);
+    await drivePerf(origin);
+    await driveMetrics(origin);
     await driveCloseWhileRecording(origin);
     await driveAttach(origin);
   } finally {
