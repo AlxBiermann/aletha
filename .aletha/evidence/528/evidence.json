@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 528,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The committed CLI bundle is the build of this tree's sources",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "^promote: tools/vendor/aletha\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/528/P1.txt",
+      "sourceHash": "52d964b3e3b39696d8c20be6150b66c85ec468095692faa7f7bf526f835c1af1",
+      "changeHash": "d735c96e246fdc1368de4abe132c4e1bcca7c247e6353fb2a1ff1ffe1953b766"
+    },
+    {
+      "id": "P2",
+      "claim": "The vendored gate ends by SIGTERM on a signal caught as its first check ends: no gate: GREEN, no check left running",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'echo \"{\\\"schema\\\":1,\\\"budgetSeconds\\\":60,\\\"checks\\\":[{\\\"id\\\":\\\"first\\\",\\\"run\\\":\\\"true\\\"},{\\\"id\\\":\\\"second\\\",\\\"run\\\":\\\"true\\\"}]}\" > between.json && echo \"import childProcess from \\\"node:child_process\\\"; import { appendFileSync } from \\\"node:fs\\\"; import { syncBuiltinESMExports } from \\\"node:module\\\"; const spawn = childProcess.spawn; let spawned = 0; childProcess.spawn = (...args) => { const child = spawn(...args); appendFileSync(\\\"between.pids\\\", child.pid + \\\"\\n\\\"); spawned += 1; if (spawned === 1) child.once(\\\"exit\\\", () => process.kill(process.pid, \\\"SIGTERM\\\")); return child; }; syncBuiltinESMExports();\" > between.mjs || exit 1; out=$(node --import ./between.mjs tools/vendor/aletha.mjs gate run --config between.json 2>&1); code=$?; echo \"$out\"; left=$(ps -o pid=,stat= -p \"$(paste -sd, between.pids)\" | grep -v \" Z\" | grep -c .); echo \"checks spawned: $(grep -c . between.pids), still running: $left\"; echo \"exit $code\"; [ \"$code\" = 143 ] && [ \"$left\" = 0 ] && ! echo \"$out\" | grep -q \"gate: GREEN\"'",
+      "expectExit": 0,
+      "expectOutput": "^checks spawned: [1-9], still running: 0\\nexit 143$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/528/P2.txt",
+      "sourceHash": "52d964b3e3b39696d8c20be6150b66c85ec468095692faa7f7bf526f835c1af1",
+      "changeHash": "d735c96e246fdc1368de4abe132c4e1bcca7c247e6353fb2a1ff1ffe1953b766"
+    },
+    {
+      "id": "P3",
+      "claim": "The vendored correct add refuses an identical entry and writes nothing",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'add() { node tools/vendor/aletha.mjs correct add --file scratch.jsonl --class probe-class --source https://github.com/AlxBiermann/aletha/issues/528 --note \"One probe entry.\"; }; add && { add; code=$?; echo \"second add: exit $code, $(grep -c . scratch.jsonl) line(s) in the queue\"; [ \"$code\" = 1 ]; }'",
+      "expectExit": 0,
+      "expectOutput": "is already this entry; nothing written\\nsecond add: exit 1, 1 line\\(s\\) in the queue$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/528/P3.txt",
+      "sourceHash": "52d964b3e3b39696d8c20be6150b66c85ec468095692faa7f7bf526f835c1af1",
+      "changeHash": "d735c96e246fdc1368de4abe132c4e1bcca7c247e6353fb2a1ff1ffe1953b766"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green with the new bundle",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/528/P4.txt",
+      "sourceHash": "52d964b3e3b39696d8c20be6150b66c85ec468095692faa7f7bf526f835c1af1",
+      "changeHash": "d735c96e246fdc1368de4abe132c4e1bcca7c247e6353fb2a1ff1ffe1953b766"
+    }
+  ]
+}

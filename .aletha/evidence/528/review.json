@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 528,
+  "reviewer": "omp task Ticket528.Review528",
+  "changedHash": "d735c96e246fdc1368de4abe132c4e1bcca7c247e6353fb2a1ff1ffe1953b766",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/528/summary.md",
+      "line": 19,
+      "summary": "The module counts are wrong and contradict each other: comparing the module comments of both bundles gives 4 new, 155 byte-identical and 20 changed modules (175 + 4 = 179), but the summary says '156 are byte for byte the same … 19 changed'. Its own changed list has 20 entries, and it counts `verify-skill/process.ts` among the identical ones while also calling it changed. Fix: change to 155 and 20, and give only `correct/check.ts` as moved without change.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/528/summary.md",
+      "line": 33,
+      "summary": "The orphaned-launcher finding gives only omp's 180 s `spawnSync` timeout (`.omp/hooks/pre/aletha.ts:46`). Claude Code's stop hook has the same 180 s `timeout` in `.claude/settings.json`, and how Claude Code ends the hook was not measured. Fix: name that timeout too and put the Claude Code case under 'Untested until merge'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/528/evidence.json",
+      "line": null,
+      "summary": "Every `correct add` entry carries the date (`appended probe-class (2026-11-26)`), so a P3 run whose two adds fall on either side of midnight writes two different entries and fails even though the refusal works. This is a time dependence under checklist item 11. Fix: pass a fixed date if `correct add` takes one, or mention the edge case.",
+      "resolution": "fixed"
+    }
+  ]
+}

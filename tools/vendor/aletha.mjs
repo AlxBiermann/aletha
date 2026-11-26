@@ -10280,7 +10280,7 @@ function lineIssues(lines) {
 		return [];
 	});
 }
-function refuse$5(issues) {
+function refuse$6(issues) {
 	if (issues.length > 0) throw new InitGateError(issues);
 }
 /**
@@ -10307,7 +10307,7 @@ function lintIntoReport(eslint) {
 * Throws an `InitGateError` for a blank or multi-line `cli` or `eslint`.
 */
 function ratchetCommands({ cli, eslint }) {
-	refuse$5(lineIssues({
+	refuse$6(lineIssues({
 		cli,
 		eslint
 	}));
@@ -10353,7 +10353,7 @@ function builtinChecks(cli) {
 */
 function initialGateConfig(input) {
 	const { scripts, run, cli, eslint } = input;
-	refuse$5(lineIssues({
+	refuse$6(lineIssues({
 		run,
 		cli,
 		eslint
@@ -10405,7 +10405,7 @@ function isInitPreset(preset) {
 }
 /** The known presets among `presets`, each once, in the order of `STACK_PRESETS`; refuses others. */
 function stackPresets(presets) {
-	refuse$5(presets.filter((preset) => !isInitPreset(preset)).map((preset) => `presets: unknown preset ${JSON.stringify(preset)}; known: ${STACK_PRESETS.join(", ")} (node and test are always applied)`));
+	refuse$6(presets.filter((preset) => !isInitPreset(preset)).map((preset) => `presets: unknown preset ${JSON.stringify(preset)}; known: ${STACK_PRESETS.join(", ")} (node and test are always applied)`));
 	return STACK_PRESETS.filter((preset) => presets.includes(preset));
 }
 /** `key: [` … `],` with one quoted entry per line, the way Prettier breaks a long array. */
@@ -10426,7 +10426,7 @@ function arrayLines(indent, key, entries) {
 * for a preset other than `react` and `electron`.
 */
 function ratchetEslintConfig({ presets, typescript, plugin }) {
-	refuse$5(lineIssues({ plugin }));
+	refuse$6(lineIssues({ plugin }));
 	const stack = stackPresets(presets);
 	const extensions = [...JS_EXTENSIONS, ...typescript ? TS_EXTENSIONS : []].join(",");
 	const ignores = [...IGNORED.map((dir) => `**/${dir}/**`), ".aletha/**"];
@@ -12978,7 +12978,7 @@ function kind(value) {
 	if (Array.isArray(value)) return "an array";
 	return typeof value === "object" ? "an object" : `a ${typeof value}`;
 }
-function refuse$4(path, problem) {
+function refuse$5(path, problem) {
 	throw new InitHookError([`${path}: ${problem}`]);
 }
 /** `existing` as the JSON object a hook file is; anything else is refused, never replaced. */
@@ -12987,19 +12987,19 @@ function parseRoot(path, existing) {
 	try {
 		value = JSON.parse(existing);
 	} catch (error) {
-		refuse$4(path, `is not valid JSON (${error instanceof Error ? error.message : String(error)}); correct it by hand (plain JSON: no comments, no trailing commas, no byte-order mark) or delete it, then run again`);
+		refuse$5(path, `is not valid JSON (${error instanceof Error ? error.message : String(error)}); correct it by hand (plain JSON: no comments, no trailing commas, no byte-order mark) or delete it, then run again`);
 	}
-	if (!isObject(value)) refuse$4(path, `holds ${kind(value)}, not a JSON object; make it an object such as {} or delete it, then run again`);
+	if (!isObject(value)) refuse$5(path, `holds ${kind(value)}, not a JSON object; make it an object such as {} or delete it, then run again`);
 	return value;
 }
 /** The list `hooks.<event>` of `root`, created where a level is absent; another type is refused. */
 function stopList(layout, root) {
 	if (!Object.hasOwn(root, "hooks")) root.hooks = {};
 	const hooks = root.hooks;
-	if (!isObject(hooks)) refuse$4(layout.path, `"hooks" is ${kind(hooks)}, not an object; make it an object of hook lists by event, then run again`);
+	if (!isObject(hooks)) refuse$5(layout.path, `"hooks" is ${kind(hooks)}, not an object; make it an object of hook lists by event, then run again`);
 	if (!Object.hasOwn(hooks, layout.event)) hooks[layout.event] = [];
 	const list = hooks[layout.event];
-	if (!Array.isArray(list)) refuse$4(layout.path, `"hooks.${layout.event}" is ${kind(list)}, not a list; make it a list of hooks, then run again`);
+	if (!Array.isArray(list)) refuse$5(layout.path, `"hooks.${layout.event}" is ${kind(list)}, not a list; make it a list of hooks, then run again`);
 	return list;
 }
 /** Every handler object in a stop list; an item of another shape is left alone and not read. */
@@ -13141,7 +13141,7 @@ function planStopHook(request) {
 	if (!STOP_HOOK_HARNESSES.includes(harness)) throw new InitHookError([`harness: ${JSON.stringify(harness)} is not a harness a stop hook is planned for; pass one of ${STOP_HOOK_HARNESSES.join(", ")}`]);
 	const cli = request.cli.trim();
 	const path = harness === "omp" ? OMP_PATH : JSON_LAYOUTS[harness].path;
-	if (cli === "" || /[\r\n]/.test(cli)) refuse$4(path, `the CLI command line ${JSON.stringify(request.cli)} is blank or has more than one line; pass the one line that runs the CLI in this repo, such as "npx aletha"`);
+	if (cli === "" || /[\r\n]/.test(cli)) refuse$5(path, `the CLI command line ${JSON.stringify(request.cli)} is blank or has more than one line; pass the one line that runs the CLI in this repo, such as "npx aletha"`);
 	const suffix = ` hook stop --harness ${harness}`;
 	const command = `${cli}${suffix}`;
 	if (harness === "omp") return {
@@ -14357,6 +14357,9 @@ const FORBIDDEN_NAMES = [
 ];
 const MAP_PATH = /^features\/([^/]+)\.md$/;
 const DRIVER_PATH = /^drivers\/([^/]+)$/;
+/** The extensions Node 24 loads as modules, TypeScript included (type stripping). */
+const MODULE_FILE = /\.(?:[cm]?js|[cm]?ts)$/i;
+const MODULE_OUTSIDE = "a module that is neither app.mjs nor a driver: no run record binds it, so an edit would not make a recorded run stale; move it into app.mjs or a driver";
 /** The feature id of a map path `features/<id>.md` (not `README.md`), or null. */
 function mapId(path) {
 	const id = MAP_PATH.exec(path)?.[1];
@@ -14390,6 +14393,7 @@ function lintVerifySkill(input) {
 		maps.flatMap(({ id, entry }) => mapFindings(id, entry, input.texts[entry.path])),
 		pairFindings(entries, ids, drivers),
 		readmeFindings(input.texts[VERIFY_SKILL_FILES.readme], ids),
+		moduleFindings(entries),
 		forbiddenFindings(entries)
 	];
 	const features = ids.map((id) => ({
@@ -14549,6 +14553,23 @@ function readmeFindings(text, ids) {
 			message: README_LISTS
 		}] : [];
 	});
+}
+/**
+* A place where no run record binds a module (#370): not `app.mjs`, not a driver (a non-dot entry
+* of `drivers/`), and no protected name in the path, which `forbiddenFindings` reports instead.
+*/
+function unrecordedPlace(path) {
+	const driver = DRIVER_PATH.exec(path)?.[1];
+	if (path === VERIFY_SKILL_FILES.app || driver !== void 0 && !driver.startsWith(".")) return false;
+	return !path.split("/").some((name) => FORBIDDEN_NAMES.some((forbidden) => forbidden.name.test(name)));
+}
+/** A module there could change what a recorded run executed without making it stale (#446). */
+function moduleFindings(entries) {
+	return entries.filter((entry) => (entry.kind === "file" || entry.kind === "symlink") && !isOutside(entry)).filter((entry) => MODULE_FILE.test(entry.path) && unrecordedPlace(entry.path)).map((entry) => ({
+		file: entry.path,
+		line: null,
+		message: MODULE_OUTSIDE
+	}));
 }
 function forbiddenFindings(entries) {
 	const findings = [];
@@ -16731,6 +16752,169 @@ function detectionLines(detection) {
 		line$1("ci", ci.value, ci.fact)
 	];
 }
+// packages/cli/src/correct/queue.ts
+/** A refusal of a `correct` command: its lines go to stderr and the command exits 1. */
+var CorrectFailure = class extends Error {
+	lines;
+	constructor(lines) {
+		super(lines.join("\n"));
+		this.lines = lines;
+	}
+};
+/** The refusal outside a git repository (git ran and found none). */
+var NotInRepository = class extends CorrectFailure {};
+/** `git ls-files` of a large tree prints more than `spawnSync`'s default of 1 MiB. */
+const GIT_MAX_BUFFER = 268435456;
+/**
+* Runs git in `cwd` for `command` (what a refusal starts with: `correct`, `correct propose`); the
+* caller judges the exit. A git that cannot run at all is a refusal.
+*/
+function runGit(command, args, cwd, env = process.env) {
+	const result = spawnSync("git", args, {
+		cwd,
+		env,
+		encoding: "utf8",
+		maxBuffer: GIT_MAX_BUFFER
+	});
+	if (result.error) throw new CorrectFailure([`${command}: cannot run git: ${result.error.message}`]);
+	return {
+		status: result.status,
+		stdout: result.stdout,
+		stderr: result.stderr
+	};
+}
+/**
+* The top directory of the git repository of the working directory; outside one a
+* `NotInRepository` refusal of `command` that ends with `hint`.
+*/
+function repoRoot$1(command, hint) {
+	const result = runGit(command, ["rev-parse", "--show-toplevel"], process.cwd());
+	if (result.status !== 0) throw new NotInRepository([`${command}: not inside a git repository; ${hint}`]);
+	return result.stdout.trim();
+}
+function queueAt(file, root) {
+	if (file !== void 0) return {
+		shown: file,
+		path: resolve(file)
+	};
+	const repo = root ?? repoRoot$1("correct", "run it in one, or pass --file <path>");
+	return {
+		shown: CORRECTIONS_PATH,
+		path: join(repo, CORRECTIONS_PATH)
+	};
+}
+/** Reads and validates the queue; a missing file is an empty queue. */
+function readQueue(queue, { command, consequence }) {
+	let text;
+	try {
+		text = readFileSync(queue.path, "utf8");
+	} catch (error) {
+		if (error.code === "ENOENT") return {
+			text: "",
+			entries: []
+		};
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new CorrectFailure([`${command}: cannot read ${queue.shown}: ${reason}`]);
+	}
+	try {
+		return {
+			text,
+			entries: parseCorrectionQueue(text)
+		};
+	} catch (error) {
+		if (!(error instanceof CorrectionError)) throw error;
+		throw new CorrectFailure([
+			`${command}: ${queue.shown} is invalid; ${consequence}`,
+			...error.issues.map(({ line, key, message }) => line === null ? `  ${formatCorrectionIssue({
+				line,
+				key,
+				message
+			})}` : `  ${queue.shown}:${String(line)}: ${formatCorrectionIssue({
+				line: null,
+				key,
+				message
+			})}`),
+			"fix: correct each named line; the line format is in the `correct` skill"
+		]);
+	}
+}
+// packages/cli/src/correct/check.ts
+/** One problem in Stage 0's words: `<shown>:<line>: "<key>" <message>`, no key for a whole line. */
+function stage0Problem(shown, { line, key, message }) {
+	const where = `${shown}:${String(line)}`;
+	return key === null ? `${where}: ${message}` : `${where}: "${key}" ${message}`;
+}
+/**
+* Judges the queue file at `path`, named `shown` in every line, with the rules and messages of the
+* Stage 0 check `gate:corrections` (`tools/gate/checks/corrections.mjs`): green with
+* `corrections ok: <n> line(s)` (an empty file is `0`), else one problem per line and key in file
+* order. A missing file is red with Stage 0's `<shown> is missing; create it empty`. Only reads.
+*/
+function checkQueueFile(path, shown) {
+	let text;
+	try {
+		text = readFileSync(path, "utf8");
+	} catch (error) {
+		const code = error.code;
+		if (code === "ENOENT" || code === "ENOTDIR") return {
+			ok: false,
+			problems: [`${shown} is missing; create it empty`]
+		};
+		return {
+			ok: false,
+			problems: [`correct check: cannot read ${shown}: ${error instanceof Error ? error.message : String(error)}`]
+		};
+	}
+	try {
+		const entries = parseCorrectionQueue(text);
+		return {
+			ok: true,
+			line: `corrections ok: ${String(entries.length)} line(s)`
+		};
+	} catch (error) {
+		if (!(error instanceof CorrectionError)) throw error;
+		return {
+			ok: false,
+			problems: error.issues.map((issue) => stage0Problem(shown, issue))
+		};
+	}
+}
+/**
+* The queue `check` reads: `--file`, else the one at the git repository root, else (outside a git
+* repository: a judged tree need not be one, and Stage 0 needs no git either) the one in the
+* working directory. A git that cannot run is still a refusal.
+*/
+function checkedQueue(file) {
+	try {
+		return queueAt(file);
+	} catch (error) {
+		if (!(error instanceof NotInRepository)) throw error;
+		return queueAt(void 0, process.cwd());
+	}
+}
+/**
+* `aletha correct check [--file <path>]`: prints the result line and returns 0, or prints each
+* problem to stderr and returns 1. Never writes.
+*/
+function runCorrectCheck({ file }) {
+	let verdict;
+	try {
+		const queue = checkedQueue(file);
+		verdict = checkQueueFile(queue.path, queue.shown);
+	} catch (error) {
+		if (!(error instanceof CorrectFailure)) throw error;
+		verdict = {
+			ok: false,
+			problems: error.lines
+		};
+	}
+	if (verdict.ok) {
+		console.log(verdict.line);
+		return 0;
+	}
+	for (const problem of verdict.problems) console.error(problem);
+	return 1;
+}
 // packages/cli/src/policy/index.ts
 const DEFAULT_POLICY_PATH = ".aletha/policy.json";
 /**
@@ -16851,33 +17035,17 @@ function readGithubSignals(file, since, root, origin) {
 // packages/cli/src/correct/correct.ts
 /** The branch whose history `collect` reads. */
 const BRANCH = "main";
-/** A refusal: its lines go to stderr and the command exits 1. */
-var CorrectFailure = class extends Error {
-	lines;
-	constructor(lines) {
-		super(lines.join("\n"));
-		this.lines = lines;
-	}
+/** How `add`, `collect` and `report` name themselves when the queue is invalid. */
+const WRITES = {
+	command: "correct",
+	consequence: "nothing written"
 };
-/** The refusal outside a git repository (git ran and found none). */
-var NotInRepository = class extends CorrectFailure {};
 /** Runs git in `cwd`; returns stdout, or `null` on a non-zero exit when `allowFailure` is set. */
 function git$9(args, cwd, allowFailure = false) {
-	const result = spawnSync("git", args, {
-		cwd,
-		encoding: "utf8",
-		maxBuffer: 268435456
-	});
-	if (result.error) throw new CorrectFailure([`correct: cannot run git: ${result.error.message}`]);
+	const result = runGit("correct", args, cwd);
 	if (result.status === 0) return result.stdout;
 	if (allowFailure) return null;
 	throw new CorrectFailure([`correct: \`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`]);
-}
-/** Root of the git repository of the working directory; `hint` ends the refusal outside one. */
-function repoRoot$3(hint) {
-	const root = git$9(["rev-parse", "--show-toplevel"], process.cwd(), true);
-	if (root === null) throw new NotInRepository([`correct: not inside a git repository; ${hint}`]);
-	return root.trim();
 }
 /** `path` relative to the repository `root` with `/` separators, or `null` when outside it. */
 function repoRelative$1(root, path) {
@@ -16887,51 +17055,6 @@ function repoRelative$1(root, path) {
 	} catch {}
 	const rel = relative(root, real);
 	return rel === "" || rel.startsWith("..") || isAbsolute(rel) ? null : rel.split(sep).join("/");
-}
-function queueAt(file, root) {
-	if (file !== void 0) return {
-		shown: file,
-		path: resolve(file)
-	};
-	const repo = root ?? repoRoot$3("run it in one, or pass --file <path>");
-	return {
-		shown: CORRECTIONS_PATH,
-		path: join(repo, CORRECTIONS_PATH)
-	};
-}
-/** Reads and validates the queue; a missing file is an empty queue. */
-function readQueue$1(queue) {
-	let text;
-	try {
-		text = readFileSync(queue.path, "utf8");
-	} catch (error) {
-		if (error.code === "ENOENT") return {
-			text: "",
-			entries: []
-		};
-		throw new CorrectFailure([`correct: cannot read ${queue.shown}: ${error instanceof Error ? error.message : String(error)}`]);
-	}
-	try {
-		return {
-			text,
-			entries: parseCorrectionQueue(text)
-		};
-	} catch (error) {
-		if (!(error instanceof CorrectionError)) throw error;
-		throw new CorrectFailure([
-			`correct: ${queue.shown} is invalid; nothing written`,
-			...error.issues.map(({ line, key, message }) => line === null ? `  ${formatCorrectionIssue({
-				line,
-				key,
-				message
-			})}` : `  ${queue.shown}:${String(line)}: ${formatCorrectionIssue({
-				line: null,
-				key,
-				message
-			})}`),
-			"fix: correct each named line; the line format is in the `correct` skill"
-		]);
-	}
 }
 /**
 * The file a write of `path` replaces: an existing queue's real path (through a symlink) with its
@@ -16979,12 +17102,10 @@ function localToday() {
 		now.getDate()
 	].map((part, i) => String(part).padStart(i === 0 ? 4 : 2, "0")).join("-");
 }
-function add(options) {
-	const queue = queueAt(options.file);
-	const { text } = readQueue$1(queue);
-	let entry;
+/** The entry `add` appends: today's date and `rule: null`; refuses an invalid value. */
+function newEntry(options) {
 	try {
-		entry = parseCorrection({
+		return parseCorrection({
 			date: localToday(),
 			class: options.class,
 			source: options.source,
@@ -16995,6 +17116,22 @@ function add(options) {
 		if (!(error instanceof CorrectionError)) throw error;
 		throw new CorrectFailure(["correct add: invalid entry; nothing written", ...error.issues.map((issue) => `  ${formatCorrectionIssue(issue)}`)]);
 	}
+}
+/**
+* Refuses `entry` when a line of the queue `text` is already its line: appended, it would be a
+* duplicate, which every queue validator rejects (`parseCorrectionQueue` compares the raw lines).
+*/
+function refuseIdentical(queue, text, entry) {
+	const line = serializeCorrection(entry).slice(0, -1);
+	const index = text.replace(/\r\n/g, "\n").split("\n").indexOf(line);
+	if (index === -1) return;
+	throw new CorrectFailure([`correct add: line ${String(index + 1)} of ${queue.shown} is already this entry; nothing written`]);
+}
+function add(options) {
+	const queue = queueAt(options.file);
+	const { text } = readQueue(queue, WRITES);
+	const entry = newEntry(options);
+	refuseIdentical(queue, text, entry);
 	append(queue, text, [entry]);
 	console.log(`correct add: appended ${entry.class} (${entry.date}) to ${queue.shown}`);
 }
@@ -17031,9 +17168,9 @@ function reviewsAddedOn(ref, root, roots) {
 }
 function collect$1({ since, file, github: snapshotFile }) {
 	if (!isIsoDate(since)) throw new CorrectFailure([`correct collect: --since must be a YYYY-MM-DD date, got ${JSON.stringify(since)}`]);
-	const root = repoRoot$3("collect reads the history of a repository's main branch");
+	const root = repoRoot$1("correct", "collect reads the history of a repository's main branch");
 	const queue = queueAt(file, root);
-	const { text, entries } = readQueue$1(queue);
+	const { text, entries } = readQueue(queue, WRITES);
 	const remote = git$9([
 		"remote",
 		"get-url",
@@ -17138,7 +17275,7 @@ function countsByKind(added, kinds) {
 /** Where an agent or human reads how to triage `unclassified` entries. */
 const TRIAGE_GUIDE = ".agents/skills/correct/references/triage.md";
 function report$1({ file }) {
-	const { entries } = readQueue$1(queueAt(file));
+	const { entries } = readQueue(queueAt(file), WRITES);
 	for (const { class: name, count } of unenforcedClasses(entries)) console.log(`${name} ${String(count)}`);
 	const waiting = awaitingTriage(entries);
 	if (waiting > 0) console.log(`triage: ${String(waiting)} ${waiting === 1 ? "entry is" : "entries are"} ${UNCLASSIFIED}; give each a class or ${DISMISSED} (${TRIAGE_GUIDE})`);
@@ -17155,83 +17292,6 @@ function runCorrect(...action) {
 		for (const line of error.lines) console.error(line);
 		return 1;
 	}
-}
-// packages/cli/src/correct/check.ts
-/** One problem in Stage 0's words: `<shown>:<line>: "<key>" <message>`, no key for a whole line. */
-function stage0Problem(shown, { line, key, message }) {
-	const where = `${shown}:${String(line)}`;
-	return key === null ? `${where}: ${message}` : `${where}: "${key}" ${message}`;
-}
-/**
-* Judges the queue file at `path`, named `shown` in every line, with the rules and messages of the
-* Stage 0 check `gate:corrections` (`tools/gate/checks/corrections.mjs`): green with
-* `corrections ok: <n> line(s)` (an empty file is `0`), else one problem per line and key in file
-* order. A missing file is red with Stage 0's `<shown> is missing; create it empty`. Only reads.
-*/
-function checkQueueFile(path, shown) {
-	let text;
-	try {
-		text = readFileSync(path, "utf8");
-	} catch (error) {
-		const code = error.code;
-		if (code === "ENOENT" || code === "ENOTDIR") return {
-			ok: false,
-			problems: [`${shown} is missing; create it empty`]
-		};
-		return {
-			ok: false,
-			problems: [`correct check: cannot read ${shown}: ${error instanceof Error ? error.message : String(error)}`]
-		};
-	}
-	try {
-		const entries = parseCorrectionQueue(text);
-		return {
-			ok: true,
-			line: `corrections ok: ${String(entries.length)} line(s)`
-		};
-	} catch (error) {
-		if (!(error instanceof CorrectionError)) throw error;
-		return {
-			ok: false,
-			problems: error.issues.map((issue) => stage0Problem(shown, issue))
-		};
-	}
-}
-/**
-* The queue `check` reads: `--file`, else the one at the git repository root, else (outside a git
-* repository: a judged tree need not be one, and Stage 0 needs no git either) the one in the
-* working directory. A git that cannot run is still a refusal.
-*/
-function checkedQueue(file) {
-	try {
-		return queueAt(file);
-	} catch (error) {
-		if (!(error instanceof NotInRepository)) throw error;
-		return queueAt(void 0, process.cwd());
-	}
-}
-/**
-* `aletha correct check [--file <path>]`: prints the result line and returns 0, or prints each
-* problem to stderr and returns 1. Never writes.
-*/
-function runCorrectCheck({ file }) {
-	let verdict;
-	try {
-		const queue = checkedQueue(file);
-		verdict = checkQueueFile(queue.path, queue.shown);
-	} catch (error) {
-		if (!(error instanceof CorrectFailure)) throw error;
-		verdict = {
-			ok: false,
-			problems: error.lines
-		};
-	}
-	if (verdict.ok) {
-		console.log(verdict.line);
-		return 0;
-	}
-	for (const problem of verdict.problems) console.error(problem);
-	return 1;
 }
 // packages/cli/src/github/client.ts
 /** Same-origin redirects of a GET followed in a row before the command gives up. */
@@ -17461,6 +17521,92 @@ function githubToken(env, caller) {
 	if (token !== "") return token;
 	throw new GithubFailure([`${caller.command}: no token: set GITHUB_TOKEN or GH_TOKEN in the environment; this command never creates or looks one up`, `${caller.command}: ${caller.access}`]);
 }
+// packages/cli/src/github/snapshot-fetch.ts
+function refuse$4(caller, ...lines) {
+	throw new GithubFailure(lines.map((line) => `${caller.command}: ${line}`));
+}
+/** Trimmed stdout of a reading git command in `cwd`, or null when it fails. */
+function gitOutput(caller, args, cwd) {
+	const result = spawnSync("git", ["--no-pager", ...args], {
+		cwd,
+		encoding: "utf8",
+		env: {
+			...process.env,
+			GIT_NO_LAZY_FETCH: "1"
+		}
+	});
+	if (result.error) refuse$4(caller, `cannot run git: ${result.error.message}`);
+	return result.status === 0 ? result.stdout.trim() : null;
+}
+/** `--repo`, or the GitHub repository of the `origin` remote. */
+function repoOf(caller, option, cwd) {
+	if (option !== void 0) {
+		if (!REPO_NAME.test(option)) refuse$4(caller, `--repo ${JSON.stringify(option)} is not <owner>/<name>`);
+		return option;
+	}
+	const remote = gitOutput(caller, [
+		"remote",
+		"get-url",
+		"origin"
+	], cwd);
+	const github = remote === null ? null : githubRepo(remote);
+	if (github === null) refuse$4(caller, "--repo <owner/name> is required: there is no origin remote on GitHub here");
+	return `${github.owner}/${github.repo}`;
+}
+/** The snapshot file: `--out` from `cwd`, or `defaultOut` at the repository root. */
+function outOf(caller, option, cwd, defaultOut) {
+	if (option !== void 0) return {
+		path: resolve(cwd, option),
+		shown: option
+	};
+	const root = gitOutput(caller, ["rev-parse", "--show-toplevel"], cwd);
+	if (root === null) refuse$4(caller, "--out <file> is required outside a git repository");
+	return {
+		path: join(root, defaultOut),
+		shown: defaultOut
+	};
+}
+/**
+* Checks the options of `caller` in this order, each refusal (a `GithubFailure`) before anything
+* is sent: `--since`, `--repo`, `--api-url` (before the token is read), the token, `--out`, whose
+* default is `defaultOut` at the repository root.
+*/
+function planSnapshotFetch(caller, defaultOut, options, context) {
+	const fetchedAt = context.now().toISOString().replace(/\.\d+Z$/, "Z");
+	const { since } = options;
+	if (!isIsoDate(since)) refuse$4(caller, `--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
+	if (since > fetchedAt.slice(0, 10)) refuse$4(caller, `--since ${since} is after today (UTC)`);
+	const [owner = "", name = ""] = repoOf(caller, options.repo, context.cwd).split("/");
+	const api = checkApiUrl(options.apiUrl);
+	if ("problem" in api) refuse$4(caller, api.problem);
+	const token = githubToken(context.env, caller);
+	const out = outOf(caller, options.out, context.cwd, defaultOut);
+	return {
+		owner,
+		name,
+		since,
+		fetchedAt,
+		base: api.base,
+		token,
+		out
+	};
+}
+/**
+* Writes `text` to a temp file next to `out`, then renames it over `out`, so a failed write leaves
+* the file as it was; a failure is a `GithubFailure` of `caller`.
+*/
+function writeSnapshotFile(caller, out, text) {
+	const temp = `${out.path}.${String(process.pid)}.tmp`;
+	try {
+		mkdirSync(dirname(out.path), { recursive: true });
+		writeFileSync(temp, text);
+		renameSync(temp, out.path);
+	} catch (error) {
+		rmSync(temp, { force: true });
+		const reason = error instanceof Error ? error.message : String(error);
+		refuse$4(caller, `cannot write ${out.shown}: ${reason}`);
+	}
+}
 // packages/cli/src/correct/fetch.ts
 /** The client's settings for this command: what its messages start with, the access it needs. */
 const CALLER$2 = {
@@ -17478,66 +17624,6 @@ var FetchFailure = class extends Error {
 };
 function refuse$3(...lines) {
 	throw new FetchFailure(lines.map((line) => `correct fetch: ${line}`));
-}
-/** Trimmed stdout of a reading git command in `cwd`, or null when it fails. */
-function gitOutput(args, cwd) {
-	const result = spawnSync("git", ["--no-pager", ...args], {
-		cwd,
-		encoding: "utf8"
-	});
-	return result.status === 0 ? result.stdout.trim() : null;
-}
-/** `--repo`, or the GitHub repository of the `origin` remote. */
-function repoOf$1(option, cwd) {
-	if (option !== void 0) {
-		if (!REPO_NAME.test(option)) refuse$3(`--repo ${JSON.stringify(option)} is not <owner>/<name>`);
-		return option;
-	}
-	const remote = gitOutput([
-		"remote",
-		"get-url",
-		"origin"
-	], cwd);
-	const github = remote === null ? null : githubRepo(remote);
-	if (github === null) refuse$3("--repo <owner/name> is required: there is no origin remote on GitHub here");
-	return `${github.owner}/${github.repo}`;
-}
-/** The snapshot file: `--out` from `cwd`, or the default path at the repository root. */
-function outOf$1(option, cwd) {
-	if (option !== void 0) return {
-		path: resolve(cwd, option),
-		shown: option
-	};
-	const root = gitOutput(["rev-parse", "--show-toplevel"], cwd);
-	if (root === null) refuse$3("--out <file> is required outside a git repository");
-	return {
-		path: join(root, CORRECTION_SNAPSHOT_PATH),
-		shown: CORRECTION_SNAPSHOT_PATH
-	};
-}
-/**
-* Checks the options in this order, each refusal before anything is sent: `--since`, `--repo`,
-* `--api-url` (before the token is read), the token, `--out`.
-*/
-function planFetch$1(options, context) {
-	const fetchedAt = context.now().toISOString().replace(/\.\d+Z$/, "Z");
-	const { since } = options;
-	if (!isIsoDate(since)) refuse$3(`--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
-	if (since > fetchedAt.slice(0, 10)) refuse$3(`--since ${since} is after today (UTC)`);
-	const [owner = "", name = ""] = repoOf$1(options.repo, context.cwd).split("/");
-	const api = checkApiUrl(options.apiUrl);
-	if ("problem" in api) refuse$3(api.problem);
-	const token = githubToken(context.env, CALLER$2);
-	const out = outOf$1(options.out, context.cwd);
-	return {
-		owner,
-		name,
-		since,
-		fetchedAt,
-		base: api.base,
-		token,
-		out
-	};
 }
 /** `paged` with every further page of its reviews and threads, each by its own cursor. */
 async function completed(api, plan, paged) {
@@ -17606,17 +17692,9 @@ async function fetchPulls$1(api, plan, progress) {
 		cursor = page.next;
 	}
 }
-/** Writes `snapshot` to a temp file next to the target, then renames it over the target. */
+/** Writes `snapshot` to `out` through a temp file renamed over it (`writeSnapshotFile`). */
 function writeSnapshot$1(out, snapshot) {
-	const temp = `${out.path}.${String(process.pid)}.tmp`;
-	try {
-		mkdirSync(dirname(out.path), { recursive: true });
-		writeFileSync(temp, serializeCorrectionSnapshot(snapshot));
-		renameSync(temp, out.path);
-	} catch (error) {
-		rmSync(temp, { force: true });
-		refuse$3(`cannot write ${out.shown}: ${error instanceof Error ? error.message : String(error)}`);
-	}
+	writeSnapshotFile(CALLER$2, out, serializeCorrectionSnapshot(snapshot));
 }
 /** `<p> pull requests (<r> reviews, <t> review threads)`. */
 function counts$1(snapshot) {
@@ -17671,7 +17749,7 @@ function defaultContext$2() {
 async function runCorrectFetch(options, context = defaultContext$2()) {
 	let token = "";
 	try {
-		const plan = planFetch$1(options, context);
+		const plan = planSnapshotFetch(CALLER$2, CORRECTION_SNAPSHOT_PATH, options, context);
 		token = plan.token;
 		const now = () => context.now().getTime();
 		const api = new GithubApi({
@@ -17703,30 +17781,9 @@ async function runCorrectFetch(options, context = defaultContext$2()) {
 	}
 }
 // packages/cli/src/correct/propose-git.ts
-/** A refusal of `correct propose`: its lines go to stderr and the command exits 1. */
-var ProposeRefusal = class extends Error {
-	lines;
-	constructor(lines) {
-		super(lines.join("\n"));
-		this.lines = lines;
-	}
-};
-/** `git ls-files` of a large tree prints more than `spawnSync`'s default of 1 MiB. */
-const GIT_MAX_BUFFER = 268435456;
 /** Runs a git command in `cwd` that writes nothing to the repository; the caller judges the exit. */
 function git$8(args, cwd, env = process.env) {
-	const result = spawnSync("git", args, {
-		cwd,
-		env,
-		encoding: "utf8",
-		maxBuffer: GIT_MAX_BUFFER
-	});
-	if (result.error) throw new ProposeRefusal([`correct propose: cannot run git: ${result.error.message}`]);
-	return {
-		status: result.status,
-		stdout: result.stdout,
-		stderr: result.stderr
-	};
+	return runGit("correct propose", args, cwd, env);
 }
 /**
 * Git in the bare repository `gitDir`, without the caller's `GIT_*` variables (a hook's `GIT_DIR`
@@ -17772,7 +17829,7 @@ function committableFiles(root) {
 		"--others",
 		"--exclude-standard"
 	], root);
-	if (result.status !== 0) throw new ProposeRefusal([`correct propose: \`git ls-files\` failed: ${result.stderr.trim()}`]);
+	if (result.status !== 0) throw new CorrectFailure([`correct propose: \`git ls-files\` failed: ${result.stderr.trim()}`]);
 	return new Set(result.stdout.split("\0").filter((path) => path !== ""));
 }
 function lstatOrNull$2(path) {
@@ -17807,7 +17864,7 @@ function mustRun(what, command, args, cwd) {
 		encoding: "utf8"
 	});
 	const problem = result.error?.message ?? (result.status === 0 ? null : result.stderr.trim());
-	if (problem !== null) throw new ProposeRefusal([`correct propose: cannot ${what}: ${problem}`]);
+	if (problem !== null) throw new CorrectFailure([`correct propose: cannot ${what}: ${problem}`]);
 }
 /**
 * Writes the files of `commit` into the new directory `dest`, read from git's object store with
@@ -17825,7 +17882,7 @@ function extractCommit(read, commit, copyRoot, dest) {
 		tar,
 		commit
 	]);
-	if (archive.status !== 0) throw new ProposeRefusal([`correct propose: \`git archive ${commit}\` failed: ${archive.stderr.trim()}`]);
+	if (archive.status !== 0) throw new CorrectFailure([`correct propose: \`git archive ${commit}\` failed: ${archive.stderr.trim()}`]);
 	mkdirSync(dest);
 	mustRun(`extract the files of ${commit}`, "tar", [
 		"-xf",
@@ -17948,6 +18005,181 @@ function bundleFileProblems(root, bundle, committable) {
 	if (size <= MAX_BUNDLE_BYTES) return [];
 	return [`${at} is ${String(size)} bytes, more than ${String(MAX_BUNDLE_BYTES)} (1 MiB); bundle only the pull request's commits`];
 }
+// packages/cli/src/process/group.ts
+/**
+* Sends `signal` (default SIGKILL; 0 only probes) to the process group `pid` leads; true when it
+* was delivered (on Linux also to a group of unreaped zombies only). A group that is gone
+* (`ESRCH`) or holds only zombies (`EPERM` on macOS) needs nothing more.
+*/
+function killGroup(pid, signal = "SIGKILL") {
+	if (pid === void 0) return false;
+	try {
+		process.kill(-pid, signal);
+		return true;
+	} catch (error) {
+		const code = error instanceof Error && "code" in error ? error.code : void 0;
+		if (code !== "ESRCH" && code !== "EPERM") throw error;
+		return false;
+	}
+}
+/**
+* The process groups a caller runs now, each registered the moment it is spawned and removed once
+* it ended, so the caller's signal handler (`forwardSignals`) reaches every one of them.
+* `onGroup` hears of each group as it is registered.
+*/
+var ProcessGroups = class {
+	groups = /* @__PURE__ */ new Set();
+	#onGroup;
+	constructor(onGroup = () => void 0) {
+		this.#onGroup = onGroup;
+	}
+	/** Registers the group `pid` leads, spawned for `command`. */
+	addGroup(pid, command) {
+		this.groups.add(pid);
+		this.#onGroup(pid, command);
+	}
+	removeGroup(pid) {
+		this.groups.delete(pid);
+	}
+	/** SIGKILL to every registered group. */
+	killAll() {
+		for (const pid of this.groups) killGroup(pid);
+	}
+};
+/**
+* Spawns `command` as the leader of a new process group, registered in `scope.groups` in the same
+* synchronous step and until it ends; a signal handler runs only from the event loop, so it never
+* misses the group. It ends when its pipes close after its exit; at the exit the rest of its group
+* is killed (unless `keepGroup()` says a graceful stop gives it time), so only a process that left
+* the group can hold the pipes open. At the `budget` the group is killed, and pipes still held
+* after the exit are closed from this side. Throws as `spawn` does (`E2BIG`).
+*/
+function superviseGroup(command, args, options, scope) {
+	const child = spawn(command, args, {
+		...options,
+		detached: true
+	});
+	const { pid } = child;
+	if (pid !== void 0) scope.groups.addGroup(pid, command);
+	let exit = null;
+	let error = null;
+	let markExited = () => void 0;
+	return {
+		child,
+		exited: new Promise((resolve) => {
+			markExited = resolve;
+		}),
+		ended: new Promise((resolve) => {
+			const closePipes = () => {
+				child.stdout?.destroy();
+				child.stderr?.destroy();
+			};
+			const onBudget = () => {
+				killGroup(pid);
+				if (exit !== null) closePipes();
+			};
+			scope.budget.addEventListener("abort", onBudget, { once: true });
+			child.on("error", (spawnError) => error = spawnError.message);
+			child.on("exit", (code, signal) => {
+				exit = {
+					code,
+					signal,
+					error
+				};
+				if (scope.keepGroup?.() !== true) killGroup(pid);
+				if (scope.budget.aborted) closePipes();
+				markExited(exit);
+			});
+			child.on("close", (code, signal) => {
+				scope.budget.removeEventListener("abort", onBudget);
+				if (pid !== void 0) scope.groups.removeGroup(pid);
+				exit ??= {
+					code,
+					signal,
+					error
+				};
+				markExited(exit);
+				resolve({
+					...exit,
+					error
+				});
+			});
+		}),
+		hasExited: () => exit !== null
+	};
+}
+/**
+* Runs `command` with `/bin/sh` as the leader of a new group (`superviseGroup`), stderr into
+* stdout, until its shell exits or the budget ends, and collects its output; beyond `maxChars`
+* the group is killed and the output dropped (`overflow`). The result is the output read by the
+* shell's exit: everything the shell and the commands it waited for printed is in the pipes before
+* the exit, and libuv reads ready pipes before it reports an exit seen in the same poll. The pipes
+* are then closed, so a process that left the group and still holds them is not waited for.
+*/
+async function runShell(command, options, scope) {
+	const group = superviseGroup("/bin/sh", ["-c", `exec 2>&1\n${command}`], {
+		cwd: options.cwd,
+		env: options.env,
+		stdio: [
+			"ignore",
+			"pipe",
+			"pipe"
+		]
+	}, scope);
+	const { child } = group;
+	const captured = {
+		output: "",
+		overflow: false
+	};
+	const collect = (chunk) => {
+		if (captured.overflow) return;
+		captured.output += chunk;
+		if (captured.output.length <= options.maxChars) return;
+		captured.overflow = true;
+		captured.output = "";
+		killGroup(child.pid);
+	};
+	child.stdout?.setEncoding("utf8").on("data", collect);
+	child.stderr?.setEncoding("utf8").on("data", collect);
+	const exit = await group.exited;
+	child.stdout?.destroy();
+	child.stderr?.destroy();
+	return {
+		...exit,
+		...captured,
+		timedOut: scope.budget.aborted
+	};
+}
+// packages/cli/src/process/signals.ts
+/** Signals that end the CLI; the process groups it runs, each its own, get killed first. */
+const FORWARDED = [
+	"SIGINT",
+	"SIGTERM",
+	"SIGHUP"
+];
+/**
+* Installs SIGINT, SIGTERM and SIGHUP handlers: a signal removes them, runs `onSignal` (kill the
+* caller's groups, remove its temp dirs) and is raised again, so the CLI ends as it would have.
+* A caller installs them once, before its first spawn, and removes them after its last (#217):
+* removing the last listener stops libuv's signal handle, and a signal it caught but has not yet
+* dispatched is then dropped, so handlers per spawn would leave that window between two spawns.
+* Returns the handlers' remover.
+*/
+function forwardSignals(onSignal) {
+	function release() {
+		for (const signal of FORWARDED) process.removeListener(signal, handler);
+	}
+	function handler(signal) {
+		release();
+		try {
+			onSignal();
+		} finally {
+			process.kill(process.pid, signal);
+		}
+	}
+	for (const signal of FORWARDED) process.on(signal, handler);
+	return release;
+}
 // packages/cli/src/correct/propose-run.ts
 /**
 * Caller variables a check's environment keeps: what a shell, a package manager's store and the
@@ -17999,19 +18231,6 @@ function checkEnvironment(env, root) {
 	};
 }
 const MAX_OUTPUT_CHARS$2 = 67108864;
-/**
-* Kills the process group `pid` leads. A group that is gone (`ESRCH`) or holds only zombies
-* (`EPERM` on macOS) needs nothing more (the gate runner's `killGroup`).
-*/
-function killGroup$2(pid) {
-	if (pid === void 0) return;
-	try {
-		process.kill(-pid, "SIGKILL");
-	} catch (error) {
-		const code = error instanceof Error && "code" in error ? error.code : void 0;
-		if (code !== "ESRCH" && code !== "EPERM") throw error;
-	}
-}
 /** Removes `dirs`; retries a directory a killed process was still writing into. */
 function removeDirs(dirs) {
 	for (const dir of dirs) rmSync(dir, {
@@ -18020,112 +18239,45 @@ function removeDirs(dirs) {
 		maxRetries: 3
 	});
 }
-const FORWARDED$2 = [
-	"SIGINT",
-	"SIGTERM",
-	"SIGHUP"
-];
 /**
-* Installs SIGINT, SIGTERM and SIGHUP handlers before the first copy or spawn (#215): a signal
-* kills the running group, removes the copies and is raised again, so `propose` ends as it would
-* have. A handler runs only from the event loop, so never between a spawn and its `pid` being set.
-* Returns the guard to fill and the handlers' remover.
+* Installs SIGINT, SIGTERM and SIGHUP handlers (`forwardSignals`) before the first copy or spawn
+* (#215): a signal kills the running group, removes the copies and is raised again, so `propose`
+* ends as it would have. A group joins `guard.groups` in the same step as its spawn, and a handler
+* runs only from the event loop, so none is missed. Returns the guard to fill and the handlers'
+* remover.
 */
 function guardSignals$1() {
 	const guard = {
-		pid: void 0,
+		groups: new ProcessGroups(),
 		dirs: []
 	};
-	function release() {
-		for (const signal of FORWARDED$2) process.removeListener(signal, handler);
-	}
-	function handler(signal) {
-		release();
-		try {
-			killGroup$2(guard.pid);
-			removeDirs(guard.dirs);
-		} finally {
-			process.kill(process.pid, signal);
-		}
-	}
-	for (const signal of FORWARDED$2) process.on(signal, handler);
 	return {
 		guard,
-		release
+		release: forwardSignals(() => {
+			guard.groups.killAll();
+			removeDirs(guard.dirs);
+		})
 	};
-}
-/** Starts `command` with `/bin/sh` in `cwd` as the leader of a new group, stderr into stdout. */
-function start$2(command, cwd, env) {
-	return spawn("/bin/sh", ["-c", `exec 2>&1\n${command}`], {
-		cwd,
-		env,
-		detached: true,
-		stdio: [
-			"ignore",
-			"pipe",
-			"pipe"
-		]
-	});
 }
 /**
-* Runs `command` in `cwd` until its shell exits or `limits.timeoutSeconds` pass, with the gate
-* runner's mechanism: an `AbortSignal.timeout` budget, no timer of its own (#282), the whole group
-* killed at the budget and after the shell exits. `guard.pid` names the group while it runs.
+* Runs `command` in `cwd` until its shell exits or `limits.timeoutSeconds` pass, on the CLI's one
+* process-group runner (`runShell`, as the gate does): an `AbortSignal.timeout` budget, no timer
+* of its own (#282), the whole group killed at the budget, after the shell exits and beyond
+* `MAX_OUTPUT_MIB` of output. The group is in `guard.groups` while it runs.
 */
 function runInCopy(command, cwd, limits, guard) {
-	return new Promise((resolve) => {
-		watch(start$2(command, cwd, limits.env), limits.timeoutSeconds, guard, resolve);
+	const budget = AbortSignal.timeout(limits.timeoutSeconds * 1e3);
+	return runShell(command, {
+		cwd,
+		env: limits.env,
+		maxChars: MAX_OUTPUT_CHARS$2
+	}, {
+		groups: guard.groups,
+		budget
 	});
-}
-/** Collects `child`'s output, kills its group at the budget, and resolves once it ended. */
-function watch(child, timeoutSeconds, guard, resolve) {
-	const ending = {
-		timedOut: false,
-		overflow: false,
-		spawnError: void 0
-	};
-	let output = "";
-	guard.pid = child.pid;
-	const collect = (chunk) => {
-		if (ending.overflow) return;
-		output += chunk;
-		if (output.length <= MAX_OUTPUT_CHARS$2) return;
-		ending.overflow = true;
-		output = "";
-		killGroup$2(child.pid);
-	};
-	child.stdout?.setEncoding("utf8").on("data", collect);
-	child.stderr?.setEncoding("utf8").on("data", collect);
-	const budget = AbortSignal.timeout(timeoutSeconds * 1e3);
-	const timeOut = () => {
-		ending.timedOut = true;
-		killGroup$2(child.pid);
-	};
-	budget.addEventListener("abort", timeOut, { once: true });
-	let settled = false;
-	const finish = (code, signal) => {
-		if (settled) return;
-		settled = true;
-		budget.removeEventListener("abort", timeOut);
-		guard.pid = void 0;
-		child.stdout?.destroy();
-		child.stderr?.destroy();
-		resolve({
-			output,
-			code,
-			signal,
-			...ending
-		});
-	};
-	child.on("error", (error) => ending.spawnError = error);
-	child.on("exit", (code, signal) => {
-		killGroup$2(child.pid);
-		finish(code, signal);
-	});
-	child.on("close", finish);
 }
 const START_FIX = "fix: a script the check runs belongs in check.files, a tool it needs comes from check.setup or PATH; exit 126 or 127 is never the failure a check looks for";
-const SETUP_FIX = "fix: setup runs in a copy without .git or node_modules and must install what the check needs there (this repository: pnpm install --frozen-lockfile --offline --ignore-scripts)";
+const SETUP_FIX = "fix: setup runs in a copy without .git or node_modules and must install what the check needs there (this repository: pnpm install --frozen-lockfile --offline --ignore-scripts --trust-lockfile)";
 const FAIL_FIX = "fix: the check must find the mistake at the commit it cites: correct the check, name the files it needs in check.files, or cite a commit with the mistake; an occurrence the check cannot find may belong to another class";
 const PASS_FIX = "fix: the check must pass on what this branch ships: correct the check, or remove the mistake it still finds from the working tree";
 const KILLED_FIX = "fix: a process killed by a signal found no mistake (a crash, or a kill from outside); make the command exit with its own code, or run propose again";
@@ -18142,7 +18294,7 @@ function killedBy(result) {
 }
 /** How a run ended, as its transcript's last line says it. */
 function endingText(result, timeoutSeconds) {
-	if (result.spawnError !== void 0) return `cannot run: ${result.spawnError.message}`;
+	if (result.error !== null) return `cannot run: ${result.error}`;
 	if (result.timedOut) return `timed out after ${String(timeoutSeconds)} s`;
 	if (result.overflow) return `stopped: printed more than ${String(64)} MiB`;
 	if (result.code === null) return `killed by ${String(result.signal)}`;
@@ -18152,8 +18304,8 @@ function endingText(result, timeoutSeconds) {
 function endingProblem(run, side, timeoutSeconds) {
 	const { name, result } = run;
 	const at = side.where;
-	if (result.spawnError !== void 0) return {
-		message: `${name} cannot run ${at}: ${result.spawnError.message}`,
+	if (result.error !== null) return {
+		message: `${name} cannot run ${at}: ${result.error}`,
 		fix: "fix: /bin/sh must start; run propose again"
 	};
 	if (result.timedOut) return {
@@ -18256,7 +18408,7 @@ function makeCopies(proof, guard) {
 	const workingTree = side("working-tree", "on the working tree", false);
 	extractCommit(proof.gitDir === null ? (args) => git$8(args, root) : bareGit(proof.gitDir), commit, copyRoot, failsAt.dir);
 	const placement = placementProblems(failsAt.dir, proposal.check.files);
-	if (placement.length > 0) throw new ProposeRefusal([
+	if (placement.length > 0) throw new CorrectFailure([
 		`correct propose: ${file}: ${proposal.class} refused; check not run`,
 		...placement.map((problem) => `  ${problem}`),
 		`fix: give the file another path: at ${commit} its path must not be a directory or pass through a symlink or a file`
@@ -18303,7 +18455,7 @@ async function proveSide(proof, side, runner) {
 		console.log(side.mustFail ? `fails ${side.where}: exit ${code}` : `passes ${side.where}: exit 0`);
 		return;
 	}
-	throw new ProposeRefusal([
+	throw new CorrectFailure([
 		`correct propose: ${proof.file}: ${proof.proposal.class} refused: ${problem.message}`,
 		...tail(last, side),
 		problem.fix
@@ -18332,7 +18484,7 @@ async function proveCheck(proof, guard) {
 function mustGit(read, args) {
 	const result = read(args);
 	if (result.status === 0) return result.stdout.trim();
-	throw new ProposeRefusal([`correct propose: \`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`]);
+	throw new CorrectFailure([`correct propose: \`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`]);
 }
 /** Whether `ancestor` is `descendant` or one of its ancestors; refuses when git cannot tell. */
 function isAncestor(read, ancestor, descendant) {
@@ -18343,7 +18495,7 @@ function isAncestor(read, ancestor, descendant) {
 		descendant
 	]);
 	if (result.status === 0 || result.status === 1) return result.status === 0;
-	throw new ProposeRefusal([`correct propose: \`git merge-base --is-ancestor ${ancestor} ${descendant}\` failed: ${result.stderr.trim()}`]);
+	throw new CorrectFailure([`correct propose: \`git merge-base --is-ancestor ${ancestor} ${descendant}\` failed: ${result.stderr.trim()}`]);
 }
 /**
 * A new bare repository in a temp directory in `guard`'s keeping, of the object format of the
@@ -18424,7 +18576,7 @@ function commitProblem(read, commit, tips) {
 	]);
 	if (base.status === 0) return null;
 	if (base.status === 1) return `${at} shares no history with HEAD`;
-	throw new ProposeRefusal([`correct propose: \`git merge-base ${commit} HEAD\` failed: ${base.stderr.trim()}`]);
+	throw new CorrectFailure([`correct propose: \`git merge-base ${commit} HEAD\` failed: ${base.stderr.trim()}`]);
 }
 /**
 * The squash merge of the pull request on `HEAD`'s first-parent history and its problems: none
@@ -18513,7 +18665,7 @@ function citePullRequest(input, guard) {
 	const problems = [...bundle.problems, ...squash.problems];
 	const ref = `refs/pull/${String(pullRequest.number)}/head`;
 	const shown = shellWord(posix.normalize(pullRequest.bundle));
-	if (problems.length > 0) throw new ProposeRefusal([
+	if (problems.length > 0) throw new CorrectFailure([
 		`correct propose: ${file}: ${proposal.class} refused; check not run`,
 		...problems.map((problem) => `  ${problem}`),
 		`fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base ${ref}:${ref}, then git bundle create ${shown} ${ref} ^base); the rules are in ${FORMAT_HINT}`
@@ -18534,60 +18686,33 @@ function readProposal(file) {
 	try {
 		text = readFileSync(resolve(file), "utf8");
 	} catch (error) {
-		throw new ProposeRefusal([`correct propose: cannot read ${file}: ${error.code === "ENOENT" ? "no such file" : errorText$1(error)}`]);
+		throw new CorrectFailure([`correct propose: cannot read ${file}: ${error.code === "ENOENT" ? "no such file" : errorText$1(error)}`]);
 	}
 	let input;
 	try {
 		input = JSON.parse(text);
 	} catch (error) {
-		throw new ProposeRefusal([`correct propose: ${file} is not valid JSON (${errorText$1(error)})`]);
+		throw new CorrectFailure([`correct propose: ${file} is not valid JSON (${errorText$1(error)})`]);
 	}
 	try {
 		return parseCorrectionProposal(input);
 	} catch (error) {
 		if (!(error instanceof CorrectionProposalError)) throw error;
-		throw new ProposeRefusal([
+		throw new CorrectFailure([
 			`correct propose: ${file} is invalid; check not run`,
 			...error.issues.map(({ key, message }) => `  ${key}: ${message}`),
 			`fix: correct each named key; the format is in ${FORMAT_HINT}`
 		]);
 	}
 }
-/** Root of the git repository of the working directory. */
-function repoRoot$2() {
-	const result = git$8(["rev-parse", "--show-toplevel"], process.cwd());
-	if (result.status !== 0) throw new ProposeRefusal(["correct propose: not inside a git repository; run it in the repository whose history the proposal cites"]);
-	return result.stdout.trim();
-}
+/** The end of the refusal outside a git repository. */
+const CITED_REPO = "run it in the repository whose history the proposal cites";
 /** The queue entries: `--file` relative to the working directory, else the repo's queue. */
-function readQueue(file, root) {
-	const shown = file ?? ".aletha/corrections.jsonl";
-	const path = file === void 0 ? join(root, CORRECTIONS_PATH) : resolve(file);
-	let text;
-	try {
-		text = readFileSync(path, "utf8");
-	} catch (error) {
-		if (error.code === "ENOENT") return [];
-		throw new ProposeRefusal([`correct propose: cannot read ${shown}: ${errorText$1(error)}`]);
-	}
-	try {
-		return parseCorrectionQueue(text);
-	} catch (error) {
-		if (!(error instanceof CorrectionError)) throw error;
-		throw new ProposeRefusal([
-			`correct propose: ${shown} is invalid; check not run`,
-			...error.issues.map(({ line, key, message }) => line === null ? `  ${formatCorrectionIssue({
-				line,
-				key,
-				message
-			})}` : `  ${shown}:${String(line)}: ${formatCorrectionIssue({
-				line: null,
-				key,
-				message
-			})}`),
-			"fix: correct each named line; the line format is in the `correct` skill"
-		]);
-	}
+function queueEntries(file, root) {
+	return readQueue(queueAt(file, root), {
+		command: "correct propose",
+		consequence: "check not run"
+	}).entries;
 }
 /** Why `sha` cannot be the failing commit: not a commit here, HEAD itself, or not before HEAD. */
 function commitProblems(root, sha) {
@@ -18617,7 +18742,7 @@ function commitProblems(root, sha) {
 	], root);
 	if (ancestor.status === 0) return [];
 	if (ancestor.status === 1) return [`${at}: ${sha} is not a strict ancestor of HEAD`];
-	throw new ProposeRefusal([`correct propose: \`git merge-base --is-ancestor ${sha} HEAD\` failed: ${ancestor.stderr.trim()}`]);
+	throw new CorrectFailure([`correct propose: \`git merge-base --is-ancestor ${sha} HEAD\` failed: ${ancestor.stderr.trim()}`]);
 }
 /** The longest `--timeout`: a day. */
 const MAX_TIMEOUT = 86400;
@@ -18626,13 +18751,13 @@ function parseTimeout(text) {
 	const value = text ?? "600";
 	const seconds = /^[1-9][0-9]*$/.test(value) ? Number(value) : NaN;
 	if (seconds <= MAX_TIMEOUT) return seconds;
-	throw new ProposeRefusal([`correct propose: --timeout ${value}: must be a whole number of seconds from 1 to ${String(MAX_TIMEOUT)}`]);
+	throw new CorrectFailure([`correct propose: --timeout ${value}: must be a whole number of seconds from 1 to ${String(MAX_TIMEOUT)}`]);
 }
 /** The `--transcripts` directory, made if missing; null without the option. */
 function transcriptsDir(dir) {
 	if (dir === void 0) return null;
 	const path = resolve(dir);
-	const refuse = (why) => new ProposeRefusal([`correct propose: --transcripts ${dir}: ${why}`]);
+	const refuse = (why) => new CorrectFailure([`correct propose: --transcripts ${dir}: ${why}`]);
 	try {
 		if (statSync(path).isDirectory()) return path;
 	} catch (error) {
@@ -18649,10 +18774,10 @@ function transcriptsDir(dir) {
 /** Validates the proposal `file` against the queue, the history and the working tree; prints. */
 async function propose(file, options) {
 	const timeout = parseTimeout(options.timeout);
-	if (options.run === false && options.transcripts !== void 0) throw new ProposeRefusal(["correct propose: --transcripts needs a run; drop --no-run or --transcripts"]);
+	if (options.run === false && options.transcripts !== void 0) throw new CorrectFailure(["correct propose: --transcripts needs a run; drop --no-run or --transcripts"]);
 	const proposal = readProposal(file);
-	const root = repoRoot$2();
-	const verdict = proposalQueueVerdict(proposal, readQueue(options.file, root));
+	const root = repoRoot$1("correct propose", CITED_REPO);
+	const verdict = proposalQueueVerdict(proposal, queueEntries(options.file, root));
 	const committable = options.run === false ? null : committableFiles(root);
 	const { pullRequest } = proposal.failsAt;
 	const problems = [
@@ -18660,7 +18785,7 @@ async function propose(file, options) {
 		...pullRequest === void 0 ? commitProblems(root, proposal.failsAt.commit) : bundleFileProblems(root, pullRequest.bundle, committable),
 		...checkFileProblems(root, proposal.check.files, committable)
 	];
-	if (problems.length > 0) throw new ProposeRefusal([
+	if (problems.length > 0) throw new CorrectFailure([
 		`correct propose: ${file}: ${proposal.class} refused; check not run`,
 		...problems.map((problem) => `  ${problem}`),
 		`fix: correct the proposal or the queue; the rules are in ${FORMAT_HINT}`
@@ -18726,7 +18851,7 @@ async function runPropose(file, options) {
 		await propose(file, options);
 		return 0;
 	} catch (error) {
-		if (!(error instanceof ProposeRefusal)) throw error;
+		if (!(error instanceof CorrectFailure)) throw error;
 		for (const line of error.lines) console.error(line);
 		return 1;
 	}
@@ -18835,7 +18960,7 @@ function git$7(args, cwd, input) {
 	return result.stdout;
 }
 /** Root of the git repository that contains `cwd`. */
-function repoRoot$1(cwd) {
+function repoRoot(cwd) {
 	return git$7(["rev-parse", "--show-toplevel"], cwd).trim();
 }
 /** `git rev-parse --short HEAD` of the repo at `root`: the commit the evidence page names. */
@@ -18890,7 +19015,7 @@ function branchPrefix$1(dir, shown = DEFAULT_POLICY_PATH) {
 */
 function ticketBranch(cwd, env, policyRoot) {
 	const branch = currentBranch$1(cwd, env);
-	const root = repoRoot$1(cwd);
+	const root = repoRoot(cwd);
 	const prefix = policyRoot === void 0 ? branchPrefix$1(root) : branchPrefix$1(policyRoot, join(policyRoot, DEFAULT_POLICY_PATH));
 	return {
 		root,
@@ -20338,19 +20463,6 @@ function fixTimedOut(id, budgetSeconds) {
 	};
 }
 /**
-* Kills the process group `pid` leads. A group that is gone (`ESRCH`) or holds only zombies
-* (`EPERM` on macOS) needs nothing more.
-*/
-function killGroup$1(pid) {
-	if (pid === void 0) return;
-	try {
-		process.kill(-pid, "SIGKILL");
-	} catch (error) {
-		const code = error instanceof Error && "code" in error ? error.code : void 0;
-		if (code !== "ESRCH" && code !== "EPERM") throw error;
-	}
-}
-/**
 * The output a red built-in shows: without the lines its `omit` matches (the command's own count
 * or fix line, which the report's `✖`, `fix:` and `gate:` lines say), so each is said once.
 */
@@ -20383,99 +20495,39 @@ function exitResult(check, output, code) {
 		fix
 	};
 }
-/** The result of a check that ended with `code` or `signal` after printing `output`. */
-function resultOf$1(check, output, ending, budgetSeconds) {
+/** The result of a check that ended as `run` says. */
+function resultOf$1(check, run, budgetSeconds) {
 	const { id, fix } = check;
-	if (ending.spawnError !== void 0) return {
+	const { output } = run;
+	if (run.error !== null) return {
 		id,
 		status: "fail",
 		output,
-		reason: `cannot run: ${ending.spawnError.message}`,
+		reason: `cannot run: ${run.error}`,
 		fix
 	};
-	if (ending.timedOut) return {
+	if (run.timedOut) return {
 		id,
 		status: "fail",
 		output,
 		reason: `timed out after the gate's budget of ${String(budgetSeconds)} s`,
 		fix: check.expect === void 0 ? BUDGET_FIX : BUILTIN_BUDGET_FIX
 	};
-	if (ending.overflow) return {
+	if (run.overflow) return {
 		id,
 		status: "fail",
 		output: "",
 		reason: `stopped: printed more than ${String(MAX_OUTPUT_CHARS$1 / 1024 / 1024)} MiB`,
 		fix
 	};
-	if (ending.code === null) return {
+	if (run.code === null) return {
 		id,
 		status: "fail",
 		output,
-		reason: `killed by ${String(ending.signal)}`,
+		reason: `killed by ${String(run.signal)}`,
 		fix
 	};
-	return exitResult(check, output, ending.code);
-}
-/** Starts `command` with `/bin/sh` as the leader of a new process group, stderr into stdout. */
-function start$1(command, context) {
-	return spawn("/bin/sh", ["-c", `exec 2>&1\n${command}`], {
-		cwd: context.cwd,
-		env: {
-			...context.env,
-			...COLOR_OFF
-		},
-		detached: true,
-		stdio: [
-			"ignore",
-			"pipe",
-			"pipe"
-		]
-	});
-}
-/** Signals that end the gate; the running check, in its own process group, gets killed first. */
-const FORWARDED$1 = [
-	"SIGINT",
-	"SIGTERM",
-	"SIGHUP"
-];
-/**
-* While a check runs, a SIGINT, SIGTERM or SIGHUP to the gate (Ctrl-C, a hook runner's timeout)
-* no longer reaches the check, whose process group is its own: the handler kills that group, then
-* raises the signal again so the gate ends as it would have. Installed before the check is
-* spawned, with `group.pid` set right after: a signal arriving between the two would otherwise end
-* the gate by the default action and leave the check running. A handler runs only from the event
-* loop, so never before `group.pid` is set. Returns the handlers' remover.
-*/
-function killOnSignal(group) {
-	function remove() {
-		for (const signal of FORWARDED$1) process.removeListener(signal, handler);
-	}
-	function handler(signal) {
-		remove();
-		killGroup$1(group.pid);
-		process.kill(process.pid, signal);
-	}
-	for (const signal of FORWARDED$1) process.on(signal, handler);
-	return remove;
-}
-/**
-* Starts `command` with the signal handlers already in place (`killOnSignal`); a spawn that throws
-* (Node throws for errors such as `E2BIG`) removes them again.
-*/
-function startForwarded(command, context) {
-	const group = { pid: void 0 };
-	const stopForwarding = killOnSignal(group);
-	try {
-		const child = start$1(command, context);
-		group.pid = child.pid;
-		return {
-			child,
-			stopForwarding
-		};
-	} catch (error) {
-		stopForwarding();
-		throw error;
-	}
+	return exitResult(check, output, run.code);
 }
 /**
 * The milliseconds from now to `deadline` as `AbortSignal.timeout` takes them: a whole number, at
@@ -20486,64 +20538,32 @@ function msUntil(deadline) {
 	return Math.max(0, Math.min(Math.ceil(deadline - performance.now()), 2 ** 31 - 1));
 }
 /**
-* Runs `command` for `check` until its shell exits or the budget ends. A check still running at the
-* deadline is killed with its whole process group and red as timed out (`timedOut`). When its
-* shell exits, whatever it left running in the group is killed too and the result is the output
-* read by then: everything the shell and the commands it waited for printed is in the pipes before
-* the exit, and libuv reads ready pipes before it reports an exit seen in the same poll. That holds
-* while the shell is the gate's only child: on Linux, another child's exit makes libuv reap every
-* exited child at once, possibly before the shell's last output is read. A process that left the
-* group and still holds the output pipes is not waited for.
+* Runs `command` for `check` until its shell exits or the budget ends (`runShell`, its group in
+* `context.groups`). A check still running at the deadline is killed with its whole process group
+* and red as timed out (`timedOut`). When its shell exits, whatever it left running in the group
+* is killed too and the result is the output read by then. That holds while the shell is the
+* gate's only child: on Linux, another child's exit makes libuv reap every exited child at once,
+* possibly before the shell's last output is read. The gate's signal handlers are not installed
+* here but once around all fixes and checks (`runGate`), so none is removed between two checks.
 */
-function executeCheck(check, command, context) {
-	return new Promise((resolve) => {
-		const ending = {
-			timedOut: false,
-			overflow: false,
-			spawnError: void 0
-		};
-		let output = "";
-		const { child, stopForwarding } = startForwarded(command, context);
-		const collect = (chunk) => {
-			if (ending.overflow) return;
-			output += chunk;
-			if (output.length <= MAX_OUTPUT_CHARS$1) return;
-			ending.overflow = true;
-			output = "";
-			killGroup$1(child.pid);
-		};
-		child.stdout?.setEncoding("utf8").on("data", collect);
-		child.stderr?.setEncoding("utf8").on("data", collect);
-		const budget = AbortSignal.timeout(msUntil(context.deadline));
-		const timeOut = () => {
-			ending.timedOut = true;
-			killGroup$1(child.pid);
-		};
-		budget.addEventListener("abort", timeOut, { once: true });
-		let settled = false;
-		const finish = (code, signal) => {
-			if (settled) return;
-			settled = true;
-			budget.removeEventListener("abort", timeOut);
-			stopForwarding();
-			child.stdout?.destroy();
-			child.stderr?.destroy();
-			resolve({
-				result: resultOf$1(check, output, {
-					...ending,
-					code,
-					signal
-				}, context.budgetSeconds),
-				timedOut: ending.timedOut
-			});
-		};
-		child.on("error", (error) => ending.spawnError = error);
-		child.on("exit", (code, signal) => {
-			killGroup$1(child.pid);
-			finish(code, signal);
-		});
-		child.on("close", finish);
+async function executeCheck(check, command, context) {
+	const budget = AbortSignal.timeout(msUntil(context.deadline));
+	const env = {
+		...context.env,
+		...COLOR_OFF
+	};
+	const run = await runShell(command, {
+		cwd: context.cwd,
+		env,
+		maxChars: MAX_OUTPUT_CHARS$1
+	}, {
+		groups: context.groups,
+		budget
 	});
+	return {
+		result: resultOf$1(check, run, context.budgetSeconds),
+		timedOut: run.timedOut
+	};
 }
 // packages/cli/src/gate/run-report.ts
 const MAX_OUTPUT_LINES = 40;
@@ -20858,6 +20878,32 @@ async function runChecks(checks, plan, context, hungFix) {
 	return results;
 }
 /**
+* Runs the fixes (with `fix`) and the checks with SIGINT, SIGTERM and SIGHUP handlers installed
+* once before the first and removed after the last (#217): a signal kills the running fix's or
+* check's process group and is raised again, so the gate ends by it. Handlers installed per check
+* would be removed between two checks, and libuv drops a signal it caught but had not dispatched
+* when its last listener goes; installed around the loop, a signal caught as one check ends is
+* dispatched once the gate returns to the event loop and ends it with no report.
+*/
+async function runForwarded(checks, plan, unforwarded, fix) {
+	const context = {
+		...unforwarded,
+		groups: new ProcessGroups()
+	};
+	const release = forwardSignals(() => {
+		context.groups.killAll();
+	});
+	try {
+		const fixes = fix ? await runFixes(checks, context) : void 0;
+		return {
+			fixes,
+			results: await runChecks(checks, plan, context, fixes?.hung)
+		};
+	} finally {
+		release();
+	}
+}
+/**
 * Runs the checks of the gate config at `configPath` and returns the report and the verdict. The
 * config is read from the caller's directory (`cwd`); the checks run in the judged tree (`root`,
 * default `cwd`) with `ALETHA_GATE_ROOT` and `ALETHA_GATE_JUDGE` naming the two. With `fix`,
@@ -20890,15 +20936,13 @@ async function runGate(configPath = GATE_CONFIG_PATH, options = {}) {
 	};
 	const clock = options.clock ?? (() => performance.now());
 	const head = judgedHead(sink, tree, env);
-	const context = {
+	const { fixes, results } = await runForwarded(checks, plan, {
 		cwd: tree,
 		env: checkEnv,
 		budgetSeconds,
 		deadline: performance.now() + budgetSeconds * 1e3,
 		clock
-	};
-	const fixes = options.fix === true ? await runFixes(checks, context) : void 0;
-	const results = await runChecks(checks, plan, context, fixes?.hung);
+	}, options.fix === true);
 	writeResults(sink, {
 		head,
 		config: {
@@ -21778,180 +21822,6 @@ function lintCommand() {
 		process.exitCode = lintSkill(dir, options);
 	});
 }
-// packages/cli/src/verify-skill/process.ts
-/**
-* Sends `signal` (default SIGKILL; 0 only probes) to the process group `pid` leads; true when it
-* was delivered (on Linux also to a group of unreaped zombies only). A group that is gone
-* (`ESRCH`) or holds only zombies (`EPERM` on macOS) needs nothing more (the gate runner's
-* `killGroup`; one shared copy is #332).
-*/
-function killGroup(pid, signal = "SIGKILL") {
-	if (pid === void 0) return false;
-	try {
-		process.kill(-pid, signal);
-		return true;
-	} catch (error) {
-		const code = error instanceof Error && "code" in error ? error.code : void 0;
-		if (code !== "ESRCH" && code !== "EPERM") throw error;
-		return false;
-	}
-}
-const SYSTEM_CLOCK = { after: (ms) => AbortSignal.timeout(ms) };
-/** Resolves true when `promise` settles first, false when `signal` aborts first. */
-function settlesBefore(promise, signal) {
-	return new Promise((resolve) => {
-		const onAbort = () => {
-			resolve(false);
-		};
-		if (signal.aborted) onAbort();
-		else signal.addEventListener("abort", onAbort, { once: true });
-		promise.then(() => {
-			signal.removeEventListener("abort", onAbort);
-			resolve(true);
-		});
-	});
-}
-/**
-* What one run started and must clean up whatever happens: the process groups running now, the
-* `stop` of every `ctx.start` process and the temp dirs made so far. A signal, the run's end and
-* the budget use it. `onGroup` hears of each group as it is spawned, before anything else runs, so
-* the run's process record names it even if the CLI is killed right after.
-*/
-var RunResources = class {
-	groups = /* @__PURE__ */ new Set();
-	tempDirs = [];
-	stoppers = /* @__PURE__ */ new Map();
-	#onGroup;
-	constructor(onGroup = () => void 0) {
-		this.#onGroup = onGroup;
-	}
-	/** Registers the group `pid` leads, spawned for `command`. */
-	addGroup(pid, command) {
-		this.groups.add(pid);
-		this.#onGroup(pid, command);
-	}
-	killAll() {
-		for (const pid of this.groups) killGroup(pid);
-	}
-	/** Stops every `ctx.start` process the graceful way (SIGTERM, then SIGKILL after the grace). */
-	async stopAll() {
-		await Promise.all([...this.stoppers.values()].map((stop) => stop()));
-	}
-	/** Removes the temp dirs; retries a directory a killed process was still writing into. */
-	removeTempDirs() {
-		for (const dir of this.tempDirs.splice(0)) rmSync(dir, {
-			recursive: true,
-			force: true,
-			maxRetries: 3
-		});
-	}
-};
-const FORWARDED = [
-	"SIGINT",
-	"SIGTERM",
-	"SIGHUP"
-];
-/**
-* Installs SIGINT, SIGTERM and SIGHUP handlers before the first spawn: a signal kills every
-* registered group (the `ctx.start` processes among them, without their grace), removes the temp
-* dirs and is raised again, so the CLI ends as it would have. A handler runs only from the event
-* loop, so never between a spawn and its group being registered. Returns the handlers' remover.
-*/
-function guardSignals(resources) {
-	function release() {
-		for (const signal of FORWARDED) process.removeListener(signal, handler);
-	}
-	function handler(signal) {
-		release();
-		try {
-			resources.killAll();
-			resources.removeTempDirs();
-		} finally {
-			process.kill(process.pid, signal);
-		}
-	}
-	for (const signal of FORWARDED) process.on(signal, handler);
-	return release;
-}
-/**
-* Spawns `command` as the leader of a new process group, registered in `resources` until it ends.
-* It ends when its pipes close after its exit; at the exit the rest of its group is killed (unless
-* `keepGroup()` says a graceful stop gives it time), so only a process that left the group can
-* hold the pipes open. At the `budget` the group is killed, and pipes still held after the exit
-* are closed from this side.
-*/
-function superviseGroup(command, args, options, scope) {
-	let child;
-	try {
-		child = spawn(command, args, {
-			...options,
-			detached: true
-		});
-	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		const exit = {
-			code: null,
-			signal: null
-		};
-		return {
-			child: null,
-			exited: Promise.resolve(exit),
-			ended: Promise.resolve({
-				...exit,
-				error: message
-			}),
-			hasExited: () => true
-		};
-	}
-	const { pid } = child;
-	if (pid !== void 0) scope.resources.addGroup(pid, command);
-	let exit = null;
-	let markExited = () => void 0;
-	const exited = new Promise((resolve) => {
-		markExited = resolve;
-	});
-	const ended = new Promise((resolve) => {
-		let error = null;
-		const closePipes = () => {
-			child.stdout?.destroy();
-			child.stderr?.destroy();
-		};
-		const onBudget = () => {
-			killGroup(pid);
-			if (exit !== null) closePipes();
-		};
-		scope.budget.addEventListener("abort", onBudget, { once: true });
-		child.on("error", (spawnError) => error = spawnError.message);
-		child.on("exit", (code, signal) => {
-			exit = {
-				code,
-				signal
-			};
-			if (scope.keepGroup?.() !== true) killGroup(pid);
-			if (scope.budget.aborted) closePipes();
-			markExited(exit);
-		});
-		child.on("close", (code, signal) => {
-			scope.budget.removeEventListener("abort", onBudget);
-			if (pid !== void 0) scope.resources.groups.delete(pid);
-			exit ??= {
-				code,
-				signal
-			};
-			markExited(exit);
-			resolve({
-				...exit,
-				error
-			});
-		});
-	});
-	return {
-		child,
-		exited,
-		ended,
-		hasExited: () => exit !== null
-	};
-}
 // packages/cli/src/verify-skill/ps.ts
 /** `ps` prints start times in one fixed form: C locale, UTC. */
 const PS_ENV = {
@@ -22191,6 +22061,83 @@ function cleanupCommand() {
 		process.exitCode = cleanup(options);
 	});
 }
+// packages/cli/src/verify-skill/process.ts
+const SYSTEM_CLOCK = { after: (ms) => AbortSignal.timeout(ms) };
+/** Resolves true when `promise` settles first, false when `signal` aborts first. */
+function settlesBefore(promise, signal) {
+	return new Promise((resolve) => {
+		const onAbort = () => {
+			resolve(false);
+		};
+		if (signal.aborted) onAbort();
+		else signal.addEventListener("abort", onAbort, { once: true });
+		promise.then(() => {
+			signal.removeEventListener("abort", onAbort);
+			resolve(true);
+		});
+	});
+}
+/**
+* What one run started and must clean up whatever happens: the process groups running now (the
+* CLI's `ProcessGroups`), the `stop` of every `ctx.start` process and the temp dirs made so far. A
+* signal, the run's end and the budget use it. `onGroup` hears of each group as it is spawned,
+* before anything else runs, so the run's process record names it even if the CLI is killed right
+* after.
+*/
+var RunResources = class extends ProcessGroups {
+	tempDirs = [];
+	stoppers = /* @__PURE__ */ new Map();
+	/** Stops every `ctx.start` process the graceful way (SIGTERM, then SIGKILL after the grace). */
+	async stopAll() {
+		await Promise.all([...this.stoppers.values()].map((stop) => stop()));
+	}
+	/** Removes the temp dirs; retries a directory a killed process was still writing into. */
+	removeTempDirs() {
+		for (const dir of this.tempDirs.splice(0)) rmSync(dir, {
+			recursive: true,
+			force: true,
+			maxRetries: 3
+		});
+	}
+};
+/**
+* Installs SIGINT, SIGTERM and SIGHUP handlers (`forwardSignals`) before the first spawn: a signal
+* kills every registered group (the `ctx.start` processes among them, without their grace),
+* removes the temp dirs and is raised again, so the CLI ends as it would have. A group is
+* registered in the same step as its spawn and a handler runs only from the event loop, so none
+* is missed. Returns the handlers' remover.
+*/
+function guardSignals(resources) {
+	return forwardSignals(() => {
+		resources.killAll();
+		resources.removeTempDirs();
+	});
+}
+/**
+* Spawns `command` as the leader of a new process group registered in `resources`, on the CLI's
+* one runner (`superviseGroup`). A process that cannot be spawned at all (`spawn` throws) is
+* reported as ended with the error instead, so every call's transcript says why.
+*/
+function startGroup(command, args, options, scope) {
+	try {
+		return superviseGroup(command, args, options, {
+			...scope,
+			groups: scope.resources
+		});
+	} catch (error) {
+		const exit = {
+			code: null,
+			signal: null,
+			error: error instanceof Error ? error.message : String(error)
+		};
+		return {
+			child: null,
+			exited: Promise.resolve(exit),
+			ended: Promise.resolve(exit),
+			hasExited: () => true
+		};
+	}
+}
 // packages/cli/src/verify-skill/scope.ts
 /** Records a failure in `step`, on one line and with the launched URL shown as `<url>`. */
 function record(state, step, message) {
@@ -22372,7 +22319,7 @@ function stop(scope, started) {
 /** Spawns the process in its own group with its output collected; registered at once. */
 function spawnStarted(scope, call, where) {
 	const hold = { active: false };
-	const group = superviseGroup(call.command, call.args, {
+	const group = startGroup(call.command, call.args, {
 		cwd: where.cwd,
 		env: {
 			...scope.env,
@@ -22564,7 +22511,7 @@ async function stopCall(scope, step, id) {
 const MAX_OUTPUT_CHARS = 67108864;
 /** Runs `command` in the app's root in its own process group, until it ends or the budget. */
 async function runCommand(scope, command, args) {
-	const { child, ended } = superviseGroup(command, args, {
+	const { child, ended } = startGroup(command, args, {
 		cwd: scope.root,
 		env: scope.env,
 		stdio: [
@@ -22864,7 +22811,7 @@ function onMessage(scope, raw, answer) {
 }
 /** Starts the skill's process (`aletha verify host`) and resolves once it ended. */
 async function runChild(scope, spec) {
-	const { child, ended } = superviseGroup(scope.cli.node, [
+	const { child, ended } = startGroup(scope.cli.node, [
 		scope.cli.script,
 		"verify",
 		"host"
@@ -24399,10 +24346,6 @@ function originUrl(cwd) {
 		"origin"
 	], cwd, true)?.trim() ?? null;
 }
-/** The top directory of the work tree at `cwd`; null outside a git work tree. */
-function repoRoot(cwd) {
-	return git$2(["rev-parse", "--show-toplevel"], cwd, true)?.trim() ?? null;
-}
 /** The first-parent history of `sha`, oldest first, with the paths each commit added or modified. */
 function readFirstParentLog(sha, cwd) {
 	const log = git$2([
@@ -24714,54 +24657,6 @@ const CALLER = {
 function refuse$1(...lines) {
 	throw new MetricsFailure(lines.map((line) => `metrics fetch: ${line}`));
 }
-/** `--repo`, or the GitHub repository of the `origin` remote. */
-function repoOf(option, cwd) {
-	if (option !== void 0) {
-		if (!REPO_NAME.test(option)) refuse$1(`--repo ${JSON.stringify(option)} is not <owner>/<name>`);
-		return option;
-	}
-	const remote = originUrl(cwd);
-	const github = remote === null ? null : githubRepo(remote);
-	if (github === null) refuse$1("--repo <owner/name> is required: there is no origin remote on GitHub here");
-	return `${github.owner}/${github.repo}`;
-}
-/** The snapshot file: `--out` from `cwd`, or the default path at the repository root. */
-function outOf(option, cwd) {
-	if (option !== void 0) return {
-		path: resolve(cwd, option),
-		shown: option
-	};
-	const root = repoRoot(cwd);
-	if (root === null) refuse$1("--out <file> is required outside a git repository");
-	return {
-		path: join(root, GITHUB_SNAPSHOT_PATH),
-		shown: GITHUB_SNAPSHOT_PATH
-	};
-}
-/**
-* Checks the options in this order, each refusal before anything is sent: `--since`, `--repo`,
-* `--api-url` (before the token is read), the token, `--out`.
-*/
-function planFetch(options, context) {
-	const fetchedAt = context.now().toISOString().replace(/\.\d+Z$/, "Z");
-	const { since } = options;
-	if (!isIsoDate(since)) refuse$1(`--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
-	if (since > fetchedAt.slice(0, 10)) refuse$1(`--since ${since} is after today (UTC)`);
-	const [owner = "", name = ""] = repoOf(options.repo, context.cwd).split("/");
-	const api = checkApiUrl(options.apiUrl);
-	if ("problem" in api) refuse$1(api.problem);
-	const token = githubToken(context.env, CALLER);
-	const out = outOf(options.out, context.cwd);
-	return {
-		owner,
-		name,
-		since,
-		fetchedAt,
-		base: api.base,
-		token,
-		out
-	};
-}
 /** The merged PRs, page by page, until a page ends before `since`. */
 async function fetchPulls(api, plan) {
 	const url = new URL(graphqlUrl(plan.base));
@@ -24842,17 +24737,9 @@ async function fetchRuns(api, plan, progress) {
 		progress.completeFrom = day;
 	}
 }
-/** Writes `snapshot` to a temp file next to the target, then renames it over the target. */
+/** Writes `snapshot` to `out` through a temp file renamed over it (`writeSnapshotFile`). */
 function writeSnapshot(out, snapshot) {
-	const temp = `${out.path}.${String(process.pid)}.tmp`;
-	try {
-		mkdirSync(dirname(out.path), { recursive: true });
-		writeFileSync(temp, serializeGithubSnapshot(snapshot));
-		renameSync(temp, out.path);
-	} catch (error) {
-		rmSync(temp, { force: true });
-		refuse$1(`cannot write ${out.shown}: ${error instanceof Error ? error.message : String(error)}`);
-	}
+	writeSnapshotFile(CALLER, out, serializeGithubSnapshot(snapshot));
 }
 /** The runs of `snapshot` without job data: unfinished, or not reached before a rate limit. */
 const withoutJobs = (snapshot) => snapshot.runs.filter(({ attempts }) => attempts[0]?.jobs === void 0).length;
@@ -24939,7 +24826,7 @@ function defaultContext() {
 async function runFetch(options, context = defaultContext()) {
 	let token = "";
 	try {
-		const plan = planFetch(options, context);
+		const plan = planSnapshotFetch(CALLER, GITHUB_SNAPSHOT_PATH, options, context);
 		token = plan.token;
 		const now = () => context.now().getTime();
 		const api = new GithubApi({

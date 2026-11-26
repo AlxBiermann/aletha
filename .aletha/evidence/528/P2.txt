@@ -1,0 +1,3 @@
+
+checks spawned: 2, still running: 0
+exit 143

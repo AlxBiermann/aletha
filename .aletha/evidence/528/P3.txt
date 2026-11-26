@@ -1,0 +1,3 @@
+correct add: appended probe-class (2026-11-26) to scratch.jsonl
+correct add: line 1 of scratch.jsonl is already this entry; nothing written
+second add: exit 1, 1 line(s) in the queue
