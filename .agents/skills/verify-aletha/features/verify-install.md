@@ -19,7 +19,9 @@ status: verified
 - The files are the regular files of the template folder
   `packages/cli/src/verify-skill/template/create-verification-skill/`, copied byte for byte:
   `SKILL.md`, `references/web.md`, `references/no-driver.md`, `references/next.md` (#373: what
-  differs for Next.js), `references/electron.md` (#374: what differs for Electron, which `launch`
+  differs for Next.js; #507: a state equal to the server's default, such as a box left unchecked
+  after a reload, is asserted after an action only the browser's code answers),
+  `references/electron.md` (#374: what differs for Electron, which `launch`
   starts with a debugging port and every driver attaches to) and every reference file a later
   ticket adds there. Dotfiles and links in the template are not copied.
 - All or nothing: a folder, file or link of that name (also a link that does not resolve) is
