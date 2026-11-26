@@ -1,6 +1,6 @@
 ---
 name: verify-reference-app
-description: Drives the web UI of the Aletha reference app (Vite + React, served by vite preview) in a headless Chromium through aletha verify, its counter, todo list and dark mode, and records screenshots as evidence. Use when verifying a change to the reference app's page, or capturing evidence that its counter, todos or dark mode still work.
+description: Launches the built "Aletha reference app" (a Vite + React single page with a counter, a todo list and a dark mode switch) with Vite's preview server, drives its features in a headless Chromium through aletha drive web, and records screenshots as evidence. Use when verifying the app or capturing evidence for a change to it, after a change to src/, index.html or the Vite configuration.
 ---
 
 # Verify reference-app
@@ -8,46 +8,40 @@ description: Drives the web UI of the Aletha reference app (Vite + React, served
 This skill keeps the contract of `aletha verify lint`; `aletha verify doctor`, `list` and `drive`
 run it. It never prints its own verdict: the runner does.
 
-The app is one page, titled "Aletha reference app": a Vite 8 + React 19 single-page app with no
-server of its own, no sign-in and no data store besides the browser's `localStorage`. The package
-manager is pnpm (`pnpm-lock.yaml`, `packageManager: pnpm@11.25.0`); every command below uses it.
-
 ## Launch
 
-`launch(ctx)` in `app.mjs` serves the built app with the repository's own script:
-`pnpm preview --host 127.0.0.1 --port 0` (`"preview": "vite preview"` in `package.json`), started
-with `ctx.start` in the repository root. It serves `dist/`, the output of `pnpm build`, and never
-builds: a stale or missing build is what `doctor` reports.
+`launch(ctx)` in `app.mjs` starts the built app with the repository's own `preview` script:
+`pnpm preview --host 127.0.0.1 --port 0 --strictPort` in the repository root (`vite preview`,
+from `package.json`; pnpm 11, as the `packageManager` field and `pnpm-lock.yaml` name). It serves
+`dist/`, which `pnpm build` (`vite build`) writes; launch does not build, `doctor` refuses a
+missing or outdated build. Write the options without a `--` after `preview`: pnpm passes a `--`
+on to vite, which then ignores `--host` and `--port` and listens on `localhost:4173`.
 
-- Port: `--port 0` lets the system pick a free port; Vite prints it.
-- Environment: only `NO_COLOR=1`. The runner sets `CI`, and with `CI` set Vite colours its
-  output even when it writes to no terminal, which splits the address with colour codes.
-  No variable is a secret; the app reads none.
+- Environment: none. The app reads no environment variable, has no account and no secret.
+- Port: `--port 0` lets the system pick a free port, so two instances (and two drives of different
+  features) may run side by side. Two drives of the same feature never run at the same time: they
+  share the browser session `verify-reference-app-<feature>`, and the second `open` closes the
+  browser of the first.
 - Ready line: `  ➜  Local:   http://127.0.0.1:<port>/`, matched by
-  `/Local:\s+(http:\/\/127\.0\.0\.1:\d+\/)/`; the captured address is the run's URL. The page is
-  static, so it is usable as soon as that line is printed. A start takes about a second; the
-  `ready` timeout is 30 seconds and the whole run keeps the default 300 seconds.
-- Origins: the page loads only from that one origin (no API, no CDN), so `open` needs no
-  `--allow-origin`.
-- Data: there is no server-side data and no data directory; `launch` creates none. The only state
-  is the dark mode setting in the `localStorage` of the driver's browser, whose profile starts
-  empty in every run.
-- Side by side: two instances may run at once, each on its own port. Two drives of the same
-  feature must never run at the same time: they share the browser session
-  `verify-reference-app-<feature>`, and the second `open` closes the first one's browser.
+  `/Local:\s+(http:\/\/127\.0\.0\.1:\d+\/)/`; the captured address is the `url` the drivers open.
+  The preview server serves static files only, so the app is usable once that line is printed.
+  `ctx.start` waits up to 30 seconds for it; a start takes about a second.
+- Data: none on disk. The count and the todos live in React state in the page; the dark mode
+  setting lives in the browser's `localStorage` (key `dark-mode`) of the session's fresh
+  profile. Every drive starts from an empty page.
+- Origins: the page loads only from the preview server's own origin; no `--allow-origin` is needed.
 
 ## Doctor
 
-`aletha verify doctor` runs `verify lint`, checks the exports of `app.mjs` and the drivers, then
-`doctor(ctx)`, which only reads files:
+`aletha verify doctor` runs the lint of this folder, checks the exports of `app.mjs` and the
+drivers, then `doctor(ctx)`, which only reads:
 
-- `node_modules/vite/bin/vite.js` is missing: the dependencies are not installed. Fix:
-  `pnpm install --frozen-lockfile`.
-- `dist/index.html` is missing: the app is not built. Fix: `pnpm build`.
-- `dist/index.html` is older than a file under `src/` or than `index.html`, `vite.config.js`,
-  `package.json` or `pnpm-lock.yaml`: the build is stale. Fix: `pnpm build`.
+- `node_modules/vite/bin/vite.js` exists, else: `dependencies are not installed …; run pnpm install --frozen-lockfile`.
+- `dist/index.html` exists, else: `the app is not built …; run pnpm build`.
+- `dist/index.html` is not older than any file of `src/`, `index.html`, `vite.config.js`,
+  `package.json` or `pnpm-lock.yaml`, else: `the build in dist/ is older than <file>; run pnpm build`.
 
-`doctor` does not check for the browser. The first `aletha drive web open` of a drive reports a
+`doctor` does not check for the browser: the first `aletha drive web open` of a drive reports a
 missing Playwright or Chromium with the command that installs it.
 
 ## Drive
@@ -57,63 +51,54 @@ Run `aletha verify doctor` first, then `aletha verify drive <feature> [--record]
 `--record` a pass is recorded beside the map and the map becomes `status: verified`.
 `aletha verify list` prints the features and their status.
 
-The drivers use `aletha drive web` (a headless Chromium over Playwright) with the session
-`ctx.session`, through one `web(label, args, expect)` function each. They open the launch's URL
-and use only the roles and accessible names the page's snapshot prints, which come from
-`src/App.jsx`: `role=button[name=/^Count: /]` (the counter, whose name holds its count),
-`role=textbox[name="New todo"]` (labelled by `<label htmlFor="new-todo">`),
-`role=button[name="Add"]`, `role=checkbox[name="Dark mode"]`, and `html` for the computed
-background colour. The app has no test ids and no end-to-end tests. Nobody signs in: the app has
-no accounts.
-
-They assert each state before and after the action with `includes`/`excludes` on `snapshot`, the
-order of the todos and the empty field by reading the snapshot's lines, the dark mode by the
-exact output of `style html background-color`, and at the end that `console error` counts
-`Errors: 0`.
+The drivers drive the page with `aletha drive web` (headless Chromium, empty profile, no sign-in:
+the app has no accounts) in the run's session `ctx.session`, starting with `open` on the launch's
+`url`. Their handles are roles and accessible names as `aletha drive web snapshot` prints them:
+`role=button[name=/^Count: /]` (the counter, whose name changes with each click),
+`role=textbox[name="New todo"]`, `role=button[name="Add"]`, `role=checkbox[name="Dark mode"]`,
+and the region `Todos`; the app has no test ids and no tests of its own. They assert the state
+before and after each action with `includes`/`excludes` on snapshots, read the list items and the
+field's text out of the snapshot where order or emptiness matters, compare the computed colours of
+`html` from `style`, use `reload` for what must survive the next load, and end with `console error`
+asserting `Errors: 0`. Features: `counter`, `todos`, `dark-mode`.
 
 ## Evidence
 
 Capture a drive as a proof with `aletha evidence run …`, for example
-`aletha evidence run P1 "the todo list keeps the order of its todos" -- aletha verify drive todos`.
+`aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`.
 
-A drive's transcript is its standard output: each call with its label, command, output and exit
-code, the launch's address shown as `<url>`. The screenshots go to the session's output directory
-`.aletha/.cache/drive/verify-reference-app-<feature>/` at the top of this git repository (this
-app's root), which the run's cleanup leaves in place: `counter-3.png` (counter, after three clicks),
-`todos-two.png` (todos, with two todos listed) and `dark-mode-on.png` (dark mode, the dark page).
-Each has a fixed `--name`, so the next run replaces it. The browser tool also leaves its own
-files there: `cli.config.json`, `page-<time>.yml` files (four to five per drive) and
-`console-<time>.log` files; the timestamped ones add up from run to run. `.gitignore` keeps
-`.aletha/.cache/` out of git.
+Besides the transcript on standard output, each drive leaves its files in the session's output
+directory `.aletha/.cache/drive/verify-reference-app-<feature>/` at the top of this git
+repository, which the run's cleanup leaves in place: the screenshots `counter-3.png`,
+`todos-two.png` and `dark-mode-on.png` (fixed names, replaced by the next run), and the browser
+tool's own small files (`cli.config.json`, `page-<time>.yml`, `console-<time>.log`). `.gitignore`
+keeps `.aletha/.cache/` out of git. A pass with `--record` also writes `features/<feature>.run.json`,
+which is committed.
 
-A proof drives the real user path, from the page a user opens, with clicks and keys, never an
-internal setter or a test-only endpoint; it asserts the action and the resulting state, not only
-the last screen; it checks a side effect beside what is visible where the feature has one (here
-the dark mode setting kept in `localStorage`, shown by a reload); and it mocks nothing, since the
-app talks to no outside system.
+A proof drives the real user path: clicks and keys on the page a user opens, never an internal
+setter or a test-only endpoint; it asserts the action and the resulting state, not only the last
+screen; it checks a side effect beside what is visible (here the only one is the `localStorage`
+setting of dark mode, checked by a `reload`); and it mocks nothing, since the app has no boundary
+to an outside system.
 
 ## Cleanup
 
 The runner stops what `launch` started, removes its temp folders and closes the browser session
 when a drive ends, however it ends; run `aletha verify cleanup` after a run that was killed.
 
-A launch creates no state of its own: no data directory, no database, no file outside the
-browser session; after a drive no `vite preview` and no browser of the run is left running. What
-stays is the evidence: the output directory `.aletha/.cache/drive/verify-reference-app-<feature>/`
-grows with every run (screenshots are replaced, the browser tool's `page-*.yml` and
-`console-*.log` add up). Evidence is never removed by a run; once nobody needs its files, remove
-it by hand with `rm -rf .aletha/.cache/drive`.
+A launch creates no state on disk: the preview server only reads `dist/`, and the browser profile
+is the session's own. What stays is the output directory `.aletha/.cache/drive/`, which grows with
+every run (the timestamped `page-*.yml` and `console-*.log` add up). It is evidence and no run
+removes it; once nobody needs its files, remove it by hand with `rm -rf .aletha/.cache/drive`.
 
 ## Helpers
 
 The map format and how to add a feature are in `features/README.md`.
 
-- `app.mjs`: `doctor(ctx)` and `launch(ctx)`, called by the runner; `newestMtime(path)`, used by
-  `doctor` to compare the build's age with its inputs.
-- Each driver defines its own `web(label, args, expect)`, which calls
-  `ctx.aletha(["drive", "web", ...args, "--session", ctx.session], { label, ...expect })` and
-  resolves to `{ code, out }`.
-- `drivers/todos.mjs`: `items(out)`, the texts of the list's `listitem` lines in page order, and
-  `expectItems(out, want, when)`, which fails the run unless the list is exactly `want`.
-- `drivers/dark-mode.mjs`: `background(label, want)`, which fails the run unless
-  `style html background-color` prints exactly `want`.
+There is no shared helper module. `app.mjs` has `newestMtime(path)`, which `doctor` uses to compare
+the build with its inputs. Each driver defines `web(label, args, expect)`, which calls
+`ctx.aletha(["drive", "web", ...args, "--session", ctx.session], { label, ...expect })`;
+`drivers/todos.mjs` adds `listItems(out)` (the `listitem` texts of a snapshot, in order),
+`fieldText(ctx, out)` (the text in `New todo`) and `expectItems(ctx, out, expected)`;
+`drivers/dark-mode.mjs` adds `expectMode(name, checked, colours)` (checkbox state and the computed
+`background-color` and `color` of `html`).

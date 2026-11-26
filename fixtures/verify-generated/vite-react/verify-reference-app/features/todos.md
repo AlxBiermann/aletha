@@ -6,36 +6,42 @@ last_verified: 2026-11-26
 status: verified
 ---
 
+# Todos
+
 ## Sub-features
 
-- A fresh page shows the "Todos" section with the field "New todo", the button "Add" and no todos.
-- Adding with the field empty adds nothing and shows the alert "Enter a todo first".
-- Adding a field that holds only blanks is refused the same way.
-- A todo is added with the "Add" button and, as well, by pressing Enter in the field.
-- Todos are listed in the order they were added.
-- After a todo was added the field is empty and the alert is gone.
+- On a fresh page the todo list is empty and no alert is shown.
+- Submitting the empty field (button `Add`) adds nothing and shows the alert `Enter a todo first`.
+- Submitting a field that holds only blanks adds nothing and shows the same alert.
+- Typing a todo into `New todo` and pressing `Enter` adds it to the list, empties the field and
+  removes the alert.
+- Typing a todo and clicking `Add` adds it below the earlier ones: the list keeps the order of
+  adding.
 
 ## How to get to it (user POV)
 
-Open the app's page: below the counter is the section "Todos" with a "New todo" field and an
-"Add" button. Type a todo, then click "Add" or press Enter; it appears in the list below.
+Open the app's address. Below the counter is the region "Todos" with a heading "Todos", a field
+labelled `New todo`, a button `Add` and the list of todos under them.
 
 ## Driving it with aletha verify
 
-`aletha verify drive todos` opens the page and asserts the empty section (no `listitem`, no
-alert). It clicks "Add" with the field empty and asserts the alert text and still no `listitem`,
-fills three blanks, clicks "Add" and asserts the same. It fills "Buy milk", clicks "Add" and
-asserts that the list holds exactly `["Buy milk"]`, the alert is gone and the field's line has no
-text; then fills "Walk the dog", presses Enter and asserts that the list holds exactly
-`["Buy milk", "Walk the dog"]` in that order and the field is empty again. It reads the order and
-the field from the snapshot's lines (`- listitem [ref=…]: <text>`, `- textbox "New todo" [ref=…]`),
-takes the screenshot `todos-two` and asserts that the console logged no error.
+`drivers/todos.mjs` opens the app and asserts the list holds no item and no alert is there. It
+clicks `Add` with the field empty and asserts the alert `Enter a todo first` and still no item;
+reloads to clear the alert, fills the field with three blanks, clicks `Add` and asserts the alert
+again and no item. Then it fills `Buy milk`, presses `Enter`, and asserts that the only list item
+is `Buy milk`, that the field `New todo` is empty and that the alert is gone. It fills `Walk dog`,
+clicks `Add`, and asserts the list items are exactly `Buy milk`, `Walk dog` in that order (read
+from the snapshot's `listitem` lines, not with `includes`). It saves the screenshot `todos-two`
+and asserts the console has no error.
 
 ## Gotchas
 
-- The todos live only in the page's memory: a reload or a new `open` starts with an empty list.
-- The app trims what is typed before it adds it, but a snapshot prints every text trimmed anyway,
-  so no driver can show the trimming; it is no sub-feature. Type plain words.
-- `includes: ["Buy milk"]` would hold as soon as the text is in the field, before anything is
-  added; the driver therefore compares the `listitem` lines, and checks the field's own line.
-- Each todo's key is its index, so two equal todos are both listed; nothing removes a todo.
+- `includes` cannot tell a list item from the text in the field: the snapshot prints the field's
+  content too (`textbox "New todo" [ref=e9]: Buy milk`). The driver reads the `listitem` lines and
+  the `textbox "New todo"` line out of the snapshot instead.
+- The alert stays on screen until a todo is added; to assert that blanks raise it on their own,
+  the driver reloads first (the list and the alert live in React state, so a reload clears both).
+- The app trims what was typed before it adds it, but a snapshot prints every text trimmed, so
+  that trimming is not driven.
+- Todos are not stored anywhere: a reload empties the list. That is how the app is written, not a
+  fault the driver checks.

@@ -3,10 +3,10 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-/** The files `vite build` turns into dist/: a newer one means the build is stale. */
+/** What `pnpm build` (vite build) reads: a change to any of them makes dist/ out of date. */
 const BUILD_INPUTS = ["src", "index.html", "vite.config.js", "package.json", "pnpm-lock.yaml"];
 
-/** The newest modification time under `path` (a file or a folder), in milliseconds. */
+/** The newest modification time of a file, or of any file below a folder. */
 function newestMtime(path) {
   const stat = statSync(path);
   if (!stat.isDirectory()) return stat.mtimeMs;
@@ -27,26 +27,21 @@ export function doctor(ctx) {
     ctx.fail("the app is not built (dist/index.html is missing); run pnpm build");
   }
   const builtAt = statSync(built).mtimeMs;
-  const stale = BUILD_INPUTS.filter((input) => {
+  for (const input of BUILD_INPUTS) {
     const path = join(ctx.root, input);
-    return existsSync(path) && newestMtime(path) > builtAt;
-  });
-  if (stale.length > 0) {
-    ctx.fail(`the build in dist/ is older than ${stale.join(", ")}; run pnpm build`);
+    if (existsSync(path) && newestMtime(path) > builtAt) {
+      ctx.fail(`the build in dist/ is older than ${input}; run pnpm build`);
+    }
   }
 }
 
 /**
- * Starts the app through the runner (`ctx.start`, which owns the process) and resolves to its URL
- * and the `stop()` of what it started.
+ * Starts the built app with Vite's preview server on 127.0.0.1 at a port the system picks, and
+ * resolves to the address the server printed and the `stop()` of the runner.
  */
 export async function launch(ctx) {
-  // `pnpm preview` serves the built dist/ with `vite preview`. Port 0 lets the system pick a free
-  // port, which Vite prints. NO_COLOR keeps ANSI colours out of that line: the runner sets CI,
-  // and with CI set Vite colours its output even when it is no terminal.
-  const server = await ctx.start("pnpm", ["preview", "--host", "127.0.0.1", "--port", "0"], {
+  const server = await ctx.start("pnpm", ["preview", "--host", "127.0.0.1", "--port", "0", "--strictPort"], {
     cwd: ctx.root,
-    env: { NO_COLOR: "1" },
     ready: /Local:\s+(http:\/\/127\.0\.0\.1:\d+\/)/,
     timeout: 30,
   });
