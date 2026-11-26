@@ -1,0 +1,35 @@
+## fetch: page 1 (#8 open with reviews and threads, #9 merged, #7 closed without merge), the second thread page of #8, page 2 (#3, updated before --since: dropped)
+$ GITHUB_TOKEN=<dummy> aletha correct fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+fetched 3 pull requests (2 reviews, 4 review threads) of acme/widgets since 2026-11-01: snapshot.json
+3 API calls
+exit 0
+stub saw: POST /graphql, POST /graphql, POST /graphql
+ok
+
+queries: page 1, the second thread page of #8 by its own cursor, page 2 (it ends before --since, so no page 3 and no call for #3's threads); no query asks for a body or a title
+
+the snapshot equals fixtures/corrections/api/expected-snapshot.json but for fetchedAt; no token, none of the 8 logins of the responses
+
+## 401: the error and the access it needs; the snapshot stays as it was
+$ GITHUB_TOKEN=<dummy> aletha correct fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+correct fetch: POST /graphql: 401 Bad credentials
+correct fetch: the token needs read access to Pull requests and Contents (in a workflow: `permissions: { contents: read, pull-requests: read }`)
+exit 1
+stub saw: POST /graphql
+ok
+
+401: snapshot.json is byte-identical
+
+## defaults: the repository of the origin remote, the snapshot under .aletha/.cache/
+$ GITHUB_TOKEN=<dummy> aletha correct fetch --since 2026-11-01 --api-url <stub>   (cwd: temp dir)
+fetched 3 pull requests (2 reviews, 4 review threads) of acme/widgets since 2026-11-01: .aletha/.cache/corrections/github.json
+3 API calls
+exit 0
+stub saw: POST /graphql, POST /graphql, POST /graphql
+ok
+
+the snapshot equals fixtures/corrections/api/expected-snapshot.json but for fetchedAt; no token, none of the 8 logins of the responses
+
+.aletha/.cache/corrections/github.json is git-ignored in this repository
+
+drive correct-fetch: ok

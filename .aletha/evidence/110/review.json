@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 110,
+  "reviewer": "omp task Ticket110.Review110",
+  "changedHash": "4737c12355f828d81114927cd2afdd11ab995d6160b2402808e824ceb89e39ba",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/github/snapshot-fetch.ts",
+      "line": 44,
+      "summary": "Item 2 says 'No behaviour changes', but `gitOutput` now refuses with `<command>: cannot run git` when git cannot start: `correct fetch` used to refuse with `--repo ... is required` or `--out ... is required` instead, and `metrics fetch` used to print the prefix `metrics:` rather than `metrics fetch:`. The summary admits this and no test covers it; either keep each command's old behaviour or have the owner accept the change, and add a test of the new refusal.",
+      "resolution": "wontfix: one shared step cannot keep both old behaviours; the refusal naming the cause stays, now covered by snapshot-fetch.test.ts and stated in summary.md for the owner (accepted in the re-review)"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/correct-fetch.md",
+      "line": 3,
+      "summary": "The `covers` list leaves out `packages/cli/src/github/snapshot-fetch.ts`, which the map now names as its shared steps, so a later change to the shared steps only re-drives `metrics-fetch` and lets `correct fetch` drift; add the file to `covers`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/github/snapshot-fetch.ts",
+      "line": 84,
+      "summary": "The scope promises 'the shared fetch steps and their tests', but the exported `planSnapshotFetch` and `writeSnapshotFile` have no test of their own (only the two commands' tests reach them, and nothing reaches the new cannot-run-git path); add `snapshot-fetch.test.ts` covering the order of the checks, the caller prefix and a failed write.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/correct.test.ts",
+      "line": 262,
+      "summary": "The identical-entry test returns early and passes without asserting anything when local midnight falls between the two runs; at least log that the step was skipped, or pin the date, so P1 cannot pass vacuously.",
+      "resolution": "fixed"
+    }
+  ]
+}

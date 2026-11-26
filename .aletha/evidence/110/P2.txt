@@ -1,0 +1,208 @@
+## report lists the class with two unenforced entries, not the enforced or single one
+$ aletha correct report   (cwd: temp copy)
+missing-evidence 2
+exit 0
+ok
+
+## check accepts the queue
+$ aletha correct check   (cwd: temp copy)
+corrections ok: 5 line(s)
+exit 0
+ok
+
+## add appends a second flaky-test entry with today's date
+$ aletha correct add --class flaky-test --source https://github.com/acme/widgets/pull/8 --note A test raced its own temp directory.   (cwd: temp copy)
+correct add: appended flaky-test (2026-11-26) to .aletha/corrections.jsonl
+exit 0
+ok
+
+## add refuses the same entry again, names its line, writes nothing
+$ aletha correct add --class flaky-test --source https://github.com/acme/widgets/pull/8 --note A test raced its own temp directory.   (cwd: temp copy)
+correct add: line 6 of .aletha/corrections.jsonl is already this entry; nothing written
+exit 1
+ok
+
+## Stage 0 accepts the queue the CLI wrote
+tools/gate/checks/corrections.mjs: .aletha/corrections.jsonl ok (6 lines)
+ok
+
+## report now lists both classes, by name at equal counts
+$ aletha correct report   (cwd: temp copy)
+flaky-test 2
+missing-evidence 2
+exit 0
+ok
+
+## report lists the real class, never unclassified or dismissed, and counts the triage
+$ aletha correct report --file corrections.jsonl   (cwd: temp copy)
+missing-evidence 2
+triage: 3 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## check refuses a missing queue in Stage 0's words
+$ aletha correct check   (cwd: temp copy)
+.aletha/corrections.jsonl is missing; create it empty
+exit 1
+ok
+
+## outside a git repo check reads the working directory's queue: none yet
+$ aletha correct check   (cwd: temp copy)
+.aletha/corrections.jsonl is missing; create it empty
+exit 1
+ok
+
+## outside a git repo check reads the working directory's queue: all 8 lines
+$ aletha correct check   (cwd: temp copy)
+corrections ok: 8 line(s)
+exit 0
+ok
+
+## collect adds the workaround comment and the revert since the date
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
++ unclassified a2020b99e657d83844cc3bf8e5aa847c9dc65b88:src/app.js:2
++ unclassified dc81b8663be2e7478d1374e2568b581efb6c73f1
+correct collect: 2 entries added to .aletha/corrections.jsonl (1 revert, 1 workaround comment, 0 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## Stage 0 accepts the queue the CLI wrote
+tools/gate/checks/corrections.mjs: .aletha/corrections.jsonl ok (2 lines)
+ok
+
+## check accepts the collected queue
+$ aletha correct check   (cwd: temp copy)
+corrections ok: 2 line(s)
+exit 0
+ok
+
+## .aletha/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified workaround comment: HACK comment added in src/app.js:2: the API drops the first call
+unclassified revert: Revert "feat: cache"
+ok
+
+## report lists no class for collected signals, only the triage count
+$ aletha correct report   (cwd: temp copy)
+triage: 2 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## a second collect adds nothing: the sources are already queued
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## a later --since leaves out the older comment commit
+$ aletha correct collect --since 2026-11-02 --file later.jsonl   (cwd: temp copy)
++ unclassified dc81b8663be2e7478d1374e2568b581efb6c73f1
+correct collect: 1 entry added to later.jsonl (1 revert, 0 workaround comment, 0 review finding), 0 already queued; main since 2026-11-02
+exit 0
+ok
+
+## with a GitHub origin the sources are blob and commit URLs
+$ aletha correct collect --since 2026-01-01 --file github.jsonl   (cwd: temp copy)
++ unclassified https://github.com/acme/widgets/blob/a2020b99e657d83844cc3bf8e5aa847c9dc65b88/src/app.js#L2
++ unclassified https://github.com/acme/widgets/commit/dc81b8663be2e7478d1374e2568b581efb6c73f1
+correct collect: 2 entries added to github.jsonl (1 revert, 1 workaround comment, 0 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## an impossible --since date is rejected
+$ aletha correct collect --since 2026-02-30   (cwd: temp copy)
+correct collect: --since must be a YYYY-MM-DD date, got "2026-02-30"
+exit 1
+ok
+
+## report refuses an invalid queue, naming line and key
+$ aletha correct report   (cwd: temp copy)
+correct: .aletha/corrections.jsonl is invalid; nothing written
+  .aletha/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## add refuses to append to an invalid queue
+$ aletha correct add --class flaky-test --source s --note n   (cwd: temp copy)
+correct: .aletha/corrections.jsonl is invalid; nothing written
+  .aletha/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## check names the line and key in Stage 0's words
+$ aletha correct check   (cwd: temp copy)
+.aletha/corrections.jsonl:2: "class" must be kebab-case (a-z, 0-9, -)
+exit 1
+ok
+
+## the invalid queue is unchanged
+ok
+
+## collect adds the two major findings of #173 and skips the unparsable record of #9
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .aletha/evidence/9/review.json at 6a662ee: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
++ unclassified 6a662ee915d2061f94500b06f1f62d6658a299cc:.aletha/evidence/173/review.json#finding-1
++ unclassified 6a662ee915d2061f94500b06f1f62d6658a299cc:.aletha/evidence/173/review.json#finding-2
+correct collect: 2 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 2 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## Stage 0 accepts the queue the CLI wrote
+tools/gate/checks/corrections.mjs: .aletha/corrections.jsonl ok (2 lines)
+ok
+
+## .aletha/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:121: The budget can be overrun. `executeCheck` resolves only on `close`, so a process that leaves the check's group (setsid, or `spawn(..., {…
+unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:81: Killing the gate leaves the running check behind. Each check runs in its own process group (`detached: true`), so Ctrl-C, or a hook runne…
+ok
+
+## a second collect adds nothing and still names the unparsable record
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .aletha/evidence/9/review.json at 6a662ee: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## records edited by a later commit are read at the commit that added them only
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .aletha/evidence/9/review.json at 6a662ee: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## collect --github adds the closed agent PR, the human change request and thread start
+$ aletha correct collect --since 2026-11-10 --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z
++ unclassified https://github.com/acme/widgets/pull/7
++ unclassified https://github.com/acme/widgets/pull/8#pullrequestreview-3001
++ unclassified https://github.com/acme/widgets/pull/8#discussion_r4001
+correct collect: 3 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding, 1 closed agent PR, 1 changes requested, 1 review comment), 0 already queued; main since 2026-11-10
+exit 0
+ok
+
+## Stage 0 accepts the queue the CLI wrote
+tools/gate/checks/corrections.mjs: .aletha/corrections.jsonl ok (3 lines)
+ok
+
+## .aletha/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified closed agent PR: #7 (agent/7-retry-the-login) closed without merge
+unclassified changes requested: on agent PR #8
+unclassified review comment: on agent PR #8 at src/app.ts:12
+ok
+
+## a second collect --github adds nothing: the links are already queued
+$ aletha correct collect --since 2026-11-10 --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding, 0 closed agent PR, 0 changes requested, 0 review comment), 3 already queued; main since 2026-11-10
+exit 0
+ok
+
+## a --since before the snapshot's since is refused
+$ aletha correct collect --since 2026-10-31 --github snapshot.json   (cwd: temp copy)
+correct collect: --since 2026-10-31 is before the snapshot's since 2026-11-01; it holds no signals from before then; nothing written
+fix: collect --since 2026-11-01 or later, or fetch again with `aletha correct fetch --since 2026-10-31`
+exit 1
+ok
+
+drive correct: ok
