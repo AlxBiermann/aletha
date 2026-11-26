@@ -4,5 +4,11 @@
   "hash": "ebae1b145249ea0a87507268605145719165c0651e8645399fdaa92772d43724",
   "criteria": "- [ ] **P1** The regenerated skill is valid and every feature is verified: `node packages/cli/src/bin.ts verify lint fixtures/verify-generated/next/verify-* --require-verified` exits 0 and its output matches `^verify lint ok: verify-[a-z0-9-]+ \\(([3-5]) feature\\(s\\), \\1 verified\\)$`.\n- [ ] **P2** It found the app on its own: `! grep -rnE 'verify-aletha|reference-(vite-react|next|electron)|drive-(web|electron)|drive\\.mjs|verify-generated' fixtures/verify-generated/next` exits 0.\n- [ ] **P3** A change after the recorded run is refused: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=$(echo fixtures/verify-generated/next/verify-*); printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d --require-verified'` exits 1 (`--expect-exit 1`) and its output matches `status verified without a recorded passing run`.\n- [ ] **P4** Fewer guesses than #518's second run: `grep -E '^- Left guessing: ([0-9]|10) \\(before: 11\\)$' .aletha/evidence/521/summary.md` exits 0.\n- [ ] **P5** No point #520 fixed came back: `grep -E '^- Repeats of fixed points: 0$' .aletha/evidence/521/summary.md` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
   "frozenAt": "2026-11-26",
-  "changes": []
+  "changes": [
+    {
+      "at": "2026-11-26",
+      "hash": "1b82d8e7e19d422c423a23c9f9df279c8027994ba5ae1968dc60e88e723d931c",
+      "reason": "The owner closes the ticket with the measured result (comment on #521, 2026-11-26): P5 required 'Repeats of fixed points: 0' and now pins the honest result line 'Repeats of fixed points: 9'; the run's nine repeats quote sentences #520 rewrote. The Goal records the decision, Scope gains eslint.config.js (ESLint no longer judges fixtures/verify-generated) and the second docs bullet."
+    }
+  ]
 }
