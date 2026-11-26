@@ -34,10 +34,10 @@ status: verified
   `verify doctor ok: <name> (<n> feature(s))`, or `✖ doctor: <message>` lines and
   `verify doctor failed: <name>`, exit 1.
 - `aletha verify drive <feature>` runs doctor, `launch(ctx)`, the driver `drive(ctx, app)` and
-  `stop()`, then closes the browser session `<skill>-<feature>` once the run got to `launch` and
-  removes the run's temp dirs. The last line is `verify drive <feature>: ok` (exit 0) or, after
-  one `✖ <step>: <message>` line per failure, `verify drive <feature>: failed` (exit 1). A doctor
-  failure never launches; an unknown feature is refused naming the known ones.
+  `stop()`, then closes the run's browser session `<skill>-<feature>-<8 hex>` once the run got to
+  `launch` and removes the run's temp dirs. The last line is `verify drive <feature>: ok` (exit 0)
+  or, after one `✖ <step>: <message>` line per failure, `verify drive <feature>: failed` (exit 1).
+  A doctor failure never launches; an unknown feature is refused naming the known ones.
 - All three take `--skill <dir>` (default: the root's only `.agents/skills/verify-*/` folder; none
   or several are refused) and `--root <dir>` (default: the working directory) and refuse a skill
   with `aletha verify lint` findings. `doctor` and `drive` take `--timeout <seconds>` (default
@@ -87,10 +87,15 @@ root without a skill, an `app.mjs` without `launch`, and a doctor failure that s
 before `launch` (a copy whose `launch` would write a marker file). It drives `counter` through a
 real browser to a pass (`button "Count: 1"` in the transcript, the ok line last) and against the
 broken page to a failure in the step `counter`, checking after each that `playwright cli list`
-shows no `verify-ok-counter` session and that the server's `## stop node` block shows it killed by
-SIGTERM. A copy whose driver makes a `ctx.tempDir()`, catches the failed expectation and prints
-`verify drive counter: ok` itself must still end with `verify drive counter: failed`, its line
-shown as `| verify drive counter: ok`, and the temp dir must be gone. `verify-slow` must fail with
+(this checkout's sessions only, not `--all`) shows no session of the name the run's transcript
+names and that the server's `## stop node` block shows it killed by SIGTERM. Then two copies of
+the skill drive `counter` at once (#514): the first opens its page, writes `opened` into its root
+and waits for `go`; the second drives to its end; then `go` is written and the first goes on.
+Both must pass under different session names, printed as
+`two copies at once: <session> and <session> both passed`. A copy whose driver makes a
+`ctx.tempDir()`, catches the failed expectation and prints `verify drive counter: ok` itself must
+still end with `verify drive counter: failed`, its line shown as `| verify drive counter: ok`, and
+the temp dir must be gone. `verify-slow` must fail with
 `node not ready after 3 s` and, with `--timeout 2`, with `✖ timeout: no verdict after 2 s`. Last
 a killed run: a copy whose driver waits forever is driven with `TMPDIR` set to a scratch dir and
 killed with SIGKILL once it printed `| driving`; `ps` must list the server's group,
@@ -104,9 +109,19 @@ drive against the broken page prints
 
 ## Gotchas
 
-- The session name is `<skill name>-<feature>` on every run, so two drives of the same feature at
-  once share a browser session; the session's output directory `.aletha/.cache/drive/<session>/`
-  in the app's git top level stays after the run as its evidence.
+- The session name is `<skill name>-<feature>-<8 hex>`, the hex from the real paths of the skill
+  folder and the root (`runSession` in `run.ts`): the same for every run of one skill and root,
+  another for another folder. Playwright 1.65.1 keys a session by its name and a hash of the
+  `playwright-core` package root (or of the nearest ancestor holding a `.playwright` folder), so
+  under the bare `<skill name>-<feature>` two copies driven with one install shared a browser and
+  closed it under each other; two checkouts with their own `node_modules` never did (#514). The
+  session's output directory `.aletha/.cache/drive/<session>/` in the app's git top level stays
+  after the run as its evidence.
+- Sessions and output directories of the old name `<skill name>-<feature>` are left alone: a
+  session opened by hand may carry that name, and `aletha drive web --session <name>` keeps meaning
+  the name given. A runner's old session ends with Playwright's 15-minute idle timeout that `open`
+  writes into its config; an old output directory stays in the ignored `.aletha/.cache/drive/`
+  until removed by hand.
 - A failed close of the session fails the step `stop` only when the run called
   `ctx.aletha(["drive", "web", …])`; otherwise (a skill without Playwright) its transcript block
   shows why. A run ended by SIGINT or SIGTERM leaves the session to Playwright's 15-minute idle
@@ -142,7 +157,7 @@ drive against the broken page prints
   `verify-slow` drive with `--timeout 2`). `runVerify` takes another clock in its options: the
   budget tests of `run.test.ts` run in-process and end the budget only after the event they need
   (the driver wrote `temp-dir.txt`), so a slow start under load cannot end it first (#505).
-- Each `playwright cli list --all` of the driver (`listSessions`) is killed with SIGKILL after
-  120 s and fails the drive with `playwright cli list --all: killed (SIGKILL) after 120 s`; on
+- Each `playwright cli list` of the driver (`listSessions`) is killed with SIGKILL after
+  120 s and fails the drive with `playwright cli list: killed (SIGKILL) after 120 s`; on
   2026-11-26 one hung 15 minutes at load 14 to 22 (#505). The driver's other `spawnSync` calls
   have no deadline.

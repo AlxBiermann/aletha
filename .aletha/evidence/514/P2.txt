@@ -1,0 +1,1 @@
+drive web: session "verify-ok-counter-cfb37687" is not open; run `aletha drive web open <url> --session verify-ok-counter-cfb37687` or `aletha drive web attach <endpoint> --session verify-ok-counter-cfb37687`

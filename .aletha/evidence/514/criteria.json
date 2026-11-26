@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 514,
+  "hash": "e8760c79333fa7729ab998da2c2716264c3a0aab83a02215f29398d73644c99a",
+  "criteria": "- [ ] **P1** The reproduction, red before the fix and green after: `node .agents/skills/verify-aletha/scripts/drive.mjs verify-drive` exits 0 and its output matches `^two copies at once: verify-ok-counter-[0-9a-f]{8} and verify-ok-counter-[0-9a-f]{8} both passed$` (before the fix the same command exits 1 with `session \"verify-ok-counter\" is not open`).\n- [ ] **P2** Rejecting case: the session a drive used is closed after it, under its derived name: `out=$(node packages/cli/src/bin.ts verify drive counter --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app); s=$(echo \"$out\" | grep -o 'session verify-ok-counter-[0-9a-f]*' | head -n 1 | cut -d' ' -f2); node packages/cli/src/bin.ts drive web snapshot --session \"$s\"` exits 1 and its output matches `session \"verify-ok-counter-[0-9a-f]{8}\" is not open`.\n- [ ] **P3** The tests of the derived name pass: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run.test.ts -t \"session\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** A session named by hand keeps its name: `node .agents/skills/verify-aletha/scripts/drive.mjs drive-web` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-26",
+  "changes": []
+}

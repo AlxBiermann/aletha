@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 514,
+  "reviewer": "omp task TicketSession.Review514",
+  "changedHash": "476a66636c46ec553e60c71acc09004445cf2649c4b80f05c206d0fbc57d2e9b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 26,
+      "summary": "The generator template still says the session is named `verify-<app>-<feature>` and is the same in every run of a feature, so generated skills write the old name and its output path; change it to `verify-<app>-<feature>-<8 hex>` (stable for one skill folder and root) and keep the warning that two drives of one feature from the same folder must not run at once.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "docs/architecture/reference-fixtures.md",
+      "line": 82,
+      "summary": "Lines 82 and 206 say the next, vite-react and electron reference skills (all named `verify-reference-app`) write to the same `.aletha/.cache/drive/verify-reference-app-<feature>/` and must be driven one fixture at a time; with the hex each fixture gets its own session and folder, so fix the path to `verify-reference-app-<feature>-<8 hex>/` and drop the one-at-a-time rule.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/vite-react/verify-reference-app/SKILL.md",
+      "line": 89,
+      "summary": "The generated reference skills give the output folder as `.aletha/.cache/drive/verify-reference-app-<feature>/` (vite-react lines 70 and 89, next line 73, electron lines 83 and 107), and vite-react's `rm -r .aletha/.cache/drive/verify-reference-app-<feature>` no longer removes anything; update them to the hex suffix or a glob such as `verify-reference-app-<feature>-*`, or regenerate them from the fixed template.",
+      "resolution": "wontfix: generator output is never edited by hand; #506, #507 and #508 regenerate these skills from the fixed template, noted under Risks in summary.md"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/verify-install.md",
+      "line": 51,
+      "summary": "The feature map still says `references/web.md` names the session `verify-<app>-<feature>`; update it together with the template text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/verify-drive.mjs",
+      "line": 170,
+      "summary": "If the second copy's step throws, `finally` writes `go` but the exception leaves without awaiting `closed`, so the first run's transcript is never printed and `owningExit` removes the first copy's temp folder while that run is still going; in the `finally`, after writing `go`, await `closed` and print `out` before rethrowing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/run.test.ts",
+      "line": 291,
+      "summary": "The 'two copies' test changes both the skill path and the root at once, so a `runSession` that hashed only one of them would still pass; export `runSession` and add pure tests where only the root differs and where only the skill differs (checklist item 9).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/514/summary.md",
+      "line": 20,
+      "summary": "The summary does not say that `tools/vendor/aletha.mjs` (line 22925, still built from the old code) keeps naming sessions `<skill>-<feature>` until the next `pnpm promote`, so `node tools/vendor/aletha.mjs verify drive` keeps the race until then; add that line under Risks or After merge.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/verify-drive.mjs",
+      "line": 80,
+      "summary": "`sessionOf` matches `verify-ok-counter\\S*`, which also accepts the bare old name and could pick up a trailing backtick from an error line; match `verify-ok-counter-[0-9a-f]{8}` so a missing hex fails closed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/verify-drive.mjs",
+      "line": 139,
+      "summary": "If `watch()` throws, `watcher` stays undefined and `.finally(() => watcher.close())` raises a TypeError that hides the real error; use `watcher?.close()`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 123,
+      "summary": "'never shared by two folders' claims more than an 8-hex (32-bit) hash guarantees; say 'not shared, short of a hash collision', and rewrap the over-long lines (verify-skill.md 135, verify-drive.md 37 and 95) to the 100-column width.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/514/P1.txt",
+      "line": null,
+      "summary": "P1.txt, P3.txt and evidence.json are dated 16:35–16:36, before e9f20666 (16:44) changed the verify-drive driver and run.test.ts, so these transcripts are from the old code; re-run `aletha evidence run` for P1 and P3 (and P5 if it has not run yet) before ship.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -268,6 +268,44 @@ describe("aletha verify drive: the verdict is the runner's", () => {
   });
 });
 
+describe("aletha verify drive: the browser session", () => {
+  const printing = { "drivers/counter.mjs": driver("  console.log(`session: ${ctx.session}`);") };
+
+  /**
+   * The `ctx.session` of a passing drive of the skill folder `skill` against `root` (default:
+   * `run`'s), checked to be the session the runner closed.
+   */
+  function sessionOf(run: Run, skill = run.skill, root = run.root): string {
+    const { code, out } = verify(run.parent, [
+      "drive",
+      "counter",
+      "--skill",
+      skill,
+      "--root",
+      root,
+    ]);
+    expect(code).toBe(0);
+    const session = /^\| session: (.+)$/m.exec(out)?.[1] ?? "";
+    expect(out).toContain(`$ aletha drive web close --session ${session}\n`);
+    return session;
+  }
+
+  it("names the session <skill>-<feature>-<8 hex>, the same on each run of one skill and root", () => {
+    const run = setup(printing);
+    const session = sessionOf(run);
+    expect(session).toMatch(/^verify-ok-counter-[0-9a-f]{8}$/);
+    expect(sessionOf(run)).toBe(session);
+  });
+
+  it("gives another root and another copy of the skill a session each, so they never share one", () => {
+    const [run, other] = [setup(printing), setup(printing)];
+    const session = sessionOf(run);
+    const otherRoot = sessionOf(run, run.skill, other.root);
+    const otherSkill = sessionOf(run, other.skill, run.root);
+    expect(new Set([session, otherRoot, otherSkill]).size).toBe(3);
+  });
+});
+
 describe("aletha verify drive: the run's process", () => {
   it("passes neither tokens nor other variables outside the allowlist", () => {
     const run = setup({

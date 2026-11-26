@@ -78,9 +78,10 @@ followed.
   start and the build check in `doctor` (`next start` prints its ready line also without a
   build, then exits 1), the telemetry variable for every process, the address and the ready line
   on two lines, what server rendering means for a snapshot, and route handlers as features
-  without a page. The skill has the same name as the Vite/React one, and both write their
-  screenshots to `.aletha/.cache/drive/verify-reference-app-<feature>/` when driven from this
-  checkout: drive one fixture's feature at a time. To drive it here:
+  without a page. The skill has the same name as the Vite/React one, but each run's session and
+  its screenshot folder `.aletha/.cache/drive/verify-reference-app-<feature>-<8 hex>/` carry a
+  hash of the skill folder and root (#514), so the two skills' drives no longer share a browser
+  session or a folder. To drive it here:
   `pnpm --dir fixtures/reference/next install --frozen-lockfile --ignore-scripts`, then
   `NEXT_TELEMETRY_DISABLED=1 pnpm --dir fixtures/reference/next run build`, then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/next/verify-reference-app --root fixtures/reference/next`.
@@ -202,9 +203,9 @@ followed.
   transcript ends with `exited with signal SIGTERM` and `exit 1` in the stop block), the hidden
   window, the binary check in `doctor` (started without it, Electron's launcher downloads it),
   the virtual display on Linux, and what is not driven (the main process, native menus and
-  dialogs, a second window). The skill has the same name as the two web ones and writes its
-  screenshots to the same `.aletha/.cache/drive/verify-reference-app-<feature>/` when driven
-  from this checkout: drive one fixture's feature at a time. To drive it here:
+  dialogs, a second window). The skill has the same name as the two web ones; its session and
+  screenshot folder `.aletha/.cache/drive/verify-reference-app-<feature>-<8 hex>/` carry a hash
+  of the skill folder and root (#514), so they are its own. To drive it here:
   `pnpm --dir fixtures/reference/electron install --frozen-lockfile --ignore-scripts`, then
   `pnpm --dir fixtures/reference/electron exec install-electron` (about 120 MB once), then
   `node packages/cli/src/bin.ts verify drive <feature> --skill fixtures/verify-generated/electron/verify-reference-app --root fixtures/reference/electron`.

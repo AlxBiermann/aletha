@@ -3,8 +3,8 @@
 // Chromium, and a run killed with SIGKILL whose server `aletha verify cleanup` stops. Contract:
 // ../SKILL.md.
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, readFileSync, readdirSync, watch, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import {
   BIN,
   DriveFailure,
@@ -29,9 +29,8 @@ export const fixtures = [
 
 const SKILL = "fixtures/verify-skill/verify-ok";
 const APP = "fixtures/verify-skill/app";
-const SESSION = "verify-ok-counter";
 const PLAYWRIGHT = join(ROOT, "node_modules/.bin/playwright");
-/** Milliseconds a `playwright cli list --all` may take before it is killed, as drive-electron's steps. */
+/** Milliseconds a `playwright cli list` may take before it is killed, as drive-electron's steps. */
 const LIST_TIMEOUT_MS = 120_000;
 
 /** Runs `aletha <args>` in `cwd`, prints the transcript, asserts exit, texts and the last line. */
@@ -57,7 +56,7 @@ function step({ label, args, cwd = ROOT, exit, includes = [], last }) {
 }
 
 /**
- * The output of `playwright cli list --all`, run as `command` (the binary and its arguments) and
+ * The output of `playwright cli list`, run as `command` (the binary and its arguments) and
  * killed with SIGKILL after `timeoutMs`: a call that hangs fails the drive instead of blocking it.
  */
 export function listSessions(command, timeoutMs) {
@@ -66,7 +65,7 @@ export function listSessions(command, timeoutMs) {
   const list = spawnSync(file, args, options);
   if (list.error?.code === "ETIMEDOUT") {
     throw new DriveFailure(
-      `playwright cli list --all: killed (${list.signal}) after ${timeoutMs / 1000} s`,
+      `playwright cli list: killed (${list.signal}) after ${timeoutMs / 1000} s`,
     );
   }
   const out = `${list.stdout}${list.stderr}`;
@@ -76,11 +75,23 @@ export function listSessions(command, timeoutMs) {
   return out;
 }
 
-/** No Playwright session of the run is left. */
-function noSessionLeft() {
-  const out = listSessions([PLAYWRIGHT, "cli", "list", "--all"], LIST_TIMEOUT_MS);
-  if (out.includes(`- ${SESSION}:`)) throw new DriveFailure(`session ${SESSION} survived the run`);
-  console.log(`playwright cli list: no session ${SESSION}\n`);
+/** The browser session a run's transcript `out` names: `--session verify-ok-counter-<8 hex>`. */
+function sessionOf(out) {
+  const session = /--session (verify-ok-counter-[0-9a-f]{8})\b/.exec(out)?.[1];
+  if (session === undefined) throw new DriveFailure("the run's transcript names no session");
+  return session;
+}
+
+/**
+ * The run's own session (named in its transcript `out`) is not left. Plain `list` shows only the
+ * sessions of this checkout's Playwright; `--all` would show other checkouts' runs too.
+ */
+function noSessionLeft(out) {
+  const session = sessionOf(out);
+  const list = listSessions([PLAYWRIGHT, "cli", "list"], LIST_TIMEOUT_MS);
+  if (list.includes(`- ${session}:`)) throw new DriveFailure(`session ${session} survived the run`);
+  console.log(`playwright cli list: no session ${session}\n`);
+  return session;
 }
 
 /** A temp dir with `verify-ok/` (the fixture skill, `files` written over it) and `app/`. */
@@ -107,8 +118,77 @@ const FORGING = readFileSync(join(ROOT, SKILL, "drivers/counter.mjs"), "utf8").r
   ].join("\n"),
 );
 
+/** The fixture driver that, after `open`, writes `opened` into the root and waits for `go` there. */
+const PAUSING = readFileSync(join(ROOT, SKILL, "drivers/counter.mjs"), "utf8").replace(
+  /^ {2}await web\("open the app", \["open", app\.url\]\);$/m,
+  (open) =>
+    [
+      open,
+      "  const { existsSync, watch, writeFileSync } = await import('node:fs');",
+      "  await new Promise((done) => {",
+      "    const watcher = watch(ctx.root, () => existsSync(`${ctx.root}/go`) && done(watcher.close()));",
+      "    writeFileSync(`${ctx.root}/opened`, '');",
+      "  });",
+    ].join("\n"),
+);
+
+/** Resolves once `file` exists or `ended` settles, woken by `fs.watch` on the file's folder. */
+function appears(file, ended) {
+  let watcher;
+  return new Promise((done) => {
+    watcher = watch(dirname(file), () => existsSync(file) && done());
+    void ended.then(done);
+    if (existsSync(file)) done();
+  }).finally(() => watcher?.close());
+}
+
+/**
+ * Two copies of the fixture skill drive `counter` at overlapping times with this checkout's CLI:
+ * the first opens its page and waits; the second drives to its end; then the first goes on. Both
+ * pass, each under a session of its own (#514).
+ */
+async function driveTwoCopiesAtOnce() {
+  if (!PAUSING.includes("/opened")) throw new DriveFailure("the fixture driver changed its open");
+  const [first, second] = [copy("app", { "drivers/counter.mjs": PAUSING }), copy("app", {})];
+  const args = ["verify", "drive", "counter", "--skill", "verify-ok", "--root", "app"];
+  const runner = spawn(process.execPath, [BIN, ...args], { cwd: first, env: ENV });
+  let out = "";
+  runner.stdout.setEncoding("utf8").on("data", (text) => (out += text));
+  runner.stderr.setEncoding("utf8").on("data", (text) => (out += text));
+  const closed = new Promise((done) => runner.on("close", done));
+  /** Lets the first copy go on and prints its transcript once it ended; returns its exit code. */
+  const firstEnds = async () => {
+    writeFileSync(join(first, "app/go"), "");
+    const code = await closed;
+    console.log(`## the first copy goes on\n$ aletha ${args.join(" ")}   (cwd: temp copy)`);
+    process.stdout.write(`${out}exit ${code}\n`);
+    return code;
+  };
+  await appears(join(first, "app/opened"), closed);
+  let other;
+  try {
+    other = step({
+      label: "a second copy drives the same feature while the first one waits after open",
+      args,
+      cwd: second,
+      exit: 0,
+      includes: ['button "Count: 1"'],
+      last: "verify drive counter: ok",
+    });
+  } catch (error) {
+    await firstEnds();
+    throw error;
+  }
+  if ((await firstEnds()) !== 0) {
+    throw new DriveFailure("the first copy failed while the second one drove");
+  }
+  const [mine, theirs] = [noSessionLeft(out), noSessionLeft(other)];
+  if (mine === theirs) throw new DriveFailure(`both copies used the session ${mine}`);
+  console.log(`two copies at once: ${mine} and ${theirs} both passed\n`);
+}
+
 function drivePassAndFail() {
-  step({
+  const passed = step({
     label: "a feature drives to a pass through a real browser",
     args: ["verify", "drive", "counter", "--skill", SKILL, "--root", APP],
     exit: 0,
@@ -120,8 +200,8 @@ function drivePassAndFail() {
     ],
     last: "verify drive counter: ok",
   });
-  noSessionLeft();
-  step({
+  noSessionLeft(passed);
+  const failed = step({
     label: "a page whose button does not count fails the run in the feature's step",
     args: [
       "verify",
@@ -139,14 +219,14 @@ function drivePassAndFail() {
     ],
     last: "verify drive counter: failed",
   });
-  noSessionLeft();
+  noSessionLeft(failed);
 }
 
 function driveForgedVerdict() {
   if (!FORGING.includes("forged(ctx, app)"))
     throw new DriveFailure("the fixture driver changed its signature");
   const dir = copy("app-broken", { "drivers/counter.mjs": FORGING });
-  step({
+  const out = step({
     label: "a driver that catches the failure and prints the verdict line itself still fails",
     args: ["verify", "drive", "counter", "--skill", "verify-ok", "--root", "app"],
     cwd: dir,
@@ -159,7 +239,7 @@ function driveForgedVerdict() {
     throw new DriveFailure("the run's ctx.tempDir() dir was not removed");
   }
   console.log("the run's aletha-verify-* temp dir is gone\n");
-  noSessionLeft();
+  noSessionLeft(out);
 }
 
 function driveRefusals() {
@@ -383,7 +463,7 @@ function driveRecorded() {
       exit: 0,
       out,
     });
-  step({
+  const passed = step({
     label: "a passing drive with --record writes the run record and marks the map verified",
     args: args("app"),
     cwd: dir,
@@ -393,13 +473,13 @@ function driveRecorded() {
     ],
     last: "verify drive counter: ok",
   });
-  noSessionLeft();
+  noSessionLeft(passed);
   if (!existsSync(record)) throw new DriveFailure("the passing drive wrote no record");
   list("list shows the recorded feature as verified", "counter\tverified\n");
   const app = join(dir, "verify-ok/app.mjs");
   writeFileSync(app, `${readFileSync(app, "utf8")}// edited after the run\n`);
   list("an edit after the run leaves the map verified but unrecorded", "counter\tunrecorded\n");
-  step({
+  const failed = step({
     label: "a failed drive with --record removes the record and makes the map a draft",
     args: args("app-broken"),
     cwd: dir,
@@ -407,7 +487,7 @@ function driveRecorded() {
     includes: ["\nfeatures/counter.md is a draft; removed features/counter.run.json\n"],
     last: "verify drive counter: failed",
   });
-  noSessionLeft();
+  noSessionLeft(failed);
   if (existsSync(record)) throw new DriveFailure("the failed drive left the record");
   list("list shows the feature as a draft again", "counter\tdraft\n");
 }
@@ -415,6 +495,7 @@ function driveRecorded() {
 export default async function drive() {
   driveRefusals();
   drivePassAndFail();
+  await driveTwoCopiesAtOnce();
   driveRecorded();
   driveForgedVerdict();
   driveLaunchTimeouts();
