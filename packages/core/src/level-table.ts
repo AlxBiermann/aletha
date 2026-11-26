@@ -2,10 +2,12 @@ import { z } from "zod";
 import { issueLines } from "./github-snapshot.ts";
 import { SUMMARY_COLUMNS } from "./metrics-summary.ts";
 import type { SummaryColumn } from "./metrics-summary.ts";
+import { REPO_SIGNALS } from "./repo-signals.ts";
+import type { RepoSignal } from "./repo-signals.ts";
 
 // K-1 maturity levels as data: the table the owner confirmed on 2026-11-25 (#23), written in
 // `docs/architecture/maturity-levels.md`, and its schema. `level.ts` judges a row of
-// `metrics summary` against it. Pure.
+// `metrics summary` and the repository signals of one tree against it. Pure.
 
 /** Columns of `metrics summary` that are no measured value of the repository. */
 const NOT_A_MEASUREMENT = ["date", "window_days"] as const;
@@ -39,18 +41,80 @@ const readsSchema = z.string().transform((value, context): LevelColumn => {
   return value as LevelColumn;
 });
 
+const opSchema = z.enum([">=", "<=", "<", ">"]);
+const thresholdSchema = z.number().min(0);
+
 /** `<column> <op> <threshold>`: rates are fractions, as `metrics summary` prints them. */
 const measureSchema = z.strictObject({
   reads: readsSchema,
-  op: z.enum([">=", "<=", "<", ">"]),
-  threshold: z.number().min(0),
+  op: opSchema,
+  threshold: thresholdSchema,
 });
+
+const signalSchema = z.string().transform((value, context): RepoSignal => {
+  const signal = REPO_SIGNALS.find((name) => name === value);
+  if (signal !== undefined) return signal;
+  context.addIssue({
+    code: "custom",
+    message: `\`${value}\` is no repository signal (${REPO_SIGNALS.join(", ")})`,
+  });
+  return z.NEVER;
+});
+
+/** One comparison of a summary column with a threshold. */
+export type LevelMeasure = z.infer<typeof measureSchema>;
+
+/** One comparison of a repository signal's value (`repoSignals`) with a threshold. */
+export interface SignalMeasure {
+  signal: RepoSignal;
+  op: LevelMeasure["op"];
+  threshold: number;
+}
+
+/**
+ * What a criterion is measured by: a column (`reads`) or a repository signal (`signal`), exactly
+ * one of the two. A demotion trigger reads a column only (`measureSchema`).
+ */
+const criterionMeasureSchema = z
+  .strictObject({
+    reads: readsSchema.optional(),
+    signal: signalSchema.optional(),
+    op: opSchema,
+    threshold: thresholdSchema,
+  })
+  .transform(({ reads, signal, op, threshold }, context): LevelMeasure | SignalMeasure => {
+    if (reads !== undefined && signal === undefined) return { reads, op, threshold };
+    if (signal !== undefined && reads === undefined) return { signal, op, threshold };
+    context.addIssue({
+      code: "custom",
+      message:
+        reads === undefined
+          ? "needs `reads` (a column of `metrics summary`) or `signal` (a repository signal)"
+          : "holds both `reads` and `signal`: a criterion is measured by a column or by a repository signal, not by both",
+    });
+    return z.NEVER;
+  });
 
 const criterionSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "must be kebab-case"),
   text: oneLine,
-  measure: measureSchema.nullable(),
+  measure: criterionMeasureSchema.nullable(),
 });
+
+/**
+ * The sample of each column that is a rate: the column that counts what it is a rate of. A rate
+ * over fewer than the table's `minSample` of them meets no criterion and triggers no demotion.
+ * The counts themselves (`changes`, `evidence_changes`, …) have no sample.
+ */
+export const RATE_SAMPLES: Readonly<Partial<Record<LevelColumn, LevelColumn>>> = {
+  revert_rate: "changes",
+  evidence_share: "changes",
+  media_evidence_share: "changes",
+  ci_minutes_per_change: "changes",
+  flake_rate: "ci_runs",
+  lead_time_p50_hours: "lead_time_n",
+  lead_time_p90_hours: "lead_time_n",
+};
 
 const levelSchema = z.strictObject({
   level: z.number(),
@@ -95,6 +159,7 @@ const tableSchema = z
   .strictObject({
     schema: z.literal(1),
     windowDays: z.number().int().min(1).max(3660),
+    minSample: z.number().int().min(1),
     levels: z.array(levelSchema).min(1),
     demotion: z.strictObject({
       to: z.number(),
@@ -113,13 +178,16 @@ const tableSchema = z
     }
   });
 
-/** One comparison of a summary column with a threshold. */
-export type LevelMeasure = z.infer<typeof measureSchema>;
+/** What a criterion is measured by: a summary column or a repository signal. */
+export type CriterionMeasure = LevelMeasure | SignalMeasure;
 /** One criterion of a level; `measure` is `null` when no measurement is defined. */
 export type LevelCriterion = z.infer<typeof criterionSchema>;
 /** One maturity level. */
 export type Level = z.infer<typeof levelSchema>;
-/** The level table: the levels in order, the period they are judged over, the demotion rule. */
+/**
+ * The level table: the levels in order, the period they are judged over, the smallest sample a
+ * rate is judged from (`minSample`, see `RATE_SAMPLES`), the demotion rule.
+ */
 export type LevelTable = z.infer<typeof tableSchema>;
 
 /** Invalid level table; `issues` holds one `<dotted.key.path>: <message>` line per problem. */
@@ -142,18 +210,24 @@ export function parseLevelTable(input: unknown): LevelTable {
 
 /**
  * The confirmed table. A different threshold is a change of one number here and of the table in
- * `docs/architecture/maturity-levels.md`; a criterion gets a measurement by replacing its `null`.
+ * `docs/architecture/maturity-levels.md`. The five signal criteria read `repoSignals`
+ * (`docs/architecture/level-signals.md`): met there means the files are in the judged tree.
  */
 const LEVEL_TABLE = {
   schema: 1,
   windowDays: 30,
+  minSample: 20,
   levels: [
     {
       level: 0,
       name: "Verified",
       unlocks: [],
       criteria: [
-        { id: "verify-skill-ran", text: "the verify skill ran end to end", measure: null },
+        {
+          id: "verify-skill-ran",
+          text: "the verify skill ran end to end",
+          measure: { signal: "verified-features", op: ">=", threshold: 1 },
+        },
         {
           id: "evidence-merged",
           text: "first PR with evidence merged",
@@ -166,9 +240,21 @@ const LEVEL_TABLE = {
       name: "Guarded",
       unlocks: [],
       criteria: [
-        { id: "presets-baseline", text: "presets in baseline mode", measure: null },
-        { id: "stop-gate", text: "stop gate active", measure: null },
-        { id: "required-checks", text: "required checks active", measure: null },
+        {
+          id: "presets-baseline",
+          text: "presets in baseline mode",
+          measure: { signal: "ratchet-baseline", op: ">=", threshold: 1 },
+        },
+        {
+          id: "stop-gate",
+          text: "stop gate active",
+          measure: { signal: "stop-hooks", op: ">=", threshold: 1 },
+        },
+        {
+          id: "required-checks",
+          text: "required checks active",
+          measure: { signal: "gate-workflows", op: ">=", threshold: 1 },
+        },
       ],
     },
     {
@@ -184,7 +270,7 @@ const LEVEL_TABLE = {
         {
           id: "correction-class-enforced",
           text: "≥ 1 correction class enforced as a check",
-          measure: null,
+          measure: { signal: "enforced-classes", op: ">=", threshold: 1 },
         },
         {
           id: "flake-rate",

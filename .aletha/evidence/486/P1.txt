@@ -1,0 +1,24 @@
+2026-11-25: 30 days, 2026-10-27 to 2026-11-25, 165 changes
+level 0 Verified: 1 of 2 criteria met
+  [open] the verify skill ran end to end: verified-features 0 (needs >= 1): .agents/skills/verify-aletha/features/correct-fetch.md: status verified without a run record that backs it (no record features/correct-fetch.run.json); none of 31 feature map(s) is verified by a run record
+  [met] first PR with evidence merged: evidence_changes 164 (needs >= 1)
+level 1 Guarded: 0 of 3 criteria met
+  [open] presets in baseline mode: ratchet-baseline 0 (needs >= 1): .aletha/gate.json: no check whose run holds "ratchet check"
+  [open] stop gate active: stop-hooks 0 (needs >= 1): .claude/settings.json: no command in its stop list that ends with " hook stop --harness claude"
+  [open] required checks active: gate-workflows 0 (needs >= 1): .github/workflows/audit.yml: lacks a line with "gate run" and "--results" and a line with "gate publish" and "--results" outside comment lines (the closest of 6 workflow file(s) to the workflow `aletha gate workflow` prints)
+level 2 Proven: 2 of 3 criteria met
+  [met] evidence share ≥ 90 %: evidence_share 0.9939 (needs >= 0.9)
+  [met] ≥ 1 correction class enforced as a check: enforced-classes 5 (needs >= 1): .aletha/corrections.jsonl: a gate:, ci: or hook: rule on config-discovered-outside-protection, contract-read-by-several-parsers, guard-parses-shell-loosely, policy-value-hard-coded, subprocess-env-not-normalised
+  [not measured] flake rate < 2 %: flake_rate is empty (needs < 0.02)
+level 3 Parallel: 1 of 1 criteria met; unlocks auto-merge on a path allowlist, parallel agents
+  [met] revert rate ≤ 2 % over 30 days: revert_rate 0.0000 (needs <= 0.02)
+level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
+reached: none (level 0 is open)
+demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
+empty columns: `aletha metrics summary` with the same options says why
+repository signals are files at the judged commit; not shown:
+  verified-features: does not show which revision of the app the recorded run drove, that the feature still passes, or that the command wrote the record (a record written by hand with the right hashes passes)
+  ratchet-baseline: does not show which rules or presets the ESLint config applies (it is code and is never run), that the row's command really reaches `aletha ratchet check`, or that the baseline came from a lint run of this tree
+  stop-hooks: does not show that anyone uses the harness, that it loads project hooks on a developer's machine (trust prompts, hooks switched off), that the command resolves there, or that a session was ever held by the gate
+  gate-workflows: does not show that a ruleset or branch protection requires the check runs (a repository setting, not a file: the criterion's word "required" is not proven), that Actions is enabled, or that the workflow ever ran or passed
+  enforced-classes: does not show that the named check exists, that it runs, or that it fails on the cited mistake; the prefixes gate:, ci: and hook: are a naming convention and are not compared with .aletha/gate.json, the workflows or the hook files

@@ -1,10 +1,25 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { evaluateLevels, levelTable, levelText } from "@aletha/core";
+import {
+  RATCHET_ESLINT_CONFIG_PATH,
+  SIGNAL_LIMITS,
+  STOP_HOOK_HARNESSES,
+  evaluateLevels,
+  initialGateConfig,
+  levelTable,
+  levelText,
+  planStopHook,
+  ratchetEslintConfig,
+  renderGateWorkflow,
+  repoSignals,
+  serializeBaseline,
+  verifyRecordMapText,
+} from "@aletha/core";
 import type { SummaryRow } from "@aletha/core";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -52,19 +67,25 @@ function git(cwd: string, args: readonly string[], date = "2026-11-01T10:00:00Z"
   return result.stdout.trim();
 }
 
-/** Writes `files` in `dir`, commits them all at `date`, returns the SHA. */
-function commit(dir: string, message: string, date: string, files: Record<string, string> = {}) {
+type Files = Record<string, string>;
+
+function writeFiles(dir: string, files: Files): void {
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), content);
   }
+}
+
+/** Writes `files` in `dir`, commits them all at `date`, returns the SHA. */
+function commit(dir: string, message: string, date: string, files: Files = {}) {
+  writeFiles(dir, files);
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "--allow-empty", "-m", message], date);
   return git(dir, ["rev-parse", "HEAD"]);
 }
 
 /** The files of a passing bundle for `issue` with one run. */
-function bundle(issue: number) {
+function bundle(issue: number): Files {
   const dir = `.aletha/evidence/${String(issue)}/`;
   const json = {
     schema: 1,
@@ -87,22 +108,102 @@ function bundle(issue: number) {
   };
 }
 
-/**
- * Root; `feat: a (#1)` with a passing bundle on 11-02; `feat: b (#2)` without one on 11-03; its
- * revert on 11-05; the re-land of b on 11-07.
- */
-function history(): string {
+/** An empty repository on `main` with its root commit on 11-01. */
+function repo(): string {
   const dir = tempDir();
   git(dir, ["init", "-q", "-b", "main"]);
   git(dir, ["config", "gc.auto", "0"]);
   git(dir, ["config", "maintenance.auto", "false"]);
   commit(dir, "root", "2026-11-01T09:00:00Z");
+  return dir;
+}
+
+/**
+ * Root; `feat: a (#1)` with a passing bundle on 11-02; `feat: b (#2)` without one on 11-03; its
+ * revert on 11-05; the re-land of b on 11-07.
+ */
+function history(): string {
+  const dir = repo();
   commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", bundle(1));
   const b = commit(dir, "feat: b (#2)", "2026-11-03T23:59:59Z", { "b.txt": "b\n" });
   git(dir, ["revert", "--no-edit", b], "2026-11-05T00:00:00Z");
   const revert = git(dir, ["rev-parse", "HEAD"]);
   git(dir, ["revert", "--no-edit", revert], "2026-11-07T09:00:00Z");
   return dir;
+}
+
+const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
+const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+const CLI = "npx aletha";
+const SKILL = ".agents/skills/verify-app";
+const RECORD = `${SKILL}/features/counter.run.json`;
+
+/** A verify skill with one verified feature and the record `verify drive --record` writes for it. */
+function verifiedSkill(): Files {
+  const app = "export async function doctor() {}\nexport async function launch() {}\n";
+  const driver = "export default async function drive() {}\n";
+  const frontmatter = ['covers:\n  - "src/**"', "last_verified: 2026-11-02", "status: verified"];
+  const map = ["---", ...frontmatter, "---", "", "## Sub-features", "", "- the counter", ""].join(
+    "\n",
+  );
+  const files = {
+    "app.mjs": sha256(app),
+    "drivers/counter.mjs": sha256(driver),
+    "features/counter.md": sha256(verifyRecordMapText(map)),
+  };
+  return {
+    [`${SKILL}/app.mjs`]: app,
+    [`${SKILL}/drivers/counter.mjs`]: driver,
+    [`${SKILL}/features/counter.md`]: map,
+    [RECORD]: json({
+      schema: 1,
+      feature: "counter",
+      verdict: "ok",
+      date: "2026-11-02",
+      aletha: "0.1.0",
+      files,
+    }),
+  };
+}
+
+/**
+ * What a repository holds after `aletha init`, a recorded verify run and one enforced correction:
+ * the gate config, the ESLint config of baseline mode and the stop-hook file of every harness as
+ * the planners of `@aletha/core` plan them, the workflow `aletha gate workflow` prints, an empty
+ * baseline, the verify skill with its record, and a queue with one class whose rule is a gate
+ * check.
+ */
+function plannedFiles(): Files {
+  const gate = initialGateConfig({
+    scripts: ["test"],
+    run: "npm run",
+    cli: CLI,
+    eslint: "npx eslint",
+  });
+  const hooks: Files = {};
+  for (const harness of STOP_HOOK_HARNESSES) {
+    const plan = planStopHook({ harness, cli: CLI, existing: null });
+    hooks[plan.path] = plan.content;
+  }
+  return {
+    ...verifiedSkill(),
+    ".aletha/gate.json": json(gate),
+    ".aletha/baseline.json": serializeBaseline(new Map()),
+    [RATCHET_ESLINT_CONFIG_PATH]: ratchetEslintConfig({
+      presets: [],
+      typescript: false,
+      plugin: "@aletha/eslint-plugin",
+    }),
+    ...hooks,
+    ".github/workflows/aletha.yml": renderGateWorkflow({ cli: CLI }),
+    ".aletha/corrections.jsonl": `${JSON.stringify({
+      date: "2026-11-02",
+      class: "loose-parse",
+      source: "https://github.com/acme/app/pull/1",
+      note: "what went wrong",
+      rule: "gate:lint",
+    })}\n`,
+  };
 }
 
 function level(cwd: string, args: readonly string[] = []) {
@@ -134,49 +235,164 @@ process.stdout.write(JSON.stringify(rows));`;
   return row;
 }
 
-/** The text `aletha level` prints for `row`. */
-const textOf = (row: SummaryRow) => `${levelText(evaluateLevels(levelTable(), row), row)}\n`;
+/** The text `aletha level` prints for `row` and a judged tree that holds exactly `files`. */
+function textOf(row: SummaryRow, files: Files = {}): string {
+  const signals = repoSignals({ paths: Object.keys(files), texts: files }, sha256);
+  return `${levelText(evaluateLevels(levelTable(), row, signals), row)}\n`;
+}
+
+const SMALL = "sample too small: changes 2 (needs >= 20)";
 
 describe("aletha level", () => {
-  it("judges the row readSummary returns for the same options, in the table's 30-day window", () => {
+  it("judges the row readSummary returns for the same options and the tree of the commit, in the table's 30-day window", () => {
     const dir = history();
     const { code, stdout, stderr } = level(dir, ["--until", "2026-11-06"]);
     expect([code, stderr]).toEqual([0, ""]);
-    const row = rowIn(dir, { until: "2026-11-06", window: "30", days: "1", minSample: "1" });
+    const row = rowIn(dir, { until: "2026-11-06", window: "30", days: "1", minSample: "20" });
     expect(row).toMatchObject({ window_days: levelTable().windowDays, changes: 2, reverted: 1 });
-    expect(stdout).toBe(textOf(row));
+    expect(stdout).toBe(textOf(row, bundle(1)));
     const lines = stdout.split("\n");
     expect(lines[0]).toBe("2026-11-06: 30 days, 2026-10-08 to 2026-11-06, 2 changes");
     expect(lines).toContain(
       "  [met] first PR with evidence merged: evidence_changes 1 (needs >= 1)",
     );
-    expect(lines).toContain("  [open] evidence share ≥ 90 %: evidence_share 0.5000 (needs >= 0.9)");
+    expect(lines).toContain(`  [open] evidence share ≥ 90 %: ${SMALL}`);
+    expect(lines).toContain(`  [open] revert rate ≤ 2 % over 30 days: ${SMALL}`);
     expect(lines).toContain(
-      "  [open] revert rate ≤ 2 % over 30 days: revert_rate 0.5000 (needs <= 0.02)",
+      "  [open] stop gate active: stop-hooks 0 (needs >= 1): no hook file of a harness: .claude/settings.json, .omp/hooks/pre/aletha.ts, .cursor/hooks.json, .codex/hooks.json",
     );
-    expect(lines.filter((line) => line.endsWith(": no measurement defined"))).toHaveLength(5);
+    expect(lines.filter((line) => line.includes(" 0 (needs >= 1): "))).toHaveLength(5);
     expect(lines).toContain("reached: none (level 0 is open)");
     expect(lines).toContain(
-      "demotion to level 2: triggered (revert_rate 0.5000 > 0.02; flake_rate not measured)",
+      "demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)",
     );
   });
 
-  it("reads --window, --min-sample and --ref", () => {
+  it("reaches level 1 on a repository that holds what the init planners plan, a recorded verify run and an enforced correction; the sample holds level 2 open", () => {
+    const dir = repo();
+    const files = { ...bundle(1), ...plannedFiles() };
+    commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", files);
+    commit(dir, "feat: b (#2)", "2026-11-03T09:00:00Z", bundle(2));
+    const { code, stdout, stderr } = level(dir, ["--until", "2026-11-06"]);
+    expect([code, stderr]).toEqual([0, ""]);
+    const row = rowIn(dir, { until: "2026-11-06", window: "30", days: "1", minSample: "20" });
+    expect(row).toMatchObject({ changes: 2, evidence_changes: 2 });
+    expect(stdout).toBe(textOf(row, { ...files, ...bundle(2) }));
+    expect(stdout.split("\n").filter((line) => /^level |^  \[|^reached/u.test(line))).toEqual([
+      "level 0 Verified: 2 of 2 criteria met",
+      "  [met] the verify skill ran end to end: verified-features 1 (needs >= 1): 1 of 1 feature map(s) under .agents/skills/verify-<app>/features/<id>.md verified by their run record",
+      "  [met] first PR with evidence merged: evidence_changes 2 (needs >= 1)",
+      "level 1 Guarded: 3 of 3 criteria met",
+      '  [met] presets in baseline mode: ratchet-baseline 1 (needs >= 1): .aletha/baseline.json is valid, eslint.config.ratchet.mjs exists, check "ratchet" of .aletha/gate.json runs ratchet check',
+      "  [met] stop gate active: stop-hooks 4 (needs >= 1): the stop command is wired for claude (.claude/settings.json), omp (.omp/hooks/pre/aletha.ts), cursor (.cursor/hooks.json), codex (.codex/hooks.json)",
+      '  [met] required checks active: gate-workflows 1 (needs >= 1): a pull_request trigger, "gate run --results" and "gate publish --results" in .github/workflows/aletha.yml',
+      "level 2 Proven: 1 of 3 criteria met",
+      `  [open] evidence share ≥ 90 %: ${SMALL}`,
+      "  [met] ≥ 1 correction class enforced as a check: enforced-classes 1 (needs >= 1): .aletha/corrections.jsonl: a gate:, ci: or hook: rule on loose-parse",
+      "  [not measured] flake rate < 2 %: flake_rate is empty (needs < 0.02)",
+      "level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, parallel agents",
+      `  [open] revert rate ≤ 2 % over 30 days: ${SMALL}`,
+      "level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing",
+      "reached: level 1 Guarded",
+    ]);
+    expect(stdout.split("\n").slice(-7, -1)).toEqual([
+      "repository signals are files at the judged commit; not shown:",
+      ...Object.entries(SIGNAL_LIMITS).map(([signal, limit]) => `  ${signal}: ${limit}`),
+    ]);
+  });
+
+  it("reads the tree of the judged commit, never the working directory", () => {
+    const dir = repo();
+    const planned = plannedFiles();
+    const first = commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", { ...bundle(1), ...planned });
+    const args = ["--until", "2026-11-06", "--ref"];
+    const committed = level(dir, [...args, first]).stdout;
+    expect(committed).toContain("\nreached: level 1 Guarded\n");
+
+    // The working directory loses the record and the hook files, uncommitted: nothing changes.
+    rmSync(join(dir, RECORD));
+    rmSync(join(dir, ".claude"), { recursive: true });
+    writeFiles(dir, { ".aletha/corrections.jsonl": "not a queue\n" });
+    expect(level(dir, [...args, first]).stdout).toBe(committed);
+    expect(level(dir, [...args, "main"]).stdout).toBe(committed);
+
+    // Committed, the same change counts; the first commit still reads as before.
+    const second = commit(dir, "chore: drop the record (#2)", "2026-11-03T09:00:00Z");
+    const dropped = level(dir, [...args, second]).stdout;
+    expect(dropped).toContain(
+      `\n  [open] the verify skill ran end to end: verified-features 0 (needs >= 1): ${SKILL}/features/counter.md: status verified without a run record that backs it (no record features/counter.run.json); none of 1 feature map(s) is verified by a run record\n`,
+    );
+    expect(dropped).toContain("stop-hooks 3 (needs >= 1)");
+    expect(dropped).toContain("enforced-classes 0 (needs >= 1): .aletha/corrections.jsonl: ");
+    expect(dropped).toContain("\nreached: none (level 0 is open)\n");
+    expect(level(dir, [...args, first]).stdout).toBe(committed);
+
+    // Files that are only in the working directory count for no commit.
+    const bare = history();
+    const before = level(bare, ["--until", "2026-11-06"]).stdout;
+    writeFiles(bare, planned);
+    expect(level(bare, ["--until", "2026-11-06"]).stdout).toBe(before);
+  });
+
+  it("leaves out a signal file above the size bound: its signal says the text was not read", () => {
+    const dir = repo();
+    const files = { ...bundle(1), ...plannedFiles() };
+    const queue = files[".aletha/corrections.jsonl"] ?? "";
+    files[".aletha/corrections.jsonl"] = queue.repeat(Math.ceil((1024 * 1024 + 1) / queue.length));
+    commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", files);
+    expect(level(dir, ["--until", "2026-11-06"]).stdout).toContain(
+      "enforced-classes 0 (needs >= 1): .aletha/corrections.jsonl: its text was not read\n",
+    );
+  });
+
+  it("raises the table's minimum sample with --min-sample and does not lower it", () => {
+    const dir = repo();
+    for (let change = 1; change <= 21; change += 1) {
+      const message = `feat: change ${String(change)} (#${String(change)})`;
+      git(dir, ["commit", "-q", "--allow-empty", "-m", message], "2026-11-02T09:00:00Z");
+    }
+    const until = ["--until", "2026-11-06"];
+    const revert = "  [met] revert rate ≤ 2 % over 30 days: revert_rate 0.0000 (needs <= 0.02)";
+    const byDefault = level(dir, until).stdout;
+    expect(byDefault.split("\n")).toContain(revert);
+    expect(level(dir, [...until, "--min-sample", "1"]).stdout).toBe(byDefault);
+    expect(level(dir, [...until, "--min-sample", "21"]).stdout).toBe(byDefault);
+    const raised = level(dir, [...until, "--min-sample", "22"]).stdout.split("\n");
+    expect(raised).toContain(
+      "  [open] revert rate ≤ 2 % over 30 days: sample too small: changes 21 (needs >= 22)",
+    );
+    expect(raised).toContain(
+      "demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)",
+    );
+
+    // Two changes: `--min-sample 1` gives the row its rates, the table's 20 still holds them open.
+    const small = history();
+    const lowered = level(small, [...until, "--min-sample", "1"]);
+    const row = rowIn(small, { until: "2026-11-06", window: "30", days: "1", minSample: "1" });
+    expect(row).toMatchObject({ changes: 2, revert_rate: 0.5 });
+    expect(lowered.stdout).toBe(textOf(row, bundle(1)));
+    expect(lowered.stdout).toContain(`\n  [open] revert rate ≤ 2 % over 30 days: ${SMALL}\n`);
+    expect(lowered.stdout).toContain(
+      "\ndemotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)\n",
+    );
+  });
+
+  it("reads --window and --ref", () => {
     const dir = history();
     const head = git(dir, ["rev-parse", "HEAD"]);
     git(dir, ["switch", "-q", "-c", "other"]);
     commit(dir, "feat: c (#3)", "2026-11-07T10:00:00Z", bundle(3));
-    const options = { until: "2026-11-07", window: "5", days: "1", minSample: "2" };
-    const onMain = level(dir, ["--until", "2026-11-07", "--window", "5", "--min-sample", "2"]);
+    const options = { until: "2026-11-07", window: "5", days: "1", minSample: "20" };
+    const onMain = level(dir, ["--until", "2026-11-07", "--window", "5"]);
     expect([onMain.code, onMain.stderr]).toEqual([0, ""]);
-    expect(onMain.stdout).toBe(textOf(rowIn(dir, options)));
+    expect(onMain.stdout).toBe(textOf(rowIn(dir, options), { ...bundle(1), "b.txt": "b\n" }));
     const lines = onMain.stdout.split("\n");
     expect(lines[0]).toBe("2026-11-07: 5 days, 2026-11-03 to 2026-11-07, 1 change");
     expect(lines).toContain(
-      "  [not measured] revert rate ≤ 2 % over 30 days: revert_rate is empty (needs <= 0.02)",
+      "  [open] revert rate ≤ 2 % over 30 days: sample too small: changes 1 (needs >= 20)",
     );
     expect(level(dir, ["--until", "2026-11-07", "--ref", head]).stdout).toBe(
-      level(dir, ["--until", "2026-11-07"]).stdout,
+      level(dir, ["--until", "2026-11-07", "--ref", "main"]).stdout,
     );
     const other = level(dir, ["--until", "2026-11-07", "--ref", "other"]);
     expect(other.stdout.split("\n")[0]).toBe(
@@ -184,21 +400,23 @@ describe("aletha level", () => {
     );
   });
 
-  it("starts with the snapshot's line and fills the flake rate with --github", () => {
+  it("starts with the snapshot's line and judges the flake rate by its sample of CI attempts with --github", () => {
     const dir = history();
     const args = ["--until", "2026-11-02", "--window", "2", "--github", SNAPSHOT];
     const { code, stdout, stderr } = level(dir, args);
     expect([code, stderr]).toEqual([0, ""]);
-    const row = rowIn(
-      dir,
-      { until: "2026-11-02", window: "2", days: "1", minSample: "1" },
-      SNAPSHOT,
-    );
-    expect(stdout).toBe(`${SNAPSHOT_LINE}\n\n${textOf(row)}`);
-    expect(stdout).toContain("\n  [open] flake rate < 2 %: flake_rate 0.2857 (needs < 0.02)\n");
+    const input = { until: "2026-11-02", window: "2", days: "1" };
+    const row = rowIn(dir, { ...input, minSample: "20" }, SNAPSHOT);
+    expect(row).toMatchObject({ ci_runs: 7, flake_rate: null });
+    expect(stdout).toBe(`${SNAPSHOT_LINE}\n\n${textOf(row, bundle(1))}`);
     expect(stdout).toContain(
-      "\ndemotion to level 2: triggered (revert_rate 0.0000; flake_rate 0.2857 > 0.02)\n",
+      "\n  [open] flake rate < 2 %: sample too small: ci_runs 7 (needs >= 20)\n",
     );
+    expect(stdout).toContain(
+      "\ndemotion to level 2: not triggered (revert_rate sample too small; flake_rate sample too small)\n",
+    );
+    expect(rowIn(dir, { ...input, minSample: "1" }, SNAPSHOT).flake_rate).toBe(0.2857);
+    expect(level(dir, [...args, "--min-sample", "1"]).stdout).toBe(stdout);
   });
 
   it("refuses what the reader refuses: its lines on stderr, nothing on stdout, exit 1", () => {
@@ -214,6 +432,9 @@ describe("aletha level", () => {
       stdout: "",
       stderr: 'metrics summary: --window must be a whole number from 1 to 3660, got "0"\n',
     });
+    const sample = level(dir, ["--min-sample", "0"]);
+    expect([sample.code, sample.stdout]).toEqual([1, ""]);
+    expect(sample.stderr).toMatch(/^metrics summary: --min-sample /u);
     expect(level(dir, ["--github", "missing.json"])).toEqual({
       code: 1,
       stdout: "",

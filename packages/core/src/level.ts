@@ -1,19 +1,48 @@
-import type { LevelColumn, LevelCriterion, LevelMeasure, LevelTable } from "./level-table.ts";
+import { RATE_SAMPLES } from "./level-table.ts";
+import type {
+  CriterionMeasure,
+  LevelColumn,
+  LevelCriterion,
+  LevelMeasure,
+  LevelTable,
+} from "./level-table.ts";
 import { SUMMARY_DECIMALS } from "./metrics-summary.ts";
 import type { SummaryRow } from "./metrics-summary.ts";
+import { SIGNAL_LIMITS } from "./repo-signals.ts";
+import type { RepoSignal, SignalResult } from "./repo-signals.ts";
 
-// K-1 maturity levels, the judgement: one row of `metrics summary` against the level table of
-// `level-table.ts`. Pure. Values are compared as the row holds them (rates rounded to four
-// decimals), so the level and `metrics summary` cannot disagree; the text is rendered from the
-// evaluation, so it cannot disagree with it either.
+// K-1 maturity levels, the judgement: one row of `metrics summary` and the repository signals of
+// one tree against the level table of `level-table.ts`. Pure. Values are compared as the row
+// holds them (rates rounded to four decimals), so the level and `metrics summary` cannot
+// disagree; the text is rendered from the evaluation, so it cannot disagree with it either.
 
-/** `not measured`: no measurement is defined, or the row's column is empty. */
+/**
+ * `not measured`: no measurement is defined, the row's column or its sample is empty, or the
+ * signals were not read.
+ */
 export type CriterionStatus = "met" | "open" | "not measured";
 
-/** One criterion judged; `value` is the row's column, `null` when not measured. */
+/** What `repoSignals` returned for one tree. */
+export type LevelSignals = Readonly<Record<RepoSignal, SignalResult>>;
+
+/** The sample of a rate that is below the table's `minSample`: the count, its column, the rule. */
+export interface SmallSample {
+  readonly column: LevelColumn;
+  readonly value: number;
+  readonly needs: number;
+}
+
+/**
+ * One criterion judged. `value` is the row's column or the signal's value, `null` when not
+ * measured. `smallSample` is set when the criterion is open because its rate rests on too few:
+ * then `value` (the rate, or `null` for an empty one) decided nothing. `detail` is the signal's
+ * one line, `null` for a column and for a signal that was not read.
+ */
 export interface CriterionResult extends LevelCriterion {
   readonly status: CriterionStatus;
   readonly value: number | null;
+  readonly smallSample: SmallSample | null;
+  readonly detail: string | null;
 }
 
 /** One level judged: met when it has criteria and all of them are met. */
@@ -25,9 +54,13 @@ export interface LevelResult {
   readonly met: boolean;
 }
 
-/** One trigger of the demotion rule judged; `not measured` when its column is empty. */
+/**
+ * One trigger of the demotion rule judged: `not measured` when its column or its sample is empty,
+ * `sample too small` when its rate rests on fewer than the table's `minSample`. Only `triggered`
+ * holds.
+ */
 export interface TriggerResult extends LevelMeasure {
-  readonly status: "triggered" | "not triggered" | "not measured";
+  readonly status: "triggered" | "not triggered" | "not measured" | "sample too small";
   readonly value: number | null;
 }
 
@@ -50,7 +83,7 @@ export interface LevelEvaluation {
 }
 
 /** Whether `value <op> threshold` holds. */
-function holds(value: number, measure: LevelMeasure): boolean {
+function holds(value: number, measure: CriterionMeasure): boolean {
   switch (measure.op) {
     case ">=":
       return value >= measure.threshold;
@@ -63,16 +96,58 @@ function holds(value: number, measure: LevelMeasure): boolean {
   }
 }
 
-function judgeCriterion(criterion: LevelCriterion, row: SummaryRow): CriterionResult {
-  const value = criterion.measure === null ? null : row[criterion.measure.reads];
-  if (criterion.measure === null || value === null) {
-    return { ...criterion, status: "not measured", value: null };
-  }
-  return { ...criterion, status: holds(value, criterion.measure) ? "met" : "open", value };
+/** What a criterion is judged on: the row, the signals (`null`: not read), the table's rule. */
+interface Inputs {
+  readonly row: SummaryRow;
+  readonly signals: LevelSignals | null;
+  readonly minSample: number;
 }
 
-function judgeTrigger(trigger: LevelMeasure, row: SummaryRow): TriggerResult {
-  const value = row[trigger.reads];
+/**
+ * The sample `column` is a rate of, judged by the rule: `enough` also for a column that is no
+ * rate, `empty` when the sample's column is, else the sample that is too small.
+ */
+function sampleOf(
+  column: LevelColumn,
+  { row, minSample }: Inputs,
+): SmallSample | "enough" | "empty" {
+  const sample = RATE_SAMPLES[column];
+  if (sample === undefined) return "enough";
+  const value = row[sample];
+  if (value === null) return "empty";
+  return value < minSample ? { column: sample, value, needs: minSample } : "enough";
+}
+
+function judgeColumn(
+  criterion: LevelCriterion,
+  measure: LevelMeasure,
+  inputs: Inputs,
+): CriterionResult {
+  const judged = { ...criterion, smallSample: null, detail: null };
+  const value = inputs.row[measure.reads];
+  const sample = sampleOf(measure.reads, inputs);
+  if (sample === "empty" || (sample === "enough" && value === null)) {
+    return { ...judged, status: "not measured", value: null };
+  }
+  if (sample !== "enough") return { ...judged, status: "open", value, smallSample: sample };
+  return { ...judged, status: value !== null && holds(value, measure) ? "met" : "open", value };
+}
+
+function judgeCriterion(criterion: LevelCriterion, inputs: Inputs): CriterionResult {
+  const measure = criterion.measure;
+  const unmeasured = { ...criterion, value: null, smallSample: null, detail: null };
+  if (measure === null) return { ...unmeasured, status: "not measured" };
+  if ("reads" in measure) return judgeColumn(criterion, measure, inputs);
+  if (inputs.signals === null) return { ...unmeasured, status: "not measured" };
+  const { value, detail } = inputs.signals[measure.signal];
+  return { ...unmeasured, status: holds(value, measure) ? "met" : "open", value, detail };
+}
+
+function judgeTrigger(trigger: LevelMeasure, inputs: Inputs): TriggerResult {
+  const value = inputs.row[trigger.reads];
+  const sample = sampleOf(trigger.reads, inputs);
+  if (sample === "empty") return { ...trigger, status: "not measured", value: null };
+  if (sample !== "enough") return { ...trigger, status: "sample too small", value };
   if (value === null) return { ...trigger, status: "not measured", value };
   return { ...trigger, status: holds(value, trigger) ? "triggered" : "not triggered", value };
 }
@@ -88,16 +163,24 @@ function highestReached(levels: readonly LevelResult[]): number | null {
 }
 
 /**
- * Judges `row`, one day of `metrics summary`, against `table`. A level without criteria is never
- * met, so it is never reached. A triggered demotion rule caps the reached level at its target.
+ * Judges `row`, one day of `metrics summary`, and `signals`, what `repoSignals` returned for the
+ * judged tree (`null` when no tree was read: every signal criterion is then not measured), against
+ * `table`. A rate over fewer than `table.minSample` (`RATE_SAMPLES`) meets no criterion and
+ * triggers no demotion. A level without criteria is never met, so it is never reached. A triggered
+ * demotion rule caps the reached level at its target.
  */
-export function evaluateLevels(table: LevelTable, row: SummaryRow): LevelEvaluation {
+export function evaluateLevels(
+  table: LevelTable,
+  row: SummaryRow,
+  signals: LevelSignals | null,
+): LevelEvaluation {
+  const inputs = { row, signals, minSample: table.minSample };
   const levels = table.levels.map((level): LevelResult => {
-    const criteria = level.criteria.map((criterion) => judgeCriterion(criterion, row));
+    const criteria = level.criteria.map((criterion) => judgeCriterion(criterion, inputs));
     const met = criteria.length > 0 && criteria.every((criterion) => criterion.status === "met");
     return { level: level.level, name: level.name, unlocks: level.unlocks, criteria, met };
   });
-  const triggers = table.demotion.when.map((trigger) => judgeTrigger(trigger, row));
+  const triggers = table.demotion.when.map((trigger) => judgeTrigger(trigger, inputs));
   const triggered = triggers.some((trigger) => trigger.status === "triggered");
   const uncapped = highestReached(levels);
   const capped = triggered && uncapped !== null && uncapped > table.demotion.to;
@@ -124,12 +207,20 @@ function windowStart(date: string, days: number): string {
 
 function criterionLine(criterion: CriterionResult): string {
   const head = `  [${criterion.status}] ${criterion.text}:`;
-  const measure = criterion.measure;
+  const { measure, value, smallSample: small } = criterion;
   if (measure === null) return `${head} no measurement defined`;
   const needs = `(needs ${measure.op} ${String(measure.threshold)})`;
-  return criterion.value === null
+  if ("signal" in measure) {
+    return criterion.detail === null || value === null
+      ? `${head} ${measure.signal} not read ${needs}`
+      : `${head} ${measure.signal} ${String(value)} ${needs}: ${criterion.detail}`;
+  }
+  if (small !== null) {
+    return `${head} sample too small: ${small.column} ${String(small.value)} (needs >= ${String(small.needs)})`;
+  }
+  return value === null
     ? `${head} ${measure.reads} is empty ${needs}`
-    : `${head} ${measure.reads} ${printed(measure.reads, criterion.value)} ${needs}`;
+    : `${head} ${measure.reads} ${printed(measure.reads, value)} ${needs}`;
 }
 
 function levelLines(level: LevelResult): string[] {
@@ -153,6 +244,7 @@ function reachedLine(evaluation: LevelEvaluation): string {
 }
 
 function triggerText(trigger: TriggerResult): string {
+  if (trigger.status === "sample too small") return `${trigger.reads} sample too small`;
   if (trigger.value === null) return `${trigger.reads} not measured`;
   const value = `${trigger.reads} ${printed(trigger.reads, trigger.value)}`;
   return trigger.status === "triggered"
@@ -167,14 +259,32 @@ function demotionLine(demotion: DemotionResult): string {
 }
 
 /**
+ * What the signals the table read do not show, one line each in table order, under a line that
+ * says what a signal is; nothing when no signal was read.
+ */
+function signalLimitLines(criteria: readonly CriterionResult[]): string[] {
+  const read = criteria.flatMap(({ measure, detail }) =>
+    measure !== null && "signal" in measure && detail !== null ? [measure.signal] : [],
+  );
+  if (read.length === 0) return [];
+  return [
+    "repository signals are files at the judged commit; not shown:",
+    ...[...new Set(read)].map((signal) => `  ${signal}: ${SIGNAL_LIMITS[signal]}`),
+  ];
+}
+
+/**
  * The evaluation as text: the row's window, then per level a line and exactly one line per
- * criterion (status first, then the measured value), the reached level and the demotion rule.
- * `row` is the row `evaluation` was computed from.
+ * criterion (status first, then the measured value, a rate's sample when it is too small, or the
+ * signal's value and detail), the reached level and the demotion rule, and for the signals that
+ * were read one line each that says what a signal does not show. `row` is the row `evaluation`
+ * was computed from.
  */
 export function levelText(evaluation: LevelEvaluation, row: SummaryRow): string {
   const days = row.window_days ?? evaluation.windowDays;
-  const emptyColumn = evaluation.levels.some((level) =>
-    level.criteria.some((criterion) => criterion.measure !== null && criterion.value === null),
+  const criteria = evaluation.levels.flatMap((level) => level.criteria);
+  const emptyColumn = criteria.some(
+    ({ measure, status }) => measure !== null && "reads" in measure && status === "not measured",
   );
   const changes =
     row.changes === null
@@ -188,5 +298,6 @@ export function levelText(evaluation: LevelEvaluation, row: SummaryRow): string 
     ...(emptyColumn
       ? ["empty columns: `aletha metrics summary` with the same options says why"]
       : []),
+    ...signalLimitLines(criteria),
   ].join("\n");
 }

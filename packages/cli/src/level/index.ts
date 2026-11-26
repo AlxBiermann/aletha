@@ -6,12 +6,13 @@ import type { LevelOptions } from "./level.ts";
 /**
  * `aletha level [--ref <ref>] [--until <date>] [--window <days>] [--min-sample <n>]
  * [--github <file>]` (K-1): the maturity levels with their criteria, judged on the numbers of
- * `aletha metrics summary` for the same options.
+ * `aletha metrics summary` for the same options and on the repository signals of the tree of the
+ * commit `--ref` names.
  */
 export function levelCommand(): Command {
   return new Command("level")
     .description(
-      "K-1 maturity levels: every level's criteria with status and measured value, the reached level and the demotion rule, from the numbers of `metrics summary`; offline",
+      "K-1 maturity levels: every level's criteria with status and measured value, the reached level and the demotion rule, from the numbers of `metrics summary` and the files of the judged commit; offline",
     )
     .option("--ref <ref>", "branch, tag or commit whose first-parent history to read", "main")
     .option("--until <YYYY-MM-DD>", "the day to judge, in UTC (default: today)")
@@ -22,8 +23,8 @@ export function levelCommand(): Command {
     )
     .option(
       "--min-sample <n>",
-      "fewest changes (CI attempts for the flake rate) in the window that give a rate (≥ 1)",
-      "1",
+      "fewest changes (CI attempts for the flake rate) in the window that give a rate (≥ 1); the default is the level table's minimum sample, which a lower value does not lower",
+      String(levelTable().minSample),
     )
     .option(
       "--github <file>",

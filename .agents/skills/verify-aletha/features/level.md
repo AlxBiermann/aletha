@@ -2,7 +2,9 @@
 covers:
   - "packages/cli/src/level/**"
   - "packages/core/src/level*"
+  - "packages/core/src/repo-signals*"
   - "packages/cli/src/metrics/summary.ts"
+  - "fixtures/level/**"
 last_verified: 2026-11-25
 status: verified
 ---
@@ -15,31 +17,53 @@ status: verified
   prints the maturity levels 0 to 4 of `docs/architecture/maturity-levels.md` for one day: a
   line with the day, its window and the number of changes, then per level a line
   (`level 2 Proven: 1 of 3 criteria met`, with `; unlocks …` where the level unlocks something)
-  and exactly one line per criterion, then `reached:` and the demotion rule. Defaults: ref
-  `main`, until today in UTC, window the level table's `windowDays` (30), min-sample 1.
-- A criterion line starts with its status, then the criterion's text and the measured value with
-  the threshold: `[met] first PR with evidence merged: evidence_changes 2 (needs >= 1)`,
-  `[open] evidence share ≥ 90 %: evidence_share 0.6667 (needs >= 0.9)`. A measured criterion
-  whose column is empty in the row is
-  `[not measured] flake rate < 2 %: flake_rate is empty (needs < 0.02)`; a criterion without a
-  measurement is `[not measured] stop gate active: no measurement defined`.
-- The numbers are those of `aletha metrics summary` for the same `--ref`, `--until`, `--window`,
-  `--min-sample` and `--github`: the command calls the same reader (`readSummary`) for the one
-  row of `--until` and never parses its output, so both commands print the same values.
-- Four criteria are measured: `evidence_changes`, `evidence_share`, `revert_rate`, and
-  `flake_rate`, which needs `--github` with a snapshot of `aletha metrics fetch` that covers the
-  window. Five have no measurement and are never met: the verify skill ran end to end, presets
-  in baseline mode, stop gate active, required checks active, ≥ 1 correction class enforced as a
-  check.
+  and exactly one line per criterion, then `reached:` and the demotion rule, then what each
+  repository signal does not show. Defaults: ref `main`, until today in UTC, window the level
+  table's `windowDays` (30), min-sample the table's `minSample` (20).
+- Four criteria read a column of `aletha metrics summary` for the same `--ref`, `--until`,
+  `--window`, `--min-sample` and `--github`: the command calls the same reader (`readSummary`)
+  for the one row of `--until` and never parses its output. Their lines:
+  `[met] first PR with evidence merged: evidence_changes 2 (needs >= 1)`,
+  `[open] evidence share ≥ 90 %: evidence_share 0.0500 (needs >= 0.9)`, and
+  `[not measured] flake rate < 2 %: flake_rate is empty (needs < 0.02)` while the row has no CI
+  attempts (no `--github`, or a window the snapshot does not cover).
+- Five criteria read a repository signal (`docs/architecture/level-signals.md`), each `>= 1`:
+  `verified-features` (the verify skill ran end to end), `ratchet-baseline` (presets in baseline
+  mode), `stop-hooks` (stop gate active), `gate-workflows` (required checks active),
+  `enforced-classes` (≥ 1 correction class enforced as a check). Their lines carry the signal's
+  value and its one line of detail, which names what was found or the first thing missing:
+  `[met] stop gate active: stop-hooks 1 (needs >= 1): the stop command is wired for claude (.claude/settings.json)`.
+- The signals are read from the tree of the commit `--ref` resolves to, through git objects
+  (`git ls-tree -r`, `git cat-file blob`): never from the working directory. A file that is
+  deleted, edited or added without a commit changes nothing; an older `--ref` is judged by the
+  files it had. Symlinks and submodule entries are not listed; a file above 1 MiB is not read,
+  and no more than 2000 files and 32 MiB in all (a file left out reads
+  `its text was not read`).
+- A signal says that files are there, not that a setting is on. After the demotion line (and the
+  `empty columns:` line) the command prints
+  `repository signals are files at the judged commit; not shown:` and one line per signal with
+  what it does not show: for `gate-workflows`, that a ruleset requires the check runs; for
+  `stop-hooks`, that a harness loads the hook; for `verified-features`, which revision of the app
+  the run drove; for `ratchet-baseline`, which rules the ESLint config applies; for
+  `enforced-classes`, that the named check exists.
+- Minimum sample: a criterion on a rate is judged only when the rate rests on at least 20 of
+  what it counts: changes for `evidence_share` and `revert_rate`, CI attempts (`ci_runs`) for
+  `flake_rate`. Below that the line reads
+  `[open] evidence share ≥ 90 %: sample too small: changes 3 (needs >= 20)` and the criterion is
+  never met, also when the rate is perfect or empty. A demotion trigger below the sample does not
+  hold and reads `revert_rate sample too small`. Counts such as `evidence_changes` have no sample.
+- `--min-sample <n>` above 20 raises that rule (`needs >= 21`); a lower value does not lower it:
+  `--min-sample 1` prints the same levels as the default.
 - `reached:` names the highest level met together with every level below it, or
   `none (level 0 is open)`. `demotion to level 2:` is `triggered` with the trigger that holds
-  (`revert_rate 0.3333 > 0.02`) or `not triggered`, each with the value of both triggers or
-  `not measured`.
+  (`revert_rate 0.0500 > 0.02`) or `not triggered`, each with the value of both triggers,
+  `not measured` or `sample too small`. Level 4 has no criteria and is never reached.
 - With `--github` the output starts with the snapshot's line
   (`github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z`, plus
   `; not compared: no GitHub origin remote`) and a blank line, as the text of `metrics summary`
-  does. When a measured column is empty, the last line is
-  ``empty columns: `aletha metrics summary` with the same options says why``.
+  does. When a column criterion is `not measured`, the line
+  ``empty columns: `aletha metrics summary` with the same options says why`` follows the demotion
+  line.
 - Exit 0 whatever the levels say: the command displays and decides nothing. Text is the only
   format; the CSV export is `metrics summary --format csv`.
 - Refusals are the reader's, unchanged on stderr with nothing on stdout, exit 1; the lines start
@@ -56,43 +80,72 @@ status: verified
 In any full clone, `aletha level` prints where `main` stands today over the last 30 days. After
 `aletha metrics fetch --since 2026-11-01`, add `--github .aletha/.cache/metrics/github.json` for
 the flake rate, with a `--window` that starts on or after the snapshot's first day.
-`--until 2026-11-25 --ref` with a full SHA pins the output so it does not change with the clock or
-the branch. During development the command is `node packages/cli/src/bin.ts level`.
+`--until 2026-11-25 --ref` with a full SHA pins the output so it does not change with the clock,
+the branch or the working directory. During development the command is
+`node packages/cli/src/bin.ts level`.
 
 ## Driving it with the CLI harness
 
-Run `node .agents/skills/verify-aletha/scripts/drive.mjs level`. It makes an empty temp repo with
-the history of the `metrics-summary` driver (fixed dates and identity): a root; `feat: a (#1)` on
-11-02 and `feat: b (#4)` on 11-03 with the bundles of `fixtures/metrics/history/`; `feat: c (#3)`
-at 11-03 23:59:59Z without a bundle; its revert at 11-05 00:00:00Z; an unresolved
-`Revert "feat: z"` on 11-06; the re-land of c on 11-07. It asserts the whole output of
-`--until 2026-11-06` (3 changes; `evidence_changes 2` met, `evidence_share 0.6667` open,
-`revert_rate 0.3333` open, the demotion rule triggered by it, exit 0), of `--until 2026-11-07`
-(`revert_rate 0.0000` met, not triggered), of `--until 2026-11-08 --window 1` (0 changes:
-`evidence_changes 0` open, both rates `is empty`), then with a copy of
-`fixtures/metrics/github/snapshot.json` (since 11-01, fetched 11-05) of
-`--until 2026-11-02 --window 2 --github github.json` (the snapshot line first; `flake_rate 0.2857`
-open and the rule triggered by it) and of the same without `--window` (the 30-day window starts
-before the snapshot: `flake_rate is empty`), and the refusals of `--until 2026-02-30` and of
-`--github missing.json`.
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs level`. It makes a temp repo (fixed
+dates and identity) with a root commit and `feat: a (#1)` on 11-02, which holds the bundle of
+`fixtures/metrics/history/1/` and every file the signals read: the files of `fixtures/level/repo/`
+(the skill `verify-app` with one `verified` feature, `.aletha/baseline.json`, `.aletha/gate.json`
+with a `ratchet check` row, the stop hook `planStopHook` plans for Claude Code, a queue with one
+class whose rule is `gate:lint`), the feature's run record, whose three sha256 the driver
+computes (its rule for the map's text, the map without its `status` and `last_verified` lines,
+is a copy of the product's `verifyRecordMapText`: the driver imports nothing from `packages/`),
+`eslint.config.ratchet.mjs` (written by the driver: a fixture may not carry that name)
+and the workflow `aletha gate workflow --cli "npx aletha"` prints. It asserts the whole output
+of:
+
+- `--until 2026-11-06` on that commit: all five signals met with their details,
+  `reached: level 1 Guarded`, level 2 open with `sample too small: changes 1 (needs >= 20)`, the
+  five lines of what the signals do not show;
+- the same while the working directory has the run record deleted and `.claude/settings.json`
+  overwritten, uncommitted: the same output;
+- after `chore: drop the run record (#2)` is committed: `verified-features 0` naming the map
+  without a record, `reached: none (level 0 is open)`;
+- `--ref <first commit>` after that: the first output again;
+- after 18 more changes on 11-04 and the revert of the last on 11-05 (20 changes): the rates are
+  judged, `evidence_share 0.0500` and `revert_rate 0.0500` open,
+  `demotion to level 2: triggered (revert_rate 0.0500 > 0.02; flake_rate not measured)`;
+- `--min-sample 1`: the same output; `--min-sample 21`:
+  `sample too small: changes 20 (needs >= 21)` and the rule not triggered;
+- `--until 2026-11-08 --window 1` (0 changes): `evidence_changes 0` open, both rates
+  `sample too small: changes 0 (needs >= 20)`;
+- with a copy of `fixtures/metrics/github/snapshot.json` (since 11-01, fetched 11-05),
+  `--until 2026-11-02 --window 2 --github github.json`: the snapshot line first,
+  `flake rate < 2 %: sample too small: ci_runs 7 (needs >= 20)`, and the same without `--window`
+  (the 30-day window starts before the snapshot: `flake_rate is empty`);
+- the refusals of `--until 2026-02-30` and of `--github missing.json`.
 
 ## Gotchas
 
-- No level is reached today, for any repository: level 0 holds a criterion without a
-  measurement (the verify skill ran end to end), and so do levels 1 and 2. Git and a
-  `metrics fetch` snapshot do not hold those five facts, and the command invents no measurement;
-  which signal stands for each is an open owner question on #23. Until then `reached:` is
-  `none (level 0 is open)` also when every measured criterion is met.
+- A `[met]` on a signal means the files are in the judged commit. Whether GitHub requires the
+  checks, a harness runs the hook or the named check exists is not read; the lines under the
+  levels say so for every run that read signals.
+- A signal recognises only the form the product writes (`aletha init`, `aletha gate workflow`,
+  `aletha verify drive --record`). This repository reaches no level: its gate row, stop hooks and
+  workflow call Stage 0 tools under `tools/`, and its feature maps have no run record
+  (`verified-features 0`, `ratchet-baseline 0`, `stop-hooks 0`, `gate-workflows 0`).
+- The signals are those of the commit `--ref` names, also with an earlier `--until`: `--until`
+  moves the window of the metrics, not the tree.
+- A fresh repository with every file reaches level 1 and stays there until its window holds 20
+  changes: `sample too small` is `open`, not `not measured`, and is not an error.
 - `--until` defaults to today in UTC, so the output changes with the clock: proofs pin `--until`
   and `--ref` to a full SHA.
 - The default 30-day window usually starts before a fresh snapshot's `since`: the flake rate is
-  then `is empty`, not zero. `aletha metrics summary` with the same options says why a column is
-  empty.
+  then `is empty`, not zero. `aletha metrics summary --min-sample 20` with the same options says
+  why a column is empty.
 - A refusal says `metrics summary:`, not `level:`: the reader's lines are printed unchanged.
 - Every value is counted in the window, `evidence_changes` included: "first PR with evidence
   merged" is open for a window without such a change, whatever came before it.
 - `--window` changes the period every value is counted in, not the criterion's text: with
   `--window 5` the line still reads `revert rate ≤ 2 % over 30 days`. Only the first output line
   shows the window used; the level table's period is the default.
-- The demotion rule can be triggered while no level is reached; it caps a reached level above 2,
-  which no repository has today.
+- The run record's hashes were taken over the files of the working directory, the signal's over
+  the blobs of the commit: in a checkout that rewrites line ends (`core.autocrlf`) or runs a
+  clean filter, `aletha verify lint` passes and `verified-features` is 0.
+- The demotion rule can be triggered while no level is reached; it caps a reached level above 2.
+- No fixture file may be named `eslint.config.*` (a protected name at any depth): the driver
+  writes `eslint.config.ratchet.mjs` into the temp repo at run time.

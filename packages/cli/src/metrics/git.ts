@@ -153,3 +153,69 @@ export function readBundleAt(sha: string, dir: string, cwd: string): BundleFiles
   const entries = found.map(({ name, isFile }) => ({ name, isFile }));
   return { text: git(["cat-file", "blob", bundle.oid], cwd) ?? "", entries };
 }
+
+/** One regular file in the tree of a commit: its repo-relative path, blob id and size in bytes. */
+export interface TreeFile {
+  readonly path: string;
+  readonly oid: string;
+  readonly size: number;
+}
+
+/** One `git ls-tree -l -z` line: `<mode> <type> <oid> <size or ->\t<path>`. */
+const SIZED_ENTRY = /^(\d+) (\w+) ([0-9a-f]+) +(\d+|-)\t(.*)$/s;
+
+function treeFile(line: string): TreeFile | null {
+  const match = SIZED_ENTRY.exec(line);
+  if (match === null) return null;
+  const [, mode, type, oid = "", size = "", path = ""] = match;
+  const regular = type === "blob" && (mode === "100644" || mode === "100755");
+  return regular ? { path, oid, size: Number(size) } : null;
+}
+
+/**
+ * The regular files in the whole tree of commit `sha` (`git ls-tree -r`), whatever the working
+ * directory holds. A symlink (mode 120000) and a submodule entry (a commit) are not listed, so
+ * nothing is followed out of the tree.
+ */
+export function readTreeFiles(sha: string, cwd: string): TreeFile[] {
+  const listing = git(["ls-tree", "-r", "-z", "-l", "--full-tree", sha], cwd) ?? "";
+  return listing.split("\0").flatMap((line) => treeFile(line) ?? []);
+}
+
+/** How much `readTreeTexts` reads: bytes per blob, bytes and blobs in all. */
+export interface TextBounds {
+  readonly fileBytes: number;
+  readonly totalBytes: number;
+  readonly files: number;
+}
+
+/**
+ * The text of each of `paths` that `files` (of `readTreeFiles`) lists, by path, read from the
+ * blob (`git cat-file blob`, which runs no textconv or filter), in the order of `paths`. Left out:
+ * a path the commit lacks, a blob larger than `bounds.fileBytes`, every blob once `bounds.files`
+ * reads were tried (one git process each, also for a blob git cannot read), a blob that would
+ * take the sum above `bounds.totalBytes`, and a blob git cannot read. Bytes that are no UTF-8
+ * become U+FFFD.
+ */
+export function readTreeTexts(
+  files: readonly TreeFile[],
+  paths: readonly string[],
+  cwd: string,
+  bounds: TextBounds,
+): Record<string, string> {
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  const texts = new Map<string, string>();
+  let tried = 0;
+  let bytes = 0;
+  for (const path of paths) {
+    const file = byPath.get(path);
+    if (file === undefined || file.size > bounds.fileBytes) continue;
+    if (tried >= bounds.files || bytes + file.size > bounds.totalBytes) continue;
+    tried += 1;
+    const text = git(["cat-file", "blob", file.oid], cwd, true);
+    if (text === null) continue;
+    bytes += file.size;
+    texts.set(path, text);
+  }
+  return Object.fromEntries(texts);
+}

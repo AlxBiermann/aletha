@@ -1,0 +1,17 @@
+file:///Users/alexanderbiermann/Develop/trellis-worktrees/486/packages/core/src/level-table.ts:208
+  throw new LevelTableError(issueLines(result.error.issues));
+        ^
+
+LevelTableError: levels.0.criteria.0.measure.signal: `ruleset` is no repository signal (verified-features, ratchet-baseline, stop-hooks, gate-workflows, enforced-classes)
+    at parseLevelTable (file:///Users/alexanderbiermann/Develop/trellis-worktrees/486/packages/core/src/level-table.ts:208:9)
+    at file:///Users/alexanderbiermann/Develop/trellis-worktrees/486/[eval1]:1:170
+    at ModuleJob.run (node:internal/modules/esm/module_job:430:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:268:26)
+    at async ModuleLoader.executeModuleJob (node:internal/modules/esm/loader:265:20)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  issues: [
+    'levels.0.criteria.0.measure.signal: `ruleset` is no repository signal (verified-features, ratchet-baseline, stop-hooks, gate-workflows, enforced-classes)'
+  ]
+}
+
+Node.js v24.14.1

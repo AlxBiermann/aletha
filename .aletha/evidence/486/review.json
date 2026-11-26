@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 486,
+  "reviewer": "omp task subagent (three rounds: Review486, Review486b, Review486c)",
+  "changedHash": "04567684870dd820acf0f79a6ab67a6e7e611ef971fbe3e672916fe3590e9f05",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/maturity-levels.md",
+      "line": 96,
+      "summary": "The doc says the blob hash is \"the one `aletha verify drive --record` stored\", but the record hashes working-tree bytes (packages/cli/src/verify-skill/record.ts:38) while `level` hashes the git blob, so a checkout with `core.autocrlf`, `eol=crlf` or a clean filter gives `verified-features 0` although `verify lint` passes; state this limit here, in level-signals.md and in summary.md's risks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/metrics/git.ts",
+      "line": 198,
+      "summary": "`readTreeTexts` bounds each blob at 1 MiB but not the number of files or the total bytes, and holds every text in memory at once, so a judged repository with very many feature maps or workflows costs one `git cat-file` process each and unbounded memory; add a count or total-bytes bound whose signal says `its text was not read`, or name the memory risk in summary.md beside the slowness it already admits.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/486/summary.md",
+      "line": 30,
+      "summary": "\"76 for this repository\" matches neither the pinned commit `f35f907` (74 paths from `signalPaths`) nor HEAD (80); give the number together with the commit it was counted at.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/level.mjs",
+      "line": 120,
+      "summary": "`runRecord` re-implements the map-text rule with its own regex `/^(status|last_verified):/` over all lines instead of the product's `verifyRecordMapText` (frontmatter lines only), a private copy that can drift; import the core function as the unit test does, or say in level.md that the driver's rule is a copy.",
+      "resolution": "wontfix: a driver is dependency-free and imports nothing from packages/; features/level.md now says that the driver's rule is a copy of verifyRecordMapText, as the finding offers"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/metrics/git.test.ts",
+      "line": null,
+      "summary": "No test shows that `readTreeFiles`/`readTreeTexts` start no program under a hostile repository config (`core.fsmonitor`, a textconv), as `changes.test.ts:252` does for the log reader; they are safe only because they go through the shared `git()`, so add one such case to keep a later bypass from passing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/metrics/git.ts",
+      "line": 211,
+      "summary": "The `files` bound compares `texts.size`, which grows only on a successful read, so blobs that `git ls-tree -l` sizes but `git cat-file` cannot read each cost a spawn without ever reaching the bound (reproduced: bound 1, three corrupt loose blobs first, the fourth was still read); count attempts before the spawn and add a test with an unreadable blob.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/486/summary.md",
+      "line": 29,
+      "summary": "The sentence that a judged repository \"cannot make the command start a process per file without end\" (and the comment \"nothing is read past the bounds, whatever the judged repository holds\" in `packages/cli/src/level/level.ts:20`) claims more than the code does, because failed reads are not counted; fix the counter as above or word it as \"at most 2000 files read successfully\".",
+      "resolution": "fixed"
+    }
+  ]
+}

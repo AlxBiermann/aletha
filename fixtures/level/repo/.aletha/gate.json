@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "id": "test",
+      "run": "npm run test"
+    },
+    {
+      "id": "ratchet",
+      "run": "mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { npx eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ \"$?\" -eq 1 ]; } && npx aletha ratchet check --eslint-json .aletha/.cache/ratchet-eslint.json --base refs/remotes/origin/main",
+      "phase": "static"
+    }
+  ]
+}

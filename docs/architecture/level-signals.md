@@ -1,11 +1,13 @@
 # Level signals
 
-Five criteria of the [maturity levels](maturity-levels.md) cannot be read from git history or a `aletha metrics fetch` snapshot. The owner decided on 2026-11-25 (#23) that each is read from the repository itself: from the files a repository has when it uses Aletha. `packages/core/src/repo-signals.ts` holds the five signals (#485). No command prints them yet and the level table does not read them yet: that is the next slice (#486).
+Five criteria of the [maturity levels](maturity-levels.md) cannot be read from git history or a `aletha metrics fetch` snapshot. The owner decided on 2026-11-25 (#23) that each is read from the repository itself: from the files a repository has when it uses Aletha. `packages/core/src/repo-signals.ts` holds the five signals (#485). The level table reads each as the measure of one criterion (`{ signal, op, threshold }`, each `>= 1`), and `aletha level` reads them from the tree of the judged commit and prints them (#486).
 
 - **A signal counts files, not settings.** Each signal is a number with one line of `detail`. On a signal, `met` means "the files are there", never "the setting is on": no signal asks GitHub, a harness or a developer's machine anything. `SIGNAL_LIMITS` holds, per signal, the one line that says what it does not show; the command prints it under the levels.
 - **Only the product's own form is recognised.** Each signal looks for exactly what the product's planner or command writes. A repository that reaches the same effect another way (a wrapper script, a hand-written workflow, a hook that calls its own launcher) is not counted, and `detail` says what was looked for and in which file.
 - **Pure.** `repoSignals(files, sha256)` takes `RepoFiles`: `paths`, the repo-relative paths of the regular files of one tree (a commit), and `texts`, the text of the files the signals read. `signalPaths(paths)` names those files, so the caller loads only them. `sha256` is the caller's hash of a text, because core imports no `node:` module. Nothing throws for a file that is missing, absent from `texts`, no JSON or invalid by its schema: that signal is 0 and its `detail` names the file and the first problem.
 - **One line.** Every `detail` is one line of at most 600 characters, also when a path or a file's content holds a line break, another control character (a tab, an escape) or is very long: each run of control characters becomes one blank, and a longer line is cut and ends with `…`. The `value` is never cut.
+- **Read at the judged commit.** `aletha level` lists the regular files of the tree of the commit `--ref` names (`readTreeFiles`: `git ls-tree -r`, no symlink, no submodule entry) and reads the blobs of the paths `signalPaths` picks from that listing (`readTreeTexts`: `git cat-file blob`), both in `packages/cli/src/metrics/git.ts`. The working directory is never read and a path never comes from a file's content. Bounds: a blob above 1 MiB is not read, and no more than 2000 blobs and 32 MiB in all, in the order of the listing; the signal of a file left out says `its text was not read`. The hash is the sha256 of the blob's text as UTF-8.
+- **Printed with its limit.** A signal criterion prints as `[met] stop gate active: stop-hooks 1 (needs >= 1): <detail>`. Under the levels the command prints `repository signals are files at the judged commit; not shown:` and, per signal the table reads, one line `<signal>: <its text of SIGNAL_LIMITS>`: the "Does not show" line of each section below in one sentence.
 
 ## The five signals
 
@@ -24,6 +26,7 @@ Five criteria of the [maturity levels](maturity-levels.md) cannot be read from g
 - **Does not show:** which revision of the app that run drove, that the feature still passes, or that the command wrote the record: a record written by hand with the right hashes passes.
 - **Not counted:** a `verified` map without a record; a record whose hash of a file differs from the file, or that names a file the tree lacks; a record with a `verdict` other than `ok`, another feature or another date than `last_verified`; a record beside a `draft` or `stale` map; anything in a skill folder whose name is not `verify-…`.
 - **Text, not bytes.** The caller hashes the text it read. A skill file that is not valid UTF-8 does not give the hash the record holds, which was taken over the file's bytes, and its feature is not counted.
+- **The blob, not the checkout.** `aletha verify drive --record` hashes the bytes in the working directory; `aletha level` hashes the blob of the commit. They agree while the checkout holds the bytes git stored. Where the checkout rewrites a skill file (`core.autocrlf`, an `eol=crlf` attribute, a clean filter), `aletha verify lint` passes on the working directory and the signal counts 0 for the commit.
 
 ### `ratchet-baseline`
 
@@ -67,8 +70,12 @@ The signals read over this repository's tree at `e3e8f14` (2735 regular files, 7
 
 Four signals are 0 because this repository still reaches these effects through its Stage 0 tools under `tools/` ([self-hosting.md](self-hosting.md)), which is the "other way" a signal does not recognise, and because its feature maps were marked verified without `--record`. These values change when the repository uses the product's own forms, not by loosening a signal.
 
+`aletha level --ref f35f907fb25d8a9804aacee368a2c472a38758b9 --until 2026-11-25` prints the same five values from the product's own reader and, with them, `reached: none (level 0 is open)`: levels 0 and 1 each hold a signal at 0 ([maturity-levels.md](maturity-levels.md#aletha-level)).
+
 ## What the tests show
 
 - `packages/core/src/repo-signals.test.ts` holds, per signal, the counted form and each case of "Not counted" above with inline text, and `signalPaths`. One group pins planners and signals together: for every harness the content `planStopHook` returns is wired, the text `renderGateWorkflow` returns counts as one gate workflow, and the config name `initialGateConfig` passes to ESLint is one the signal looks for. A planner that changes its form makes that group red.
 - `packages/core/src/init-hooks.test.ts` holds `stopHookPath` and `stopHookWired` per harness.
-- **Not tested here:** no file is read from a disk or from git; the reader of the tree comes with the command (#486).
+- `packages/cli/src/metrics/git.test.ts` holds the two readers of a commit's tree on temp repositories: a symlink and a submodule entry are not listed; the commit is read whatever the working directory and a later commit hold; a path the commit lacks and a blob above the bound give no text; CRLF and a BOM stay.
+- `packages/cli/src/level/level.test.ts` builds a repository from the planners' output (`initialGateConfig`, `ratchetEslintConfig`, `planStopHook` for the four harnesses, `renderGateWorkflow`), a run record with real sha256 and a queue with one enforced class: the command prints 1, 1, 4, 1 and 1 and `reached: level 1 Guarded`, and the same for that commit while the working directory has lost the record. The `level` driver does the same end to end with the files of `fixtures/level/repo/`.
+- **Not tested:** a repository that `aletha init` itself set up and `aletha verify drive --record` itself recorded, read by `aletha level` in one run; the tests join the planners' output and a record they compute.

@@ -1,9 +1,12 @@
 // Driver of features/level.md: `aletha level`. Contract: ../SKILL.md.
-import { cpSync } from "node:fs";
-import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import {
+  DriveFailure,
   FIXTURES,
   OWNER_MARKER,
+  aletha,
   commitAt,
   expectExact,
   gitAt,
@@ -15,128 +18,330 @@ export const fixtures = [
   "metrics/history/1/evidence.json",
   "metrics/history/1/P1.txt",
   "metrics/history/1/P2.txt",
-  "metrics/history/4/evidence.json",
-  "metrics/history/4/P1.txt",
   "metrics/github/snapshot.json",
+  "level/repo/.agents/skills/verify-app/app.mjs",
+  "level/repo/.agents/skills/verify-app/drivers/counter.mjs",
+  "level/repo/.agents/skills/verify-app/features/counter.md",
+  "level/repo/.aletha/baseline.json",
+  "level/repo/.aletha/corrections.jsonl",
+  "level/repo/.aletha/gate.json",
+  "level/repo/.claude/settings.json",
 ];
 
+const SKILL = ".agents/skills/verify-app";
+const RECORD = `${SKILL}/features/counter.run.json`;
+const UNTIL = ["--until", "2026-11-06"];
 const SNAPSHOT_LINE =
   "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z; not compared: no GitHub origin remote";
 const EMPTY_COLUMNS = "empty columns: `aletha metrics summary` with the same options says why";
 const FLAKE_EMPTY = "  [not measured] flake rate < 2 %: flake_rate is empty (needs < 0.02)";
+const SHARE = "  [open] evidence share ≥ 90 %:";
+const REVERT = "revert rate ≤ 2 % over 30 days:";
+const QUIET =
+  "demotion to level 2: not triggered (revert_rate sample too small; flake_rate not measured)";
+
+/** The criterion lines of the five signals when the temp repository holds all their files. */
+const SIGNALS = {
+  verified:
+    "  [met] the verify skill ran end to end: verified-features 1 (needs >= 1): 1 of 1 feature map(s) under .agents/skills/verify-<app>/features/<id>.md verified by their run record",
+  baseline:
+    '  [met] presets in baseline mode: ratchet-baseline 1 (needs >= 1): .aletha/baseline.json is valid, eslint.config.ratchet.mjs exists, check "ratchet" of .aletha/gate.json runs ratchet check',
+  hooks:
+    "  [met] stop gate active: stop-hooks 1 (needs >= 1): the stop command is wired for claude (.claude/settings.json)",
+  workflows:
+    '  [met] required checks active: gate-workflows 1 (needs >= 1): a pull_request trigger, "gate run --results" and "gate publish --results" in .github/workflows/aletha.yml',
+  classes:
+    "  [met] ≥ 1 correction class enforced as a check: enforced-classes 1 (needs >= 1): .aletha/corrections.jsonl: a gate:, ci: or hook: rule on loose-parse",
+};
+
+const NO_RECORD = `  [open] the verify skill ran end to end: verified-features 0 (needs >= 1): ${SKILL}/features/counter.md: status verified without a run record that backs it (no record features/counter.run.json); none of 1 feature map(s) is verified by a run record`;
+
+/** What the command prints under the levels once it read the signals: what none of them shows. */
+const LIMITS = [
+  "repository signals are files at the judged commit; not shown:",
+  "  verified-features: does not show which revision of the app the recorded run drove, that the feature still passes, or that the command wrote the record (a record written by hand with the right hashes passes)",
+  "  ratchet-baseline: does not show which rules or presets the ESLint config applies (it is code and is never run), that the row's command really reaches `aletha ratchet check`, or that the baseline came from a lint run of this tree",
+  "  stop-hooks: does not show that anyone uses the harness, that it loads project hooks on a developer's machine (trust prompts, hooks switched off), that the command resolves there, or that a session was ever held by the gate",
+  '  gate-workflows: does not show that a ruleset or branch protection requires the check runs (a repository setting, not a file: the criterion\'s word "required" is not proven), that Actions is enabled, or that the workflow ever ran or passed',
+  "  enforced-classes: does not show that the named check exists, that it runs, or that it fails on the cited mistake; the prefixes gate:, ci: and hook: are a naming convention and are not compared with .aletha/gate.json, the workflows or the hook files",
+];
 
 /**
- * The whole output for one day. The five criteria without a measurement and the level lines that
- * never change are written here once; each case gives its window line, the number of met criteria
- * of levels 0, 2 and 3, the four measured criterion lines and the demotion line.
+ * The whole output for one day of the temp repository. The lines of the four signals that never
+ * change and the level lines are written here once; each case gives its window line, the number
+ * of met criteria of levels 0, 2 and 3, the line of the verify signal, the four criterion lines
+ * that rest on the row, the reached level and the demotion line.
  */
-function report({ window, met, evidence, share, flake, revert, demotion, empty = false }) {
+function report({
+  window,
+  met,
+  verified = SIGNALS.verified,
+  evidence,
+  share,
+  flake = FLAKE_EMPTY,
+  ...rest
+}) {
+  const { revert, reached, demotion = QUIET, empty = true } = rest;
   return [
     window,
     `level 0 Verified: ${met[0]} of 2 criteria met`,
-    "  [not measured] the verify skill ran end to end: no measurement defined",
+    verified,
     evidence,
-    "level 1 Guarded: 0 of 3 criteria met",
-    "  [not measured] presets in baseline mode: no measurement defined",
-    "  [not measured] stop gate active: no measurement defined",
-    "  [not measured] required checks active: no measurement defined",
+    "level 1 Guarded: 3 of 3 criteria met",
+    SIGNALS.baseline,
+    SIGNALS.hooks,
+    SIGNALS.workflows,
     `level 2 Proven: ${met[1]} of 3 criteria met`,
     share,
-    "  [not measured] ≥ 1 correction class enforced as a check: no measurement defined",
+    SIGNALS.classes,
     flake,
     `level 3 Parallel: ${met[2]} of 1 criteria met; unlocks auto-merge on a path allowlist, parallel agents`,
     revert,
     "level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing",
-    "reached: none (level 0 is open)",
+    `reached: ${reached}`,
     demotion,
     ...(empty ? [EMPTY_COLUMNS] : []),
+    ...LIMITS,
     "",
   ].join("\n");
 }
 
-/** Copies the fixture bundle of `issue` into `.aletha/evidence/<issue>/` of `repo`. */
-function addBundle(repo, issue) {
-  cpSync(
-    join(FIXTURES, "metrics/history", String(issue)),
-    join(repo, ".aletha/evidence", String(issue)),
-    { recursive: true },
-  );
+function write(repo, path, content) {
+  mkdirSync(dirname(join(repo, path)), { recursive: true });
+  writeFileSync(join(repo, path), content);
+}
+
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+
+/**
+ * The run record `aletha verify drive counter --record` writes for the fixture skill: the sha256
+ * of `app.mjs`, of the driver and of the map without its `status` and `last_verified` lines.
+ */
+function runRecord(repo) {
+  const text = (file) => readFileSync(join(repo, SKILL, file), "utf8");
+  const map = text("features/counter.md")
+    .split("\n")
+    .filter((line) => !/^(status|last_verified):/.test(line))
+    .join("\n");
+  const files = {
+    "app.mjs": sha256(text("app.mjs")),
+    "drivers/counter.mjs": sha256(text("drivers/counter.mjs")),
+    "features/counter.md": sha256(map),
+  };
+  const record = {
+    schema: 1,
+    feature: "counter",
+    verdict: "ok",
+    date: "2026-11-02",
+    aletha: "0.0.0",
+    files,
+  };
+  return `${JSON.stringify(record, null, 2)}\n`;
 }
 
 /**
- * The history of the `metrics-summary` driver with fixed dates and identity: three changes (a and
- * b with a bundle, c without), the revert of c merged at 11-05 00:00:00Z, an unresolved revert on
- * 11-06, and the re-land of c on 11-07.
+ * A temp repository with a root commit and `feat: a (#1)` on 11-02, which holds a passing bundle
+ * and every file the five signals read: the fixture skill with its run record, the baseline, the
+ * gate config with a `ratchet check` row, an ESLint config of baseline mode (written here: a
+ * fixture may not carry that name), the stop hook of Claude Code, the workflow
+ * `aletha gate workflow` prints, and a queue with one enforced class. Returns the directory.
  */
-function buildHistory(repo) {
+function buildRepo() {
+  const repo = makeTempDir();
   initRepo(repo, [OWNER_MARKER]);
   commitAt(repo, "chore: root", "2026-11-01T09:00:00Z", { "README.md": "widgets\n" });
-  addBundle(repo, 1);
-  commitAt(repo, "feat: a (#1)", "2026-11-02T10:00:00+01:00", { "a.txt": "a\n" });
-  addBundle(repo, 4);
-  commitAt(repo, "feat: b (#4)", "2026-11-03T09:00:00Z", { "b.txt": "b\n" });
-  const c = commitAt(repo, "feat: c (#3)", "2026-11-03T23:59:59Z", { "c.txt": "c\n" });
-  gitAt(["revert", "--no-edit", c], repo, "2026-11-05T00:00:00Z");
-  const revert = gitAt(["rev-parse", "HEAD"], repo, "2026-11-05T00:00:00Z");
-  commitAt(repo, 'Revert "feat: z"', "2026-11-06T09:00:00Z", { "z.txt": "z\n" });
-  gitAt(["revert", "--no-edit", revert], repo, "2026-11-07T09:00:00Z");
+  cpSync(join(FIXTURES, "level/repo"), repo, { recursive: true });
+  cpSync(join(FIXTURES, "metrics/history/1"), join(repo, ".aletha/evidence/1"), {
+    recursive: true,
+  });
+  write(repo, RECORD, runRecord(repo));
+  write(repo, "eslint.config.ratchet.mjs", "export default [];\n");
+  const workflow = aletha(["gate", "workflow", "--cli", "npx aletha"], repo);
+  if (workflow.code !== 0) throw new DriveFailure(`gate workflow: ${workflow.out}`);
+  write(repo, ".github/workflows/aletha.yml", workflow.out);
+  commitAt(repo, "feat: a (#1)", "2026-11-02T10:00:00+01:00", {});
+  return repo;
 }
 
-export default function drive() {
-  const repo = makeTempDir();
-  buildHistory(repo);
+/** With every signal file committed: level 1 is reached, the sample of 1 change holds level 2. */
+function driveSignals(repo) {
+  const small = "sample too small: changes 1 (needs >= 20)";
+  const out = report({
+    window: "2026-11-06: 30 days, 2026-10-08 to 2026-11-06, 1 change",
+    met: [2, 1, 0],
+    evidence: "  [met] first PR with evidence merged: evidence_changes 1 (needs >= 1)",
+    share: `${SHARE} ${small}`,
+    revert: `  [open] ${REVERT} ${small}`,
+    reached: "level 1 Guarded",
+  });
   expectExact({
     label:
-      "a reverted change: met, open and unmeasured criteria each with the value, no level reached, the demotion rule triggered; exit 0",
-    args: ["level", "--until", "2026-11-06"],
+      "a commit with the files of all five signals: level 1 reached, level 2 open because 1 change is no sample, what the signals do not show under the levels; exit 0",
+    args: ["level", ...UNTIL],
+    cwd: repo,
+    exit: 0,
+    out,
+  });
+  rmSync(join(repo, RECORD));
+  write(repo, ".claude/settings.json", "{}\n");
+  expectExact({
+    label:
+      "the same commit while the working directory lost the run record and its stop hook, uncommitted: the same output, the tree is read and not the directory",
+    args: ["level", ...UNTIL],
+    cwd: repo,
+    exit: 0,
+    out,
+  });
+  gitAt(["checkout", "--", ".claude/settings.json"], repo, "2026-11-03T09:00:00Z");
+  const first = gitAt(["rev-parse", "HEAD"], repo, "2026-11-03T09:00:00Z");
+  commitAt(repo, "chore: drop the run record (#2)", "2026-11-03T09:00:00Z", {});
+  const twoSmall = "sample too small: changes 2 (needs >= 20)";
+  expectExact({
+    label:
+      "the commit that removes the run record: verified-features 0 with the map it found, level 0 open, no level reached though level 1 is met",
+    args: ["level", ...UNTIL],
     cwd: repo,
     exit: 0,
     out: report({
-      window: "2026-11-06: 30 days, 2026-10-08 to 2026-11-06, 3 changes",
-      met: [1, 0, 0],
-      evidence: "  [met] first PR with evidence merged: evidence_changes 2 (needs >= 1)",
-      share: "  [open] evidence share ≥ 90 %: evidence_share 0.6667 (needs >= 0.9)",
-      flake: FLAKE_EMPTY,
-      revert: "  [open] revert rate ≤ 2 % over 30 days: revert_rate 0.3333 (needs <= 0.02)",
-      demotion:
-        "demotion to level 2: triggered (revert_rate 0.3333 > 0.02; flake_rate not measured)",
-      empty: true,
+      window: "2026-11-06: 30 days, 2026-10-08 to 2026-11-06, 2 changes",
+      met: [1, 1, 0],
+      verified: NO_RECORD,
+      evidence: "  [met] first PR with evidence merged: evidence_changes 1 (needs >= 1)",
+      share: `${SHARE} ${twoSmall}`,
+      revert: `  [open] ${REVERT} ${twoSmall}`,
+      reached: "none (level 0 is open)",
     }),
   });
   expectExact({
-    label: "the day of the re-land: the revert rate is met again and the rule is not triggered",
-    args: ["level", "--until", "2026-11-07"],
+    label: "--ref with the first commit's SHA after that: its tree still holds the record",
+    args: ["level", ...UNTIL, "--ref", first],
+    cwd: repo,
+    exit: 0,
+    out,
+  });
+}
+
+/**
+ * 18 more changes on 11-04 and the revert of the last on 11-05: 20 changes, one reverted. The
+ * rates now rest on a sample: both are open at 0.0500 and the revert rate triggers the demotion.
+ */
+function driveSample(repo) {
+  let last = "";
+  for (let change = 3; change <= 20; change += 1) {
+    const file = { [`change-${change}.txt`]: `${change}\n` };
+    last = commitAt(repo, `feat: change ${change} (#${change})`, "2026-11-04T09:00:00Z", file);
+  }
+  gitAt(["revert", "--no-edit", last], repo, "2026-11-05T00:00:00Z");
+  const window = "2026-11-06: 30 days, 2026-10-08 to 2026-11-06, 20 changes";
+  const evidence = "  [met] first PR with evidence merged: evidence_changes 1 (needs >= 1)";
+  const measured = report({
+    window,
+    met: [1, 1, 0],
+    verified: NO_RECORD,
+    evidence,
+    share: `${SHARE} evidence_share 0.0500 (needs >= 0.9)`,
+    revert: `  [open] ${REVERT} revert_rate 0.0500 (needs <= 0.02)`,
+    reached: "none (level 0 is open)",
+    demotion: "demotion to level 2: triggered (revert_rate 0.0500 > 0.02; flake_rate not measured)",
+  });
+  expectExact({
+    label:
+      "20 changes, one reverted: the rates are judged, the revert rate is open at 0.0500 and triggers the demotion rule",
+    args: ["level", ...UNTIL],
+    cwd: repo,
+    exit: 0,
+    out: measured,
+  });
+  expectExact({
+    label: "--min-sample 1 does not lower the table's minimum of 20: the same output",
+    args: ["level", ...UNTIL, "--min-sample", "1"],
+    cwd: repo,
+    exit: 0,
+    out: measured,
+  });
+  const small = "sample too small: changes 20 (needs >= 21)";
+  expectExact({
+    label: "--min-sample 21 raises it: 20 changes are no sample, the rule does not hold",
+    args: ["level", ...UNTIL, "--min-sample", "21"],
     cwd: repo,
     exit: 0,
     out: report({
-      window: "2026-11-07: 30 days, 2026-10-09 to 2026-11-07, 3 changes",
-      met: [1, 0, 1],
-      evidence: "  [met] first PR with evidence merged: evidence_changes 2 (needs >= 1)",
-      share: "  [open] evidence share ≥ 90 %: evidence_share 0.6667 (needs >= 0.9)",
-      flake: FLAKE_EMPTY,
-      revert: "  [met] revert rate ≤ 2 % over 30 days: revert_rate 0.0000 (needs <= 0.02)",
-      demotion: "demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)",
-      empty: true,
+      window,
+      met: [1, 1, 0],
+      verified: NO_RECORD,
+      evidence,
+      share: `${SHARE} ${small}`,
+      revert: `  [open] ${REVERT} ${small}`,
+      reached: "none (level 0 is open)",
     }),
   });
+  const none = "sample too small: changes 0 (needs >= 20)";
   expectExact({
-    label: "--window 1 on a day without changes: the count is open at 0, the rates are empty",
+    label: "--window 1 on a day without changes: the count is open at 0, the rates have no sample",
     args: ["level", "--until", "2026-11-08", "--window", "1"],
     cwd: repo,
     exit: 0,
     out: report({
       window: "2026-11-08: 1 day, 2026-11-08 to 2026-11-08, 0 changes",
-      met: [0, 0, 0],
+      met: [0, 1, 0],
+      verified: NO_RECORD,
       evidence: "  [open] first PR with evidence merged: evidence_changes 0 (needs >= 1)",
-      share: "  [not measured] evidence share ≥ 90 %: evidence_share is empty (needs >= 0.9)",
-      flake: FLAKE_EMPTY,
-      revert:
-        "  [not measured] revert rate ≤ 2 % over 30 days: revert_rate is empty (needs <= 0.02)",
-      demotion:
-        "demotion to level 2: not triggered (revert_rate not measured; flake_rate not measured)",
-      empty: true,
+      share: `${SHARE} ${none}`,
+      revert: `  [open] ${REVERT} ${none}`,
+      reached: "none (level 0 is open)",
     }),
   });
+}
+
+/**
+ * The flake rate from `fixtures/metrics/github/snapshot.json` (since 11-01, fetched 11-05): 7
+ * counted CI attempts on 11-01 and 11-02, too few for a rate that counts. The 30-day window
+ * starts before the snapshot's `since` and has no attempts at all.
+ */
+function driveGithub(repo) {
+  cpSync(join(FIXTURES, "metrics/github/snapshot.json"), join(repo, "github.json"));
+  const args = ["level", "--until", "2026-11-02", "--github", "github.json"];
+  const small = "sample too small: changes 1 (needs >= 20)";
+  const row = {
+    met: [1, 1, 0],
+    verified: NO_RECORD,
+    evidence: "  [met] first PR with evidence merged: evidence_changes 1 (needs >= 1)",
+    share: `${SHARE} ${small}`,
+    revert: `  [open] ${REVERT} ${small}`,
+    reached: "none (level 0 is open)",
+  };
+  expectExact({
+    label:
+      "--github --window 2: the snapshot's line first; 7 CI attempts are no sample for the flake rate, as criterion and as trigger",
+    args: [...args, "--window", "2"],
+    cwd: repo,
+    exit: 0,
+    out: `${SNAPSHOT_LINE}\n\n${report({
+      ...row,
+      window: "2026-11-02: 2 days, 2026-11-01 to 2026-11-02, 1 change",
+      flake: "  [open] flake rate < 2 %: sample too small: ci_runs 7 (needs >= 20)",
+      demotion:
+        "demotion to level 2: not triggered (revert_rate sample too small; flake_rate sample too small)",
+      empty: false,
+    })}`,
+  });
+  expectExact({
+    label:
+      "--github with the table's 30-day window, which starts before the snapshot: the flake rate is not measured",
+    args,
+    cwd: repo,
+    exit: 0,
+    out: `${SNAPSHOT_LINE}\n\n${report({
+      ...row,
+      window: "2026-11-02: 30 days, 2026-10-04 to 2026-11-02, 1 change",
+    })}`,
+  });
+}
+
+export default function drive() {
+  const repo = buildRepo();
+  driveSignals(repo);
+  driveSample(repo);
   driveGithub(repo);
   expectExact({
     label: "an impossible date is refused with the reader's line, naming the option",
@@ -155,51 +360,5 @@ export default function drive() {
       "fix: write it with `aletha metrics fetch --since <YYYY-MM-DD> --out missing.json`",
       "",
     ].join("\n"),
-  });
-}
-
-/**
- * The flake rate from `fixtures/metrics/github/snapshot.json` (since 11-01, fetched 11-05): 7
- * counted CI attempts on 11-01 and 11-02, 2 of them flaky. A window the snapshot covers has the
- * rate; the 30-day window starts before the snapshot's `since` and has none.
- */
-function driveGithub(repo) {
-  cpSync(join(FIXTURES, "metrics/github/snapshot.json"), join(repo, "github.json"));
-  const args = ["level", "--until", "2026-11-02", "--github", "github.json"];
-  const evidence = "  [met] first PR with evidence merged: evidence_changes 1 (needs >= 1)";
-  const share = "  [met] evidence share ≥ 90 %: evidence_share 1.0000 (needs >= 0.9)";
-  const revert = "  [met] revert rate ≤ 2 % over 30 days: revert_rate 0.0000 (needs <= 0.02)";
-  expectExact({
-    label:
-      "--github --window 2: the snapshot's line first, the flake rate open at 0.2857, the demotion rule triggered by it",
-    args: [...args, "--window", "2"],
-    cwd: repo,
-    exit: 0,
-    out: `${SNAPSHOT_LINE}\n\n${report({
-      window: "2026-11-02: 2 days, 2026-11-01 to 2026-11-02, 1 change",
-      met: [1, 1, 1],
-      evidence,
-      share,
-      flake: "  [open] flake rate < 2 %: flake_rate 0.2857 (needs < 0.02)",
-      revert,
-      demotion: "demotion to level 2: triggered (revert_rate 0.0000; flake_rate 0.2857 > 0.02)",
-    })}`,
-  });
-  expectExact({
-    label:
-      "--github with the table's 30-day window, which starts before the snapshot: the flake rate is empty",
-    args,
-    cwd: repo,
-    exit: 0,
-    out: `${SNAPSHOT_LINE}\n\n${report({
-      window: "2026-11-02: 30 days, 2026-10-04 to 2026-11-02, 1 change",
-      met: [1, 1, 1],
-      evidence,
-      share,
-      flake: FLAKE_EMPTY,
-      revert,
-      demotion: "demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)",
-      empty: true,
-    })}`,
   });
 }

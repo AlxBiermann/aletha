@@ -1,0 +1,1 @@
+minSample 20; verify-skill-ran=verified-features>=1 presets-baseline=ratchet-baseline>=1 stop-gate=stop-hooks>=1 required-checks=gate-workflows>=1 correction-class-enforced=enforced-classes>=1

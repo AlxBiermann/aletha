@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "issue": 486,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "This repository at f35f907: every criterion measured except the flake rate, and no level reached",
+      "command": "node packages/cli/src/bin.ts level --ref f35f907fb25d8a9804aacee368a2c472a38758b9 --until 2026-11-25",
+      "expectExit": 0,
+      "expectOutput": "(?<![\\s\\S])2026-11-25: 30 days, 2026-10-27 to 2026-11-25, 165 changes\\n[\\s\\S]*^  \\[open\\] .*: verified-features 0 \\(needs >= 1\\): [\\s\\S]*^  \\[met\\] .*: evidence_changes 164 \\(needs >= 1\\)$[\\s\\S]*^  \\[open\\] .*: ratchet-baseline 0 \\(needs >= 1\\): [\\s\\S]*^  \\[open\\] .*: stop-hooks 0 \\(needs >= 1\\): [\\s\\S]*^  \\[open\\] .*: gate-workflows 0 \\(needs >= 1\\): [\\s\\S]*^  \\[met\\] .*: evidence_share 0\\.9939 \\(needs >= 0\\.9\\)$[\\s\\S]*^  \\[met\\] .*: enforced-classes 5 \\(needs >= 1\\): [\\s\\S]*^  \\[met\\] .*: revert_rate 0\\.0000 \\(needs <= 0\\.02\\)$[\\s\\S]*^reached: none \\(level 0 is open\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/486/P1.txt",
+      "sourceHash": "c2275250cafb69c497dc1a56ff40d3e09806bdcf660a69f486515bdd61efbfe4",
+      "changeHash": "04567684870dd820acf0f79a6ab67a6e7e611ef971fbe3e672916fe3590e9f05"
+    },
+    {
+      "id": "P2",
+      "claim": "What each of the five signals does not show is printed, one line per signal",
+      "command": "node packages/cli/src/bin.ts level --ref f35f907fb25d8a9804aacee368a2c472a38758b9 --until 2026-11-25 | grep -E -c '^  (verified-features|ratchet-baseline|stop-hooks|gate-workflows|enforced-classes): '",
+      "expectExit": 0,
+      "expectOutput": "^5$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/486/P2.txt",
+      "sourceHash": "c2275250cafb69c497dc1a56ff40d3e09806bdcf660a69f486515bdd61efbfe4",
+      "changeHash": "04567684870dd820acf0f79a6ab67a6e7e611ef971fbe3e672916fe3590e9f05"
+    },
+    {
+      "id": "P3",
+      "claim": "The built-in table: the minimum sample and the five signals",
+      "command": "node --input-type=module -e 'import { levelTable } from \"./packages/core/src/index.ts\"; const t = levelTable(); console.log(\"minSample \" + t.minSample + \"; \" + t.levels.flatMap((l) => l.criteria).filter((c) => c.measure !== null && \"signal\" in c.measure).map((c) => c.id + \"=\" + c.measure.signal + c.measure.op + c.measure.threshold).join(\" \"));'",
+      "expectExit": 0,
+      "expectOutput": "^minSample 20; verify-skill-ran=verified-features>=1 presets-baseline=ratchet-baseline>=1 stop-gate=stop-hooks>=1 required-checks=gate-workflows>=1 correction-class-enforced=enforced-classes>=1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/486/P3.txt",
+      "sourceHash": "c2275250cafb69c497dc1a56ff40d3e09806bdcf660a69f486515bdd61efbfe4",
+      "changeHash": "04567684870dd820acf0f79a6ab67a6e7e611ef971fbe3e672916fe3590e9f05"
+    },
+    {
+      "id": "P4",
+      "claim": "A signal the product does not have is refused with its key path",
+      "command": "node --input-type=module -e 'import { levelTable, parseLevelTable } from \"./packages/core/src/index.ts\"; const t = structuredClone(levelTable()); t.levels[0].criteria[0].measure.signal = \"ruleset\"; parseLevelTable(t);'",
+      "expectExit": 1,
+      "expectOutput": "levels\\.0\\.criteria\\.0\\.measure\\.signal",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/486/P4.txt",
+      "sourceHash": "c2275250cafb69c497dc1a56ff40d3e09806bdcf660a69f486515bdd61efbfe4",
+      "changeHash": "04567684870dd820acf0f79a6ab67a6e7e611ef971fbe3e672916fe3590e9f05"
+    },
+    {
+      "id": "P5",
+      "claim": "A minimum sample of zero is refused",
+      "command": "node --input-type=module -e 'import { levelTable, parseLevelTable } from \"./packages/core/src/index.ts\"; const t = structuredClone(levelTable()); t.minSample = 0; parseLevelTable(t);'",
+      "expectExit": 1,
+      "expectOutput": "minSample: ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/486/P5.txt",
+      "sourceHash": "c2275250cafb69c497dc1a56ff40d3e09806bdcf660a69f486515bdd61efbfe4",
+      "changeHash": "04567684870dd820acf0f79a6ab67a6e7e611ef971fbe3e672916fe3590e9f05"
+    },
+    {
+      "id": "P6",
+      "claim": "The minimum sample and the signal measure are table-tested in core",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/level.test.ts packages/core/src/level-table.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/486/P6.txt",
+      "sourceHash": "c2275250cafb69c497dc1a56ff40d3e09806bdcf660a69f486515bdd61efbfe4",
+      "changeHash": "04567684870dd820acf0f79a6ab67a6e7e611ef971fbe3e672916fe3590e9f05"
+    },
+    {
+      "id": "P7",
+      "claim": "The driver: a repository with the five signals reaches level 1, without the run record none, the uncommitted working directory changes nothing, and a revert rate over 20 changes triggers the demotion",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs level",
+      "expectExit": 0,
+      "expectOutput": "^reached: level 1 Guarded$[\\s\\S]*^  \\[open\\] .*: verified-features 0 \\(needs >= 1\\): [\\s\\S]*^demotion to level 2: triggered \\(revert_rate 0\\.0500 > 0\\.02",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/486/P7.txt",
+      "sourceHash": "c2275250cafb69c497dc1a56ff40d3e09806bdcf660a69f486515bdd61efbfe4",
+      "changeHash": "04567684870dd820acf0f79a6ab67a6e7e611ef971fbe3e672916fe3590e9f05"
+    },
+    {
+      "id": "P8",
+      "claim": "Unit tests of the command and the two tree readers on temp repositories",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/level packages/cli/src/metrics/git.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/486/P8.txt",
+      "sourceHash": "c2275250cafb69c497dc1a56ff40d3e09806bdcf660a69f486515bdd61efbfe4",
+      "changeHash": "04567684870dd820acf0f79a6ab67a6e7e611ef971fbe3e672916fe3590e9f05"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate is green on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/486/P9.txt",
+      "sourceHash": "c2275250cafb69c497dc1a56ff40d3e09806bdcf660a69f486515bdd61efbfe4",
+      "changeHash": "04567684870dd820acf0f79a6ab67a6e7e611ef971fbe3e672916fe3590e9f05"
+    }
+  ]
+}
