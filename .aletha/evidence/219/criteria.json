@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 219,
+  "hash": "0c26799fa0b9dbfb71f01fd11ea846bda6d60ad72a0996c68755970d34ef2710",
+  "criteria": "- [ ] **P1** A real Chromium shows one state surviving a reload and one that does not, and the dark colour before and after it: `node .agents/skills/verify-aletha/scripts/drive.mjs drive-web` exits 0 and its output matches `button \"Count: 1\"[^]*^rgb\\(17, 17, 17\\)$[^]*^ok: reload$[^]*button \"Count: 0\"[^]*checkbox \"Dark mode\" \\[checked\\][^]*^rgb\\(17, 17, 17\\)$`.\n- [ ] **P2** `reload` without an open session is refused: `node packages/cli/src/bin.ts drive web reload --session never-opened` exits 1 (`--expect-exit 1`) and its output matches `^drive web: session \"never-opened\" is not open; run `.\n- [ ] **P3** `style` refuses what is no property name, before Playwright runs: `node packages/cli/src/bin.ts drive web style body \"background color\" --session never-opened` exits 1 (`--expect-exit 1`) and its output matches `^drive web: style takes a CSS property name such as background-color, got \"background color\"$`.\n- [ ] **P4** Unit tests: `reload` and `style` hand Playwright `reload` and `eval` with the session; a JSON string answer is printed without quotes; an empty value, an answer that is no JSON string and a bad property name are refused in one line, the last without a Playwright call: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/page.test.ts -t \"drive web\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-25",
+  "changes": []
+}

@@ -12,8 +12,8 @@ and only the way the session starts differs.
 | `aletha drive web attach <endpoint>` | an app that already runs: Electron, or any Chromium started with a DevTools port | whoever started the app; `close` ends the session and the daemon, the app keeps running |
 
 After either start the actions are the same calls on the same kind of session: `click`, `type`,
-`fill`, `press`, `snapshot`, `screenshot`, `console`, `video start|chapter|stop`,
-`trace start|stop`, `close`.
+`fill`, `press`, `reload`, `style`, `snapshot`, `screenshot`, `console`,
+`video start|chapter|stop`, `trace start|stop`, `close`.
 
 ## Web sessions
 
@@ -21,6 +21,20 @@ After either start the actions are the same calls on the same kind of session: `
 allowed origins, the idle timeout) and runs `playwright cli open`. Each later call is a new
 process that reaches the session's daemon through Playwright's own session file. The details, the
 recording state and every refusal line are in the `drive-web` feature map.
+
+`reload` runs Playwright's `reload`, which waits for the page's `load` event: what the page keeps
+in memory starts again, what it keeps in `localStorage` stays (measured 2026-11-25 with Playwright
+1.65.1 on the fixture page: `Count: 1` became `Count: 0`, `Dark mode` stayed checked and the
+background stayed `rgb(17, 17, 17)`; the same on the hidden Electron reference fixture through
+`attach`). Neither `press F5` (accepted, reloads nothing) nor a second `open` (a new, empty
+profile) does that. `style <target> <property>` is the one read of the page beyond the snapshot:
+the computed value of one CSS property of one element, through Playwright's `eval`. `eval` runs
+any function in the page, so Aletha has no `eval` action; `style` sends one fixed function,
+`(element) => getComputedStyle(element).getPropertyValue("<property>")`, in which only the
+property name varies, and that name must match `^-{0,2}[a-z][a-z0-9-]*$` before Playwright runs. The
+target goes to Playwright as its own argument and is resolved as a ref, selector or locator, never
+as script; one that starts with `-` is refused, because Playwright would read it as an option of
+its `eval` (`--filename=<path>` writes the result into a file).
 
 ## Electron and other Chromium-based apps: `attach` over CDP
 

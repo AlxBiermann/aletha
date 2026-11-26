@@ -26,6 +26,16 @@ const ACTIONS: readonly { action: WebAction; args: string; description: string; 
     { action: "fill", args: "<target> <text>", description: "fill text into an editable element" },
     { action: "press", args: "<key>", description: "press a key, e.g. Enter or ArrowLeft" },
     {
+      action: "reload",
+      args: "",
+      description: "reload the page; its in-memory state starts again",
+    },
+    {
+      action: "style",
+      args: "<target> <property>",
+      description: "print the computed value of one CSS property of one element, e.g. body color",
+    },
+    {
       action: "snapshot",
       args: "",
       description: "print the page's ARIA snapshot with element refs",
