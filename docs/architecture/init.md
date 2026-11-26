@@ -8,20 +8,162 @@ package manager, harness and CI; step 2: it puts the skills, the hooks and the f
 
 - **Detection** (#461): `detectRepo` in `packages/core/src/init-detect.ts` decides what the
   repository is from facts the caller read at its root; `packages/cli/src/init/detect.ts` reads
-  them; `aletha init detect` prints the result. This section describes it.
-- **Planners in core**, not built yet: #24 plans one pure function per file `init` writes, each
-  returning the file's content from plain values and reading and writing nothing. The names are
-  #24's and may change with their tickets: the stop-hook file of each harness (`planStopHook`,
-  #462), the first `.aletha/policy.json` (`initialPolicy`, #463), the first `.aletha/gate.json` with
-  the guardrail presets in baseline mode (`initialGateConfig`, `ratchetEslintConfig`, #464), and the
-  gate workflow (`renderGateWorkflow`, #466).
-- **The wiring**, not built yet (#468): `aletha init` itself. #24 plans it as the only part that
-  writes: it detects, plans every file before it writes the first, and never overwrites what a
-  repository already has (hook files are merged, other existing files are kept).
+  them; `aletha init detect` prints the result. "Detection" below describes it.
+- **Planners in core**: one pure function per file `init` writes, each returning the file's content
+  from plain values and reading and writing nothing: the stop-hook file of each harness
+  (`planStopHook`, #462, [init-hooks.md](init-hooks.md)), the first `.aletha/policy.json`
+  (`initialPolicy`, #463, [init-policy.md](init-policy.md)), the first `.aletha/gate.json` with the
+  guardrail presets in baseline mode (`initialGateConfig`, `ratchetEslintConfig`, #464,
+  [init-gate.md](init-gate.md)), and the gate workflow (`renderGateWorkflow`, #466,
+  [gate-workflow.md](gate-workflow.md)).
+- **The wiring** (#468): `aletha init` itself, in `packages/cli/src/init/setup/`. It is the only
+  part that writes: it detects, plans every path before it writes the first, and never overwrites
+  what a repository already has. "The wiring" below describes it.
 
 The CLI module is `packages/cli/src/init/`, reached through its `index.ts` (`initCommand()`); each
 part keeps its own files there and its own module `init-*.ts` in core, so the parts change no file
 in common.
+
+## The wiring: `aletha init`
+
+`aletha init [--root <dir>] [--harness <names>] [--repo <owner>/<repo>] [--cli <command line>]`.
+`runInit` (`setup/run.ts`) goes through four steps and stops at the first that has a problem:
+
+1. **Detect** (`readRepoFacts`, `detectRepo`). A problem is printed as `init: <problem>`, exit 1.
+   Otherwise the five lines of `init detect` are printed first.
+2. **Inputs** (`setup/inputs.ts`). Harnesses: `--harness` (comma-separated names of
+   `STOP_HOOK_HARNESSES`), else the detected ones; none is allowed. `cli`, written into every file
+   that calls the CLI: `--cli`, else `<exec> aletha` of the detected manager (`pnpm exec aletha`,
+   `npx aletha`). `repo`: `--repo`, else the GitHub repository the remote `origin` names (https
+   and ssh forms), read only when the root is the top folder of a git work tree, so the remote of
+   a repository that merely contains the root is not taken. The script prefix, the ESLint command
+   (`<exec> eslint`) and the install command come from `PACKAGE_MANAGERS`, the presets from
+   `presetsForStack`. Refused: an unknown harness name, a `--cli` that is blank or has more than
+   one line, a `--repo` that is not `<owner>/<repo>`.
+3. **Plan** (`setup/plan.ts`, `planInit`). Every path below is planned from what is there now; the
+   plan holds one action per path (`created`, `updated` or `kept`) or the path's problems.
+   Planning reads and writes nothing but the entries it plans.
+4. **Write** (`setup/apply.ts`), only when the whole plan has no problem. With one problem
+   anywhere, every problem is printed as `init: <path>: <problem and fix>`, then
+   `init: nothing was written`, exit 1.
+
+There is no `--dry-run`: the report is the plan. Each planned path appears exactly once, as
+`created: <path>`, `updated: <path>`, `kept: <path>`, or as a refusal line.
+
+### The paths, in the order of the report
+
+| Path                                                           | Content                                                       | When something is there                                                                                                             |
+| -------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `.agents/skills/create-verification-skill`                     | the generator skill, copied by `installGenerator` (#371)      | a folder is kept; a file or a link is refused                                                                                       |
+| `.claude/skills` (only with `claude`)                          | a symlink to `../.agents/skills`                              | that link is kept; a folder of the repository's own is kept and becomes a next step; a link to anywhere else and a file are refused |
+| each harness's stop-hook file                                  | `planStopHook` with the file's present text                   | merged: `updated` when the text changes, `kept` when not; a file `planStopHook` cannot merge is refused with its line               |
+| `.aletha/policy.json`                                          | `initialPolicy({ repo })`, two-space JSON                     | kept when `parsePolicy` accepts it; refused, one line per key, when it is not JSON or the reader refuses it                         |
+| `.aletha/gate.json`                                            | `initialGateConfig`, two-space JSON                           | kept when `parseGateConfig` accepts it; refused otherwise                                                                           |
+| `.aletha/corrections.jsonl`                                    | empty                                                         | kept                                                                                                                                |
+| `eslint.config.ratchet.mjs`                                    | `ratchetEslintConfig` with the plugin `@aletha/eslint-plugin` | kept: [init-gate.md](init-gate.md) tells an adopter to edit it by hand                                                              |
+| `.github/workflows/aletha.yml` (only with CI `github-actions`) | `renderGateWorkflow({ cli, install })`                        | kept                                                                                                                                |
+| `AGENTS.md`                                                    | at most 40 lines, built in `setup/agents-text.ts`             | never touched, a link too; unless the file already names `<cli> gate run`, the text to add is printed as a next step                |
+| `.gitignore`                                                   | the line `.aletha/.cache/`                                    | `updated` with the line appended, or `kept` when a line already ignores the cache folder                                            |
+
+A valid existing file is kept so that a second run changes nothing and a later run
+(`init --harness cursor`) works on a repository whose owner has edited the policy since. A file the
+product's own reader refuses stops the run instead: a repository whose policy or gate config the
+gate refuses is not set up, and `init` would otherwise report success on it. The repository name is
+needed only when the policy file has to be written; then a run without `--repo` and without a
+GitHub remote is refused with `init: .aletha/policy.json: … pass --repo <owner>/<repo>`.
+
+`install` in the workflow is the manager's install command from `PACKAGE_MANAGERS`; for pnpm and
+Yarn it is prefixed with `corepack enable && `, since the runner image has neither, and a
+`packageManager` field that names Yarn 1 gets `yarn install --frozen-lockfile --ignore-scripts`.
+
+### Writes stay below the root
+
+`setup/files.ts` is the only code that touches the file system for the plan.
+
+- A planned path is a fixed name from a planner or this module; nothing read from a repository's
+  files becomes a path. A path that is absolute or holds `..` is refused anyway.
+- Every folder on the way to a planned path must be a real folder. A symlink there (`.claude`,
+  `.aletha`, `.agents`, `.agents/skills`, `.omp`, …) is refused, wherever it points, so nothing
+  lands outside the root; so is a file where a folder is needed.
+- The last segment is read with `lstat`. A symlink in place of a file is refused and not read; an
+  existing file is opened with `O_NOFOLLOW`. A link target is printed through `onOneLine`.
+- A new file is created with the flag `wx` and the link with `symlink`, which both fail when
+  anything is at the path; an existing file is replaced through `O_NOFOLLOW`. So an entry that
+  appears between planning and writing is never overwritten or written through.
+- A symlinked `.github` shows no CI to the detection (it follows no link), so no workflow is
+  planned behind it.
+
+A write that fails after others succeeded cannot be undone by the plan: the run prints the
+`created:` and `updated:` lines of what it wrote, then `init: <path>: could not be written (…)` and
+`init: stopped after <n> of <m> paths`, exit 1. Running again after the fix completes the rest,
+since what was written is then kept. The generator skill is written first, so a build without the
+template (the vendored bundle, #30) stops before anything else is written, with the refusal of
+`verify install`. When the generator folder is already there the template is not needed.
+
+### Skills folders per harness
+
+`init` puts skills under `.agents/skills/` and links a harness's own folder only when its
+documentation does not list `.agents/skills/` (checked 2026-11-25):
+
+| Harness     | Reads project skills from                                                                                                            | Link written     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Claude Code | `.claude/skills` only                                                                                                                | `.claude/skills` |
+| Cursor      | `.agents/skills/` itself (https://cursor.com/docs/skills)                                                                            | none             |
+| Codex       | `.agents/skills` from the working directory up to the repository root (https://developers.openai.com/codex/skills, "Build skills")   | none             |
+| omp         | `.agents/skills` (provider `agents`) and `.claude/skills` (provider `claude`); an identical duplicate is dropped (`omp://skills.md`) | none             |
+
+This differs from the PRD's wording ("verlinkt sie für Claude Code und Cursor"): Cursor needs no
+link.
+
+### The next steps
+
+After `init: <a> created, <b> updated, <c> kept` comes `next:` and numbered steps
+(`setup/steps.ts`), each with its real command, left out when it no longer applies:
+
+1. Without `.aletha/baseline.json`: install `eslint`, `@aletha/eslint-plugin` (and
+   `typescript-eslint` for TypeScript), then `ratchetCommands(…).init`.
+2. Run the `create-verification-skill` skill in the harness, then
+   `<cli> verify lint .agents/skills/verify-<app> --require-verified`; with a `verify-*` folder
+   there, only the lint with its name.
+3. With no harness wired: `<cli> init --harness <name>`.
+4. With GitHub Actions: make the three check runs required in the branch ruleset once the workflow
+   is on the default branch. Without: `<cli> gate workflow --cli … --install …`, whose output
+   belongs in `.github/workflows/aletha.yml`.
+5. A kept `AGENTS.md` that does not name the gate: the text to add. A kept `.claude/skills`
+   folder: the `ln -s` that links the generator skill into it.
+6. When something was written: `git add <the written paths> && git commit`.
+7. `<cli> gate run`.
+
+### What `init` leaves to the user
+
+- Installing anything: ESLint, the plugin, the CLI itself. `init` changes no manifest and no
+  lockfile. That the packages can be installed from npm is the publishable build's job (#30).
+- The first baseline, the `verify-<app>` skill, the commit, and the ruleset that makes the check
+  runs required.
+- The policy's later decisions: code owner, agent paths, identity, tracker, auto-merge
+  ([init-policy.md](init-policy.md)).
+- `aletha level` after `init` and before those steps: the repository has a gate config, a policy
+  and stop hooks, but no baseline, no verify skill with a recorded run and no evidence, so it is
+  at the lowest level. What `level` reads from the repository's files is #485 and #486.
+
+### Not covered
+
+- A race between planning and writing on a folder of the path: the folders are checked while
+  planning, and `mkdir` follows a link that replaces one afterwards. Only the last segment is
+  protected at write time.
+- A `--cli` that holds a backtick breaks the code spans of the written `AGENTS.md`; it is not
+  refused.
+- No test runs `init` from the vendored bundle; the refusal there is `installGenerator`'s (#371).
+- `.gitignore` is kept when one of its lines is the cache folder's pattern; a later line that
+  re-includes the folder (`!.aletha/.cache/`) is not seen.
+- The remote is read from the repository's own config (`remote.origin.url`), so a rewrite in the
+  user's git config (`url.<base>.insteadOf`) does not apply. The parser is core's `githubRepo`.
+- An entry `init` may not read (`EACCES`) is a refusal of its path, `cannot be read (<code>)`, like
+  any other; a `verify-*` folder is named in the next steps only when its name is a skill name
+  (lower-case letters, digits and hyphens), so no other text of a folder name is printed.
+
+Tests: `packages/cli/src/init/setup/run.test.ts` (what is written, merged, kept and printed) and
+`refusals.test.ts` (all or nothing, symlinks, exclusive writes). Feature map: `init`.
 
 ## Detection
 

@@ -1,0 +1,60 @@
+import { detectRepo, detectionLines } from "@aletha/core";
+import { readRepoFacts } from "../detect.ts";
+import { applyPlan } from "./apply.ts";
+import { resolveInputs } from "./inputs.ts";
+import type { InitOptions } from "./inputs.ts";
+import { planInit } from "./plan.ts";
+import type { Action } from "./plan.ts";
+import { nextSteps } from "./steps.ts";
+
+/** What `aletha init` prints, stdout before stderr, and its exit code. */
+export interface InitResult {
+  readonly code: 0 | 1;
+  readonly out: readonly string[];
+  readonly err: readonly string[];
+}
+
+const refusals = (problems: readonly string[]): string[] =>
+  problems.map((problem) => `init: ${problem}`);
+
+function count(actions: readonly Action[], change: Action["change"]): string {
+  return `${String(actions.filter((action) => action.change === change).length)} ${change}`;
+}
+
+/**
+ * `aletha init`: detects the repository at `options.root`, plans every path, and writes only when
+ * the whole plan has no problem. The report names each planned path once: `created`, `updated` or
+ * `kept`, or `init: <path>: <problem>` when it is refused, and then nothing was written at all.
+ */
+export function runInit(options: InitOptions): InitResult {
+  const root = options.root ?? ".";
+  const reading = readRepoFacts(root);
+  const detected = "facts" in reading ? detectRepo(reading.facts) : reading;
+  if (!("facts" in reading) || !("detection" in detected)) {
+    return { code: 1, out: [], err: refusals("problems" in detected ? detected.problems : []) };
+  }
+  const out = detectionLines(detected.detection);
+  const resolved = resolveInputs(options, {
+    root,
+    detection: detected.detection,
+    packageJson: reading.facts.packageJson?.json,
+  });
+  if ("problems" in resolved) return { code: 1, out, err: refusals(resolved.problems) };
+  const { inputs } = resolved;
+  const plan = planInit(root, inputs);
+  if (plan.problems.length > 0) {
+    return { code: 1, out, err: [...refusals(plan.problems), "init: nothing was written"] };
+  }
+  const { done, failure } = applyPlan(root, plan.actions);
+  out.push(...done.map((action) => `${action.change}: ${action.path}`));
+  if (failure !== null) {
+    const stopped = `init: stopped after ${String(done.length)} of ${String(plan.actions.length)} paths; the paths reported above stay as written: run again after the fix`;
+    return { code: 1, out, err: [...refusals([failure]), stopped] };
+  }
+  out.push(
+    `init: ${count(done, "created")}, ${count(done, "updated")}, ${count(done, "kept")}`,
+    "next:",
+    ...nextSteps({ root, inputs, actions: done, notes: plan.notes }),
+  );
+  return { code: 0, out, err: [] };
+}

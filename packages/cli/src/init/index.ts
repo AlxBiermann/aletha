@@ -1,25 +1,54 @@
 import { Command } from "commander";
 import { initDetect } from "./detect.ts";
+import type { InitOptions } from "./setup/inputs.ts";
+import { runInit } from "./setup/run.ts";
+
+function print(code: number, out: readonly string[], err: readonly string[]): void {
+  for (const line of out) console.log(line);
+  for (const line of err) console.error(line);
+  process.exitCode = code;
+}
 
 /**
- * `aletha init` (J1): sets a repository up for Aletha. So far it has the one subcommand
- * `detect [--root <dir>]`, which names what the setup starts from and writes nothing.
+ * `aletha init` (J1): sets a repository up for Aletha: the generator skill, the harnesses' stop
+ * hooks, the first policy and gate with the guardrails in baseline mode, the gate workflow and a
+ * short `AGENTS.md`. Every path is planned before the first is written, and nothing that exists is
+ * overwritten. The subcommand `detect [--root <dir>]` names what the setup starts from and writes
+ * nothing.
  */
 export function initCommand(): Command {
-  const init = new Command("init").description("set a repository up for Aletha");
+  const init = new Command("init")
+    .description(
+      "set a repository up for Aletha: skills, stop hooks, policy, gate, guardrails, AGENTS.md; plans every file first and overwrites nothing",
+    )
+    .option("--root <dir>", "the repository's root folder (default: the working directory)")
+    .option(
+      "--harness <names>",
+      "the harnesses to wire, separated by commas: claude, omp, cursor, codex (default: the detected ones)",
+    )
+    .option(
+      "--repo <owner/repo>",
+      "the repository on GitHub (default: the one the git remote origin names)",
+    )
+    .option(
+      "--cli <command line>",
+      "how the repository runs the aletha CLI, written into every file that calls it (default: the package manager's, such as `pnpm exec aletha`)",
+    )
+    .action((options: InitOptions) => {
+      const { code, out, err } = runInit(options);
+      print(code, out, err);
+    });
   init
     .command("detect")
     .description(
       "name the repository's stack, package manager, TypeScript, harnesses and CI, each with the fact it rests on; writes nothing",
     )
     .option("--root <dir>", "the repository's root folder (default: the working directory)")
-    .action((options: { readonly root?: string }) => {
-      const { code, lines } = initDetect(options.root ?? ".");
-      for (const line of lines) {
-        if (code === 0) console.log(line);
-        else console.error(line);
-      }
-      process.exitCode = code;
+    // `init` has a `--root` of its own, which commander fills also when the flag follows `detect`.
+    .action((_options: unknown, command: Command) => {
+      const { root } = command.optsWithGlobals<{ readonly root?: string }>();
+      const { code, lines } = initDetect(root ?? ".");
+      print(code, code === 0 ? lines : [], code === 0 ? [] : lines);
     });
   return init;
 }

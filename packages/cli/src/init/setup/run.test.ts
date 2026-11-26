@@ -1,0 +1,387 @@
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import {
+  STOP_HOOK_HARNESSES,
+  detectRepo,
+  parseGateConfig,
+  parsePolicy,
+  protectedFiles,
+  renderGateWorkflow,
+} from "@aletha/core";
+import { afterAll, describe, expect, it } from "vitest";
+import { runInit } from "./run.ts";
+
+const FIXTURE = resolve(import.meta.dirname, "../../../../../fixtures/init/hooks");
+const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-init-run-")));
+afterAll(() => {
+  rmSync(SCRATCH, { recursive: true, force: true });
+});
+
+const MANIFEST = {
+  name: "app",
+  scripts: { test: "node --test" },
+  dependencies: { next: "16.0.0" },
+};
+const ALL = "claude,codex,cursor,omp";
+const HOOK_FILES = [
+  ".claude/settings.json",
+  ".codex/hooks.json",
+  ".cursor/hooks.json",
+  ".omp/hooks/pre/aletha.ts",
+];
+/** What `init` writes that a policy need not protect: a skill's other files, the queue, the ignore file. */
+const UNPROTECTED = [
+  ".agents/skills/create-verification-skill",
+  ".aletha/corrections.jsonl",
+  ".gitignore",
+];
+
+/** A fresh folder with `files` (path to text); a `package.json` unless `files` brings one. */
+function repo(files: Readonly<Record<string, string>> = {}): string {
+  const dir = mkdtempSync(join(SCRATCH, "repo-"));
+  const all = { "package.json": JSON.stringify(MANIFEST), ...files };
+  for (const [path, text] of Object.entries(all)) {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  return dir;
+}
+
+/** Every path below `dir` with its file's text or its link's target: what a run may not change. */
+function tree(dir: string): string {
+  const paths = (readdirSync(dir, { recursive: true }) as string[]).sort();
+  return JSON.stringify(
+    paths.map((path) => {
+      const stat = lstatSync(join(dir, path));
+      if (stat.isSymbolicLink()) return [path, "->", readlinkSync(join(dir, path))];
+      return [path, stat.isFile() ? readFileSync(join(dir, path), "utf8") : null];
+    }),
+  );
+}
+
+const read = (dir: string, path: string): string => readFileSync(join(dir, path), "utf8");
+
+/** The report lines of a run: everything between the five detection lines and `next:`. */
+function report(out: readonly string[]): string[] {
+  return out.slice(5, out.indexOf("next:"));
+}
+
+function git(dir: string, args: readonly string[]): void {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+  );
+  const result = spawnSync("git", args, { cwd: dir, encoding: "utf8", env });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+}
+
+describe("aletha init on a repository without any of its files", () => {
+  const dir = repo();
+  const first = runInit({ root: dir, repo: "acme/shop", harness: ALL });
+
+  it("prints the detection, then one line per path, the counts and the next steps", () => {
+    expect(first.err).toEqual([]);
+    expect(first.code).toBe(0);
+    expect(first.out.slice(0, 5)).toEqual([
+      "stack: next (dependency next)",
+      "package manager: npm (no packageManager field, no lockfile)",
+      "typescript: no",
+      "harness: none",
+      "ci: none",
+    ]);
+    expect(report(first.out)).toEqual([
+      "created: .agents/skills/create-verification-skill",
+      "created: .claude/skills",
+      "created: .claude/settings.json",
+      "created: .codex/hooks.json",
+      "created: .cursor/hooks.json",
+      "created: .omp/hooks/pre/aletha.ts",
+      "created: .aletha/policy.json",
+      "created: .aletha/gate.json",
+      "created: .aletha/corrections.jsonl",
+      "created: eslint.config.ratchet.mjs",
+      "created: AGENTS.md",
+      "created: .gitignore",
+      "init: 12 created, 0 updated, 0 kept",
+    ]);
+  });
+
+  it("writes files the product's own readers accept, with the detected command lines", () => {
+    expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board.repo).toBe("acme/shop");
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(gate.checks.map((check) => check.id)).toEqual([
+      "test",
+      "ratchet",
+      "skills",
+      "corrections",
+      "feature-map",
+      "map-drift",
+    ]);
+    expect(gate.checks[0]).toMatchObject({ run: "npm run test" });
+    expect(read(dir, ".claude/settings.json")).toContain("npx aletha hook stop --harness claude");
+    expect(read(dir, "eslint.config.ratchet.mjs")).toContain("...aletha.configs.react.rules,");
+    expect(read(dir, ".aletha/corrections.jsonl")).toBe("");
+    expect(read(dir, ".gitignore")).toBe(".aletha/.cache/\n");
+    expect(readlinkSync(join(dir, ".claude/skills"))).toBe("../.agents/skills");
+    expect(read(dir, ".claude/skills/create-verification-skill/SKILL.md")).toContain(
+      "name: create-verification-skill",
+    );
+  });
+
+  it("writes a short AGENTS.md that names the real commands", () => {
+    const text = read(dir, "AGENTS.md");
+    expect(text.split("\n").length).toBeLessThanOrEqual(40);
+    for (const command of [
+      "`npx aletha gate run`",
+      "npx aletha verify drive <feature> --record",
+      "`create-verification-skill`",
+      "npx aletha evidence run",
+      "npx aletha correct add",
+      "npx aletha ratchet update --eslint-json",
+      "`.aletha/policy.json`",
+    ]) {
+      expect(text).toContain(command);
+    }
+  });
+
+  it("names as next steps the baseline command, the generator skill, the workflow and the gate", () => {
+    const steps = first.out.slice(first.out.indexOf("next:") + 1).join("\n");
+    expect(steps).toMatch(/^1\. Install eslint, @aletha\/eslint-plugin as dev dependencies/);
+    expect(steps).toContain("npx aletha ratchet update --init --eslint-json");
+    expect(steps).toContain(
+      "npx aletha verify lint .agents/skills/verify-<app> --require-verified",
+    );
+    expect(steps).toContain(
+      "npx aletha gate workflow --cli 'npx aletha' --install 'npm ci --ignore-scripts'",
+    );
+    expect(steps).toContain("git add .agents/skills/create-verification-skill .claude/skills");
+    expect(steps).toMatch(/\n {3}npx aletha gate run$/);
+    expect(steps).not.toContain("init --harness");
+    expect(steps).not.toContain("AGENTS.md is yours");
+  });
+
+  it("protects every path it wrote with the policy it wrote, but for the three it need not", () => {
+    const { protectedPaths } = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
+    const written = report(first.out)
+      .slice(0, -1)
+      .map((line) => line.replace("created: ", ""));
+    const open = written.filter((path) => protectedFiles([path], protectedPaths).length === 0);
+    expect(open).toEqual(UNPROTECTED);
+    expect(protectedFiles([".github/workflows/aletha.yml"], protectedPaths)).toHaveLength(1);
+    expect(
+      protectedFiles([".agents/skills/create-verification-skill/SKILL.md"], protectedPaths),
+    ).toHaveLength(1);
+  });
+
+  it("changes nothing on a second run and says so", () => {
+    const before = tree(dir);
+    const second = runInit({ root: dir, repo: "acme/shop", harness: ALL });
+    expect(second.code).toBe(0);
+    expect(tree(dir)).toBe(before);
+    expect(report(second.out).at(-1)).toBe("init: 0 created, 0 updated, 12 kept");
+    expect(report(second.out).filter((line) => !line.startsWith("kept: "))).toHaveLength(1);
+    const steps = second.out.slice(second.out.indexOf("next:") + 1).join("\n");
+    expect(steps).not.toContain("Commit what init wrote");
+    expect(steps).not.toContain("AGENTS.md is yours");
+  });
+
+  it("adds only the harness that is missing on a later run", () => {
+    const partial = repo();
+    runInit({ root: partial, repo: "acme/shop", harness: "claude" });
+    const later = runInit({ root: partial, harness: "claude,cursor" });
+    expect(report(later.out).filter((line) => !line.startsWith("kept: "))).toEqual([
+      "created: .cursor/hooks.json",
+      "init: 1 created, 0 updated, 9 kept",
+    ]);
+  });
+});
+
+describe("aletha init on a repository that has some of the files", () => {
+  it("merges its stop hook into a hook file and keeps the hooks that are there", () => {
+    const dir = mkdtempSync(join(SCRATCH, "hooks-"));
+    cpSync(FIXTURE, dir, { recursive: true });
+    const result = runInit({ root: dir, repo: "acme/shop" });
+    expect(result.out[3]).toBe("harness: claude (.claude)");
+    expect(report(result.out)).toContain("updated: .claude/settings.json");
+    expect(report(result.out).at(-1)).toBe("init: 8 created, 1 updated, 0 kept");
+    const settings = JSON.parse(read(dir, ".claude/settings.json")) as {
+      permissions: unknown;
+      hooks: { PreToolUse: unknown[]; Stop: { hooks: { command: string }[] }[] };
+    };
+    expect(settings.permissions).toEqual({ allow: ["Bash(npm run lint)"] });
+    expect(settings.hooks.PreToolUse).toHaveLength(1);
+    expect(settings.hooks.Stop.map((group) => group.hooks[0]?.command)).toEqual([
+      "node scripts/notify.mjs",
+      "npx aletha hook stop --harness claude",
+    ]);
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(gate.checks.slice(0, 2)).toMatchObject([
+      { id: "lint", run: "npm run lint" },
+      { id: "test", run: "npm run test" },
+    ]);
+    expect(read(dir, "eslint.config.ratchet.mjs")).toContain("parser: tseslint.parser");
+    const steps = result.out.slice(result.out.indexOf("next:") + 1).join("\n");
+    expect(steps).toContain("Install eslint, @aletha/eslint-plugin, typescript-eslint as dev");
+  });
+
+  it("never touches an AGENTS.md that exists and prints the text to add", () => {
+    const dir = repo({ "AGENTS.md": "# Ours\n\nBe kind.\n" });
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(read(dir, "AGENTS.md")).toBe("# Ours\n\nBe kind.\n");
+    expect(report(result.out)).toContain("kept: AGENTS.md");
+    const steps = result.out.slice(result.out.indexOf("next:") + 1);
+    expect(steps).toContain("4. AGENTS.md is yours and was not touched. Add this to it:");
+    expect(steps).toContain("   ## The gate");
+    expect(steps.join("\n")).toContain("`npx aletha gate run` runs every check");
+  });
+
+  it("keeps a valid policy, gate config, ratchet config and queue byte for byte", () => {
+    const policy = `${JSON.stringify({
+      schema: 1,
+      board: { repo: "acme/other" },
+      branchPrefix: "bot/",
+      wip: { maxInProgress: 3 },
+      protectedPaths: ["only/this/**"],
+      autoMerge: { enabled: false, mode: "native", method: "squash" },
+    })}\n`;
+    const files = {
+      ".aletha/policy.json": policy,
+      ".aletha/gate.json": '{"schema":1,"checks":[{"id":"own","run":"true"}]}',
+      ".aletha/corrections.jsonl": "",
+      "eslint.config.ratchet.mjs": "export default [];\n",
+      ".gitignore": "node_modules\n/.aletha/.cache\n",
+    };
+    const dir = repo(files);
+    const result = runInit({ root: dir, harness: "omp" });
+    expect(result.code).toBe(0);
+    for (const [path, text] of Object.entries(files)) {
+      expect(read(dir, path)).toBe(text);
+      expect(report(result.out)).toContain(`kept: ${path}`);
+    }
+    expect(report(result.out).at(-1)).toBe("init: 3 created, 0 updated, 5 kept");
+  });
+
+  it("appends the cache line to a .gitignore without it, keeping what is there", () => {
+    const dir = repo({ ".gitignore": "node_modules\ndist" });
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(report(result.out)).toContain("updated: .gitignore");
+    expect(read(dir, ".gitignore")).toBe("node_modules\ndist\n.aletha/.cache/\n");
+  });
+
+  it("keeps a .claude/skills folder of the repository's own and says how to link the skill", () => {
+    const dir = repo({ ".claude/skills/ours/SKILL.md": "ours\n" });
+    const result = runInit({ root: dir, repo: "acme/shop" });
+    expect(result.code).toBe(0);
+    expect(report(result.out)).toContain("kept: .claude/skills");
+    expect(lstatSync(join(dir, ".claude/skills")).isDirectory()).toBe(true);
+    expect(result.out.join("\n")).toContain(
+      "ln -s ../../.agents/skills/create-verification-skill .claude/skills/create-verification-skill",
+    );
+  });
+});
+
+describe("aletha init: the inputs", () => {
+  it("writes the gate workflow only for a repository on GitHub Actions, as the renderer gives it", () => {
+    const dir = repo({
+      "package.json": JSON.stringify({ ...MANIFEST, packageManager: "pnpm@11.25.0" }),
+      ".github/workflows/ci.yml": "",
+    });
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(report(result.out)).toContain("created: .github/workflows/aletha.yml");
+    expect(read(dir, ".github/workflows/aletha.yml")).toBe(
+      renderGateWorkflow({
+        cli: "pnpm exec aletha",
+        install: "corepack enable && pnpm install --frozen-lockfile --ignore-scripts",
+      }),
+    );
+    const steps = result.out.join("\n");
+    expect(steps).toContain(
+      "make aletha/guardrails, aletha/evidence and aletha/feature-map required",
+    );
+    expect(steps).not.toContain("gate workflow");
+  });
+
+  it("gives Yarn 1 its own install words in the workflow", () => {
+    const dir = repo({
+      "package.json": JSON.stringify({ ...MANIFEST, packageManager: "yarn@1.22.22" }),
+      ".github/workflows/ci.yml": "",
+    });
+    runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(read(dir, ".github/workflows/aletha.yml")).toContain(
+      "corepack enable && yarn install --frozen-lockfile --ignore-scripts",
+    );
+  });
+
+  it("writes --cli into every file that calls the CLI", () => {
+    const dir = repo({ ".github/workflows/ci.yml": "" });
+    runInit({ root: dir, repo: "acme/shop", harness: ALL, cli: " node tools/aletha.mjs " });
+    for (const path of [...HOOK_FILES, ".aletha/gate.json", "AGENTS.md"]) {
+      expect(read(dir, path)).toContain("node tools/aletha.mjs ");
+      expect(read(dir, path)).not.toContain("npx aletha");
+    }
+    expect(read(dir, ".github/workflows/aletha.yml")).toContain(
+      "node tools/aletha.mjs gate run --phase static",
+    );
+  });
+
+  it("wires no harness when none is detected or named, and names the command that adds one", () => {
+    const dir = repo();
+    const result = runInit({ root: dir, repo: "acme/shop" });
+    expect(result.code).toBe(0);
+    expect(
+      HOOK_FILES.filter((path) => lstatSync(join(dir, path), { throwIfNoEntry: false })),
+    ).toEqual([]);
+    expect(result.out.join("\n")).toContain("npx aletha init --harness <name>");
+  });
+
+  it("can wire every harness the detection can name", () => {
+    const detected = detectRepo({
+      entries: [".claude", "CLAUDE.md", ".codex", ".cursor", ".cursorrules", ".omp"],
+      workflows: [],
+      packageJson: { json: MANIFEST },
+    });
+    if (!("detection" in detected)) throw new Error("expected a detection");
+    const names: string[] = detected.detection.harnesses.map((harness) => harness.value);
+    expect(names).toHaveLength(4);
+    expect(
+      names.filter((name) => !(STOP_HOOK_HARNESSES as readonly string[]).includes(name)),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["git@github.com:acme/shop.git", "acme/shop"],
+    ["https://github.com/acme/web-app", "acme/web-app"],
+    ["ssh://git@github.com/acme/shop.io.git", "acme/shop.io"],
+  ])("takes the repository from the remote origin %s", (url, expected) => {
+    const dir = repo();
+    git(dir, ["init", "-q"]);
+    git(dir, ["remote", "add", "origin", url]);
+    const result = runInit({ root: dir, harness: "codex" });
+    expect(result.code).toBe(0);
+    expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board.repo).toBe(expected);
+  });
+
+  it("does not take the remote of a repository that only contains the root", () => {
+    const outer = repo();
+    git(outer, ["init", "-q"]);
+    git(outer, ["remote", "add", "origin", "git@github.com:acme/outer.git"]);
+    mkdirSync(join(outer, "inner"));
+    writeFileSync(join(outer, "inner/package.json"), JSON.stringify(MANIFEST));
+    const result = runInit({ root: join(outer, "inner"), harness: "codex" });
+    expect(result.code).toBe(1);
+    expect(result.err[0]).toMatch(/^init: \.aletha\/policy\.json: .*pass --repo <owner>\/<repo>$/);
+    expect(readdirSync(join(outer, "inner"))).toEqual(["package.json"]);
+  });
+});

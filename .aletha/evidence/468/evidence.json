@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "issue": 468,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Each reference fixture is set up and its policy is valid",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'for f in vite-react next electron; do r=fixtures/reference/$f; node packages/cli/src/bin.ts init --root $r --repo acme/$f --harness claude,cursor > /dev/null || exit 1; test -L $r/.claude/skills && test -f $r/.cursor/hooks.json && test -f $r/.aletha/gate.json && test -f $r/eslint.config.ratchet.mjs && test -f $r/AGENTS.md && test -f $r/.agents/skills/create-verification-skill/SKILL.md || exit 1; node packages/cli/src/bin.ts policy check $r/.aletha/policy.json || exit 1; done'",
+      "expectExit": 0,
+      "expectOutput": "^policy ok: fixtures/reference/electron/\\.aletha/policy\\.json$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/468/P1.txt",
+      "sourceHash": "19c2606d24b776d96e5b552f82ac7b972bc0a25e5cca40f8ba68d8f0b0d131b1",
+      "changeHash": "4f5fdf452f6b786e7861dd53797fa0f427010b70f2df4e272ee32c023752da59"
+    },
+    {
+      "id": "P2",
+      "claim": "The run reports the detection and what it created",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts init --root fixtures/reference/next --repo acme/next --harness claude'",
+      "expectExit": 0,
+      "expectOutput": "^stack: next \\(dependency next\\)\\n(.*\\n)*created: \\.aletha/policy\\.json\\n(.*\\n)*init: [1-9][0-9]* created, 0 updated, 0 kept\\nnext:$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/468/P2.txt",
+      "sourceHash": "19c2606d24b776d96e5b552f82ac7b972bc0a25e5cca40f8ba68d8f0b0d131b1",
+      "changeHash": "4f5fdf452f6b786e7861dd53797fa0f427010b70f2df4e272ee32c023752da59"
+    },
+    {
+      "id": "P3",
+      "claim": "A second run changes nothing",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'r=fixtures/reference/vite-react; node packages/cli/src/bin.ts init --root $r --repo acme/app --harness claude,codex,cursor,omp > /dev/null && node packages/cli/src/bin.ts init --root $r --repo acme/app --harness claude,codex,cursor,omp'",
+      "expectExit": 0,
+      "expectOutput": "^init: 0 created, 0 updated, [1-9][0-9]* kept$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/468/P3.txt",
+      "sourceHash": "19c2606d24b776d96e5b552f82ac7b972bc0a25e5cca40f8ba68d8f0b0d131b1",
+      "changeHash": "4f5fdf452f6b786e7861dd53797fa0f427010b70f2df4e272ee32c023752da59"
+    },
+    {
+      "id": "P4",
+      "claim": "A hook file that is no JSON object stops the run before anything is written",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'r=fixtures/reference/next; mkdir $r/.cursor && echo \"[]\" > $r/.cursor/hooks.json && node packages/cli/src/bin.ts init --root $r --repo acme/next --harness cursor; code=$?; test ! -e $r/.aletha && test ! -e $r/AGENTS.md && echo \"nothing written\"; exit $code'",
+      "expectExit": 1,
+      "expectOutput": "^init: \\.cursor/hooks\\.json: .*\\n(.*\\n)*nothing written$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/468/P4.txt",
+      "sourceHash": "19c2606d24b776d96e5b552f82ac7b972bc0a25e5cca40f8ba68d8f0b0d131b1",
+      "changeHash": "4f5fdf452f6b786e7861dd53797fa0f427010b70f2df4e272ee32c023752da59"
+    },
+    {
+      "id": "P5",
+      "claim": "Without a repository name it refuses and names the flag",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts init --root fixtures/reference/next'",
+      "expectExit": 1,
+      "expectOutput": "^init: .*--repo",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/468/P5.txt",
+      "sourceHash": "19c2606d24b776d96e5b552f82ac7b972bc0a25e5cca40f8ba68d8f0b0d131b1",
+      "changeHash": "4f5fdf452f6b786e7861dd53797fa0f427010b70f2df4e272ee32c023752da59"
+    },
+    {
+      "id": "P6",
+      "claim": "A folder without `package.json` is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts init --root fixtures/init --repo acme/x'",
+      "expectExit": 1,
+      "expectOutput": "^init: .*package\\.json",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/468/P6.txt",
+      "sourceHash": "19c2606d24b776d96e5b552f82ac7b972bc0a25e5cca40f8ba68d8f0b0d131b1",
+      "changeHash": "4f5fdf452f6b786e7861dd53797fa0f427010b70f2df4e272ee32c023752da59"
+    },
+    {
+      "id": "P7",
+      "claim": "A repo on GitHub Actions gets the gate workflow with its own command line, a repo without CI gets none",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'r=fixtures/reference/next; mkdir -p $r/.github/workflows && : > $r/.github/workflows/ci.yml && node packages/cli/src/bin.ts init --root $r --repo acme/next > /dev/null && node packages/cli/src/bin.ts init --root fixtures/reference/electron --repo acme/electron > /dev/null && test ! -e fixtures/reference/electron/.github && grep -c \"pnpm exec aletha\" $r/.github/workflows/aletha.yml'",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/468/P7.txt",
+      "sourceHash": "19c2606d24b776d96e5b552f82ac7b972bc0a25e5cca40f8ba68d8f0b0d131b1",
+      "changeHash": "4f5fdf452f6b786e7861dd53797fa0f427010b70f2df4e272ee32c023752da59"
+    },
+    {
+      "id": "P8",
+      "claim": "The whole journey is driven on the three reference fixtures",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "^drive init: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/468/P8.txt",
+      "sourceHash": "19c2606d24b776d96e5b552f82ac7b972bc0a25e5cca40f8ba68d8f0b0d131b1",
+      "changeHash": "4f5fdf452f6b786e7861dd53797fa0f427010b70f2df4e272ee32c023752da59"
+    },
+    {
+      "id": "P9",
+      "claim": "The features whose maps cover the two changed `index.ts` files are driven",
+      "command": "for f in init-detect verify-lint verify-drive; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-drive: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/468/P9.txt",
+      "sourceHash": "19c2606d24b776d96e5b552f82ac7b972bc0a25e5cca40f8ba68d8f0b0d131b1",
+      "changeHash": "4f5fdf452f6b786e7861dd53797fa0f427010b70f2df4e272ee32c023752da59"
+    },
+    {
+      "id": "P10",
+      "claim": "The module's tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/468/P10.txt",
+      "sourceHash": "19c2606d24b776d96e5b552f82ac7b972bc0a25e5cca40f8ba68d8f0b0d131b1",
+      "changeHash": "4f5fdf452f6b786e7861dd53797fa0f427010b70f2df4e272ee32c023752da59"
+    },
+    {
+      "id": "P11",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/468/P11.txt",
+      "sourceHash": "19c2606d24b776d96e5b552f82ac7b972bc0a25e5cca40f8ba68d8f0b0d131b1",
+      "changeHash": "4f5fdf452f6b786e7861dd53797fa0f427010b70f2df4e272ee32c023752da59"
+    }
+  ]
+}

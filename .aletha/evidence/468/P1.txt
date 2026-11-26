@@ -1,0 +1,3 @@
+policy ok: fixtures/reference/vite-react/.aletha/policy.json
+policy ok: fixtures/reference/next/.aletha/policy.json
+policy ok: fixtures/reference/electron/.aletha/policy.json
