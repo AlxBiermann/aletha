@@ -163,8 +163,9 @@ followed.
   fixture copy cannot see this repo's ESLint rules, and the Next.js skill's `drivers/todos.mjs`
   holds two `no-useless-assignment` findings that stay as written. What judges them is
   `aletha verify lint` and their drives; `secrets` and `repo-files` read every file git would
-  commit, these included; `dead-code`, `ratchet`, `boundaries` and `typecheck` look only at
-  `packages/` and `tools/`, `skills`, `feature-map` and `map-drift` only at `.agents/skills/`.
+  commit, these included; `dead-code`, `ratchet` and `boundaries` look only at `packages/` and
+  `tools/`, `typecheck` only at `packages/`, and `skills`, `feature-map` and `map-drift` only at
+  `.agents/skills/`.
   `aletha verify lint <folder> --require-verified` needs only the root install and is a ticket's
   proof in `gate-exec`. A drive
   (`aletha verify drive <feature> --skill <folder> --root fixtures/reference/<fixture>`) needs the
