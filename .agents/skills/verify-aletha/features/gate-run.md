@@ -5,7 +5,8 @@ covers:
   - "packages/core/src/gate-result*"
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
-last_verified: 2026-11-25
+  - "packages/cli/src/process/**"
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -169,8 +170,11 @@ status: verified
   and a process that left the group and holds the output pipes does not keep the gate waiting
   (#282).
   A SIGINT, SIGTERM or SIGHUP to the gate while a check runs kills the check's group
-  first, then ends the gate by the same signal. The handlers are in place before the check's shell
-  is spawned, so a signal at the very start of a check kills it too (#215).
+  first, then ends the gate by the same signal. The handlers are installed once, before the first
+  fix or check is spawned, and removed after the last (#217): a signal at the very start of a
+  check kills it too (#215), and one caught as a check ends is not dropped between two checks but
+  ends the gate, killing the next check's group, with no report. Checks run on the CLI's one
+  process-group runner (`packages/cli/src/process`), shared with `correct propose` and `verify`.
 - Report on stdout, Stage 0's layout (`tools/gate/run.mjs`): one line per check (`✔ id`, `✖ id`,
   or `– id (reason)` for a skip); then for each red check a blank line, `✖ id`, its output with
   ANSI codes stripped, CRLF normalised and trimmed, capped at 40 lines plus
@@ -375,7 +379,8 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   exists; `packages/cli/src/gate/run.test.ts` covers it through `runGate` with a missing `cwd`.
   The test file also proves that a timed-out check's background child, a finished check's
   leftover process, and the running check of a gate ended by SIGTERM are gone afterwards, also
-  for a SIGTERM raised inside the gate's `spawn` of the check, and that a process that left the
+  for a SIGTERM raised inside the gate's `spawn` of the check and for one raised as the first of
+  two checks exits, and that a process that left the
   group does not hold the gate. It waits on the process itself, not on a timer: the check opens a
   FIFO's write end (`exec 3>x.fifo`, or fd 3 handed to the shell at spawn) before it starts the
   process, so the test's read of the FIFO ends exactly when the process does (#407); vitest's

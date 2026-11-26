@@ -12,6 +12,7 @@ import {
 } from "@aletha/core";
 import type { GateCheck, GateConfig, GatePhase, PlanContext } from "@aletha/core";
 import type { Command } from "commander";
+import { ProcessGroups, forwardSignals } from "../process/index.ts";
 import { listChangedFiles } from "./run-changed.ts";
 import { GateRefusal, readGateConfigFile } from "./run-config.ts";
 import { executeCheck, fixTimedOut, notRun } from "./run-exec.ts";
@@ -182,7 +183,10 @@ function cliOf(checks: readonly GateCheck[], entry: string | undefined): readonl
   );
 }
 
-/** Where and how long the fixes and checks run, and the clock a check's seconds are read from. */
+/**
+ * Where and how long the fixes and checks run, the clock a check's seconds are read from, and the
+ * process groups the gate's signal handler kills.
+ */
 interface RunContext {
   readonly cwd: string;
   readonly env: NodeJS.ProcessEnv;
@@ -190,6 +194,7 @@ interface RunContext {
   /** `performance.now()` value at which the budget ends. */
   readonly deadline: number;
   readonly clock: () => number;
+  readonly groups: ProcessGroups;
 }
 
 /** Refuses `--fix` together with `--root`: a judge never writes the tree it judges. */
@@ -277,6 +282,32 @@ async function runChecks(
 }
 
 /**
+ * Runs the fixes (with `fix`) and the checks with SIGINT, SIGTERM and SIGHUP handlers installed
+ * once before the first and removed after the last (#217): a signal kills the running fix's or
+ * check's process group and is raised again, so the gate ends by it. Handlers installed per check
+ * would be removed between two checks, and libuv drops a signal it caught but had not dispatched
+ * when its last listener goes; installed around the loop, a signal caught as one check ends is
+ * dispatched once the gate returns to the event loop and ends it with no report.
+ */
+async function runForwarded(
+  checks: readonly GateCheck[],
+  plan: PlanContext,
+  unforwarded: Omit<RunContext, "groups">,
+  fix: boolean,
+): Promise<{ fixes: FixRun | undefined; results: TimedResult[] }> {
+  const context = { ...unforwarded, groups: new ProcessGroups() };
+  const release = forwardSignals(() => {
+    context.groups.killAll();
+  });
+  try {
+    const fixes = fix ? await runFixes(checks, context) : undefined;
+    return { fixes, results: await runChecks(checks, plan, context, fixes?.hung) };
+  } finally {
+    release();
+  }
+}
+
+/**
  * Runs the checks of the gate config at `configPath` and returns the report and the verdict. The
  * config is read from the caller's directory (`cwd`); the checks run in the judged tree (`root`,
  * default `cwd`) with `ALETHA_GATE_ROOT` and `ALETHA_GATE_JUDGE` naming the two. With `fix`,
@@ -312,8 +343,7 @@ export async function runGate(
   // The budget starts here: with the first fix under `fix`, else with the first check.
   const deadline = performance.now() + budgetSeconds * 1000;
   const context = { cwd: tree, env: checkEnv, budgetSeconds, deadline, clock };
-  const fixes = options.fix === true ? await runFixes(checks, context) : undefined;
-  const results = await runChecks(checks, plan, context, fixes?.hung);
+  const { fixes, results } = await runForwarded(checks, plan, context, options.fix === true);
   const judged = { head, config: { path: configPath, sha256 }, checks: config.checks };
   writeResults(sink, judged, results);
   return resultOf(results, options.durations === true, fixes);

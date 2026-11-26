@@ -124,3 +124,23 @@
     (#465, `check-runs.md`): `{ "id": "evidence", "use": "aletha/evidence", "group": "evidence" }`.
     The `use` name selects the command; the `group` key alone decides which published result
     (`aletha/evidence`) the row counts for.
+- **One process-group runner (#217, #332).** `gate run`, `correct propose` and `verify` start
+  their child processes through one module, `packages/cli/src/process` (reached only through its
+  `index.ts`, as `cli-module-entry` in `.dependency-cruiser.cjs` requires): `superviseGroup`
+  spawns a command as the leader of a new process group and registers it in the caller's
+  `ProcessGroups` in the same synchronous step, kills the rest of the group at the leader's exit
+  and the whole group at the budget (an `AbortSignal`, no timer of its own, #282); `runShell` runs
+  `/bin/sh -c` on it with stderr into stdout, an output cap and the result taken at the shell's
+  exit (the gate and `propose`); `killGroup` is the one `process.kill(-pgid)` of the CLI;
+  `forwardSignals` installs the SIGINT, SIGTERM and SIGHUP handlers that kill the caller's groups
+  and raise the signal again. Each caller keeps its own reporting, budgets and exit codes, and
+  installs the handlers once before its first spawn and removes them after its last, never per
+  spawn: removing the last listener stops libuv's signal handle, and a signal it caught but had
+  not dispatched is dropped, which let a signal caught as one check ended be ignored while the
+  gate went on to the next (#217). A group is registered before anything else runs and a handler
+  runs only from the event loop, so no group is ever started without a handler that reaches it.
+  What stays the caller's: the gate's and `propose`'s result texts, `verify`'s graceful stop of a
+  `ctx.start` process (SIGTERM, then SIGKILL after `VERIFY_STOP_GRACE_SECONDS` on its `Clock`,
+  `verify-skill/start.ts`) and its registry of temp dirs and stoppers (`RunResources`). The stop
+  hook and the gate launcher under `tools/` run the vendored bundle, so they get this with the
+  next promote.

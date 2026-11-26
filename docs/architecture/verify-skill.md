@@ -158,9 +158,11 @@ with `verify doctor ok: <name> (<n> feature(s))` or `verify doctor failed: <name
 The child runs the skill's code in its own process, so this guards against output and mistakes,
 not against code that sets out to defeat the runner: `process.send` and `process._send` are
 deleted before the skill's code loads, but code digging into Node internals could forge its step
-reports, though no failure the CLI recorded can be taken back. The group runner (`process.ts`:
-group kill, budget, signal handlers) is the third copy of the mechanism of `gate/run-exec.ts` and
-`correct/propose-run.ts`, whose shared module is #332; #369 added the graceful stop and the clock.
+reports, though no failure the CLI recorded can be taken back. The groups run on the CLI's one
+process-group runner (`cli/src/process`: spawn and registration, group kill, budget, signal
+forwarding), shared with `gate run` and `correct propose` (#217); `process.ts` keeps what is the
+runner's own: `RunResources`, the clock and the signal handlers' cleanup; #369 added the graceful
+stop and the clock.
 
 ## Processes a run starts: `ctx.start` and `aletha verify cleanup`
 

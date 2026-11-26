@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/correction*"
   - "packages/core/src/review*"
   - "packages/cli/src/correct/**"
-last_verified: 2026-11-24
+last_verified: 2026-11-26
 status: verified
 ---
 

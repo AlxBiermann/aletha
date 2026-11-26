@@ -9,8 +9,8 @@ import {
 } from "@aletha/core";
 import type { VerifyLeftoverCandidate, VerifyProcessEntry } from "@aletha/core";
 import { Command } from "commander";
+import { killGroup } from "../process/index.ts";
 import { loadVerifySkill } from "./lint.ts";
-import { killGroup } from "./process.ts";
 import { processTable } from "./ps.ts";
 import { locateSkill, targetOptions } from "./target.ts";
 import type { TargetOptions } from "./target.ts";

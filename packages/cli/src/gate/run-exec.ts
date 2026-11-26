@@ -1,6 +1,6 @@
-import { spawn } from "node:child_process";
-import type { ChildProcess } from "node:child_process";
 import type { ResultLine } from "@aletha/core";
+import { runShell } from "../process/index.ts";
+import type { ProcessGroups, ShellRun } from "../process/index.ts";
 import type { CheckResult } from "./run-report.ts";
 
 /** What the runner reports a check under: its id, its fix, and a built-in's result line. */
@@ -28,13 +28,15 @@ const BUILTIN_BUDGET_FIX =
 const AUTOFIX_BUDGET_FIX =
   'make the autofix faster or raise "budgetSeconds" (or pass --budget <s>)';
 
-/** What a check needs to run: where, with which environment, and until when. */
+/** What a check needs to run: where, with which environment, until when, and in which registry. */
 interface ExecContext {
   readonly cwd: string;
   readonly env: NodeJS.ProcessEnv;
   /** `performance.now()` value at which the gate's budget ends. */
   readonly deadline: number;
   readonly budgetSeconds: number;
+  /** The groups the gate's signal handler kills; the check's joins it while it runs. */
+  readonly groups: ProcessGroups;
 }
 
 /** A check after the budget ended: red, never started. */
@@ -50,27 +52,6 @@ export function notRun(id: string, budgetSeconds: number): CheckResult {
 export function fixTimedOut(id: string, budgetSeconds: number): CheckResult {
   const reason = `not run: its autofix timed out after the gate's budget of ${String(budgetSeconds)} s`;
   return { id, status: "fail", output: "", reason, fix: AUTOFIX_BUDGET_FIX };
-}
-
-/**
- * Kills the process group `pid` leads. A group that is gone (`ESRCH`) or holds only zombies
- * (`EPERM` on macOS) needs nothing more.
- */
-function killGroup(pid: number | undefined): void {
-  if (pid === undefined) return;
-  try {
-    process.kill(-pid, "SIGKILL");
-  } catch (error) {
-    const code = error instanceof Error && "code" in error ? error.code : undefined;
-    if (code !== "ESRCH" && code !== "EPERM") throw error;
-  }
-}
-
-/** Why a check ended, as the runner saw it. */
-interface Ending {
-  timedOut: boolean;
-  overflow: boolean;
-  spawnError: Error | undefined;
 }
 
 /**
@@ -97,84 +78,26 @@ function exitResult(check: ExecCheck, output: string, code: number): CheckResult
   return { id, status: "fail", output, reason: expect.missing, fix };
 }
 
-/** The result of a check that ended with `code` or `signal` after printing `output`. */
-function resultOf(
-  check: ExecCheck,
-  output: string,
-  ending: Ending & { code: number | null; signal: NodeJS.Signals | null },
-  budgetSeconds: number,
-): CheckResult {
+/** The result of a check that ended as `run` says. */
+function resultOf(check: ExecCheck, run: ShellRun, budgetSeconds: number): CheckResult {
   const { id, fix } = check;
-  if (ending.spawnError !== undefined) {
-    return { id, status: "fail", output, reason: `cannot run: ${ending.spawnError.message}`, fix };
+  const { output } = run;
+  if (run.error !== null) {
+    return { id, status: "fail", output, reason: `cannot run: ${run.error}`, fix };
   }
-  if (ending.timedOut) {
+  if (run.timedOut) {
     const reason = `timed out after the gate's budget of ${String(budgetSeconds)} s`;
     const budgetFix = check.expect === undefined ? BUDGET_FIX : BUILTIN_BUDGET_FIX;
     return { id, status: "fail", output, reason, fix: budgetFix };
   }
-  if (ending.overflow) {
+  if (run.overflow) {
     const reason = `stopped: printed more than ${String(MAX_OUTPUT_CHARS / 1024 / 1024)} MiB`;
     return { id, status: "fail", output: "", reason, fix };
   }
-  if (ending.code === null) {
-    return { id, status: "fail", output, reason: `killed by ${String(ending.signal)}`, fix };
+  if (run.code === null) {
+    return { id, status: "fail", output, reason: `killed by ${String(run.signal)}`, fix };
   }
-  return exitResult(check, output, ending.code);
-}
-
-/** Starts `command` with `/bin/sh` as the leader of a new process group, stderr into stdout. */
-function start(command: string, context: ExecContext): ChildProcess {
-  return spawn("/bin/sh", ["-c", `exec 2>&1\n${command}`], {
-    cwd: context.cwd,
-    env: { ...context.env, ...COLOR_OFF },
-    detached: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-}
-
-/** Signals that end the gate; the running check, in its own process group, gets killed first. */
-const FORWARDED: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
-
-/**
- * While a check runs, a SIGINT, SIGTERM or SIGHUP to the gate (Ctrl-C, a hook runner's timeout)
- * no longer reaches the check, whose process group is its own: the handler kills that group, then
- * raises the signal again so the gate ends as it would have. Installed before the check is
- * spawned, with `group.pid` set right after: a signal arriving between the two would otherwise end
- * the gate by the default action and leave the check running. A handler runs only from the event
- * loop, so never before `group.pid` is set. Returns the handlers' remover.
- */
-function killOnSignal(group: { readonly pid: number | undefined }): () => void {
-  function remove(): void {
-    for (const signal of FORWARDED) process.removeListener(signal, handler);
-  }
-  function handler(signal: NodeJS.Signals): void {
-    remove();
-    killGroup(group.pid);
-    process.kill(process.pid, signal);
-  }
-  for (const signal of FORWARDED) process.on(signal, handler);
-  return remove;
-}
-
-/**
- * Starts `command` with the signal handlers already in place (`killOnSignal`); a spawn that throws
- * (Node throws for errors such as `E2BIG`) removes them again.
- */
-function startForwarded(
-  command: string,
-  context: ExecContext,
-): { child: ChildProcess; stopForwarding: () => void } {
-  const group: { pid: number | undefined } = { pid: undefined };
-  const stopForwarding = killOnSignal(group);
-  try {
-    const child = start(command, context);
-    group.pid = child.pid;
-    return { child, stopForwarding };
-  } catch (error) {
-    stopForwarding();
-    throw error;
-  }
+  return exitResult(check, output, run.code);
 }
 
 /**
@@ -187,59 +110,24 @@ function msUntil(deadline: number): number {
 }
 
 /**
- * Runs `command` for `check` until its shell exits or the budget ends. A check still running at the
- * deadline is killed with its whole process group and red as timed out (`timedOut`). When its
- * shell exits, whatever it left running in the group is killed too and the result is the output
- * read by then: everything the shell and the commands it waited for printed is in the pipes before
- * the exit, and libuv reads ready pipes before it reports an exit seen in the same poll. That holds
- * while the shell is the gate's only child: on Linux, another child's exit makes libuv reap every
- * exited child at once, possibly before the shell's last output is read. A process that left the
- * group and still holds the output pipes is not waited for.
+ * Runs `command` for `check` until its shell exits or the budget ends (`runShell`, its group in
+ * `context.groups`). A check still running at the deadline is killed with its whole process group
+ * and red as timed out (`timedOut`). When its shell exits, whatever it left running in the group
+ * is killed too and the result is the output read by then. That holds while the shell is the
+ * gate's only child: on Linux, another child's exit makes libuv reap every exited child at once,
+ * possibly before the shell's last output is read. The gate's signal handlers are not installed
+ * here but once around all fixes and checks (`runGate`), so none is removed between two checks.
  */
-export function executeCheck(
+export async function executeCheck(
   check: ExecCheck,
   command: string,
   context: ExecContext,
 ): Promise<{ result: CheckResult; timedOut: boolean }> {
-  return new Promise((resolve) => {
-    const ending: Ending = { timedOut: false, overflow: false, spawnError: undefined };
-    let output = "";
-    const { child, stopForwarding } = startForwarded(command, context);
-    const collect = (chunk: string): void => {
-      if (ending.overflow) return;
-      output += chunk;
-      if (output.length <= MAX_OUTPUT_CHARS) return;
-      ending.overflow = true;
-      output = "";
-      killGroup(child.pid);
-    };
-    child.stdout?.setEncoding("utf8").on("data", collect);
-    child.stderr?.setEncoding("utf8").on("data", collect);
-    // Not `spawn`'s `signal` option: that kills only the shell, not its group, and reports an
-    // `AbortError` as the check's `error`.
-    const budget = AbortSignal.timeout(msUntil(context.deadline));
-    const timeOut = (): void => {
-      ending.timedOut = true;
-      killGroup(child.pid);
-    };
-    budget.addEventListener("abort", timeOut, { once: true });
-    let settled = false;
-    const finish = (code: number | null, signal: NodeJS.Signals | null): void => {
-      if (settled) return;
-      settled = true;
-      budget.removeEventListener("abort", timeOut);
-      stopForwarding();
-      child.stdout?.destroy();
-      child.stderr?.destroy();
-      const result = resultOf(check, output, { ...ending, code, signal }, context.budgetSeconds);
-      resolve({ result, timedOut: ending.timedOut });
-    };
-    child.on("error", (error) => (ending.spawnError = error));
-    child.on("exit", (code, signal) => {
-      killGroup(child.pid);
-      finish(code, signal);
-    });
-    // A shell that cannot be spawned emits `error` and `close`, never `exit`.
-    child.on("close", finish);
-  });
+  // Not `spawn`'s `signal` option: that kills only the shell, not its group, and reports an
+  // `AbortError` as the check's `error`.
+  const budget = AbortSignal.timeout(msUntil(context.deadline));
+  const env = { ...context.env, ...COLOR_OFF };
+  const options = { cwd: context.cwd, env, maxChars: MAX_OUTPUT_CHARS };
+  const run = await runShell(command, options, { groups: context.groups, budget });
+  return { result: resultOf(check, run, context.budgetSeconds), timedOut: run.timedOut };
 }

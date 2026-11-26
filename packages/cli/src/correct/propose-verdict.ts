@@ -1,6 +1,6 @@
 import { constants } from "node:os";
+import type { ShellRun } from "../process/index.ts";
 import { MAX_OUTPUT_MIB } from "./propose-run.ts";
-import type { RunResult } from "./propose-run.ts";
 
 /** Lines of a refused run's output that `propose` prints. */
 export const TAIL_LINES = 40;
@@ -23,7 +23,7 @@ export interface Run {
   /** `setup` or `the check`. */
   readonly name: string;
   readonly command: string;
-  readonly result: RunResult;
+  readonly result: ShellRun;
 }
 
 /** Why a run refuses the proposal, and what to do about it. */
@@ -48,7 +48,7 @@ const KILLED_FIX =
  * command the shell waited for, which the shell reports as exit 128 + its number. An exit above
  * 128 that names no signal is the command's own code.
  */
-function killedBy(result: RunResult): string | null {
+function killedBy(result: ShellRun): string | null {
   if (result.code === null) return String(result.signal);
   const number = result.code - 128;
   const name = Object.entries(constants.signals).find(([, value]) => value === number)?.[0];
@@ -56,8 +56,8 @@ function killedBy(result: RunResult): string | null {
 }
 
 /** How a run ended, as its transcript's last line says it. */
-export function endingText(result: RunResult, timeoutSeconds: number): string {
-  if (result.spawnError !== undefined) return `cannot run: ${result.spawnError.message}`;
+export function endingText(result: ShellRun, timeoutSeconds: number): string {
+  if (result.error !== null) return `cannot run: ${result.error}`;
   if (result.timedOut) return `timed out after ${String(timeoutSeconds)} s`;
   if (result.overflow) return `stopped: printed more than ${String(MAX_OUTPUT_MIB)} MiB`;
   if (result.code === null) return `killed by ${String(result.signal)}`;
@@ -68,8 +68,8 @@ export function endingText(result: RunResult, timeoutSeconds: number): string {
 function endingProblem(run: Run, side: Side, timeoutSeconds: number): Problem | null {
   const { name, result } = run;
   const at = side.where;
-  if (result.spawnError !== undefined) {
-    const message = `${name} cannot run ${at}: ${result.spawnError.message}`;
+  if (result.error !== null) {
+    const message = `${name} cannot run ${at}: ${result.error}`;
     return { message, fix: "fix: /bin/sh must start; run propose again" };
   }
   if (result.timedOut) {
