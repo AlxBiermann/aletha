@@ -1,22 +1,15 @@
 // `aletha correct fetch`: the pull requests of a GitHub repository with their reviews and review
 // threads, as links and metadata, into a git-ignored snapshot that `collect --github` (#298) is to
 // read offline. Talks to GitHub only through `../github/`.
-import { spawnSync } from "node:child_process";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
 import {
   CORRECTION_PULLS_QUERY,
   CORRECTION_REVIEWS_QUERY,
   CORRECTION_SNAPSHOT_PATH,
   CORRECTION_THREADS_QUERY,
   CorrectionSnapshotError,
-  REPO_NAME,
   buildCorrectionSnapshot,
-  checkApiUrl,
   completeFrom,
-  githubRepo,
   graphqlUrl,
-  isIsoDate,
   pageEndsBefore,
   parseCorrectionPullsPage,
   parseReviewsPage,
@@ -29,8 +22,14 @@ import type {
   CorrectionSnapshot,
   PagedPull,
 } from "@aletha/core";
-import { GithubApi, GithubFailure, RateLimited, githubToken } from "../github/index.ts";
-import type { FetchFn, GithubCaller } from "../github/index.ts";
+import {
+  GithubApi,
+  GithubFailure,
+  RateLimited,
+  planSnapshotFetch,
+  writeSnapshotFile,
+} from "../github/index.ts";
+import type { FetchFn, GithubCaller, SnapshotFetchPlan } from "../github/index.ts";
 
 /** The client's settings for this command: what its messages start with, the access it needs. */
 const CALLER: GithubCaller = {
@@ -72,15 +71,7 @@ function refuse(...lines: string[]): never {
 }
 
 /** A checked call: everything it needs before the first request. */
-interface Plan {
-  readonly owner: string;
-  readonly name: string;
-  readonly since: string;
-  readonly fetchedAt: string;
-  readonly base: string;
-  readonly token: string;
-  readonly out: { readonly path: string; readonly shown: string };
-}
+type Plan = SnapshotFetchPlan;
 
 /**
  * The pull requests of whole pages read so far, and when the last of them was updated (null: no
@@ -89,54 +80,6 @@ interface Plan {
 interface Progress {
   readonly pulls: CollectedPull[];
   lastRead: string | null;
-}
-
-/** Trimmed stdout of a reading git command in `cwd`, or null when it fails. */
-function gitOutput(args: readonly string[], cwd: string): string | null {
-  const result = spawnSync("git", ["--no-pager", ...args], { cwd, encoding: "utf8" });
-  return result.status === 0 ? result.stdout.trim() : null;
-}
-
-/** `--repo`, or the GitHub repository of the `origin` remote. */
-function repoOf(option: string | undefined, cwd: string): string {
-  if (option !== undefined) {
-    if (!REPO_NAME.test(option)) refuse(`--repo ${JSON.stringify(option)} is not <owner>/<name>`);
-    return option;
-  }
-  const remote = gitOutput(["remote", "get-url", "origin"], cwd);
-  const github = remote === null ? null : githubRepo(remote);
-  if (github === null) {
-    refuse("--repo <owner/name> is required: there is no origin remote on GitHub here");
-  }
-  return `${github.owner}/${github.repo}`;
-}
-
-/** The snapshot file: `--out` from `cwd`, or the default path at the repository root. */
-function outOf(option: string | undefined, cwd: string): Plan["out"] {
-  if (option !== undefined) return { path: resolve(cwd, option), shown: option };
-  const root = gitOutput(["rev-parse", "--show-toplevel"], cwd);
-  if (root === null) refuse("--out <file> is required outside a git repository");
-  return { path: join(root, CORRECTION_SNAPSHOT_PATH), shown: CORRECTION_SNAPSHOT_PATH };
-}
-
-/**
- * Checks the options in this order, each refusal before anything is sent: `--since`, `--repo`,
- * `--api-url` (before the token is read), the token, `--out`.
- */
-function planFetch(options: CorrectFetchOptions, context: CorrectFetchContext): Plan {
-  const fetchedAt = context
-    .now()
-    .toISOString()
-    .replace(/\.\d+Z$/, "Z");
-  const { since } = options;
-  if (!isIsoDate(since)) refuse(`--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
-  if (since > fetchedAt.slice(0, 10)) refuse(`--since ${since} is after today (UTC)`);
-  const [owner = "", name = ""] = repoOf(options.repo, context.cwd).split("/");
-  const api = checkApiUrl(options.apiUrl);
-  if ("problem" in api) refuse(api.problem);
-  const token = githubToken(context.env, CALLER);
-  const out = outOf(options.out, context.cwd);
-  return { owner, name, since, fetchedAt, base: api.base, token, out };
 }
 
 /** `paged` with every further page of its reviews and threads, each by its own cursor. */
@@ -191,17 +134,9 @@ async function fetchPulls(api: GithubApi, plan: Plan, progress: Progress): Promi
   }
 }
 
-/** Writes `snapshot` to a temp file next to the target, then renames it over the target. */
+/** Writes `snapshot` to `out` through a temp file renamed over it (`writeSnapshotFile`). */
 function writeSnapshot(out: Plan["out"], snapshot: CorrectionSnapshot): void {
-  const temp = `${out.path}.${String(process.pid)}.tmp`;
-  try {
-    mkdirSync(dirname(out.path), { recursive: true });
-    writeFileSync(temp, serializeCorrectionSnapshot(snapshot));
-    renameSync(temp, out.path);
-  } catch (error) {
-    rmSync(temp, { force: true });
-    refuse(`cannot write ${out.shown}: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  writeSnapshotFile(CALLER, out, serializeCorrectionSnapshot(snapshot));
 }
 
 /** `<p> pull requests (<r> reviews, <t> review threads)`. */
@@ -267,7 +202,7 @@ export async function runCorrectFetch(
 ): Promise<number> {
   let token = "";
   try {
-    const plan = planFetch(options, context);
+    const plan = planSnapshotFetch(CALLER, CORRECTION_SNAPSHOT_PATH, options, context);
     token = plan.token;
     const now = () => context.now().getTime();
     const api = new GithubApi({ ...CALLER, base: plan.base, token, fetch: context.fetch, now });

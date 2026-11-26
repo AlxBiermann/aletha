@@ -13,8 +13,9 @@ import {
 import type { Stats } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
-import { ProposeRefusal, git } from "./propose-git.ts";
+import { git } from "./propose-git.ts";
 import type { GitRunner } from "./propose-git.ts";
+import { CorrectFailure } from "./queue.ts";
 import type { Guard } from "./propose-run.ts";
 
 /** Prefix of the temp directory holding both copies (`fails-at/`, `working-tree/`). */
@@ -35,7 +36,7 @@ export function makeCopyRoot(guard: Guard): string {
 export function committableFiles(root: string): Set<string> {
   const result = git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], root);
   if (result.status !== 0) {
-    throw new ProposeRefusal([`correct propose: \`git ls-files\` failed: ${result.stderr.trim()}`]);
+    throw new CorrectFailure([`correct propose: \`git ls-files\` failed: ${result.stderr.trim()}`]);
   }
   return new Set(result.stdout.split("\0").filter((path) => path !== ""));
 }
@@ -71,7 +72,7 @@ export function copyWorkingTree(root: string, files: ReadonlySet<string>, dest: 
 function mustRun(what: string, command: string, args: readonly string[], cwd: string): void {
   const result = spawnSync(command, args, { cwd, encoding: "utf8" });
   const problem = result.error?.message ?? (result.status === 0 ? null : result.stderr.trim());
-  if (problem !== null) throw new ProposeRefusal([`correct propose: cannot ${what}: ${problem}`]);
+  if (problem !== null) throw new CorrectFailure([`correct propose: cannot ${what}: ${problem}`]);
 }
 
 /**
@@ -90,7 +91,7 @@ export function extractCommit(
   const tar = join(copyRoot, "commit.tar");
   const archive = read(["archive", "--format=tar", "-o", tar, commit]);
   if (archive.status !== 0) {
-    throw new ProposeRefusal([
+    throw new CorrectFailure([
       `correct propose: \`git archive ${commit}\` failed: ${archive.stderr.trim()}`,
     ]);
   }

@@ -247,6 +247,29 @@ describe("aletha correct add", () => {
     expect(statSync(join(dir, "real.jsonl")).mode & 0o777).toBe(0o640);
     expect(readdirSync(dir).sort()).toEqual(["q.jsonl", "real.jsonl"]);
   });
+
+  it("P1: refuses an identical entry: exit 1, names the existing line, the queue stays byte for byte", () => {
+    const dir = tempDir();
+    const queue = join(dir, "q.jsonl");
+    writeFileSync(queue, `${entry("flaky-test", SOURCE)}\n`);
+    const args = ["--file", "q.jsonl", "--class", "x", "--source", "s", "--note", "n"];
+    const first = add(dir, ...args);
+    expect(first.result.code).toBe(0);
+    // CRLF line ends: the validators read the line as the same one, so `add` must too.
+    writeFileSync(queue, read(queue).replaceAll("\n", "\r\n"));
+    const before = readFileSync(queue);
+    const second = aletha(dir, "add", ...args);
+    if (localToday() !== first.date) return; // the day changed between the runs: no identical line
+    expect(second).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "correct add: line 2 of q.jsonl is already this entry; nothing written\n",
+    });
+    expect(readFileSync(queue).equals(before)).toBe(true);
+    expect(readdirSync(dir)).toEqual(["q.jsonl"]);
+    const check = aletha(dir, "check", "--file", "q.jsonl");
+    expect(check).toEqual({ code: 0, stdout: "corrections ok: 2 line(s)\n", stderr: "" });
+  });
 });
 
 describe("aletha correct collect: reverts", () => {

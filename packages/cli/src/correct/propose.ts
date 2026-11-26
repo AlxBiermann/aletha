@@ -1,23 +1,20 @@
 import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import {
-  CORRECTIONS_PATH,
-  CorrectionError,
   CorrectionProposalError,
-  formatCorrectionIssue,
   occurrencesText,
   parseCorrectionProposal,
-  parseCorrectionQueue,
   proposalQueueVerdict,
 } from "@aletha/core";
 import type { Correction, CorrectionProposal } from "@aletha/core";
 import { committableFiles } from "./propose-copy.ts";
-import { FORMAT_HINT, ProposeRefusal, errorText, git } from "./propose-git.ts";
+import { FORMAT_HINT, errorText, git } from "./propose-git.ts";
 import { bundleFileProblems, checkFileProblems } from "./propose-paths.ts";
 import { proveCheck } from "./propose-prove.ts";
 import type { Proof } from "./propose-prove.ts";
 import { citePullRequest } from "./propose-pull.ts";
 import { guardSignals, removeDirs } from "./propose-run.ts";
+import { CorrectFailure, queueAt, readQueue, repoRoot } from "./queue.ts";
 
 /** Reads and validates the proposal file `file` (relative to the working directory). */
 function readProposal(file: string): CorrectionProposal {
@@ -26,7 +23,7 @@ function readProposal(file: string): CorrectionProposal {
     text = readFileSync(resolve(file), "utf8");
   } catch (error) {
     const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
-    throw new ProposeRefusal([
+    throw new CorrectFailure([
       `correct propose: cannot read ${file}: ${missing ? "no such file" : errorText(error)}`,
     ]);
   }
@@ -34,13 +31,13 @@ function readProposal(file: string): CorrectionProposal {
   try {
     input = JSON.parse(text) as unknown;
   } catch (error) {
-    throw new ProposeRefusal([`correct propose: ${file} is not valid JSON (${errorText(error)})`]);
+    throw new CorrectFailure([`correct propose: ${file} is not valid JSON (${errorText(error)})`]);
   }
   try {
     return parseCorrectionProposal(input);
   } catch (error) {
     if (!(error instanceof CorrectionProposalError)) throw error;
-    throw new ProposeRefusal([
+    throw new CorrectFailure([
       `correct propose: ${file} is invalid; check not run`,
       ...error.issues.map(({ key, message }) => `  ${key}: ${message}`),
       `fix: correct each named key; the format is in ${FORMAT_HINT}`,
@@ -48,42 +45,13 @@ function readProposal(file: string): CorrectionProposal {
   }
 }
 
-/** Root of the git repository of the working directory. */
-function repoRoot(): string {
-  const result = git(["rev-parse", "--show-toplevel"], process.cwd());
-  if (result.status !== 0) {
-    throw new ProposeRefusal([
-      "correct propose: not inside a git repository; run it in the repository whose history the proposal cites",
-    ]);
-  }
-  return result.stdout.trim();
-}
+/** The end of the refusal outside a git repository. */
+const CITED_REPO = "run it in the repository whose history the proposal cites";
 
 /** The queue entries: `--file` relative to the working directory, else the repo's queue. */
-function readQueue(file: string | undefined, root: string): Correction[] {
-  const shown = file ?? CORRECTIONS_PATH;
-  const path = file === undefined ? join(root, CORRECTIONS_PATH) : resolve(file);
-  let text: string;
-  try {
-    text = readFileSync(path, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw new ProposeRefusal([`correct propose: cannot read ${shown}: ${errorText(error)}`]);
-  }
-  try {
-    return parseCorrectionQueue(text);
-  } catch (error) {
-    if (!(error instanceof CorrectionError)) throw error;
-    throw new ProposeRefusal([
-      `correct propose: ${shown} is invalid; check not run`,
-      ...error.issues.map(({ line, key, message }) =>
-        line === null
-          ? `  ${formatCorrectionIssue({ line, key, message })}`
-          : `  ${shown}:${String(line)}: ${formatCorrectionIssue({ line: null, key, message })}`,
-      ),
-      "fix: correct each named line; the line format is in the `correct` skill",
-    ]);
-  }
+function queueEntries(file: string | undefined, root: string): Correction[] {
+  const reader = { command: "correct propose", consequence: "check not run" };
+  return readQueue(queueAt(file, root), reader).entries;
 }
 
 /** Why `sha` cannot be the failing commit: not a commit here, HEAD itself, or not before HEAD. */
@@ -104,7 +72,7 @@ function commitProblems(root: string, sha: string): string[] {
   const ancestor = git(["merge-base", "--is-ancestor", sha, "HEAD"], root);
   if (ancestor.status === 0) return [];
   if (ancestor.status === 1) return [`${at}: ${sha} is not a strict ancestor of HEAD`];
-  throw new ProposeRefusal([
+  throw new CorrectFailure([
     `correct propose: \`git merge-base --is-ancestor ${sha} HEAD\` failed: ${ancestor.stderr.trim()}`,
   ]);
 }
@@ -128,7 +96,7 @@ function parseTimeout(text: string | undefined): number {
   const value = text ?? DEFAULT_TIMEOUT;
   const seconds = /^[1-9][0-9]*$/.test(value) ? Number(value) : NaN;
   if (seconds <= MAX_TIMEOUT) return seconds;
-  throw new ProposeRefusal([
+  throw new CorrectFailure([
     `correct propose: --timeout ${value}: must be a whole number of seconds from 1 to ${String(MAX_TIMEOUT)}`,
   ]);
 }
@@ -138,7 +106,7 @@ function transcriptsDir(dir: string | undefined): string | null {
   if (dir === undefined) return null;
   const path = resolve(dir);
   const refuse = (why: string) =>
-    new ProposeRefusal([`correct propose: --transcripts ${dir}: ${why}`]);
+    new CorrectFailure([`correct propose: --transcripts ${dir}: ${why}`]);
   try {
     if (statSync(path).isDirectory()) return path;
   } catch (error) {
@@ -157,14 +125,14 @@ function transcriptsDir(dir: string | undefined): string | null {
 async function propose(file: string, options: ProposeOptions): Promise<void> {
   const timeout = parseTimeout(options.timeout);
   if (options.run === false && options.transcripts !== undefined) {
-    throw new ProposeRefusal([
+    throw new CorrectFailure([
       "correct propose: --transcripts needs a run; drop --no-run or --transcripts",
     ]);
   }
   // The proposal first, so schema problems show outside a repository too.
   const proposal = readProposal(file);
-  const root = repoRoot();
-  const verdict = proposalQueueVerdict(proposal, readQueue(options.file, root));
+  const root = repoRoot("correct propose", CITED_REPO);
+  const verdict = proposalQueueVerdict(proposal, queueEntries(options.file, root));
   const committable = options.run === false ? null : committableFiles(root);
   const { pullRequest } = proposal.failsAt;
   const problems = [
@@ -175,7 +143,7 @@ async function propose(file: string, options: ProposeOptions): Promise<void> {
     ...checkFileProblems(root, proposal.check.files, committable),
   ];
   if (problems.length > 0) {
-    throw new ProposeRefusal([
+    throw new CorrectFailure([
       `correct propose: ${file}: ${proposal.class} refused; check not run`,
       ...problems.map((problem) => `  ${problem}`),
       `fix: correct the proposal or the queue; the rules are in ${FORMAT_HINT}`,
@@ -233,7 +201,7 @@ export async function runPropose(file: string, options: ProposeOptions): Promise
     await propose(file, options);
     return 0;
   } catch (error) {
-    if (!(error instanceof ProposeRefusal)) throw error;
+    if (!(error instanceof CorrectFailure)) throw error;
     for (const line of error.lines) console.error(line);
     return 1;
   }

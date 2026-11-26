@@ -215,7 +215,7 @@ function pullRequestCases({ head, pr, prHead }) {
 const PASS_FIX =
   "fix: the check must pass on what this branch ships: correct the check, or remove the mistake it still finds from the working tree";
 const SETUP_FIX =
-  "fix: setup runs in a copy without .git or node_modules and must install what the check needs there (this repository: pnpm install --frozen-lockfile --offline --ignore-scripts)";
+  "fix: setup runs in a copy without .git or node_modules and must install what the check needs there (this repository: pnpm install --frozen-lockfile --offline --ignore-scripts --trust-lockfile)";
 const START_FIX =
   "fix: a script the check runs belongs in check.files, a tool it needs comes from check.setup or PATH; exit 126 or 127 is never the failure a check looks for";
 

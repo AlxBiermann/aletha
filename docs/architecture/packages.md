@@ -10,7 +10,11 @@
 - Packages import each other only through their entry, `packages/<name>/src/index.ts`.
 - Inside `cli`, a module is reachable from other modules only through `src/<module>/index.ts`.
 - Network code lives only in `cli/src/github`: the GitHub client and its token lookup, which every
-  command that talks to GitHub reaches through that module's entry, passing in Node's `fetch`.
+  command that talks to GitHub reaches through that module's entry, passing in Node's `fetch`. The
+  steps around the client that the snapshot commands (`metrics fetch`, `correct fetch`) share live
+  there too (`snapshot-fetch.ts`, #110): the option checks in their order before the token is
+  read, `--repo` from the `origin` remote, the default `--out` at the repository root, and the
+  write through a temp file. They add no host or token rule of their own.
 - `eslint-plugin` runs inside ESLint, wherever ESLint runs, and reaches the gate only as a bundle
   of `pnpm promote` (#170): its source (tests excepted) imports only its own non-test `src` files,
   its `package.json`, `core` through its entry, and `eslint` with `import type`; no Node builtin,

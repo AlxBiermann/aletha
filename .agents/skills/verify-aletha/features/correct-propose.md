@@ -4,7 +4,7 @@ covers:
   - "packages/core/src/correction.ts"
   - "packages/cli/src/correct/propose*"
   - "packages/cli/src/correct/index.ts"
-last_verified: 2026-11-24
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -186,8 +186,12 @@ exactly `missing-evidence 2` and the triage line.
   attributes of that commit apply, submodules are empty directories. A check needing a file the
   commit lacks names it in `check.files`; nothing else of the working tree reaches that copy.
 - No dependencies are linked in (class `temp-copy-writes-real-install`): a check that needs them
-  installs them in `setup`, in this repo `pnpm install --frozen-lockfile --offline --ignore-scripts`,
-  once per copy, so twice per run; it needs the packages in the local pnpm store already.
+  installs them in `setup`, in this repo
+  `pnpm install --frozen-lockfile --offline --ignore-scripts --trust-lockfile`, once per copy, so
+  twice per run. Without `--trust-lockfile` pnpm 11 checks the lockfile against registry metadata
+  that an offline runner (CI's `gate-exec`) lacks and fails with `ERR_PNPM_NO_OFFLINE_META`
+  (#302); with it the install reads the local pnpm store alone, so the cited commit's lockfile
+  installs only when every package it names is already in the store.
 - No network or file-system policy: the check is the proposer's code and runs with the user's
   rights; only the environment is cut down. The owner's merge of the correction PR is the review.
 - A shell's own "not found" text differs (dash on Linux, bash on macOS); the driver's exit-127

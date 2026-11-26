@@ -3,9 +3,10 @@ import { join, posix } from "node:path";
 import { squashCloseProblem, squashMergeOf } from "@aletha/core";
 import type { CorrectionProposal, HistorySubject, ProposalPullRequest } from "@aletha/core";
 import { makeCopyRoot } from "./propose-copy.ts";
-import { FORMAT_HINT, ProposeRefusal, bareGit, git } from "./propose-git.ts";
+import { FORMAT_HINT, bareGit, git } from "./propose-git.ts";
 import type { GitRunner } from "./propose-git.ts";
 import type { Guard } from "./propose-run.ts";
+import { CorrectFailure } from "./queue.ts";
 
 /** A proposal whose `failsAt.commit` is a commit of a pull request, carried in a bundle. */
 export interface PullRequestInput {
@@ -28,7 +29,7 @@ export interface PullRequestCitation {
 function mustGit(read: GitRunner, args: readonly string[]): string {
   const result = read(args);
   if (result.status === 0) return result.stdout.trim();
-  throw new ProposeRefusal([
+  throw new CorrectFailure([
     `correct propose: \`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`,
   ]);
 }
@@ -37,7 +38,7 @@ function mustGit(read: GitRunner, args: readonly string[]): string {
 function isAncestor(read: GitRunner, ancestor: string, descendant: string): boolean {
   const result = read(["merge-base", "--is-ancestor", ancestor, descendant]);
   if (result.status === 0 || result.status === 1) return result.status === 0;
-  throw new ProposeRefusal([
+  throw new CorrectFailure([
     `correct propose: \`git merge-base --is-ancestor ${ancestor} ${descendant}\` failed: ${result.stderr.trim()}`,
   ]);
 }
@@ -127,7 +128,7 @@ function commitProblem(read: GitRunner, commit: string, tips: Tips): string | nu
   const base = read(["merge-base", commit, tips.head]);
   if (base.status === 0) return null;
   if (base.status === 1) return `${at} shares no history with HEAD`;
-  throw new ProposeRefusal([
+  throw new CorrectFailure([
     `correct propose: \`git merge-base ${commit} HEAD\` failed: ${base.stderr.trim()}`,
   ]);
 }
@@ -197,7 +198,7 @@ export function citePullRequest(input: PullRequestInput, guard: Guard): PullRequ
   const ref = `refs/pull/${String(pullRequest.number)}/head`;
   const shown = shellWord(posix.normalize(pullRequest.bundle));
   if (problems.length > 0) {
-    throw new ProposeRefusal([
+    throw new CorrectFailure([
       `correct propose: ${file}: ${proposal.class} refused; check not run`,
       ...problems.map((problem) => `  ${problem}`),
       `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base ${ref}:${ref}, then git bundle create ${shown} ${ref} ^base); the rules are in ${FORMAT_HINT}`,

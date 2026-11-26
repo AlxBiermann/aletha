@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/correction*"
   - "packages/core/src/review*"
   - "packages/cli/src/correct/**"
-last_verified: 2026-11-24
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -39,7 +39,12 @@ status: verified
   `rule: null`, keys in the order the `correct` skill shows; a queue without a final newline gets
   one first. An invalid value exits 1 with `correct add: invalid entry; nothing written` and one
   `<key>: <message>` line per key. All three options are required. The reserved classes
-  `unclassified` and `dismissed` are accepted like any other.
+  `unclassified` and `dismissed` are accepted like any other. An entry whose line the queue already
+  holds (the same class, source and note added on the same day; CRLF line ends count as the same
+  line, as for the validators) exits 1 with
+  `correct add: line <n> of <file> is already this entry; nothing written` and leaves the queue
+  byte for byte as it was: appended, it would be a duplicate line that every queue validator
+  rejects (#110).
 - `correct collect --since <YYYY-MM-DD>` reads the whole history of the local branch `main` (merge
   commits skipped, oldest first) and keeps the commits whose committer date, in the committer's
   own time zone (`%cs`), is on or after the date, whatever their order (clock skew) and however
@@ -136,8 +141,11 @@ has class `Missing Evidence`), `fixtures/corrections/repo/`, `fixtures/correctio
 `main`: findings 1 and 2 `major`, then 3 `minor` and 7 `nit`) into `aletha-verify-*` temp
 directories, makes all but the triage copy git repos, and asserts: `report` prints
 exactly `missing-evidence 2` and `check` prints `corrections ok: 5 line(s)`; `add` appends a
-`flaky-test` line with today's date that Stage 0's `lintCorrections` accepts, after which
-`report` prints both classes; on the triage queue `report` prints exactly `missing-evidence 2`
+`flaky-test` line with today's date; the same `add` again exits 1 with
+`correct add: line 6 of .aletha/corrections.jsonl is already this entry; nothing written` and
+leaves the queue unchanged (left out when local midnight passed between the two); Stage 0's
+`lintCorrections` accepts the queue, after which `report` prints both classes; on the triage
+queue `report` prints exactly `missing-evidence 2`
 and `triage: 3 entries are unclassified; …`. In the repo copy, before any queue exists, `check`
 exits 1 with `.aletha/corrections.jsonl is missing; create it empty` and creates nothing; the
 triage copy, no git repo, gives the same line, and with its queue copied to
