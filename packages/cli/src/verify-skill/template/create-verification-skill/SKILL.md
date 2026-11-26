@@ -53,8 +53,11 @@ the repository cannot show (a credential, which of two apps matters), and ask ev
 interview found once, in the checkout. On a surface `aletha drive web` drives, the start is tried
 by the first drive (step 3), through the runner, which stops it again: never start the app
 yourself in the background. A surface without a driver you start once in the foreground and stop
-as its docs say. When one of them fails, report precisely what you ran, what failed and what is
-missing, and leave no skill behind: a skill written against a broken base teaches wrong steps.
+as its docs say. When the install or the build fails, or the start block of the first drive shows
+the repository's own start command failing (an error, or an exit before the ready line; not
+your `ready` pattern timing out, which is yours to fix in `launch`), report precisely what you
+ran, what failed and what is missing, and remove `.agents/skills/verify-<app>/`: a skill written
+against a broken base teaches wrong steps.
 
 Then read the references in this skill's `references/` folder that fit what you found. The rule,
 which holds whatever files the folder contains:

@@ -268,10 +268,10 @@ exit code, the launch's address shown as `<url>`. The blocks that start and stop
 the package manager's own lines, and they are no failure: with `pnpm preview` the stop block of
 a passing run read `[ELIFECYCLE] Command failed.` and `killed by SIGTERM`. Files a driver asks
 for go to the session's output directory, `.aletha/.cache/drive/<session>/`, which the run's
-cleanup leaves in place. It
-lies at the top of the git repository that holds the app's root, and in the root itself when no
-folder above it holds a `.git`. For an app in a subfolder of a larger repository that is the
-repository's top folder, not the app's. The directory `aletha` is called from changes nothing:
+cleanup leaves in place. It lies at the top of the git repository that holds the app's root, and
+in the root itself when no folder above it holds a `.git`. For an app in a subfolder of a larger
+repository that is the repository's top folder, not the app's. The directory `aletha` is called
+from changes nothing:
 `aletha verify drive --root <app>` run from another folder wrote to the same place. The calls
 also leave small files of the browser tool there (`cli.config.json`, `page-<time>.yml`,
 `console-<time>.log`); the directory is the same in every run, so the timestamped ones add up
