@@ -1,45 +1,53 @@
-// Driver of features/dark-mode.md: switches dark mode on and off, reads the page's colours with
-// `style` and loads the page again with `reload` to show that the setting is kept.
-
-/** The computed colours of the root element, as `aletha drive web style` prints them. */
-const LIGHT = { background: "rgb(255, 255, 255)", text: "rgb(26, 26, 26)" };
-const DARK = { background: "rgb(26, 26, 26)", text: "rgb(240, 240, 240)" };
-
+// Drives the dark mode setting: the checkbox paints the page dark, the choice survives a reload of
+// the page, and unchecking it paints the page light again, also after the next reload.
 export default async function drive(ctx, app) {
   const web = (label, args, expect = {}) =>
     ctx.aletha(["drive", "web", ...args, "--session", ctx.session], { label, ...expect });
+  const box = 'role=checkbox[name="Dark mode"]';
+  // src/styles.css paints the root element: `:root` light, `:root.dark` dark. A computed colour
+  // is printed as rgb(), so #ffffff is rgb(255, 255, 255) and #1a1a1a is rgb(26, 26, 26).
+  const LIGHT = "rgb(255, 255, 255)";
+  const DARK = "rgb(26, 26, 26)";
 
-  /** Asserts the checkbox's state and both colours of the page; `when` goes into the labels. */
-  async function expectMode(when, dark) {
-    const checked = 'checkbox "Dark mode" [checked]';
-    await web(
-      `${when}: the checkbox is ${dark ? "checked" : "not checked"}`,
-      ["snapshot"],
-      dark ? { includes: [checked] } : { includes: ['checkbox "Dark mode"'], excludes: [checked] },
-    );
-    const colours = dark ? DARK : LIGHT;
-    await web(`${when}: the page's background`, ["style", "html", "background-color"], {
-      includes: [colours.background],
-    });
-    await web(`${when}: the page's text`, ["style", "html", "color"], {
-      includes: [colours.text],
-    });
-  }
+  /** Fails unless the page's background is exactly `want`. */
+  const background = async (label, want) => {
+    const { out } = await web(label, ["style", "html", "background-color"]);
+    if (out.trim() !== want) ctx.fail(`${label}: html background-color is ${out.trim()}, expected ${want}`);
+  };
 
   await web("open the app", ["open", app.url]);
-  await expectMode("on a first visit", false);
-  await web("keep the light page as a picture", ["screenshot", "--name", "dark-mode-off"]);
+  await web("dark mode starts off", ["snapshot"], {
+    includes: ['checkbox "Dark mode"'],
+    excludes: ['checkbox "Dark mode" [checked]'],
+  });
+  await background("the page starts light", LIGHT);
 
-  await web("switch dark mode on", ["click", 'role=checkbox[name="Dark mode"]']);
-  await expectMode("switched on", true);
-  await web("keep the dark page as a picture", ["screenshot", "--name", "dark-mode-on"]);
-  await web("load the page again", ["reload"]);
-  await expectMode("switched on, after a reload", true);
+  await web("turn dark mode on", ["click", box]);
+  await web("the checkbox is checked", ["snapshot"], { includes: ['checkbox "Dark mode" [checked]'] });
+  await background("the page is dark", DARK);
+  await web("show the dark page", ["screenshot", "--name", "dark-mode-on"], {
+    includes: ["artifact: screenshot"],
+  });
 
-  await web("switch dark mode off", ["click", 'role=checkbox[name="Dark mode"]']);
-  await expectMode("switched off", false);
-  await web("load the page once more", ["reload"]);
-  await expectMode("switched off, after a reload", false);
+  await web("load the page again", ["reload"], { includes: ["ok: reload"] });
+  await web("dark mode is still on after the reload", ["snapshot"], {
+    includes: ['checkbox "Dark mode" [checked]'],
+  });
+  await background("the page is still dark after the reload", DARK);
+
+  await web("turn dark mode off", ["click", box]);
+  await web("the checkbox is unchecked", ["snapshot"], {
+    includes: ['checkbox "Dark mode"'],
+    excludes: ['checkbox "Dark mode" [checked]'],
+  });
+  await background("the page is light again", LIGHT);
+
+  await web("load the page once more", ["reload"], { includes: ["ok: reload"] });
+  await web("dark mode stays off after the reload", ["snapshot"], {
+    includes: ['checkbox "Dark mode"'],
+    excludes: ['checkbox "Dark mode" [checked]'],
+  });
+  await background("the page stays light after the reload", LIGHT);
 
   await web("nothing was logged as an error", ["console", "error"], { includes: ["Errors: 0"] });
 }

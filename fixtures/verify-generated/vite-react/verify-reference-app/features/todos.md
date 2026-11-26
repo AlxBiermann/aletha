@@ -1,52 +1,41 @@
 ---
 covers:
-  - "src/App.jsx"
-last_verified: 2026-11-25
+  - src/App.jsx
+  - src/main.jsx
+last_verified: 2026-11-26
 status: verified
 ---
 
-# Todos
-
 ## Sub-features
 
-- A todo typed into the input `New todo` is appended to the list by pressing Enter.
-- The button `Add` appends it as well.
-- New todos go to the end of the list, and the input is empty again after each one.
-- An empty input, or one of blanks only, adds nothing and shows the message `Enter a todo first`.
-- The message disappears with the next todo that is added.
+- A fresh page shows the "Todos" section with the field "New todo", the button "Add" and no todos.
+- Adding with the field empty adds nothing and shows the alert "Enter a todo first".
+- Adding a field that holds only blanks is refused the same way.
+- A todo is added with the "Add" button and, as well, by pressing Enter in the field.
+- Todos are listed in the order they were added.
+- After a todo was added the field is empty and the alert is gone.
 
 ## How to get to it (user POV)
 
-Open the app's address. The section `Todos` holds the input labelled `New todo`, the button `Add`
-and, below them, the list. Type a todo and press Enter or click `Add`.
+Open the app's page: below the counter is the section "Todos" with a "New todo" field and an
+"Add" button. Type a todo, then click "Add" or press Enter; it appears in the list below.
 
 ## Driving it with aletha verify
 
-`aletha verify drive todos` opens the app and asserts an empty list without a message. It clicks
-`Add` with an empty input and asserts the message `Enter a todo first` and no list item. It fills
-`Buy milk` and asserts that the text is in the input and the list still empty, presses Enter and
-asserts that the message is gone, that the list is exactly `Buy milk` and that the input is empty.
-It submits three blanks with Enter and asserts that the message is back and the list unchanged.
-It fills `Walk the dog`, clicks `Add` and asserts that the message is gone again and that the list
-is exactly `Buy milk`, `Walk the dog`, in this order. It saves the screenshot `todos.png` and
-asserts that the page logged no error.
+`aletha verify drive todos` opens the page and asserts the empty section (no `listitem`, no
+alert). It clicks "Add" with the field empty and asserts the alert text and still no `listitem`,
+fills three blanks, clicks "Add" and asserts the same. It fills "Buy milk", clicks "Add" and
+asserts that the list holds exactly `["Buy milk"]`, the alert is gone and the field's line has no
+text; then fills "Walk the dog", presses Enter and asserts that the list holds exactly
+`["Buy milk", "Walk the dog"]` in that order and the field is empty again. It reads the order and
+the field from the snapshot's lines (`- listitem [ref=…]: <text>`, `- textbox "New todo" [ref=…]`),
+takes the screenshot `todos-two` and asserts that the console logged no error.
 
 ## Gotchas
 
-- A snapshot prints the text of the input like the text of a list item
-  (`- textbox "New todo" [active] [ref=e9]: Buy milk`), so `includes: ["Buy milk"]` alone does not
-  show that the todo is in the list. The driver reads the `listitem` lines and the `textbox` line
-  out of the snapshot (`listItems` and `inputText` in `drivers/todos.mjs`) and compares the whole
-  state.
-- The snapshot puts some texts in double quotes (`- listitem [ref=e14]: "Buy: milk"`, `"42"`,
-  `"yes"`), and `listItems` would return them with the quotes: the driver's todos are plain
-  words.
-- The message is a paragraph with the role `alert`; the snapshot prints it as
-  `- alert [ref=e13]: Enter a todo first`. Assert the text, which stands after the ref.
-- The empty list is the line `- list` without children; `listitem` appears only once a todo is
-  there.
-- An input that holds only blanks is printed without text, like an empty one.
-- The todos are kept in the component's state (`useState` in `src/App.jsx`) and nowhere else, so a
-  page that is loaded again starts with an empty list. No driver shows that: `aletha drive web`
-  cannot load the page again, and after a second `open` the list is empty whatever the app
-  stores, because the browser profile is new.
+- The todos live only in the page's memory: a reload or a new `open` starts with an empty list.
+- The app trims what is typed before it adds it, but a snapshot prints every text trimmed anyway,
+  so no driver can show the trimming; it is no sub-feature. Type plain words.
+- `includes: ["Buy milk"]` would hold as soon as the text is in the field, before anything is
+  added; the driver therefore compares the `listitem` lines, and checks the field's own line.
+- Each todo's key is its index, so two equal todos are both listed; nothing removes a todo.
