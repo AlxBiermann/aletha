@@ -70,7 +70,7 @@ const PINNED = [
     within: "launch",
     head: {
       through: 'const COMMAND = `\\`node ${BUNDLE} ${BUNDLE_ARGS.join(" ")}\\``;',
-      hash: "a94f44745e9b0efeb9fe4a8a1d4388442bc53f51689729a2fe818665eb96e810",
+      hash: "c4ffb75b078096505f6d0bf399ec3a3ea2e3e564f2bfd3e66cb291d9fb10d4ec",
     },
     words: { BUNDLE_ARGS: 3 },
   },

@@ -261,7 +261,7 @@ describe("the launcher in a checkout", () => {
     }
   });
 
-  it("passes a SIGTERM it gets on to the bundle, waits for its end and exits 143 without a verdict", () => {
+  it("passes a SIGTERM it gets on to the bundle, waits for its end, prints why and ends by SIGTERM", () => {
     // The stand-in raises the signal in the launcher by event, once its own handler is installed.
     checkout(
       [
@@ -271,11 +271,18 @@ describe("the launcher in a checkout", () => {
         'process.kill(process.ppid, "SIGTERM");',
       ].join("\n"),
     );
-    expect(launch([])).toEqual({
-      status: 143,
-      stdout: "✔ lint\n",
-      stderr: `bundle: SIGTERM\ngate: ended by SIGTERM, passed on to ${COMMAND}; no verdict\n`,
+    const env = { PATH: process.env.PATH, HOME: root };
+    const ran = spawnSync(process.execPath, [join(root, "tools/gate/launch.mjs")], {
+      cwd: root,
+      env,
+      encoding: "utf8",
     });
+    expect([ran.status, ran.signal, ran.stdout, ran.stderr]).toEqual([
+      null,
+      "SIGTERM",
+      "✔ lint\n",
+      `bundle: SIGTERM\ngate: ended by SIGTERM, passed on to ${COMMAND}; no verdict\n`,
+    ]);
   });
 
   describe(".githooks/pre-push", () => {
@@ -329,10 +336,20 @@ describe("the launcher in a checkout", () => {
       const env = { PATH: process.env.PATH, HOME: root };
       const args = [".githooks/pre-push", "origin", "https://github.com/o/r.git"];
       const hook = spawnAsync("sh", args, { cwd: root, env, detached: true });
-      hook.stdin.end(pushTo("agent/1-x"));
-      const status = await new Promise((resolve) => hook.on("close", resolve));
-      expect(status).toBe(130);
-      expect(readFileSync(join(root, "sigint"), "utf8")).toBe("1\n");
+      try {
+        hook.stdin.end(pushTo("agent/1-x"));
+        const ended = await new Promise((resolve) => {
+          hook.on("close", (code, signal) => resolve({ code, signal }));
+        });
+        expect(ended).toEqual({ code: null, signal: "SIGINT" });
+        expect(readFileSync(join(root, "sigint"), "utf8")).toBe("1\n");
+      } finally {
+        try {
+          process.kill(-hook.pid, "SIGKILL");
+        } catch {
+          // gone, as it should be
+        }
+      }
     });
   });
 });

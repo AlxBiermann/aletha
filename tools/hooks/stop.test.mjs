@@ -205,7 +205,7 @@ describe("the launcher in a checkout", () => {
     }
   });
 
-  it("passes a SIGTERM it gets on to the bundle, prints nothing, not even a verdict the bundle printed, and exits 143", () => {
+  it("passes a SIGTERM it gets on to the bundle, prints nothing, not even a verdict the bundle printed, and ends by SIGTERM", () => {
     // The stand-in raises the signal in the hook by event, once its own handler is installed, and
     // marks in its checkout that the signal was passed on to it.
     checkout(
@@ -218,7 +218,12 @@ describe("the launcher in a checkout", () => {
       ].join("\n"),
     );
     for (const harness of ["claude", "omp"]) {
-      expect(launch(["--harness", harness], "{}")).toEqual({ stdout: "", stderr: "", status: 143 });
+      const ran = spawnSync("node", [join(root, "tools/hooks/stop.mjs"), "--harness", harness], {
+        cwd: root,
+        input: "{}",
+        encoding: "utf8",
+      });
+      expect([ran.status, ran.signal, ran.stdout, ran.stderr]).toEqual([null, "SIGTERM", "", ""]);
       expect(existsSync(join(root, "got-SIGTERM"))).toBe(true);
       rmSync(join(root, "got-SIGTERM"));
     }

@@ -49,12 +49,14 @@ const FORWARDED = ["SIGINT", "SIGTERM", "SIGHUP"];
 const GRACE_MS = 5000;
 
 /**
- * Installs SIGINT, SIGTERM and SIGHUP handlers that pass each signal on to `target.child` and,
- * `grace` ms after the first, send SIGKILL to the child's pid and close its pipes. The caller
- * installs them before it spawns: a handler runs only from the event loop, after the synchronous
- * spawn set `target.child`, so a signal that arrives before the child has a pid is passed on the
- * moment it has one, never lost (#217's handlers-before-spawn). Returns `received()`, the first
- * signal or null, and `release()`, which removes the handlers and the pending SIGKILL.
+ * Installs SIGINT, SIGTERM and SIGHUP handlers that pass the first signal on to `target.child`
+ * and, when `grace()` (an AbortSignal made at that moment) aborts, send SIGKILL to the child's pid
+ * and close its pipes. Later signals do nothing: a second one could reach the child while its own
+ * handler, already removed, is still ending its checks, and end it by default. The caller installs
+ * them before it spawns: a handler runs only from the event loop, after the synchronous spawn set
+ * `target.child`, so a signal that arrives before the child has a pid is passed on the moment it
+ * has one, never lost (#217's handlers-before-spawn). Returns `received()`, the first signal or
+ * null, and `release()`, which removes the handlers and the pending SIGKILL.
  */
 function forwardSignals(target, grace) {
   let received = null;
@@ -65,11 +67,12 @@ function forwardSignals(target, grace) {
     target.child?.stderr?.destroy();
   };
   const handler = (signal) => {
-    received ??= signal;
+    if (received !== null) return;
+    received = signal;
     target.child?.kill(signal);
-    if (deadline !== null) return;
-    deadline = AbortSignal.timeout(grace);
-    deadline.addEventListener("abort", kill, { once: true });
+    deadline = grace();
+    if (deadline.aborted) kill();
+    else deadline.addEventListener("abort", kill, { once: true });
   };
   for (const signal of FORWARDED) process.on(signal, handler);
   const release = () => {
@@ -113,16 +116,22 @@ function start(cmd, args, opts, ending) {
 }
 
 /**
- * `run` for a launcher (`pnpm gate`, the stop hook): the same result, as a promise, while SIGINT,
- * SIGTERM and SIGHUP to this process are passed on to the child, which ends on them; one that does
- * not end within `opts.grace` ms (default 5000) gets SIGKILL. `spawnSync` blocks the event loop,
- * so no handler could run while `run` waits. The handlers exist from before the spawn until the
- * child ended. When this process got such a signal, the result names the first as `signal` and
- * `code` is its conventional exit code (128 + its number); the caller exits with it.
+ * `run` for a launcher (`pnpm gate`, the stop hook): the same result, as a promise, while the
+ * first SIGINT, SIGTERM or SIGHUP to this process is passed on to the child, which ends on it; one
+ * that has not ended 5 s later gets SIGKILL to its pid (its own children are its business: the
+ * bundle's checks lead their own groups, which only the bundle ends). `opts.killAfter`, an
+ * AbortSignal, replaces those 5 s (tests). `spawnSync` blocks the event loop, so no handler could
+ * run while `run` waits. The handlers exist from before the spawn until the child ended; when
+ * `spawn` throws they are removed at once, and a signal not yet dispatched then is dropped (no
+ * child runs). When this process got such a signal, the result names it as `signal` and `code` is
+ * its conventional exit code (128 + its number); the caller ends with `raise`. The result differs
+ * from `run`'s only in a spawn error's wording (`spawn` for `spawnSync`) and in having no
+ * `maxBuffer`.
  */
 export function runForwarding(cmd, args = [], opts = {}) {
   const target = { child: null };
-  const signals = forwardSignals(target, opts.grace ?? GRACE_MS);
+  const grace = () => opts.killAfter ?? AbortSignal.timeout(GRACE_MS);
+  const signals = forwardSignals(target, grace);
   const ending = { error: null, deadline: undefined };
   const collected = { stdout: "", stderr: "" };
   return new Promise((resolve) => {
@@ -145,6 +154,23 @@ export function runForwarding(cmd, args = [], opts = {}) {
     child.on("error", (error) => (ending.error = error));
     child.on("close", finish);
   });
+}
+
+/**
+ * Ends this process by `signal`, as it would have ended without a handler, once what it wrote to
+ * stdout and stderr is flushed: a shell that waits for it then sees the signal (bash stops a loop
+ * on a child's SIGINT). A write that fails now (a caller that closed the pipes) is dropped.
+ */
+export function raise(signal) {
+  let pending = 2;
+  const end = () => {
+    pending -= 1;
+    if (pending === 0) process.kill(process.pid, signal);
+  };
+  for (const stream of [process.stdout, process.stderr]) {
+    stream.on("error", () => undefined);
+    stream.write("", end);
+  }
 }
 
 /** Blocks this process for `ms` milliseconds (the ticket tools' polls and re-reads). */

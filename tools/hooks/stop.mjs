@@ -4,11 +4,11 @@
 // harness's stdin unchanged, and prints the verdict in the harness's format. It judges nothing
 // itself; it only fails closed when the bundle gives no verdict.
 // Usage: node tools/hooks/stop.mjs --harness claude|omp  (hook JSON on stdin; exit 0, or 2 on a
-// usage error at a fresh stop, or 128 + n with no verdict when signal n ended it)
+// usage error at a fresh stop; a SIGINT, SIGTERM or SIGHUP ends it by that signal, with no verdict)
 import fs from "node:fs";
 import { parseArgs } from "node:util";
 import { runBundle } from "../lib/bundle.mjs";
-import { ROOT } from "../lib/sh.mjs";
+import { ROOT, raise } from "../lib/sh.mjs";
 import { BUNDLE } from "../promote.mjs";
 
 /**
@@ -105,13 +105,13 @@ export function failClosed(harness, problem, active) {
 }
 
 /**
- * The hook's `{ stdout, stderr }` for the bundle's run `result` (`launch`), or `{ code }` when a
- * signal to this process ended it: the signal's code (143 for SIGTERM) and nothing to print. The
- * gate gave no verdict, and the harness that sent the signal reads none: omp's `spawnSync`
- * timeout closes the hook's pipes, so even a line on stderr would fail with EPIPE.
+ * The hook's `{ stdout, stderr }` for the bundle's run `result` (`launch`), or `{ signal }` when a
+ * signal to this process ended it: nothing to print, the hook ends by that signal. The gate gave
+ * no verdict, and the harness that sent the signal reads none: omp's `spawnSync` timeout closes
+ * the hook's pipes, so even a line on stderr would fail with EPIPE.
  */
 function answer(harness, stdin, result) {
-  if (result.signal !== undefined) return { code: result.code };
+  if (result.signal !== undefined) return { signal: result.signal };
   if (result.missing) {
     return failClosed(harness, `${BUNDLE} is missing; ${RESTORE}`, stopHookActive(stdin));
   }
@@ -151,9 +151,9 @@ async function main() {
     if (!stopHookActive(stdin)) process.exitCode = 2;
     return;
   }
-  const { stdout, stderr, code } = await launch(harness, stdin);
-  if (code !== undefined) {
-    process.exitCode = code;
+  const { stdout, stderr, signal } = await launch(harness, stdin);
+  if (signal !== undefined) {
+    raise(signal);
     return;
   }
   process.stdout.write(stdout);

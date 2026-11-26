@@ -54,19 +54,33 @@ function running(pid) {
 }
 
 /**
- * Runs a Node process, the stand-in for a launcher: `preamble`, then `runForwarding` of `child`
- * (a Node script) with `opts`, then it prints `{ result, pid, listeners }` as JSON: the result,
- * the child's pid, and its own SIGTERM listeners afterwards. The child raises the signal in the
- * launcher by event, so nothing here waits for a guessed time; `timeout` only bounds a hang.
+ * Runs a Node process, the stand-in for a launcher, that runs `child` (a Node script) through
+ * `runForwarding` with the options `opts` (JavaScript source), then `after` (source run once the
+ * handlers are installed), and prints `{ result, pid, listeners }` as JSON: the result, the
+ * child's pid, and its own SIGTERM listeners afterwards. `beforeSpawn` (source) runs as `spawn`
+ * is entered. The child raises the signal in the launcher by event, so nothing here waits for a
+ * guessed time; `timeout` only bounds a hang. The child's pid is killed after the test.
  */
-function launcher(child, opts = {}, preamble = "") {
+function launcher(child, { opts = "{}", after = "", beforeSpawn = "" } = {}) {
   const driver = [
-    preamble,
+    'import childProcess from "node:child_process";',
+    'import { syncBuiltinESMExports } from "node:module";',
+    "const spawn = childProcess.spawn;",
+    "let pid = null;",
+    "const grace = new AbortController();",
+    "childProcess.spawn = (...args) => {",
+    beforeSpawn,
+    "  const started = spawn(...args);",
+    "  pid = started.pid;",
+    "  return started;",
+    "};",
+    "syncBuiltinESMExports();",
     "const { runForwarding } = await import(process.argv[1]);",
-    "globalThis.childPid ??= null;",
-    `const result = await runForwarding(process.execPath, ["-e", ${JSON.stringify(child)}], ${JSON.stringify(opts)});`,
+    `const pending = runForwarding(process.execPath, ["-e", ${JSON.stringify(child)}], ${opts});`,
+    after,
+    "const result = await pending;",
     'const listeners = process.listenerCount("SIGTERM");',
-    "console.log(JSON.stringify({ result, pid: globalThis.childPid, listeners }));",
+    "console.log(JSON.stringify({ result, pid, listeners }));",
   ].join("\n");
   const ran = spawnSync(process.execPath, ["--input-type=module", "-e", driver, SH], {
     encoding: "utf8",
@@ -74,7 +88,7 @@ function launcher(child, opts = {}, preamble = "") {
   });
   expect({ status: ran.status, stderr: ran.stderr }).toEqual({ status: 0, stderr: "" });
   const report = JSON.parse(ran.stdout);
-  if (report.pid !== null) seen.push(report.pid);
+  seen.push(report.pid);
   return report;
 }
 
@@ -114,36 +128,28 @@ describe("runForwarding", () => {
     expect(listeners).toBe(0);
   });
 
-  it("sends SIGKILL to the pid of a child that ignores the passed-on signal after the grace", () => {
+  it("sends SIGKILL to the pid of a child that does not end on the passed-on signal, when the grace ends", () => {
+    // The grace is an AbortSignal the launcher aborts by event: on the same SIGINT, after the
+    // handler that passed it on.
     const child = [
       "setInterval(() => {}, 60_000);",
       'process.on("SIGINT", () => console.log("ignored"));',
-      "console.log(process.pid);",
       'process.kill(process.ppid, "SIGINT");',
     ].join("\n");
-    const { result } = launcher(child, { grace: 100 });
-    const [pid, note] = result.stdout.trim().split("\n");
-    seen.push(Number(pid));
-    expect([result.code, result.signal, note]).toEqual([130, "SIGINT", "ignored"]);
-    expect(running(Number(pid))).toBe(false);
+    const { result, pid } = launcher(child, {
+      opts: "{ killAfter: grace.signal }",
+      after: 'process.on("SIGINT", () => grace.abort());',
+    });
+    expect([result.code, result.signal]).toEqual([130, "SIGINT"]);
+    expect(running(pid)).toBe(false);
   });
 
   it("passes on a signal that arrives before the child has a pid", () => {
     // The signal reaches the launcher as `spawn` is entered: the handlers, installed before it,
     // run from the event loop once the child exists, and pass the signal on.
-    const preamble = [
-      'import childProcess from "node:child_process";',
-      'import { syncBuiltinESMExports } from "node:module";',
-      "const spawn = childProcess.spawn;",
-      "childProcess.spawn = (...args) => {",
-      '  process.kill(process.pid, "SIGHUP");',
-      "  const child = spawn(...args);",
-      "  globalThis.childPid = child.pid;",
-      "  return child;",
-      "};",
-      "syncBuiltinESMExports();",
-    ].join("\n");
-    const { result, pid } = launcher("setInterval(() => {}, 60_000);", {}, preamble);
+    const { result, pid } = launcher("setInterval(() => {}, 60_000);", {
+      beforeSpawn: 'process.kill(process.pid, "SIGHUP");',
+    });
     expect(result).toEqual({ code: 129, stdout: "", stderr: "", out: "", signal: "SIGHUP" });
     expect(running(pid)).toBe(false);
   });
