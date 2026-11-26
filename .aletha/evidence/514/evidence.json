@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 514,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the reproduction: two copies of the fixture skill drive counter at overlapping times; both pass, each under a session of its own",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-drive",
+      "expectExit": 0,
+      "expectOutput": "^two copies at once: verify-ok-counter-[0-9a-f]{8} and verify-ok-counter-[0-9a-f]{8} both passed$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/514/P1.txt",
+      "sourceHash": "10fbc8f66c019098bfd0a7c158b72ee235aaf369811a602b468ad271b9045f49",
+      "changeHash": "476a66636c46ec553e60c71acc09004445cf2649c4b80f05c206d0fbc57d2e9b"
+    },
+    {
+      "id": "P2",
+      "claim": "rejecting case: after a drive its derived session is closed; a snapshot under that name exits 1 naming it",
+      "command": "out=$(node packages/cli/src/bin.ts verify drive counter --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app); s=$(echo \"$out\" | grep -o 'session verify-ok-counter-[0-9a-f]*' | head -n 1 | cut -d' ' -f2); node packages/cli/src/bin.ts drive web snapshot --session \"$s\"",
+      "expectExit": 1,
+      "expectOutput": "session \"verify-ok-counter-[0-9a-f]{8}\" is not open",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/514/P2.txt",
+      "sourceHash": "10fbc8f66c019098bfd0a7c158b72ee235aaf369811a602b468ad271b9045f49",
+      "changeHash": "476a66636c46ec553e60c71acc09004445cf2649c4b80f05c206d0fbc57d2e9b"
+    },
+    {
+      "id": "P3",
+      "claim": "the derived session name tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run.test.ts -t session",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/514/P3.txt",
+      "sourceHash": "10fbc8f66c019098bfd0a7c158b72ee235aaf369811a602b468ad271b9045f49",
+      "changeHash": "476a66636c46ec553e60c71acc09004445cf2649c4b80f05c206d0fbc57d2e9b"
+    },
+    {
+      "id": "P4",
+      "claim": "a session named by hand keeps its name: the drive-web feature drives to its end",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs drive-web",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/514/P4.txt",
+      "sourceHash": "10fbc8f66c019098bfd0a7c158b72ee235aaf369811a602b468ad271b9045f49",
+      "changeHash": "476a66636c46ec553e60c71acc09004445cf2649c4b80f05c206d0fbc57d2e9b"
+    },
+    {
+      "id": "P5",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/514/P5.txt",
+      "sourceHash": "10fbc8f66c019098bfd0a7c158b72ee235aaf369811a602b468ad271b9045f49",
+      "changeHash": "476a66636c46ec553e60c71acc09004445cf2649c4b80f05c206d0fbc57d2e9b"
+    }
+  ]
+}
