@@ -34,6 +34,17 @@
       "transcript": ".aletha/evidence/519/P3.txt",
       "sourceHash": "b664c8334479082c7cd5c76f6cd72801755d53ef1f1a85c0b9595709829aa611",
       "changeHash": "f3f2eb5411c02c683a626494335d0f378904c58d9b8733bbc81f782b1175b9c0"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green with the new bundle",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/519/P4.txt",
+      "sourceHash": "b664c8334479082c7cd5c76f6cd72801755d53ef1f1a85c0b9595709829aa611",
+      "changeHash": "f3f2eb5411c02c683a626494335d0f378904c58d9b8733bbc81f782b1175b9c0"
     }
   ]
 }
