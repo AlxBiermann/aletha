@@ -50,10 +50,11 @@ the repository cannot show (a credential, which of two apps matters), and ask ev
   the docs. Existing end-to-end tests are the best source of real flows and stable handles.
 
 **Stop here if the checkout does not build or start as it is.** Run the install and the build the
-interview found once, in the checkout. The start is tried by the first drive (step 3), through
-the runner, which stops it again: never start the app yourself in the background. When one of
-them fails, report precisely what you ran, what failed and what is missing, and leave no skill
-behind: a skill written against a broken base teaches wrong steps.
+interview found once, in the checkout. On a surface `aletha drive web` drives, the start is tried
+by the first drive (step 3), through the runner, which stops it again: never start the app
+yourself in the background. A surface without a driver you start once in the foreground and stop
+as its docs say. When one of them fails, report precisely what you ran, what failed and what is
+missing, and leave no skill behind: a skill written against a broken base teaches wrong steps.
 
 Then read the references in this skill's `references/` folder that fit what you found. The rule,
 which holds whatever files the folder contains:
@@ -100,23 +101,23 @@ The body has exactly these six sections, in this order, none empty:
   handles they use and where those come from), and `aletha verify list` for the features.
 - `Evidence`: what a run leaves behind and where, and how to capture a drive as a proof:
   `aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`, `P1` being the id of a
-  proof criterion of the ticket whose change the drive proves. Keep that command only where the
-  repository works its tickets with Aletha: it needs a valid `.aletha/policy.json`, a branch
-  `<branchPrefix><N>-…` and `origin/main` (measured: each one missing was refused with exit 1 and
-  a line naming it); elsewhere a drive's proof is its transcript and its run record. State the
-  standard a proof meets: the real user path, not an internal setter or a test-only endpoint;
-  the action and the resulting state, not only the last screen; side effects (a row written, a
-  file saved, a message sent) checked beside what is visible; a mock only where production
-  already has a boundary to an outside system.
+  proof criterion of the ticket whose change the drive proves. Keep that command where the
+  repository has `.aletha/policy.json`; it runs only on a branch `<branchPrefix><N>-…` with
+  `origin/main` fetched (measured: without the policy, the branch or `origin/main` it was refused
+  with exit 1 and a line naming the missing one). Elsewhere a drive's proof is its transcript and
+  its run record. State the standard a proof meets: the real user path, not an internal setter
+  or a test-only endpoint; the action and the resulting state, not only the last screen; side
+  effects (a row written, a file saved, a message sent) checked beside what is visible; a mock
+  only where production already has a boundary to an outside system.
 - `Cleanup`: that the runner stops what a run started; the command `aletha verify cleanup`, which
   stops the process groups and removes the temp folders a killed run left, and nothing else;
   which state a launch creates and where; that neither of them removes evidence, and the command
   a person runs to remove it once nobody needs its files.
 - `Helpers`: every helper the skill has, with its exact parameters, read from `app.mjs` and the
   drivers after their last edit. Helpers are functions in `app.mjs` or in a driver. A driver may
-  import from `app.mjs`, never from another driver or module: a run record binds only `app.mjs`,
-  the driver and the map, so a change elsewhere would leave the record current. The skill has no
-  `scripts/` folder and no manifest of its own.
+  import from `app.mjs` and from Node's built-in modules, never from another driver or another
+  file: a run record binds only `app.mjs`, the driver and the map, so a change elsewhere would
+  leave the record current. The skill has no `scripts/` folder and no manifest of its own.
 
 **`app.mjs`.** It exports two functions; both get the runner's `ctx`.
 
@@ -135,8 +136,10 @@ The body has exactly these six sections, in this order, none empty:
   `cwd` is the app's root unless you set it, and must be a folder inside it. `ready` is a regular
   expression tried on each line of standard output and standard error, a trailing carriage
   return removed and its `g` and `y` flags dropped; the first line that matches resolves the
-  call to `{ match, output, stop }`, `output` holding the lines up to it. The call fails the run
-  when the process ends first or no line matches within `timeout` seconds (60 unless you set it).
+  call to `{ match, output, stop }`, `output` holding the lines up to and including it. The call
+  fails the run when the process ends first or no line matches within `timeout` seconds (60
+  unless you set it); the transcript's start block then shows the last 20 lines of its output,
+  where you read the ready line to match.
   A whole run, launch included, has 300 seconds unless `aletha verify drive` gets
   `--timeout <seconds>`; an app that needs longer gets both numbers written into `Launch`.
   Return the `stop` that `ctx.start` gave you: the runner owns the process and stops it and its
@@ -180,7 +183,8 @@ export async function launch(ctx) {
 
 The `--` of `npm run seed -- --data` is npm's; pnpm takes options without it and hands a `--` on
 to the script (measured with pnpm 11.25 on `vite preview`: `pnpm run preview -- --port 0` ran
-`vite preview -- --port 0`, which ignored the port; `npm run preview --port 0` ran `vite preview 0`).
+`vite preview -- --port 0`, which ignored the port; `npm run preview --port 0` ran
+`vite preview 0`).
 
 **`features/README.md`** is finished as the skeleton wrote it. It holds the format of a feature
 map and how to add a feature. Never add a table or a line per feature: the folder is the list,
@@ -199,9 +203,9 @@ with the same id (kebab-case): the map `features/<id>.md` and the driver `driver
 **The map** describes the feature from the user's point of view; its format is in
 `features/README.md`. Frontmatter: `covers` (globs of the source files that implement the
 feature, so a change to them shows that the feature must be driven again; a file several
-features share goes into the `covers` of each one whose promise a change to it can break, the
-stylesheet into `dark-mode`'s, not into every map), `last_verified` (the format needs a date:
-the day you write the map, which a recorded pass overwrites with its own day) and
+features share goes into the `covers` of each one whose promise a change to it can break (a
+shared stylesheet into a dark-mode feature's), not into every map), `last_verified` (the format
+needs a date: the day you write the map, which a recorded pass overwrites with its own day) and
 `status: draft`. Body: `Sub-features` (one behaviour per bullet), `How to get to it (user POV)`,
 `Driving it with aletha verify` (what the driver does and which end state it asserts) and
 `Gotchas` (first what the interview showed a driver must know, such as a result that arrives
@@ -220,12 +224,12 @@ records every failure when it happens and decides alone. `ctx.aletha(args, expec
 transcript. `ctx.session` is the name of the run's driver session. The reference for the surface
 shows a complete driver.
 
-Explore the app through the runner, never by starting it yourself: once the lint is clean (step
-2), give the first feature a driver that only opens the page (or attaches) and takes a snapshot,
-and run `aletha verify drive <feature>` without `--record`. The transcript holds the snapshot
-(the address shows as `<url>`), and the runner stops the app (measured on a Vite app: no process
-of it was left). Grow the driver from there; a call a reference says to run by hand (a `style`,
-a `metrics`) goes into it the same way.
+On a surface `aletha drive web` drives, explore the app through the runner, never by starting it
+yourself: once the lint is clean (step 2), give the first feature a driver that only opens the
+page (or attaches) and takes a snapshot, and run `aletha verify drive <feature>` without
+`--record`. The transcript holds the snapshot (the address shows as `<url>`), and the runner
+stops the app (measured on a Vite app: no process of it was left). Grow the driver from there; a
+call a reference says to run by hand (a `style`, a `metrics`) goes into it the same way.
 
 What a good driver does:
 
@@ -259,11 +263,12 @@ goes as far as it can and then fails with `ctx.fail`, naming what it could not d
 stays a draft, and its `Gotchas` say what is missing. Never cut a feature down to the part that
 can be driven and record that part under the feature's name.
 
-Before you leave a promise out because its check could never fail, break the promise once in a
-scratch copy (remove the behaviour), drive the check and see whether it fails. Measured: a
-setting kept off over a reload, left out of a Next.js map as unfailable, failed in 3 of 3 runs
-once the app stopped storing it. A check that fails stays in; one that still passes needs a
-different assertion, not a smaller promise.
+Before you leave a promise out because its check could never fail, break the promise once:
+remove the behaviour in the checkout (and build again where the app has a build), drive the
+check without `--record`, see whether it fails, and restore the behaviour and the build.
+Measured: a setting kept off over a reload, left out of a Next.js map as unfailable, failed in 3
+of 3 runs once the app stopped storing it. A check that fails stays in; one that still passes
+needs a different assertion, not a smaller promise.
 
 ## 4. Prove it
 
@@ -288,11 +293,13 @@ app itself is at fault, keep the failing feature as a draft and describe the fau
    is a draft again.
 4. Check that the evidence survived the run's cleanup at the place `Evidence` names, and that
    nothing the launch started still runs: the stop block of the transcript does not end in
-   `aletha cannot stop it`, and `pgrep -f "$(pwd -P)"` at the top of the repository prints nothing
-   (measured: during a drive it listed the server and the browser session, after the pass
-   nothing). `aletha verify cleanup --dry-run` looks only at what killed runs left. Correct
-   `Evidence` and `Cleanup` where the run left something else than they say; `SKILL.md` is no
-   part of a run record, so that needs no new recording.
+   `aletha cannot stop it`, and `pgrep -fl "$(pwd -P)"` at the top of the repository lists no
+   process of the app's start command and no Playwright session (`cliDaemon.js`); check any
+   other line it prints with `ps -o command -p <pid>` (measured: during a drive it listed the
+   server and the session process, after the pass nothing). `aletha verify cleanup --dry-run`
+   looks only at what killed runs left. Correct `Evidence` and `Cleanup` where the run left
+   something else than they say; `SKILL.md` is no part of a run record, so that needs no new
+   recording.
 5. `aletha verify lint .agents/skills/verify-<app> --require-verified`. It passes once one
    feature has a recorded passing run of the files as they are now.
 6. Commit the skill folder with its run records `features/*.run.json`, the `.gitignore` change

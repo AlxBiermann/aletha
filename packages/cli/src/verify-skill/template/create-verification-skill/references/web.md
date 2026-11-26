@@ -266,8 +266,9 @@ stay what they were.
 A drive's transcript is on its standard output: each call with its label, command, output and
 exit code, the launch's address shown as `<url>`. The blocks that start and stop the app also hold
 the package manager's own lines, and they are no failure: with `pnpm preview` the stop block of
-a passing run read `[ELIFECYCLE] Command failed.` and `killed by SIGTERM`. Files a driver asks for go to the session's
-output directory, `.aletha/.cache/drive/<session>/`, which the run's cleanup leaves in place. It
+a passing run read `[ELIFECYCLE] Command failed.` and `killed by SIGTERM`. Files a driver asks
+for go to the session's output directory, `.aletha/.cache/drive/<session>/`, which the run's
+cleanup leaves in place. It
 lies at the top of the git repository that holds the app's root, and in the root itself when no
 folder above it holds a `.git`. For an app in a subfolder of a larger repository that is the
 repository's top folder, not the app's. The directory `aletha` is called from changes nothing:
@@ -320,6 +321,7 @@ discarded with the session (`close` printed `drive web: discarded the unfinished
   files. And that a killed run leaves its browser session open: after `aletha verify cleanup`,
   Playwright's session process and its `chrome-headless-shell` still ran (measured), until
   `aletha drive web close --session <session>` with the name the transcript shows, or the next
-  drive of that feature, whose `open` closes it.
+  drive of that feature, whose `open` closes it. This replaces the skeleton's words that the
+  runner closes the session however a drive ends.
 - Each map's `Gotchas`: what the page does that a driver must know (a result that arrives late, a
   dialog that steals focus, a list whose order is not fixed).
