@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 469,
-  "reviewer": "omp task Ticket469.Review469",
-  "changedHash": "8a5e9feb2c79d6242b9672b15c2fea3105f5c63a5b0ea2d3c382f53fab1754f1",
+  "reviewer": "omp task Ticket469.ReReview469 (first round: Ticket469.Review469)",
+  "changedHash": "ec62f80fc05f7b489beeb84a32e80fd3569d805ea49579c0575552889a7a44eb",
   "verdict": "approve",
   "findings": [
     {
@@ -39,6 +39,13 @@
       "line": null,
       "summary": "The ticket's \"Before `start`\" probe (`gate publish --help` exits 0 on `main`) cannot tell the bundles apart, because the old bundle also exits 0 by printing the parent `gate` help; a future promote ticket should probe with a command that fails without the subcommand, such as P4's refusal.",
       "resolution": "wontfix: the probe is ticket text that this branch cannot change after start; `pnpm promote --check` on main decided it here, and the point is in the report to the orchestrator for the next promote ticket."
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/469/summary.md",
+      "line": 27,
+      "summary": "The summary says the modules of `evidence` are \"the same bytes\" in both promotes, and line 21 says the second promote \"changes no module\" that #401's P2/P3 (`evidence check`, `evidence run`/`rerun`) run. Neither is literally true: `packages/core/src/evidence-artifacts.ts` and `evidence-page.ts` import `packages/core/src/video-chapters.ts`, which changed, and every command (`gate run` and `hook stop` included) builds its schema objects when the bundle loads. The fix is to say that the changed bytes in that module are only the comment and the `perf` key of `mediaStateSchema`, read only through `parseMediaState` ← `readState` in `verify/media-state.ts`. Add that this load-time code ran in the second round's static gate and direct calls.",
+      "resolution": "fixed"
     }
   ]
 }
