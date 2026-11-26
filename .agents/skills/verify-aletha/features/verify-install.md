@@ -19,7 +19,9 @@ status: verified
 - The files are the regular files of the template folder
   `packages/cli/src/verify-skill/template/create-verification-skill/`, copied byte for byte:
   `SKILL.md`, `references/web.md`, `references/no-driver.md`, `references/next.md` (#373: what
-  differs for Next.js), `references/electron.md` (#374: what differs for Electron, which `launch`
+  differs for Next.js; #507: a state equal to the server's default, such as a box left unchecked
+  after a reload, is asserted after an action only the browser's code answers),
+  `references/electron.md` (#374: what differs for Electron, which `launch`
   starts with a debugging port and every driver attaches to) and every reference file a later
   ticket adds there. Dotfiles and links in the template are not copied.
 - All or nothing: a folder, file or link of that name (also a link that does not resolve) is
@@ -46,7 +48,8 @@ status: verified
   organisation and framework), that `SKILL.md` must be complete before the first drive and is
   corrected after it, that `ctx.fail` does not return, that the driver asserts every bullet under
   `Sub-features`, each as a state its own action produced and not one already on screen before it
-  (#506), that a journey the driver cannot finish fails with its reason and stays a
+  (#506), unless the promise is that the state survives the action, as after a reload (#507),
+  that a journey the driver cannot finish fails with its reason and stays a
   draft instead of being cut down, and that the repository's formatter runs over the skill
   folder before a run is recorded. `references/web.md` names the session
   (`verify-<app>-<feature>-<8 hex>` of the skill folder and root, so two drives of one feature

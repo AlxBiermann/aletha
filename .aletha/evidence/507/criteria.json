@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 507,
+  "hash": "4eecbc27f1d77358dac08100f66a5ca2bca28025e6c87a6f2989b59a77a78929",
+  "criteria": "- [ ] **P1** The generated skill is valid and every feature is verified: `node packages/cli/src/bin.ts verify lint fixtures/verify-generated/next/verify-* --require-verified` exits 0 and its output matches `^verify lint ok: verify-[a-z0-9-]+ \\(([3-5]) feature\\(s\\), \\1 verified\\)$` (on `main`: `4 feature(s), 3 verified`).\n- [ ] **P2** No map or driver says a page cannot be loaded again: `! grep -rnE 'no action (of aletha drive web )?loads' fixtures/verify-generated/next` exits 0 (on `main` it finds `counter.md`, `todos.md` and `drivers/dark-mode.mjs`).\n- [ ] **P3** A driver loads the page again and reads a computed style: `grep -rlE '\"reload\"' fixtures/verify-generated/next/verify-*/drivers && grep -rlE '\"style\"' fixtures/verify-generated/next/verify-*/drivers` exits 0 and its output matches `drivers/[a-z0-9-]+\\.mjs$`.\n- [ ] **P4** It found the app on its own: `! grep -rnE 'verify-aletha|reference-(vite-react|next|electron)|drive-(web|electron)|drive\\.mjs|verify-generated' fixtures/verify-generated/next` exits 0.\n- [ ] **P5** A change after the recorded run is refused: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=$(echo fixtures/verify-generated/next/verify-*); printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d --require-verified'` exits 1 (`--expect-exit 1`) and its output matches `status verified without a recorded passing run`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-26",
+  "changes": []
+}

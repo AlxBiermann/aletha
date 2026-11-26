@@ -1,0 +1,3 @@
+fixtures/verify-generated/next/verify-reference-app/drivers/dark-mode.mjs
+fixtures/verify-generated/next/verify-reference-app/drivers/counter.mjs
+fixtures/verify-generated/next/verify-reference-app/drivers/dark-mode.mjs

@@ -3,49 +3,47 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const INSTALL = "pnpm install --frozen-lockfile --ignore-scripts";
-/** Every Next.js process gets the variable, the build a person runs included. */
-const BUILD = "NEXT_TELEMETRY_DISABLED=1 pnpm run build";
-/** `next build` writes this file anew each time (`distDir: "dist"` in next.config.mjs). */
-const BUILD_ID = "dist/BUILD_ID";
-/** What the build is made from. */
+/** `distDir` of next.config.mjs: the build goes to dist/, not .next/. */
+const DIST = "dist";
+/** What the build is made from; the build is stale when any of them is newer than BUILD_ID. */
 const SOURCES = ["app", "next.config.mjs", "package.json", "pnpm-lock.yaml"];
+const BUILD = "NEXT_TELEMETRY_DISABLED=1 pnpm run build";
 
-/**
- * The newest modification time of `path` and of everything below it: a removed or renamed file
- * shows in the time of its folder.
- */
+/** The newest modification time of `path` and, for a folder, of every file and folder below it. */
 function newest(path) {
   const stat = statSync(path);
-  if (!stat.isDirectory()) return stat.mtimeMs;
-  return Math.max(stat.mtimeMs, ...readdirSync(path).map((name) => newest(join(path, name))));
+  let time = stat.mtimeMs;
+  if (stat.isDirectory()) {
+    for (const entry of readdirSync(path)) time = Math.max(time, newest(join(path, entry)));
+  }
+  return time;
 }
 
-/**
- * Read-only: checks that what the app needs is there and names the fix for the first thing
- * missing (`ctx.fail` does not return).
- */
+/** Read-only: checks that what the app needs is there and names the fix for anything missing. */
 export function doctor(ctx) {
-  if (!existsSync(join(ctx.root, "node_modules/next/package.json"))) {
-    ctx.fail(`dependencies are not installed; run ${INSTALL} in the app's root`);
+  if (!existsSync(join(ctx.root, "node_modules/next/dist/bin/next"))) {
+    ctx.fail("next is not installed (node_modules/next is missing); run pnpm install --frozen-lockfile");
   }
-  const buildId = join(ctx.root, BUILD_ID);
+  const buildId = join(ctx.root, DIST, "BUILD_ID");
   if (!existsSync(buildId)) {
-    ctx.fail(`the app is not built (no ${BUILD_ID}); run ${BUILD} in the app's root`);
+    ctx.fail(`the app is not built (${DIST}/BUILD_ID is missing); run ${BUILD}`);
   }
   const built = statSync(buildId).mtimeMs;
-  const changed = SOURCES.filter((source) => newest(join(ctx.root, source)) > built);
-  if (changed.length > 0) {
-    ctx.fail(`the build is older than ${changed.join(", ")}; run ${BUILD} in the app's root again`);
+  for (const source of SOURCES) {
+    const path = join(ctx.root, source);
+    if (existsSync(path) && newest(path) > built) {
+      ctx.fail(`the build in ${DIST}/ is older than ${source}; run ${BUILD}`);
+    }
   }
 }
 
 /**
- * Starts the built app with the package's own start script on a port the system chooses and
- * resolves to the address the server printed and the `stop()` of what it started.
+ * Starts the built app with `next start` on 127.0.0.1 at a port the system chooses and resolves to
+ * the address it printed and the `stop()` of the server. The app keeps no data on the server.
  */
 export async function launch(ctx) {
   const server = await ctx.start("pnpm", ["run", "start", "-H", "127.0.0.1", "-p", "0"], {
+    cwd: ctx.root,
     env: { NEXT_TELEMETRY_DISABLED: "1" },
     ready: /Ready in \d+/,
   });

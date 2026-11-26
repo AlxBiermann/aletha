@@ -62,23 +62,25 @@ followed.
   keeps the build output under the ignored name above. The fixture has no TypeScript file, so
   `next build` writes no `tsconfig.json` or `next-env.d.ts`. The `reference-next` driver checks the
   build and start part after a local build: no recorded connection, nothing new for git.
-- **Generated verify skill: Next.js** (#373). `fixtures/verify-generated/next/verify-reference-app/`
-  is what an agent wrote by following the installed generator `create-verification-skill` in a
-  scratch copy of `fixtures/reference/next/` (tracked files only, `git init`, the fixture's
-  install), copied here unchanged. It launches the built app with the package's own script,
-  `pnpm run start -H 127.0.0.1 -p 0` with `NEXT_TELEMETRY_DISABLED=1`, waits for `✓ Ready in` and
-  takes the address from the `Local:` line, so it binds no fixed port; its `doctor` refuses a
-  missing install, a missing build (`dist/BUILD_ID`) and a build older than its sources, and
-  names `NEXT_TELEMETRY_DISABLED=1 pnpm run build`. Four features are mapped: `counter`, `todos`
-  and the route handler `health` (`/api/health`, driven with `fetch`, no browser) have a recorded
-  passing run; `dark-mode` is a draft whose driver checks the box and then fails with its
-  reason: `aletha drive web` cannot reload a page, a second `open` starts an empty browser
-  profile and a snapshot holds no colours, so the stored setting and the dark page are unproven.
-  What the generator needed for this stack is the template's `references/next.md`: build before
-  start and the build check in `doctor` (`next start` prints its ready line also without a
-  build, then exits 1), the telemetry variable for every process, the address and the ready line
-  on two lines, what server rendering means for a snapshot, and route handlers as features
-  without a page. The skill has the same name as the Vite/React one, but each run's session and
+- **Generated verify skill: Next.js** (#373, generated again by #507).
+  `fixtures/verify-generated/next/verify-reference-app/` is what a fresh agent wrote by following
+  the installed generator `create-verification-skill` from step 1, after #504 and #507's own
+  template fixes, in a scratch copy of `fixtures/reference/next/` (tracked files only,
+  `git init`, the fixture's install and build), copied here unchanged. It launches the built app
+  with the package's own script, `pnpm run start -H 127.0.0.1 -p 0` with
+  `NEXT_TELEMETRY_DISABLED=1`, waits for `✓ Ready in` and takes the address from the `Local:`
+  line, so it binds no fixed port; its `doctor` refuses a missing install, a missing build
+  (`dist/BUILD_ID`) and a build older than its sources, and names
+  `NEXT_TELEMETRY_DISABLED=1 pnpm run build`. Four features are mapped, all four verified with a
+  recorded run: `counter`, `todos`, `dark-mode` (the colours read with `style`, and the setting,
+  on and off, kept over a `reload`) and the route handler `health` (`/api/health`, driven with
+  `fetch`, no browser). What the generator needed for this stack is the template's
+  `references/next.md`: build before start and the build check in `doctor` (`next start` prints
+  its ready line also without a build, then exits 1), the telemetry variable for every process,
+  the address and the ready line on two lines, what server rendering means for a snapshot (a
+  state equal to the server's default is asserted only after an action the browser's code
+  answers, #507), and route handlers as features without a page. The skill has the same name as
+  the Vite/React one, but each run's session and
   its screenshot folder `.aletha/.cache/drive/verify-reference-app-<feature>-<8 hex>/` carry a
   hash of the skill folder and root (#514), so the two skills' drives no longer share a browser
   session or a folder. To drive it here:

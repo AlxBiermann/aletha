@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 507,
+  "reviewer": "omp task Ticket507.Review507b (round 2; round 1 by Ticket507.Review507)",
+  "changedHash": "34c22ad51343f7f60800949d93676ed80d96ba3ca398a869d86406cf6f837944",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/next/verify-reference-app/SKILL.md",
+      "line": 121,
+      "summary": "Round 1: The generated `Helpers` section gives wrong signatures for `dark-mode.mjs` (`expectStyle(property, value)` and `waitForSnapshot(text)` where the calls are `expectStyle(label, property, value)` and `waitForSnapshot(label, text)`) and leaves out `expectTodos(out, want)` and `expectFieldEmpty(out)` from `drivers/todos.mjs`; the template sentence in `create-verification-skill/SKILL.md` line 101, \"`Helpers`: every helper the skill has, with how it is called\", allowed it: fix that sentence (for example \"with its exact parameters, re-read from the drivers after their last edit\") and generate again.",
+      "resolution": "wontfix: generated output is never hand-edited, and the template change needs a third cold run, which the method rules out; reported to the orchestrator"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-generated/next/verify-reference-app/drivers/dark-mode.mjs",
+      "line": 69,
+      "summary": "Round 1: Three bullets that need \"dark\" or \"light\" are asserted on `background-color` only (the page dark after a reload, light again, light after the second reload; lines 69, 79 and 90) while the map's first bullet defines light as background and text colour; the summary names two of them; the template sentence \"the driver asserts every bullet under `Sub-features`\" does not say that a state defined by several values is asserted on all of them: add that clause when the template is next touched.",
+      "resolution": "wontfix: same reason as the minor finding (no hand edit, no third cold run); reported to the orchestrator"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-generated/next/verify-reference-app/SKILL.md",
+      "line": 79,
+      "summary": "Round 1: \"`.gitignore` keeps `.aletha/.cache/` out of git\" holds for the scratch copy, where the agent added the file, not for `fixtures/reference/next`, which has none; only the Aletha root `.gitignore` covers it; the cause is step 4.6 of the template (summary's open template point 4), for the orchestrator to settle.",
+      "resolution": "wontfix: the sentence is true in this repo (the root .gitignore ignores .aletha/.cache/, where the drive's output directory lies); template point 4 is reported to the orchestrator"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/next.md",
+      "line": 92,
+      "summary": "Round 1: \"in every run\" gives no count while the measurement was 3 of 3; write \"in each of 3 runs measured\" so the claim can be checked.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/507/evidence.json",
+      "line": null,
+      "summary": "Round 1: P3 passes even if `\"reload\"` and `\"style\"` appear in different drivers, so it does not prove \"a driver loads the page again and reads a computed style\"; the wording is the frozen ticket's, so the fix belongs in the next criteria: require both patterns in one file.",
+      "resolution": "wontfix: the criterion is frozen; drivers/dark-mode.mjs holds both patterns (both greps list it), as round 2 confirmed"
+    }
+  ]
+}

@@ -84,8 +84,13 @@ return { url: local[1], stop: server.stop };
   component in every run measured.
 - What a component reads only in the browser (`localStorage`, the window) is not in the server's
   HTML. It appears after an effect has run: the state a snapshot shows right after a page was
-  loaded can be the server's default. Assert it after an action of the driver, or with the loop
-  of snapshots `web.md` describes.
+  loaded can be the server's default. A state that differs from that default (a box checked after
+  a reload) is asserted with the loop of snapshots `web.md` describes. A state that equals it (a
+  box left unchecked, which must also survive a reload) is part of the promise all the same and
+  is driven too: first make an action that only the browser's code answers (a click that changes
+  the page) and assert its result, then assert the state; the effects of the load have run by
+  then. Measured: an app that did not store the unchecked state showed the box checked again
+  after a reload and such a click in each of the 3 runs measured.
 - Every page of the App Router holds an empty `alert` at the end of its snapshot (the route
   announcer). Never assert that an `alert` is there or is gone; assert the text of the one you
   mean, and its absence with `excludes` on that text.
