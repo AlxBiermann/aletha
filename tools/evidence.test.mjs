@@ -22,9 +22,23 @@ import {
   shellJoin,
   upsertRun,
 } from "./evidence.mjs";
+import { parseWorkflowYaml } from "./ci/workflow-yaml.mjs";
 import { branchKeys } from "./lib/change-key.mjs";
 import { bundlePath, transcriptPath } from "./lib/evidence-bundle.mjs";
 import { POLICY_FILE, loadPolicy } from "./lib/policy.mjs";
+
+const REPO = join(import.meta.dirname, "..");
+
+/** The pattern a step of gate.yml holds in `line='…'`: the result line the step asserts (#61). */
+function stepResultLine(job, name) {
+  const workflow = parseWorkflowYaml(
+    readFileSync(join(REPO, ".github/workflows/gate.yml"), "utf8"),
+  );
+  const step = workflow.jobs[job].steps.find((s) => s.name === name);
+  return new RegExp(/^\s*line='(.+)'$/m.exec(step.run)[1]);
+}
+
+const lastLine = (text) => text.trimEnd().split("\n").at(-1);
 
 describe("shellJoin", () => {
   it("keeps a single argument as a shell script", () => {
@@ -90,6 +104,28 @@ describe("proof environment", () => {
       rmSync(home, { recursive: true, force: true });
     }
   });
+});
+
+describe("proofEnv: the shared cases (#414)", () => {
+  const SHARED = JSON.parse(
+    readFileSync(join(REPO, "fixtures/evidence/proof-env-cases.json"), "utf8"),
+  );
+
+  it("is the neutral environment for an empty parent", () => {
+    expect(proofEnv({})).toEqual(SHARED.neutral);
+    expect(SHARED.neutral.ALETHA_APP_CONFIG).toBe(NO_APP_CONFIG);
+  });
+
+  it.each(SHARED.cases.map((c) => [c.name, c.parent, c.proof]))(
+    "proofEnv: %s=%j in the parent is %j in the proof",
+    (name, parent, proof) => {
+      const others = Object.entries(SHARED.neutral).filter(([key]) => key !== name);
+      expect(proofEnv({ [name]: parent })).toEqual({
+        ...Object.fromEntries(others),
+        ...(proof === null ? {} : { [name]: proof }),
+      });
+    },
+  );
 });
 
 describe("upsertRun", () => {
@@ -467,6 +503,65 @@ describe("rerun rewrites changed runs", () => {
       expect(rerun.stdout).toContain("P1.txt (transcript rewritten: recorded with the other key)");
       expect(scratch.runs().map((r) => r.changeHash)).toEqual([keys.change, keys.change]);
       expect(scratch.evidence(["rerun"]).stdout).toContain("P1.txt (transcript kept)");
+    } finally {
+      scratch.cleanup();
+    }
+  });
+});
+
+describe("rerun --check result line", () => {
+  it("ends with the result line the CI step asserts, on a ticket branch and off one; a failing re-run ends with a count the step's pattern refuses", () => {
+    const pattern = stepResultLine("gate-exec", "Re-run evidence");
+    const scratch = scratchBundle();
+    try {
+      const green = scratch.evidence(["rerun", "--check"]);
+      expect(green.status).toBe(0);
+      expect(lastLine(green.stdout)).toBe("evidence: 2 proofs pass, 0 fail");
+      expect(lastLine(green.stdout)).toMatch(pattern);
+      const red = scratch.evidence(["rerun", "--check"], { PROBE_EXIT: "1" });
+      expect(red.status).toBe(1);
+      expect(red.stdout).toContain(
+        "evidence: 2 run(s) no longer match their expected exit code or output\nevidence: 0 proofs pass, 2 fail\n",
+      );
+      expect(lastLine(red.stdout)).not.toMatch(pattern);
+      const branch = scratch.git("branch", "--show-current").trim();
+      scratch.git("switch", "-q", "main");
+      const off = scratch.evidence(["rerun", "--check"]);
+      expect(off.status).toBe(0);
+      expect(off.stdout).toBe(
+        `evidence: not an ${loadPolicy(scratch.repo).branchPrefix}<N>-… branch, nothing to re-run\n`,
+      );
+      expect(lastLine(off.stdout)).toMatch(pattern);
+      scratch.git("switch", "-q", branch);
+      expect(scratch.git("status", "--porcelain")).toBe("");
+    } finally {
+      scratch.cleanup();
+    }
+  });
+});
+
+describe("run refuses a repeated --expect-output", () => {
+  it("refuses a repeated --expect-output or --expect-exit with a usage error and writes nothing; one joined pattern is captured", () => {
+    const scratch = scratchBundle();
+    try {
+      const before = scratch.files();
+      const twice = ["--expect-output", "^a$", "--expect-output", "^b$"];
+      const refused = scratch.evidence(["run", "P3", "x", ...twice, "--", "printf 'a\\nb\\n'"]);
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toContain(
+        "evidence run: --expect-output given twice; join the patterns into one regex with [\\s\\S]* (A[\\s\\S]*B matches A, then B)",
+      );
+      expect(refused.stderr).toContain("each flag at most once");
+      const exits = ["--expect-exit", "1", "--expect-exit", "0"];
+      const refusedExit = scratch.evidence(["run", "P3", "x", ...exits, "--", "true"]);
+      expect(refusedExit.status).toBe(1);
+      expect(refusedExit.stderr).toContain("evidence run: --expect-exit given twice");
+      expect(scratch.files()).toEqual(before);
+      expect(scratch.git("status", "--porcelain")).toBe("");
+      const joined = ["--expect-output", "^a$[\\s\\S]*^b$"];
+      const captured = scratch.evidence(["run", "P3", "x", ...joined, "--", "printf 'a\\nb\\n'"]);
+      expect(captured.status).toBe(0);
+      expect(scratch.runs()[2].expectOutput).toBe("^a$[\\s\\S]*^b$");
     } finally {
       scratch.cleanup();
     }

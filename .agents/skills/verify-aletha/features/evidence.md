@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-11-25
+last_verified: 2026-11-26
 status: verified
 ---
 
@@ -31,8 +31,11 @@ status: verified
   holds it is stale for the product.
 - `evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>` runs
   the command with bash at the repo root, stderr interleaved, in the proof environment, the same
-  as Stage 0's: the parent's without `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and
-  `GITHUB_ENTERPRISE_TOKEN` (exact, case-sensitive names), with
+  as Stage 0's (both pinned to `fixtures/evidence/proof-env-cases.json`, #414): the parent's
+  without the credentials the agent-session launcher withholds, every name matching
+  `/^(GH|GITHUB)_\w*TOKEN$/` (case-sensitive; `GITHUB_PERSONAL_ACCESS_TOKEN` too), plus
+  `GIT_CONFIG_PARAMETERS` and `SSH_AUTH_SOCK`, with `GH_CONFIG_DIR=/dev/null/aletha-gh-config`
+  (`gh` finds no stored login and refuses to start) and
   `ALETHA_APP_CONFIG=/dev/null/aletha-agent-app.json` whatever the parent sets (a path that
   cannot hold a file, so a proof cannot mint an App token, not even from the default config under
   `HOME`), `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1` and `ALETHA_EVIDENCE_RUN=1`; `rerun` uses the
@@ -56,7 +59,8 @@ status: verified
   line per stale run, judged before any proof runs: `stale: <id>, recorded without changeHash`,
   or `stale: <id>, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)`.
   A merge of `main` that changes other files, or other parts of the branch's files further than 3
-  lines from its hunks, keeps every run current.
+  lines from its hunks, keeps every run current. On a ticket branch its last line is the count
+  `evidence: <n> proofs pass, <m> fail`, as Stage 0's (#61; `rerun-cases.test.ts` pins both).
 - `evidence check` (#400) judges the record as data: it runs no proof and writes nothing to the
   working tree. On the ticket branch the record must exist under the current evidence root
   (`.aletha/evidence/<N>/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>`;

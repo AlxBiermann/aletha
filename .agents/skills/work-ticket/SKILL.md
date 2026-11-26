@@ -29,7 +29,8 @@ the cause. `references/gotchas.md` holds what no tool tells you; the steps cite 
 5. **Capture evidence** against the real artifact for every criterion:
    `node tools/evidence.mjs run P1 "<claim>" -- <command>`; CI runs it again on a clean Linux
    checkout. Prove rejection with `--expect-exit 1`, assert measured values with
-   `--expect-output '<regex>'`, prove your tests by path with a pass count, never the whole suite.
+   `--expect-output '<regex>'` (one per proof: join several patterns with `[\s\S]*`; a repeat is
+   refused), prove your tests by path with a pass count, never the whole suite.
    If a `verify-*` skill exists, drive the feature through it (gotchas: "Proofs").
 6. **Summary for the owner.** When the branch changes more than Markdown, write
    `.aletha/evidence/<N>/summary.md` before the review; `ship` puts it on top of the PR, and the

@@ -97,7 +97,8 @@ function runEvidence(argv: readonly string[]): number {
 
 /**
  * `rerun --check`: writes nothing; exit 1 when a run is stale (`staleReason` against the branch's
- * change key, judged before any proof runs) or no longer passes.
+ * change key, judged before any proof runs) or no longer passes. Its last line is the count
+ * `evidence: <n> proofs pass, <m> fail`, as Stage 0's (#61).
  */
 function checkEvidence(root: string, stored: readonly EvidenceRun[]): number {
   const current = branchChangeKey(root);
@@ -121,6 +122,7 @@ function checkEvidence(root: string, stored: readonly EvidenceRun[]): number {
   if (stale > 0) {
     console.log(`evidence: ${String(stale)} run(s) stale; capture again: aletha evidence rerun`);
   }
+  console.log(`evidence: ${String(stored.length - failed)} proofs pass, ${String(failed)} fail`);
   return failed > 0 || stale > 0 ? 1 : 0;
 }
 

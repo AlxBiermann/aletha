@@ -5,9 +5,14 @@
   script) turns the step red: the gate steps of `gate` and `gate-exec` require `gate: GREEN` as
   their last line. The `protected-paths` job requires one of two result lines: the line
   `no protected paths touched (<n> files checked)` with `<n>` equal to the listed paths, or
-  `protected paths touched; …`. The evidence re-run and coverage steps below still trust the exit
-  code alone until #61. CI installs with `--ignore-scripts`, so no lifecycle script from an
-  unprotected `package.json` runs.
+  `protected paths touched; …`. The evidence re-run and coverage steps (#61) require the last line
+  to match the pattern each holds in `line='…'`: `evidence: <n> proofs pass, 0 fail` (`n` ≥ 1;
+  `rerun --check` always ends with the count `evidence: <n> proofs pass, <m> fail`) or
+  `evidence: not an <branchPrefix><N>-… branch, nothing to re-run`, and
+  `coverage: proof criteria are …` or the line that ends `branch, nothing to check`; the tests
+  of both tools read the pattern from `gate.yml` and pin their lines to it.
+  The product's `aletha evidence rerun --check` ends with the same count line. CI installs with
+  `--ignore-scripts`, so no lifecycle script from an unprotected `package.json` runs.
 - **Evidence re-runs in CI.** Both jobs check out the PR head commit, not the merge ref.
   `gate-exec` runs `node tools/evidence.mjs rerun --check` (exit code and output, no hash);
   `gate` runs `ticket.mjs coverage --root pr` from the base's tools. **When a proof is current.**
@@ -90,14 +95,20 @@
   bundle of the branch's issue). A branch started earlier fails the `evidence` check, locally and
   in CI once its next push is judged by the new tools, until its next `ship`, which merges `main`
   and rewrites every run without `changeHash`. Every proof command, local or
-  in CI, runs in one normalised environment (`proofEnv` in `tools/evidence.mjs`): the caller's
-  environment plus `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1`, `ALETHA_EVIDENCE_RUN=1` and
+  in CI, runs in one normalised environment (`proofEnv` in `tools/evidence.mjs`, the product's in
+  `packages/cli/src/evidence/proof.ts`, both pinned to `fixtures/evidence/proof-env-cases.json`):
+  the caller's environment plus `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1`, `ALETHA_EVIDENCE_RUN=1`,
   `ALETHA_APP_CONFIG=/dev/null/aletha-agent-app.json` (a path that cannot exist, so no proof
-  mints an App token, not even from the default config under `HOME`), minus `GH_TOKEN`,
-  `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN`; the CI checkout
+  mints an App token, not even from the default config under `HOME`) and
+  `GH_CONFIG_DIR=/dev/null/aletha-gh-config` (`gh` finds no config and no stored login there and
+  refuses to start), minus the credentials the agent-session launcher withholds (#414): every
+  name matching `TOKEN_VAR` (`/^(GH|GITHUB)_\w*TOKEN$/`, `tools/identity/session-check.mjs`),
+  `GIT_CONFIG_PARAMETERS` and `SSH_AUTH_SOCK`; the CI checkout
   keeps no credentials (`persist-credentials: false`) and the re-run step gets no token. A run
   passes when its exit code matches and, if it has `expectOutput`, the regex matches its transcript
-  without ANSI codes. The bundle layout and its validation live only in
+  without ANSI codes. `evidence.mjs run` takes `--expect-exit` and `--expect-output` at most once
+  each and refuses a repeat with a usage error (#91): several output patterns are joined into one
+  regex with `[\s\S]*`. The bundle layout and its validation live only in
   `tools/lib/evidence-bundle.mjs`; the evidence tool, the gate check and `ticket.mjs coverage` all
   read bundles through it. `GITHUB_HEAD_REF` names the branch only when `GITHUB_ACTIONS=true`.
 - **Evidence page in CI (#241, V-5).** After the evidence re-run, whose proofs wrote their media
