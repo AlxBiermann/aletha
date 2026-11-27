@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 532,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A SIGTERM to the gate launcher ends the bundle and its check; the launcher ends by SIGTERM (143) and nothing of the run is left",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkfifo hold.fifo ready.fifo || exit 1; printf '\\''%s\\n'\\'' '\\''{\"schema\":1,\"budgetSeconds\":600,\"checks\":[{\"id\":\"hold\",\"run\":\"cat hold.fifo & echo \\\"$$ $!\\\" > ready.fifo; wait\"}]}'\\'' > .aletha/gate.json; node tools/gate/launch.mjs > launcher.out 2>&1 & launcher=$!; read -r shell cat < ready.fifo; bundle=$(ps -o ppid= -p \"$shell\" | tr -d '\\'' '\\''); kill -TERM \"$launcher\"; wait \"$launcher\"; code=$?; echo \"launcher exit: $code\"; left=\"\"; for role in \"launcher $launcher\" \"bundle $bundle\" \"check $shell\" \"cat $cat\"; do set -- $role; case \"$(ps -o stat= -p \"$2\" | tr -d '\\'' '\\'')\" in \"\" | Z*) ;; *) left=\"$left $2\"; echo \"left: $1 $(ps -o pid=,ppid=,pgid= -p \"$2\")\" ;; esac; done; echo \"still running: $(echo $left | wc -w | tr -d '\\'' '\\'')\"; for pid in $left; do kill -KILL \"$pid\"; done; [ -z \"$left\" ] && [ \"$code\" = 143 ]'",
+      "expectExit": 0,
+      "expectOutput": "^still running: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/532/P1.txt",
+      "sourceHash": "7a70effcfba070730a163c200871bbdd95bf48216f32454e256768e6105bf2a6",
+      "changeHash": "f4047d2b4c884760e8380dd8fe5f908c33f49c5715c75093bb7c1c4ccc82c750"
+    },
+    {
+      "id": "P2",
+      "claim": "A SIGTERM to the omp stop hook ends the bundle and its check; the hook ends by SIGTERM (143) and nothing of the run is left",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkfifo hold.fifo ready.fifo || exit 1; printf '\\''%s\\n'\\'' '\\''{\"schema\":1,\"budgetSeconds\":600,\"checks\":[{\"id\":\"hold\",\"run\":\"cat hold.fifo & echo \\\"$$ $!\\\" > ready.fifo; wait\"}]}'\\'' > .aletha/gate.json; echo '\\''{\"stop_hook_active\":false}'\\'' > stop.in; node tools/hooks/stop.mjs --harness omp < stop.in > launcher.out 2>&1 & launcher=$!; read -r shell cat < ready.fifo; bundle=$(ps -o ppid= -p \"$shell\" | tr -d '\\'' '\\''); kill -TERM \"$launcher\"; wait \"$launcher\"; code=$?; echo \"launcher exit: $code\"; left=\"\"; for role in \"launcher $launcher\" \"bundle $bundle\" \"check $shell\" \"cat $cat\"; do set -- $role; case \"$(ps -o stat= -p \"$2\" | tr -d '\\'' '\\'')\" in \"\" | Z*) ;; *) left=\"$left $2\"; echo \"left: $1 $(ps -o pid=,ppid=,pgid= -p \"$2\")\" ;; esac; done; echo \"still running: $(echo $left | wc -w | tr -d '\\'' '\\'')\"; for pid in $left; do kill -KILL \"$pid\"; done; [ -z \"$left\" ] && [ \"$code\" = 143 ]'",
+      "expectExit": 0,
+      "expectOutput": "^still running: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/532/P2.txt",
+      "sourceHash": "7a70effcfba070730a163c200871bbdd95bf48216f32454e256768e6105bf2a6",
+      "changeHash": "f4047d2b4c884760e8380dd8fe5f908c33f49c5715c75093bb7c1c4ccc82c750"
+    },
+    {
+      "id": "P3",
+      "claim": "The launchers' existing tests pass unchanged and the new signal tests pass",
+      "command": "CI=true env -u GH_TOKEN -u GITHUB_TOKEN pnpm exec vitest run --config vitest.config.ts tools/gate/launch.test.mjs tools/hooks/stop.test.mjs tools/hooks/omp-extension.test.mjs tools/lib/bundle-callers.test.mjs tools/lib/sh.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/532/P3.txt",
+      "sourceHash": "7a70effcfba070730a163c200871bbdd95bf48216f32454e256768e6105bf2a6",
+      "changeHash": "f4047d2b4c884760e8380dd8fe5f908c33f49c5715c75093bb7c1c4ccc82c750"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/532/P4.txt",
+      "sourceHash": "7a70effcfba070730a163c200871bbdd95bf48216f32454e256768e6105bf2a6",
+      "changeHash": "f4047d2b4c884760e8380dd8fe5f908c33f49c5715c75093bb7c1c4ccc82c750"
+    }
+  ]
+}

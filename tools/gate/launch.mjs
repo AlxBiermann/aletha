@@ -7,7 +7,7 @@
 // --root <dir>, --fix, --durations, --budget <s>, …]
 import { resolve } from "node:path";
 import { runBundle } from "../lib/bundle.mjs";
-import { ROOT } from "../lib/sh.mjs";
+import { ROOT, raise } from "../lib/sh.mjs";
 import { BUNDLE } from "../promote.mjs";
 
 /**
@@ -86,13 +86,13 @@ function usage(args, { code, stdout }) {
 }
 
 /**
- * Runs the bundle of the checkout at `root` for `args`: the exit code and the output in the order
- * to print it, each `{ stream: "stdout" | "stderr", text }`. The bundle's stderr comes first, so a
- * report's verdict stays the last line of a joined output; a launcher's cause comes last. The
- * bundle's usage, its answer to `--help`, passes with exit 0.
+ * The launcher's exit code and output for the bundle's run `result` (`launch`): each
+ * `{ stream: "stdout" | "stderr", text }` in the order to print it. The bundle's stderr comes
+ * first, so a report's verdict stays the last line of a joined output; a launcher's cause comes
+ * last. The bundle's usage, its answer to `--help`, passes with exit 0. A run this process ended
+ * by passing on a signal exits with that signal's code and says that no verdict came. Pure.
  */
-export function launch(args, cwd = process.cwd(), root = ROOT) {
-  const result = runBundle(bundleArgs(args, cwd), root, root);
+function outcome(args, result) {
   if (result.missing) {
     return {
       code: 1,
@@ -101,14 +101,38 @@ export function launch(args, cwd = process.cwd(), root = ROOT) {
   }
   const stdout = { stream: "stdout", text: result.stdout };
   const stderr = { stream: "stderr", text: result.stderr };
+  if (result.signal !== undefined) {
+    const note = `gate: ended by ${result.signal}, passed on to ${COMMAND}; no verdict\n`;
+    const output = [stderr, stdout, { stream: "stderr", text: note }];
+    return { code: result.code, signal: result.signal, output };
+  }
   if (usage(args, result)) return { code: 0, output: [stderr, stdout] };
   const { code, problem } = readOutcome(result);
   if (problem === undefined) return { code, output: [stderr, stdout] };
   return { code, output: [stdout, stderr, { stream: "stderr", text: `gate: ${problem}\n` }] };
 }
 
+/**
+ * Runs the bundle of the checkout at `root` for `args`: its `outcome`, synchronously without
+ * `options.signals`. With `options.signals` (the command line, #532) it returns a promise of the
+ * `outcome`, and the first SIGINT, SIGTERM or SIGHUP to this process is passed on to the bundle,
+ * which ends its checks; the `outcome` then names that `signal`, for the caller to end by it.
+ */
+export function launch(args, cwd = process.cwd(), root = ROOT, options = {}) {
+  const result = runBundle(bundleArgs(args, cwd), root, root, options);
+  if (options.signals !== true) return outcome(args, result);
+  return Promise.resolve(result).then((settled) => outcome(args, settled));
+}
+
 if (import.meta.main) {
-  const { code, output } = launch(process.argv.slice(2));
+  const options = { signals: true };
+  const { code, signal, output } = await launch(
+    process.argv.slice(2),
+    process.cwd(),
+    ROOT,
+    options,
+  );
   for (const { stream, text } of output) process[stream].write(text);
   process.exitCode = code;
+  if (signal !== undefined) raise(signal);
 }

@@ -66,11 +66,11 @@ const PINNED = [
     file: "tools/hooks/stop.mjs",
     call: "runBundle(BUNDLE_ARGS, ",
     subcommand: "hook stop",
-    functions: { launch: "28c9b6b9b8364a1b09f678ed66256e5782d104c07354ae10dd5d47bc266bab1b" },
+    functions: { launch: "2c7049f4c0aaf1820088834a6ab8e6629dcc59f0ca16d299597b789d5796da53" },
     within: "launch",
     head: {
       through: 'const COMMAND = `\\`node ${BUNDLE} ${BUNDLE_ARGS.join(" ")}\\``;',
-      hash: "bbafe04cdd206b1b3e2d2eb27397b148410e07e12201bd2de302e2b7bba75002",
+      hash: "c4ffb75b078096505f6d0bf399ec3a3ea2e3e564f2bfd3e66cb291d9fb10d4ec",
     },
     words: { BUNDLE_ARGS: 3 },
   },
@@ -79,7 +79,7 @@ const PINNED = [
     call: "runBundle(args, root, toolsRoot)",
     subcommand: null,
     functions: {
-      runBundle: "0e823a80d04fee27fa5ce9c4b5b8a007eda3f5d80824687ca33f68af7b4c8e03",
+      runBundle: "7bd996429ed37d7bd38a0c2835146a23bbecec00841faadca5527a305551f2fc",
       bundleCheck: "64a83d915b06b6b949024756e9dc370746656d10d76a0dd2f78af828204f59f5",
     },
     within: "bundleCheck",

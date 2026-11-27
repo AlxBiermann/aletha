@@ -1,0 +1,3 @@
+bash: line 1: 90892 Terminated: 15          node tools/gate/launch.mjs > launcher.out 2>&1
+launcher exit: 143
+still running: 0
