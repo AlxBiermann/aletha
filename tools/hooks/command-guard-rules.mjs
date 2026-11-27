@@ -15,7 +15,10 @@ const RUNNERS = new Map([
   ["npx", { subcommands: [], valueFlags: PACKAGE_FLAGS }],
   ["bunx", { subcommands: [], valueFlags: PACKAGE_FLAGS }],
   ["bun", { subcommands: ["x"], valueFlags: PACKAGE_FLAGS }],
-  ["npm", { subcommands: ["exec", "x"], valueFlags: [...PACKAGE_FLAGS, "-w", "--workspace"] }],
+  [
+    "npm",
+    { subcommands: ["exec", "x"], valueFlags: [...PACKAGE_FLAGS, "-w", "--workspace", "--prefix"] },
+  ],
   ["pnpm", { subcommands: ["exec", "dlx"], valueFlags: ["--package"], fallback: true }],
 ]);
 // Runner options whose value (npx, npm) or next word (pnpm) is a command line run by a shell.
@@ -37,8 +40,10 @@ const GH_DENIED = new Map([
   ["alias import", "alias"],
 ]);
 const TOKEN_FLAG = /^(-t|--show-token(=.*)?)$/;
-// The repository endpoint itself (`repos/o/r`, `/repos/{owner}/{repo}`, with host or query).
-const REPO_ENDPOINT = /^(https?:\/\/[^/]+)?\/?repos\/[^/\s]+\/[^/\s?#]+\/?([?#].*)?$/;
+// The repository endpoint itself (`repos/o/r`, `/repos/{owner}/{repo}`, `repositories/<id>`, with
+// host or query).
+const REPO_ENDPOINT =
+  /^(https?:\/\/[^/]+)?\/?(repos\/[^/\s]+\/[^/\s?#]+|repositories\/[^/\s?#]+)\/?([?#].*)?$/;
 const METHOD_FLAGS = new Set(["-X", "--method"]);
 const BODY_FLAGS = new Set(["-f", "--raw-field", "-F", "--field", "--input"]);
 

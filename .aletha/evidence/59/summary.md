@@ -19,10 +19,11 @@ none
 
 ## Risks and deviations
 
-- The guard stays advisory: a gh alias defined before this change, an alias written into gh's config file by other means, `gh config set` of alias keys, pnpm with options before the program (`pnpm -C dir gh …`), and the token or settings rules under options before the `gh` group as cobra reads them (`gh --flag x auth status -t`) are not covered.
-- Item 1 covers only the repository endpoint itself; other settings endpoints under it (`actions/permissions`, `hooks`, `collaborators`, `environments`) are not denied.
-- The words after `--` are recognised by the file names `evidence.mjs` (followed by `run`) and `with-copy.mjs` anywhere in a command; another program that takes those file names and a `--` would have its later words checked too (a false denial at worst, no false allow).
+- The guard stays advisory. Not covered: a gh alias defined before this change, an alias written into gh's config file by other means (`gh config set aliases.mm …`), an alias subcommand built at run time (`gh alias $S …`), runner options before the subcommand (`npm --prefix /tmp exec gh …`, `pnpm -C dir gh …`, pnpm's `pnpm -c exec '…'`), and the token, alias and settings rules under options before the `gh` group as cobra reads them (`gh --flag x auth status -t`).
+- Item 1 covers only the repository endpoint itself (`repos/o/r`, `repositories/<id>`); other settings endpoints under it (`actions/permissions`, `hooks`, `collaborators`, `environments`) and a GraphQL `updateRepository` mutation are not denied.
+- The words after `--` are recognised by the file names `evidence.mjs` (followed by `run`) and `with-copy.mjs`, and a runner's `-c` string by the runner's name, anywhere in a command; data that spells them (`echo npx -c 'gh pr merge 1'`) is denied as well: a false denial at worst, no false allow.
 - A dynamic `gh api -X "$M" repos/o/r` is denied, since its method is unknown.
+- The guard keeps its own copy of the 5-line `shellJoin` of `tools/evidence.mjs`: importing `evidence.mjs` would load its whole module graph into a hook that runs before every shell command.
 
 ## Untested until merge
 

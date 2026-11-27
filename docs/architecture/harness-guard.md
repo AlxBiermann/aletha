@@ -3,12 +3,13 @@
 - **Harness guard.** `tools/hooks/command-guard.mjs` blocks force-pushes, `--no-verify`, pushes to
   `main`, `core.hooksPath` changes (also via `GIT_CONFIG_*`), ruleset, branch-protection, workflow
   and repository-settings changes (also `gh api` writes to the repository endpoint
-  `repos/<owner>/<repo>` itself, the API form of `gh repo edit`), `tools/setup/github.mjs --apply`
-  (the owner's step; also behind any runner or wrapper, with an expanded argument or under
-  `xargs`), `gh auth token`, `gh auth status --show-token`, `login`, `logout`, `switch`,
-  `setup-git` and `refresh` (also after auth's own value options, after options before the group
-  as cobra reads them, or with the group or subcommand built at run time), `gh alias set|import`
-  (an alias may later spell any denied command under a name the guard cannot know), assignments of
+  `repos/<owner>/<repo>` or `repositories/<id>` itself, the API form of `gh repo edit`),
+  `tools/setup/github.mjs --apply` (the owner's step; also behind any runner or wrapper, with an
+  expanded argument or under `xargs`), `gh auth token`, `login`, `logout`, `switch`, `setup-git`
+  and `refresh` (also after auth's own value options, after options before the group as cobra
+  reads them, or with the group or subcommand built at run time), `gh auth status --show-token`
+  and `gh alias set|import` (an alias may later spell any denied command under a name the guard
+  cannot know; both only where the group follows `gh` and its value options), assignments of
   `GH_CONFIG_DIR`, `ALETHA_REAL_GH` and the GitHub token variables (prefix, also `+=`, `env`,
   `sudo`, `export`/`declare`; #126), and merges through `gh pr merge` or the API, also behind
   shell keywords, `gh` flags, `timeout` with its value options (`-s KILL`, `-k 5`), and the package

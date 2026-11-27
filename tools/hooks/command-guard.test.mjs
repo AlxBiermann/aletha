@@ -338,6 +338,7 @@ const forbidden = [
   "gh api -XDELETE repos/o/r",
   "gh api repos/o/r -F allow_auto_merge=true",
   "gh api https://api.github.com/repos/o/r -X PATCH --input settings.json",
+  "gh api -X PATCH repositories/123 -F allow_auto_merge=true",
   "env GH_PAGER=cat gh api -X PATCH repos/o/r -F allow_auto_merge=true",
   "sudo -u me gh api -X PATCH repos/o/r -F allow_auto_merge=true",
   // #59 item 2: the token through `gh auth status`
@@ -359,6 +360,7 @@ const forbidden = [
   "npm exec gh pr merge 1",
   "npm exec -- gh pr merge 1",
   "npm exec --package=gh -- gh pr merge 1",
+  "npm exec --prefix /tmp gh pr merge 1",
   "npm x gh pr merge 1",
   "bunx gh pr merge 1",
   "bunx --bun gh pr merge 1",
@@ -530,6 +532,8 @@ const allowed = [
   // #59 and #75: look-alikes and the allowed ways the new reasons name
   "gh api repos/o/r",
   "gh api repos/o/r --jq .allow_auto_merge",
+  "gh api repositories/123 --jq .full_name",
+  "gh api -X PATCH repositories/123/issues/1 -f state=closed",
   "gh api -X GET repos/o/r -f per_page=1",
   "gh api -X PATCH repos/o/r/issues/1 -f state=closed",
   "gh api repos/o/r/pulls -f title=x -f head=agent/1-x -f base=main",
@@ -546,6 +550,7 @@ const allowed = [
   "npm install",
   "npm test",
   "npm exec -- vitest run x",
+  "npm exec --prefix /tmp -- vitest run x",
   "npx prettier --check .",
   "bunx prettier --check .",
   "bun run build",
