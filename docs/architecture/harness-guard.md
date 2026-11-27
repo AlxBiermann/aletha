@@ -12,11 +12,13 @@
   cannot know; both only where the group follows `gh` and its value options), assignments of
   `GH_CONFIG_DIR`, `ALETHA_REAL_GH` and the GitHub token variables (prefix, also `+=`, `env`,
   `sudo`, `export`/`declare`; #126), and merges through `gh pr merge` or the API, also behind
-  shell keywords, `gh` flags, `timeout` with its value options (`-s KILL`, `-k 5`), and the package
-  runners `npx`, `npm exec|x`, `bunx`, `bun x`, `pnpm exec|dlx` and `pnpm <program>` (#59). It
-  also denies running a credential helper by hand (`app-token.mjs git-credential` and
-  `git credential fill`, also behind other runners, wrappers, `xargs`, case variants and expanded
-  words where they are run), and lets `app-token.mjs exec` run only plain
+  shell keywords, `gh` flags, `timeout` with its value options (`-s KILL`, `-k 5`), `xargs` with
+  its options as GNU and BSD xargs read them (a value at the end of a cluster, `-tn 1`, `-0I x`,
+  `--max-args 1`; #134), and the package runners `npx`, `npm exec|x`, `bunx`, `bun x`,
+  `pnpm exec|dlx` and `pnpm <program>` (#59). It also denies running a credential helper by hand
+  (`app-token.mjs git-credential` and `git credential fill`, also behind other runners, wrappers,
+  `xargs` and its replace strings (`-I`, `-J`, `-i`, `--replace`, also inside a word), case
+  variants and expanded words where they are run), and lets `app-token.mjs exec` run only plain
   `gh api|issue|label|pr|release|repo|run|search|workflow` (no `--jq`, no `--` passing flags to
   git) and `git fetch|ls-remote|push` (no `--upload-pack`, `--receive-pack`, `--exec`), without
   variables, substitutions or expanded option words, with no variable assignment but
@@ -24,15 +26,18 @@
   holds the token. The command lines other programs hand to a shell are checked like any command:
   `sh -c`, `eval`, the words after `--` of `node tools/evidence.mjs run` and `with-copy.mjs` (one
   word as written, several quoted and joined as `shellJoin` does; #75), and the shell strings of
-  the package runners (`npx -c|--call`, `npm exec -c`, `pnpm exec|dlx -c`). The rules beyond the
-  parser and the first command tables live in `tools/hooks/command-guard-rules.mjs`. Hook input it
-  cannot read is denied. The guard is advisory: it runs from the working tree, so the agent it
-  guards can edit it, and it sees only the command line: not the scripts a command runs (its
-  parser drops quotes, so quoted text with whitespace counts as data, except a brace whose members
-  make up a whole helper call or that opens an option word under `exec`, and a command line handed
-  to a shell as above; a quote-aware parser is #135), not the expansion of an alias defined before,
-  not git hooks or config, and not the environment (an editor, pager or ssh variable exported
-  earlier still reaches the child of `exec`). The real controls are the base-branch CI checks
-  ([Base judges PR](base-judges-pr.md)), the App identity agents act as (no Administration
-  permission, never a bypass actor), the `main` ruleset, and `tools/setup/github.mjs`, through
-  which only the owner changes that ruleset (#130).
+  the package runners (`npx -c|--call`, `npm exec -c`, `pnpm exec|dlx -c`). The parser lives in
+  `tools/hooks/command-guard-parse.mjs`: it reads `&>` and `&>>` as redirections, not separators,
+  and keeps next to each word a copy with its quoted characters masked, so the rules that ask what
+  the shell still expands (a brace, a glob, a variable) tell `'{a,b}'` from `{a,'b c'}` (#134).
+  The rules beyond the parser and the first command tables live in
+  `tools/hooks/command-guard-rules.mjs`. Hook input it cannot read is denied. The guard is
+  advisory: it runs from the working tree, so the agent it guards can edit it, and it sees only
+  the command line: not the scripts a command runs (a command line handed to a shell as above
+  excepted), not the expansion of an alias defined before, not git hooks or config, and not the
+  environment (an editor, pager or ssh variable exported earlier still reaches the child of
+  `exec`). Its parser reads quotes, escapes, comments, redirections, heredocs and command
+  substitutions well enough for a guard; it is no full shell parser. The real controls are the
+  base-branch CI checks ([Base judges PR](base-judges-pr.md)), the App identity agents act as (no
+  Administration permission, never a bypass actor), the `main` ruleset, and
+  `tools/setup/github.mjs`, through which only the owner changes that ruleset (#130).

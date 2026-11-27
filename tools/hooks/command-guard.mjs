@@ -13,7 +13,14 @@
 // runs base-branch code, does not approve); and `tools/setup/github.mjs`, through which only the
 // owner changes that ruleset and the repository settings, and which alone checks the bypass list.
 import fs from "node:fs";
-import { commandStart, ghRule, skipOptions, wrappedCommands } from "./command-guard-rules.mjs";
+import { forgetMasks, masked, parse } from "./command-guard-parse.mjs";
+import {
+  commandStart,
+  ghRule,
+  skipOptions,
+  wrappedCommands,
+  xargsReplaces,
+} from "./command-guard-rules.mjs";
 
 const SHIP = "`node tools/ticket.mjs ship`";
 const PREFIX = "Aletha command guard: ";
@@ -29,7 +36,6 @@ const WRAPPERS = new Map([
   ["time", []],
   ["builtin", []],
   ["nice", ["-n"]],
-  ["xargs", ["-a", "-d", "-E", "-I", "-J", "-L", "-n", "-P", "-R", "-S", "-s"]],
 ]);
 // env's options that take a separate value (BSD and GNU), so the value is not read as the program.
 const ENV_VALUE_FLAGS = ["-u", "--unset", "-P", "-C", "--chdir", "-a", "--argv0"];
@@ -37,8 +43,6 @@ const DECLARATIONS = new Set(["export", "declare", "typeset", "local", "readonly
 const HOOKS_PATH = /core\.hookspath/i;
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
 const API_MERGE = /pulls\/[^/\s]+\/merge\b|\b(mergePullRequest|enablePullRequestAutoMerge)\b/;
-// Stands in for a command substitution inside a word, so a word built at run time stays visible.
-const SUBSTITUTION = "$(…)";
 const DYNAMIC_WORD = /[$`]/;
 const MAX_DEPTH = 5;
 const ALLOW = Object.freeze({ allowed: true, reason: null });
@@ -110,140 +114,8 @@ function optionValues(options, names) {
   return options.filter(([name]) => names.has(name)).map(([, value]) => value);
 }
 
-// Splits a shell command into simple-command word lists. Command substitutions ($(…), `…`) are
-// returned separately in `nested` and leave `SUBSTITUTION` in their word. Quotes, escapes,
-// comments, redirections and heredoc bodies are handled well enough for a guard; this is not a
-// full shell parser. Separators (`;`, `&`, `|`, `(`, `)`, newline) end a simple command, so a
-// subshell `( … )` reads like a group `{ …; }`.
-function parse(cmd) {
-  const segments = [];
-  const nested = [];
-  const heredocs = [];
-  let segment = [];
-  let word = "";
-  let inWord = false;
-  let skipWord = false;
-
-  const endWord = () => {
-    if (inWord) {
-      if (skipWord) skipWord = false;
-      else segment.push(word);
-    }
-    word = "";
-    inWord = false;
-  };
-  const endSegment = () => {
-    endWord();
-    if (segment.length > 0) segments.push(segment);
-    segment = [];
-  };
-  const captureParen = (start) => {
-    let depth = 1;
-    let i = start;
-    for (; i < cmd.length; i++) {
-      if (cmd[i] === "(") depth++;
-      else if (cmd[i] === ")" && --depth === 0) break;
-    }
-    nested.push(cmd.slice(start, i));
-    return i;
-  };
-  const captureBacktick = (start) => {
-    const end = cmd.indexOf("`", start);
-    const stop = end === -1 ? cmd.length : end;
-    nested.push(cmd.slice(start, stop));
-    return stop;
-  };
-  const readHeredocDelimiter = (start) => {
-    let i = start;
-    const stripTabs = cmd[i] === "-";
-    if (stripTabs) i++;
-    while (cmd[i] === " " || cmd[i] === "\t") i++;
-    let delimiter = "";
-    while (i < cmd.length && !/[\s;&|<>()]/.test(cmd[i])) {
-      if (cmd[i] !== "'" && cmd[i] !== '"' && cmd[i] !== "\\") delimiter += cmd[i];
-      i++;
-    }
-    if (delimiter) heredocs.push({ delimiter, stripTabs });
-    return i - 1;
-  };
-  const skipHeredocBodies = (newlineIndex) => {
-    let i = newlineIndex + 1;
-    for (const { delimiter, stripTabs } of heredocs) {
-      while (i < cmd.length) {
-        const end = cmd.indexOf("\n", i);
-        const stop = end === -1 ? cmd.length : end;
-        const line = cmd.slice(i, stop);
-        i = stop + 1;
-        if ((stripTabs ? line.replace(/^\t+/, "") : line) === delimiter) break;
-      }
-    }
-    heredocs.length = 0;
-    return i - 1;
-  };
-
-  for (let i = 0; i < cmd.length; i++) {
-    const c = cmd[i];
-    if (c === "\\") {
-      if (cmd[i + 1] !== "\n") {
-        word += cmd[i + 1] ?? "";
-        inWord = true;
-      }
-      i++;
-    } else if (c === "'") {
-      const end = cmd.indexOf("'", i + 1);
-      const stop = end === -1 ? cmd.length : end;
-      word += cmd.slice(i + 1, stop);
-      inWord = true;
-      i = stop;
-    } else if (c === '"') {
-      inWord = true;
-      for (i++; i < cmd.length && cmd[i] !== '"'; i++) {
-        if (cmd[i] === "\\" && i + 1 < cmd.length) word += cmd[++i];
-        else if (cmd[i] === "$" && cmd[i + 1] === "(") {
-          i = captureParen(i + 2);
-          word += SUBSTITUTION;
-        } else if (cmd[i] === "`") {
-          i = captureBacktick(i + 1);
-          word += SUBSTITUTION;
-        } else word += cmd[i];
-      }
-    } else if (c === "$" && cmd[i + 1] === "(") {
-      inWord = true;
-      i = captureParen(i + 2);
-      word += SUBSTITUTION;
-    } else if (c === "`") {
-      inWord = true;
-      i = captureBacktick(i + 1);
-      word += SUBSTITUTION;
-    } else if (c === "#" && !inWord) {
-      const end = cmd.indexOf("\n", i);
-      i = end === -1 ? cmd.length : end - 1;
-    } else if (c === "<" && cmd[i + 1] === "<" && cmd[i + 2] !== "<") {
-      endWord();
-      i = readHeredocDelimiter(i + 2);
-    } else if (c === ">" || c === "<") {
-      if (/^\d+$/.test(word)) inWord = false;
-      endWord();
-      while (/[<>&|]/.test(cmd[i + 1] ?? "")) i++;
-      skipWord = true;
-    } else if (c === "\n") {
-      endSegment();
-      if (heredocs.length > 0) i = skipHeredocBodies(i);
-    } else if (";&|()".includes(c)) {
-      endSegment();
-    } else if (/\s/.test(c)) {
-      endWord();
-    } else {
-      word += c;
-      inWord = true;
-    }
-  }
-  endSegment();
-  return { segments, nested };
-}
-
-// Strips env assignments, shell reserved words and wrapper commands (`env`, `sudo`, `xargs`, …),
-// and `timeout` and the package runners (`timeout -s KILL 5`, `pnpm exec`, `npx`, `npm exec`, …).
+// Strips env assignments, shell reserved words and wrapper commands (`env`, `sudo`, `nice`, …),
+// and `timeout`, `xargs` and the package runners (`timeout -s KILL 5`, `xargs -tn 1`, `npx`, …).
 function resolveProgram(argv) {
   const assignments = [];
   let i = 0;
@@ -527,10 +399,9 @@ function checkArgv(argv, depth) {
 // The App token helper `tools/identity/app-token.mjs` (#123): its `git-credential` reply and the
 // child of its `exec` hold an installation token that can push and merge. The child inherits the
 // caller's environment, so editor, pager, browser or ssh variables exported in an earlier command
-// can still run a program there; the guard sees only this command line. `parse` drops quotes, so a
-// quoted word reads like an unquoted one; a word with whitespace can only be quoted text and is
-// treated as data, except a brace whose members are a whole call (`hidesSubcommand`) or that
-// opens an option word under `exec` (`unsafeExecWord`).
+// can still run a program there; the guard sees only this command line. What the shell still
+// expands in a word is read from its copy with the quoted characters masked (`masked`, #134):
+// `'{a,b}'` and `'*'` are data, `{a,'b c'}` is a brace.
 const APP_TOKEN = "app-token.mjs";
 const APP_TOKEN_STEM = "app-token";
 const CONFIG_ASSIGNMENT = "ALETHA_APP_CONFIG=";
@@ -570,28 +441,29 @@ function isRunner(word) {
   return SCRIPT_RUNNERS.has(basename(word).toLowerCase().replace(/@.*$/, ""));
 }
 
-// A single word the shell expands at run time; quoted text with whitespace is data.
+// A word the shell expands at run time: tested on its copy with the quoted characters masked.
 function isRunTime(word) {
-  return !/\s/.test(word) && RUN_TIME_WORD.test(word);
+  return RUN_TIME_WORD.test(masked(word));
 }
 
 // A word naming the helper: its file name in any case (also in a quoted path with spaces), or a
-// single word built at run time around "app-token".
+// word built at run time around "app-token".
 function namesHelper(word) {
   const lower = word.toLowerCase();
   return basename(lower) === APP_TOKEN || (isRunTime(word) && lower.includes(APP_TOKEN_STEM));
 }
 
-// Brace members (`{a,b}`) that are a runner, the helper, or a token subcommand.
+// Brace members (`{a,b}`) that are a runner, the helper (also with whitespace or a nested brace),
+// or a token subcommand.
 const RUNNER_MEMBER = /[{,]([^,{}]*\/)?(node|bun|deno)(@[^,}]*)?[,}]/i;
-const HELPER_MEMBER = /[{,][^,{}\s]*app-token[^,{}\s]*[,}]/i;
-const TOKEN_MEMBER = /[{,](git-credential|exec)[,}]/;
+const HELPER_MEMBER = new RegExp(`[{,][^,]*${APP_TOKEN_STEM}[^,]*[,}]`, "i");
+const TOKEN_MEMBER = new RegExp(`[{,](${TOKEN_SUBCOMMAND.source})[,}]`);
 
-// A brace that expands to several words and so may carry a whole call: members naming the helper
-// or a runner and a token subcommand, or the helper and a runner
+// A brace the shell expands to several words, so it may carry a whole call: members naming the
+// helper or a runner and a token subcommand, or the helper and a runner
 // (`{node,tools/identity/app-token.mjs,git-credential,get}`), wherever it stands.
 function hidesSubcommand(word) {
-  if (!REAL_BRACE.test(word)) return false;
+  if (!REAL_BRACE.test(masked(word))) return false;
   const helper = HELPER_MEMBER.test(word);
   const runner = RUNNER_MEMBER.test(word);
   return (helper && runner) || ((helper || runner) && TOKEN_MEMBER.test(word));
@@ -625,25 +497,17 @@ function gitSubcommandIndex(args) {
   return i;
 }
 
-// The replace strings of an xargs call (`-I x`, `-Ix`, `-J x`, `-Jx`).
-function xargsReplaceStrings(argv) {
-  const strings = new Set();
-  argv.forEach((word, i) => {
-    const flag = /^-[IJ](.*)$/.exec(word);
-    if (flag) strings.add(flag[1] === "" ? (argv[i + 1] ?? "") : flag[1]);
-  });
-  return strings;
-}
-
 // `xargs git …` may receive the subcommand or the operation on stdin or as its replace string
-// (`-I`/`-J`), so git's subcommand must be a plain literal other than `credential` and the
-// replace strings.
+// (`-I`/`-J`/`-i`/`--replace`, which xargs also replaces inside a word), so git's subcommand must
+// be a plain literal other than `credential` and holding no replace string.
 function xargsCredential(argv, program) {
   if (!isProgram(program.word, "git")) return false;
   const args = argv.slice(program.index + 1);
   const i = gitSubcommandIndex(args);
   const [sub = "", next = ""] = args.slice(i);
-  if (!/^[a-z][a-z0-9-]*$/.test(sub) || xargsReplaceStrings(argv).has(sub)) return true;
+  if (!/^[a-z][a-z0-9-]*$/.test(sub) || xargsReplaces(argv).some((r) => sub.includes(r))) {
+    return true;
+  }
   return sub === "credential" || next === "fill";
 }
 
@@ -672,15 +536,15 @@ function runsProgram(arg, command) {
   );
 }
 
-// A word `exec` may not pass on: a variable or substitution, an option whose name the shell may
-// still rewrite (a glob in a name without whitespace, or a brace opening the word or right after
-// its option name, whitespace or not), one naming the token variable, or one that makes git run a
-// program.
+// A word `exec` may not pass on: one naming the token variable or making git run a program, a
+// variable or substitution the shell expands, or an option word (or a word opening with `{`) whose
+// name the shell may still rewrite with a glob, or that holds a brace the shell expands.
 function unsafeExecWord(word, command) {
-  if (/[$`]/.test(word) || TOKEN_NAME.test(word) || runsProgram(word, command)) return true;
-  if (/^(-[^\s{]*)?\{/.test(word) && REAL_BRACE.test(word)) return true;
-  const name = word.split("=")[0];
-  return /^[-{]/.test(name) && !/\s/.test(name) && /[*?[]/.test(name);
+  const shell = masked(word);
+  if (/[$`]/.test(shell) || TOKEN_NAME.test(word) || runsProgram(word, command)) return true;
+  if (!/^[-{]/.test(word)) return false;
+  const end = word.indexOf("=");
+  return REAL_BRACE.test(shell) || /[*?[]/.test(shell.slice(0, end === -1 ? undefined : end));
 }
 
 // gh under `exec`: an allowed group, no jq filter, and no `--` that passes flags on to git.
@@ -811,6 +675,7 @@ function inspect(cmd, depth) {
 }
 
 export function checkCommand(cmd) {
+  forgetMasks();
   return inspect(String(cmd), 0);
 }
 

@@ -1,12 +1,29 @@
 // Rules of the command guard (`tools/hooks/command-guard.mjs`) split off with #59 and #75, with
-// their tables: the wrappers with a grammar of their own (`timeout`, the package runners), the
-// command lines that the proof wrappers and the runners' shell options hand to a shell, and the
-// `gh` calls denied by their words (`gh pr merge`, `gh repo edit` and its API form, an alias
-// definition, `gh auth status --show-token`). Pure functions over the words the guard's parser
-// returns; the guard imports them and holds the reasons.
+// their tables: the wrappers with a grammar of their own (`timeout`, `xargs`, the package
+// runners), the command lines that the proof wrappers and the runners' shell options hand to a
+// shell, and the `gh` calls denied by their words (`gh pr merge`, `gh repo edit` and its API form,
+// an alias definition, `gh auth status --show-token`). Pure functions over the words the guard's
+// parser returns; the guard imports them and holds the reasons.
 
 /** Options of `timeout` (GNU and BSD) that take a separate value before the duration. */
 const TIMEOUT_VALUE_FLAGS = ["-s", "--signal", "-k", "--kill-after"];
+// xargs (GNU and BSD, #134): short options that take a value, attached or as the next word, also
+// at the end of a cluster (`-n1`, `-tn 1`, `-0I x`); short options whose optional value can only
+// be attached (`-i`, `-iR`); long options that take a value (`--max-args 1`, `--max-args=1`, also
+// abbreviated); the replace strings `-I R`, `-J R`, `-i[R]` and `--replace[=R]`, by default `{}`.
+const XARGS_VALUE_LETTERS = "adEIJLnPRSs";
+const XARGS_OPTIONAL_LETTERS = "eil";
+const XARGS_REPLACE_LETTERS = "IJi";
+const XARGS_LONG_VALUES = [
+  "--arg-file",
+  "--delimiter",
+  "--max-args",
+  "--max-chars",
+  "--max-procs",
+  "--process-slot-var",
+];
+const XARGS_REPLACE = "--replace";
+const DEFAULT_REPLACE = "{}";
 const PACKAGE_FLAGS = ["-p", "--package"];
 // Package runners: the subcommands that make them run a program (none: the runner itself does),
 // their options that take a separate value, and whether any other first word is run as well
@@ -61,14 +78,66 @@ export function skipOptions(argv, start, valueFlags) {
   return i;
 }
 
+// A short option letter of xargs at `k` in the word at `i`: the next index and the replace string
+// it sets (null: none); undefined when the letter takes no value and the cluster goes on.
+function xargsLetter(argv, i, k) {
+  const [letter, rest] = [argv[i][k], argv[i].slice(k + 1)];
+  const replaces = XARGS_REPLACE_LETTERS.includes(letter);
+  if (XARGS_OPTIONAL_LETTERS.includes(letter)) {
+    return { next: i + 1, replace: replaces ? rest || DEFAULT_REPLACE : null };
+  }
+  if (!XARGS_VALUE_LETTERS.includes(letter)) return undefined;
+  const value = rest === "" ? (argv[i + 1] ?? "") : rest;
+  return { next: rest === "" ? i + 2 : i + 1, replace: replaces ? value : null };
+}
+
+// One option word of xargs at `i` (`-tI x`, `-n1`, `--replace=R`, `--max-args 1`).
+function xargsOption(argv, i) {
+  const word = argv[i];
+  if (word.startsWith("--")) {
+    const [name, ...value] = word.split("=");
+    const named = (full) => name.length > 2 && full.startsWith(name);
+    if (named(XARGS_REPLACE)) return { next: i + 1, replace: value.join("=") || DEFAULT_REPLACE };
+    const separate = value.length === 0 && XARGS_LONG_VALUES.some(named);
+    return { next: separate ? i + 2 : i + 1, replace: null };
+  }
+  for (let k = 1; k < word.length; k++) {
+    const option = xargsLetter(argv, i, k);
+    if (option !== undefined) return option;
+  }
+  return { next: i + 1, replace: null };
+}
+
+/** The index of the program the `xargs` at `i` runs, and the replace strings of its options. */
+function xargsCall(argv, i) {
+  const replaces = [];
+  let k = i + 1;
+  while (k < argv.length && argv[k].startsWith("-") && argv[k] !== "-") {
+    if (argv[k] === "--") return { start: k + 1, replaces };
+    const option = xargsOption(argv, k);
+    if (option.replace !== null) replaces.push(option.replace);
+    k = option.next;
+  }
+  return { start: k, replaces };
+}
+
+/** The replace strings of every `xargs` call in `argv` (`-I R`, `-tI R`, `-JR`, `--replace=R`). */
+export function xargsReplaces(argv) {
+  return argv.flatMap((word, i) =>
+    basename(word).toLowerCase() === "xargs" ? xargsCall(argv, i).replaces : [],
+  );
+}
+
 /**
- * The index of the program that `timeout` or a package runner at `i` runs (`timeout -s KILL 5`,
- * `npx`, `bunx`, `bun x`, `npm exec|x`, `pnpm exec|dlx`, `pnpm <program>`), always after `i`; -1
- * when `argv[i]` is none of them or runs no program (`npm install`, `pnpm --version`).
+ * The index of the program that `timeout`, `xargs` or a package runner at `i` runs
+ * (`timeout -s KILL 5`, `xargs -tn 1`, `npx`, `bunx`, `bun x`, `npm exec|x`, `pnpm exec|dlx`,
+ * `pnpm <program>`), always after `i`; -1 when `argv[i]` is none of them or runs no program
+ * (`npm install`, `pnpm --version`).
  */
 export function commandStart(argv, i) {
   const name = basename(argv[i] ?? "");
   if (name === "timeout") return skipOptions(argv, i + 1, TIMEOUT_VALUE_FLAGS) + 1;
+  if (name === "xargs") return xargsCall(argv, i).start;
   const runner = RUNNERS.get(name);
   if (runner === undefined) return -1;
   const next = argv[i + 1] ?? "";
