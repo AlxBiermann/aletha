@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 95,
+  "reviewer": "omp task Ticket95.Review95",
+  "changedHash": "01a83ea8b6926e4fa60410488b82a342e6d425ebbca7941457b428de70b9488a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/summary.mjs",
+      "line": 33,
+      "summary": "A fence that opens on the bullet line itself (`- ```sh` / `  node x` / `  ````) renders fine on GitHub, and the ticket's \"0–3 beyond its bullet's text\" rule allows it. But `FENCE` only matches markers at the start of a line, so the lint misreads the indented closer as a new opener and falsely reports \"indented less than the code fence\" at the next heading. The bug predates this branch (main's version reports it as an unclosed fence). Fix: in `outsideLine`, after an `ITEM` match, also test the rest of the line with `FENCE` and open a nested fence at the item's text column.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/summary.test.mjs",
+      "line": 648,
+      "summary": "The fallback-rendering test still uses the removed transition text (\"the judge on origin/main does not know `summary.md` yet\"). Replace it with the Markdown-only fallback text that production can still produce.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/summary.mjs",
+      "line": 124,
+      "summary": "The new `fenceMarker` path reads a bullet that starts with a triple-backtick code span (`- ```js``` is inline code`) as a fence opener, but GitHub renders it as inline code because a backtick fence's info string cannot contain a backtick. Commit `6e31bc0` accepted this layout; the lint now reports \"indented less than the code fence\" at the next heading. Fix: in `fenceMarker`, and in `FENCE` for the same older top-level case, refuse a backtick marker when the rest of its line contains a backtick, and add a test that accepts this layout.",
+      "resolution": "fixed"
+    }
+  ]
+}
