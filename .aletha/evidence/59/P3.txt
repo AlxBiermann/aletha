@@ -1,0 +1,1 @@
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Aletha command guard: `gh alias set|import` defines a name that may later run any `gh` command or shell line, a denied one included, where this guard cannot see it. Call `gh` commands by their own name (`gh pr view 12`) and finish with `node tools/ticket.mjs ship`."}}

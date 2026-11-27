@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "issue": 59,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "gh api PATCH on the repository endpoint is denied",
+      "command": "echo '{\"tool_input\":{\"command\":\"gh api -X PATCH repos/o/r -F allow_auto_merge=true\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/59/P1.txt",
+      "sourceHash": "43e8dd96835f35b2c2f523328a598098b7895dd25dd828908f10102c8a438a0f",
+      "changeHash": "dde857ac0d0c62dc94329950a6f3272839b264db9dc3ee055ee89a6a78f7d74a"
+    },
+    {
+      "id": "P2",
+      "claim": "gh auth status --show-token is denied",
+      "command": "echo '{\"tool_input\":{\"command\":\"gh auth status --show-token\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/59/P2.txt",
+      "sourceHash": "43e8dd96835f35b2c2f523328a598098b7895dd25dd828908f10102c8a438a0f",
+      "changeHash": "dde857ac0d0c62dc94329950a6f3272839b264db9dc3ee055ee89a6a78f7d74a"
+    },
+    {
+      "id": "P3",
+      "claim": "defining a gh alias is denied",
+      "command": "echo '{\"tool_input\":{\"command\":\"gh alias set mm \\\"pr merge\\\" && gh mm 12\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/59/P3.txt",
+      "sourceHash": "43e8dd96835f35b2c2f523328a598098b7895dd25dd828908f10102c8a438a0f",
+      "changeHash": "dde857ac0d0c62dc94329950a6f3272839b264db9dc3ee055ee89a6a78f7d74a"
+    },
+    {
+      "id": "P4",
+      "claim": "the shell string of pnpm exec -c is checked and denied",
+      "command": "echo '{\"tool_input\":{\"command\":\"pnpm exec -c \\\"gh pr merge 1\\\"\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/59/P4.txt",
+      "sourceHash": "43e8dd96835f35b2c2f523328a598098b7895dd25dd828908f10102c8a438a0f",
+      "changeHash": "dde857ac0d0c62dc94329950a6f3272839b264db9dc3ee055ee89a6a78f7d74a"
+    },
+    {
+      "id": "P5",
+      "claim": "timeout -s KILL 5 gh pr merge is denied",
+      "command": "echo '{\"tool_input\":{\"command\":\"timeout -s KILL 5 gh pr merge 1\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/59/P5.txt",
+      "sourceHash": "43e8dd96835f35b2c2f523328a598098b7895dd25dd828908f10102c8a438a0f",
+      "changeHash": "dde857ac0d0c62dc94329950a6f3272839b264db9dc3ee055ee89a6a78f7d74a"
+    },
+    {
+      "id": "P6",
+      "claim": "the command after -- of with-copy.mjs is checked and denied",
+      "command": "echo '{\"tool_input\":{\"command\":\"node .agents/skills/verify-aletha/scripts/with-copy.mjs -- '\\''gh pr merge 12'\\''\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/59/P6.txt",
+      "sourceHash": "43e8dd96835f35b2c2f523328a598098b7895dd25dd828908f10102c8a438a0f",
+      "changeHash": "dde857ac0d0c62dc94329950a6f3272839b264db9dc3ee055ee89a6a78f7d74a"
+    },
+    {
+      "id": "P7",
+      "claim": "a harmless command after -- of evidence.mjs run stays allowed",
+      "command": "test -z \"$(echo '{\"tool_input\":{\"command\":\"node tools/evidence.mjs run P1 \\\"x\\\" -- '\\''pnpm gate --phase static'\\''\"}}' | node tools/hooks/command-guard.mjs)\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/59/P7.txt",
+      "sourceHash": "43e8dd96835f35b2c2f523328a598098b7895dd25dd828908f10102c8a438a0f",
+      "changeHash": "dde857ac0d0c62dc94329950a6f3272839b264db9dc3ee055ee89a6a78f7d74a"
+    },
+    {
+      "id": "P8",
+      "claim": "git commit -Snkey is allowed",
+      "command": "test -z \"$(echo '{\"tool_input\":{\"command\":\"git commit -Snkey -m x\"}}' | node tools/hooks/command-guard.mjs)\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/59/P8.txt",
+      "sourceHash": "43e8dd96835f35b2c2f523328a598098b7895dd25dd828908f10102c8a438a0f",
+      "changeHash": "dde857ac0d0c62dc94329950a6f3272839b264db9dc3ee055ee89a6a78f7d74a"
+    },
+    {
+      "id": "P9",
+      "claim": "the guard's table test passes with the new forbidden and allowed rows",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/59/P9.txt",
+      "sourceHash": "43e8dd96835f35b2c2f523328a598098b7895dd25dd828908f10102c8a438a0f",
+      "changeHash": "dde857ac0d0c62dc94329950a6f3272839b264db9dc3ee055ee89a6a78f7d74a"
+    },
+    {
+      "id": "P10",
+      "claim": "both harness adapter tests pass with the guard and its new module",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/omp-extension.test.mjs tools/gate/checks/agents-md-hooks.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/59/P10.txt",
+      "sourceHash": "43e8dd96835f35b2c2f523328a598098b7895dd25dd828908f10102c8a438a0f",
+      "changeHash": "dde857ac0d0c62dc94329950a6f3272839b264db9dc3ee055ee89a6a78f7d74a"
+    }
+  ]
+}
