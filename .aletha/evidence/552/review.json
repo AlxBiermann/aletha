@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 552,
+  "reviewer": "omp task Ticket552.Review552",
+  "changedHash": "8e3163faad6e033931a9ed0f776744fb27c5e4804d46a41c9bc83389c3fc06b0",
+  "verdict": "changes-requested",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/552/evidence.json",
+      "line": null,
+      "summary": "The ticket's proof criterion P4 (`pnpm gate --phase static` exits 0) has no captured run: evidence.json lists only P1–P3 and there is no P4.txt, while tickets #532 and #536 recorded the same P4. Capture P4 on the ticket branch itself; the gate runs in the `agent/999-probe` scratch copies stopped RED on evidence and do not count as P4.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/552/summary.md",
+      "line": 7,
+      "summary": "The summary never mentions P4 (it lists P1–P3 at lines 7, 9, 19 and 24), so the owner cannot see that the ticket's static gate criterion was met. Add P4's result once it is captured, and include it in 'Untested until merge' if it also runs again only in CI.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/552/summary.md",
+      "line": 3,
+      "summary": "The opening line says both bundles 'print the same result lines' under the stop hook. Line 18 shows the first runs differed and that the matching second runs stopped at `✖ test`, with every later row not run under the old bundle. Narrow the opening claim to what line 18 shows, or say the changed code (`correct propose`) is not reachable from the gate or the stop hook, which is true: nothing under `tools/` calls it.",
+      "resolution": "fixed"
+    }
+  ]
+}

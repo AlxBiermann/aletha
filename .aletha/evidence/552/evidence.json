@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 552,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "pnpm promote --check reports the CLI bundle up to date",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "^promote: tools/vendor/aletha\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/552/P1.txt",
+      "sourceHash": "80f9f9ea1f303713938b83516c6ec8cd61bc2733b3af73520e584a00289ea92b",
+      "changeHash": "8e3163faad6e033931a9ed0f776744fb27c5e4804d46a41c9bc83389c3fc06b0"
+    },
+    {
+      "id": "P2",
+      "claim": "the vendored correct propose ends by a SIGTERM that arrives while git unbundles a pull request commit under --no-run, printing no result and leaving no temp copy",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'set -u; unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\nB=\"$PWD/tools/vendor/aletha.mjs\"; T=$(mktemp -d \"${TMPDIR:-/tmp}/p552-XXXXXX\") || exit 125\nR=\"$T/repo\"; C=\"$T/clone\"; F=\"$T/fake\"; W=\"$T/tmp\"; mkdir -p \"$F\" \"$W\"\nG() { git -c commit.gpgsign=false -c user.name=p -c user.email=p@example.invalid \"$@\"; }\nS5='\\''aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:.aletha/evidence/5/review.json#finding-1'\\''\nS6='\\''aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:.aletha/evidence/6/review.json#finding-1'\\''\nG init -q -b main \"$R\"; mkdir -p \"$R/.aletha\"\nfor s in \"$S5\" \"$S6\"; do printf '\\''{\"date\":\"2026-11-01\",\"class\":\"missing-evidence\",\"source\":\"%s\",\"note\":\"n\",\"rule\":null}\\n'\\'' \"$s\"; done > \"$R/.aletha/corrections.jsonl\"\nG -C \"$R\" add -A; G -C \"$R\" commit -q -m base\nG clone -q \"$R\" \"$C\"; G -C \"$C\" checkout -q -b feature\necho x > \"$C/mistake.txt\"; G -C \"$C\" add -A; G -C \"$C\" commit -q -m mistake; BAD=$(G -C \"$C\" rev-parse HEAD)\nrm \"$C/mistake.txt\"; echo y > \"$C/feature.txt\"; G -C \"$C\" add -A; G -C \"$C\" commit -q -m \"review fix\"\nG -C \"$C\" update-ref refs/pull/7/head HEAD; mkdir \"$R/bundles\"\nG -C \"$C\" bundle create -q \"$R/bundles/pr-7.bundle\" main..refs/pull/7/head\necho y > \"$R/feature.txt\"; G -C \"$R\" add -A; G -C \"$R\" commit -q -m \"feat: thing (#7)\" -m \"Closes #5\"\nprintf '\\''{\"schema\":1,\"class\":\"missing-evidence\",\"level\":\"test\",\"sources\":[\"%s\",\"%s\"],\"failsAt\":{\"commit\":\"%s\",\"source\":\"%s\",\"pullRequest\":{\"number\":7,\"bundle\":\"bundles/pr-7.bundle\"}},\"check\":{\"command\":\"test ! -e mistake.txt\",\"files\":[],\"setup\":null},\"rule\":\"gate:evidence\"}\\n'\\'' \"$S5\" \"$S6\" \"$BAD\" \"$S5\" > \"$T/proposal.json\"\nprintf '\\''#!/bin/sh\\ncase \" $* \" in *\" unbundle \"*) kill -TERM \"$PPID\" ;; esac\\nexec '\\''\"'\\''%s'\\''\"'\\'' \"$@\"\\n'\\'' \"$(command -v git)\" > \"$F/git\"; chmod +x \"$F/git\"\n(cd \"$R\" && TMPDIR=\"$W\" PATH=\"$F:$PATH\" node \"$B\" correct propose \"$T/proposal.json\" --no-run) > \"$T/out\" 2>&1; code=$?\ncat \"$T/out\"; results=$(grep -c -e '\\''check not run'\\'' -e '\\''refused'\\'' \"$T/out\"); left=$(ls -A \"$W\" | wc -l | tr -d '\\'' '\\''); rm -rf \"$T\"\necho \"propose exit $code; result lines $results; temp copies left $left\"; exit \"$code\"'",
+      "expectExit": 143,
+      "expectOutput": "^propose exit 143; result lines 0; temp copies left 0$",
+      "exitCode": 143,
+      "transcript": ".aletha/evidence/552/P2.txt",
+      "sourceHash": "80f9f9ea1f303713938b83516c6ec8cd61bc2733b3af73520e584a00289ea92b",
+      "changeHash": "8e3163faad6e033931a9ed0f776744fb27c5e4804d46a41c9bc83389c3fc06b0"
+    },
+    {
+      "id": "P3",
+      "claim": "bundle-callers and promote tests pass on the new bundle with a scrubbed environment",
+      "command": "CI=true env -u GH_TOKEN -u GITHUB_TOKEN pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs tools/promote.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/552/P3.txt",
+      "sourceHash": "80f9f9ea1f303713938b83516c6ec8cd61bc2733b3af73520e584a00289ea92b",
+      "changeHash": "8e3163faad6e033931a9ed0f776744fb27c5e4804d46a41c9bc83389c3fc06b0"
+    },
+    {
+      "id": "P4",
+      "claim": "the static gate is green on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/552/P4.txt",
+      "sourceHash": "80f9f9ea1f303713938b83516c6ec8cd61bc2733b3af73520e584a00289ea92b",
+      "changeHash": "8e3163faad6e033931a9ed0f776744fb27c5e4804d46a41c9bc83389c3fc06b0"
+    }
+  ]
+}
