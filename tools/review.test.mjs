@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { branchKeys } from "./lib/change-key.mjs";
 import {
+  cell,
+  codeSpan,
   prReview,
   readReview,
   recordedKeys,
@@ -220,6 +222,14 @@ describe("review file", () => {
   });
 });
 
+describe("Markdown cell helpers", () => {
+  it("fold every run of line breaks, a lone \\r too, into one space and escape |", () => {
+    expect(cell("a\r\nb\rc\nd\n\ne|f")).toBe("a b c d e\\|f");
+    expect(codeSpan("a\rb")).toBe("`a b`");
+    expect(codeSpan("x `y` z")).toBe("`` x `y` z ``");
+  });
+});
+
 describe("reviewCheck on another checkout", () => {
   let root;
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
@@ -270,6 +280,20 @@ describe("reviewCheck on another checkout", () => {
 
     writeFileSync(join(root, "a.mjs"), "3\n");
     expect(reviewCheck({}, root).output).toContain('"changedHash" is stale');
+  });
+
+  it("turns a git failure (no origin/main) into a failing result with a next: step", () => {
+    git("checkout", "-qB", `${PREFIX}7-probe`);
+    const base = git("rev-parse", "refs/remotes/origin/main").trim();
+    git("update-ref", "-d", "refs/remotes/origin/main");
+    try {
+      const result = reviewCheck({}, root);
+      expect(result.status).toBe("fail");
+      expect(result.output).toMatch(/^git merge-base refs\/remotes\/origin\/main HEAD failed/);
+      expect(result.output).toMatch(/\nnext: run git fetch origin in the repo root, then retry$/);
+    } finally {
+      git("update-ref", "refs/remotes/origin/main", base);
+    }
   });
 });
 

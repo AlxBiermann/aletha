@@ -81,11 +81,19 @@ export function ticketBranch({ root = ROOT, env = process.env, policyRoot = ROOT
 }
 
 /**
- * Files changed since the merge base with `base`, plus uncommitted and untracked files, in the
- * checkout at `root`. Renames count as delete + add, so both paths are listed. Repo-relative POSIX
- * paths, sorted.
+ * `BASE_REF` of `tools/lib/bundle.mjs`, the base branch by its full ref (a tag or branch named
+ * `origin/main` would win over the short name). Spelled here because this module stays free of
+ * `bundle.mjs` and its imports (scratch trees copy it with `sh`, `glob` and `policy` only);
+ * `git.test.mjs` pins it to `BASE_REF`.
  */
-export function changedFiles(base = "origin/main", root = ROOT) {
+const BASE_BRANCH = "refs/remotes/origin/main";
+
+/**
+ * Files changed since the merge base with `base` (default the base branch by its full ref), plus
+ * uncommitted and untracked files, in the checkout at `root`. Renames count as delete + add, so
+ * both paths are listed. Repo-relative POSIX paths, sorted.
+ */
+export function changedFiles(base = BASE_BRANCH, root = ROOT) {
   const mergeBase = git(["merge-base", base, "HEAD"], root).trim();
   const files = new Set([
     ...splitZ(git(["diff", "--name-only", "--no-renames", "-z", mergeBase], root)),

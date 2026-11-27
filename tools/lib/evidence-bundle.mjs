@@ -152,7 +152,7 @@ function validateRun(entry, i, issue, seen) {
   if (!Number.isInteger(expectExit) || expectExit < 0 || expectExit > 255) {
     errors.push(`${where}: "expectExit" ${JSON.stringify(expectExit)} must be an integer 0-255`);
   }
-  if (!Number.isInteger(exitCode)) {
+  if (!Number.isSafeInteger(exitCode)) {
     errors.push(`${where}: "exitCode" ${JSON.stringify(exitCode)} must be an integer`);
   }
   const expected = transcriptPath(issue, String(entry.id));

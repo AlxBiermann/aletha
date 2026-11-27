@@ -106,13 +106,13 @@ function checkoutBranch(policy, n, title) {
     return { name, resumed: true };
   }
   const name = `${prefix}${slug(title)}`;
-  gitOk(["checkout", "--no-track", "-b", name, "origin/main"]);
+  gitOk(["checkout", "--no-track", "-b", name, BASE_REF]);
   return { name, resumed: false };
 }
 
 /** Commits on HEAD that origin/main lacks, newest first, as `<short sha> <subject>`. */
 function commitsNotOnMain() {
-  return gitOk(["log", "--no-color", "--format=%h %s", "origin/main..HEAD"])
+  return gitOk(["log", "--no-color", "--format=%h %s", `${BASE_REF}..HEAD`])
     .split("\n")
     .filter((line) => line !== "");
 }

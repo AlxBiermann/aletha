@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { BASE_REF } from "./bundle.mjs";
 import { POLICY_FILE } from "./policy.mjs";
 import { ROOT } from "./sh.mjs";
 import {
@@ -177,6 +178,49 @@ describe("changedFiles", () => {
     expect(() => changedFiles("origin/nope", root)).toThrow(
       /git merge-base origin\/nope HEAD failed/,
     );
+  });
+});
+
+describe("changedFiles by the full ref", () => {
+  let root;
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  const identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "aletha-full-ref-"));
+    git("init", "-q", "-b", "main");
+    writeFileSync(join(root, "kept.txt"), "a\n");
+    git("add", "-A");
+    git(...identity, "commit", "-qm", "base");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("checkout", "-qb", "agent/5-probe");
+    writeFileSync(join(root, "committed.txt"), "b\n");
+    git("add", "-A");
+    git(...identity, "commit", "-qm", "branch");
+  });
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("defaults to BASE_REF, the full ref refs/remotes/origin/main", () => {
+    expect(BASE_REF).toBe("refs/remotes/origin/main");
+    const source = readFileSync(join(ROOT, "tools/lib/git.mjs"), "utf8");
+    expect(source).toContain(`const BASE_BRANCH = "${BASE_REF}";`);
+    expect(changedFiles(undefined, root)).toEqual(changedFiles(BASE_REF, root));
+    expect(changedFiles(undefined, root)).toEqual(["committed.txt"]);
+  });
+
+  it.each([
+    ["a tag", ["tag", "origin/main", "HEAD"], ["tag", "-d", "origin/main"]],
+    ["a branch", ["branch", "origin/main", "HEAD"], ["branch", "-D", "origin/main"]],
+  ])("does not let %s named origin/main at HEAD empty the diff", (_, plant, remove) => {
+    git(...plant);
+    try {
+      expect(changedFiles(undefined, root)).toEqual(["committed.txt"]);
+    } finally {
+      git(...remove);
+    }
   });
 });
 

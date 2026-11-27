@@ -18,6 +18,7 @@ import { branchPattern, ticketBranch } from "./lib/git.mjs";
 import { proofRefusal, storedRunRefusals } from "./lib/proof-command.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 import { sourceHash } from "./lib/source-hash.mjs";
+import { cell, codeSpan } from "./review.mjs";
 
 const USAGE = `usage:
   node tools/evidence.mjs run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
@@ -81,15 +82,6 @@ function lines(text) {
 
 function tail(text, n) {
   return lines(text).slice(-n).join("\n");
-}
-
-function cell(text) {
-  return String(text).replace(/\r?\n/g, " ").replaceAll("|", "\\|");
-}
-
-function codeSpan(text) {
-  const t = cell(text);
-  return t.includes("`") ? `\`\` ${t} \`\`` : `\`${t}\``;
 }
 
 function fence(text) {

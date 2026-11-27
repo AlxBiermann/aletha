@@ -26,5 +26,4 @@ test of the reader in the wrong leaves the case out and instead asserts that it 
 case wrong, so the fix fails until it removes the entry; the other reader's test runs the case as
 usual.
 
-- `invalid/runs.0.exitCode--unsafe-integer` wrong in Stage 0 (#419): it accepts an `exitCode` of
-  2^53, the product's schema refuses it; Stage 0 is to check it as a safe integer.
+None at present.

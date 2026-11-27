@@ -27,6 +27,8 @@ const FINDING_KEYS = ["severity", "file", "line", "summary", "resolution"];
 
 /** Next step for every review problem: gate `fix:` line, `check` and `ship` refusals. */
 export const REVIEW_HINT = "follow the review-pr skill (.agents/skills/review-pr/SKILL.md)";
+/** Next step after a git failure (no origin/main, not a repository). */
+const GIT_NEXT = "run git fetch origin in the repo root, then retry";
 
 /** Changed files that a review covers: everything outside `.aletha/evidence/`. Pure. */
 export function reviewedFiles(files) {
@@ -166,6 +168,16 @@ export function reviewCheck(env = process.env, root = ROOT, policyRoot = ROOT) {
   if (issue === null) {
     return { status: "skip", reason: `branch "${branch}" is not ${branchPattern(prefix)}` };
   }
+  try {
+    return branchReview(root, issue);
+  } catch (error) {
+    // Git failures (no origin/main, not a repository): the error and the next step.
+    return { status: "fail", output: `${error.message}\nnext: ${GIT_NEXT}` };
+  }
+}
+
+/** `reviewCheck` on ticket branch `issue`: the branch's diff, its record and the record's key. */
+function branchReview(root, issue) {
   const files = branchFiles(root);
   if (!reviewRequired(files)) {
     return { status: "skip", reason: `no changed file outside ${EVIDENCE_ROOT} except *.md` };
@@ -192,11 +204,16 @@ export function prReview({ read, required, issue, keys }) {
   return { review: errors.length ? null : read.review, errors };
 }
 
+/** A table cell: line breaks folded into one space each run, `|` escaped. */
+export function cell(text) {
+  return String(text)
+    .replace(/[\r\n]+/g, " ")
+    .replaceAll("|", "\\|");
+}
+
 /** Inline code for a table cell: no Markdown, mention or closing keyword is rendered inside. */
 export function codeSpan(text) {
-  const t = String(text)
-    .replace(/\r\n?|\n/g, " ")
-    .replaceAll("|", "\\|");
+  const t = cell(text);
   const longest = Math.max(0, ...(t.match(/`+/g) ?? []).map((m) => m.length));
   const fence = "`".repeat(longest + 1);
   return longest ? `${fence} ${t} ${fence}` : `${fence}${t}${fence}`;
@@ -269,9 +286,7 @@ if (import.meta.main) {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {
     // Git failures (no origin/main, not a repository) end in the error and the next step.
-    console.error(
-      `review: ${error.message}\nnext: run git fetch origin in the repo root, then retry`,
-    );
+    console.error(`review: ${error.message}\nnext: ${GIT_NEXT}`);
     process.exitCode = 1;
   }
 }

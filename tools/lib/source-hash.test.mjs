@@ -8,6 +8,7 @@ import { branchKeys } from "./change-key.mjs";
 import { run } from "./sh.mjs";
 import { branchHash, hashEntries, sourceHash } from "./source-hash.mjs";
 
+const IDENTITY = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
 const tempDirs = [];
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -63,6 +64,52 @@ describe("sourceHash", () => {
     rmSync(join(root, "link"));
     symlinkSync("a.txt", join(root, "link"));
     expect(sourceHash(root)).not.toBe(withLink);
+  });
+
+  it("hashes a quoted path as itself, not as the file its unquoted name names", () => {
+    const root = tempRepo();
+    writeFileSync(join(root, "a"), "a\n");
+    writeFileSync(join(root, '"a"'), "quoted\n");
+    const before = sourceHash(root);
+    writeFileSync(join(root, '"a"'), "quoted, edited\n");
+    const edited = sourceHash(root);
+    expect(edited).not.toBe(before);
+    writeFileSync(join(root, "a"), "a, edited\n");
+    expect(sourceHash(root)).not.toBe(edited);
+  });
+
+  it("hashes a submodule gitlink by its commit, checked out or not", () => {
+    const root = tempRepo();
+    const git = (cwd, ...args) => {
+      const result = run("git", args, { cwd });
+      expect(result.code, result.out).toBe(0);
+      return result.stdout.trim();
+    };
+    const commit = (cwd, message) =>
+      git(cwd, ...IDENTITY, "commit", "-q", "--allow-empty", "-m", message);
+    git(root, "add", "-A");
+    commit(root, "base");
+    const first = git(root, "rev-parse", "HEAD");
+    commit(root, "second");
+    const second = git(root, "rev-parse", "HEAD");
+    const withoutSub = sourceHash(root);
+
+    mkdirSync(join(root, "sub"));
+    git(root, "update-index", "--add", "--cacheinfo", `160000,${first},sub`);
+    const atFirst = sourceHash(root);
+    expect(atFirst).not.toBe(withoutSub);
+    git(root, "update-index", "--cacheinfo", `160000,${second},sub`);
+    expect(sourceHash(root)).not.toBe(atFirst);
+
+    // Checked out: the submodule's HEAD, not the index's gitlink.
+    git(join(root, "sub"), "init", "-q");
+    commit(join(root, "sub"), "inner");
+    const inner = git(join(root, "sub"), "rev-parse", "HEAD");
+    const checkedOut = sourceHash(root);
+    git(root, "update-index", "--cacheinfo", `160000,${inner},sub`);
+    expect(sourceHash(root)).toBe(checkedOut);
+    commit(join(root, "sub"), "inner, moved");
+    expect(sourceHash(root)).not.toBe(checkedOut);
   });
 
   // Root ignores directory permissions, so git would not warn there.
