@@ -1,0 +1,2 @@
+aletha --version: 0.0.0
+doctor: ready

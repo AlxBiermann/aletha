@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Drives the Aletha CLI from sources against temp copies of fixture repos.
-// Usage: node .agents/skills/verify-aletha/scripts/drive.mjs doctor|cleanup|list|<feature>
+// Usage: node .agents/skills/verify-aletha/scripts/drive.mjs doctor|cleanup [--dry-run]|list|<feature>
 import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
@@ -14,7 +14,6 @@ import {
   readlinkSync,
   realpathSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -27,9 +26,20 @@ export const BIN = join(ROOT, "packages/cli/src/bin.ts");
 export const FIXTURES = join(ROOT, "fixtures");
 /** The skill folder, home of `drivers/<feature>.mjs` and `features/<feature>.md`. */
 const SKILL = resolve(import.meta.dirname, "..");
+/**
+ * Prefix of every temp dir `makeTempDir` creates, directly in `os.tmpdir()`. Shared with the
+ * product's runner `aletha verify doctor|drive` and with scratch dirs of the CLI's tests.
+ */
 const TEMP_PREFIX = "aletha-verify-";
 /** File in every temp dir holding the PID of the process that owns it; `cleanup` reads it. */
 export const OWNER_MARKER = ".aletha-verify-pid";
+/**
+ * The process record of an `aletha verify doctor|drive` run (#369), and the name it is first
+ * written under: a dir holding either belongs to `aletha verify cleanup`, never to `cleanup`.
+ */
+const PROCESS_RECORDS = [".aletha-verify-processes.json", ".aletha-verify-processes.json.next"];
+/** A valid owner marker: a PID, as `aletha verify cleanup` reads it. */
+const VALID_MARKER = /^[1-9][0-9]*$/;
 /** A temp dir without a marker is a leftover once it is this old (the marker may be in flight). */
 const UNMARKED_MAX_AGE_MS = 60 * 60 * 1000;
 const MIN_NODE_MAJOR = 24;
@@ -269,7 +279,7 @@ export function workspaceLinkProblems(root) {
 const FEATURE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** This runner's own subcommands; never a feature name. */
 const SUBCOMMANDS = ["doctor", "cleanup", "list"];
-const USAGE = "usage: drive.mjs doctor|cleanup|list|<feature>";
+const USAGE = "usage: drive.mjs doctor|cleanup [--dry-run]|list|<feature>";
 
 /** Why the `drivers/` entry `entry` (a Dirent) is no driver file, or `null` when it is one. */
 function strayReason(entry) {
@@ -461,34 +471,151 @@ function isRunning(pid) {
   }
 }
 
-/** A temp dir is a leftover when its owner PID is gone, or it has no marker and is old. */
-function isLeftover(dir, now) {
-  const marker = join(dir, OWNER_MARKER);
-  if (existsSync(marker)) {
-    const pid = Number(readFileSync(marker, "utf8").trim());
-    if (Number.isInteger(pid) && pid > 0) return !isRunning(pid);
-  }
-  return now - statSync(dir).mtimeMs > UNMARKED_MAX_AGE_MS;
+/**
+ * Whether `cleanup` removes a candidate dir, given its owner marker's text (`null` without one),
+ * whether it holds a process record, its mtime, the time and a PID → running predicate. A dir
+ * with a process record never: `aletha verify cleanup` stops its processes and closes its browser
+ * session from that record. Otherwise a valid marker decides by its PID alone (a run in progress,
+ * a `with-copy.mjs` copy in use), and a dir without one (or with an invalid one) once it is old.
+ */
+export function isLeftover({ markerText, hasProcessRecord, mtimeMs, now, isRunning }) {
+  if (hasProcessRecord) return false;
+  const marker = markerText?.trim() ?? "";
+  if (VALID_MARKER.test(marker)) return !isRunning(Number(marker));
+  return now - mtimeMs > UNMARKED_MAX_AGE_MS;
 }
 
-/** Removes leftover `aletha-verify-*` dirs; keeps those of running and just-started runs. */
-function cleanup() {
-  const now = Date.now();
-  const dirs = readdirSync(tmpdir(), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name.startsWith(TEMP_PREFIX))
-    .map((entry) => join(tmpdir(), entry.name));
-  let removed = 0;
-  for (const dir of dirs) {
-    try {
-      if (!isLeftover(dir, now)) continue;
-    } catch (error) {
-      if (error.code === "ENOENT") continue; // removed concurrently by its owner
-      throw error;
-    }
-    rmSync(dir, { recursive: true, force: true });
-    removed += 1;
+/** A candidate of `cleanup`: a real dir (no symlink) of this user named `aletha-verify-*`. */
+function isCandidate({ name, kind, mine }) {
+  return kind === "dir" && mine && name.startsWith(TEMP_PREFIX);
+}
+
+/** Whether a valid owner marker `markerText` names a PID that runs. */
+function ownerRuns(markerText, isRunning) {
+  const marker = markerText?.trim() ?? "";
+  return VALID_MARKER.test(marker) && isRunning(Number(marker));
+}
+
+/** Whether `path` is `dir` or lies below it. */
+function within(path, dir) {
+  return path === dir || path.startsWith(`${dir}${sep}`);
+}
+
+/**
+ * Where `cleanupPlan` puts the candidate `entry`, given the candidates holding a process record
+ * (`runs`): a run's dir is `inUse` while its owner runs, else `runs`. A dir without a record that
+ * holds a path a record names (the skill or session folder of a run, typically a dead drive's
+ * fixture copy) goes where that run goes: `aletha verify cleanup --skill` needs it.
+ */
+function placeOf(entry, runs, { now, isRunning, tempRoot }) {
+  if (entry.hasProcessRecord) return ownerRuns(entry.markerText, isRunning) ? "inUse" : "runs";
+  const dir = join(tempRoot, entry.name);
+  const naming = runs.filter((run) => (run.recordPaths ?? []).some((path) => within(path, dir)));
+  if (naming.length > 0)
+    return naming.every((run) => ownerRuns(run.markerText, isRunning)) ? "inUse" : "runs";
+  return isLeftover({ ...entry, now, isRunning }) ? "remove" : "inUse";
+}
+
+/**
+ * What `cleanup` does with a listing of the temp dir `tempRoot` (its real path), each entry
+ * `{ name, kind ("dir", "symlink" or "other", by lstat), mine, markerText, hasProcessRecord,
+ * recordPaths, mtimeMs }`, `recordPaths` the folders the entry's process record names: the names
+ * it removes, those it keeps in use, and those it keeps for `aletha verify cleanup` (`runs`), each
+ * sorted. Entries that are no candidate (`isCandidate`) appear in none.
+ */
+export function cleanupPlan(entries, { now, isRunning, tempRoot }) {
+  const plan = { remove: [], inUse: [], runs: [] };
+  const candidates = entries.filter(isCandidate).sort((a, b) => (a.name < b.name ? -1 : 1));
+  const runs = candidates.filter((entry) => entry.hasProcessRecord);
+  for (const entry of candidates) {
+    plan[placeOf(entry, runs, { now, isRunning, tempRoot })].push(entry.name);
   }
-  console.log(`cleanup: removed ${removed} temp dir(s), kept ${dirs.length - removed} in use`);
+  return plan;
+}
+
+/** `lstat` of `path` (a symlink is never followed), or null once it is gone. */
+function lstatOrNull(path) {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if (error.code === "ENOENT") return null; // removed concurrently by its owner
+    throw error;
+  }
+}
+
+/** The text of the regular file `path`; null when it is missing, a symlink or no file. */
+function fileText(path) {
+  if (lstatOrNull(path)?.isFile() !== true) return null;
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+/** The folders the process record in `dir` names (its skill, its session's folder); none if unread. */
+function recordPaths(dir) {
+  const text = fileText(join(dir, PROCESS_RECORDS[0]));
+  if (text === null) return [];
+  try {
+    const record = JSON.parse(text);
+    return [record?.skill, record?.session?.cwd].filter((path) => typeof path === "string");
+  } catch {
+    return []; // half written or not a record: the dir is kept for its record file anyway
+  }
+}
+
+/** The listing entry of `name` in `root` for `cleanupPlan`, read by lstat; null once it is gone. */
+function listEntry(root, name, uid) {
+  const path = join(root, name);
+  const stat = lstatOrNull(path);
+  if (stat === null) return null;
+  const kind = stat.isSymbolicLink() ? "symlink" : stat.isDirectory() ? "dir" : "other";
+  const entry = { name, kind, mine: stat.uid === uid, mtimeMs: stat.mtimeMs };
+  const none = { markerText: null, hasProcessRecord: false, recordPaths: [] };
+  if (!isCandidate(entry)) return { ...entry, ...none };
+  const hasProcessRecord = PROCESS_RECORDS.some((file) => lstatOrNull(join(path, file)) !== null);
+  return {
+    ...entry,
+    markerText: fileText(join(path, OWNER_MARKER)),
+    hasProcessRecord,
+    recordPaths: hasProcessRecord ? recordPaths(path) : [],
+  };
+}
+
+/** The last line of `cleanup`: how many dirs it removed (would remove) and kept, and why. */
+function countLine({ remove, inUse, runs }, dryRun) {
+  const head = dryRun ? "cleanup --dry-run: would remove" : "cleanup: removed";
+  const hint = runs.length > 0 ? "; run aletha verify cleanup" : "";
+  return `${head} ${remove.length} temp dir(s), kept ${inUse.length} in use, kept ${runs.length} of aletha verify runs${hint}`;
+}
+
+/**
+ * Removes this script's leftover `aletha-verify-*` dirs in `os.tmpdir()` (`cleanupPlan`); keeps
+ * those of running and just-started runs and every dir of an `aletha verify` run. `--dry-run`
+ * only prints what it would remove.
+ */
+function cleanup(args) {
+  const dryRun = args.length === 1 && args[0] === "--dry-run";
+  if (args.length > 0 && !dryRun) {
+    console.error(`✖ cleanup takes only --dry-run, not ${args.join(" ")}\n${USAGE}`);
+    return 1;
+  }
+  const root = tmpdir();
+  const uid = process.getuid?.() ?? -1;
+  const entries = readdirSync(root)
+    .filter((name) => name.startsWith(TEMP_PREFIX))
+    .map((name) => listEntry(root, name, uid))
+    .filter((entry) => entry !== null);
+  // Records name real paths (`aletha verify` resolves the skill folder).
+  const tempRoot = realpathSync(root);
+  const plan = cleanupPlan(entries, { now: Date.now(), isRunning, tempRoot });
+  for (const name of plan.remove) {
+    if (!dryRun) rmSync(join(root, name), { recursive: true, force: true, maxRetries: 3 });
+    console.log(`${dryRun ? "would remove" : "removed"} ${name}`);
+  }
+  console.log(countLine(plan, dryRun));
   return 0;
 }
 
@@ -546,7 +673,7 @@ async function driveFeature(name) {
 
 async function main(argv) {
   const [command] = argv;
-  if (command === "cleanup") return cleanup();
+  if (command === "cleanup") return cleanup(argv.slice(1));
   if (command === "list") return list();
   if (command === "doctor") {
     return owningExit("a driver ended the process before doctor finished", doctor);

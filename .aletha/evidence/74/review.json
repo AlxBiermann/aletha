@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 74,
+  "reviewer": "omp task Ticket74.Review74",
+  "changedHash": "cd8822961e2a4bfffb21b48044cfa91ab2fcaa419ae81064e756919c5d0afe45",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-aletha/scripts/drive.mjs",
+      "line": 499,
+      "summary": "cleanupPlan keeps an aletha verify run's record dir but removes the dead-owner makeTempDir copy (or with-copy.mjs copy) that holds the run's skill and app, so `aletha verify cleanup --skill/--root` afterwards refuses ('--root …/app: no such folder') and the run's server group keeps running forever, the same stranding #431 is about; fix: read the `skill` path from each kept record and keep (count as runs) any candidate dir that contains it, and add that layout to the table test and the driver (skill copy with a dead owner inside the scratch TMPDIR).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-aletha/SKILL.md",
+      "line": 96,
+      "summary": "The Cleanup section (and the feature map's 'How to get to it', features/drive-cleanup.md:41, and the summary's 'tells you to run aletha verify cleanup') list `drive.mjs cleanup` before `aletha verify cleanup`, the order that deletes the skill copy that `aletha verify cleanup` needs; fix the rule as above, or at least tell readers to run `aletha verify cleanup` first and say why.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/scripts/drive.mjs",
+      "line": 40,
+      "summary": "A dir with a record or `.next` but no valid marker (the product run was killed inside RunDirs.make, before any group was recorded) is kept by drive.mjs forever and never removed by `aletha verify cleanup` (runOf needs the marker), so every later cleanup repeats a useless 'run aletha verify cleanup' hint; since such a dir can hold no recorded group, apply the one-hour rule to record dirs without a valid marker.",
+      "resolution": "wontfix: the owner's rule for this ticket is that drive.mjs cleanup never removes a directory or record of the product's runner; documented in the feature map and summary"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/scripts/drive.mjs",
+      "line": 532,
+      "summary": "The `.next` branch of listEntry (named explicitly in the ticket) is exercised by neither the table tests nor the driver, so a typo in PROCESS_RECORDS[1] would pass every proof; add a driver dir (or an I/O test) holding only `.aletha-verify-processes.json.next`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/drive-cleanup.mjs",
+      "line": 112,
+      "summary": "killedOnceUp waits on Promise.race([up, closed]) with no time limit, and the runner's stderr is piped but never read, so a runner that neither prints `| driving` nor exits (or fills the stderr pipe) hangs the driver with no verdict; add a timeout that kills the runner and throws DriveFailure, and use stdio 'inherit' or drain stderr.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/scripts/drive.mjs",
+      "line": 549,
+      "summary": "The dir of an `aletha verify` run that is still going (its marker names a running PID) is counted under 'of aletha verify runs' with the hint 'run aletha verify cleanup', which then does nothing; count live-marker record dirs as in use, or only add the hint when some run's owner is gone.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/drive-cleanup.md",
+      "line": 30,
+      "summary": "The feature map says 'Any other argument exits 1 with the usage', but neither the driver nor the tests run `cleanup <bad arg>`; add one rejecting case to the driver.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/scripts/drive.mjs",
+      "line": null,
+      "summary": "recordPaths keeps only the folders the record names (skill, session.cwd); a doctor run (no session) whose app lives in a different dead-owner copy than its skill loses that app copy, so `aletha verify cleanup --root <app>` needs some other existing dir; either note it in the feature map's Gotchas or leave as is (the repo's drivers keep skill and app in one copy).",
+      "resolution": "wontfix: the record does not name the root, every driver keeps skill and app in one copy, and a doctor run records no session to close; any existing folder serves as --root"
+    }
+  ]
+}

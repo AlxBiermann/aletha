@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 74,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the isLeftover rule table runs in the gated suite",
+      "command": "pnpm exec vitest run --config vitest.config.ts .agents/skills/verify-aletha/scripts/drive.test.mjs -t \"isLeftover\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([5-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/74/P1.txt",
+      "sourceHash": "63a84338e8c6040e4e9269b2d004cd5d2a5766da5dd09c5774d4175a1d112c2b",
+      "changeHash": "cd8822961e2a4bfffb21b48044cfa91ab2fcaa419ae81064e756919c5d0afe45"
+    },
+    {
+      "id": "P2",
+      "claim": "a dir with a process record is kept although its owner is gone",
+      "command": "pnpm exec vitest run --config vitest.config.ts .agents/skills/verify-aletha/scripts/drive.test.mjs -t \"process record\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/74/P2.txt",
+      "sourceHash": "63a84338e8c6040e4e9269b2d004cd5d2a5766da5dd09c5774d4175a1d112c2b",
+      "changeHash": "cd8822961e2a4bfffb21b48044cfa91ab2fcaa419ae81064e756919c5d0afe45"
+    },
+    {
+      "id": "P3",
+      "claim": "symlinks, files, foreign dirs and other prefixes are never removed",
+      "command": "pnpm exec vitest run --config vitest.config.ts .agents/skills/verify-aletha/scripts/drive.test.mjs -t \"cleanupPlan\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([4-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/74/P3.txt",
+      "sourceHash": "63a84338e8c6040e4e9269b2d004cd5d2a5766da5dd09c5774d4175a1d112c2b",
+      "changeHash": "cd8822961e2a4bfffb21b48044cfa91ab2fcaa419ae81064e756919c5d0afe45"
+    },
+    {
+      "id": "P4",
+      "claim": "doctor.test.mjs passes under the gated config",
+      "command": "pnpm exec vitest run --config vitest.config.ts .agents/skills/verify-aletha/scripts/doctor.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/74/P4.txt",
+      "sourceHash": "63a84338e8c6040e4e9269b2d004cd5d2a5766da5dd09c5774d4175a1d112c2b",
+      "changeHash": "cd8822961e2a4bfffb21b48044cfa91ab2fcaa419ae81064e756919c5d0afe45"
+    },
+    {
+      "id": "P5",
+      "claim": "drive.mjs cleanup removes its own leftovers and leaves a killed aletha verify run to aletha verify cleanup",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node .agents/skills/verify-aletha/scripts/drive.mjs drive-cleanup'",
+      "expectExit": 0,
+      "expectOutput": "^cleanup: removed 3 temp dir\\(s\\), kept 2 in use, kept [1-9][0-9]* of aletha verify runs; run aletha verify cleanup$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/74/P5.txt",
+      "sourceHash": "63a84338e8c6040e4e9269b2d004cd5d2a5766da5dd09c5774d4175a1d112c2b",
+      "changeHash": "cd8822961e2a4bfffb21b48044cfa91ab2fcaa419ae81064e756919c5d0afe45"
+    },
+    {
+      "id": "P6",
+      "claim": "every feature driver still loads",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs doctor",
+      "expectExit": 0,
+      "expectOutput": "^doctor: ready$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/74/P6.txt",
+      "sourceHash": "63a84338e8c6040e4e9269b2d004cd5d2a5766da5dd09c5774d4175a1d112c2b",
+      "changeHash": "cd8822961e2a4bfffb21b48044cfa91ab2fcaa419ae81064e756919c5d0afe45"
+    },
+    {
+      "id": "P7",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/74/P7.txt",
+      "sourceHash": "63a84338e8c6040e4e9269b2d004cd5d2a5766da5dd09c5774d4175a1d112c2b",
+      "changeHash": "cd8822961e2a4bfffb21b48044cfa91ab2fcaa419ae81064e756919c5d0afe45"
+    }
+  ]
+}
