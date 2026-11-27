@@ -14,7 +14,7 @@ const SPAWNING_TESTS_MS = 60_000;
 // module's absolute URL and checks it against hashes of the source and of the entry before using
 // it; it writes through a temporary file and a rename. So worktrees share the directory without
 // touching each other's entries, a stale or damaged entry is recompiled, and no result depends on
-// it. Under the OS temp dir, never in the repository (docs/architecture.md, "`gate-exec` time").
+// it. Under the OS temp dir, never in the repository (docs/architecture/gate-exec-time.md).
 const COMPILE_CACHE_DIR = join(tmpdir(), "aletha-node-compile-cache");
 
 export default defineConfig({

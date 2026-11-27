@@ -1,5 +1,5 @@
 // The properties of .github/workflows/metrics.yml that make it safe to run unattended
-// (docs/architecture.md, "Daily metrics run"), read from the file itself: the workflow runs only
+// (docs/architecture/metrics-daily-run.md), read from the file itself: the workflow runs only
 // after merge, so this test is how a change to it is judged before. It reads lines, not YAML:
 // `gate:actions-pinned` keeps every workflow inside a line grammar without flow mappings or
 // multi-line plain scalars, which these helpers rely on.

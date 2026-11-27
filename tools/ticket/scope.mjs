@@ -2,7 +2,7 @@
 // the transition for tickets filed before the grammar reached `main`. Pure; no IO.
 //
 // The parsed Scope is the ticket's promise, read by tools that plan work; nothing compares a PR's
-// changed files with it (docs/architecture.md, "Ticket tracker").
+// changed files with it (docs/architecture/ticket-tracker.md).
 import { UNSUPPORTED_GLOB } from "../lib/glob.mjs";
 
 /** The format every non-blank line of `## Scope` follows. */

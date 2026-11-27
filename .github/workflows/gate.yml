@@ -6,7 +6,7 @@ on:
     # another base (and its workflow file) produced.
     types: [opened, synchronize, reopened, edited]
   # A push to main runs only `gate` (and `main-red` when it fails): the squash merge of an up-to-date
-  # PR has the tree its pull-request run already tested (docs/architecture.md, "Gate architecture").
+  # PR has the tree its pull-request run already tested (docs/architecture/security-checks.md).
   push:
     branches: [main]
   # The full set on any ref by hand, for a merge that skipped those checks (the admin bypass):
@@ -137,11 +137,11 @@ jobs:
   # token; the upload action authenticates with the runner's runtime token.
   gate-exec:
     # Pull requests and dispatched runs, never a push to main: the merged tree is the PR head this
-    # job tested (docs/architecture.md, "Gate architecture"). A job skipped by its `if` reports
+    # job tested (docs/architecture/security-checks.md). A job skipped by its `if` reports
     # success, so a required check that runs on pull requests must never be skipped there.
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    # Measured in #204 (docs/architecture.md, "Gate architecture"): 3.7 to 7.3 minutes on the ten
+    # Measured in #204 (docs/architecture/gate-exec-time.md): 3.7 to 7.3 minutes on the ten
     # pull requests before it, and growing; 20 still stops a real hang.
     timeout-minutes: 20
     permissions:

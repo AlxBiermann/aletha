@@ -3,7 +3,7 @@
 // directory that the container mounts read-only at /run/aletha; inside, `app-token.mjs` reads the
 // token from there (`tokenFile` in the App config) and never needs the key. The token is the App's,
 // narrowed to one repository and valid for at most an hour; it is never printed, and the directory
-// is removed when the session ends. Node builtins only. See docs/architecture.md, "Agent sessions".
+// is removed when the session ends. Node builtins only. See docs/architecture/agent-sessions.md.
 import { once } from "node:events";
 import { chmodSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

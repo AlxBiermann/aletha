@@ -13,8 +13,8 @@ Work arrives as GitHub issues, tracked by the adapter in `.aletha/policy.json` (
 ticket per session; at most `wip.maxInProgress` (`.aletha/policy.json`) tickets in progress
 repo-wide. A ticket worked next to others gets its own worktree:
 `node tools/ticket.mjs start <N> --worktree` in the main checkout, then a session in the directory
-it prints (`docs/architecture.md`, "Worktrees"). `next` and `start` keep a ticket whose `## Scope`
-overlaps one In progress or In review from starting (same section, "Parallel work").
+it prints (`docs/architecture/worktrees.md`). `next` and `start` keep a ticket whose `## Scope`
+overlaps one In progress or In review from starting (`docs/architecture/parallel-work.md`).
 
 1. `node tools/ticket.mjs start <N>` (no number: `node tools/ticket.mjs next`).
 2. Follow the `work-ticket` skill.
@@ -27,7 +27,7 @@ Agents act as the GitHub App `trellis-ai-workflow-agent` (`identity.agent: "app"
 `node tools/identity/agent-session.mjs -- omp` (or `-- claude`; tier convention), or into a
 standalone clone with `--container --clone <dir>` (tier isolated);
 `node tools/identity/agent-session.mjs doctor` says which tier a session really has. See
-`docs/architecture.md`, "Agent sessions"; rollback there under "Rollback".
+`docs/architecture/agent-sessions.md`; rollback in `docs/architecture/agent-identity.md`.
 
 ## Ask only for the irreversible
 

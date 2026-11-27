@@ -67,7 +67,7 @@
       "grantedAt": "2026-11-23",
       "until": "2026-12-01",
       "reason": "GitHub Actions starts no job for this repository since about 19:38Z on 2026-11-23 (the month's included minutes are used up); the owner decided not to raise the budget until the minutes reset on 2026-12-01.",
-      "see": "docs/architecture.md, \"This repo vs. the product\", \"Actions out of minutes\""
+      "see": "docs/architecture/this-repo.md, docs/architecture/actions-out-of-minutes.md"
     }
   ]
 }

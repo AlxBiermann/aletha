@@ -1,5 +1,5 @@
 # Daily check that the ruleset on main still holds what native auto-merge relies on
-# (.github/ruleset-main.json; docs/architecture.md, "Ruleset drift"). Scheduled workflows run only
+# (.github/ruleset-main.json; docs/architecture/ruleset.md). Scheduled workflows run only
 # from the default branch; the checkout below names main too, so a run dispatched on another ref
 # still judges main's tools/ and expected file.
 name: ruleset-drift
@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 5
     # GET rules/branches needs the "Metadata" permission (read), which `permissions:` cannot set.
     # It shows no bypass actors, and this token cannot see them (that needs write access to the
-    # ruleset); merge settings would need contents: write (docs/architecture.md, "Ruleset drift").
+    # ruleset); merge settings would need contents: write (docs/architecture/ruleset.md).
     permissions:
       contents: read # check out tools/ and .github/ruleset-main.json
       issues: write # file the ruleset-drift issue and create its labels
@@ -88,8 +88,8 @@ jobs:
             echo
             echo "Until this is resolved, \`node tools/ticket.mjs ship\` takes the human-merge path."
             echo "Restore the ruleset in the repository settings, or, if the change was intended,"
-            echo "update .github/ruleset-main.json in a human-merged PR (docs/architecture.md,"
-            echo "\"Ruleset drift\"). Close this issue once a run of this workflow is green."
+            echo "update .github/ruleset-main.json in a human-merged PR"
+            echo "(docs/architecture/ruleset.md). Close this issue once a run of this workflow is green."
           } > "$RUNNER_TEMP/body.md"
           gh issue create --title "$TITLE" \
             --label ruleset-drift --label needs-human --body-file "$RUNNER_TEMP/body.md"

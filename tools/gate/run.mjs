@@ -123,7 +123,7 @@ export const CHECKS = [
   {
     id: "boundaries",
     phase: "static",
-    fix: "keep the dependency direction described in docs/architecture.md",
+    fix: "keep the dependency direction described in docs/architecture/packages.md",
     run: ({ root }) => boundaries(root),
   },
   {

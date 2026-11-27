@@ -5,7 +5,8 @@ description: Slice a requirement ticket labeled needs-grooming into Ready ticket
 
 # Groom a ticket
 
-1. Read the ticket, the rows for its requirement IDs in `docs/prd.md`, and `docs/architecture.md`.
+1. Read the ticket, the rows for its requirement IDs in `docs/prd.md`, the index
+   `docs/architecture.md` and the section files it names for the areas the ticket touches.
 2. Slice it into tickets that each fit one PR: one behavior, size M at most, ordered by dependency.
    Product logic first, promotion into the gate (`tools/`, human-merged) as its own ticket.
 3. Write each ticket as a file following `.github/ISSUE_TEMPLATE/ticket.md`. Proof criteria are
@@ -18,9 +19,10 @@ description: Slice a requirement ticket labeled needs-grooming into Ready ticket
    an existing ticket. Scope lists every path the PR will change, tests, fixtures and feature maps
    included, one bullet per path: `` - `<glob>` `` with an optional note after it
    (``- `tools/x.mjs` new``). Start the note with `shared:` for an append-only seam that other
-   tickets touch too (``- `packages/cli/src/program.ts` shared: one registration line``). Globs
-   are repo-relative with `*`, `?` and `**` only; prose belongs in `## Goal`; `new --status Ready`
-   refuses anything else. List blockers by number. Under `## Related`, add a
+   tickets touch too (``- `packages/cli/src/program.ts` shared: one registration line``). A ticket
+   that changes the architecture text lists the section file `docs/architecture/<area>.md`, not the
+   index. Globs are repo-relative with `*`, `?` and `**` only; prose belongs in `## Goal`;
+   `new --status Ready` refuses anything else. List blockers by number. Under `## Related`, add a
    `pattern` line for merged or open work whose structure the ticket should copy, and a `touches`
    line for every open ticket that changes the same files or config, so the agent expects to merge
    `main`. Delete the section when neither applies.

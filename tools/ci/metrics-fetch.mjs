@@ -2,7 +2,7 @@
 //   node tools/ci/metrics-fetch.mjs -- <command> [args…]
 // Runs the command (there `node packages/cli/src/bin.ts metrics fetch … --out <file>`; its
 // `--out` names the snapshot) with this process's environment, passes its stdout and stderr
-// through, and judges it (docs/architecture.md, "Daily metrics run"). Exit 0 for a complete fetch,
+// through, and judges it (docs/architecture/metrics-daily-run.md). Exit 0 for a complete fetch,
 // and for one GitHub's rate limit stopped: then a `::warning::` line and a note in
 // `$GITHUB_STEP_SUMMARY` saying what the next run does. A stop in a listing that left a snapshot
 // of fewer days than the one before puts the earlier one back (unless that is two or more days

@@ -3,7 +3,7 @@
 // a process of this session could reach, each read-only and without printing a secret (a stored
 // gh login by login and storage, files by path, the keychain by exit code, variables by name), and
 // judges the claim with a pure function: exit 1 when the session claims a tier it does not have.
-// See docs/architecture.md, "Agent sessions".
+// See docs/architecture/agent-sessions.md.
 import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join, sep } from "node:path";

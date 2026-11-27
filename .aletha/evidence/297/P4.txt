@@ -1,0 +1,1 @@
+23:   that changes the architecture text lists the section file `docs/architecture/<area>.md`, not the

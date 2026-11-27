@@ -3,8 +3,8 @@
 # an approval by github-actions[bot] for exactly the head commit it judged; one that needs a human
 # loses every earlier approval of that bot. The `main` ruleset requires one approval and the code
 # owner's review, and every file that needs a human is owned in CODEOWNERS, so the bot's approval
-# can only fill the count of a PR whose every file is unowned (docs/architecture.md, "Code-owner
-# enforcement").
+# can only fill the count of a PR whose every file is unowned
+# (docs/architecture/code-owner-enforcement.md).
 name: protected-paths
 
 on:

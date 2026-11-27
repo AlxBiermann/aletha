@@ -2,7 +2,7 @@
 # builds it (tag aletha-agent:<hash of this file>) and runs the harness in it. It holds tools
 # only: no credential, no App key, no repository. The launcher mounts the standalone clone and the
 # token directory at run time and runs it as the host user, with a tmpfs home and a read-only root
-# filesystem. See docs/architecture.md, "Agent sessions".
+# filesystem. See docs/architecture/agent-sessions.md.
 #
 # Stage `base`: Node, git, gh and pnpm. Stage `harness` (the default): plus both harnesses.
 
