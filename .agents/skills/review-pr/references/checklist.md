@@ -5,9 +5,11 @@ risk question is a finding. Cite file and line, and name the fix.
 
 Run code that changes files in the repo (a proof, a repro, a changed command) only through
 `node .agents/skills/verify-aletha/scripts/with-copy.mjs [--git] -- '<cmd>'`; read-only checks and
-the documented test commands (`drive.mjs doctor`, `pnpm exec vitest run …`, which writes only its
-gitignored cache) may run in the working tree. Never build a copy by hand that links
-`node_modules`: a `pnpm` command in it re-points this repo's workspace links into it (#102).
+the documented test commands (`pnpm exec vitest run …`, which writes only its gitignored cache)
+may run in the working tree. `drive.mjs doctor` imports every driver and so runs its top-level
+code: on a branch that changes a driver, run doctor and that driver only through with-copy. Never
+build a copy by hand that links `node_modules`: a `pnpm` command in it re-points this repo's
+workspace links into it (#102).
 
 ## Trust boundary
 
@@ -41,30 +43,37 @@ gitignored cache) may run in the working tree. Never build a copy by hand that l
 9. Is new decision logic a pure exported function with tests, not buried between spawns? Do the
    tests read the real artifact rather than a private copy? Does a new `AGENTS.md` row with a path
    enforcer name a test with a rejecting case?
+10. For a changed or new driver `.agents/skills/verify-aletha/drivers/<feature>.mjs`: does every
+    case that its feature map's "Driving it with the CLI harness" section names appear with the
+    asserted exit code and output, and does every claim of the map have a case that asserts it?
+    Would any assertion already hold before the action it is meant to prove? Does the driver throw
+    `DriveFailure` for a failed case, make temp dirs only through `makeTempDir`, `copyFixture` or
+    `withFixtures`, and never print `drive <feature>: ok`, call `process.exit` or set
+    `process.exitCode` itself?
 
 ## Process output
 
-10. For a new parse of process output: is it stdout only, with a guarded `JSON.parse`, a refusal
+11. For a new parse of process output: is it stdout only, with a guarded `JSON.parse`, a refusal
     with a next step, and a normalised environment (`NO_COLOR`, `CI`)?
-11. Does each proof command assert its claim (exit code and output) and include a rejecting case?
+12. Does each proof command assert its claim (exit code and output) and include a rejecting case?
     Is it free of colour, TTY, time and shared temp directories, and does it leave tracked files
     untouched?
-12. Does the evidence folder hold only `evidence.json`, `P<n>.txt`, `review.json`,
+13. Does the evidence folder hold only `evidence.json`, `P<n>.txt`, `review.json`,
     `criteria.json` and `summary.md`, with no secrets in transcripts? Does a change of
     `criteria.json` come only from `start` or `ship --criteria-changed`, never from a hand edit?
 
 ## Boundaries
 
-13. Is a policy value (`agent/`, `main`, `.aletha/evidence`) hard-coded elsewhere, or a new
+14. Is a policy value (`agent/`, `main`, `.aletha/evidence`) hard-coded elsewhere, or a new
     constant already defined somewhere?
-14. Does every new export have an importer? Does a new spawn on a hot path (`gate`, stop hook,
+15. Does every new export have an importer? Does a new spawn on a hot path (`gate`, stop hook,
     `next`, `ship`) fetch data that is already in hand?
-15. Does a new package or module boundary ship with its dependency-cruiser rule and a proof that
+16. Does a new package or module boundary ship with its dependency-cruiser rule and a proof that
     the rule fails on a violating fixture, for all `npm*` dependency types?
 
 ## Summary for the owner
 
-16. Do `summary.md` and its `After merge` and `Untested until merge` lists match the diff and the
+17. Do `summary.md` and its `After merge` and `Untested until merge` lists match the diff and the
     ticket: does every step the owner must take after the merge (a command, a setting, a probe)
     appear with its exact command or UI path, and does nothing claim more than the proofs show? A
     wrong or missing owner step is a `major` finding.

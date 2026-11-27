@@ -18,7 +18,7 @@ Never the session that wrote the code, and never you writing findings for your o
 
 - **omp:** a plain `task` subagent (default agent type; never `reviewer`, which runs a slower model) whose task text is the reviewer brief: the inputs under "What the reviewer gets", the instructions after them, and the return format under "What it returns".
 - **Claude Code:** a subagent through the Task tool.
-- **No subagent mechanism:** a fresh session that gets only the three inputs below.
+- **No subagent mechanism:** a fresh session that gets only the four inputs below.
 
 ## What the reviewer gets
 
@@ -49,7 +49,9 @@ A verdict, `approve` or `changes-requested`, and a list of findings, each with:
 
 - `severity`: `blocker` (must not merge: security, data loss, a gate that can be bypassed),
   `major` (wrong behaviour or a missing rejecting case), `minor`, or `nit`;
-- `file` and `line` (`null` when the finding has no single line);
+- `file`: always a path, never `null`: the file the finding is about,
+  `.aletha/evidence/<N>/summary.md` for the summary, and for a finding about the diff as a whole
+  the file where the fix belongs; `line`: the line, or `null` when there is no single line;
 - `summary`: one sentence naming the defect and the fix.
 
 ## Record it
@@ -65,9 +67,12 @@ Copy findings and verdict as returned; never drop or soften one. Then answer eac
 `resolution`, required for `blocker` and `major`, optional for `minor` and `nit`:
 
 - `fixed`: you changed the code (commit it);
-- `ticket:#<n>`: out of scope; file it with `node tools/ticket.mjs new <file.md>` and a
-  `## Related` line `- #<N> (follow-up-of): <why>`;
-- `wontfix: <reason>`: the finding is wrong or not worth it; say why in one sentence.
+- `ticket:#<n>`: an existing ticket covers it; file a new one (`node tools/ticket.mjs new <file.md>`
+  with a `## Related` line `- #<N> (follow-up-of): <why>`) only for a defect you reproduced or for
+  work an MVP requirement needs;
+- `wontfix: <reason>`: not changed here; say why in one sentence: the finding is wrong, or not
+  worth it, or outside the ticket's Scope and written under `## Risks and deviations` in
+  `summary.md`, which is where every other out-of-Scope finding goes.
 
 A `fixed` finding whose fix needs its own proof (a new rejecting case, a sharper command) changes
 the frozen proof criteria: add or edit the criterion in the issue, capture it, and finish with
