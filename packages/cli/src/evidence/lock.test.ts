@@ -12,6 +12,7 @@ import { join } from "node:path";
 import type { EvidenceRun } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { commitRuns, readBundle } from "./bundle.ts";
+import type { WrittenRun } from "./bundle.ts";
 import { withEvidenceLock } from "./lock.ts";
 import type { LockIo } from "./lock.ts";
 import { EvidenceFailure } from "./repo.ts";
@@ -25,6 +26,7 @@ interface LockCase {
   lock: string | null;
   alive: boolean;
   endsAfter: number | null;
+  goneOnCheck: boolean;
   refused: string[] | null;
   waited: number;
 }
@@ -32,14 +34,16 @@ interface LockCase {
 // Stage 0's twin, `tools/lib/evidence-write.test.mjs`, runs the same table against
 // `withBundleLock`: change both. `lock` is the lock file's content before the writer comes (null:
 // no lock), `alive` whether its pid runs, `endsAfter` the poll after which the holder removes it,
-// `refused` the fragments of the refusal (null: the writer takes the lock), `waited` the ms the
-// writer's clock moved.
+// `goneOnCheck` whether the holder removes it while the writer checks its pid, `refused` the
+// fragments of the refusal (null: the writer takes the lock), `waited` the ms the writer's clock
+// moved.
 const LOCK_CASES: LockCase[] = [
   {
     name: "a free lock is taken",
     lock: null,
     alive: true,
     endsAfter: null,
+    goneOnCheck: false,
     refused: null,
     waited: 0,
   },
@@ -48,15 +52,17 @@ const LOCK_CASES: LockCase[] = [
     lock: "4242",
     alive: true,
     endsAfter: 3,
+    goneOnCheck: false,
     refused: null,
     waited: 150,
   },
   {
-    name: "a live holder for 10 s is refused naming the lock and its pid",
+    name: "a live holder for 10 s is refused naming the lock, its pid and the rm",
     lock: "4242",
     alive: true,
     endsAfter: null,
-    refused: [`${LOCK} is held by pid 4242 for more than 10 s`],
+    goneOnCheck: false,
+    refused: [`${LOCK} is held by pid 4242 for more than 10 s`, `rm ${LOCK}`],
     waited: 10_000,
   },
   {
@@ -64,7 +70,17 @@ const LOCK_CASES: LockCase[] = [
     lock: "4242",
     alive: false,
     endsAfter: null,
+    goneOnCheck: false,
     refused: [`${LOCK} names pid 4242, which is not running`, `rm ${LOCK}`],
+    waited: 0,
+  },
+  {
+    name: "a holder that removes the lock and ends during the pid check is not taken for stale",
+    lock: "4242",
+    alive: false,
+    endsAfter: null,
+    goneOnCheck: true,
+    refused: null,
     waited: 0,
   },
   {
@@ -72,6 +88,7 @@ const LOCK_CASES: LockCase[] = [
     lock: "",
     alive: true,
     endsAfter: null,
+    goneOnCheck: false,
     refused: [`${LOCK} names no pid`, `rm ${LOCK}`],
     waited: 0,
   },
@@ -88,16 +105,19 @@ function tempRoot(): string {
   return root;
 }
 
-/** A clock that moves only when the writer sleeps, and a holder that may end after some polls. */
+/** A clock that moves only when the writer sleeps, and a holder that may end at a set moment. */
 function fakeIo(
   root: string,
-  { alive = true, endsAfter = null }: { alive?: boolean; endsAfter?: number | null } = {},
+  { alive = true, endsAfter = null, goneOnCheck = false }: Partial<LockCase> = {},
 ): LockIo & { clock: number } {
   let polls = 0;
   const io = {
     pid: 1000,
     clock: 0,
-    alive: () => alive,
+    alive: () => {
+      if (goneOnCheck) rmSync(join(root, LOCK), { force: true });
+      return alive;
+    },
     now: () => io.clock,
     sleep: (ms: number) => {
       io.clock += ms;
@@ -108,26 +128,33 @@ function fakeIo(
   return io;
 }
 
-function run(id: string, exitCode = 0): EvidenceRun {
+function run(id: string, claim = `claim ${id}`): EvidenceRun {
   return {
     id,
-    claim: `claim ${id}`,
+    claim,
     command: "true",
     expectExit: 0,
-    exitCode,
+    exitCode: 0,
     transcript: `.aletha/evidence/7/${id}.txt`,
     sourceHash: "a".repeat(64),
   };
 }
 
-/** Commits `runs` as one writer: their transcripts, each upserted by id into the bundle as re-read. */
-function commit(root: string, runs: EvidenceRun[]): void {
-  const written = runs.map((r) => ({ run: r, output: `${r.id} ${String(r.exitCode)}\n` }));
-  commitRuns(root, ISSUE, written, fakeIo(root));
+/** Commits `written` as one writer; returns the ids of dropped rewrites. */
+function commit(root: string, written: Omit<WrittenRun, "output">[]): string[] {
+  const withOutput = written.map((w) => ({ ...w, output: `${w.run.id} ${w.run.claim}\n` }));
+  return commitRuns(root, ISSUE, withOutput, fakeIo(root));
 }
 
-function storedIds(root: string): string[] {
-  return (readBundle(root, ISSUE)?.runs ?? []).map((r) => `${r.id}:${String(r.exitCode)}`);
+function claims(root: string): string[] {
+  return (readBundle(root, ISSUE)?.runs ?? []).map((r) => `${r.id}:${r.claim}`);
+}
+
+/** The first run of the bundle as read now. */
+function firstRun(root: string): EvidenceRun {
+  const first = readBundle(root, ISSUE)?.runs[0];
+  if (first === undefined) throw new Error("the bundle holds no run");
+  return first;
 }
 
 describe("withEvidenceLock", () => {
@@ -174,31 +201,38 @@ describe("withEvidenceLock", () => {
 describe("commitRuns", () => {
   it("renames the bundle into place and leaves no temp file or lock", () => {
     const root = tempRoot();
-    commit(root, [run("P1")]);
-    expect(storedIds(root)).toEqual(["P1:0"]);
-    expect(readFileSync(join(root, ".aletha/evidence/7/P1.txt"), "utf8")).toBe("P1 0\n");
+    expect(commit(root, [{ run: run("P1") }])).toEqual([]);
+    expect(claims(root)).toEqual(["P1:claim P1"]);
+    expect(readFileSync(join(root, ".aletha/evidence/7/P1.txt"), "utf8")).toBe("P1 claim P1\n");
     expect(readdirSync(join(root, CACHE))).toEqual([]);
   });
 
   it("keeps a run another writer committed while a rerun's proofs ran", () => {
     const root = tempRoot();
-    commit(root, [run("P1"), run("P2")]);
-    const readByRerun = readBundle(root, ISSUE)?.runs ?? [];
-    commit(root, [run("P3")]);
-    const first = readByRerun[0];
-    if (first === undefined) throw new Error("no P1 in the bundle");
-    commit(root, [{ ...first, exitCode: 1 }]);
-    expect(storedIds(root)).toEqual(["P1:1", "P2:0", "P3:0"]);
+    commit(root, [{ run: run("P1") }, { run: run("P2") }]);
+    const p1 = firstRun(root);
+    commit(root, [{ run: run("P3") }]);
+    expect(commit(root, [{ run: { ...p1, claim: "rewritten" }, replaces: p1 }])).toEqual([]);
+    expect(claims(root)).toEqual(["P1:rewritten", "P2:claim P2", "P3:claim P3"]);
+  });
+
+  it("drops a rerun's rewrite of a run another writer replaced while the proofs ran", () => {
+    const root = tempRoot();
+    commit(root, [{ run: run("P1") }]);
+    const p1 = firstRun(root);
+    commit(root, [{ run: run("P1", "captured meanwhile") }]);
+    expect(commit(root, [{ run: { ...p1, claim: "rewritten" }, replaces: p1 }])).toEqual(["P1"]);
+    expect(claims(root)).toEqual(["P1:captured meanwhile"]);
+    const transcript = readFileSync(join(root, ".aletha/evidence/7/P1.txt"), "utf8");
+    expect(transcript).toBe("P1 captured meanwhile\n");
   });
 
   it("refuses a bundle a stray transcript made invalid, and writes nothing", () => {
     const root = tempRoot();
-    commit(root, [run("P1")]);
+    commit(root, [{ run: run("P1") }]);
     writeFileSync(join(root, ".aletha/evidence/7/P2.txt"), "stray\n");
     const before = readFileSync(join(root, ".aletha/evidence/7/evidence.json"), "utf8");
-    expect(() => {
-      commit(root, [run("P3")]);
-    }).toThrow(/P2\.txt: unexpected file/);
+    expect(() => commit(root, [{ run: run("P3") }])).toThrow(/P2\.txt: unexpected file/);
     expect(readFileSync(join(root, ".aletha/evidence/7/evidence.json"), "utf8")).toBe(before);
     expect(existsSync(join(root, ".aletha/evidence/7/P3.txt"))).toBe(false);
     expect(existsSync(join(root, LOCK))).toBe(false);

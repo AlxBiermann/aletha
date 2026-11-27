@@ -6,7 +6,7 @@
 // so a Stage 0 run and a product run serialize too; `tools/` cannot import it, so the two are kept
 // in step by the same case table in `evidence-write.test.mjs` and `lock.test.ts`.
 import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { bundleDir, bundlePath, readBundle, sortRuns } from "./evidence-bundle.mjs";
 import { sleep } from "./sh.mjs";
 
@@ -80,8 +80,9 @@ function staleLock(shown, pid) {
 /**
  * Takes the lock of `issue`'s bundle. A lock of a live process is tried again every POLL_MS up to
  * LOCK_WAIT_MS, then refused naming it and its pid; a lock of a dead process, or one without a
- * pid, is refused at once with the `rm` that removes it: no takeover, since two processes taking
- * over the same stale lock could each remove the other's new one.
+ * pid, is refused at once with the `rm` that removes it, unless it changed meanwhile (its holder
+ * removed it and ended): no takeover, since two processes taking over the same stale lock could
+ * each remove the other's new one.
  */
 function acquire(root, issue, io) {
   const shown = lockPath(issue);
@@ -90,10 +91,13 @@ function acquire(root, issue, io) {
     if (tryLock(root, issue, io.pid)) return;
     const pid = holderOf(join(root, shown));
     if (pid === undefined) continue;
-    if (pid === null || !io.alive(pid)) throw staleLock(shown, pid);
+    if (pid === null || !io.alive(pid)) {
+      if (holderOf(join(root, shown)) === pid) throw staleLock(shown, pid);
+      continue;
+    }
     if (io.now() >= deadline) {
       throw new EvidenceFailure(
-        `${shown} is held by pid ${pid} for more than ${LOCK_WAIT_MS / 1000} s; nothing written. Run again when that process has ended`,
+        `${shown} is held by pid ${pid} for more than ${LOCK_WAIT_MS / 1000} s; nothing written. Run again when that process has ended; if pid ${pid} is no evidence run, remove the lock: rm ${shown}`,
       );
     }
     io.sleep(POLL_MS);
@@ -135,27 +139,35 @@ function replaceFile(file, text, temp) {
   }
 }
 
+/** Whether the bundle's `runs`, as re-read, still hold `replaces` unchanged under its id. */
+function unchanged(runs, replaces) {
+  return JSON.stringify(runs.find((r) => r.id === replaces.id)) === JSON.stringify(replaces);
+}
+
 /**
- * Under the lock: re-reads the bundle of `issue` (an invalid one is refused), writes each of
- * `transcripts` (`{ path, output }`), and replaces `evidence.json` with `merge(runs)` of the runs
- * as re-read: a run another writer added since this one's first read stays. A kill between a new
- * id's transcript and the rename leaves a stray transcript, which every later read refuses by name
- * until it is removed: no recovery, as it needs a kill between two syscalls.
+ * Under the lock: re-reads the bundle of `issue` (an invalid one is refused), writes the transcript
+ * of each of `written` (`{ run, output, replaces? }`) and replaces `evidence.json` with the runs
+ * as re-read and each written run put in by `upsert(runs, run)`: a run another writer added since
+ * this one's first read stays. A `rerun` rewrite names the stored run it was built from as
+ * `replaces`; when another writer changed that run meanwhile, the rewrite is dropped and its id
+ * returned. A kill between a new id's transcript and the rename leaves a stray transcript, which
+ * every later read refuses by name until it is removed: no recovery, as it needs a kill between
+ * two syscalls.
  */
-export function commitRuns(root, issue, { transcripts, merge }, io = LIVE) {
-  withBundleLock(
+export function commitRuns(root, issue, { written, upsert }, io = LIVE) {
+  return withBundleLock(
     root,
     issue,
     () => {
-      const runs = merge(readValid(root, issue)?.runs ?? []);
+      const stored = readValid(root, issue)?.runs ?? [];
+      const kept = written.filter((w) => w.replaces === undefined || unchanged(stored, w.replaces));
       mkdirSync(join(root, bundleDir(issue)), { recursive: true });
-      for (const { path, output } of transcripts) {
-        mkdirSync(join(root, dirname(path)), { recursive: true });
-        writeFileSync(join(root, path), output);
-      }
+      for (const { run, output } of kept) writeFileSync(join(root, run.transcript), output);
+      const runs = kept.reduce((all, { run }) => upsert(all, run), stored);
       const text = `${JSON.stringify({ schema: 1, issue, runs: sortRuns(runs) }, null, 2)}\n`;
       const temp = join(root, cacheDir(issue), `evidence.json.${io.pid}.tmp`);
       replaceFile(join(root, bundlePath(issue)), text, temp);
+      return written.filter((w) => !kept.includes(w)).map((w) => w.run.id);
     },
     io,
   );

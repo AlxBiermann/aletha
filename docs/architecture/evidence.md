@@ -118,12 +118,16 @@
   (`tools/lib/evidence-write.mjs`) and the product (`packages/cli/src/evidence/lock.ts`), so the
   two serialize too. The lock is a file holding the writer's pid, taken by `link` (exclusive),
   removed in `finally`. Under it a writer re-reads the bundle, upserts its own runs by id (`rerun`
-  only the runs it rewrote, so a `run` that landed while its proofs ran stays), writes the
+  only the runs it rewrote, so a `run` that landed while its proofs ran stays; a rewrite of a run
+  that another `run` replaced meanwhile is dropped with the line
+  `<id>: rewrite dropped; a run of <id> was captured while rerun ran, and it stays`), writes the
   transcripts and renames a temp file from the same cache folder over `evidence.json`; readers see
   the old or the new bundle whole. The early read before a proof takes the lock too. A lock whose
-  pid is alive is polled for up to 10 s, then refused naming it and the pid; a lock whose pid is
-  dead, or without a pid, is refused at once with `rm <lock>` as the fix: no takeover, since two
-  processes taking over the same stale lock could each remove the other's new one. A stale lock or
+  pid is alive is polled for up to 10 s, then refused naming it and the pid (with `rm <lock>` for
+  a pid that is no evidence run); a lock whose pid is dead, or without a pid, is refused at once
+  with `rm <lock>` as the fix, unless it changed while the pid was checked (its holder removed it
+  and ended): no takeover, since two processes taking over the same stale lock could each remove
+  the other's new one. A stale lock or
   a stray transcript (a kill between a new id's transcript and the rename) needs a kill inside a
   window of milliseconds; both are named by the next command and removed by hand.
 - **Evidence page in CI (#241, V-5).** After the evidence re-run, whose proofs wrote their media

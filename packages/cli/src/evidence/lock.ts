@@ -92,8 +92,9 @@ function staleLock(shown: string, pid: number | null): EvidenceFailure {
 /**
  * Takes the lock of `issue`'s bundle. A lock of a live process is tried again every POLL_MS up to
  * LOCK_WAIT_MS, then refused naming it and its pid; a lock of a dead process, or one without a
- * pid, is refused at once with the `rm` that removes it: no takeover, since two processes taking
- * over the same stale lock could each remove the other's new one.
+ * pid, is refused at once with the `rm` that removes it, unless it changed meanwhile (its holder
+ * removed it and ended): no takeover, since two processes taking over the same stale lock could
+ * each remove the other's new one.
  */
 function acquire(root: string, issue: number, io: LockIo): void {
   const shown = lockPath(issue);
@@ -102,10 +103,13 @@ function acquire(root: string, issue: number, io: LockIo): void {
     if (tryLock(root, issue, io.pid)) return;
     const pid = holderOf(join(root, shown));
     if (pid === undefined) continue;
-    if (pid === null || !io.alive(pid)) throw staleLock(shown, pid);
+    if (pid === null || !io.alive(pid)) {
+      if (holderOf(join(root, shown)) === pid) throw staleLock(shown, pid);
+      continue;
+    }
     if (io.now() >= deadline) {
       throw new EvidenceFailure(
-        `${shown} is held by pid ${String(pid)} for more than ${String(LOCK_WAIT_MS / 1000)} s; nothing written. Run again when that process has ended`,
+        `${shown} is held by pid ${String(pid)} for more than ${String(LOCK_WAIT_MS / 1000)} s; nothing written. Run again when that process has ended; if pid ${String(pid)} is no evidence run, remove the lock: rm ${shown}`,
       );
     }
     io.sleep(POLL_MS);

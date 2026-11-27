@@ -309,8 +309,7 @@ function cmdRun(argv) {
     sourceHash: sourceHash(),
     changeHash: branchKeys().record,
   };
-  const transcripts = [{ path: transcript, output }];
-  commitRuns(ROOT, issue, { transcripts, merge: (runs) => upsertRun(runs, entry) });
+  commitRuns(ROOT, issue, { written: [{ run: entry, output }], upsert: upsertRun });
   const passed = report(entry, output);
   warnVacuous(entry, output);
   return passed ? 0 : 1;
@@ -385,7 +384,7 @@ function cmdRerun(argv) {
       return;
     }
     const updated = { ...r, exitCode, sourceHash: sourceHash(), changeHash: keys.record };
-    written.push({ run: updated, output });
+    written.push({ run: updated, output, replaces: r });
     if (!report(updated, output, `transcript rewritten: ${reason}`)) failed++;
   });
   if (written.length) commitRewritten(issue, written);
@@ -396,11 +395,16 @@ function cmdRerun(argv) {
   return 0;
 }
 
-/** Writes the runs `rerun` rewrote, by id, into the bundle as re-read under the lock (#542). */
+/**
+ * Writes the runs `rerun` rewrote, by id, into the bundle as re-read under the lock (#542); a run
+ * another `run` replaced while the proofs ran keeps that newer run, and the rewrite is dropped.
+ */
 function commitRewritten(issue, written) {
-  const transcripts = written.map(({ run, output }) => ({ path: run.transcript, output }));
-  const merge = (runs) => written.reduce((all, { run }) => upsertRun(all, run), runs);
-  commitRuns(ROOT, issue, { transcripts, merge });
+  for (const id of commitRuns(ROOT, issue, { written, upsert: upsertRun })) {
+    console.log(
+      `${id}: rewrite dropped; a run of ${id} was captured while rerun ran, and it stays`,
+    );
+  }
 }
 
 function cmdSummary(argv) {

@@ -6,10 +6,10 @@ Two `node tools/evidence.mjs run` calls on the same ticket at the same time lost
 
 - New `tools/lib/evidence-write.mjs` (Stage 0) and `packages/cli/src/evidence/lock.ts` (product): the lock `.aletha/.cache/evidence/<N>/lock`, the same file for both tools, taken by `link` with the writer's pid in it and removed in `finally`.
 - `run` re-reads the bundle under the lock, upserts its own run by id, writes its transcript and renames a temp file over `evidence.json`; the early read before the proof takes the lock too.
-- `rerun` collects the runs it rewrote and merges them by id into the bundle as re-read under the lock, so a `run` that lands while its proofs run is kept.
-- A lock held by a live process is waited for up to 10 s, then refused naming the lock and the pid; a lock of a dead process, or one without a pid, is refused at once with `rm .aletha/.cache/evidence/<N>/lock` as the fix. Nothing is written in either case.
+- `rerun` collects the runs it rewrote and merges them by id into the bundle as re-read under the lock, so a `run` that lands while its proofs run is kept; when that `run` replaced a run `rerun` was rewriting, the rewrite is dropped with a line saying so and the newer run stays.
+- A lock held by a live process is waited for up to 10 s, then refused naming the lock and the pid (with the `rm` for a pid that is no evidence run); a lock of a dead process, or one without a pid, is refused at once with `rm .aletha/.cache/evidence/<N>/lock` as the fix, unless its holder removed it while its pid was checked. Nothing is written in either case.
 - The product's `evidence artifacts` registers under the same lock, and its `summary`, `page` and `rerun` read under it.
-- Tests: one case table run by both tools' tests (each file names its twin), a case for a run landing during a rerun, a stray transcript refused without writing; the `evidence` driver gains a case with two overlapping runs; the feature map and `docs/architecture/evidence.md` describe the lock.
+- Tests: one case table run by both tools' tests (each file names its twin), cases for a run landing during a rerun and for a rewrite dropped because its run was replaced, a stray transcript refused without writing; the `evidence` driver gains a case with two overlapping runs; the feature map and `docs/architecture/evidence.md` describe the lock.
 
 ## After merge
 

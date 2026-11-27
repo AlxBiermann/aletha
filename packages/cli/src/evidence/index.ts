@@ -15,6 +15,7 @@ import { UsageError, parseRunArgs } from "./args.ts";
 import { registerArtifacts } from "./artifacts.ts";
 import { removePage, writePage } from "./page.ts";
 import { commitRuns, readBundle, readTranscript } from "./bundle.ts";
+import type { WrittenRun } from "./bundle.ts";
 import { withEvidenceLock } from "./lock.ts";
 import { checkBundle } from "./check.ts";
 import { executeProof } from "./proof.ts";
@@ -157,11 +158,22 @@ function rerunOne(
 }
 
 /**
+ * Writes the runs `rerun` rewrote, by id, into the bundle as re-read under the lock (#542); a run
+ * another `run` replaced while the proofs ran keeps that newer run, and the rewrite is dropped.
+ */
+function commitRewritten(root: string, issue: number, written: readonly WrittenRun[]): void {
+  for (const id of commitRuns(root, issue, written)) {
+    console.log(
+      `${id}: rewrite dropped; a run of ${id} was captured while rerun ran, and it stays`,
+    );
+  }
+}
+
+/**
  * `rerun`: runs every stored proof again and rewrites only the runs `rewriteReason` names;
- * `evidence.json` is written only when one was rewritten, and then by `commitRuns`: the rewritten
- * runs go by id into the bundle as re-read under the lock, so a `run` that landed while the proofs
- * ran stays. `--refresh` rewrites all; `--check` writes nothing (`checkEvidence`); the two exclude
- * each other.
+ * `evidence.json` is written only when one was rewritten, and then by `commitRewritten`: a `run`
+ * that landed while the proofs ran stays. `--refresh` rewrites all; `--check` writes nothing
+ * (`checkEvidence`); the two exclude each other.
  */
 function rerunEvidence(check: boolean, refresh: boolean): number {
   if (check && refresh) {
@@ -177,13 +189,13 @@ function rerunEvidence(check: boolean, refresh: boolean): number {
   mergeBase(root); // refuses without origin/main before any proof runs
   if (check) return checkEvidence(root, stored);
   let failed = 0;
-  const written: { run: EvidenceRun; output: string }[] = [];
+  const written: WrittenRun[] = [];
   stored.forEach((r) => {
     const result = rerunOne(root, r, refresh);
     if (!result.passed) failed++;
-    if (result.rewritten) written.push(result);
+    if (result.rewritten) written.push({ run: result.run, output: result.output, replaces: r });
   });
-  if (written.length > 0) commitRuns(root, issue, written);
+  if (written.length > 0) commitRewritten(root, issue, written);
   if (failed > 0) {
     console.log(
       `evidence: ${String(failed)} run(s) no longer match their expected exit code or output`,

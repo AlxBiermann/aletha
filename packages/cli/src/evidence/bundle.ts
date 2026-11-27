@@ -61,27 +61,43 @@ function writeTranscript(root: string, path: string, output: string): void {
   writeFileSync(file, output);
 }
 
+/** A run to write with its transcript; a `rerun` rewrite names the stored run it was built from. */
+export interface WrittenRun {
+  run: EvidenceRun;
+  output: string;
+  replaces?: EvidenceRun;
+}
+
+/** Whether the bundle's `runs`, as re-read, still hold `replaces` unchanged under its id. */
+function unchanged(runs: readonly EvidenceRun[], replaces: EvidenceRun): boolean {
+  return JSON.stringify(runs.find((r) => r.id === replaces.id)) === JSON.stringify(replaces);
+}
+
 /**
  * Under the lock (#542): re-reads the bundle of `issue` (an invalid one is refused), writes the
  * transcript of each written run and replaces `evidence.json` with the runs as re-read, each
  * written run upserted by id: a run another writer added since this one's first read stays. A
- * kill between a new id's transcript and the rename leaves a stray transcript, which every later
- * read refuses by name until it is removed: no recovery, as it needs a kill between two syscalls.
+ * rewrite whose `replaces` another writer changed meanwhile is dropped; their ids are returned.
+ * A kill between a new id's transcript and the rename leaves a stray transcript, which every
+ * later read refuses by name until it is removed: no recovery, as it needs a kill between two
+ * syscalls.
  */
 export function commitRuns(
   root: string,
   issue: number,
-  written: readonly { run: EvidenceRun; output: string }[],
+  written: readonly WrittenRun[],
   io?: LockIo,
-): void {
-  withEvidenceLock(
+): string[] {
+  return withEvidenceLock(
     root,
     issue,
     () => {
       const stored = readBundle(root, issue)?.runs ?? [];
-      const runs = written.reduce((all, { run }) => upsertRun(all, run), stored);
-      for (const { run, output } of written) writeTranscript(root, run.transcript, output);
+      const kept = written.filter((w) => w.replaces === undefined || unchanged(stored, w.replaces));
+      const runs = kept.reduce((all, { run }) => upsertRun(all, run), stored);
+      for (const { run, output } of kept) writeTranscript(root, run.transcript, output);
       writeBundle(root, issue, runs);
+      return written.filter((w) => !kept.includes(w)).map((w) => w.run.id);
     },
     io,
   );

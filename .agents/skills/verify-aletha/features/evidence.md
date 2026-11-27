@@ -66,9 +66,11 @@ status: verified
   write re-reads the bundle under the lock `.aletha/.cache/evidence/<N>/lock` (Stage 0's lock
   too), upserts its run by id, writes the transcript and renames a temp file over
   `evidence.json`, so neither run is lost. `rerun` merges only the runs it rewrote into the bundle
-  as re-read, and `artifacts` registers under the same lock. A lock of a live pid is waited for up
-  to 10 s, then refused (`<lock> is held by pid <pid> for more than 10 s`); one of a dead pid or
-  without a pid is refused at once with `rm <lock>`.
+  as re-read, and drops the rewrite of a run another `run` replaced meanwhile
+  (`<id>: rewrite dropped; a run of <id> was captured while rerun ran, and it stays`); `artifacts`
+  registers under the same lock. A lock of a live pid is waited for up to 10 s, then refused
+  (`<lock> is held by pid <pid> for more than 10 s`, with `rm <lock>` for a pid that is no
+  evidence run); one of a dead pid or without a pid is refused at once with `rm <lock>`.
 - `evidence check` (#400) judges the record as data: it runs no proof and writes nothing to the
   working tree. On the ticket branch the record must exist under the current evidence root
   (`.aletha/evidence/<N>/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>`;
