@@ -181,10 +181,10 @@ const refusal = (file: string, problems: readonly string[], fix: string) =>
   ].join("\n");
 
 const STATIC_FIX =
-  'fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"';
+  "fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md";
 
 const pullFix = (bundle: string, ref = REF) =>
-  `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base ${ref}:${ref}, then git bundle create ${bundle} ${ref} ^base); the rules are in docs/architecture.md, "Correction loop"`;
+  `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base ${ref}:${ref}, then git bundle create ${bundle} ${ref} ^base); the rules are in docs/architecture/correction-loop.md`;
 
 describe("aletha correct propose, citing a pull request commit from a bundle", () => {
   it("proves the check at the branch commit the review saw, never touching the repository", () => {

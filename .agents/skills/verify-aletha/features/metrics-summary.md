@@ -10,7 +10,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
-last_verified: 2026-11-26
+last_verified: 2026-11-27
 status: verified
 ---
 
@@ -40,7 +40,7 @@ status: verified
 - `--github <file>`, a snapshot of `aletha metrics fetch` checked before git, fills `ci_runs`
   (counted CI attempts whose day is in the window), `ci_flaky_runs` and `flake_rate`
   (`ci_flaky_runs / ci_runs`, four decimals, empty below `--min-sample` attempts and for none);
-  definitions in `docs/architecture.md`, "Flake rate". A window that starts before the
+  definitions in `docs/architecture/metrics-flake-rate.md`. A window that starts before the
   snapshot's `since` or ends after the UTC day of its `fetchedAt` leaves all three empty. Text
   starts with `github snapshot: <repo> from <since>, fetched <fetchedAt>` (plus
   `; not compared: no GitHub origin remote`) and prints `flake rate 0.2857 (2 of 7 CI attempts)`,

@@ -1,8 +1,8 @@
-// Smoke check of this reference fixture, the contract every fixture keeps (docs/architecture.md,
-// "Reference fixtures"): build, start the app on 127.0.0.1 at a free port, check that `/` serves
-// the app's HTML and the route handler answers, stop everything it started, and print
-// `smoke ok: <name>` as the last line. Node builtins only, so it runs before anything but the
-// fixture's own install.
+// Smoke check of this reference fixture, the contract every fixture keeps
+// (docs/architecture/reference-fixtures.md, "Smoke contract"): build, start the app on 127.0.0.1
+// at a free port, check that `/` serves the app's HTML and the route handler answers, stop
+// everything it started, and print `smoke ok: <name>` as the last line. Node builtins only, so it
+// runs before anything but the fixture's own install.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createServer } from "node:net";

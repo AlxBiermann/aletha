@@ -110,7 +110,8 @@ status: verified
   commit (an ancestor of `HEAD`, or a pull request commit read from the bundle the proposal
   carries into a temporary repository) and of the working tree; it never writes the queue or the
   repository, and a SIGINT, SIGTERM or SIGHUP during its run ends it by the signal with no copy
-  left. Its own map: `correct-propose.md`.
+  left. Its refusals name the rules in `docs/architecture/correction-loop.md`. Its own map:
+  `correct-propose.md`.
 
 ## How to get to it (user POV)
 

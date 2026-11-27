@@ -1,7 +1,7 @@
 ---
 covers:
   - "fixtures/reference/electron/**"
-last_verified: 2026-11-23
+last_verified: 2026-11-27
 status: verified
 ---
 
@@ -9,10 +9,10 @@ status: verified
 
 ## Sub-features
 
-- The Electron reference fixture (`fixtures/reference/electron/`, spec in `docs/architecture.md`,
-  "Reference fixtures") is the reference app as a desktop app: `electron@45.4.1`, no bundler, no
-  framework; `main.js` (ES module), `preload.cjs`, `index.html` with a Content-Security-Policy,
-  `renderer.js` and `styles.css`.
+- The Electron reference fixture (`fixtures/reference/electron/`, spec in
+  `docs/architecture/reference-fixtures.md`) is the reference app as a desktop app:
+  `electron@45.4.1`, no bundler, no framework; `main.js` (ES module), `preload.cjs`, `index.html`
+  with a Content-Security-Policy, `renderer.js` and `styles.css`.
 - The window titled `Aletha reference app` has a heading of that name, a counter button
   `Count: 0` that one click raises to `Count: 1`, a todo form (textbox `New todo`, button `Add`)
   that shows the alert `Enter a todo first` and adds nothing on an empty input and lists a todo

@@ -8,7 +8,7 @@ import {
 } from "./evidence.ts";
 
 // K-2 metrics, the per-change table: one row per first-parent commit of a branch, from git alone.
-// The definitions are in `docs/architecture.md`, "Metrics". Everything here is pure: the CLI module
+// The definitions are in `docs/architecture/metrics.md`. Everything here is pure: the CLI module
 // `metrics` runs git and hands the output in.
 
 /**

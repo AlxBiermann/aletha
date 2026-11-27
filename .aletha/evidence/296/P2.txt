@@ -1,0 +1,14 @@
+exists: docs/architecture/check-runs.md
+exists: docs/architecture/correction-loop.md
+exists: docs/architecture/drive.md
+exists: docs/architecture/gate-workflow.md
+exists: docs/architecture/gate.md
+exists: docs/architecture/init-gate.md
+exists: docs/architecture/level-signals.md
+exists: docs/architecture/maturity-levels.md
+exists: docs/architecture/metrics-ci-minutes.md
+exists: docs/architecture/metrics-flake-rate.md
+exists: docs/architecture/metrics-lead-time.md
+exists: docs/architecture/metrics.md
+exists: docs/architecture/reference-fixtures.md
+exists: docs/architecture/verify-skill.md

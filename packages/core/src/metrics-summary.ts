@@ -5,8 +5,9 @@ import { MetricsError, formatCsv } from "./metrics.ts";
 import type { ChangeLeadTime, ChangeRow, ChangesLeadTime } from "./metrics.ts";
 
 // K-2 metrics, the daily summary: one row per UTC day over a rolling window of the per-change
-// rows of `metrics.ts`. Pure; the definitions are in `docs/architecture.md`, "Metrics". Text, CSV
-// and JSON are all rendered from the rows `summaryRows` returns, so they cannot disagree.
+// rows of `metrics.ts`. Pure; the definitions are in `docs/architecture/metrics.md`, "Daily
+// summary". Text, CSV and JSON are all rendered from the rows `summaryRows` returns, so they
+// cannot disagree.
 
 /**
  * The CSV header of `aletha metrics summary`, a contract: columns are never renamed, reordered

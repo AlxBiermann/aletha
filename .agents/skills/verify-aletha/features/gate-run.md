@@ -126,9 +126,9 @@ status: verified
   built-in also needs its result line); every check runs, also after a red one.
 - `--only a,b` runs only the named checks, still in file order; ids are trimmed and empty entries
   dropped.
-- Phases, Stage 0's split (`tools/gate/run.mjs`, `docs/architecture.md` "Phases"): a `run` check
-  may say `"phase": "static"` (it reads the tree as data and runs none of its code) or `"exec"`
-  (it runs the tree's code, like tests). Any other value is refused at `checks.<i>.phase`
+- Phases, Stage 0's split (`tools/gate/run.mjs`, `docs/architecture/gate.md`, "Phases"): a `run`
+  check may say `"phase": "static"` (it reads the tree as data and runs none of its code) or
+  `"exec"` (it runs the tree's code, like tests). Any other value is refused at `checks.<i>.phase`
   (`must be one of static, exec`). A check without `phase` counts as `exec`: fail safe, because
   the judging CI job runs only `--phase static` on a PR's tree, so a check nobody classified must
   be treated as running PR code and never runs there; a forgotten key can drop a check from that

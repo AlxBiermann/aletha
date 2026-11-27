@@ -45,6 +45,8 @@ status: verified
   `is not a regular file in the working tree` (missing, a directory, a symlink),
   `names the file of check.files.<j>` (the same path after normalizing) or, unless `--no-run`,
   `is ignored by git; the pull request would not ship it`.
+- The `fix:` line of an invalid file, of a refused proposal and of a refused pull request bundle
+  (below) names where the rules are: `docs/architecture/correction-loop.md`.
 - Occurrences: the cited sources queued with the class, counted by `distinctOccurrences`, the same
   function `report` counts with. An issue or pull request URL with any fragment or path after the
   number is `<owner>/<repo>#<n>`; a review record finding is its ticket; a commit or blob URL, a

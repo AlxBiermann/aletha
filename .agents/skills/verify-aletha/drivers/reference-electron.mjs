@@ -1,5 +1,5 @@
 // Driver of features/reference-electron.md: the smoke of the Electron reference fixture
-// fixtures/reference/electron/ (docs/architecture.md, "Reference fixtures"), run as the `fixtures`
+// fixtures/reference/electron/ (docs/architecture/reference-fixtures.md), run as the `fixtures`
 // CI job runs it, and its failure when Electron's binary is missing. Needs the fixture's install
 // and the binary; never downloads: without them it fails at once and names the command.
 import { spawnSync } from "node:child_process";

@@ -10,7 +10,7 @@ covers:
   - "packages/cli/src/metrics/index.ts"
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
-last_verified: 2026-11-26
+last_verified: 2026-11-27
 status: verified
 ---
 
@@ -48,7 +48,7 @@ status: verified
   quote or a line break); without `--github` the last seven columns stay empty: not measured.
 - `--github <file>` reads a snapshot of `aletha metrics fetch` (checked before git) and fills
   `ci_runs` and `ci_flaky_runs`: the counted and flaky attempts (definitions in
-  `docs/architecture.md`, "Flake rate") of the runs on the branch of the change's PR, created
+  `docs/architecture/metrics-flake-rate.md`) of the runs on the branch of the change's PR, created
   from the PR's `createdAt` to its `mergedAt`. The PR is the snapshot PR whose `mergeCommit` is the
   commit, else the one whose number is `pr`; no PR, or one created before the snapshot's `since`:
   both empty. It also fills, for a change (`kind` `change`) with a snapshot PR, `opened_at` (the

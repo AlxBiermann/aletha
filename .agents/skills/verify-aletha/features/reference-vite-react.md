@@ -1,7 +1,7 @@
 ---
 covers:
   - "fixtures/reference/vite-react/**"
-last_verified: 2026-11-22
+last_verified: 2026-11-27
 status: verified
 ---
 
@@ -10,7 +10,7 @@ status: verified
 ## Sub-features
 
 - The Vite/React reference fixture (`fixtures/reference/vite-react/`, spec in
-  `docs/architecture.md`, "Reference fixtures") builds for production with its own Vite and is
+  `docs/architecture/reference-fixtures.md`) builds for production with its own Vite and is
   served as static files; `aletha drive web` opens the build and works it like a user.
 - The page titled `Aletha reference app` has a heading of that name, a counter button
   `Count: 0` that one click raises to `Count: 1`, a todo form (textbox `New todo`, button `Add`)

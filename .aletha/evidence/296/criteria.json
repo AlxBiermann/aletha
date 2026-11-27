@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 296,
+  "hash": "c478e2031f50238f4ce2cb454c0a1c3808f47b51efef30c948dd01203ba6f2bb",
+  "criteria": "- [ ] **P1** No agent-path file outside `docs/` names the old file (25 lines on `main` at `4cc3d20`): `n=$(git grep -n 'docs/architecture\\.md' -- .agents/skills/verify-aletha/features .agents/skills/verify-aletha/drivers packages fixtures/reference | wc -l | tr -d ' '); echo \"old pointers: $n\"; test \"$n\" -eq 0` exits 0 and prints `old pointers: 0`.\n- [ ] **P2** Every section file they name exists: `git grep -oh 'docs/architecture/[a-z0-9-]*\\.md' -- .agents/skills/verify-aletha/features .agents/skills/verify-aletha/drivers packages fixtures/reference | sort -u | while read -r p; do test -f \"$p\" || { echo \"missing: $p\"; exit 1; }; done` exits 0.\n- [ ] **P3** The help names the section file: `node packages/cli/src/bin.ts metrics --help` exits 0 and its output matches `docs/architecture/metrics\\.md`.\n- [ ] **P4** The `correct propose` tests pass with the new hint: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/propose.test.ts packages/cli/src/correct/propose-pull.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `node .agents/skills/verify-aletha/scripts/drive.mjs correct-propose` exits 0 and its output matches `the rules are in docs/architecture/correction-loop\\.md`.\n- [ ] **P6** `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-changes` exits 0.\n- [ ] **P7** `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary` exits 0.\n- [ ] **P8** `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-fetch` exits 0.\n- [ ] **P9** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-27",
+  "changes": []
+}
