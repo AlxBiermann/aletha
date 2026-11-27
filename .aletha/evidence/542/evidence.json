@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 542,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Stage 0 keeps both runs of two overlapping run calls (the Goal's FIFO reproduction exits 0 and lists P1,P2)",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- \"$(cat <<'EOF'\nd=$(mktemp -d); mkfifo \"$d/ready\" \"$d/go\"\nnode tools/evidence.mjs run P1 \"first\" -- \"echo > $d/ready; read x < $d/go\" > \"$d/p1.out\" 2>&1 &\nread x < \"$d/ready\"\nnode tools/evidence.mjs run P2 \"second\" -- true\necho > \"$d/go\"; wait $!; rm -rf \"$d\"\nnode -p 'require(\"./.aletha/evidence/999/evidence.json\").runs.map((r) => r.id).join(\",\")'\nls .aletha/evidence/999\nnode tools/evidence.mjs summary > /dev/null\nEOF\n)\"",
+      "expectExit": 0,
+      "expectOutput": "^P1,P2$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/542/P1.txt",
+      "sourceHash": "0d7173da0eff3d5e5c5e8fa263d0ea6a1f54f3800a114b8bea0a5d01f4e47ed1",
+      "changeHash": "b17c5d152fa894a07ddfd72dcacde8b352a1070dc90dd0e067b43ff0e518eb7e"
+    },
+    {
+      "id": "P2",
+      "claim": "The product keeps both runs of two overlapping evidence run calls (same reproduction with node packages/cli/src/bin.ts evidence)",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- \"$(cat <<'EOF'\nd=$(mktemp -d); mkfifo \"$d/ready\" \"$d/go\"\nnode packages/cli/src/bin.ts evidence run P1 \"first\" -- \"echo > $d/ready; read x < $d/go\" > \"$d/p1.out\" 2>&1 &\nread x < \"$d/ready\"\nnode packages/cli/src/bin.ts evidence run P2 \"second\" -- true\necho > \"$d/go\"; wait $!; rm -rf \"$d\"\nnode -p 'require(\"./.aletha/evidence/999/evidence.json\").runs.map((r) => r.id).join(\",\")'\nls .aletha/evidence/999\nnode packages/cli/src/bin.ts evidence summary > /dev/null\nEOF\n)\"",
+      "expectExit": 0,
+      "expectOutput": "^P1,P2$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/542/P2.txt",
+      "sourceHash": "0d7173da0eff3d5e5c5e8fa263d0ea6a1f54f3800a114b8bea0a5d01f4e47ed1",
+      "changeHash": "b17c5d152fa894a07ddfd72dcacde8b352a1070dc90dd0e067b43ff0e518eb7e"
+    },
+    {
+      "id": "P3",
+      "claim": "A lock held by a live process makes run wait, then refuse without writing",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkdir -p .aletha/.cache/evidence/999 && echo $$ > .aletha/.cache/evidence/999/lock && node tools/evidence.mjs run P1 c -- true; e=$?; test ! -e .aletha/evidence/999/evidence.json && exit $e'",
+      "expectExit": 1,
+      "expectOutput": "\\.aletha/\\.cache/evidence/999/lock[\\s\\S]*pid [0-9]+",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/542/P3.txt",
+      "sourceHash": "0d7173da0eff3d5e5c5e8fa263d0ea6a1f54f3800a114b8bea0a5d01f4e47ed1",
+      "changeHash": "b17c5d152fa894a07ddfd72dcacde8b352a1070dc90dd0e067b43ff0e518eb7e"
+    },
+    {
+      "id": "P4",
+      "claim": "A lock of a dead process is refused at once with its fix",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkdir -p .aletha/.cache/evidence/999 && bash -c \"echo \\$\\$ > .aletha/.cache/evidence/999/lock\" && node tools/evidence.mjs run P1 c -- true; e=$?; test ! -e .aletha/evidence/999/evidence.json && exit $e'",
+      "expectExit": 1,
+      "expectOutput": "rm \\.aletha/\\.cache/evidence/999/lock",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/542/P4.txt",
+      "sourceHash": "0d7173da0eff3d5e5c5e8fa263d0ea6a1f54f3800a114b8bea0a5d01f4e47ed1",
+      "changeHash": "b17c5d152fa894a07ddfd72dcacde8b352a1070dc90dd0e067b43ff0e518eb7e"
+    },
+    {
+      "id": "P5",
+      "claim": "The lock modules are tested: live holder waits and refuses, dead holder refused, lock removed when the write throws, the rename leaves no temp file",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-write.test.mjs packages/cli/src/evidence/lock.test.ts tools/evidence.test.mjs packages/cli/src/evidence/evidence.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/542/P5.txt",
+      "sourceHash": "0d7173da0eff3d5e5c5e8fa263d0ea6a1f54f3800a114b8bea0a5d01f4e47ed1",
+      "changeHash": "b17c5d152fa894a07ddfd72dcacde8b352a1070dc90dd0e067b43ff0e518eb7e"
+    },
+    {
+      "id": "P6",
+      "claim": "The product's evidence feature is driven again, two overlapping runs included",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs evidence",
+      "expectExit": 0,
+      "expectOutput": "\\.aletha/evidence/1/evidence\\.json: P1,P2,P3,P4,P5[\\s\\S]*drive evidence: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/542/P6.txt",
+      "sourceHash": "0d7173da0eff3d5e5c5e8fa263d0ea6a1f54f3800a114b8bea0a5d01f4e47ed1",
+      "changeHash": "b17c5d152fa894a07ddfd72dcacde8b352a1070dc90dd0e067b43ff0e518eb7e"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/542/P7.txt",
+      "sourceHash": "0d7173da0eff3d5e5c5e8fa263d0ea6a1f54f3800a114b8bea0a5d01f4e47ed1",
+      "changeHash": "b17c5d152fa894a07ddfd72dcacde8b352a1070dc90dd0e067b43ff0e518eb7e"
+    }
+  ]
+}
