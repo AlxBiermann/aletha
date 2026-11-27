@@ -1,7 +1,14 @@
+import type { ChildProcess } from "node:child_process";
 import { realpathSync, rmSync } from "node:fs";
 import { delimiter, isAbsolute, relative, sep } from "node:path";
-import { ProcessGroups, forwardSignals, runShell, superviseGroup } from "../process/index.ts";
-import type { ShellRun } from "../process/index.ts";
+import {
+  ProcessGroups,
+  forwardSignals,
+  killGroup,
+  runShell,
+  superviseGroup,
+} from "../process/index.ts";
+import type { ShellRun, Supervised } from "../process/index.ts";
 
 /**
  * Caller variables a check's environment keeps: what a shell, a package manager's store and the
@@ -133,11 +140,36 @@ export interface GroupedRun {
 /** The budget of a `runGrouped` process: none, as `spawnSync` had none; a signal ends it. */
 const UNLIMITED = new AbortController().signal;
 
+/** The output a `runGrouped` process may print, as `runGit`'s `maxBuffer` allows (MiB). */
+const MAX_GROUPED_MIB = 256;
+const MAX_GROUPED_CHARS = MAX_GROUPED_MIB * 1024 * 1024;
+
+/** The group of `command args`, or what kept `spawn` from starting it (`E2BIG`). */
+function spawnGrouped(
+  command: string,
+  args: readonly string[],
+  options: { readonly cwd: string; readonly env: NodeJS.ProcessEnv },
+  guard: Guard,
+): (Supervised & { readonly child: ChildProcess }) | string {
+  try {
+    const stdio: ("ignore" | "pipe")[] = ["ignore", "pipe", "pipe"];
+    return superviseGroup(
+      command,
+      args,
+      { ...options, stdio },
+      { groups: guard.groups, budget: UNLIMITED },
+    );
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 /**
  * Runs `command args` (git, tar) as the leader of a new process group on the CLI's one runner
  * (`superviseGroup`), in `guard.groups` while it runs, and collects its stdout and stderr until
- * its pipes close. Awaited, it lets the event loop dispatch a signal that arrives meanwhile, which
- * kills the group (#417).
+ * its pipes close; beyond `MAX_GROUPED_MIB` of output the group is killed and `error` says so.
+ * Awaited, it lets the event loop dispatch a signal that arrives meanwhile, which kills the group
+ * (#417).
  */
 export async function runGrouped(
   command: string,
@@ -145,20 +177,21 @@ export async function runGrouped(
   options: { readonly cwd: string; readonly env: NodeJS.ProcessEnv },
   guard: Guard,
 ): Promise<GroupedRun> {
-  const group = superviseGroup(
-    command,
-    args,
-    { ...options, stdio: ["ignore", "pipe", "pipe"] },
-    { groups: guard.groups, budget: UNLIMITED },
-  );
-  const out = { stdout: "", stderr: "" };
+  const group = spawnGrouped(command, args, options, guard);
+  if (typeof group === "string") return { status: null, stdout: "", stderr: "", error: group };
+  const out = { stdout: "", stderr: "", overflow: false };
   const collect =
-    (stream: keyof typeof out) =>
+    (stream: "stdout" | "stderr") =>
     (chunk: string): void => {
+      if (out.overflow) return;
       out[stream] += chunk;
+      if (out.stdout.length + out.stderr.length <= MAX_GROUPED_CHARS) return;
+      out.overflow = true;
+      killGroup(group.child.pid);
     };
   group.child.stdout?.setEncoding("utf8").on("data", collect("stdout"));
   group.child.stderr?.setEncoding("utf8").on("data", collect("stderr"));
   const { code, error } = await group.ended;
-  return { status: code, ...out, error };
+  const overflow = out.overflow ? `printed more than ${String(MAX_GROUPED_MIB)} MiB` : null;
+  return { status: code, stdout: out.stdout, stderr: out.stderr, error: error ?? overflow };
 }
