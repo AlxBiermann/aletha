@@ -196,7 +196,7 @@ export const CHECKS = [
   {
     id: "ratchet",
     phase: "static",
-    fix: "split the function or file (thresholds in eslint.config.ratchet.js); the baseline only shrinks: after fixing, lower it with `node tools/gate/checks/ratchet.mjs update` and commit it; a count above origin/main's that this branch did not raise, or no baseline in the tree: `git merge origin/main`; raising the baseline is an owner decision",
+    fix: "fix each offender as its message says: a threshold rule (a count or a measured value above the allowed one): split the function or file; a plugin rule (aletha/…): the `Fix:` text under its count; the baseline only shrinks: after fixing, lower it with `node tools/gate/checks/ratchet.mjs update` and commit it; a count above origin/main's that this branch did not raise, or no baseline in the tree: `git merge origin/main`; a new rule enters the baseline only through a human-merged change to eslint.config.ratchet.js, and raising the baseline is an owner decision",
     run: ({ root }) => ratchet.check(root),
   },
   {

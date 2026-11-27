@@ -78,10 +78,12 @@ function judged({ files = { "tools/a.mjs": SIMPLE }, baseline = EMPTY } = {}) {
 const baselineWith = (counts) => `${JSON.stringify({ schema: 1, counts })}\n`;
 
 describe("ratchet (Stage 1, promoted bundle)", () => {
-  it("is a static check whose fix names the update command, and this repo passes it", () => {
+  it("is a static check whose fix names the message's own fix, the update command and the config", () => {
     expect(ratchetCheck.phase).toBe("static");
+    expect(ratchetCheck.fix).toContain("split the function or file");
+    expect(ratchetCheck.fix).toContain("the `Fix:` text under its count");
     expect(ratchetCheck.fix).toContain("node tools/gate/checks/ratchet.mjs update");
-    expect(ratchetCheck.run({ root: ROOT, env: {} })).toEqual({ status: "pass" });
+    expect(ratchetCheck.fix).toContain("human-merged change to eslint.config.ratchet.js");
   });
 
   it("is green on a tree within its baseline that equals the base's", () => {
@@ -141,7 +143,7 @@ describe("ratchet (Stage 1, promoted bundle)", () => {
     expect(result.output).toContain(`${path}: complexity 1 > 0 allowed\n`);
   });
 
-  it("skips exactly vitest's test files and tools/vendor/", () => {
+  it("gives vitest's test files no thresholds and does not judge tools/vendor/", () => {
     const files = {
       "tools/a.mjs": SIMPLE,
       "tools/a.test.mjs": COMPLEX,
@@ -150,6 +152,25 @@ describe("ratchet (Stage 1, promoted bundle)", () => {
       "tools/vendor/aletha.mjs": COMPLEX,
     };
     expect(check(judged({ files }))).toEqual({ status: "pass" });
+  });
+
+  it.each([
+    [
+      "tools/a.test.mjs",
+      "aletha/no-imperative-timers",
+      "export const later = () => setTimeout(() => undefined, 10);\n",
+    ],
+    [
+      "packages/x/src/a.test.ts",
+      "aletha/no-flake-workarounds",
+      'import { it } from "vitest";\nit.skip("x", () => undefined);\n',
+    ],
+  ])("test preset from the judge's plugin bundle: %s is red on %s", (path, rule, source) => {
+    const root = judged();
+    write(root, path, source);
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain(`${path}: ${rule} 1 > 0 allowed\n`);
   });
 
   it("is red while the baseline allows more than the tree has, until update lowers it", () => {

@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -26,8 +27,10 @@ const IMAGE = "aletha-agent:test";
 const USER = { uid: 501, gid: 20 };
 
 let scratch;
+let launcher;
 beforeAll(() => {
   scratch = realpathSync(mkdtempSync(join(tmpdir(), "aletha-container-")));
+  launcher = launcherCheckout("launcher-checkout");
 });
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -52,6 +55,25 @@ function clone(name) {
     ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"],
     dir,
   );
+  return dir;
+}
+
+/**
+ * The launcher's checkout: the files the container launch reads from it (policy, Dockerfile),
+ * copied from this checkout, committed in a git repository of its own unless `withGit` is false.
+ * The tests never depend on the checkout they run from being a git work tree (#441).
+ */
+function launcherCheckout(name, withGit = true) {
+  const dir = join(scratch, name);
+  const dockerfile = join("tools", "identity", "container", "Dockerfile");
+  for (const path of [join(".aletha", "policy.json"), dockerfile]) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    copyFileSync(join(ROOT, path), join(dir, path));
+  }
+  if (!withGit) return dir;
+  git(["init", "-q", "-b", "main", dir]);
+  git(["add", "-A"], dir);
+  git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "launcher"], dir);
   return dir;
 }
 
@@ -99,12 +121,16 @@ function tokenDirOf(args) {
 }
 
 /**
- * Runs `--container --clone <dir>` from this checkout with stubbed Docker and App; returns what
- * docker run got. `exit` is the container's exit code, or an Error the launch throws;
- * `answers(args)` the Docker CLI's exit code per call (default 0); `image` null leaves out
- * `--image`.
+ * Runs `--container --clone <dir>` from the launcher's checkout `root` (default: `launcher`) with
+ * stubbed Docker and App; returns what docker run got. `exit` is the container's exit code, or an
+ * Error the launch throws; `answers(args)` the Docker CLI's exit code per call (default 0); `image`
+ * null leaves out `--image`.
  */
-async function launchContainer(dir, exit = 0, { answers = () => 0, image = IMAGE } = {}) {
+async function launchContainer(
+  dir,
+  exit = 0,
+  { answers = () => 0, image = IMAGE, root = launcher } = {},
+) {
   const home = mkdtempSync(join(scratch, "home-"));
   const docker = [];
   const built = [];
@@ -112,6 +138,7 @@ async function launchContainer(dir, exit = 0, { answers = () => 0, image = IMAGE
   let launched = null;
   const flags = ["--container", "--clone", dir, ...(image === null ? [] : ["--image", image])];
   const code = await main([...flags, "--", "claude"], {
+    root,
     env: hostEnv(home),
     stdout: collector(),
     stderr,
@@ -172,6 +199,7 @@ describe("container", () => {
     const text = run.launched.command.join("\n");
     for (const forbidden of [
       run.home,
+      launcher,
       ROOT,
       ".config/gh",
       ".gitconfig",
@@ -249,7 +277,7 @@ describe("container", () => {
     writeFileSync(join(dir, "tools", "identity", "container", "Dockerfile"), "FROM evil\n");
     const missing = (args) => (args[0] === "image" ? 1 : 0);
     const run = await launchContainer(dir, 0, { answers: missing, image: null });
-    const own = imageSource(ROOT);
+    const own = imageSource(launcher);
     expect(run.built).toEqual([["build", "--tag", own.tag, "--file", own.file, own.context]]);
     expect(run.launched.command.at(-2)).toBe(own.tag);
   });
@@ -267,7 +295,7 @@ describe("container", () => {
     const primary = clone("primary");
     const worktree = join(scratch, "linked");
     git(["worktree", "add", "-q", "--detach", worktree], primary);
-    expect(() => checkClone(worktree, ROOT, "o/r")).toThrow(
+    expect(() => checkClone(worktree, launcher, "o/r")).toThrow(
       /is a linked worktree \(its \.git is a file\).*git clone https:\/\/github\.com\/o\/r\.git/,
     );
     const run = await launchContainer(worktree);
@@ -278,18 +306,32 @@ describe("container", () => {
   });
 
   it("container: refuses the launcher's own checkout, or one holding it, as the clone", () => {
-    expect(() => checkClone(ROOT, ROOT, "o/r")).toThrow(
+    expect(() => checkClone(launcher, launcher, "o/r")).toThrow(
       /holds or lies in the launcher's own checkout/,
     );
-    expect(() => checkClone(dirname(ROOT), ROOT, "o/r")).toThrow(/launcher's own checkout/);
-    expect(() => checkClone(join(ROOT, "tools"), ROOT, "o/r")).toThrow(/launcher's own checkout/);
+    expect(() => checkClone(dirname(launcher), launcher, "o/r")).toThrow(/launcher's own checkout/);
+    expect(() => checkClone(join(launcher, "tools"), launcher, "o/r")).toThrow(
+      /launcher's own checkout/,
+    );
   });
 
   it("container: refuses the launcher's checkout in another letter case (case-insensitive disks)", () => {
     // On a case-sensitive disk the upper-cased path does not exist and is refused as missing.
-    expect(() => checkClone(ROOT.toUpperCase(), ROOT, "o/r")).toThrow(
+    expect(() => checkClone(launcher.toUpperCase(), launcher, "o/r")).toThrow(
       /launcher's own checkout|no such directory/,
     );
+  });
+
+  it("container: refuses when the launcher's git directory is unknown (its checkout has no .git)", async () => {
+    const plain = launcherCheckout("launcher-plain", false);
+    const unknown =
+      /the launcher's git directory is unknown, so no clone can be checked against it/;
+    expect(() => checkClone(clone("beside-plain"), plain, "o/r")).toThrow(unknown);
+    const run = await launchContainer(clone("from-plain"), 0, { root: plain });
+    expect(run.code).toBe(1);
+    expect(run.launched).toBeNull();
+    expect(run.docker).toEqual([]);
+    expect(run.err).toMatch(unknown);
   });
 
   it("container: refuses the primary checkout of a launcher in a linked worktree (its git dir)", () => {
@@ -303,13 +345,15 @@ describe("container", () => {
   });
 
   it("container: refuses a missing clone, object alternates and a path docker --mount cannot take", () => {
-    expect(() => checkClone(join(scratch, "absent"), ROOT, "o/r")).toThrow(/no such directory/);
+    expect(() => checkClone(join(scratch, "absent"), launcher, "o/r")).toThrow(/no such directory/);
     const dir = clone("alternates");
     writeFileSync(join(dir, ".git", "objects", "info", "alternates"), "/elsewhere/objects\n");
-    expect(() => checkClone(dir, ROOT, "o/r")).toThrow(/borrows objects from another repository/);
+    expect(() => checkClone(dir, launcher, "o/r")).toThrow(
+      /borrows objects from another repository/,
+    );
     const comma = join(scratch, "a,b");
     mkdirSync(comma);
-    expect(() => checkClone(comma, ROOT, "o/r")).toThrow(/comma, quote or newline/);
+    expect(() => checkClone(comma, launcher, "o/r")).toThrow(/comma, quote or newline/);
   });
 
   it("container: the image tag follows the Dockerfile's content; its pnpm is package.json's", () => {

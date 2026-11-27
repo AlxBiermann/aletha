@@ -1,22 +1,24 @@
-// Stage 1 check `ratchet` (PRD G-2, G-1): size and complexity thresholds and the `node` preset of
-// `@aletha/eslint-plugin`. The judged tree's ESLint runs with the protected config
+// Stage 1 check `ratchet` (PRD G-2, G-1): for source files the size and complexity thresholds and
+// the `node` preset of `@aletha/eslint-plugin`; for vitest's test files only the plugin's
+// `test` preset (#380: no skipped or retried tests, no timers), no thresholds; `tools/vendor/`
+// is not judged. The judged tree's ESLint runs with the protected config
 // `eslint.config.ratchet.js` over `packages/` and `tools/`; the config loads the plugin from
 // ALETHA_ESLINT_PLUGIN, which this check sets to the judging checkout's promoted plugin bundle
 // (`PLUGIN_BUNDLE`), so the judged tree's plugin sources never run. The judging checkout's
 // promoted CLI bundle (tools/lib/bundle.mjs) runs `aletha ratchet check --base`, which compares
-// the violation counts per file and rule with the judged tree's `.aletha/baseline.json`, and that
-// baseline with the one at `refs/remotes/origin/main`. A branch can neither add a violation to a
-// file nor raise its own baseline, and a count below the baseline is red until the baseline is
-// lowered. Only a branch whose threshold config differs from its merge base with
+// the violation counts per file and rule, and in a schema 2 baseline (#510) the measured value of
+// each threshold violation, with the judged tree's `.aletha/baseline.json`, and that baseline with
+// the one at `refs/remotes/origin/main`. A branch can neither add a violation to a file, grow an
+// existing one, nor raise its own baseline, and a count or value below the baseline is red until
+// the baseline is lowered. Only a branch whose threshold config differs from its merge base with
 // `refs/remotes/origin/main` (a protected change, merged by a human) gets `--admit-new-rules`:
-// there the counts of a rule the baselines have never seen may enter. The counts do not measure
-// size: a function already over a threshold can grow further (#116). Phase `static`: the only code
-// of the judged tree it loads is the protected config; the baseline is data.
+// there the counts of a rule the baselines have never seen may enter. Phase `static`: the only
+// code of the judged tree it loads is the protected config; the baseline is data.
 //
 // `node tools/gate/checks/ratchet.mjs update [--init]` runs the same ESLint call and the bundle's
-// `ratchet update`: it lowers the baseline after violations were fixed (`--init` creates it); on a
-// branch whose config differs from the merge base it admits the new rules' counts instead, and
-// refuses when no rule is new.
+// `ratchet update`: it lowers the baseline's counts and, in schema 2, its measured values after
+// violations were fixed (`--init` creates it with both); on a branch whose config differs from the
+// merge base it admits the new rules' counts instead, and refuses when no rule is new.
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
