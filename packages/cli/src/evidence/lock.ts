@@ -127,17 +127,14 @@ export function withEvidenceLock<T>(
   }
 }
 
-/** Writes `text` to the repo-relative `path` by a temp file in the issue's cache folder and a rename. */
-export function replaceFile(
-  root: string,
-  issue: number,
-  path: string,
-  text: string,
-  pid = process.pid,
-): void {
+/**
+ * Writes `text` to the repo-relative `path` by a temp file in the issue's cache folder, named
+ * after this process, and a rename.
+ */
+export function replaceFile(root: string, issue: number, path: string, text: string): void {
   const dir = join(root, cacheDir(issue));
   mkdirSync(dir, { recursive: true });
-  const temp = join(dir, `${basename(path)}.${String(pid)}.tmp`);
+  const temp = join(dir, `${basename(path)}.${String(process.pid)}.tmp`);
   writeFileSync(temp, text);
   try {
     renameSync(temp, join(root, path));

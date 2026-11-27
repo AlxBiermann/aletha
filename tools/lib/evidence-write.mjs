@@ -6,7 +6,7 @@
 // so a Stage 0 run and a product run serialize too; `tools/` cannot import it, so the two are kept
 // in step by the same case table in `evidence-write.test.mjs` and `lock.test.ts`.
 import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { bundleDir, bundlePath, readBundle, sortRuns } from "./evidence-bundle.mjs";
 import { sleep } from "./sh.mjs";
 
@@ -23,7 +23,7 @@ function cacheDir(issue) {
   return `.aletha/.cache/evidence/${issue}/`;
 }
 
-/** Repo-relative path of the lock of an issue's bundle; the product's `evidenceLockPath`. */
+/** Repo-relative path of the lock of an issue's bundle; the product's `lockPath`. */
 function lockPath(issue) {
   return `${cacheDir(issue)}lock`;
 }
@@ -124,12 +124,11 @@ export function readValid(root, issue) {
   return bundle;
 }
 
-/** Writes `text` to the repo-relative `path` by a temp file in the cache folder and a rename. */
-function replaceFile(root, issue, path, text, pid) {
-  const temp = join(root, cacheDir(issue), `${basename(path)}.${pid}.tmp`);
+/** Writes `text` to the absolute `file` by the temp file `temp` (in the cache folder) and a rename. */
+function replaceFile(file, text, temp) {
   writeFileSync(temp, text);
   try {
-    renameSync(temp, join(root, path));
+    renameSync(temp, file);
   } catch (error) {
     rmSync(temp, { force: true });
     throw error;
@@ -155,7 +154,8 @@ export function commitRuns(root, issue, { transcripts, merge }, io = LIVE) {
         writeFileSync(join(root, path), output);
       }
       const text = `${JSON.stringify({ schema: 1, issue, runs: sortRuns(runs) }, null, 2)}\n`;
-      replaceFile(root, issue, bundlePath(issue), text, io.pid);
+      const temp = join(root, cacheDir(issue), `evidence.json.${io.pid}.tmp`);
+      replaceFile(join(root, bundlePath(issue)), text, temp);
     },
     io,
   );
