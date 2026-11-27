@@ -16,12 +16,13 @@ the next promote.
 
 ## After merge
 
-- Promote the CLI bundle so the vendored `aletha` prints the new texts: run `pnpm promote` in a checkout of `main` and open its PR. #552's promote, now in flight, does not include these texts. Until then `node tools/vendor/aletha.mjs metrics --help` still names `docs/architecture.md, Metrics`.
+- Promote the CLI bundle so the vendored `aletha` prints the new texts: run `pnpm promote` in a checkout of `main` and open its PR. #552's promote, now in flight, does not include these texts. Until then `node tools/vendor/aletha.mjs metrics --help` still names `docs/architecture.md, Metrics`, and the `fix:` lines of the vendored `aletha correct propose` still name `docs/architecture.md, "Correction loop"`.
 
 ## Risks and deviations
 
 - Before `start`, the scope grew from the ticket's first draft. These files were added to the codebase after the ticket was written: the Next.js and Electron fixtures with their maps, drivers and smoke scripts, the `correct propose` hint with its tests, its driver and its map, and `drive-electron`. The frozen check P1 needs all of them changed. After `start`, `map-drift` also asked for the `correct` map, whose `covers` include `packages/cli/src/correct/**`. It was added to the ticket's Scope, and the feature was driven again.
 - Files that use `docs/architecture.md` only as a sample path were left unchanged (`fixtures/protected-paths/agent-paths.json`, tests under `tools/`). So were old evidence files and protected files, which belong to #297.
+- The stored proof P2 runs the frozen command with one addition: it prints `exists: <file>` for each file found, so the transcript shows what was checked.
 
 ## Untested until merge
 
