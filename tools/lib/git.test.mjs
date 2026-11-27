@@ -1,5 +1,13 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -221,6 +229,47 @@ describe("changedFiles by the full ref", () => {
     } finally {
       git(...remove);
     }
+  });
+});
+
+describe("changedFiles and currentBranch: renamed files and a detached head", () => {
+  let root;
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  const identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "aletha-renamed-"));
+    git("init", "-q", "-b", "main");
+    // Same content under each pair of names, so git would see renames if it looked for them.
+    for (const kind of ["c", "s", "w"]) writeFileSync(join(root, `${kind}-old.txt`), "same\n");
+    git("add", "-A");
+    git(...identity, "commit", "-qm", "base");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("checkout", "-qb", "agent/5-probe");
+    git("mv", "c-old.txt", "c-new.txt");
+    git(...identity, "commit", "-qm", "committed rename");
+    git("mv", "s-old.txt", "s-new.txt");
+    renameSync(join(root, "w-old.txt"), join(root, "w-new.txt"));
+  });
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("lists both sides of a renamed file: committed, staged and in the work tree", () => {
+    expect(changedFiles(BASE_REF, root)).toEqual([
+      "c-new.txt",
+      "c-old.txt",
+      "s-new.txt",
+      "s-old.txt",
+      "w-new.txt",
+      "w-old.txt",
+    ]);
+  });
+
+  it("returns HEAD on a detached head", () => {
+    git("checkout", "-q", "--detach");
+    expect(currentBranch(root, {})).toBe("HEAD");
   });
 });
 
