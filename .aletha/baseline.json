@@ -43,10 +43,9 @@
       "complexity": 1
     },
     "tools/hooks/command-guard.mjs": {
-      "complexity": 5,
-      "max-depth": 9,
-      "max-lines": 1,
-      "max-lines-per-function": 1
+      "complexity": 4,
+      "max-depth": 8,
+      "max-lines": 1
     },
     "tools/identity/token-file.test.mjs": {
       "aletha/no-imperative-timers": 1
@@ -113,10 +112,9 @@
       "complexity": [13]
     },
     "tools/hooks/command-guard.mjs": {
-      "complexity": [33, 20, 15, 13, 12],
-      "max-depth": [5, 5, 4, 4, 4, 4, 4, 4, 4],
-      "max-lines": [670],
-      "max-lines-per-function": [124]
+      "complexity": [20, 15, 13, 12],
+      "max-depth": [5, 5, 4, 4, 4, 4, 4, 4],
+      "max-lines": [547]
     },
     "tools/lib/evidence-bundle.mjs": {
       "complexity": [16, 11]
@@ -138,6 +136,7 @@
     }
   },
   "cleared": [
+    "max-lines-per-function",
     "max-params"
   ]
 }

@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 134,
+  "reviewer": "omp task Ticket134.Review134",
+  "changedHash": "e92f1f1fcd935ee644edce4e58cb434202da5f7657ab59697bd98dab5c42efbe",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "tools/hooks/command-guard-parse.mjs",
+      "line": 127,
+      "summary": "redirection() drops a digit-only word before `&>`/`&>>` as if it were a file-descriptor number, but bash passes it as an argument, so the wrapper's value is lost and the guard takes the wrong word as the program (probed: `timeout 5&>x git push --force origin x` → allowed, denied on main; `nice -n 5&>x git push --force` → allowed, main deny; `sudo -u 0&>x git push --force` → allowed, main deny; `xargs -n 1&>x gh pr merge` → allowed, main deny; `timeout 5&>>x git push --force` → allowed, main deny); fix: drop the word only when the operator starts with `>` or `<`, and add these forbidden rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard-parse.mjs",
+      "line": 127,
+      "summary": "A quoted digit word before `>`/`<` is also dropped as a file-descriptor number, although bash treats only unquoted digits as one (probed: `timeout '5'>x git push --force` → allowed on this branch and on main; `nice -n '5'>x git push --force` → allowed; `timeout \"5\"<x git push --force` → allowed); a gap already on main that the new mask now makes easy to close: treat the word as a descriptor only when `s.mask === s.word`, and add forbidden rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/harness-guard.md",
+      "line": 20,
+      "summary": "The doc says credential helpers are denied behind xargs replace strings 'also inside a word', but a replace string in the program word or the helper path is not seen (probed, allowed on this branch and on main: `echo git | xargs -I Q Q credential fill`, `echo i | xargs -I Q gQt credential fill`, `echo app-token | xargs -I Q node tools/identity/Q.mjs git-credential get`, `echo gh | xargs -I Q Q pr merge 1`); narrow the sentence to git's subcommand, or deny a program word or helper path that contains a replace string.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 503,
+      "summary": "xargsCredential checks replace strings only in git's subcommand, so an alias filled in by the replace string still reaches `git credential fill` (probed: `echo 'credential fill' | xargs -I Q git -c alias.x=Q x` → allowed, also on main); also deny under xargs when a word before the subcommand (`-c` values) contains a replace string.",
+      "resolution": "wontfix: also on main and outside the ticket's items (item 3 names git's subcommand); written under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard-parse.mjs",
+      "line": 18,
+      "summary": "The masks live in a module-level Map keyed by word text and cleared by checkCommand, so `parse` now has a hidden side effect and `masked()` depends on call order; return the masks with `segments` (or pass a context through) to keep parse and the rules pure, as the rules module's header says they are.",
+      "resolution": "wontfix: returning the masks would thread a second structure through every rule that slices argv; the map is cleared per checkCommand, documented in the parser header and summary.md, and can only deny more"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard-parse.mjs",
+      "line": 127,
+      "summary": "The descriptor test `s.mask === s.word` misses empty quotes, which add no masked character, so a number written with `''` or `\"\"` (which bash and zsh read as an argument) is still dropped and the wrapper's value is lost (probed: `timeout ''5>x git push --force` → allowed, also on main; `timeout 5''>x git push --force` → allowed; `timeout \"\"5>x git push --force` → allowed; `nice -n \"\"5>x git push --force` → allowed); fix: set a per-word `quoted` flag in escaped/singleQuoted/doubleQuoted (reset in endWord), treat the word as a descriptor only when it is unset, and add these forbidden rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/134/summary.md",
+      "line": null,
+      "summary": "The summary says a quoted number before `>` or `<` is read as an argument, but `timeout ''5>x git push --force` is still allowed; correct the claim together with the parser fix above.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard-parse.mjs",
+      "line": 127,
+      "summary": "An unquoted `{name}` right before `>`/`<` is a named-descriptor redirection in zsh and bash 4.1+ and is no argument, but the parser keeps it as a word, so the next word is taken as timeout's duration (probed: `timeout {fd}>x 5 git push --force` → allowed, also on main); also on main, so a follow-up is acceptable; fix: drop an unquoted `^\\{[A-Za-z_][A-Za-z0-9_]*\\}$` word before `>`/`<` (not `&>`) and add the row.",
+      "resolution": "wontfix: tried in round 2 and reverted in round 3, because bash 3.2 and dash read `{name}` as an argument and dropping it let through forms main denies; listed as a parser limit in docs/architecture/harness-guard.md and under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "blocker",
+      "file": "tools/hooks/command-guard-parse.mjs",
+      "line": 133,
+      "summary": "DESCRIPTOR always drops an unquoted `{name}` before `>`/`<`, but bash 3.2 (macOS /bin/bash and /bin/sh) and dash pass it as an argument, so the guard reads the next word as a wrapper's value and misses the program (probed: `xargs -E {fd}>/dev/null gh pr merge 1` → allowed, main deny; `sh -c 'xargs -E {fd}>/dev/null gh pr merge 1'` → allowed, main deny; `env -u {fd}>/dev/null git push --force` → allowed, main deny; `xargs -I {fd}>/dev/null git {fd} fill` → allowed, main deny; `nice -n {fd}>x git push --force` → allowed, main deny; `timeout -s {fd}>x 5 git push --force` → allowed, main deny); fix: judge both readings (e.g. emit the segment once with and once without the `{name}` word), or keep `{name}` as a word as main does and list `{name}>` under the parser's limits; add these rows as forbidden.",
+      "resolution": "fixed"
+    }
+  ]
+}

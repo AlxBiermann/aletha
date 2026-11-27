@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "issue": 134,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "git push with &>/dev/null before --force is denied as one command",
+      "command": "echo '{\"tool_input\":{\"command\":\"git push &>/dev/null --force origin x\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/134/P1.txt",
+      "sourceHash": "09ae5cd6673189cca2c4b353263952ab38af3e77997267f2e047df95085995e6",
+      "changeHash": "e92f1f1fcd935ee644edce4e58cb434202da5f7657ab59697bd98dab5c42efbe"
+    },
+    {
+      "id": "P2",
+      "claim": "&& and a lone & stay separators: the redirected gate, echo, sleep and wait are allowed",
+      "command": "test -z \"$(echo '{\"tool_input\":{\"command\":\"pnpm gate --phase static &>/tmp/gate.log && echo ok; sleep 1 & wait\"}}' | node tools/hooks/command-guard.mjs)\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/134/P2.txt",
+      "sourceHash": "09ae5cd6673189cca2c4b353263952ab38af3e77997267f2e047df95085995e6",
+      "changeHash": "e92f1f1fcd935ee644edce4e58cb434202da5f7657ab59697bd98dab5c42efbe"
+    },
+    {
+      "id": "P3",
+      "claim": "the guard table test passes with the #134 rows",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/134/P3.txt",
+      "sourceHash": "09ae5cd6673189cca2c4b353263952ab38af3e77997267f2e047df95085995e6",
+      "changeHash": "e92f1f1fcd935ee644edce4e58cb434202da5f7657ab59697bd98dab5c42efbe"
+    },
+    {
+      "id": "P4",
+      "claim": "a replace string inside git's subcommand under xargs -I is denied",
+      "command": "echo '{\"tool_input\":{\"command\":\"echo l | xargs -I q git credentiaq fiqq\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/134/P4.txt",
+      "sourceHash": "09ae5cd6673189cca2c4b353263952ab38af3e77997267f2e047df95085995e6",
+      "changeHash": "e92f1f1fcd935ee644edce4e58cb434202da5f7657ab59697bd98dab5c42efbe"
+    },
+    {
+      "id": "P5",
+      "claim": "a replace string at the end of an xargs option cluster is denied",
+      "command": "echo '{\"tool_input\":{\"command\":\"xargs -tI sub git sub $OP\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/134/P5.txt",
+      "sourceHash": "09ae5cd6673189cca2c4b353263952ab38af3e77997267f2e047df95085995e6",
+      "changeHash": "e92f1f1fcd935ee644edce4e58cb434202da5f7657ab59697bd98dab5c42efbe"
+    },
+    {
+      "id": "P6",
+      "claim": "the baseline allows the guard file fewer violations than on main",
+      "command": "node -e 'const f=\"tools/hooks/command-guard.mjs\";const sum=(t)=>Object.values(JSON.parse(t).counts[f]??{}).reduce((a,n)=>a+n,0);const base=sum(require(\"node:child_process\").execFileSync(\"git\",[\"show\",\"refs/remotes/origin/main:.aletha/baseline.json\"],{encoding:\"utf8\"}));const here=sum(require(\"node:fs\").readFileSync(\".aletha/baseline.json\",\"utf8\"));console.log(here<base?\"lower\":\"not lower\");process.exit(here<base?0:1)'",
+      "expectExit": 0,
+      "expectOutput": "^lower$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/134/P6.txt",
+      "sourceHash": "09ae5cd6673189cca2c4b353263952ab38af3e77997267f2e047df95085995e6",
+      "changeHash": "e92f1f1fcd935ee644edce4e58cb434202da5f7657ab59697bd98dab5c42efbe"
+    },
+    {
+      "id": "P7",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/134/P7.txt",
+      "sourceHash": "09ae5cd6673189cca2c4b353263952ab38af3e77997267f2e047df95085995e6",
+      "changeHash": "e92f1f1fcd935ee644edce4e58cb434202da5f7657ab59697bd98dab5c42efbe"
+    },
+    {
+      "id": "P8",
+      "claim": "a value option inside an xargs cluster is not read as the program: gh pr merge behind it is denied",
+      "command": "echo '{\"tool_input\":{\"command\":\"xargs -tn 1 gh pr merge\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/134/P8.txt",
+      "sourceHash": "09ae5cd6673189cca2c4b353263952ab38af3e77997267f2e047df95085995e6",
+      "changeHash": "e92f1f1fcd935ee644edce4e58cb434202da5f7657ab59697bd98dab5c42efbe"
+    },
+    {
+      "id": "P9",
+      "claim": "the omp adapter test loads the guard with its new parser module",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/omp-extension.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/134/P9.txt",
+      "sourceHash": "09ae5cd6673189cca2c4b353263952ab38af3e77997267f2e047df95085995e6",
+      "changeHash": "e92f1f1fcd935ee644edce4e58cb434202da5f7657ab59697bd98dab5c42efbe"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Aletha command guard: a credential helper's reply holds a token (`app-token.mjs git-credential`, `git credential fill`); git calls the helper, an agent never needs to. Use `git` and `gh` directly and finish with `node tools/ticket.mjs ship`."}}
