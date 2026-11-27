@@ -4,7 +4,8 @@ import type { ChangeCi, ChangeRow, ChangesCi } from "./metrics.ts";
 
 // K-2 metrics from a GitHub snapshot (`aletha metrics fetch`): the CI attempts, which of them are
 // flaky, which runs belong to a merged change, and the runner minutes of their jobs. Pure; the
-// definitions are in `docs/architecture.md`, "Metrics". The snapshot is read only through
+// definitions are in `docs/architecture/metrics-flake-rate.md` and
+// `docs/architecture/metrics-ci-minutes.md`. The snapshot is read only through
 // `parseGithubSnapshot`.
 
 /**

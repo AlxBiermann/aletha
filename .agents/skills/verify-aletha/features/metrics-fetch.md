@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "packages/cli/src/metrics/jobs.ts"
   - "fixtures/metrics/api/**"
-last_verified: 2026-11-26
+last_verified: 2026-11-27
 status: verified
 ---
 

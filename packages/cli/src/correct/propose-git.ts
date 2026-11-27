@@ -53,7 +53,7 @@ export function bareGit(gitDir: string, guard: Guard): GitRunner {
 }
 
 /** Where a refusal points for the proposal format and the checks. */
-export const FORMAT_HINT = 'docs/architecture.md, "Correction loop"';
+export const FORMAT_HINT = "docs/architecture/correction-loop.md";
 
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

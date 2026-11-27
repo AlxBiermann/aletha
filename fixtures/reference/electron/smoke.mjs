@@ -1,7 +1,8 @@
-// Smoke check of this reference fixture, the contract every fixture keeps (docs/architecture.md,
-// "Reference fixtures"): start the app with a hidden window and a fresh profile, check it like a
-// user over the Chrome DevTools Protocol (an ephemeral port on 127.0.0.1), quit it through the
-// page, check that none of its processes is left, and print `smoke ok: <name>` as the last line.
+// Smoke check of this reference fixture, the contract every fixture keeps
+// (docs/architecture/reference-fixtures.md, "Smoke contract"): start the app with a hidden window
+// and a fresh profile, check it like a user over the Chrome DevTools Protocol (an ephemeral port
+// on 127.0.0.1), quit it through the page, check that none of its processes is left, and print
+// `smoke ok: <name>` as the last line.
 // Node builtins only. Electron's binary is no part of the package install: when it is missing,
 // Electron's own installer downloads the locked version and checks it against the checksums the
 // locked package ships (needs the network).

@@ -138,7 +138,7 @@ function proposalFile(content: unknown): string {
 }
 
 const FIX =
-  'fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"';
+  "fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md";
 
 /** The refusal `propose` prints for the proposal at `path` with `problems`. */
 const refusal = (path: string, problems: readonly string[]) =>
@@ -313,7 +313,7 @@ describe("aletha correct propose", () => {
         "correct propose: doc.json is invalid; check not run",
         "  class: is a queue state (unclassified, dismissed), not the class of a mistake",
         "  level: must be one of architecture, type, lint, ci, test (no doc: prose cannot fail at a commit)",
-        'fix: correct each named key; the format is in docs/architecture.md, "Correction loop"',
+        "fix: correct each named key; the format is in docs/architecture/correction-loop.md",
         "",
       ].join("\n"),
     });

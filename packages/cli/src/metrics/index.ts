@@ -49,7 +49,7 @@ function summaryCommand(): Command {
  */
 export function metricsCommand(): Command {
   const metrics = new Command("metrics").description(
-    "K-2 metrics from git and a GitHub snapshot: merged changes, reverts, evidence (definitions: docs/architecture.md, Metrics)",
+    "K-2 metrics from git and a GitHub snapshot: merged changes, reverts, evidence (definitions: docs/architecture/metrics.md)",
   );
   metrics
     .command("changes")

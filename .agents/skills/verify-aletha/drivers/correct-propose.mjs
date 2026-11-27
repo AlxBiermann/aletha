@@ -24,7 +24,7 @@ const ISSUE = "https://github.com/acme/widgets/issues";
 const QUEUE = ".aletha/corrections.jsonl";
 const CHECK = "checks/evidence.mjs";
 const FIX =
-  'fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"';
+  "fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md";
 
 /** A proposal failing at `commit`; `overrides` replace whole keys. */
 function proposal(commit, overrides = {}) {
@@ -165,7 +165,7 @@ function repoCases({ base, side, head }) {
       [
         `correct propose: ${at("reserved-class.json")} is invalid; check not run`,
         "  class: is a queue state (unclassified, dismissed), not the class of a mistake",
-        'fix: correct each named key; the format is in docs/architecture.md, "Correction loop"',
+        "fix: correct each named key; the format is in docs/architecture/correction-loop.md",
         "",
       ].join("\n"),
     ],
@@ -205,7 +205,7 @@ function pullRequestCases({ head, pr, prHead }) {
         "correct propose: .aletha/proposals/pull-request-ref-missing.json: missing-evidence refused; check not run",
         `  failsAt.pullRequest.bundle: ${PR_BUNDLE} has no ${six} (it holds ${PR_REF})`,
         "  failsAt.pullRequest.number: no commit of HEAD's first-parent history has a subject ending in (#6), as the pull request's squash merge would",
-        `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base ${six}:${six}, then git bundle create ${PR_BUNDLE} ${six} ^base); the rules are in docs/architecture.md, "Correction loop"`,
+        `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base ${six}:${six}, then git bundle create ${PR_BUNDLE} ${six} ^base); the rules are in docs/architecture/correction-loop.md`,
         "",
       ].join("\n"),
     ],

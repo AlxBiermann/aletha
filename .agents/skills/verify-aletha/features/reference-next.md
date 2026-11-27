@@ -1,7 +1,7 @@
 ---
 covers:
   - "fixtures/reference/next/**"
-last_verified: 2026-11-23
+last_verified: 2026-11-27
 status: verified
 ---
 
@@ -9,9 +9,10 @@ status: verified
 
 ## Sub-features
 
-- The Next.js reference fixture (`fixtures/reference/next/`, spec in `docs/architecture.md`,
-  "Reference fixtures") builds for production with its own Next.js into `dist/` and runs under
-  `next start`; `aletha drive web` opens the server-rendered page and works it like a user.
+- The Next.js reference fixture (`fixtures/reference/next/`, spec in
+  `docs/architecture/reference-fixtures.md`) builds for production with its own Next.js into
+  `dist/` and runs under `next start`; `aletha drive web` opens the server-rendered page and works
+  it like a user.
 - The same app as `reference-vite-react`: the page titled `Aletha reference app` has a heading of
   that name, a counter button `Count: 0` that one click raises to `Count: 1`, a todo form (textbox
   `New todo`, button `Add`) that shows the alert `Enter a todo first` and adds nothing on an empty

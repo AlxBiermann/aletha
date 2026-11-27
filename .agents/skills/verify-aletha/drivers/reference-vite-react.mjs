@@ -1,7 +1,7 @@
 // Driver of features/reference-vite-react.md: `aletha drive web` against a production build of
-// the reference fixture fixtures/reference/vite-react/ (docs/architecture.md, "Reference
-// fixtures"). Needs the fixture's own install; builds with its Vite into a temp dir and serves the
-// build from this process on 127.0.0.1, port 0, so no dev or preview server is left running.
+// the reference fixture fixtures/reference/vite-react/ (docs/architecture/reference-fixtures.md).
+// Needs the fixture's own install; builds with its Vite into a temp dir and serves the build from
+// this process on 127.0.0.1, port 0, so no dev or preview server is left running.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, rmSync, rmdirSync, statSync } from "node:fs";
 import { createServer } from "node:http";

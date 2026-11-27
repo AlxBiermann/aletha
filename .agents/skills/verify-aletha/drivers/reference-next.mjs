@@ -1,5 +1,5 @@
 // Driver of features/reference-next.md: `aletha drive web` against the production server of the
-// reference fixture fixtures/reference/next/ (docs/architecture.md, "Reference fixtures"). Needs
+// reference fixture fixtures/reference/next/ (docs/architecture/reference-fixtures.md). Needs
 // the fixture's own install; builds the fixture in place (dist/, git-ignored), starts `next start`
 // on 127.0.0.1 at a free port, and checks that neither Next.js process opened a connection beyond
 // the loopback interface and that the server is gone afterwards.

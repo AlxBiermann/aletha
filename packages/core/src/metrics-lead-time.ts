@@ -3,8 +3,8 @@ import { pullOfChange } from "./metrics-ci.ts";
 import type { ChangeLeadTime, ChangeRow, ChangesLeadTime } from "./metrics.ts";
 
 // K-2 metrics from a GitHub snapshot: lead time, from the start of the work on a change to its
-// merge. Pure; the definitions are in `docs/architecture.md`, "Lead time". All arithmetic is in
-// whole seconds and whole tenths of an hour, so no binary fraction can tip a rounding.
+// merge. Pure; the definitions are in `docs/architecture/metrics-lead-time.md`. All arithmetic is
+// in whole seconds and whole tenths of an hour, so no binary fraction can tip a rounding.
 
 /** Whole seconds since the epoch of an ISO 8601 instant; a fraction of a second is dropped. */
 const epochSeconds = (instant: string) => Math.floor(Date.parse(instant) / 1000);
