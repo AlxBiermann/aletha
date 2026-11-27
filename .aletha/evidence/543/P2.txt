@@ -1,0 +1,4 @@
+lowered: packages/cli/src/evidence/args.ts: complexity 2 → 1
+ratchet update: wrote .aletha/baseline.json, 1 count(s) lowered, 44 violation(s) remain
+Checking formatting...
+All matched files use Prettier code style!
