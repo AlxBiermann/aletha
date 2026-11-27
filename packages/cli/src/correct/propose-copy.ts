@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import {
   constants,
   copyFileSync,
@@ -16,6 +15,7 @@ import { dirname, join, posix } from "node:path";
 import { git } from "./propose-git.ts";
 import type { GitRunner } from "./propose-git.ts";
 import { CorrectFailure } from "./queue.ts";
+import { runGrouped } from "./propose-run.ts";
 import type { Guard } from "./propose-run.ts";
 
 /** Prefix of the temp directory holding both copies (`fails-at/`, `working-tree/`). */
@@ -68,35 +68,43 @@ export function copyWorkingTree(root: string, files: ReadonlySet<string>, dest: 
   }
 }
 
-/** Runs `command args` outside the repository; a failure refuses with `what` and its stderr. */
-function mustRun(what: string, command: string, args: readonly string[], cwd: string): void {
-  const result = spawnSync(command, args, { cwd, encoding: "utf8" });
-  const problem = result.error?.message ?? (result.status === 0 ? null : result.stderr.trim());
+/**
+ * Runs `argv` outside the repository, awaited in `guard.groups` (`runGrouped`); a failure refuses
+ * with `what` and its stderr.
+ */
+async function mustRun(
+  what: string,
+  [command, ...args]: readonly [string, ...string[]],
+  cwd: string,
+  guard: Guard,
+): Promise<void> {
+  const result = await runGrouped(command, args, { cwd, env: process.env }, guard);
+  const problem = result.error ?? (result.status === 0 ? null : result.stderr.trim());
   if (problem !== null) throw new CorrectFailure([`correct propose: cannot ${what}: ${problem}`]);
 }
 
 /**
  * Writes the files of `commit` into the new directory `dest`, read from git's object store with
- * `git archive` (attributes such as `export-ignore` apply) into a tar file next to it, which is
- * removed again. `read` runs git in the repository holding the commit: the working repository,
- * or the temporary one a pull request's bundle was read into. That repository is only read: no
- * worktree, checkout or index change.
+ * `git archive` (attributes such as `export-ignore` apply) into a tar file next to it in
+ * `copyRoot`, which is removed again; `tar` runs in `guard.groups`. `read` runs git in the
+ * repository holding the commit: the working repository, or the temporary one a pull request's
+ * bundle was read into. That repository is only read: no worktree, checkout or index change.
  */
-export function extractCommit(
+export async function extractCommit(
   read: GitRunner,
   commit: string,
-  copyRoot: string,
-  dest: string,
-): void {
+  { copyRoot, dest }: { readonly copyRoot: string; readonly dest: string },
+  guard: Guard,
+): Promise<void> {
   const tar = join(copyRoot, "commit.tar");
-  const archive = read(["archive", "--format=tar", "-o", tar, commit]);
+  const archive = await read(["archive", "--format=tar", "-o", tar, commit]);
   if (archive.status !== 0) {
     throw new CorrectFailure([
       `correct propose: \`git archive ${commit}\` failed: ${archive.stderr.trim()}`,
     ]);
   }
   mkdirSync(dest);
-  mustRun(`extract the files of ${commit}`, "tar", ["-xf", tar, "-C", dest], copyRoot);
+  await mustRun(`extract the files of ${commit}`, ["tar", "-xf", tar, "-C", dest], copyRoot, guard);
   rmSync(tar);
 }
 

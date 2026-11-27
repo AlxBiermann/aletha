@@ -1,6 +1,6 @@
 import { realpathSync, rmSync } from "node:fs";
 import { delimiter, isAbsolute, relative, sep } from "node:path";
-import { ProcessGroups, forwardSignals, runShell } from "../process/index.ts";
+import { ProcessGroups, forwardSignals, runShell, superviseGroup } from "../process/index.ts";
 import type { ShellRun } from "../process/index.ts";
 
 /**
@@ -91,8 +91,10 @@ export function removeDirs(dirs: readonly string[]): void {
  * Installs SIGINT, SIGTERM and SIGHUP handlers (`forwardSignals`) before the first copy or spawn
  * (#215): a signal kills the running group, removes the copies and is raised again, so `propose`
  * ends as it would have. A group joins `guard.groups` in the same step as its spawn, and a handler
- * runs only from the event loop, so none is missed. Returns the guard to fill and the handlers'
- * remover.
+ * runs only from the event loop, so none is missed. Every process `propose` runs while they are
+ * installed is awaited (`runGrouped`, `runInCopy`): a signal that arrives while one runs is
+ * dispatched then, not dropped when `propose` ends with no later await (#417). Returns the guard
+ * to fill and the handlers' remover.
  */
 export function guardSignals(): { guard: Guard; release: () => void } {
   const guard: Guard = { groups: new ProcessGroups(), dirs: [] };
@@ -118,4 +120,45 @@ export function runInCopy(
   const budget = AbortSignal.timeout(limits.timeoutSeconds * 1000);
   const options = { cwd, env: limits.env, maxChars: MAX_OUTPUT_CHARS };
   return runShell(command, options, { groups: guard.groups, budget });
+}
+
+/** How a process `runGrouped` ran ended, with stdout and stderr apart; `error` when not spawned. */
+export interface GroupedRun {
+  readonly status: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly error: string | null;
+}
+
+/** The budget of a `runGrouped` process: none, as `spawnSync` had none; a signal ends it. */
+const UNLIMITED = new AbortController().signal;
+
+/**
+ * Runs `command args` (git, tar) as the leader of a new process group on the CLI's one runner
+ * (`superviseGroup`), in `guard.groups` while it runs, and collects its stdout and stderr until
+ * its pipes close. Awaited, it lets the event loop dispatch a signal that arrives meanwhile, which
+ * kills the group (#417).
+ */
+export async function runGrouped(
+  command: string,
+  args: readonly string[],
+  options: { readonly cwd: string; readonly env: NodeJS.ProcessEnv },
+  guard: Guard,
+): Promise<GroupedRun> {
+  const group = superviseGroup(
+    command,
+    args,
+    { ...options, stdio: ["ignore", "pipe", "pipe"] },
+    { groups: guard.groups, budget: UNLIMITED },
+  );
+  const out = { stdout: "", stderr: "" };
+  const collect =
+    (stream: keyof typeof out) =>
+    (chunk: string): void => {
+      out[stream] += chunk;
+    };
+  group.child.stdout?.setEncoding("utf8").on("data", collect("stdout"));
+  group.child.stderr?.setEncoding("utf8").on("data", collect("stderr"));
+  const { code, error } = await group.ended;
+  return { status: code, ...out, error };
 }

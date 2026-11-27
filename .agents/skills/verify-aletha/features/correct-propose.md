@@ -4,7 +4,7 @@ covers:
   - "packages/core/src/correction.ts"
   - "packages/cli/src/correct/propose*"
   - "packages/cli/src/correct/index.ts"
-last_verified: 2026-11-26
+last_verified: 2026-11-27
 status: verified
 ---
 
@@ -118,7 +118,12 @@ status: verified
   side never reached has no file.
 - The copies are removed on every way out. SIGINT, SIGTERM and SIGHUP handlers are installed
   before the temp directory exists: they kill the running group, remove the copies and raise the
-  signal again, so `propose` ends by it.
+  signal again, so `propose` ends by it (exit 130, 143 or 129 in a shell, as `gate run` and
+  `verify` end). From then on every git and `tar` call (reading a pull request's bundle,
+  `git archive`, extracting) runs awaited in its own process group on the CLI's process-group
+  runner (`superviseGroup`), so a signal that arrives while one runs is handled then and kills
+  it, also when `propose` would end without a check run (`--no-run` on a pull request commit, a
+  check file refused at the cited commit; #417).
 
 ## How to get to it (user POV)
 
@@ -206,3 +211,6 @@ exactly `missing-evidence 2` and the triage line.
 - The tests that kill a check (`--timeout`, SIGTERM, SIGTERM inside `spawn`) see its `sleep` end
   through a FIFO the check opened before starting it (`exec 3>x.fifo`, or fd 3 handed to the
   shell at spawn): the read ends when the last holder exits, so no timer polls the PID (#407).
+- The SIGTERM-during-git test puts a `git` on `PATH` that sends SIGTERM to its parent and then
+  runs the real git, triggered by a subcommand word (`unbundle`, `archive`): the signal arrives
+  while git runs, by event, with no sleep or timer (#417).

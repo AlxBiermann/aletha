@@ -163,7 +163,9 @@ interface Validated extends Omit<Proof, "committable" | "gitDir"> {
  * Prints what the proposal cites (`cites`, then where the commit is), reading a pull request's
  * bundle into a temporary repository first, then proves the check unless `--no-run`. The signal
  * handlers are in place before the first temp directory exists; every way out removes them all.
- * An ancestor of `HEAD` under `--no-run` needs no temp directory, so no handlers either.
+ * Every process run in between is awaited, so a signal that arrives while one runs ends `propose`
+ * by it even when `propose` would then end without a check run (#417). An ancestor of `HEAD`
+ * under `--no-run` needs no temp directory, so no handlers either.
  */
 async function citeAndProve(validated: Validated, cites: string): Promise<void> {
   const { root, file, proposal, committable } = validated;
@@ -177,7 +179,7 @@ async function citeAndProve(validated: Validated, cites: string): Promise<void> 
     const citation =
       pullRequest === undefined
         ? { gitDir: null, lines: ["an ancestor of HEAD"] }
-        : citePullRequest({ root, file, proposal, pullRequest }, guard);
+        : await citePullRequest({ root, file, proposal, pullRequest }, guard);
     const [where = "", ...compare] = citation.lines;
     console.log([`${cites}, ${where}`, ...compare].join("\n"));
     if (committable === null) {

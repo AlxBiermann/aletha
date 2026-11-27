@@ -3,7 +3,7 @@ import { join, posix } from "node:path";
 import { squashCloseProblem, squashMergeOf } from "@aletha/core";
 import type { CorrectionProposal, HistorySubject, ProposalPullRequest } from "@aletha/core";
 import { makeCopyRoot } from "./propose-copy.ts";
-import { FORMAT_HINT, bareGit, git } from "./propose-git.ts";
+import { FORMAT_HINT, bareGit, groupGit } from "./propose-git.ts";
 import type { GitRunner } from "./propose-git.ts";
 import type { Guard } from "./propose-run.ts";
 import { CorrectFailure } from "./queue.ts";
@@ -26,8 +26,8 @@ export interface PullRequestCitation {
 }
 
 /** `stdout` of `git <args>` trimmed; a failure refuses, naming the command and git's message. */
-function mustGit(read: GitRunner, args: readonly string[]): string {
-  const result = read(args);
+async function mustGit(read: GitRunner, args: readonly string[]): Promise<string> {
+  const result = await read(args);
   if (result.status === 0) return result.stdout.trim();
   throw new CorrectFailure([
     `correct propose: \`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`,
@@ -35,8 +35,8 @@ function mustGit(read: GitRunner, args: readonly string[]): string {
 }
 
 /** Whether `ancestor` is `descendant` or one of its ancestors; refuses when git cannot tell. */
-function isAncestor(read: GitRunner, ancestor: string, descendant: string): boolean {
-  const result = read(["merge-base", "--is-ancestor", ancestor, descendant]);
+async function isAncestor(read: GitRunner, ancestor: string, descendant: string): Promise<boolean> {
+  const result = await read(["merge-base", "--is-ancestor", ancestor, descendant]);
   if (result.status === 0 || result.status === 1) return result.status === 0;
   throw new CorrectFailure([
     `correct propose: \`git merge-base --is-ancestor ${ancestor} ${descendant}\` failed: ${result.stderr.trim()}`,
@@ -45,16 +45,21 @@ function isAncestor(read: GitRunner, ancestor: string, descendant: string): bool
 
 /**
  * A new bare repository in a temp directory in `guard`'s keeping, of the object format of the
- * repository at `root`, that reads that repository's objects through `objects/info/alternates`
- * and writes its own: what it receives never reaches the repository. No template, so no hooks.
+ * repository `repo` runs git in, that reads that repository's objects through
+ * `objects/info/alternates` and writes its own: what it receives never reaches the repository.
+ * No template, so no hooks.
  */
-function borrowingRepository(root: string, guard: Guard): string {
-  const repo: GitRunner = (args) => git(args, root);
-  const objects = mustGit(repo, ["rev-parse", "--path-format=absolute", "--git-path", "objects"]);
-  const format = mustGit(repo, ["rev-parse", "--show-object-format"]);
+async function borrowingRepository(repo: GitRunner, guard: Guard): Promise<string> {
+  const objects = await mustGit(repo, [
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-path",
+    "objects",
+  ]);
+  const format = await mustGit(repo, ["rev-parse", "--show-object-format"]);
   const gitDir = join(makeCopyRoot(guard), "pull-request.git");
   mkdirSync(gitDir);
-  mustGit(bareGit(gitDir), [
+  await mustGit(bareGit(gitDir, guard), [
     "init",
     "--quiet",
     "--bare",
@@ -81,14 +86,18 @@ function gitMessage(stderr: string, full: string, shown: string): string {
  * repository) and `git bundle unbundle`, which writes its objects and prints its refs, setting
  * none. Returns the refs by name, or the problem.
  */
-function readBundle(read: GitRunner, full: string, shown: string): Map<string, string> | string {
+async function readBundle(
+  read: GitRunner,
+  full: string,
+  shown: string,
+): Promise<Map<string, string> | string> {
   const at = `failsAt.pullRequest.bundle: ${shown}`;
   // Not `--quiet`: it also silences the prerequisites a failing bundle lacks.
-  const verify = read(["bundle", "verify", full]);
+  const verify = await read(["bundle", "verify", full]);
   if (verify.status !== 0) {
     return `${at} does not verify: ${gitMessage(verify.stderr, full, shown)}`;
   }
-  const unbundle = read(["bundle", "unbundle", full]);
+  const unbundle = await read(["bundle", "unbundle", full]);
   if (unbundle.status !== 0) {
     return `${at} cannot be read: ${gitMessage(unbundle.stderr, full, shown)}`;
   }
@@ -112,20 +121,20 @@ interface Tips {
  * it is not the bundle's ref or one of its ancestors, it is an ancestor of `HEAD` (cite it without
  * `pullRequest`), or it shares no history with `HEAD`.
  */
-function commitProblem(read: GitRunner, commit: string, tips: Tips): string | null {
+async function commitProblem(read: GitRunner, commit: string, tips: Tips): Promise<string | null> {
   const at = `failsAt.commit: ${commit}`;
-  const peeled = read(["rev-parse", "--verify", "--quiet", `${commit}^{commit}`]);
+  const peeled = await read(["rev-parse", "--verify", "--quiet", `${commit}^{commit}`]);
   if (
     peeled.status !== 0 ||
     peeled.stdout.trim() !== commit ||
-    !isAncestor(read, commit, tips.prHead)
+    !(await isAncestor(read, commit, tips.prHead))
   ) {
     return `${at} is not ${tips.ref} of the bundle or one of its ancestors`;
   }
-  if (isAncestor(read, commit, tips.head)) {
+  if (await isAncestor(read, commit, tips.head)) {
     return `${at} is an ancestor of HEAD; cite it without failsAt.pullRequest`;
   }
-  const base = read(["merge-base", commit, tips.head]);
+  const base = await read(["merge-base", commit, tips.head]);
   if (base.status === 0) return null;
   if (base.status === 1) return `${at} shares no history with HEAD`;
   throw new CorrectFailure([
@@ -134,12 +143,15 @@ function commitProblem(read: GitRunner, commit: string, tips: Tips): string | nu
 }
 
 /**
- * The squash merge of the pull request on `HEAD`'s first-parent history and its problems: none
- * there, or one that does not close the ticket of a review record `failsAt.source`.
+ * The squash merge of the pull request on `HEAD`'s first-parent history of the repository `repo`
+ * runs git in, and its problems: none there, or one that does not close the ticket of a review
+ * record `failsAt.source`.
  */
-function squashMerge(root: string, input: PullRequestInput): { sha: string; problems: string[] } {
-  const repo: GitRunner = (args) => git(args, root);
-  const log = mustGit(repo, ["log", "--first-parent", "--format=%H%x00%s", "HEAD"]);
+async function squashMerge(
+  repo: GitRunner,
+  input: PullRequestInput,
+): Promise<{ sha: string; problems: string[] }> {
+  const log = await mustGit(repo, ["log", "--first-parent", "--format=%H%x00%s", "HEAD"]);
   const history: HistorySubject[] = log.split("\n").map((line) => {
     const [sha = "", subject = ""] = line.split("\0");
     return { sha, subject };
@@ -150,7 +162,7 @@ function squashMerge(root: string, input: PullRequestInput): { sha: string; prob
     const problem = `failsAt.pullRequest.number: no commit of HEAD's first-parent history has a subject ending in (#${String(number)}), as the pull request's squash merge would`;
     return { sha: "", problems: [problem] };
   }
-  const message = mustGit(repo, ["log", "-1", "--format=%B", sha]);
+  const message = await mustGit(repo, ["log", "-1", "--format=%B", sha]);
   const problem = squashCloseProblem(
     { number, merge: sha, message },
     input.proposal.failsAt.source,
@@ -164,10 +176,10 @@ function shellWord(path: string): string {
 }
 
 /** The problems of the bundle and the cited commit in it, and the bundle's head of the ref. */
-function bundleProblems(read: GitRunner, input: PullRequestInput, head: string) {
+async function bundleProblems(read: GitRunner, input: PullRequestInput, head: string) {
   const shown = posix.normalize(input.pullRequest.bundle);
   const ref = `refs/pull/${String(input.pullRequest.number)}/head`;
-  const refs = readBundle(read, join(input.root, shown), shown);
+  const refs = await readBundle(read, join(input.root, shown), shown);
   if (typeof refs === "string") return { prHead: "", problems: [refs] };
   const prHead = refs.get(ref);
   if (prHead === undefined) {
@@ -177,7 +189,7 @@ function bundleProblems(read: GitRunner, input: PullRequestInput, head: string) 
       problems: [`failsAt.pullRequest.bundle: ${shown} has no ${ref} (it holds ${held})`],
     };
   }
-  const problem = commitProblem(read, input.proposal.failsAt.commit, { head, ref, prHead });
+  const problem = await commitProblem(read, input.proposal.failsAt.commit, { head, ref, prHead });
   return { prHead, problems: problem === null ? [] : [problem] };
 }
 
@@ -186,14 +198,19 @@ function bundleProblems(read: GitRunner, input: PullRequestInput, head: string) 
  * cited commit is that head or an ancestor of it, not an ancestor of `HEAD` but sharing history
  * with it, and `HEAD`'s first-parent history holds the squash merge of `<n>` (closing the ticket
  * of a review record `failsAt.source`). The bundle is read into a temporary bare repository in
- * `guard`'s keeping, never into the repository. Refuses with every problem and a `fix:` line.
+ * `guard`'s keeping, never into the repository; every git call is awaited in `guard.groups`.
+ * Refuses with every problem and a `fix:` line.
  */
-export function citePullRequest(input: PullRequestInput, guard: Guard): PullRequestCitation {
+export async function citePullRequest(
+  input: PullRequestInput,
+  guard: Guard,
+): Promise<PullRequestCitation> {
   const { root, file, proposal, pullRequest } = input;
-  const head = mustGit((args) => git(args, root), ["rev-parse", "--verify", "HEAD^{commit}"]);
-  const squash = squashMerge(root, input);
-  const gitDir = borrowingRepository(root, guard);
-  const bundle = bundleProblems(bareGit(gitDir), input, head);
+  const repo = groupGit(root, guard);
+  const head = await mustGit(repo, ["rev-parse", "--verify", "HEAD^{commit}"]);
+  const squash = await squashMerge(repo, input);
+  const gitDir = await borrowingRepository(repo, guard);
+  const bundle = await bundleProblems(bareGit(gitDir, guard), input, head);
   const problems = [...bundle.problems, ...squash.problems];
   const ref = `refs/pull/${String(pullRequest.number)}/head`;
   const shown = shellWord(posix.normalize(pullRequest.bundle));
