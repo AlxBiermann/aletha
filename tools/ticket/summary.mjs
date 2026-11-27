@@ -1,8 +1,9 @@
 // The agent's summary for the owner (`.aletha/evidence/<N>/summary.md`) and the top of the PR body
-// `ship` builds from it: lint, parse, the owner's to-dos, the transition, and the one-line heads of
-// the evidence and review sections. Pure; no IO.
+// `ship` builds from it: lint, parse, the owner's to-dos, and the one-line heads of the evidence
+// and review sections. Pure; no IO.
 import { SUMMARY_FILE, summaryPath } from "../lib/evidence-bundle.mjs";
 import { SEVERITIES, reviewRequired } from "../review.mjs";
+import { SCAN_START, scanLine } from "./summary-fences.mjs";
 
 /** The H2 sections of `summary.md`, in their order. */
 export const SUMMARY_SECTIONS = [
@@ -29,20 +30,14 @@ const MAX_SUMMARY_CHARS = 900;
 const SHOWN_HITS = 3;
 const ORDER = SUMMARY_SECTIONS.join(", ");
 const BULLET = /^[-*+] /;
-/** A fence marker: a run of 3+ backticks or tildes, with its indentation. */
-const FENCE = /^(\s*)(`{3,}|~{3,})/;
-/** A line that closes a fence: the marker alone. */
-const BARE_FENCE = /^\s*(`{3,}|~{3,})\s*$/;
-/** A list item marker at any indentation: the lines after it may be indented further. */
-const ITEM = /^\s*([-*+]|\d+[.)])\s/;
 const CODE_SPAN = /(`+)[\s\S]*?\1/g;
 /** `TODO`, `TBD`, or `<…>` with no space after `<` that is no URL autolink. */
 const PLACEHOLDER = /\b(TODO|TBD)\b|<(?!https?:\/\/)[^\s<>][^<>\n]*>/;
 /**
- * Headings GitHub renders that are no `## ` line: `#` after indentation or after a bullet or
- * quote marker, or a `=`/`-` underline.
+ * Headings GitHub renders that are no `## ` line: `#` after indentation or after any run of bullet
+ * and quote markers (`- - ## X`, `> > ## X`, `- > # X`), or a `=`/`-` underline.
  */
-const NESTED_HEADING = /^(\s+|\s*([-*+]|\d+[.)]|>)\s+)#{1,6}(\s|$)/;
+const NESTED_HEADING = /^(?:\s+|\s*(?:(?:[-*+]|\d+[.)])\s+|>\s*)+)#{1,6}(?:\s|$)/;
 const UNDERLINE = /^ {0,3}(=+|-+)\s*$/;
 const ISSUE_REF = String.raw`(?:[\w.-]+\/[\w.-]+#\d+|#\d+|https?:\/\/github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+)`;
 const CLOSING = new RegExp(
@@ -50,12 +45,14 @@ const CLOSING = new RegExp(
   "i",
 );
 
+/** The button of the admin bypass, as GitHub labels it under a PR the owner cannot approve. */
+export const BYPASS_BUTTON = "Merge without waiting for requirements to be met (bypass rules)";
+
 export const MERGE_TODOS = {
   auto: "Nothing: merges automatically when the checks are green.",
   approve:
     'Approve as code owner ("Review changes" → "Approve" → "Submit review"), then click "Enable auto-merge": GitHub squashes it once the branch is up to date and the checks are green (when it already is, the button reads "Squash and merge").',
-  bypass:
-    'Merge with "Merge without waiting for requirements to be met (bypass rules)": your own account opened this PR, so you cannot approve it. Check that gate, gate-exec and workflow-lint are green first; the bypass does not enforce them.',
+  bypass: `Merge with "${BYPASS_BUTTON}": your own account opened this PR, so you cannot approve it. Check that gate, gate-exec and workflow-lint are green first; the bypass does not enforce them.`,
 };
 /**
  * GitHub keeps an approval across a merge of main that leaves the PR's diff unchanged, whether the
@@ -63,29 +60,6 @@ export const MERGE_TODOS = {
  * changes the diff (an agent's commit, a conflict resolution) dismisses every approval (#225).
  */
 export const UPDATE_BRANCH_TODO = `Click "Update branch" whenever GitHub shows this branch behind main: it keeps approvals and an enabled auto-merge, because GitHub dismisses an approval only when the PR's own diff changes, and merging main leaves it unchanged. Ask the agent to ship again instead when GitHub shows a conflict, or when the gate turns red after an update (main changed lines within 3 lines of this PR's changes): the re-ship dismisses every approval and cancels auto-merge, so do the first step again after it. Once you have approved and enabled auto-merge, the orchestrator's \`node tools/ticket.mjs keep-current\` updates this PR for you when main moves.`;
-
-/**
- * The fence open after `line`, given the one open before it (`fence`, null: none) and whether the
- * line sits in a list item (`inItem`). A fence opens at an indentation of at most three spaces, or
- * deeper under a list item (elsewhere four spaces make an indented code block); only a bare marker
- * of the same kind and at least the same length closes it.
- */
-function nextFence(fence, line, inItem) {
-  if (fence !== null) {
-    const marker = BARE_FENCE.exec(line)?.[1];
-    const closes = marker !== undefined && marker[0] === fence[0] && marker.length >= fence.length;
-    return closes ? null : fence;
-  }
-  const match = FENCE.exec(line);
-  if (match === null) return null;
-  return match[1].length <= 3 || inItem ? match[2] : null;
-}
-
-/** Whether a line outside code leaves the list item state `inItem` on. */
-function staysInItem(inItem, line) {
-  if (ITEM.test(line)) return true;
-  return inItem && (line.trim() === "" || /^\s/.test(line));
-}
 
 /** Whether `line` underlines the line `prev` (a scanned entry) into a heading. */
 function underlines(line, prev) {
@@ -103,22 +77,20 @@ function classify(line, n, code, prev) {
 
 /**
  * Lines of `text` as `{ n, line, h2, h1, stray, code }` (`code`: inside, opening or closing a
- * fenced block), and `unclosed`, the line of a fence still open at the end, or null.
+ * fenced block), `faults` (`{ n, fault }`: fence layouts GitHub renders otherwise), and
+ * `unclosed`, the line of a fence still open at the end, or null.
  */
 function scan(text) {
   const entries = [];
-  let fence = null;
-  let opened = null;
-  let inItem = false;
+  const faults = [];
+  let state = SCAN_START;
   for (const [i, line] of text.replace(/\r\n?/g, "\n").split("\n").entries()) {
-    const next = nextFence(fence, line, inItem);
-    const code = fence !== null || next !== null;
-    if (fence === null && next !== null) opened = i + 1;
-    if (!code) inItem = staysInItem(inItem, line);
-    fence = next;
-    entries.push(classify(line, i + 1, code, entries.at(-1)));
+    const result = scanLine(state, line, i + 1);
+    state = result.state;
+    if (result.fault !== null) faults.push({ n: i + 1, fault: result.fault });
+    entries.push(classify(line, i + 1, result.code, entries.at(-1)));
   }
-  return { entries, unclosed: fence === null ? null : opened };
+  return { entries, faults, unclosed: state.fence?.n ?? null };
 }
 
 /** The lines of `text` grouped under their `## ` heading: `[{ name, n, lines }]`, plus `before`. */
@@ -250,9 +222,9 @@ function within(sections, n) {
 
 /**
  * Problems outside the sections' text: `# ` headings, other heading forms (indented `#`, a `=` or
- * `-` underline), text before the first section, and a code fence never closed (`unclosed`).
+ * `-` underline), and text before the first section.
  */
-function outlineProblems({ before, sections }, unclosed) {
+function outlineProblems({ before, sections }) {
   const only = 'the file has only the five "## " sections';
   const errors = [...before, ...sections.flatMap((s) => s.lines)].flatMap((entry) => {
     if (entry.h1) return [`line ${entry.n}: a "# " heading; ${only}`];
@@ -265,6 +237,12 @@ function outlineProblems({ before, sections }, unclosed) {
   });
   const text = before.find((e) => !e.h1 && e.line.trim() !== "");
   if (text) errors.push(`line ${text.n}: text before "## ${SUMMARY_SECTIONS[0]}"`);
+  return errors;
+}
+
+/** Problems of the code fences (`scan`): layouts GitHub renders otherwise, a fence never closed. */
+function fenceProblems(sections, { faults, unclosed }) {
+  const errors = faults.map(({ n, fault }) => `line ${n}: ${within(sections, n)}${fault}`);
   if (unclosed !== null) {
     errors.push(
       `line ${unclosed}: ${within(sections, unclosed)}opens a code fence that is never closed; close it, or it swallows the rest of the PR body`,
@@ -282,7 +260,7 @@ function outlineProblems({ before, sections }, unclosed) {
  */
 export function lintSummary(text) {
   const parsed = blocks(text);
-  const { entries, unclosed } = scan(text);
+  const scanned = scan(text);
   const known = parsed.sections.filter(
     (s, i) =>
       SUMMARY_SECTIONS.includes(s.name) &&
@@ -290,8 +268,9 @@ export function lintSummary(text) {
       content(s.lines) !== "",
   );
   const errors = [
-    ...headingProblems(parsed.sections, entries.length),
-    ...outlineProblems(parsed, unclosed),
+    ...headingProblems(parsed.sections, scanned.entries.length),
+    ...outlineProblems(parsed),
+    ...fenceProblems(parsed.sections, scanned),
     ...known.flatMap(sectionProblems),
   ];
   const lineOf = (error) => Number(/^line (\d+)/.exec(error)?.[1] ?? 0);
@@ -314,11 +293,6 @@ export function parseSummary(text) {
   return { sections: map, afterMerge };
 }
 
-/** Whether the judge on origin/main (its bundle module's text, null: unreadable) knows the file. */
-export function judgeKnowsSummary(judgeSource) {
-  return judgeSource === null || judgeSource.includes(SUMMARY_FILE);
-}
-
 function refuse(cause, next = SUMMARY_HINT) {
   return { refuse: true, cause, next };
 }
@@ -326,26 +300,12 @@ function refuse(cause, next = SUMMARY_HINT) {
 /**
  * What `ship` does with the summary of `issue`: `{ summary, fallback }` (`summary` from
  * `parseSummary`, or null and `fallback` naming why there is none) or `{ refuse, cause, next }`.
- * `text`/`errors` from `readSummary`; `judgeKnows` from `judgeKnowsSummary`; `changed` the
- * branch's changed files. The file is required when the judge knows it and the diff changes more
- * than Markdown outside the evidence folder (the `review` condition); while the judge does not
- * know it, CI would reject it, so it must be absent.
+ * `text`/`errors` from `readSummary`; `changed` the branch's changed files. The file is required
+ * when the diff changes more than Markdown outside the evidence folder (the `review` condition).
  */
-export function summaryDecision({ issue, read, judgeKnows, changed }) {
+export function summaryDecision({ issue, read, changed }) {
   const file = summaryPath(issue);
   if (read.errors.length) return refuse(read.errors.join("\n"));
-  if (!judgeKnows) {
-    if (read.text === null) {
-      return {
-        summary: null,
-        fallback: `the judge on origin/main does not know \`${SUMMARY_FILE}\` yet, so this branch carries none`,
-      };
-    }
-    return refuse(
-      `${file}: the judge on origin/main does not know ${SUMMARY_FILE} yet, so CI would reject the file`,
-      `delete ${file}, then ship again; ship builds a generated summary until origin/main's tools/lib/evidence-bundle.mjs names ${SUMMARY_FILE}`,
-    );
-  }
   if (read.text === null) {
     if (reviewRequired(changed)) return refuse(`${file} is missing`);
     return {
@@ -371,13 +331,16 @@ function plural(n, one, many = `${one}s`) {
 }
 
 /**
- * Whether the code owner's own account opened the PR. `opener`: the login that opened it, or null
- * for the shared login, which is the owner's account (`identity.agent` `shared`). GitHub logins
- * compare without case.
+ * How the code owner merges a PR that needs him: `bypass` when his own account opened it (GitHub
+ * lets no one approve his own PR), else `approve`. `opener`: the login that opened it, or null for
+ * the shared login, which is the owner's account (`identity.agent` `shared`); `codeOwner`:
+ * `policy.codeOwner`, undefined without one. GitHub logins compare without case. The PR body's
+ * to-do (`MERGE_TODOS`) and `ship`'s `waiting for:` line (`humanMergeHint`) both follow it.
  */
-function openedByCodeOwner(opener, codeOwner) {
-  if (codeOwner === undefined) return false;
-  return opener === null || opener.toLowerCase() === codeOwner.toLowerCase();
+export function codeOwnerMerge(opener, codeOwner) {
+  if (codeOwner === undefined) return "approve";
+  const own = opener === null || opener.toLowerCase() === codeOwner.toLowerCase();
+  return own ? "bypass" : "approve";
 }
 
 function mergeTodo({ plan, hits, opener, codeOwner }) {
@@ -385,7 +348,7 @@ function mergeTodo({ plan, hits, opener, codeOwner }) {
   if (hits.length === 0) {
     return `Merge by hand ("Squash and merge" once the checks are green): ${plan.reason}.`;
   }
-  return openedByCodeOwner(opener, codeOwner) ? MERGE_TODOS.bypass : MERGE_TODOS.approve;
+  return MERGE_TODOS[codeOwnerMerge(opener, codeOwner)];
 }
 
 function hitsTodo(hits) {

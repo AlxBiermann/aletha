@@ -2,20 +2,14 @@
 // recorded criteria change, the owner's summary, the PR's evidence section, and the gate.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  criteriaPath,
-  judgeBundleSource,
-  readBundle,
-  readSummary,
-  runFailure,
-} from "../../lib/evidence-bundle.mjs";
+import { criteriaPath, readBundle, readSummary, runFailure } from "../../lib/evidence-bundle.mjs";
 import { changedFiles } from "../../lib/git.mjs";
 import { ROOT, run } from "../../lib/sh.mjs";
 import { say } from "../cli.mjs";
-import { criteriaRequired, criteriaVerdict, recordCriteriaChange } from "../criteria.mjs";
+import { criteriaVerdict, recordCriteriaChange } from "../criteria.mjs";
 import { frozenCriteria, liveCriteria, today } from "../frozen-criteria.mjs";
 import { Refusal, gitOk, parsePorcelainZ, tail } from "../github.mjs";
-import { judgeKnowsSummary, summaryDecision } from "../summary.mjs";
+import { summaryDecision } from "../summary.mjs";
 
 /** Paths with uncommitted changes (tracked or untracked) outside `exceptDir`. */
 export function dirtyOutside(exceptDir) {
@@ -28,7 +22,6 @@ export function shipSummary(n) {
   const decision = summaryDecision({
     issue: n,
     read: readSummary(ROOT, n),
-    judgeKnows: judgeKnowsSummary(judgeBundleSource()),
     changed: changedFiles(),
   });
   if (decision.refuse) throw new Refusal(decision.cause, decision.next);
@@ -101,12 +94,6 @@ export function runGate() {
 function recordChange(n, body, reason) {
   const frozen = frozenCriteria(n);
   if (frozen === null) {
-    if (!criteriaRequired(judgeBundleSource())) {
-      throw new Refusal(
-        `--criteria-changed: the criteria of #${n} are not frozen, so there is nothing to record`,
-        "ship again without --criteria-changed",
-      );
-    }
     const { cause, next } = criteriaVerdict({ frozen, liveHash: "", issue: n });
     throw new Refusal(cause, next);
   }

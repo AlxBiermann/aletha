@@ -1,6 +1,6 @@
-// Proof criteria frozen at `start`: normalise, hash, freeze, verdict, recorded changes, the judge
-// transition, and the PR's criteria section. Pure; no IO.
-import { CRITERIA_FILE, criteriaPath, textHash } from "../lib/evidence-bundle.mjs";
+// Proof criteria frozen at `start`: normalise, hash, freeze, verdict, recorded changes, and the
+// PR's criteria section. Pure; no IO.
+import { criteriaPath, textHash } from "../lib/evidence-bundle.mjs";
 import { codeSpan } from "../review.mjs";
 import { parseSections } from "./body.mjs";
 
@@ -60,16 +60,6 @@ export function recordCriteriaChange(frozen, { liveHash, reason, at }) {
   return { ...frozen, changes: [...frozen.changes, { at, hash: liveHash, reason }] };
 }
 
-/**
- * Transition from tools without frozen criteria: whether a ticket branch must carry
- * `criteria.json`. CI judges with origin/main's tools, whose evidence-folder allowlist rejects a
- * file it does not know, so nothing is frozen while that judge's bundle module (`judgeSource`,
- * its text) does not name it. Null (origin/main unreadable) fails closed.
- */
-export function criteriaRequired(judgeSource) {
-  return judgeSource === null || judgeSource.includes(CRITERIA_FILE);
-}
-
 /** Lines of `before` missing in `after` (`removed`) and the reverse (`added`), each in order. */
 function lineDiff(before, after) {
   const missing = (from, to) => {
@@ -97,12 +87,10 @@ function fenceFor(text) {
  * Body of the PR's `## Proof criteria` section: the frozen hash and date, a table of every change
  * recorded with `ship --criteria-changed` (date, hash, reason as inline code, so no Markdown,
  * mention or closing keyword in it renders), and the lines removed from and added to the frozen
- * text in the live, normalised `liveCriteria`. `frozen` null: not frozen (transition).
+ * text in the live, normalised `liveCriteria`. `frozen`: the validated record; `coverage` requires
+ * one before `ship` opens the PR.
  */
 export function criteriaSection(frozen, liveCriteria) {
-  if (frozen === null) {
-    return "Not frozen: this ticket started before `start` froze proof criteria, and the judge on origin/main does not know `criteria.json` yet.";
-  }
   const lines = [
     `Frozen at \`start\` on ${frozen.frozenAt}: sha256 \`${frozen.hash}\` (\`${criteriaPath(frozen.issue)}\`).`,
   ];

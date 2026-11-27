@@ -3,13 +3,7 @@
 import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { BASE_REF } from "../../lib/bundle.mjs";
-import {
-  CRITERIA_FILE,
-  bundleDir,
-  criteriaPath,
-  judgeBundleSource,
-  readCriteria,
-} from "../../lib/evidence-bundle.mjs";
+import { bundleDir, criteriaPath, readCriteria } from "../../lib/evidence-bundle.mjs";
 import { ROOT, run } from "../../lib/sh.mjs";
 import { announceIdentity } from "../actor.mjs";
 import { parseBlockers, parseRelated, relatedStatusLines, slug } from "../body.mjs";
@@ -25,7 +19,7 @@ import {
   toplevel,
   worktrees,
 } from "../cli.mjs";
-import { criteriaRequired, criteriaVerdict, freezeCriteria } from "../criteria.mjs";
+import { criteriaVerdict, freezeCriteria } from "../criteria.mjs";
 import { cancelAutoMerge } from "../disarm.mjs";
 import { liveCriteria, today } from "../frozen-criteria.mjs";
 import {
@@ -118,9 +112,9 @@ function commitsNotOnMain() {
 }
 
 /**
- * `start`'s freeze: writes and commits `criteria.json` when the branch has none (and the judge on
- * origin/main knows the file); never overwrites one, and never writes one again after a commit of
- * this branch deleted it. Returns the line `start` prints.
+ * `start`'s freeze: writes and commits `criteria.json` when the branch has none; never overwrites
+ * one, and never writes one again after a commit of this branch deleted it. Returns the line
+ * `start` prints.
  */
 function freezeOnStart(n, body) {
   const file = criteriaPath(n);
@@ -147,9 +141,6 @@ function freezeOnStart(n, body) {
       `${file} was frozen on this branch and deleted in ${deletedIn}; start does not freeze #${n} again`,
       `restore it: git checkout ${deletedIn}^ -- ${file} && git commit -m "chore(evidence): #${n} restore frozen criteria" -- ${file}; record changed criteria with ship --criteria-changed "<reason>"`,
     );
-  }
-  if (!criteriaRequired(judgeBundleSource())) {
-    return `criteria not frozen: the judge on origin/main does not know ${CRITERIA_FILE} yet`;
   }
   const record = freezeCriteria({ issue: n, criteria: live.text, at: today() });
   mkdirSync(join(ROOT, bundleDir(n)), { recursive: true });

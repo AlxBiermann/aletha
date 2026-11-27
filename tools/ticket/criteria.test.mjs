@@ -3,7 +3,6 @@ import { textHash } from "../lib/evidence-bundle.mjs";
 import { SECTIONS, body } from "./body-fixture.mjs";
 import { lintTicketBody, proofIds } from "./body.mjs";
 import {
-  criteriaRequired,
   criteriaVerdict,
   freezeCriteria,
   normaliseCriteria,
@@ -93,11 +92,5 @@ describe("criteria verdict", () => {
     expect(verdict.ok).toBe(false);
     expect(verdict.cause).toContain("#7 has no frozen proof criteria");
     expect(verdict.next).toContain("node tools/ticket.mjs start 7");
-  });
-
-  it("requires a frozen file unless the judge on origin/main predates criteria.json", () => {
-    expect(criteriaRequired(null)).toBe(true);
-    expect(criteriaRequired('const CRITERIA_FILE = "criteria.json";')).toBe(true);
-    expect(criteriaRequired('const REVIEW_FILE = "review.json";')).toBe(false);
   });
 });

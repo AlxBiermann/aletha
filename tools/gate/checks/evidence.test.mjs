@@ -256,7 +256,8 @@ describe("check: summary.md", () => {
 
   /**
    * A ticket branch of #999 whose origin/main has a bundle module that does or does not name
-   * summary.md, changing `changed`, with a current one-run bundle and `summary` (null: none).
+   * summary.md (the judge before #146; the check reads neither), changing `changed`, with a
+   * current one-run bundle and `summary` (null: none).
    */
   function summaryRepo({ judgeKnows, changed, summary }) {
     root = mkdtempSync(join(tmpdir(), "aletha-evidence-summary-"));
@@ -283,7 +284,7 @@ describe("check: summary.md", () => {
     return root;
   }
 
-  it("requires summary.md once the judge names it and the diff changes more than Markdown", () => {
+  it("requires summary.md when the diff changes more than Markdown", () => {
     const result = check(summaryRepo({ judgeKnows: true, changed: "a.mjs", summary: null }), {});
     expect(result).toEqual({
       status: "fail",
@@ -307,10 +308,10 @@ describe("check: summary.md", () => {
     });
   });
 
-  it("does not require it while the judge does not name it, but lints one that exists", () => {
+  it("requires summary.md on a code diff whatever origin/main's bundle module names, and lints one that exists", () => {
     expect(check(summaryRepo({ judgeKnows: false, changed: "a.mjs", summary: null }), {})).toEqual({
-      status: "pass",
-      output: "1 proof runs current",
+      status: "fail",
+      output: `${DIR}/summary.md is missing; the diff changes more than Markdown, so ${SUMMARY_HINT}`,
     });
     writeFileSync(join(root, DIR, "summary.md"), "## Summary\n\nx\n");
     const result = check(root, {});
@@ -334,7 +335,7 @@ describe("check: summary.md", () => {
    * the branch then merges.
    */
   function keyedRun(keyOf) {
-    summaryRepo({ judgeKnows: false, changed: "a.md", summary: null });
+    summaryRepo({ judgeKnows: false, changed: "a.md", summary: VALID });
     writeFileSync(join(root, "a.mjs"), lines.join("\n") + "\n");
     git("add", "a.mjs");
     git("commit", "-q", "-m", "add a.mjs");

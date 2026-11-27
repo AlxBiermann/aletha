@@ -7,6 +7,7 @@ import {
   protectedFiles,
 } from "../gate/checks/protected-paths.mjs";
 import { EXPECTED_RULESET_FILE, RULESET_BRANCH, rulesetProblems } from "../lib/ruleset.mjs";
+import { BYPASS_BUTTON, codeOwnerMerge } from "./summary.mjs";
 
 /** The check that runs base-branch code on the PR's file list (protected-paths.yml). */
 export const PROTECTED_CHECK = "protected-paths";
@@ -61,13 +62,18 @@ export function protectedCheckConclusion(runs) {
 
 /**
  * The line `ship` prints under `awaiting human merge` while GitHub still requires a review
- * (`reviewDecision` of the PR), or null. `codeOwner`: `policy.codeOwner`, undefined without one.
- * The owner cannot approve a PR he authored, so that one merges through the admin bypass.
+ * (`reviewDecision` of the PR), or null. `codeOwner`: `policy.codeOwner`, undefined without one;
+ * `opener`: the login that opened the PR, null for the shared login. The merge path is the one
+ * the PR body's to-do names (`codeOwnerMerge`): the owner cannot approve a PR his own account
+ * opened, so that one merges through the admin bypass; any other waits for his approval.
  */
-export function humanMergeHint(reviewDecision, codeOwner) {
+export function humanMergeHint(reviewDecision, codeOwner, opener) {
   if (reviewDecision !== "REVIEW_REQUIRED") return null;
+  if (codeOwnerMerge(opener, codeOwner) === "bypass") {
+    return `waiting for: @${codeOwner} (code owner) to merge through the admin bypass ("${BYPASS_BUTTON}"): his own account opened this PR, so he cannot approve it`;
+  }
   const owner = codeOwner === undefined ? "a code owner" : `@${codeOwner}`;
-  return `waiting for: an approving review by ${owner} (code owner); a PR ${owner} opened merges through the admin bypass ("Merge without waiting for requirements to be met")`;
+  return `waiting for: an approving review by ${owner} (code owner), then "Squash and merge"`;
 }
 
 /** The line (after `ship: `) that says what the App's ruleset precheck leaves out (#130). */

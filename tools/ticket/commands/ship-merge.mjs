@@ -189,7 +189,8 @@ function awaitHumanMerge(s, plan) {
   // Built-in project workflows may overwrite Status after PR linking: verify once more.
   sleep(board.settleMs);
   board.ensureStatus(n, s.issue.url, s.inReview);
-  const hint = humanMergeHint(reviewDecision(s.repo, pr.number), s.policy.codeOwner);
+  const decision = reviewDecision(s.repo, pr.number);
+  const hint = humanMergeHint(decision, s.policy.codeOwner, s.parts.opener);
   say(`awaiting human merge: ${pr.url}`);
   for (const line of plan.reason.split("\n")) say(`  ${line}`);
   if (hint !== null) say(`  ${hint}`);

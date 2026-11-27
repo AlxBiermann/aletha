@@ -237,7 +237,7 @@ function scratchIssue(n, overrides = {}) {
 }
 
 describe("coverage --root in a scratch repo", () => {
-  it("fails a missing criteria.json once the judge on origin/main knows it, not before", () => {
+  it("fails a missing criteria.json whatever origin/main's bundle module names, and names start", () => {
     for (const oldJudge of [false, true]) {
       const scratch = scratchRepo({ oldJudge });
       try {
@@ -249,16 +249,9 @@ describe("coverage --root in a scratch repo", () => {
           expect(scratch.evidence("run", id, "probe", "--", "true").status).toBe(0);
         }
         const result = scratch.ticket("coverage");
-        if (oldJudge) {
-          expect(result.stdout).toContain(
-            "coverage: proof criteria are not frozen; the judge on origin/main does not know criteria.json",
-          );
-          expect(result.status).toBe(0);
-        } else {
-          expect(result.stderr).toContain("#7 has no frozen proof criteria");
-          expect(result.stderr).toContain("next: freeze them: node tools/ticket.mjs start 7");
-          expect(result.status).toBe(1);
-        }
+        expect(result.stderr).toContain("#7 has no frozen proof criteria");
+        expect(result.stderr).toContain("next: freeze them: node tools/ticket.mjs start 7");
+        expect(result.status).toBe(1);
       } finally {
         scratch.cleanup();
       }
