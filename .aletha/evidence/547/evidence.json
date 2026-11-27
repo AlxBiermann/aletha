@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 547,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the committed CLI bundle is a fresh build",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "^promote: tools/vendor/aletha\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/547/P1.txt",
+      "sourceHash": "142a7a0cb2bb75d4d12fc060a3eadbcfc848ba83c2660e3879070805f2844b24",
+      "changeHash": "847c0dbdbc30690ee93c204e9f6d362c83026e02acca4498f196e97dd8c1906d"
+    },
+    {
+      "id": "P2",
+      "claim": "vendored evidence run refuses a lock held by a live process",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'sleep 120 & h=$!; mkdir -p .aletha/.cache/evidence/999 && echo \"$h\" > .aletha/.cache/evidence/999/lock; echo \"holder pid $h\"; node tools/vendor/aletha.mjs evidence run P1 probe -- true; c=$?; kill \"$h\"; exit $c'",
+      "expectExit": 1,
+      "expectOutput": "^holder pid (\\d+)$[\\s\\S]*^evidence run: \\.aletha/\\.cache/evidence/999/lock is held by pid \\1 ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/547/P2.txt",
+      "sourceHash": "142a7a0cb2bb75d4d12fc060a3eadbcfc848ba83c2660e3879070805f2844b24",
+      "changeHash": "847c0dbdbc30690ee93c204e9f6d362c83026e02acca4498f196e97dd8c1906d"
+    },
+    {
+      "id": "P3",
+      "claim": "bundle-callers and promote tests pass on the new bundle",
+      "command": "CI=true env -u GH_TOKEN -u GITHUB_TOKEN pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs tools/promote.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/547/P3.txt",
+      "sourceHash": "142a7a0cb2bb75d4d12fc060a3eadbcfc848ba83c2660e3879070805f2844b24",
+      "changeHash": "847c0dbdbc30690ee93c204e9f6d362c83026e02acca4498f196e97dd8c1906d"
+    },
+    {
+      "id": "P4",
+      "claim": "the static gate is green with the new bundle",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/547/P4.txt",
+      "sourceHash": "142a7a0cb2bb75d4d12fc060a3eadbcfc848ba83c2660e3879070805f2844b24",
+      "changeHash": "847c0dbdbc30690ee93c204e9f6d362c83026e02acca4498f196e97dd8c1906d"
+    }
+  ]
+}
