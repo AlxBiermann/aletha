@@ -330,7 +330,7 @@ describe("aletha evidence rerun", () => {
     evidence(repo, ["run", "P1", "claim", "--", "true"]);
     expect(evidence(repo, ["rerun", "--check"])).toEqual({
       code: 0,
-      out: "✔ P1 exit 0 → .aletha/evidence/1/P1.txt\n",
+      out: "✔ P1 exit 0 → .aletha/evidence/1/P1.txt\nevidence: 1 proofs pass, 0 fail\n",
     });
     appendFileSync(join(repo, "src/app.js"), "// changed\n");
     const { code, out } = evidence(repo, ["rerun", "--check"]);
@@ -338,7 +338,13 @@ describe("aletha evidence rerun", () => {
     expect(out).toContain(
       "stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)\n",
     );
-    expect(out).toContain("evidence: 1 run(s) stale; capture again: aletha evidence rerun");
+    // The count comes before the stale summary, so a stale record never ends on the line CI accepts.
+    expect(out).toContain(
+      "evidence: 1 proofs pass, 0 fail\nevidence: 1 run(s) stale; capture again: aletha evidence rerun\n",
+    );
+    expect(out.endsWith("evidence: 1 run(s) stale; capture again: aletha evidence rerun\n")).toBe(
+      true,
+    );
   });
 
   it("--check reports a run recorded without changeHash as stale, whatever its sourceHash", () => {
@@ -379,7 +385,7 @@ describe("aletha evidence rerun", () => {
     onMain(notes({ 2: "main's note 2" }));
     expect(evidence(repo, ["rerun", "--check"])).toEqual({
       code: 0,
-      out: "✔ P1 exit 0 → .aletha/evidence/1/P1.txt\n",
+      out: "✔ P1 exit 0 → .aletha/evidence/1/P1.txt\nevidence: 1 proofs pass, 0 fail\n",
     });
     onMain(notes({ 2: "main's note 2", 12: "main's note 12" }));
     const { code, out } = evidence(repo, ["rerun", "--check"]);

@@ -97,7 +97,9 @@ function runEvidence(argv: readonly string[]): number {
 
 /**
  * `rerun --check`: writes nothing; exit 1 when a run is stale (`staleReason` against the branch's
- * change key, judged before any proof runs) or no longer passes.
+ * change key, judged before any proof runs) or no longer passes. The count
+ * `evidence: <n> proofs pass, <m> fail` follows the runs, as Stage 0's last line (#61); the stale
+ * summary comes after it, so a stale record never ends on the count CI accepts.
  */
 function checkEvidence(root: string, stored: readonly EvidenceRun[]): number {
   const current = branchChangeKey(root);
@@ -118,6 +120,7 @@ function checkEvidence(root: string, stored: readonly EvidenceRun[]): number {
       `evidence: ${String(failed)} run(s) no longer match their expected exit code or output`,
     );
   }
+  console.log(`evidence: ${String(stored.length - failed)} proofs pass, ${String(failed)} fail`);
   if (stale > 0) {
     console.log(`evidence: ${String(stale)} run(s) stale; capture again: aletha evidence rerun`);
   }

@@ -1,14 +1,25 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseWorkflowYaml } from "../../ci/workflow-yaml.mjs";
 import { textHash } from "../../lib/evidence-bundle.mjs";
 import { loadPolicy } from "../../lib/policy.mjs";
+import { ROOT } from "../../lib/sh.mjs";
 import { freezeCriteria, normaliseCriteria, recordCriteriaChange } from "../criteria.mjs";
 
 /** The hash `start` freezes for a body (frozen-criteria.mjs). */
 const criteriaHash = (text) => textHash(normaliseCriteria(text));
+
+/** The pattern the `Proof criteria coverage` step of gate.yml asserts the last line against (#61). */
+function stepResultLine() {
+  const workflow = parseWorkflowYaml(
+    readFileSync(join(ROOT, ".github/workflows/gate.yml"), "utf8"),
+  );
+  const step = workflow.jobs.gate.steps.find((s) => s.name === "Proof criteria coverage");
+  return new RegExp(/^\s*line='(.+)'$/m.exec(step.run)[1]);
+}
 
 describe("coverage --root", () => {
   const ticket = join(import.meta.dirname, "..", "..", "ticket.mjs");
@@ -133,6 +144,53 @@ describe("coverage --root", () => {
       expect(tampered.stderr).toContain("the frozen proof criteria of #7 are invalid");
       expect(tampered.stderr).toContain('"hash" is not the sha256 of "criteria"');
       expect(tampered.status).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("ends with the result line the CI step asserts, on a ticket branch and off one", () => {
+    const pattern = stepResultLine();
+    const last = (result) => result.stdout.trimEnd().split("\n").at(-1);
+    const dir = mkdtempSync(join(tmpdir(), "aletha-coverage-"));
+    try {
+      execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });
+      const off = coverage(["--root", dir]);
+      expect(off.status).toBe(0);
+      expect(last(off)).toMatch(pattern);
+      execFileSync("git", ["checkout", "-q", "-b", `${PREFIX}7-probe`], { cwd: dir });
+      const body = "## Proof criteria\n\n- [ ] **P1** one\n";
+      const bin = join(dir, "bin");
+      mkdirSync(bin);
+      const issue = {
+        number: 7,
+        title: "probe",
+        body,
+        state: "OPEN",
+        url: "https://x",
+        labels: [],
+      };
+      writeFileSync(join(bin, "gh"), `#!/bin/sh\ncat <<'EOF'\n${JSON.stringify(issue)}\nEOF\n`);
+      chmodSync(join(bin, "gh"), 0o755);
+      const evidenceDir = join(dir, ".aletha", "evidence", "7");
+      mkdirSync(evidenceDir, { recursive: true });
+      const transcript = ".aletha/evidence/7/P1.txt";
+      writeFileSync(join(dir, transcript), "");
+      const run = { id: "P1", claim: "probe", command: "true", expectExit: 0, exitCode: 0 };
+      const runs = [{ ...run, transcript, sourceHash: "a".repeat(64) }];
+      writeFileSync(
+        join(evidenceDir, "evidence.json"),
+        JSON.stringify({ schema: 1, issue: 7, runs }),
+      );
+      const criteria = normaliseCriteria(body);
+      const frozen = freezeCriteria({ issue: 7, criteria, at: "2026-11-26" });
+      writeFileSync(join(evidenceDir, "criteria.json"), JSON.stringify(frozen));
+      const on = coverage(["--root", dir], { PATH: `${bin}:${process.env.PATH}` });
+      expect(on.stderr).toBe("");
+      expect(on.status).toBe(0);
+      expect(last(on)).toBe("coverage: proof criteria are the ones frozen at start");
+      expect(last(on)).toMatch(pattern);
+      expect("coverage: P1 captured for #7").not.toMatch(pattern);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -12,7 +12,8 @@ import {
   transcriptPath,
 } from "./lib/evidence-bundle.mjs";
 import { vacuousMatches, vacuousWarnings } from "./lib/expect-output.mjs";
-import { CONFIG_ENV as APP_CONFIG_ENV, GITHUB_TOKEN_VARS } from "./identity/app-token.mjs";
+import { CONFIG_ENV as APP_CONFIG_ENV } from "./identity/app-token.mjs";
+import { TOKEN_VAR } from "./identity/session-check.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
 import { proofRefusal, storedRunRefusals } from "./lib/proof-command.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
@@ -20,6 +21,7 @@ import { sourceHash } from "./lib/source-hash.mjs";
 
 const USAGE = `usage:
   node tools/evidence.mjs run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
+    each flag at most once; join several output patterns into one regex with [\\s\\S]*
   node tools/evidence.mjs rerun [--check | --refresh]
   node tools/evidence.mjs summary`;
 
@@ -150,14 +152,29 @@ export const EVIDENCE_RUN_ENV = "ALETHA_EVIDENCE_RUN";
 export const NO_APP_CONFIG = "/dev/null/aletha-agent-app.json";
 
 /**
- * The exact environment of a proof command: `parentEnv` without the GitHub token variables (proofs
- * are re-run in CI and must not reach GitHub) and with an App config that cannot exist, with
- * colour off and `CI=1`, so a proof prints the same locally and in CI. Pure.
+ * Variables a proof never inherits besides the token names (`TOKEN_VAR`), as the agent-session
+ * launcher withholds them (`sessionEnv` in `tools/identity/agent-session.mjs`): git config from
+ * the environment, which can carry an `http.extraheader` with a token, and the owner's SSH agent.
+ */
+const WITHHELD_VARS = ["GIT_CONFIG_PARAMETERS", "SSH_AUTH_SOCK"];
+
+/** `gh`'s config dir in every proof: below `/dev/null`, so `gh` finds no stored login (#414). */
+const NO_GH_CONFIG = "/dev/null/aletha-gh-config";
+
+/**
+ * The exact environment of a proof command: `parentEnv` without the credentials the agent-session
+ * launcher withholds (every `TOKEN_VAR` name, `GIT_CONFIG_PARAMETERS`, `SSH_AUTH_SOCK`; proofs are
+ * re-run in CI and must not reach GitHub), with a `gh` config dir and an App config that cannot
+ * exist, colour off and `CI=1`, so a proof prints the same locally and in CI. Pure; the product's
+ * `proofEnv` follows the same cases (`fixtures/evidence/proof-env-cases.json`).
  */
 export function proofEnv(parentEnv) {
-  const kept = Object.entries(parentEnv).filter(([name]) => !GITHUB_TOKEN_VARS.includes(name));
+  const kept = Object.entries(parentEnv).filter(
+    ([name]) => !TOKEN_VAR.test(name) && !WITHHELD_VARS.includes(name),
+  );
   return {
     ...Object.fromEntries(kept),
+    GH_CONFIG_DIR: NO_GH_CONFIG,
     [APP_CONFIG_ENV]: NO_APP_CONFIG,
     NO_COLOR: "1",
     FORCE_COLOR: "0",
@@ -229,6 +246,49 @@ function noBranch(prefix) {
   );
 }
 
+/** The value parser of each `run` flag; it throws a UsageError naming the flag. */
+const RUN_FLAGS = {
+  "--expect-exit": (v) => {
+    if (v === undefined || !/^\d+$/.test(v) || Number(v) > 255) {
+      throw new UsageError("--expect-exit needs an exit code 0-255");
+    }
+    return Number(v);
+  },
+  "--expect-output": (v) => {
+    const error = patternError(v);
+    if (error) throw new UsageError(`--expect-output needs a regular expression: ${error}`);
+    return v;
+  },
+};
+
+/** Why a flag given twice is refused (#91): its first value would be dropped without a word. */
+const REPEATED = {
+  "--expect-exit": "--expect-exit given twice; a proof expects one exit code",
+  "--expect-output":
+    "--expect-output given twice; join the patterns into one regex with [\\s\\S]* (A[\\s\\S]*B matches A, then B)",
+};
+
+/** The flags between the claim and `--`, each at most once. */
+function parseRunFlags(flags) {
+  const values = new Map();
+  for (let i = 0; i < flags.length; i += 2) {
+    const a = flags[i];
+    if (!Object.hasOwn(RUN_FLAGS, a)) {
+      throw new UsageError(
+        a.startsWith("--")
+          ? `unknown flag ${a}`
+          : `unexpected argument "${a}"; the command goes after \`--\``,
+      );
+    }
+    if (values.has(a)) throw new UsageError(REPEATED[a]);
+    values.set(a, RUN_FLAGS[a](flags[i + 1]));
+  }
+  return {
+    expectExit: values.get("--expect-exit") ?? 0,
+    expectOutput: values.get("--expect-output"),
+  };
+}
+
 /** `<P-id> "<claim>" [flags] -- <command…>`: the argument after the id is always the claim. */
 function parseRunArgs(argv) {
   const [id, claim, ...rest] = argv;
@@ -239,29 +299,8 @@ function parseRunArgs(argv) {
   if (!claim.trim()) throw new UsageError("claim must not be empty");
   const sep = rest.indexOf("--");
   if (sep === -1) throw new UsageError("missing `--` before the command");
-  const flags = rest.slice(0, sep);
+  const { expectExit, expectOutput } = parseRunFlags(rest.slice(0, sep));
   const command = shellJoin(rest.slice(sep + 1)).trim();
-  let expectExit = 0;
-  let expectOutput;
-  for (let i = 0; i < flags.length; i++) {
-    const a = flags[i];
-    if (a === "--expect-exit") {
-      const v = flags[++i];
-      if (v === undefined || !/^\d+$/.test(v) || Number(v) > 255) {
-        throw new UsageError("--expect-exit needs an exit code 0-255");
-      }
-      expectExit = Number(v);
-    } else if (a === "--expect-output") {
-      const v = flags[++i];
-      const error = patternError(v);
-      if (error) throw new UsageError(`--expect-output needs a regular expression: ${error}`);
-      expectOutput = v;
-    } else if (a.startsWith("--")) {
-      throw new UsageError(`unknown flag ${a}`);
-    } else {
-      throw new UsageError(`unexpected argument "${a}"; the command goes after \`--\``);
-    }
-  }
   if (!command) throw new UsageError("command after `--` must not be empty");
   return { id, claim: claim.trim(), command, expectExit, expectOutput };
 }
@@ -312,11 +351,31 @@ function loadRuns(issue) {
   return bundle.runs;
 }
 
+function noLongerMatchLine(failed) {
+  return `evidence: ${failed} run(s) no longer match their expected exit code or output`;
+}
+
+/**
+ * `rerun --check`: re-executes every proof and writes nothing; exit 1 when a run no longer matches
+ * its expected exit code or output. Its last line is the count `evidence: <n> proofs pass, <m>
+ * fail`, the result line CI's `Re-run evidence` step asserts (#61).
+ */
+function rerunCheck(stored) {
+  let failed = 0;
+  for (const r of stored) {
+    const { exitCode, output } = execute(r.command);
+    if (!report({ ...r, exitCode }, output)) failed++;
+  }
+  if (failed) console.log(noLongerMatchLine(failed));
+  console.log(`evidence: ${stored.length - failed} proofs pass, ${failed} fail`);
+  return failed ? 1 : 0;
+}
+
 /**
  * `rerun`: re-executes every proof and rewrites only the runs `rewriteReason` names; the bundle
- * file is written only when one was rewritten. `--refresh` rewrites all. `--check` writes nothing
- * and fails when a run no longer matches its expected exit code or output. A bundle with a run that
- * runs the test suite (`storedRunRefusals`, #229) is refused before any proof executes.
+ * file is written only when one was rewritten. `--refresh` rewrites all. `--check` is `rerunCheck`.
+ * A bundle with a run that runs the test suite (`storedRunRefusals`, #229) is refused before any
+ * proof executes.
  */
 function cmdRerun(argv) {
   const extra = argv.filter((a) => a !== "--check" && a !== "--refresh");
@@ -337,14 +396,11 @@ function cmdRerun(argv) {
   const stored = loadRuns(issue);
   const refused = storedRunRefusals(bundlePath(issue), stored);
   if (refused.length) throw new Failure(`refused, nothing re-run:\n${refused.join("\n")}`);
+  if (check) return rerunCheck(stored);
   let failed = 0;
   let rewritten = 0;
   const runs = stored.map((r) => {
     const { exitCode, output } = execute(r.command);
-    if (check) {
-      if (!report({ ...r, exitCode }, output)) failed++;
-      return r;
-    }
     const keys = branchKeys();
     const storedTranscript = readFileSync(join(ROOT, r.transcript), "utf8");
     const args = { stored: r, storedTranscript, exitCode, output, keys, refresh };
@@ -361,7 +417,7 @@ function cmdRerun(argv) {
   });
   if (rewritten) writeBundle(issue, runs);
   if (failed) {
-    console.log(`evidence: ${failed} run(s) no longer match their expected exit code or output`);
+    console.log(noLongerMatchLine(failed));
     return 1;
   }
   return 0;

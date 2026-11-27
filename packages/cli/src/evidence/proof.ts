@@ -6,8 +6,18 @@ import { spawnSync } from "node:child_process";
  */
 export const EVIDENCE_RUN_ENV = "ALETHA_EVIDENCE_RUN";
 
-/** Credentials a proof command never sees: proofs are re-run in CI and must not reach GitHub. */
-const TOKEN_VARS = ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"];
+/**
+ * Credentials a proof command never sees, as the agent-session launcher withholds them
+ * (`sessionEnv` in `tools/identity/agent-session.mjs`): every GitHub token variable (`TOKEN_VAR`
+ * in `tools/identity/session-check.mjs`), git config from the environment (it can carry an
+ * `http.extraheader` with a token) and the owner's SSH agent. Proofs are re-run in CI and must not
+ * reach GitHub.
+ */
+const TOKEN_VAR = /^(GH|GITHUB)_\w*TOKEN$/;
+const WITHHELD_VARS = ["GIT_CONFIG_PARAMETERS", "SSH_AUTH_SOCK"];
+
+/** `gh`'s config dir in every proof: below `/dev/null`, so `gh` finds no stored login (#414). */
+const NO_GH_CONFIG = "/dev/null/aletha-gh-config";
 
 /** The variable naming the GitHub App's config file, read by `tools/identity/app-token.mjs`. */
 const APP_CONFIG_ENV = "ALETHA_APP_CONFIG";
@@ -20,14 +30,19 @@ const APP_CONFIG_ENV = "ALETHA_APP_CONFIG";
 export const NO_APP_CONFIG = "/dev/null/aletha-agent-app.json";
 
 /**
- * The exact environment of a proof command: `parentEnv` without the GitHub token variables (exact,
- * case-sensitive names) and with an App config that cannot exist, with colour off and `CI=1`, so a
- * proof prints the same locally and in CI and reaches neither a token nor the App. Pure; same as
- * `proofEnv` of `tools/evidence.mjs`.
+ * The exact environment of a proof command: `parentEnv` without the withheld credentials (exact,
+ * case-sensitive names), with a `gh` config dir and an App config that cannot exist, with colour
+ * off and `CI=1`, so a proof prints the same locally and in CI and reaches neither a token, a
+ * stored `gh` login nor the App. Pure; same as `proofEnv` of `tools/evidence.mjs`, both pinned to
+ * `fixtures/evidence/proof-env-cases.json`.
  */
 export function proofEnv(parentEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const kept = Object.entries(parentEnv).filter(
+    ([name]) => !TOKEN_VAR.test(name) && !WITHHELD_VARS.includes(name),
+  );
   return {
-    ...Object.fromEntries(Object.entries(parentEnv).filter(([name]) => !TOKEN_VARS.includes(name))),
+    ...Object.fromEntries(kept),
+    GH_CONFIG_DIR: NO_GH_CONFIG,
     [APP_CONFIG_ENV]: NO_APP_CONFIG,
     NO_COLOR: "1",
     FORCE_COLOR: "0",

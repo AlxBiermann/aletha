@@ -1,0 +1,59 @@
+{
+  "description": "The proof environment of Stage 0 (tools/evidence.mjs) and the product (packages/cli/src/evidence/proof.ts), read by both tests. `neutral` is proofEnv({}). A case sets one variable `name` to `parent` in an otherwise empty parent; the proof environment is `neutral` with `name` set to `proof`, or without `name` when `proof` is null.",
+  "neutral": {
+    "GH_CONFIG_DIR": "/dev/null/aletha-gh-config",
+    "ALETHA_APP_CONFIG": "/dev/null/aletha-agent-app.json",
+    "NO_COLOR": "1",
+    "FORCE_COLOR": "0",
+    "CI": "1",
+    "ALETHA_EVIDENCE_RUN": "1"
+  },
+  "cases": [
+    { "name": "GH_TOKEN", "parent": "t", "proof": null },
+    { "name": "GITHUB_TOKEN", "parent": "t", "proof": null },
+    { "name": "GH_ENTERPRISE_TOKEN", "parent": "t", "proof": null },
+    { "name": "GITHUB_ENTERPRISE_TOKEN", "parent": "t", "proof": null },
+    { "name": "GITHUB_PERSONAL_ACCESS_TOKEN", "parent": "t", "proof": null },
+    { "name": "GH_COPILOT_TOKEN", "parent": "t", "proof": null },
+    { "name": "GH__TOKEN", "parent": "t", "proof": null },
+    { "name": "GITHUB_TOKEN", "parent": "", "proof": null },
+    { "name": "MY_GH_TOKEN", "parent": "t", "proof": "t" },
+    { "name": "XGITHUB_TOKEN", "parent": "t", "proof": "t" },
+    { "name": "GH_TOKEN_FILE", "parent": "t", "proof": "t" },
+    { "name": "GITHUB_TOKENS", "parent": "t", "proof": "t" },
+    { "name": "GH-TOKEN", "parent": "t", "proof": "t" },
+    { "name": "gh_token", "parent": "t", "proof": "t" },
+    { "name": "Github_Token", "parent": "t", "proof": "t" },
+    {
+      "name": "GIT_CONFIG_PARAMETERS",
+      "parent": "'http.extraheader=AUTHORIZATION: basic x'",
+      "proof": null
+    },
+    { "name": "GIT_CONFIG_PARAMETERS_X", "parent": "x", "proof": "x" },
+    { "name": "git_config_parameters", "parent": "x", "proof": "x" },
+    { "name": "SSH_AUTH_SOCK", "parent": "/tmp/agent.sock", "proof": null },
+    { "name": "SSH_AUTH_SOCKET", "parent": "/tmp/agent.sock", "proof": "/tmp/agent.sock" },
+    { "name": "ssh_auth_sock", "parent": "/tmp/agent.sock", "proof": "/tmp/agent.sock" },
+    {
+      "name": "GH_CONFIG_DIR",
+      "parent": "/home/a/.config/gh",
+      "proof": "/dev/null/aletha-gh-config"
+    },
+    { "name": "GH_CONFIG_DIR", "parent": "", "proof": "/dev/null/aletha-gh-config" },
+    { "name": "gh_config_dir", "parent": "/home/a/.config/gh", "proof": "/home/a/.config/gh" },
+    {
+      "name": "ALETHA_APP_CONFIG",
+      "parent": "/tmp/real.json",
+      "proof": "/dev/null/aletha-agent-app.json"
+    },
+    { "name": "ALETHA_APP_CONFIG", "parent": "", "proof": "/dev/null/aletha-agent-app.json" },
+    { "name": "ALETHA_APP_CONFIG_DIR", "parent": "/tmp", "proof": "/tmp" },
+    { "name": "aletha_app_config", "parent": "/tmp/real.json", "proof": "/tmp/real.json" },
+    { "name": "NO_COLOR", "parent": "", "proof": "1" },
+    { "name": "FORCE_COLOR", "parent": "3", "proof": "0" },
+    { "name": "CI", "parent": "", "proof": "1" },
+    { "name": "ALETHA_EVIDENCE_RUN", "parent": "0", "proof": "1" },
+    { "name": "PATH", "parent": "/bin", "proof": "/bin" },
+    { "name": "HOME", "parent": "/home/a", "proof": "/home/a" }
+  ]
+}

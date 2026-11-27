@@ -233,6 +233,7 @@ const CASES: Case[] = [
           `✔ P1 exit 0 → ${transcript("P1")}`,
           `✔ P2 exit 0, output matches /^ok \\d+$/ → ${transcript("P2")}`,
           `✔ P3 exit 3 → ${transcript("P3")}`,
+          "evidence: 3 proofs pass, 0 fail",
         ],
         written: [],
         clean: true,
@@ -334,7 +335,11 @@ const CASES: Case[] = [
       {
         args: ["--check"],
         code: 1,
-        stdout: [`✖ P1 exit 1, expected 0 → ${transcript("P1")}`, SUMMARY],
+        stdout: [
+          `✖ P1 exit 1, expected 0 → ${transcript("P1")}`,
+          SUMMARY,
+          "evidence: 0 proofs pass, 1 fail",
+        ],
         written: [],
       },
     ],
