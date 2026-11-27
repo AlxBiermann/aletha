@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 543,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "update on an unchanged tree changes no byte and the baseline passes Prettier",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node tools/gate/checks/ratchet.mjs update && git diff --exit-code -- .aletha/baseline.json && pnpm exec prettier --check .aletha/baseline.json'",
+      "expectExit": 0,
+      "expectOutput": "^ratchet update: \\.aletha/baseline\\.json unchanged$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/543/P1.txt",
+      "sourceHash": "7211790e3b6dcb76c18ea87c7756a0af0f5d2daba72f9c0bb8382694a54d114c",
+      "changeHash": "c01303f592b73e9fd9c4019c2146f17177b1b1f8977b8b8a7ba11ce9ca83f1d3"
+    },
+    {
+      "id": "P2",
+      "claim": "after a lowering the written baseline is the committed bytes and passes Prettier",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- \"$(cat <<'EOF'\nnode -e 'const f=require(\"fs\"),p=\".aletha/baseline.json\",b=JSON.parse(f.readFileSync(p,\"utf8\")),[k]=Object.keys(b.counts).filter((k)=>b.counts[k].complexity);b.counts[k].complexity++;b.values[k].complexity.push(11);f.writeFileSync(p,JSON.stringify(b,null,2))'\nnode tools/gate/checks/ratchet.mjs update && git diff --exit-code -- .aletha/baseline.json && pnpm exec prettier --check .aletha/baseline.json\nEOF\n)\"",
+      "expectExit": 0,
+      "expectOutput": "^lowered: .*: complexity [0-9]+ → [0-9]+$[\\s\\S]*1 count\\(s\\) lowered",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/543/P2.txt",
+      "sourceHash": "7211790e3b6dcb76c18ea87c7756a0af0f5d2daba72f9c0bb8382694a54d114c",
+      "changeHash": "c01303f592b73e9fd9c4019c2146f17177b1b1f8977b8b8a7ba11ce9ca83f1d3"
+    },
+    {
+      "id": "P3",
+      "claim": "the ignore line is exact: a minified .aletha/policy.json still turns format red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node -e \"const f=require(\\\"fs\\\"),p=\\\".aletha/policy.json\\\";f.writeFileSync(p,JSON.stringify(JSON.parse(f.readFileSync(p,\\\"utf8\\\"))))\" && pnpm gate --phase static --only format'",
+      "expectExit": 1,
+      "expectOutput": "^✖ format$[\\s\\S]*\\.aletha/policy\\.json",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/543/P3.txt",
+      "sourceHash": "7211790e3b6dcb76c18ea87c7756a0af0f5d2daba72f9c0bb8382694a54d114c",
+      "changeHash": "c01303f592b73e9fd9c4019c2146f17177b1b1f8977b8b8a7ba11ce9ca83f1d3"
+    },
+    {
+      "id": "P4",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/543/P4.txt",
+      "sourceHash": "7211790e3b6dcb76c18ea87c7756a0af0f5d2daba72f9c0bb8382694a54d114c",
+      "changeHash": "c01303f592b73e9fd9c4019c2146f17177b1b1f8977b8b8a7ba11ce9ca83f1d3"
+    }
+  ]
+}

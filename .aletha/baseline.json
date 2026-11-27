@@ -137,5 +137,7 @@
       "max-depth": [4]
     }
   },
-  "cleared": ["max-params"]
+  "cleared": [
+    "max-params"
+  ]
 }
