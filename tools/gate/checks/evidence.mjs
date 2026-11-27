@@ -4,7 +4,6 @@ import { EVIDENCE_RUN_ENV } from "../../evidence.mjs";
 import { BASE_REF } from "../../lib/bundle.mjs";
 import {
   bundlePath,
-  judgeBundleSource,
   readBundle,
   readCriteria,
   readSummary,
@@ -16,7 +15,7 @@ import { storedRunRefusals } from "../../lib/proof-command.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { CONTEXT_LINES, branchKeys, keyCurrent } from "../../lib/change-key.mjs";
 import { reviewRequired } from "../../review.mjs";
-import { SUMMARY_HINT, judgeKnowsSummary, lintSummary } from "../../ticket/summary.mjs";
+import { SUMMARY_HINT, lintSummary } from "../../ticket/summary.mjs";
 
 /**
  * Checks the runs of a validated bundle: none runs the test suite on this tree (#226's rule,
@@ -53,15 +52,14 @@ function staleness(r, keys) {
 
 /**
  * Problems with the agent's summary of `issue` under `root`: lint errors whenever the file exists;
- * when it is missing, whether it is required: once the judge on origin/main knows the file, on a
- * branch whose diff changes more than Markdown outside the evidence folder (the `review` rule).
+ * when it is missing, an error on a branch whose diff changes more than Markdown outside the
+ * evidence folder (the `review` rule).
  */
 function summaryErrors(root, issue) {
   const file = summaryPath(issue);
   const { text, errors } = readSummary(root, issue);
   if (errors.length) return errors;
   if (text !== null) return lintSummary(text).map((error) => `${file}: ${error}`);
-  if (!judgeKnowsSummary(judgeBundleSource(root))) return [];
   let changed;
   try {
     changed = changedFiles(BASE_REF, root);

@@ -440,7 +440,7 @@ describe("identity section", () => {
         "## Identity",
         "",
         "- Pushed and opened by `trellis-ai-workflow-agent[bot]` (GitHub App 5830059).",
-        "- Auto-merge: armed by `trellis-ai-workflow-agent[bot]` once the `protected-paths` check passes and the ruleset on `main` matches `.github/ruleset-main.json`, otherwise not armed and this PR waits for the code owner `@AlxBiermann`; the squash commit is authored by `358649588+trellis-ai-workflow-agent[bot]@users.noreply.github.com`.",
+        "- Auto-merge: armed by `trellis-ai-workflow-agent[bot]` once the `protected-paths` check passes and the ruleset on `main` matches `.github/ruleset-main.json` (bypass actors not compared: the App token cannot see them; the owner checks them with `node tools/setup/github.mjs`), otherwise not armed and this PR waits for the code owner `@AlxBiermann`; the squash commit is authored by `358649588+trellis-ai-workflow-agent[bot]@users.noreply.github.com`.",
         "- Project board: updated with the ambient `gh` login (an App cannot use a user-owned Project).",
         "",
       ].join("\n"),
@@ -452,6 +452,32 @@ describe("identity section", () => {
       codeOwner: "AlxBiermann",
     });
     expect(poll).toContain("- Auto-merge: merged by `trellis-ai-workflow-agent[bot]` once");
+  });
+
+  it("bypass actors checked by the owner: named under the App, not under the shared login", () => {
+    const check = "`node tools/setup/github.mjs`";
+    const appLine = renderIdentitySection({
+      facts: app,
+      hits: [],
+      autoMerge,
+      codeOwner: "AlxBiermann",
+    })
+      .split("\n")
+      .find((line) => line.startsWith("- Auto-merge: "));
+    expect(appLine).toContain(
+      `matches \`.github/ruleset-main.json\` (bypass actors not compared: the App token cannot see them; the owner checks them with ${check})`,
+    );
+    const shared = { kind: "shared", reason: 'identity.agent is "shared" in .aletha/policy.json' };
+    const sharedLine = renderIdentitySection({
+      facts: shared,
+      hits: [],
+      autoMerge,
+      codeOwner: "AlxBiermann",
+    })
+      .split("\n")
+      .find((line) => line.startsWith("- Auto-merge: "));
+    expect(sharedLine).toContain("matches `.github/ruleset-main.json`, otherwise not armed");
+    expect(sharedLine).not.toContain("tools/setup/github.mjs");
   });
 
   it("a human-merge PR as the App waits for an approval and a merge by the code owner", () => {
@@ -556,9 +582,5 @@ describe("criteria section", () => {
     expect(merged.split("## Proof criteria")).toHaveLength(2);
     expect(merged).not.toContain("stale criteria");
     expect(merged.endsWith("## Notes\n\nkeep\n")).toBe(true);
-  });
-
-  it("says when nothing is frozen (transition)", () => {
-    expect(criteriaSection(null, text)).toContain("Not frozen");
   });
 });

@@ -2,12 +2,12 @@
 // and the criteria are the frozen ones. `ship` requires the same before it pushes.
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { CRITERIA_FILE, judgeBundleSource, readBundle } from "../../lib/evidence-bundle.mjs";
+import { readBundle } from "../../lib/evidence-bundle.mjs";
 import { branchPattern, currentBranch, issueFromBranch } from "../../lib/git.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { proofIds } from "../body.mjs";
 import { UsageError, parseArgs, say } from "../cli.mjs";
-import { criteriaRequired, criteriaVerdict } from "../criteria.mjs";
+import { criteriaVerdict } from "../criteria.mjs";
 import { frozenCriteria, liveCriteria } from "../frozen-criteria.mjs";
 import { Refusal, fetchIssue } from "../github.mjs";
 
@@ -47,9 +47,6 @@ export function requireCoverage(n, body, root = ROOT) {
     );
   }
   const frozen = frozenCriteria(n, root);
-  if (frozen === null && !criteriaRequired(judgeBundleSource())) {
-    return { ids, criteria: `not frozen; the judge on origin/main does not know ${CRITERIA_FILE}` };
-  }
   const verdict = criteriaVerdict({ frozen, liveHash: liveCriteria(n, body).hash, issue: n });
   if (!verdict.ok) throw new Refusal(verdict.cause, verdict.next);
   const criteria =

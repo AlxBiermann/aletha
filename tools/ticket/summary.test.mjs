@@ -5,7 +5,6 @@ import {
   MERGE_TODOS,
   UPDATE_BRANCH_TODO,
   SUMMARY_HINT,
-  judgeKnowsSummary,
   lintSummary,
   ownerTodos,
   overlapAuthors,
@@ -196,6 +195,90 @@ describe("lintSummary", () => {
     expect(lintSummary(summary({ "Untested until merge": deep }))).toEqual([
       'line 24: "## What you need to do" is not a summary section; use exactly: Summary, Changes, After merge, Risks and deviations, Untested until merge',
     ]);
+  });
+});
+
+describe("lint as GitHub renders (#151)", () => {
+  const tabFence =
+    "has a code fence indented with a tab, which GitHub renders as indented code; indent it with 0–3 spaces, or 2–5 under its bullet";
+  const heading =
+    'has a heading ("#" indented or after a bullet or quote marker, or a "=" or "-" underline); the file has only the five "## " sections';
+  const unclosed =
+    "opens a code fence that is never closed; close it, or it swallows the rest of the PR body";
+
+  it("rejects a tab-indented fence: GitHub renders indented code, so the heading or TODO after it counts", () => {
+    const headingAfter = "Text.\n\n\t```\n## What you need to do\n\nTODO\n\t```";
+    expect(lintSummary(summary({ "Risks and deviations": headingAfter }))).toEqual([
+      'line 20: "## What you need to do" is not a summary section; use exactly: Summary, Changes, After merge, Risks and deviations, Untested until merge',
+    ]);
+    const todoAfter = "Text.\n\n\t```\nTODO\n\t```";
+    expect(lintSummary(summary({ "Risks and deviations": todoAfter }))).toEqual([
+      'line 20: "## Risks and deviations" placeholder "TODO"; write the real text',
+    ]);
+    const underBullet = "- Run:\n\n\t```sh\n\tnode x\n\t```";
+    expect(lintSummary(summary({ "After merge": underBullet }))).toEqual([
+      `line 14: "## After merge" ${tabFence}`,
+      `line 16: "## After merge" ${tabFence}`,
+    ]);
+  });
+
+  it("rejects a fence under a bullet whose content sits at column 0", () => {
+    const layout = "- Run:\n\n  ```sh\nnode x\n  ```";
+    expect(lintSummary(summary({ "Risks and deviations": layout }))).toEqual([
+      'line 20: "## Risks and deviations" is indented less than the code fence opened on line 19; indent it at least as far as the fence: GitHub ends the fence and its list item here and renders the rest as text',
+      `line 21: "## Risks and deviations" ${unclosed}`,
+      'line 23: "## Risks and deviations" is indented less than the code fence opened on line 21; indent it at least as far as the fence',
+      'line 26: "## Untested until merge" is missing',
+    ]);
+  });
+
+  it("rejects a fence under a bullet indented eight spaces", () => {
+    const layout = "- Run:\n\n        ```sh\n        node x\n        ```";
+    const fault =
+      "has a code fence indented with 8 spaces, which GitHub renders as indented code; indent it with 0–3 spaces, or 2–5 under its bullet";
+    expect(lintSummary(summary({ "After merge": layout }))).toEqual([
+      `line 14: "## After merge" ${fault}`,
+      `line 16: "## After merge" ${fault}`,
+    ]);
+  });
+
+  it("rejects a closer indented four spaces after a column-0 opener", () => {
+    const layout = "Text.\n\n```\ncode\n    ```";
+    expect(lintSummary(summary({ "Untested until merge": layout }))).toEqual([
+      `line 23: "## Untested until merge" ${unclosed}`,
+    ]);
+  });
+
+  it("rejects a heading after more than one bullet or quote marker", () => {
+    const layout = "- - ## X\n> > ## X\n- > # X\n>## X";
+    expect(lintSummary(summary({ "Risks and deviations": layout }))).toEqual(
+      [17, 18, 19, 20].map((n) => `line ${n}: "## Risks and deviations" ${heading}`),
+    );
+  });
+
+  it("accepts fences at 0–3 spaces or 0–3 beyond their bullet's text, closed at the opener's indentation", () => {
+    const changes = [
+      "- One:",
+      "",
+      "  ```sh",
+      "  node x",
+      "",
+      "    deeper",
+      "  ```",
+      "- Two:",
+      "     ~~~",
+      "     y",
+      "     ~~~",
+      "  - Nested:",
+      "",
+      "    ```",
+      "    z",
+      "    ```",
+    ].join("\n");
+    const untested = "Text.\n\n   ```\n   TODO in code\n   ```";
+    expect(lintSummary(summary({ Changes: changes, "Untested until merge": untested }))).toEqual(
+      [],
+    );
   });
 });
 
@@ -448,60 +531,35 @@ describe("summary decision", () => {
   const read = (text) => ({ text, errors: [] });
   const code = ["tools/x.mjs", ".aletha/evidence/7/P1.txt"];
 
-  it("names the transition: the judge on origin/main knows summary.md once its module names it", () => {
-    expect(judgeKnowsSummary('export const SUMMARY_FILE = "summary.md";')).toBe(true);
-    expect(judgeKnowsSummary('export const CRITERIA_FILE = "criteria.json";')).toBe(false);
-    expect(judgeKnowsSummary(null)).toBe(true);
-  });
-
-  it("refuses a missing or invalid file when it is required, and a file the judge does not know", () => {
-    expect(
-      summaryDecision({ issue: 7, read: read(null), judgeKnows: true, changed: code }),
-    ).toEqual({
+  it("refuses a missing file on a code diff whatever origin/main's bundle module names, and an invalid one", () => {
+    const missing = {
       refuse: true,
       cause: ".aletha/evidence/7/summary.md is missing",
       next: SUMMARY_HINT,
-    });
+    };
+    expect(summaryDecision({ issue: 7, read: read(null), changed: code })).toEqual(missing);
+    // The input the transition read (#150) no longer changes the decision.
     expect(
-      summaryDecision({
-        issue: 7,
-        read: read("## Summary\n\nx\n"),
-        judgeKnows: true,
-        changed: code,
-      }),
+      summaryDecision({ issue: 7, read: read(null), judgeKnows: false, changed: code }),
+    ).toEqual(missing);
+    expect(
+      summaryDecision({ issue: 7, read: read("## Summary\n\nx\n"), changed: code }),
     ).toMatchObject({
       refuse: true,
       cause: expect.stringContaining(
         '.aletha/evidence/7/summary.md is invalid:\n  line 4: "## Changes" is missing',
       ),
     });
-    expect(
-      summaryDecision({ issue: 7, read: read(summary()), judgeKnows: false, changed: code }),
-    ).toMatchObject({
-      refuse: true,
-      cause:
-        ".aletha/evidence/7/summary.md: the judge on origin/main does not know summary.md yet, so CI would reject the file",
-    });
   });
 
-  it("falls back to a generated summary when the file is optional or not yet known", () => {
-    expect(
-      summaryDecision({ issue: 7, read: read(null), judgeKnows: false, changed: code }),
-    ).toEqual({
-      summary: null,
-      fallback:
-        "the judge on origin/main does not know `summary.md` yet, so this branch carries none",
-    });
-    expect(
-      summaryDecision({ issue: 7, read: read(null), judgeKnows: true, changed: ["README.md"] }),
-    ).toEqual({
+  it("falls back to a generated summary when the diff changes only Markdown", () => {
+    expect(summaryDecision({ issue: 7, read: read(null), changed: ["README.md"] })).toEqual({
       summary: null,
       fallback:
         "the diff changes only Markdown, so `summary.md` is optional and this branch has none",
     });
     expect(
-      summaryDecision({ issue: 7, read: read(summary()), judgeKnows: true, changed: code }).summary
-        .afterMerge,
+      summaryDecision({ issue: 7, read: read(summary()), changed: code }).summary.afterMerge,
     ).toHaveLength(2);
   });
 });

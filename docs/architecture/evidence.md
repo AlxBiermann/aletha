@@ -158,7 +158,5 @@
   `{ at, hash, reason }`, and the PR body's `## Proof criteria` section shows the frozen hash, each
   reason, and the lines removed and added since the freeze. The gate's `evidence` check validates
   the file. **Limit:** the agent can still rewrite the file by hand in a commit; the aim is that
-  a change is visible in the PR, not that it is impossible. **Transition:** while the evidence
-  module on origin/main does not name `criteria.json` (its allowlist would reject the file), `start`
-  freezes nothing and `coverage` accepts a missing file; a branch started before then freezes on
-  its next `start`.
+  a change is visible in the PR, not that it is impossible. A branch without the file fails
+  `coverage`, which names `start` to freeze it.

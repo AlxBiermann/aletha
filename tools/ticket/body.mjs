@@ -285,18 +285,35 @@ export function renderPrBody({ issue, top = "", evidence, hits, review = null, c
   ].join("\n");
 }
 
+/**
+ * What the auto-merge line says about the identity `facts` that arms it: `who`, the squash
+ * commit's `author`, and `unchecked`, what of the ruleset `ship` cannot compare (#130: the App
+ * token cannot see the bypass actors, so the owner checks them).
+ */
+function armingIdentity(facts) {
+  if (facts.kind !== "app") {
+    return {
+      who: "the shared login",
+      author: "the squash commit gets GitHub's default author",
+      unchecked: "",
+    };
+  }
+  return {
+    who: `\`${facts.login}\``,
+    author: `the squash commit is authored by \`${facts.email}\``,
+    unchecked:
+      " (bypass actors not compared: the App token cannot see them; the owner checks them with `node tools/setup/github.mjs`)",
+  };
+}
+
 function mergeLine({ facts, hits, autoMerge, codeOwner }) {
   const owner = codeOwner === undefined ? "a human" : `the code owner \`@${codeOwner}\``;
   const human = `not armed: this PR waits for an approval and a merge by ${owner}`;
   if (hits.length > 0) return `${human} (it changes protected paths or paths outside agentPaths)`;
   if (!autoMerge.enabled) return `${human} (autoMerge.enabled is false)`;
-  const who = facts.kind === "app" ? `\`${facts.login}\`` : "the shared login";
-  const author =
-    facts.kind === "app"
-      ? `the squash commit is authored by \`${facts.email}\``
-      : "the squash commit gets GitHub's default author";
+  const { who, author, unchecked } = armingIdentity(facts);
   const when = autoMerge.mode === "poll" ? "merged by" : "armed by";
-  const conditions = `the \`${PROTECTED_CHECK}\` check passes and the ruleset on \`${RULESET_BRANCH}\` matches \`${EXPECTED_RULESET_FILE}\``;
+  const conditions = `the \`${PROTECTED_CHECK}\` check passes and the ruleset on \`${RULESET_BRANCH}\` matches \`${EXPECTED_RULESET_FILE}\`${unchecked}`;
   return `${when} ${who} once ${conditions}, otherwise not armed and this PR waits for ${owner}; ${author}`;
 }
 

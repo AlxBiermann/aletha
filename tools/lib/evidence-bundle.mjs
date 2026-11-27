@@ -8,8 +8,6 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import { BASE_REF } from "./bundle.mjs";
-import { ROOT, run } from "./sh.mjs";
 
 const ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
@@ -24,28 +22,13 @@ export const EVIDENCE_ROOT = ".aletha/evidence/";
 const REVIEW_FILE = "review.json";
 
 /** File name of the frozen proof criteria inside a bundle folder. */
-export const CRITERIA_FILE = "criteria.json";
+const CRITERIA_FILE = "criteria.json";
 
 /** File name of the agent's summary for the owner inside a bundle folder. */
 export const SUMMARY_FILE = "summary.md";
 
 /** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
 const FOLDER_FILES = ["evidence.json", REVIEW_FILE, CRITERIA_FILE, SUMMARY_FILE];
-
-/**
- * This module's path. CI judges a PR with origin/main's copy of it, whose folder allowlist
- * rejects a file it does not name: a new bundle file is required only once that copy names it.
- */
-const JUDGE_MODULE = "tools/lib/evidence-bundle.mjs";
-
-/**
- * Text of this module on origin/main in the checkout at `root` (the judge CI uses), or null when
- * it cannot be read.
- */
-export function judgeBundleSource(root = ROOT) {
-  const shown = run("git", ["show", `${BASE_REF}:${JUDGE_MODULE}`], { cwd: root });
-  return shown.code === 0 ? shown.stdout : null;
-}
 
 /** Repo-relative POSIX path of an issue's bundle folder, with a trailing slash. */
 export function bundleDir(issue) {
