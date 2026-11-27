@@ -37,7 +37,8 @@
   excepted), not the expansion of an alias defined before, not git hooks or config, and not the
   environment (an editor, pager or ssh variable exported earlier still reaches the child of
   `exec`). Its parser reads quotes, escapes, comments, redirections, heredocs and command
-  substitutions well enough for a guard; it is no full shell parser. The real controls are the
+  substitutions well enough for a guard; it is no full shell parser (a named descriptor `{fd}>x`
+  of bash 4.1+ and zsh reads as a word, as bash 3.2 and dash read it). The real controls are the
   base-branch CI checks ([Base judges PR](base-judges-pr.md)), the App identity agents act as (no
   Administration permission, never a bypass actor), the `main` ruleset, and
   `tools/setup/github.mjs`, through which only the owner changes that ruleset (#130).

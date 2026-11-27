@@ -16,8 +16,6 @@
 const SUBSTITUTION = "$(…)";
 const QUOTED = "\0";
 const MASKS = new Map();
-// A file descriptor before `>` or `<`: a number, or a variable that bash 4.1+ and zsh assign one.
-const DESCRIPTOR = /^(\d+|\{[A-Za-z_][A-Za-z0-9_]*\})$/;
 
 /** The copy of `word` with its quoted characters masked; the word itself when it is unknown. */
 export function masked(word) {
@@ -126,11 +124,12 @@ function heredoc(s) {
   s.i = i - 1;
 }
 
-// A redirection operator (`>`, `>>`, `<`, `2>&1`, `&>`, `&>>`): an unquoted number or `{name}`
-// right before `>` or `<` is its file descriptor, no word (`&>` takes none), and its target word
-// is skipped.
+// A redirection operator (`>`, `>>`, `<`, `2>&1`, `&>`, `&>>`): an unquoted number right before
+// `>` or `<` is its file descriptor, no word (`&>` takes none), and its target word is skipped.
+// A `{name}` before it stays a word: bash 4.1+ and zsh read it as a descriptor, bash 3.2 and dash
+// as an argument.
 function redirection(s) {
-  const descriptor = s.cmd[s.i] !== "&" && DESCRIPTOR.test(s.word) && !s.quoted;
+  const descriptor = s.cmd[s.i] !== "&" && /^\d+$/.test(s.word) && !s.quoted;
   if (descriptor) s.inWord = false;
   endWord(s);
   while (/[<>&|]/.test(s.cmd[s.i + 1] ?? "")) s.i++;
