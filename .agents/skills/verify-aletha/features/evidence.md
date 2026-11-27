@@ -62,6 +62,13 @@ status: verified
   lines from its hunks, keeps every run current. On a ticket branch the count
   `evidence: <n> proofs pass, <m> fail` follows the runs, as Stage 0's last line (#61;
   `rerun-cases.test.ts` pins both); the stale summary, if any, comes after it.
+- Two `run` calls on the same ticket may overlap (#542): the proofs run side by side, and each
+  write re-reads the bundle under the lock `.aletha/.cache/evidence/<N>/lock` (Stage 0's lock
+  too), upserts its run by id, writes the transcript and renames a temp file over
+  `evidence.json`, so neither run is lost. `rerun` merges only the runs it rewrote into the bundle
+  as re-read, and `artifacts` registers under the same lock. A lock of a live pid is waited for up
+  to 10 s, then refused (`<lock> is held by pid <pid> for more than 10 s`); one of a dead pid or
+  without a pid is refused at once with `rm <lock>`.
 - `evidence check` (#400) judges the record as data: it runs no proof and writes nothing to the
   working tree. On the ticket branch the record must exist under the current evidence root
   (`.aletha/evidence/<N>/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>`;
@@ -168,8 +175,10 @@ reports every run stale, naming the branch's own change, `rerun` rewrites every 
 `rerun --check --refresh` is refused. Along the way it asserts `evidence check`: red on the
 ticket branch before any run (`evidence.json is missing`), red naming the record, `P3` and its
 capture after the failed output assertion, `evidence ok: 3 run(s) of #1` once every run passes,
-red with a `stale` line per run after the change to `src/app.js`, green again after `rerun`. In
-the second copy, `run`
+red with a `stale` line per run after the change to `src/app.js`, green again after `rerun`. Then
+P4's proof waits on a FIFO that opens only after a whole `run P5` ended (by event, not by sleep):
+both pass, `evidence.json` lists P1 to P5, `.aletha/.cache/evidence/1/` is empty, and Stage 0
+accepts the bundle. In the second copy, `run`
 is refused naming `bot/<N>-…` on `feature` (where
 `rerun --check` exits 0 with nothing to re-run and `check` prints
 `evidence ok: branch "feature" is not bot/<N>-…`) and on a branch with this repo's prefix
