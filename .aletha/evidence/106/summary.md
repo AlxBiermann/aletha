@@ -15,6 +15,7 @@ none
 
 - The ticket was rewritten before `start`: item 1 (hash the full report) is done in the product and tested by `packages/core/src/stop-guard.test.ts` ("still blocks reports that differ only after line 60") and `packages/cli/src/hook/hook.test.ts` ("caps the report at 60 lines in the reason, but hashes all of it"); the vendored bundle carries the same code.
 - Dropped: a `ToolError` with a `next` hint in `tools/lib/git.mjs`. `tools/ticket.mjs` already prints a `Refusal` as `ticket <cmd>: <cause>` and `next: <hint>`, and the ticket's own repro (`ticket.mjs coverage` outside a git repo) exits 0. A git failure inside a Stage 0 gate check still shows a stack trace in the gate report; nothing changed there.
+- The rename test runs `changedFiles` with the machine's git config: where it sets `diff.renames=false`, the test would also pass without `--no-renames`. The Linux runner has no such config.
 
 ## Untested until merge
 

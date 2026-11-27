@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 106,
+  "reviewer": "omp task Ticket106.Review106",
+  "changedHash": "e7e00be8d6db070ddc160ff6c75c9745fbc42fe5bae58dfd2b03520d052a29cd",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/106/evidence.json",
+      "line": null,
+      "summary": "Proof P3 (`pnpm gate --phase static` exits 0) has no recorded run and no `P3.txt`, and `node tools/ticket.mjs coverage` refuses with \"no evidence for P3 of #106\". Fix: capture it with `node tools/evidence.mjs run P3 \"<claim>\" -- pnpm gate --phase static`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/git.test.mjs",
+      "line": 237,
+      "summary": "The new block's `git` helper (`execFileSync` with no `env`) passes inherited `GIT_*` variables to its git commands, such as `GIT_DIR`, `GIT_INDEX_FILE` or `GIT_WORK_TREE` under a git hook, so `git init`, `commit` and `mv` could act on the wrong repository. Fix: pass the filtered `env` the `addedAt` block already builds, and set `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` there, so a user's `diff.renames=false` can't hide a missing `--no-renames`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/git.test.mjs",
+      "line": 271,
+      "summary": "The detached-head test runs `git checkout --detach` inside its `it`, which changes the shared repo after the rename test and works only because the rename test runs first. Fix: detach in a separate repo or in its own `beforeAll`, so test order doesn't matter.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/106/evidence.json",
+      "line": null,
+      "summary": "P3 (`pnpm gate --phase static`) has still not been captured, so `coverage` will refuse until it is. Fix: run `node tools/evidence.mjs run P3 \"<claim>\" -- pnpm gate --phase static` before `ship`.",
+      "resolution": "fixed"
+    }
+  ]
+}
