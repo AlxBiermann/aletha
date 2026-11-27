@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 106,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The gate runner's argument parsing and report are table-tested: --only a,b and --only=a,b, an unknown id, unknown flags, the 40-line excerpt cap, GREEN and RED with two red checks",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/gate/run-report.test.mjs -t \"gate runner\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +1[0-9] passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/106/P1.txt",
+      "sourceHash": "d3bc508abf892a7d364aaf0663930253fb139d454e57ec838e32a49e52e28584",
+      "changeHash": "8532d4a969694a6b018aa6aee6a9546ad9a47d18fe514ecedc9e0d792c3d4b8b"
+    },
+    {
+      "id": "P2",
+      "claim": "changedFiles lists both sides of a committed, staged and work-tree rename; currentBranch returns HEAD on a detached head",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/lib/git.test.mjs -t \"renamed|detached\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/106/P2.txt",
+      "sourceHash": "d3bc508abf892a7d364aaf0663930253fb139d454e57ec838e32a49e52e28584",
+      "changeHash": "8532d4a969694a6b018aa6aee6a9546ad9a47d18fe514ecedc9e0d792c3d4b8b"
+    }
+  ]
+}
