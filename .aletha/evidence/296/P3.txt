@@ -1,0 +1,17 @@
+Usage: aletha metrics [options] [command]
+
+K-2 metrics from git and a GitHub snapshot: merged changes, reverts, evidence
+(definitions: docs/architecture/metrics.md)
+
+Options:
+  -h, --help         display help for command
+
+Commands:
+  changes [options]  one row per first-parent commit of a branch: PR, revert,
+                     evidence status, with --github its CI attempts; offline
+  summary [options]  one row per UTC day: revert rate, evidence shares and, with
+                     --github, flake rate over a rolling window; offline
+  fetch [options]    write a snapshot of merged PRs and Actions runs from the
+                     GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only
+                     metrics command that goes online
+  help [command]     display help for command

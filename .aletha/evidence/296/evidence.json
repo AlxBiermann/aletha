@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "issue": 296,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "No agent-path file outside docs/ names the old file (25 lines on main at 4cc3d20)",
+      "command": "n=$(git grep -n 'docs/architecture\\.md' -- .agents/skills/verify-aletha/features .agents/skills/verify-aletha/drivers packages fixtures/reference | wc -l | tr -d ' '); echo \"old pointers: $n\"; test \"$n\" -eq 0",
+      "expectExit": 0,
+      "expectOutput": "^old pointers: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/296/P1.txt",
+      "sourceHash": "26d337af04759144fcace030bb85fd0f11f189d3f76e51829233b01041eea7fa",
+      "changeHash": "604b3a6264ddf605ba60d07053e356ad15ea764d7ce6321c34a839453db2e8a8"
+    },
+    {
+      "id": "P2",
+      "claim": "Every section file they name exists",
+      "command": "git grep -oh 'docs/architecture/[a-z0-9-]*\\.md' -- .agents/skills/verify-aletha/features .agents/skills/verify-aletha/drivers packages fixtures/reference | sort -u | while read -r p; do test -f \"$p\" || { echo \"missing: $p\"; exit 1; }; echo \"exists: $p\"; done",
+      "expectExit": 0,
+      "expectOutput": "exists: docs/architecture/correction-loop\\.md[\\s\\S]*exists: docs/architecture/metrics\\.md[\\s\\S]*exists: docs/architecture/reference-fixtures\\.md",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/296/P2.txt",
+      "sourceHash": "26d337af04759144fcace030bb85fd0f11f189d3f76e51829233b01041eea7fa",
+      "changeHash": "604b3a6264ddf605ba60d07053e356ad15ea764d7ce6321c34a839453db2e8a8"
+    },
+    {
+      "id": "P3",
+      "claim": "aletha metrics --help names the section file",
+      "command": "node packages/cli/src/bin.ts metrics --help",
+      "expectExit": 0,
+      "expectOutput": "definitions: docs/architecture/metrics\\.md",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/296/P3.txt",
+      "sourceHash": "26d337af04759144fcace030bb85fd0f11f189d3f76e51829233b01041eea7fa",
+      "changeHash": "604b3a6264ddf605ba60d07053e356ad15ea764d7ce6321c34a839453db2e8a8"
+    },
+    {
+      "id": "P4",
+      "claim": "The correct propose tests pass with the new hint",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/propose.test.ts packages/cli/src/correct/propose-pull.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/296/P4.txt",
+      "sourceHash": "26d337af04759144fcace030bb85fd0f11f189d3f76e51829233b01041eea7fa",
+      "changeHash": "604b3a6264ddf605ba60d07053e356ad15ea764d7ce6321c34a839453db2e8a8"
+    },
+    {
+      "id": "P5",
+      "claim": "correct propose refusals point at correction-loop.md, driven end to end",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs correct-propose",
+      "expectExit": 0,
+      "expectOutput": "the rules are in docs/architecture/correction-loop\\.md",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/296/P5.txt",
+      "sourceHash": "26d337af04759144fcace030bb85fd0f11f189d3f76e51829233b01041eea7fa",
+      "changeHash": "604b3a6264ddf605ba60d07053e356ad15ea764d7ce6321c34a839453db2e8a8"
+    },
+    {
+      "id": "P6",
+      "claim": "metrics-changes drives end to end",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-changes",
+      "expectExit": 0,
+      "expectOutput": "^drive metrics-changes: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/296/P6.txt",
+      "sourceHash": "26d337af04759144fcace030bb85fd0f11f189d3f76e51829233b01041eea7fa",
+      "changeHash": "604b3a6264ddf605ba60d07053e356ad15ea764d7ce6321c34a839453db2e8a8"
+    },
+    {
+      "id": "P7",
+      "claim": "metrics-summary drives end to end",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary",
+      "expectExit": 0,
+      "expectOutput": "^drive metrics-summary: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/296/P7.txt",
+      "sourceHash": "26d337af04759144fcace030bb85fd0f11f189d3f76e51829233b01041eea7fa",
+      "changeHash": "604b3a6264ddf605ba60d07053e356ad15ea764d7ce6321c34a839453db2e8a8"
+    },
+    {
+      "id": "P8",
+      "claim": "metrics-fetch drives end to end",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-fetch",
+      "expectExit": 0,
+      "expectOutput": "^drive metrics-fetch: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/296/P8.txt",
+      "sourceHash": "26d337af04759144fcace030bb85fd0f11f189d3f76e51829233b01041eea7fa",
+      "changeHash": "604b3a6264ddf605ba60d07053e356ad15ea764d7ce6321c34a839453db2e8a8"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^✔ map-drift$[\\s\\S]*^gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/296/P9.txt",
+      "sourceHash": "26d337af04759144fcace030bb85fd0f11f189d3f76e51829233b01041eea7fa",
+      "changeHash": "604b3a6264ddf605ba60d07053e356ad15ea764d7ce6321c34a839453db2e8a8"
+    }
+  ]
+}
