@@ -121,10 +121,11 @@ function heredoc(s) {
   s.i = i - 1;
 }
 
-// A redirection operator (`>`, `>>`, `<`, `2>&1`, `&>`, `&>>`): a file descriptor number before
-// it is no word, and its target word is skipped.
+// A redirection operator (`>`, `>>`, `<`, `2>&1`, `&>`, `&>>`): an unquoted number right before
+// `>` or `<` is its file descriptor, no word (`&>` takes none), and its target word is skipped.
 function redirection(s) {
-  if (/^\d+$/.test(s.word)) s.inWord = false;
+  const descriptor = s.cmd[s.i] !== "&" && /^\d+$/.test(s.word) && s.mask === s.word;
+  if (descriptor) s.inWord = false;
   endWord(s);
   while (/[<>&|]/.test(s.cmd[s.i + 1] ?? "")) s.i++;
   s.skipWord = true;

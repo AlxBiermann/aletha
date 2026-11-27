@@ -410,6 +410,16 @@ const forbidden = [
   "node tools/evidence.mjs run P1 \"x\" -- 'git push &>/dev/null --force origin x'",
   "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'gh pr merge &>/dev/null 12'",
   "bash -c 'git push &>/dev/null --force'",
+  // First review of #134: a number before `&>` is an argument, a quoted number before `>` too
+  "timeout 5&>x git push --force origin x",
+  "timeout 5&>>x git push --force",
+  "nice -n 5&>x git push --force",
+  "sudo -u 0&>x git push --force",
+  "xargs -n 1&>x gh pr merge",
+  "echo x | xargs -s 100&>/dev/null gh pr merge 1",
+  "timeout '5'>x git push --force",
+  "nice -n '5'>x git push --force",
+  'timeout "5"<x git push --force',
   // #134 item 2: an unquoted brace with a quoted member is an expansion
   "node {'/x y/app-token.mjs',git-credential}",
   "arch -arm64 {node,'tools/identity/app-token.mjs',\"git-credential\",get}",
@@ -634,6 +644,9 @@ const allowed = [
   "xargs -tn 1 gh pr view",
   "xargs --max-args 1 gh pr view",
   "xargs -i echo {}",
+  "node tools/ticket.mjs ship 2>/tmp/ship.err",
+  "pnpm gate --phase static 2>&1 | tail -20",
+  "timeout 600 node tools/ticket.mjs ship &>/tmp/ship.log",
 ];
 
 describe("checkCommand", () => {

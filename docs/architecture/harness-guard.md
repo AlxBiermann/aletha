@@ -17,11 +17,11 @@
   `--max-args 1`; #134), and the package runners `npx`, `npm exec|x`, `bunx`, `bun x`,
   `pnpm exec|dlx` and `pnpm <program>` (#59). It also denies running a credential helper by hand
   (`app-token.mjs git-credential` and `git credential fill`, also behind other runners, wrappers,
-  `xargs` and its replace strings (`-I`, `-J`, `-i`, `--replace`, also inside a word), case
-  variants and expanded words where they are run), and lets `app-token.mjs exec` run only plain
-  `gh api|issue|label|pr|release|repo|run|search|workflow` (no `--jq`, no `--` passing flags to
-  git) and `git fetch|ls-remote|push` (no `--upload-pack`, `--receive-pack`, `--exec`), without
-  variables, substitutions or expanded option words, with no variable assignment but
+  `xargs` and its replace strings (`-I`, `-J`, `-i`, `--replace`, also inside git's subcommand
+  word), case variants and expanded words where they are run), and lets `app-token.mjs exec` run
+  only plain `gh api|issue|label|pr|release|repo|run|search|workflow` (no `--jq`, no `--` passing
+  flags to git) and `git fetch|ls-remote|push` (no `--upload-pack`, `--receive-pack`, `--exec`),
+  without variables, substitutions or expanded option words, with no variable assignment but
   `ALETHA_APP_CONFIG`, checked by the same rules and never with a word naming `GH_TOKEN`: the child
   holds the token. The command lines other programs hand to a shell are checked like any command:
   `sh -c`, `eval`, the words after `--` of `node tools/evidence.mjs run` and `with-copy.mjs` (one
