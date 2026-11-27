@@ -29,8 +29,11 @@ const MAX_SUMMARY_CHARS = 900;
 const SHOWN_HITS = 3;
 const ORDER = SUMMARY_SECTIONS.join(", ");
 const BULLET = /^[-*+] /;
-/** A fence marker: a run of 3+ backticks or tildes, with its indentation. */
-const FENCE = /^([ \t]*)(`{3,}|~{3,})/;
+/**
+ * A fence marker: a run of 3+ backticks (no backtick after it on the line: that is inline code)
+ * or tildes, with its indentation.
+ */
+const FENCE = /^([ \t]*)(`{3,}(?=[^`]*$)|~{3,})/;
 /** A line that may close a fence: the marker alone, with its indentation. */
 const BARE_FENCE = /^( *)(`{3,}|~{3,})\s*$/;
 /** A list item marker at any indentation, with the spaces up to the item's text. */
@@ -121,10 +124,10 @@ function nextItemCol(itemCol, line) {
  */
 function fenceMarker(line, itemCol) {
   const item = ITEM.exec(line);
-  const after = item === null ? null : /^(`{3,}|~{3,})/.exec(line.slice(item[0].length));
+  const after = item === null ? null : FENCE.exec(line.slice(item[0].length));
   if (after !== null) {
     const col = item[0].length;
-    return { indent: " ".repeat(col), marker: after[1], itemCol: col, onItem: true };
+    return { indent: " ".repeat(col), marker: after[2], itemCol: col, onItem: true };
   }
   const match = FENCE.exec(line);
   return match === null ? null : { indent: match[1], marker: match[2], itemCol, onItem: false };

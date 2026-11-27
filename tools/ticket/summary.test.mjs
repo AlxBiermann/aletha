@@ -277,8 +277,11 @@ describe("lint as GitHub renders (#151)", () => {
       "- ```sh",
       "  node on the bullet line",
       "  ```",
+      // A backtick run with a backtick after it on the line is inline code, not a fence.
+      "- ```js``` is inline code",
     ].join("\n");
-    const untested = "Text.\n\n   ```\n   TODO in code\n   ```";
+    const untested =
+      "Text.\n\n   ```\n   TODO in code\n   ```\n\n```inline``` code at the start of a line.";
     expect(lintSummary(summary({ Changes: changes, "Untested until merge": untested }))).toEqual(
       [],
     );
