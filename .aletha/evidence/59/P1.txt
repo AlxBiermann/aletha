@@ -1,0 +1,1 @@
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Aletha command guard: changing rulesets, branch protection, workflows or repository settings is a human decision. Ask with `node tools/ticket.mjs block <N> \"<question>\"`; ship work with `node tools/ticket.mjs ship`."}}

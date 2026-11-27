@@ -43,7 +43,7 @@
       "complexity": 1
     },
     "tools/hooks/command-guard.mjs": {
-      "complexity": 6,
+      "complexity": 5,
       "max-depth": 9,
       "max-lines": 1,
       "max-lines-per-function": 1
@@ -113,9 +113,9 @@
       "complexity": [13]
     },
     "tools/hooks/command-guard.mjs": {
-      "complexity": [33, 20, 15, 13, 12, 11],
+      "complexity": [33, 20, 15, 13, 12],
       "max-depth": [5, 5, 4, 4, 4, 4, 4, 4, 4],
-      "max-lines": [684],
+      "max-lines": [670],
       "max-lines-per-function": [124]
     },
     "tools/lib/evidence-bundle.mjs": {
