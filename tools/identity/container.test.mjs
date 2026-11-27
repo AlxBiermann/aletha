@@ -336,12 +336,14 @@ describe("container", () => {
 
   it("container: refuses the primary checkout of a launcher in a linked worktree (its git dir)", () => {
     const primary = clone("launcher-primary");
-    const launcher = join(scratch, "launcher-worktree");
-    git(["worktree", "add", "-q", "--detach", launcher], primary);
-    expect(() => checkClone(primary, launcher, "o/r")).toThrow(
+    const worktreeLauncher = join(scratch, "launcher-worktree");
+    git(["worktree", "add", "-q", "--detach", worktreeLauncher], primary);
+    expect(() => checkClone(primary, worktreeLauncher, "o/r")).toThrow(
       `holds or lies in the launcher's own checkout or its git directory ${join(primary, ".git")}`,
     );
-    expect(() => checkClone(join(primary, ".git"), launcher, "o/r")).toThrow(/its git directory/);
+    expect(() => checkClone(join(primary, ".git"), worktreeLauncher, "o/r")).toThrow(
+      /its git directory/,
+    );
   });
 
   it("container: refuses a missing clone, object alternates and a path docker --mount cannot take", () => {

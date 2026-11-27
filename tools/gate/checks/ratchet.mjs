@@ -9,11 +9,11 @@
 // the violation counts per file and rule, and in a schema 2 baseline (#510) the measured value of
 // each threshold violation, with the judged tree's `.aletha/baseline.json`, and that baseline with
 // the one at `refs/remotes/origin/main`. A branch can neither add a violation to a file, grow an
-// existing one, nor raise its own baseline, and a count or value below the baseline is red until
-// the baseline is lowered. Only a branch whose threshold config differs from its merge base with
-// `refs/remotes/origin/main` (a protected change, merged by a human) gets `--admit-new-rules`:
-// there the counts of a rule the baselines have never seen may enter. Phase `static`: the only
-// code of the judged tree it loads is the protected config; the baseline is data.
+// existing one (schema 2), nor raise its own baseline, and a count or value below the baseline is
+// red until the baseline is lowered. Only a branch whose threshold config differs from its merge
+// base with `refs/remotes/origin/main` (a protected change, merged by a human) gets
+// `--admit-new-rules`: there the counts of a rule the baselines have never seen may enter. Phase
+// `static`: the only code of the judged tree it loads is the protected config; the baseline is data.
 //
 // `node tools/gate/checks/ratchet.mjs update [--init]` runs the same ESLint call and the bundle's
 // `ratchet update`: it lowers the baseline's counts and, in schema 2, its measured values after
