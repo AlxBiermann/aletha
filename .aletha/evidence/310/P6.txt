@@ -1,0 +1,9 @@
+
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-9amhjX
+
+
+ Test Files  3 passed (3)
+      Tests  66 passed (66)
+   Start at  13:29:25
+   Duration  31.40s (tests 96%, transform 3%, import 1%)
+

@@ -151,6 +151,10 @@ copy:
   is a setup error (exit 125). `node_modules` dirs and marker are in `.git/info/exclude`; the tree
   is clean. To prove behaviour under another prefix, edit the policy in a `--git` copy and switch
   branches there, or call `with-copy.mjs --git` again from inside it.
+- A plain copy is no git repository: gate rows that read git (`repo-files`, `secrets`,
+  `actions-pinned`, `map-drift`, `ratchet`) fail there by design. Run a whole gate, or any row or
+  test that reads git, in a `--git` copy, and read a red result in a plain copy as that, not as a
+  regression (#441).
 
 `scripts/drive.mjs` is dependency-free ESM (Node builtins only) and exports for drivers:
 

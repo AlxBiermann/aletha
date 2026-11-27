@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "issue": 310,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the ratchet fix line names the message's own Fix: text and the config change",
+      "command": "node --input-type=module -e \"const { CHECKS } = await import('./tools/gate/run.mjs'); console.log(CHECKS.find((c) => c.id === 'ratchet').fix)\"",
+      "expectExit": 0,
+      "expectOutput": "Fix:[\\s\\S]*eslint\\.config\\.ratchet\\.js",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/310/P1.txt",
+      "sourceHash": "657c45e06b86102fc3fe84ff20edc158b81d1341b1d1fa4ac62557da76912dc2",
+      "changeHash": "50d722615c2c3ccdf40c1973ba4168eeebc4a26bd00f918deeed283b7bcb1af5"
+    },
+    {
+      "id": "P2",
+      "claim": "a new timer in a copy is red with the rule's Fix: and the new fix line",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"export const later = () => setTimeout(() => undefined, 10);\\n\" >> packages/core/src/policy.ts && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "AbortSignal\\.timeout[\\s\\S]*fix: .*Fix:",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/310/P2.txt",
+      "sourceHash": "657c45e06b86102fc3fe84ff20edc158b81d1341b1d1fa4ac62557da76912dc2",
+      "changeHash": "50d722615c2c3ccdf40c1973ba4168eeebc4a26bd00f918deeed283b7bcb1af5"
+    },
+    {
+      "id": "P3",
+      "claim": "the renamed test and the new test-preset rejections pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/ratchet.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/310/P3.txt",
+      "sourceHash": "657c45e06b86102fc3fe84ff20edc158b81d1341b1d1fa4ac62557da76912dc2",
+      "changeHash": "50d722615c2c3ccdf40c1973ba4168eeebc4a26bd00f918deeed283b7bcb1af5"
+    },
+    {
+      "id": "P4",
+      "claim": "no test name says test files are skipped",
+      "command": "grep -c \"skips exactly vitest's test files\" tools/gate/checks/ratchet.test.mjs",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/310/P4.txt",
+      "sourceHash": "657c45e06b86102fc3fe84ff20edc158b81d1341b1d1fa4ac62557da76912dc2",
+      "changeHash": "50d722615c2c3ccdf40c1973ba4168eeebc4a26bd00f918deeed283b7bcb1af5"
+    },
+    {
+      "id": "P5",
+      "claim": "the header comment names the test preset",
+      "command": "head -5 tools/gate/checks/ratchet.mjs | grep -F '`test` preset'",
+      "expectExit": 0,
+      "expectOutput": "test. preset",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/310/P5.txt",
+      "sourceHash": "657c45e06b86102fc3fe84ff20edc158b81d1341b1d1fa4ac62557da76912dc2",
+      "changeHash": "50d722615c2c3ccdf40c1973ba4168eeebc4a26bd00f918deeed283b7bcb1af5"
+    },
+    {
+      "id": "P6",
+      "claim": "in a plain copy the three test files pass",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'CI=true pnpm exec vitest run --config vitest.config.ts tools/identity/container.test.mjs tools/gate/checks/ratchet.test.mjs packages/cli/src/skills/lint.test.ts'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/310/P6.txt",
+      "sourceHash": "657c45e06b86102fc3fe84ff20edc158b81d1341b1d1fa4ac62557da76912dc2",
+      "changeHash": "50d722615c2c3ccdf40c1973ba4168eeebc4a26bd00f918deeed283b7bcb1af5"
+    },
+    {
+      "id": "P7",
+      "claim": "in a --git copy the three test files pass",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'CI=true pnpm exec vitest run --config vitest.config.ts tools/identity/container.test.mjs tools/gate/checks/ratchet.test.mjs packages/cli/src/skills/lint.test.ts'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/310/P7.txt",
+      "sourceHash": "657c45e06b86102fc3fe84ff20edc158b81d1341b1d1fa4ac62557da76912dc2",
+      "changeHash": "50d722615c2c3ccdf40c1973ba4168eeebc4a26bd00f918deeed283b7bcb1af5"
+    },
+    {
+      "id": "P8",
+      "claim": "a launcher checkout without .git is refused, in a test of its own",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/container.test.mjs -t \"launcher's git directory is unknown\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/310/P8.txt",
+      "sourceHash": "657c45e06b86102fc3fe84ff20edc158b81d1341b1d1fa4ac62557da76912dc2",
+      "changeHash": "50d722615c2c3ccdf40c1973ba4168eeebc4a26bd00f918deeed283b7bcb1af5"
+    },
+    {
+      "id": "P9",
+      "claim": "no container test passes ROOT as the launcher's checkout to checkClone",
+      "command": "grep -c 'ROOT, \"o/r\"' tools/identity/container.test.mjs",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/310/P9.txt",
+      "sourceHash": "657c45e06b86102fc3fe84ff20edc158b81d1341b1d1fa4ac62557da76912dc2",
+      "changeHash": "50d722615c2c3ccdf40c1973ba4168eeebc4a26bd00f918deeed283b7bcb1af5"
+    },
+    {
+      "id": "P10",
+      "claim": "the verify-aletha skill names --git for gate runs",
+      "command": "grep -c 'plain copy is no git repository' .agents/skills/verify-aletha/SKILL.md",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/310/P10.txt",
+      "sourceHash": "657c45e06b86102fc3fe84ff20edc158b81d1341b1d1fa4ac62557da76912dc2",
+      "changeHash": "50d722615c2c3ccdf40c1973ba4168eeebc4a26bd00f918deeed283b7bcb1af5"
+    },
+    {
+      "id": "P11",
+      "claim": "the static gate is green on this tree with the committed baseline",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/310/P11.txt",
+      "sourceHash": "657c45e06b86102fc3fe84ff20edc158b81d1341b1d1fa4ac62557da76912dc2",
+      "changeHash": "50d722615c2c3ccdf40c1973ba4168eeebc4a26bd00f918deeed283b7bcb1af5"
+    }
+  ]
+}

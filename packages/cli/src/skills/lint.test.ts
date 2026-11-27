@@ -1,10 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { lintSkills, repositoryRoot } from "./lint.ts";
 
-const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const VALID = "---\nname: alpha\ndescription: Does work. Use when asked.\n---\n\n# Alpha\n";
 
 let temps: string[] = [];
@@ -141,10 +141,13 @@ describe("lintSkills", () => {
 
 describe("repositoryRoot", () => {
   it("is the git work tree around the directory, else the directory itself", () => {
-    expect(realpathSync(repositoryRoot(join(REPO_ROOT, "packages/cli")))).toBe(
-      realpathSync(REPO_ROOT),
-    );
     const root = repo();
-    expect(repositoryRoot(root)).toBe(root);
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+    );
+    execFileSync("git", ["init", "-q", root], { env, stdio: "pipe" });
+    expect(repositoryRoot(join(root, ".agents/skills"))).toBe(root);
+    const plain = repo();
+    expect(repositoryRoot(plain)).toBe(plain);
   });
 });
