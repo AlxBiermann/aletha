@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 417,
+  "hash": "10984e7fda949bd804ec98135d6b49b2d630cbf332e972a9ce300c0fe9f62290",
+  "criteria": "- [ ] **P1** A test puts a `git` on `PATH` that sends SIGTERM to its parent (`propose`) and then runs the real git, once triggered on `bundle unbundle` (a pull request commit under `--no-run`) and once on `archive` (a pull request commit whose check file is refused at the cited commit, before the first check run); each run must end by SIGTERM without printing its result (`check not run (--no-run)`) or its refusal, and leave no `aletha-propose-*` directory (on `main` they exit 0 and 1): `pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/propose-pull.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-27",
+  "changes": []
+}

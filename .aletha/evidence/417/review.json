@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 417,
+  "reviewer": "omp task Ticket417.Review417",
+  "changedHash": "62a1c5379d1cf14f63e28da1491ecc8c8ffa116c865d9c067361cd812e7a061c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/propose-run.ts",
+      "line": 155,
+      "summary": "`runGrouped` collects stdout and stderr with no limit. Before, `runGit` capped them at `GIT_MAX_BUFFER` (256 MiB) and refused with `cannot run git` beyond that, so the calls moved here (`git log --first-parent`, `bundle unbundle`, …) lost their cap without saying so. Fix: stop or refuse beyond a cap, as `runShell` does with `maxChars`, or state the dropped cap under Risks in summary.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/417/summary.md",
+      "line": 14,
+      "summary": "The After-merge step says only 'its own promote ticket, merged by you'. It names no ticket number and no command (e.g. `pnpm promote` in a Promote ticket like #549), so the owner can't act on it as written. Fix: name the promote ticket or the exact command.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/417/summary.md",
+      "line": 19,
+      "summary": "The Risks list mentions the missing time budget but not the dropped 256 MiB output cap of the old `runGit`. Fix: add it, or remove the cap change in code.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/propose-run.ts",
+      "line": 148,
+      "summary": "`superviseGroup` throws when `spawn` fails synchronously (e.g. `E2BIG`). `runGrouped` doesn't catch it, so that case now crashes with a stack trace instead of the `cannot run git` refusal that `spawnSync` gave. `verify-skill/process.ts` `startGroup` already maps this throw to an ended error. Fix: catch the throw and return it as `error`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/propose-run.ts",
+      "line": 189,
+      "summary": "The overflow branch of `collect` calls `killGroup(group.child.pid)` even when output arrives after the leader has exited and been reaped, so the PID may already belong to another process. Fix: skip the kill when `group.hasExited()` is true (the exit handler has already killed the group).",
+      "resolution": "wontfix: the shared runner's `runShell` overflow kills the same way; changing that pattern belongs to `packages/cli/src/process`, outside this ticket's Scope, and is noted under Risks in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/417/summary.md",
+      "line": 19,
+      "summary": "Risks says every call over the cap refuses with `cannot run git: printed more than 256 MiB`, but `tar` refuses with `cannot extract the files of <commit>: printed more than 256 MiB`. Fix: say that the `cannot run git` text applies to git only.",
+      "resolution": "fixed"
+    }
+  ]
+}

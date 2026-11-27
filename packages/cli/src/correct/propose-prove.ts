@@ -8,8 +8,7 @@ import {
   overlayCheckFiles,
   placementProblems,
 } from "./propose-copy.ts";
-import { bareGit, git } from "./propose-git.ts";
-import type { GitRunner } from "./propose-git.ts";
+import { bareGit, groupGit } from "./propose-git.ts";
 import { checkEnvironment, runInCopy } from "./propose-run.ts";
 import type { Guard, RunLimits } from "./propose-run.ts";
 import { CorrectFailure } from "./queue.ts";
@@ -49,8 +48,11 @@ interface Runner {
   readonly limits: RunLimits;
 }
 
-/** The two copies, filled: the cited commit with the check files overlaid, the working tree. */
-function makeCopies(proof: Proof, guard: Guard): [SideCopy, SideCopy] {
+/**
+ * The two copies, filled: the cited commit with the check files overlaid, the working tree. Git
+ * and `tar` run awaited in `guard.groups`, so a signal meanwhile ends `propose` (#417).
+ */
+async function makeCopies(proof: Proof, guard: Guard): Promise<[SideCopy, SideCopy]> {
   const { root, file, proposal } = proof;
   const { commit } = proposal.failsAt;
   const copyRoot = makeCopyRoot(guard);
@@ -70,8 +72,8 @@ function makeCopies(proof: Proof, guard: Guard): [SideCopy, SideCopy] {
   });
   const failsAt = side("fails-at", `at ${commit}`, true);
   const workingTree = side("working-tree", "on the working tree", false);
-  const read: GitRunner = proof.gitDir === null ? (args) => git(args, root) : bareGit(proof.gitDir);
-  extractCommit(read, commit, copyRoot, failsAt.dir);
+  const read = proof.gitDir === null ? groupGit(root, guard) : bareGit(proof.gitDir, guard);
+  await extractCommit(read, commit, { copyRoot, dest: failsAt.dir }, guard);
   const placement = placementProblems(failsAt.dir, proposal.check.files);
   if (placement.length > 0) {
     throw new CorrectFailure([
@@ -148,6 +150,7 @@ export async function proveCheck(proof: Proof, guard: Guard): Promise<void> {
     if (proof.transcripts !== null) rmSync(join(proof.transcripts, name), { force: true });
   }
   const limits = { timeoutSeconds: proof.timeout, env: checkEnvironment(process.env, proof.root) };
-  for (const side of makeCopies(proof, guard)) await proveSide(proof, side, { guard, limits });
+  for (const side of await makeCopies(proof, guard))
+    await proveSide(proof, side, { guard, limits });
   console.log(`correct propose: ${proof.proposal.class}: valid`);
 }

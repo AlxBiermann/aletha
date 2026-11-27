@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 const BIN = join(resolve(import.meta.dirname, "../../../.."), "packages/cli/src/bin.ts");
@@ -63,6 +63,23 @@ function propose(cwd: string, tmp: string, file: string, ...args: string[]) {
   });
   if (result.error) throw result.error;
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+/**
+ * A directory holding a `git` that sends SIGTERM to its parent (`propose`) when its arguments
+ * hold `word`, then runs the real git: the signal arrives while git runs, by event, not by time.
+ */
+function signallingGit(word: string): string {
+  const which = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8", env: ENV });
+  const dir = tempDir();
+  const script = [
+    "#!/bin/sh",
+    `case " $* " in *" ${word} "*) kill -TERM "$PPID" ;; esac`,
+    `exec '${which.stdout.trim()}' "$@"`,
+    "",
+  ].join("\n");
+  writeFileSync(join(dir, "git"), script, { mode: 0o755 });
+  return dir;
 }
 
 /** A review record finding of ticket `n`, in the `<sha>:` form `collect` writes without GitHub. */
@@ -328,5 +345,34 @@ describe("aletha correct propose, citing a pull request commit from a bundle", (
       ),
     });
     expect(readdirSync(tmp)).toEqual([]);
+  });
+
+  it("ends by a SIGTERM that arrives while git reads the bundle or the cited commit, also with no check run", () => {
+    const { dir, bad } = repo();
+    // A check file whose place at `bad` lies under the file mistake.txt: refused after `archive`.
+    mkdirSync(join(dir, "mistake.txt"));
+    writeFileSync(join(dir, "mistake.txt/x"), "c\n");
+    const placed = { command: "true", files: ["mistake.txt/x"], setup: null };
+    const tmp = tempDir();
+    const cases = [
+      ["unbundle", proposal(bad), ["--no-run"]],
+      ["archive", { ...proposal(bad), check: placed }, []],
+    ] as const;
+    for (const [word, content, args] of cases) {
+      const argv = [BIN, "correct", "propose", proposalFile(content), ...args];
+      const path = `${signallingGit(word)}${delimiter}${ENV.PATH ?? ""}`;
+      const result = spawnSync(process.execPath, argv, {
+        cwd: dir,
+        encoding: "utf8",
+        env: { ...ENV, TMPDIR: tmp, PATH: path },
+      });
+      expect([word, result.signal, result.stdout, result.stderr, readdirSync(tmp)]).toEqual([
+        word,
+        "SIGTERM",
+        expect.not.stringMatching(/check not run|refused/),
+        "",
+        [],
+      ]);
+    }
   });
 });

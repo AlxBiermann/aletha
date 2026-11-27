@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/correction*"
   - "packages/core/src/review*"
   - "packages/cli/src/correct/**"
-last_verified: 2026-11-26
+last_verified: 2026-11-27
 status: verified
 ---
 
@@ -109,7 +109,8 @@ status: verified
 - `correct propose` validates a class proposal and runs its check in temporary copies of the cited
   commit (an ancestor of `HEAD`, or a pull request commit read from the bundle the proposal
   carries into a temporary repository) and of the working tree; it never writes the queue or the
-  repository. Its own map: `correct-propose.md`.
+  repository, and a SIGINT, SIGTERM or SIGHUP during its run ends it by the signal with no copy
+  left. Its own map: `correct-propose.md`.
 
 ## How to get to it (user POV)
 
