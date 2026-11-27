@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 547,
+  "hash": "79b62bd9cea7a8dbd7ca211a232390e8a97bed5e1c5087facf4f8c5b7e6d8cb6",
+  "criteria": "- [ ] **P1** `pnpm promote --check` exits 0 and its output matches `^promote: tools/vendor/aletha\\.mjs is up to date`.\n- [ ] **P2** The vendored `evidence run` refuses a lock held by a live process: in a `with-copy.mjs --git` copy (scratch branch `agent/999-probe`) a `sleep` started in the same command holds `.aletha/.cache/evidence/999/lock` (the file holds its pid, as `packages/cli/src/evidence/lock.ts` writes it) and is stopped by its pid at the end; the output names the lock file and that pid. Captured as `node tools/evidence.mjs run P2 \"vendored evidence run refuses a lock held by a live process\" --expect-exit 1 --expect-output '^holder pid (\\d+)$[\\s\\S]*^evidence run: \\.aletha/\\.cache/evidence/999/lock is held by pid \\1 ' -- \"$(cat /tmp/p547-p2.sh)\"` where the file holds the one line `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'sleep 120 & h=$!; mkdir -p .aletha/.cache/evidence/999 && echo \"$h\" > .aletha/.cache/evidence/999/lock; echo \"holder pid $h\"; node tools/vendor/aletha.mjs evidence run P1 probe -- true; c=$?; kill \"$h\"; exit $c'`. The same command with the bundle of `main` before this ticket (`c0aaad2`) does not refuse: it prints `holder pid` with the pid and `✔ P1 exit 0 → .aletha/evidence/999/P1.txt` and exits 0; `summary.md` says so.\n- [ ] **P3** `CI=true env -u GH_TOKEN -u GITHUB_TOKEN pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs tools/promote.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-27",
+  "changes": []
+}
