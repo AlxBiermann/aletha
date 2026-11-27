@@ -20,6 +20,7 @@ none
 - The lint is stricter than GitHub in one place, as the ticket asks: a closer indented differently from its opener (GitHub accepts 0–3 spaces) and a line indented less than a top-level fence are refused. Every `summary.md` stored under `.aletha/evidence/` on main still passes the new lint.
 - Scope overlaps #66 in `tools/ticket/commands/start.mjs`, `tools/ticket/commands/ship-merge.mjs` and `tools/lib/evidence-bundle.mjs` (other hunks); started with `--allow-overlap` as the orchestrator granted.
 - `CRITERIA_FILE` is no longer exported from `tools/lib/evidence-bundle.mjs`: its last outside users were the deleted transitions.
+- The fence scanner moved into a new file, `tools/ticket/summary-fences.mjs`, because `summary.mjs` passed the ratchet's 400-line limit; the file was added to the ticket's Scope after `start`.
 
 ## Untested until merge
 
