@@ -1,0 +1,1 @@
+evidence run: .aletha/.cache/evidence/999/lock names pid 79198, which is not running: a process ended while it held the lock; nothing written. Remove it, then run again: rm .aletha/.cache/evidence/999/lock

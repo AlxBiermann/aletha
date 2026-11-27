@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 542,
+  "reviewer": "omp task Ticket542.Review542",
+  "changedHash": "b17c5d152fa894a07ddfd72dcacde8b352a1070dc90dd0e067b43ff0e518eb7e",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/542/summary.md",
+      "line": 27,
+      "summary": "The summary says 'The proofs ran on macOS', but the branch has no evidence.json and no P<n>.txt: only criteria.json and summary.md are tracked, and `rerun --check` answers 'no evidence in .aletha/evidence/542/evidence.json'. Capture P1–P7 with `node tools/evidence.mjs run` before ship, or stop claiming that the proofs ran (I ran the P1/P2 reproduction in copies and both printed P1,P2, but that is not captured evidence).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-write.mjs",
+      "line": 93,
+      "summary": "If the holder removes the lock and exits between `holderOf` reading its pid and `io.alive(pid)`, `acquire` wrongly refuses with 'names pid N, which is not running … rm <lock>' although the lock is gone. Re-read `holderOf` before throwing `staleLock`, refuse only if the lock still names the same pid, and retry otherwise; make the same change in the twin packages/cli/src/evidence/lock.ts:105 and add a case to both test tables.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.mjs",
+      "line": 400,
+      "summary": "`rerun` upserts each rewritten run built from the snapshot it read before its proofs ran. If a `run` with the same id lands while those proofs run, it is silently replaced by the old claim and command. In the merge, skip (and report) a rewritten run whose entry in the re-read bundle differs from the snapshot; do the same in the twin packages/cli/src/evidence/index.ts:186.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/evidence-write.mjs",
+      "line": 96,
+      "summary": "If a killed holder's pid is reused by an unrelated long-lived process, the writer waits 10 s and then says 'Run again when that process has ended', which never happens, with no way out. Add the `rm <lock>` option to the live-holder refusal in both twins (lock.ts:108).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/lock.ts",
+      "line": 27,
+      "summary": "`cacheDir` hard-codes `.aletha/.cache/evidence/<N>/` again, although packages/core/src/evidence-page.ts:29 already builds the same folder. Export one `evidenceCacheDir(issue)` from core and use it in both places.",
+      "resolution": "wontfix: exporting it from core touches packages/core/src/index.ts, outside this ticket's Scope and a collision point, and Stage 0 must mirror the path anyway"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/bundle.ts",
+      "line": 52,
+      "summary": "`writeBundle` is still exported and writes without the lock; it is safe only because its one caller (artifacts.ts) runs under `withEvidenceLock`, and its temp name uses `process.pid` where Stage 0 uses `io.pid`. Either have it require the lock (or make it module-private and route artifacts through `commitRuns`), or document the precondition, and align the temp-name source between the twins.",
+      "resolution": "wontfix: its doc comment names the precondition and its one caller holds the lock; temp names only need to be unique per process, which both are"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/evidence.mjs",
+      "line": 403,
+      "summary": "No test in either tool's CLI tests (`tools/evidence.test.mjs`, `packages/cli/src/evidence/evidence.test.ts`) checks the line `<id>: rewrite dropped; a run of <id> was captured while rerun ran, and it stays`; only the ids `commitRuns` returns are tested. Add a test in each that checks the printed line (it is also printed at packages/cli/src/evidence/index.ts:166).",
+      "resolution": "wontfix: both CLI test files are outside this ticket's Scope, and reaching the line needs a run landing during a rerun's proofs; the decision behind it (which ids are dropped) is tested in both lock tests"
+    }
+  ]
+}

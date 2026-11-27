@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { branchKeys, keyCurrent } from "./lib/change-key.mjs";
 import {
@@ -6,11 +6,16 @@ import {
   isProofId,
   outputMatches,
   patternError,
-  readBundle,
   runFailure,
   sortRuns,
   transcriptPath,
 } from "./lib/evidence-bundle.mjs";
+import {
+  EvidenceFailure as Failure,
+  commitRuns,
+  readValid,
+  withBundleLock,
+} from "./lib/evidence-write.mjs";
 import { vacuousMatches, vacuousWarnings } from "./lib/expect-output.mjs";
 import { CONFIG_ENV as APP_CONFIG_ENV } from "./identity/app-token.mjs";
 import { TOKEN_VAR } from "./identity/session-check.mjs";
@@ -185,18 +190,6 @@ function execute(command) {
   return { exitCode: code, output: out };
 }
 
-function writeBundle(issue, runs) {
-  const file = join(ROOT, bundlePath(issue));
-  mkdirSync(join(file, ".."), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ schema: 1, issue, runs: sortRuns(runs) }, null, 2)}\n`);
-}
-
-function writeTranscript(path, output) {
-  const file = join(ROOT, path);
-  mkdirSync(join(file, ".."), { recursive: true });
-  writeFileSync(file, output);
-}
-
 function passText(r) {
   const exit = `exit ${r.exitCode}`;
   return r.expectOutput === undefined ? exit : `${exit}, output matches /${r.expectOutput}/`;
@@ -214,14 +207,6 @@ function report(r, output, note = "") {
 }
 
 class UsageError extends Error {}
-
-class Failure extends Error {}
-
-function bundleFailure(errors) {
-  return new Failure(
-    `the evidence bundle is invalid:\n${errors.map((e) => `  ${e}`).join("\n")}\nfix or remove the named entries, then capture again`,
-  );
-}
 
 /** The current ticket branch (`ticketBranch`); a policy that cannot be read is a Failure naming it. */
 function currentTicket() {
@@ -310,8 +295,7 @@ function cmdRun(argv) {
   if (refusal !== null) throw new Failure(`refused, nothing captured: ${refusal}`);
   const { issue, prefix } = currentTicket();
   if (issue === null) throw noBranch(prefix);
-  const { bundle, errors } = readBundle(ROOT, issue);
-  if (errors.length) throw bundleFailure(errors);
+  withBundleLock(ROOT, issue, () => readValid(ROOT, issue));
   const { exitCode, output } = execute(command);
   const transcript = transcriptPath(issue, id);
   const entry = {
@@ -325,16 +309,14 @@ function cmdRun(argv) {
     sourceHash: sourceHash(),
     changeHash: branchKeys().record,
   };
-  writeTranscript(transcript, output);
-  writeBundle(issue, upsertRun(bundle?.runs ?? [], entry));
+  commitRuns(ROOT, issue, { written: [{ run: entry, output }], upsert: upsertRun });
   const passed = report(entry, output);
   warnVacuous(entry, output);
   return passed ? 0 : 1;
 }
 
 function loadRuns(issue) {
-  const { bundle, errors } = readBundle(ROOT, issue);
-  if (errors.length) throw bundleFailure(errors);
+  const bundle = withBundleLock(ROOT, issue, () => readValid(ROOT, issue));
   if (bundle === null) {
     throw new Failure(
       `no evidence in ${bundlePath(issue)}; capture it: node tools/evidence.mjs run P1 "<claim>" -- <command>`,
@@ -390,8 +372,8 @@ function cmdRerun(argv) {
   if (refused.length) throw new Failure(`refused, nothing re-run:\n${refused.join("\n")}`);
   if (check) return rerunCheck(stored);
   let failed = 0;
-  let rewritten = 0;
-  const runs = stored.map((r) => {
+  const written = [];
+  stored.forEach((r) => {
     const { exitCode, output } = execute(r.command);
     const keys = branchKeys();
     const storedTranscript = readFileSync(join(ROOT, r.transcript), "utf8");
@@ -399,20 +381,30 @@ function cmdRerun(argv) {
     const reason = rewriteReason(args);
     if (reason === null) {
       if (!report(r, output, "transcript kept")) failed++;
-      return r;
+      return;
     }
     const updated = { ...r, exitCode, sourceHash: sourceHash(), changeHash: keys.record };
-    writeTranscript(updated.transcript, output);
-    rewritten++;
+    written.push({ run: updated, output, replaces: r });
     if (!report(updated, output, `transcript rewritten: ${reason}`)) failed++;
-    return updated;
   });
-  if (rewritten) writeBundle(issue, runs);
+  if (written.length) commitRewritten(issue, written);
   if (failed) {
     console.log(noLongerMatchLine(failed));
     return 1;
   }
   return 0;
+}
+
+/**
+ * Writes the runs `rerun` rewrote, by id, into the bundle as re-read under the lock (#542); a run
+ * another `run` replaced while the proofs ran keeps that newer run, and the rewrite is dropped.
+ */
+function commitRewritten(issue, written) {
+  for (const id of commitRuns(ROOT, issue, { written, upsert: upsertRun })) {
+    console.log(
+      `${id}: rewrite dropped; a run of ${id} was captured while rerun ran, and it stays`,
+    );
+  }
 }
 
 function cmdSummary(argv) {

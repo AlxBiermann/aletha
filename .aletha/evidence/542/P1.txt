@@ -1,0 +1,5 @@
+✔ P2 exit 0 → .aletha/evidence/999/P2.txt
+P1,P2
+P1.txt
+P2.txt
+evidence.json

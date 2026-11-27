@@ -1,9 +1,18 @@
 // Driver of features/evidence.md: `aletha evidence run|check|rerun|summary|artifacts|page`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
+  BIN,
   DriveFailure,
   ENV,
   FIXTURES,
@@ -335,6 +344,43 @@ function driveEvidenceRewrites(repo) {
 }
 
 /**
+ * Two runs that overlap (#542), by event, not by sleeping: P4's proof signals through a FIFO once
+ * its run has read the bundle, then waits on a second FIFO that the script opens only after P5's
+ * whole run ended, so P5 writes the bundle while P4's proof runs. `$1` is node, `$2` the CLI.
+ */
+const OVERLAP = `d=$(mktemp -d); mkfifo "$d/ready" "$d/go"
+"$1" "$2" evidence run P4 "first of two overlapping runs" -- "echo > $d/ready; read x < $d/go" > "$d/p4.out" 2>&1 &
+read x < "$d/ready"
+"$1" "$2" evidence run P5 "second of two overlapping runs" -- true
+echo > "$d/go"; wait $!; code=$?; cat "$d/p4.out"; rm -rf "$d"; exit $code`;
+
+/** Both overlapping runs are kept, no lock or temp file stays, and Stage 0 accepts the bundle. */
+function driveEvidenceOverlap(repo) {
+  console.log("## two overlapping runs: P5 runs and writes while P4's proof runs");
+  console.log("$ aletha evidence run P4 … -- <waits for P5> & aletha evidence run P5 … -- true");
+  const result = spawnSync("bash", ["-c", OVERLAP, "overlap", process.execPath, BIN], {
+    cwd: repo,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (result.error) throw result.error;
+  process.stdout.write(result.stdout + result.stderr);
+  console.log(`exit ${result.status}`);
+  const both = ["P4", "P5"].every((id) => result.stdout.includes(`✔ ${id} exit 0`));
+  if (result.status !== 0 || !both)
+    throw new DriveFailure("the overlapping runs did not both pass");
+  const ids = JSON.parse(readFileSync(join(repo, RECORD), "utf8")).runs.map((r) => r.id);
+  console.log(`${RECORD}: ${ids.join(",")}`);
+  if (ids.join(",") !== "P1,P2,P3,P4,P5") throw new DriveFailure("a run of the two was lost");
+  const cache = join(repo, ".aletha/.cache/evidence/1");
+  const left = existsSync(cache) ? readdirSync(cache) : [];
+  console.log(`.aletha/.cache/evidence/1: ${left.length === 0 ? "empty" : left.join(", ")}`);
+  if (left.length > 0) throw new DriveFailure("the lock or a temp file was left behind");
+  console.log("ok\n");
+  expectStage0Accepts(repo, 1, { wholeTree: false });
+}
+
+/**
  * Off a ticket branch of the policy's `prefix` (on `feature`, then on a branch with this repo's
  * `ownPrefix`), and without a `branchPrefix` in the policy: refused, `rerun --check` excepted.
  */
@@ -654,6 +700,7 @@ function driveCopies() {
     driveEvidenceStale(repo);
     driveEvidenceMerges(repo, `${prefix}1-probe`);
     driveEvidenceRewrites(repo);
+    driveEvidenceOverlap(repo);
     initGitRepo(offBranch);
     driveEvidenceRefusals(offBranch, prefix, ownPrefix);
     driveEvidenceArtifacts(media, prefix);

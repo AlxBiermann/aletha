@@ -8,14 +8,15 @@ import {
   renderEvidenceSummary,
   runFailure,
   staleReason,
-  upsertRun,
 } from "@aletha/core";
 import type { EvidenceBundle, EvidenceRun } from "@aletha/core";
 import { Command } from "commander";
 import { UsageError, parseRunArgs } from "./args.ts";
 import { registerArtifacts } from "./artifacts.ts";
 import { removePage, writePage } from "./page.ts";
-import { readBundle, readTranscript, writeBundle, writeTranscript } from "./bundle.ts";
+import { commitRuns, readBundle, readTranscript } from "./bundle.ts";
+import type { WrittenRun } from "./bundle.ts";
+import { withEvidenceLock } from "./lock.ts";
 import { checkBundle } from "./check.ts";
 import { executeProof } from "./proof.ts";
 import { branchChangeKey, mergeBase } from "./change-key.ts";
@@ -45,7 +46,8 @@ function ticketRepo(): { issue: number; root: string } {
   return { issue, root };
 }
 
-function loadRuns(root: string, issue: number): EvidenceBundle["runs"] {
+/** The runs of the bundle of `issue`, read while the caller holds its lock; none is a refusal. */
+function storedRuns(root: string, issue: number): EvidenceBundle["runs"] {
   const bundle = readBundle(root, issue);
   if (bundle === null) {
     throw new EvidenceFailure(
@@ -53,6 +55,11 @@ function loadRuns(root: string, issue: number): EvidenceBundle["runs"] {
     );
   }
   return bundle.runs;
+}
+
+/** `storedRuns` under the bundle's lock, so no writer's half-done write is read (#542). */
+function loadRuns(root: string, issue: number): EvidenceBundle["runs"] {
+  return withEvidenceLock(root, issue, () => storedRuns(root, issue));
 }
 
 /**
@@ -76,7 +83,7 @@ function report(run: EvidenceRun, output: string, note = ""): boolean {
 function runEvidence(argv: readonly string[]): number {
   const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
   const { issue, root } = ticketRepo();
-  const runs = readBundle(root, issue)?.runs ?? [];
+  withEvidenceLock(root, issue, () => readBundle(root, issue)); // refuses an invalid bundle
   mergeBase(root); // refuses without origin/main before the proof runs
   const { exitCode, output } = executeProof(root, command);
   const entry: EvidenceRun = {
@@ -90,8 +97,7 @@ function runEvidence(argv: readonly string[]): number {
     sourceHash: sourceHash(root),
     changeHash: branchChangeKey(root),
   };
-  writeTranscript(root, entry.transcript, output);
-  writeBundle(root, issue, upsertRun(runs, entry));
+  commitRuns(root, issue, [{ run: entry, output }]);
   return report(entry, output) ? 0 : 1;
 }
 
@@ -129,31 +135,45 @@ function checkEvidence(root: string, stored: readonly EvidenceRun[]): number {
 
 /**
  * Runs a stored proof again and keeps the run byte-identical, transcript included, unless
- * `rewriteReason` names a reason; then writes its transcript and returns it with the fresh exit
- * code and keys. Prints the run's line with `transcript kept` or the reason.
+ * `rewriteReason` names a reason; then returns it with the fresh exit code and keys, and its
+ * output for the transcript `commitRuns` writes. Prints the run's line with `transcript kept` or
+ * the reason.
  */
 function rerunOne(
   root: string,
   stored: EvidenceRun,
   refresh: boolean,
-): { run: EvidenceRun; rewritten: boolean; passed: boolean } {
+): { run: EvidenceRun; rewritten: boolean; passed: boolean; output: string } {
   const { exitCode, output } = executeProof(root, stored.command);
   const current = branchChangeKey(root);
   const storedTranscript = readFileSync(join(root, stored.transcript), "utf8");
   const reason = rewriteReason({ stored, storedTranscript, exitCode, output, current, refresh });
   if (reason === null) {
-    return { run: stored, rewritten: false, passed: report(stored, output, "transcript kept") };
+    const passed = report(stored, output, "transcript kept");
+    return { run: stored, rewritten: false, passed, output };
   }
   const run = { ...stored, exitCode, sourceHash: sourceHash(root), changeHash: current };
-  writeTranscript(root, run.transcript, output);
   const passed = report(run, output, `transcript rewritten: ${reason}`);
-  return { run, rewritten: true, passed };
+  return { run, rewritten: true, passed, output };
+}
+
+/**
+ * Writes the runs `rerun` rewrote, by id, into the bundle as re-read under the lock (#542); a run
+ * another `run` replaced while the proofs ran keeps that newer run, and the rewrite is dropped.
+ */
+function commitRewritten(root: string, issue: number, written: readonly WrittenRun[]): void {
+  for (const id of commitRuns(root, issue, written)) {
+    console.log(
+      `${id}: rewrite dropped; a run of ${id} was captured while rerun ran, and it stays`,
+    );
+  }
 }
 
 /**
  * `rerun`: runs every stored proof again and rewrites only the runs `rewriteReason` names;
- * `evidence.json` is written only when one was rewritten. `--refresh` rewrites all; `--check`
- * writes nothing (`checkEvidence`); the two exclude each other.
+ * `evidence.json` is written only when one was rewritten, and then by `commitRewritten`: a `run`
+ * that landed while the proofs ran stays. `--refresh` rewrites all; `--check` writes nothing
+ * (`checkEvidence`); the two exclude each other.
  */
 function rerunEvidence(check: boolean, refresh: boolean): number {
   if (check && refresh) {
@@ -169,14 +189,13 @@ function rerunEvidence(check: boolean, refresh: boolean): number {
   mergeBase(root); // refuses without origin/main before any proof runs
   if (check) return checkEvidence(root, stored);
   let failed = 0;
-  let rewritten = 0;
-  const runs = stored.map((r) => {
+  const written: WrittenRun[] = [];
+  stored.forEach((r) => {
     const result = rerunOne(root, r, refresh);
     if (!result.passed) failed++;
-    if (result.rewritten) rewritten++;
-    return result.run;
+    if (result.rewritten) written.push({ run: result.run, output: result.output, replaces: r });
   });
-  if (rewritten > 0) writeBundle(root, issue, runs);
+  if (written.length > 0) commitRewritten(root, issue, written);
   if (failed > 0) {
     console.log(
       `evidence: ${String(failed)} run(s) no longer match their expected exit code or output`,
@@ -194,7 +213,10 @@ function registerEvidenceArtifacts(id: string | undefined): number {
     );
   }
   const { issue, root } = ticketRepo();
-  for (const line of registerArtifacts(root, issue, id, loadRuns(root, issue))) console.log(line);
+  const lines = withEvidenceLock(root, issue, () =>
+    registerArtifacts(root, issue, id, storedRuns(root, issue)),
+  );
+  for (const line of lines) console.log(line);
   return 0;
 }
 
