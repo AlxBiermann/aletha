@@ -1,0 +1,2 @@
+bash: line 17: 23018 Terminated: 15          TMPDIR="$W" PATH="$F:$PATH" node "$B" correct propose "$T/proposal.json" --no-run
+propose exit 143; result lines 0; temp copies left 0
