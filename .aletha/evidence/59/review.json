@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 59,
+  "reviewer": "omp task Ticket59.Review59",
+  "changedHash": "0efcc856ef2a467ff1b6a999b181425327d783dd17b031e39957ddfc317f0f30",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/harness-guard.md",
+      "line": 9,
+      "summary": "The sentence now lists `gh auth status --show-token` under \"also … after options before the group as cobra reads them\", but `gh --force x auth status -t` is allowed (and `gh $G status -t`). Take `--show-token` out of that qualifier or say it is not covered, as `summary.md` already does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard-rules.mjs",
+      "line": 41,
+      "summary": "`gh api -X PATCH repositories/123` is allowed. GitHub serves the same repository under `repositories/<id>`. Add `repositories/<id>` to `REPO_ENDPOINT` with forbidden and allowed rows, or list it under Risks in `summary.md`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/59/summary.md",
+      "line": 22,
+      "summary": "The Risks list is missing some allowed bypasses (`npm exec --prefix /tmp gh pr merge 1`, `npm --prefix /tmp exec gh pr merge 1`, `pnpm -c exec 'gh pr merge 1'`, `gh --force x alias set mm 'pr merge'`, `gh api graphql` with an `updateRepository` mutation); add them, or deny them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/59/evidence.json",
+      "line": null,
+      "summary": "P11 (`pnpm gate --phase static`) has no run; record P11 before ship.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard-rules.mjs",
+      "line": 76,
+      "summary": "`shellJoin` is a copy of the exported one in `tools/evidence.mjs:33` with nothing tying them together. Keep a single shared version or add a parity test.",
+      "resolution": "wontfix: importing evidence.mjs loads its whole module graph into a hook that runs before every shell command, and evidence.mjs importing from tools/hooks inverts the dependency; listed under Risks"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard-rules.mjs",
+      "line": 37,
+      "summary": "`gh alias $S mm \"pr merge\"` is allowed, while the guard denies `gh pr $X 1` for a run-time subcommand. Deny a dynamic `alias` subcommand the same way, or accept it under the ticket's run-time out-of-scope clause.",
+      "resolution": "wontfix: commands built at run time are out of scope by the ticket; listed under Risks"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard-rules.mjs",
+      "line": 96,
+      "summary": "`runnerShells` scans runner words anywhere, so data such as `echo npx -c 'gh pr merge 1'` is denied; a false denial only, could be mentioned in Risks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 256,
+      "summary": "`resolveProgram` calls `commandStart(argv, i)` twice per step. Store the result once; the complexity stays the same.",
+      "resolution": "wontfix: a pure cheap call; storing it adds a code line to a file whose line count the ratchet just lowered"
+    }
+  ]
+}
