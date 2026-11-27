@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 297,
+  "reviewer": "omp task Ticket297.Review297",
+  "changedHash": "8be8d8cb638a0d18ee18e26e6d15703c997767d72e6f7f691fe902621e77d616",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".github/workflows/gate.yml",
+      "line": 9,
+      "summary": "The comments at lines 9 and 140 (push to main runs only `gate` because the squash-merged tree is the tested PR head) point to docs/architecture/evidence.md, which mentions this only in passing; point them to docs/architecture/security-checks.md (\"Which event runs which job (#357)\"), which holds the event table and this reasoning.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/297/summary.md",
+      "line": 22,
+      "summary": "The risk bullet says correct-propose.mjs, the reference-electron/next drivers and maps, and propose-git.ts with its tests are 'in neither this ticket nor #296', but #296's Goal and Scope now list all of them (plus the reference-vite-react driver and map, the smoke.mjs files and the metrics code); change it to say they are #296's.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/297/summary.md",
+      "line": 10,
+      "summary": "'twelve files under `tools/`' should be 14: comments change in 14 tools files (16 change in total, counting the run.mjs and wait.mjs messages).",
+      "resolution": "fixed"
+    }
+  ]
+}

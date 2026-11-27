@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 297,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "No protected comment or message cites the old file docs/architecture.md (32 on main at 4cc3d20)",
+      "command": "git grep -n 'docs/architecture\\.md' -- .gitattributes .github .aletha/gate.json .aletha/policy.json vitest.config.ts tools .agents/skills/verify-aletha/SKILL.md ':!tools/vendor/**' ':!tools/lib/change-key.test.mjs' ':!tools/lib/source-hash.test.mjs' ':!tools/ticket/scope.test.mjs' ':!tools/gate/checks/protected-paths.test.mjs' ':!tools/ci/workflows.test.mjs' | wc -l | tr -d ' '",
+      "expectExit": 0,
+      "expectOutput": "^0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/297/P1.txt",
+      "sourceHash": "7557890e590f935b52eac3149ebe0f3e702519158e5363fe32e7eb9350fef25e",
+      "changeHash": "8be8d8cb638a0d18ee18e26e6d15703c997767d72e6f7f691fe902621e77d616"
+    },
+    {
+      "id": "P2",
+      "claim": "AGENTS.md cites no section of the index by name",
+      "command": "! grep -nE '\"(Worktrees|Parallel work|Agent sessions|Rollback)\"' AGENTS.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/297/P2.txt",
+      "sourceHash": "7557890e590f935b52eac3149ebe0f3e702519158e5363fe32e7eb9350fef25e",
+      "changeHash": "8be8d8cb638a0d18ee18e26e6d15703c997767d72e6f7f691fe902621e77d616"
+    },
+    {
+      "id": "P3",
+      "claim": "Every section file the protected files name exists",
+      "command": "git grep -oh 'docs/architecture/[a-z0-9-]*\\.md' -- AGENTS.md .agents/skills .github .gitattributes vitest.config.ts .aletha/gate.json .aletha/policy.json tools ':!tools/vendor/**' | sort -u | while read -r p; do test -f \"$p\" || { echo \"missing: $p\"; exit 1; }; echo \"exists: $p\"; done",
+      "expectExit": 0,
+      "expectOutput": "exists: docs/architecture/packages\\.md",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/297/P3.txt",
+      "sourceHash": "7557890e590f935b52eac3149ebe0f3e702519158e5363fe32e7eb9350fef25e",
+      "changeHash": "8be8d8cb638a0d18ee18e26e6d15703c997767d72e6f7f691fe902621e77d616"
+    },
+    {
+      "id": "P4",
+      "claim": "groom-ticket tells groomers to name the section file in Scope",
+      "command": "grep -nF 'docs/architecture/<area>.md' .agents/skills/groom-ticket/SKILL.md",
+      "expectExit": 0,
+      "expectOutput": "section file `docs/architecture/<area>\\.md`",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/297/P4.txt",
+      "sourceHash": "7557890e590f935b52eac3149ebe0f3e702519158e5363fe32e7eb9350fef25e",
+      "changeHash": "8be8d8cb638a0d18ee18e26e6d15703c997767d72e6f7f691fe902621e77d616"
+    },
+    {
+      "id": "P5",
+      "claim": "verify-aletha no longer points at a list in the features README",
+      "command": "! grep -nE 'listed in features/README|its row there|README\\.md.; each feature has one map file there' .agents/skills/verify-aletha/SKILL.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/297/P5.txt",
+      "sourceHash": "7557890e590f935b52eac3149ebe0f3e702519158e5363fe32e7eb9350fef25e",
+      "changeHash": "8be8d8cb638a0d18ee18e26e6d15703c997767d72e6f7f691fe902621e77d616"
+    },
+    {
+      "id": "P6",
+      "claim": "The boundaries fix of Stage 0 and of .aletha/gate.json stay identical",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/gate-json.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/297/P6.txt",
+      "sourceHash": "7557890e590f935b52eac3149ebe0f3e702519158e5363fe32e7eb9350fef25e",
+      "changeHash": "8be8d8cb638a0d18ee18e26e6d15703c997767d72e6f7f691fe902621e77d616"
+    }
+  ]
+}
