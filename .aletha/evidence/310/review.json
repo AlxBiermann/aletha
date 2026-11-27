@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 310,
+  "reviewer": "omp task Ticket310.Review310 (round 1, 0a88611e), Ticket310.Review310b (round 2, d965911a)",
+  "changedHash": "50d722615c2c3ccdf40c1973ba4168eeebc4a26bd00f918deeed283b7bcb1af5",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/ratchet.mjs",
+      "line": 11,
+      "summary": "\"A branch can neither add a violation to a file, grow an existing one…\" reads as always true, but a schema 1 baseline does not stop an existing violation from growing (the bundle prints `schemaNotice` for that case). Fix: write \"grow an existing one (schema 2)\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/identity/container.test.mjs",
+      "line": 339,
+      "summary": "`const launcher` in \"refuses the primary checkout of a launcher in a linked worktree\" shadows the new file-level `launcher` checkout. Fix: rename the local to e.g. `worktreeLauncher`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/identity/container.test.mjs",
+      "line": 325,
+      "summary": "The new no-`.git` test assumes the temp directory is not inside a git work tree: `launcherPaths` lets git walk up from the directory, so if `TMPDIR` is inside a repo, git finds that repo and the test fails. `lint.test.ts` already makes the same assumption. Fix: note it in the helper's comment, or put the scratch directory where no parent repo is possible.",
+      "resolution": "wontfix: every hermetic git test in the repo makes the same assumption about the OS temp directory, locally and on the CI runner"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/310/evidence.json",
+      "line": null,
+      "summary": "The evidence holds runs for P1–P10 but not P11 (`pnpm gate --phase static`). Fix: capture P11 before `ship`.",
+      "resolution": "wontfix: P11 is captured last, after this review record, as the work-ticket skill prescribes"
+    }
+  ]
+}
