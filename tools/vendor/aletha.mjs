@@ -17834,231 +17834,6 @@ async function runCorrectFetch(options, context = defaultContext$2()) {
 		return 1;
 	}
 }
-// packages/cli/src/correct/propose-git.ts
-/** Runs a git command in `cwd` that writes nothing to the repository; the caller judges the exit. */
-function git$8(args, cwd, env = process.env) {
-	return runGit("correct propose", args, cwd, env);
-}
-/**
-* Git in the bare repository `gitDir`, without the caller's `GIT_*` variables (a hook's `GIT_DIR`
-* or `GIT_OBJECT_DIRECTORY` would point it at the working repository) and without the user's and
-* the system's git config (no `core.autocrlf`, filter driver or other setting of theirs applies).
-*/
-function bareGit(gitDir) {
-	const env = {
-		...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
-		GIT_CONFIG_GLOBAL: "/dev/null",
-		GIT_CONFIG_NOSYSTEM: "1"
-	};
-	return (args) => git$8([
-		"--git-dir",
-		gitDir,
-		...args
-	], gitDir, env);
-}
-/** Where a refusal points for the proposal format and the checks. */
-const FORMAT_HINT = "docs/architecture.md, \"Correction loop\"";
-function errorText$1(error) {
-	return error instanceof Error ? error.message : String(error);
-}
-// packages/cli/src/correct/propose-copy.ts
-/** Prefix of the temp directory holding both copies (`fails-at/`, `working-tree/`). */
-const COPY_PREFIX = "aletha-propose-";
-/**
-* Makes the temp directory for the copies and hands it to `guard` before anything is written
-* into it, so a signal from then on removes it. Returns its real path: the one a check's `pwd`
-* prints (macOS's temp directory is a symlink).
-*/
-function makeCopyRoot(guard) {
-	const dir = mkdtempSync(join(tmpdir(), COPY_PREFIX));
-	guard.dirs.push(dir);
-	return realpathSync.native(dir);
-}
-/** The working tree's files git would commit: tracked and untracked, not ignored; repo-relative. */
-function committableFiles(root) {
-	const result = git$8([
-		"ls-files",
-		"-z",
-		"--cached",
-		"--others",
-		"--exclude-standard"
-	], root);
-	if (result.status !== 0) throw new CorrectFailure([`correct propose: \`git ls-files\` failed: ${result.stderr.trim()}`]);
-	return new Set(result.stdout.split("\0").filter((path) => path !== ""));
-}
-function lstatOrNull$2(path) {
-	try {
-		return lstatSync(path);
-	} catch {
-		return null;
-	}
-}
-/**
-* Copies `files` of the working tree at `root` into the new directory `dest`: regular files with
-* their mode, symlinks as links. A tracked file deleted from the disk is left out, as a commit
-* would leave it out.
-*/
-function copyWorkingTree(root, files, dest) {
-	mkdirSync(dest);
-	for (const path of files) {
-		const from = join(root, path);
-		const stat = lstatOrNull$2(from);
-		if (stat === null) continue;
-		const to = join(dest, path);
-		mkdirSync(dirname(to), { recursive: true });
-		if (stat.isSymbolicLink()) symlinkSync(readlinkSync(from), to);
-		else if (stat.isFile()) copyFileSync(from, to, constants.COPYFILE_FICLONE);
-		else if (stat.isDirectory()) mkdirSync(to, { recursive: true });
-	}
-}
-/** Runs `command args` outside the repository; a failure refuses with `what` and its stderr. */
-function mustRun(what, command, args, cwd) {
-	const result = spawnSync(command, args, {
-		cwd,
-		encoding: "utf8"
-	});
-	const problem = result.error?.message ?? (result.status === 0 ? null : result.stderr.trim());
-	if (problem !== null) throw new CorrectFailure([`correct propose: cannot ${what}: ${problem}`]);
-}
-/**
-* Writes the files of `commit` into the new directory `dest`, read from git's object store with
-* `git archive` (attributes such as `export-ignore` apply) into a tar file next to it, which is
-* removed again. `read` runs git in the repository holding the commit: the working repository,
-* or the temporary one a pull request's bundle was read into. That repository is only read: no
-* worktree, checkout or index change.
-*/
-function extractCommit(read, commit, copyRoot, dest) {
-	const tar = join(copyRoot, "commit.tar");
-	const archive = read([
-		"archive",
-		"--format=tar",
-		"-o",
-		tar,
-		commit
-	]);
-	if (archive.status !== 0) throw new CorrectFailure([`correct propose: \`git archive ${commit}\` failed: ${archive.stderr.trim()}`]);
-	mkdirSync(dest);
-	mustRun(`extract the files of ${commit}`, "tar", [
-		"-xf",
-		tar,
-		"-C",
-		dest
-	], copyRoot);
-	rmSync(tar);
-}
-/** Why the normalized `path` cannot be written into the copy at `copy`, or null. */
-function placementProblem(copy, path) {
-	const segments = path.split("/");
-	for (let end = 1; end < segments.length; end++) {
-		const prefix = segments.slice(0, end).join("/");
-		const stat = lstatOrNull$2(join(copy, prefix));
-		if (stat === null) return null;
-		if (stat.isSymbolicLink()) return `${prefix} is a symlink there`;
-		if (!stat.isDirectory()) return `${prefix} is a file there`;
-	}
-	return lstatOrNull$2(join(copy, path))?.isDirectory() === true ? "it is a directory there" : null;
-}
-/**
-* One problem per `check.files` entry that cannot be placed in the copy of the cited commit: its
-* place is a directory there or lies under a symlink or a file there (writing it would leave the
-* copy or replace a directory).
-*/
-function placementProblems(copy, files) {
-	return files.flatMap((path, index) => {
-		const problem = placementProblem(copy, posix.normalize(path));
-		if (problem === null) return [];
-		return [`check.files.${String(index)}: ${path} cannot be placed at the cited commit: ${problem}`];
-	});
-}
-/**
-* Copies `files` (checked by `placementProblems`) from the working tree at `root` over the copy
-* of the cited commit, replacing a file or symlink of the same path; nothing else is copied.
-*/
-function overlayCheckFiles(root, copy, files) {
-	for (const path of files.map((file) => posix.normalize(file))) {
-		const to = join(copy, path);
-		mkdirSync(dirname(to), { recursive: true });
-		rmSync(to, { force: true });
-		copyFileSync(join(root, path), to);
-	}
-}
-// packages/cli/src/correct/propose-paths.ts
-/** Why the path text `path` cannot name a file of the working tree, before looking at the disk. */
-function pathShapeProblem(path) {
-	if (isAbsolute(path) || posix.isAbsolute(path)) return "is absolute; name it relative to the repository root";
-	const normal = posix.normalize(path);
-	if (normal === ".." || normal.startsWith("../")) return "leaves the repository";
-	if (normal.split("/").some((segment) => segment.toLowerCase() === ".git")) return "is inside a .git directory, not the working tree";
-	return null;
-}
-const NOT_A_FILE = "is not a regular file in the working tree";
-/**
-* Why the normalized repo-relative `path` is not a regular file inside the repository, reached
-* by exactly this path: no symlink on the way (it could lead out of the tree or into `.git`) and
-* the case as on disk.
-*/
-function fileProblem(root, path) {
-	const full = join(root, path);
-	let real;
-	try {
-		if (!lstatSync(full).isFile()) return NOT_A_FILE;
-		real = realpathSync.native(full);
-	} catch {
-		return NOT_A_FILE;
-	}
-	const realRoot = realpathSync.native(root);
-	const rel = relative(realRoot, real);
-	if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return "leaves the repository";
-	if (real !== join(realRoot, path)) return `is reached through a symlink or in another case than on disk (${rel.split(sep).join("/")})`;
-	return null;
-}
-/**
-* `fileProblem` of the normalized `path`, or, given the files git would commit (`committable`),
-* that git ignores it: the pull request would not ship it.
-*/
-function shippedFileProblem(root, path, committable) {
-	const problem = fileProblem(root, path);
-	if (problem !== null) return problem;
-	if (committable?.has(path) === false) return "is ignored by git; the pull request would not ship it";
-	return null;
-}
-/**
-* One problem per `check.files` entry that is not a distinct regular file of the working tree, or,
-* given the files git would commit (`committable`), one git ignores: the PR would not ship it.
-*/
-function checkFileProblems(root, files, committable) {
-	const first = /* @__PURE__ */ new Map();
-	return files.flatMap((path, index) => {
-		const at = `check.files.${String(index)}: ${path}`;
-		const shape = pathShapeProblem(path);
-		if (shape !== null) return [`${at} ${shape}`];
-		const normal = posix.normalize(path);
-		const earlier = first.get(normal);
-		if (earlier !== void 0) return [`${at} names the file of check.files.${String(earlier)}`];
-		first.set(normal, index);
-		const problem = shippedFileProblem(root, normal, committable);
-		return problem === null ? [] : [`${at} ${problem}`];
-	});
-}
-/** The largest bundle a proposal may carry: the commits of one pull request, not a repository. */
-const MAX_BUNDLE_BYTES = 1048576;
-/**
-* The problem of the bundle path `bundle` (`failsAt.pullRequest.bundle`), by the rules of
-* `check.files`, a control character (it would break the `compare:` lines `propose` prints), and
-* a size above `MAX_BUNDLE_BYTES`; empty when there is none.
-*/
-function bundleFileProblems(root, bundle, committable) {
-	if (Array.from({ length: bundle.length }, (_, index) => bundle.charCodeAt(index)).some((code) => code < 32 || code === 127)) return [`failsAt.pullRequest.bundle: ${JSON.stringify(bundle)} holds a control character; give the bundle a plain name`];
-	const at = `failsAt.pullRequest.bundle: ${bundle}`;
-	const shape = pathShapeProblem(bundle);
-	if (shape !== null) return [`${at} ${shape}`];
-	const normal = posix.normalize(bundle);
-	const problem = shippedFileProblem(root, normal, committable);
-	if (problem !== null) return [`${at} ${problem}`];
-	const { size } = statSync(join(root, normal));
-	if (size <= MAX_BUNDLE_BYTES) return [];
-	return [`${at} is ${String(size)} bytes, more than ${String(MAX_BUNDLE_BYTES)} (1 MiB); bundle only the pull request's commits`];
-}
 // packages/cli/src/process/group.ts
 /**
 * Sends `signal` (default SIGKILL; 0 only probes) to the process group `pid` leads; true when it
@@ -18297,8 +18072,10 @@ function removeDirs(dirs) {
 * Installs SIGINT, SIGTERM and SIGHUP handlers (`forwardSignals`) before the first copy or spawn
 * (#215): a signal kills the running group, removes the copies and is raised again, so `propose`
 * ends as it would have. A group joins `guard.groups` in the same step as its spawn, and a handler
-* runs only from the event loop, so none is missed. Returns the guard to fill and the handlers'
-* remover.
+* runs only from the event loop, so none is missed. Every process `propose` runs while they are
+* installed is awaited (`runGrouped`, `runInCopy`): a signal that arrives while one runs is
+* dispatched then, not dropped when `propose` ends with no later await (#417). Returns the guard
+* to fill and the handlers' remover.
 */
 function guardSignals$1() {
 	const guard = {
@@ -18329,6 +18106,315 @@ function runInCopy(command, cwd, limits, guard) {
 		groups: guard.groups,
 		budget
 	});
+}
+/** The budget of a `runGrouped` process: none, as `spawnSync` had none; a signal ends it. */
+const UNLIMITED = new AbortController().signal;
+/** The output a `runGrouped` process may print, as `runGit`'s `maxBuffer` allows (MiB). */
+const MAX_GROUPED_MIB = 256;
+const MAX_GROUPED_CHARS = MAX_GROUPED_MIB * 1024 * 1024;
+/** The group of `command args`, or what kept `spawn` from starting it (`E2BIG`). */
+function spawnGrouped(command, args, options, guard) {
+	try {
+		const stdio = [
+			"ignore",
+			"pipe",
+			"pipe"
+		];
+		return superviseGroup(command, args, {
+			...options,
+			stdio
+		}, {
+			groups: guard.groups,
+			budget: UNLIMITED
+		});
+	} catch (error) {
+		return error instanceof Error ? error.message : String(error);
+	}
+}
+/**
+* Runs `command args` (git, tar) as the leader of a new process group on the CLI's one runner
+* (`superviseGroup`), in `guard.groups` while it runs, and collects its stdout and stderr until
+* its pipes close; beyond `MAX_GROUPED_MIB` of output the group is killed and `error` says so.
+* Awaited, it lets the event loop dispatch a signal that arrives meanwhile, which kills the group
+* (#417).
+*/
+async function runGrouped(command, args, options, guard) {
+	const group = spawnGrouped(command, args, options, guard);
+	if (typeof group === "string") return {
+		status: null,
+		stdout: "",
+		stderr: "",
+		error: group
+	};
+	const out = {
+		stdout: "",
+		stderr: "",
+		overflow: false
+	};
+	const collect = (stream) => (chunk) => {
+		if (out.overflow) return;
+		out[stream] += chunk;
+		if (out.stdout.length + out.stderr.length <= MAX_GROUPED_CHARS) return;
+		out.overflow = true;
+		killGroup(group.child.pid);
+	};
+	group.child.stdout?.setEncoding("utf8").on("data", collect("stdout"));
+	group.child.stderr?.setEncoding("utf8").on("data", collect("stderr"));
+	const { code, error } = await group.ended;
+	const overflow = out.overflow ? `printed more than ${String(MAX_GROUPED_MIB)} MiB` : null;
+	return {
+		status: code,
+		stdout: out.stdout,
+		stderr: out.stderr,
+		error: error ?? overflow
+	};
+}
+// packages/cli/src/correct/propose-git.ts
+/**
+* Runs a git command in `cwd` that writes nothing to the repository; the caller judges the exit.
+* Synchronous: only before the signal handlers are installed (`guardSignals`).
+*/
+function git$8(args, cwd, env = process.env) {
+	return runGit("correct propose", args, cwd, env);
+}
+/**
+* Git in `cwd` on the process-group runner (`runGrouped`), its group in `guard.groups`: a signal
+* that arrives while it runs kills it and ends `propose` (#417). The caller judges the exit.
+*/
+function groupGit(cwd, guard, env = process.env) {
+	return async (args) => {
+		const result = await runGrouped("git", args, {
+			cwd,
+			env
+		}, guard);
+		if (result.error !== null) throw new CorrectFailure([`correct propose: cannot run git: ${result.error}`]);
+		return result;
+	};
+}
+/**
+* Git in the bare repository `gitDir` (`groupGit`), without the caller's `GIT_*` variables (a
+* hook's `GIT_DIR` or `GIT_OBJECT_DIRECTORY` would point it at the working repository) and
+* without the user's and the system's git config (no `core.autocrlf`, filter driver or other
+* setting of theirs applies).
+*/
+function bareGit(gitDir, guard) {
+	const run = groupGit(gitDir, guard, {
+		...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+		GIT_CONFIG_GLOBAL: "/dev/null",
+		GIT_CONFIG_NOSYSTEM: "1"
+	});
+	return (args) => run([
+		"--git-dir",
+		gitDir,
+		...args
+	]);
+}
+/** Where a refusal points for the proposal format and the checks. */
+const FORMAT_HINT = "docs/architecture.md, \"Correction loop\"";
+function errorText$1(error) {
+	return error instanceof Error ? error.message : String(error);
+}
+// packages/cli/src/correct/propose-copy.ts
+/** Prefix of the temp directory holding both copies (`fails-at/`, `working-tree/`). */
+const COPY_PREFIX = "aletha-propose-";
+/**
+* Makes the temp directory for the copies and hands it to `guard` before anything is written
+* into it, so a signal from then on removes it. Returns its real path: the one a check's `pwd`
+* prints (macOS's temp directory is a symlink).
+*/
+function makeCopyRoot(guard) {
+	const dir = mkdtempSync(join(tmpdir(), COPY_PREFIX));
+	guard.dirs.push(dir);
+	return realpathSync.native(dir);
+}
+/** The working tree's files git would commit: tracked and untracked, not ignored; repo-relative. */
+function committableFiles(root) {
+	const result = git$8([
+		"ls-files",
+		"-z",
+		"--cached",
+		"--others",
+		"--exclude-standard"
+	], root);
+	if (result.status !== 0) throw new CorrectFailure([`correct propose: \`git ls-files\` failed: ${result.stderr.trim()}`]);
+	return new Set(result.stdout.split("\0").filter((path) => path !== ""));
+}
+function lstatOrNull$2(path) {
+	try {
+		return lstatSync(path);
+	} catch {
+		return null;
+	}
+}
+/**
+* Copies `files` of the working tree at `root` into the new directory `dest`: regular files with
+* their mode, symlinks as links. A tracked file deleted from the disk is left out, as a commit
+* would leave it out.
+*/
+function copyWorkingTree(root, files, dest) {
+	mkdirSync(dest);
+	for (const path of files) {
+		const from = join(root, path);
+		const stat = lstatOrNull$2(from);
+		if (stat === null) continue;
+		const to = join(dest, path);
+		mkdirSync(dirname(to), { recursive: true });
+		if (stat.isSymbolicLink()) symlinkSync(readlinkSync(from), to);
+		else if (stat.isFile()) copyFileSync(from, to, constants.COPYFILE_FICLONE);
+		else if (stat.isDirectory()) mkdirSync(to, { recursive: true });
+	}
+}
+/**
+* Runs `argv` outside the repository, awaited in `guard.groups` (`runGrouped`); a failure refuses
+* with `what` and its stderr.
+*/
+async function mustRun(what, [command, ...args], cwd, guard) {
+	const result = await runGrouped(command, args, {
+		cwd,
+		env: process.env
+	}, guard);
+	const problem = result.error ?? (result.status === 0 ? null : result.stderr.trim());
+	if (problem !== null) throw new CorrectFailure([`correct propose: cannot ${what}: ${problem}`]);
+}
+/**
+* Writes the files of `commit` into the new directory `dest`, read from git's object store with
+* `git archive` (attributes such as `export-ignore` apply) into a tar file next to it in
+* `copyRoot`, which is removed again; `tar` runs in `guard.groups`. `read` runs git in the
+* repository holding the commit: the working repository, or the temporary one a pull request's
+* bundle was read into. That repository is only read: no worktree, checkout or index change.
+*/
+async function extractCommit(read, commit, { copyRoot, dest }, guard) {
+	const tar = join(copyRoot, "commit.tar");
+	const archive = await read([
+		"archive",
+		"--format=tar",
+		"-o",
+		tar,
+		commit
+	]);
+	if (archive.status !== 0) throw new CorrectFailure([`correct propose: \`git archive ${commit}\` failed: ${archive.stderr.trim()}`]);
+	mkdirSync(dest);
+	await mustRun(`extract the files of ${commit}`, [
+		"tar",
+		"-xf",
+		tar,
+		"-C",
+		dest
+	], copyRoot, guard);
+	rmSync(tar);
+}
+/** Why the normalized `path` cannot be written into the copy at `copy`, or null. */
+function placementProblem(copy, path) {
+	const segments = path.split("/");
+	for (let end = 1; end < segments.length; end++) {
+		const prefix = segments.slice(0, end).join("/");
+		const stat = lstatOrNull$2(join(copy, prefix));
+		if (stat === null) return null;
+		if (stat.isSymbolicLink()) return `${prefix} is a symlink there`;
+		if (!stat.isDirectory()) return `${prefix} is a file there`;
+	}
+	return lstatOrNull$2(join(copy, path))?.isDirectory() === true ? "it is a directory there" : null;
+}
+/**
+* One problem per `check.files` entry that cannot be placed in the copy of the cited commit: its
+* place is a directory there or lies under a symlink or a file there (writing it would leave the
+* copy or replace a directory).
+*/
+function placementProblems(copy, files) {
+	return files.flatMap((path, index) => {
+		const problem = placementProblem(copy, posix.normalize(path));
+		if (problem === null) return [];
+		return [`check.files.${String(index)}: ${path} cannot be placed at the cited commit: ${problem}`];
+	});
+}
+/**
+* Copies `files` (checked by `placementProblems`) from the working tree at `root` over the copy
+* of the cited commit, replacing a file or symlink of the same path; nothing else is copied.
+*/
+function overlayCheckFiles(root, copy, files) {
+	for (const path of files.map((file) => posix.normalize(file))) {
+		const to = join(copy, path);
+		mkdirSync(dirname(to), { recursive: true });
+		rmSync(to, { force: true });
+		copyFileSync(join(root, path), to);
+	}
+}
+// packages/cli/src/correct/propose-paths.ts
+/** Why the path text `path` cannot name a file of the working tree, before looking at the disk. */
+function pathShapeProblem(path) {
+	if (isAbsolute(path) || posix.isAbsolute(path)) return "is absolute; name it relative to the repository root";
+	const normal = posix.normalize(path);
+	if (normal === ".." || normal.startsWith("../")) return "leaves the repository";
+	if (normal.split("/").some((segment) => segment.toLowerCase() === ".git")) return "is inside a .git directory, not the working tree";
+	return null;
+}
+const NOT_A_FILE = "is not a regular file in the working tree";
+/**
+* Why the normalized repo-relative `path` is not a regular file inside the repository, reached
+* by exactly this path: no symlink on the way (it could lead out of the tree or into `.git`) and
+* the case as on disk.
+*/
+function fileProblem(root, path) {
+	const full = join(root, path);
+	let real;
+	try {
+		if (!lstatSync(full).isFile()) return NOT_A_FILE;
+		real = realpathSync.native(full);
+	} catch {
+		return NOT_A_FILE;
+	}
+	const realRoot = realpathSync.native(root);
+	const rel = relative(realRoot, real);
+	if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return "leaves the repository";
+	if (real !== join(realRoot, path)) return `is reached through a symlink or in another case than on disk (${rel.split(sep).join("/")})`;
+	return null;
+}
+/**
+* `fileProblem` of the normalized `path`, or, given the files git would commit (`committable`),
+* that git ignores it: the pull request would not ship it.
+*/
+function shippedFileProblem(root, path, committable) {
+	const problem = fileProblem(root, path);
+	if (problem !== null) return problem;
+	if (committable?.has(path) === false) return "is ignored by git; the pull request would not ship it";
+	return null;
+}
+/**
+* One problem per `check.files` entry that is not a distinct regular file of the working tree, or,
+* given the files git would commit (`committable`), one git ignores: the PR would not ship it.
+*/
+function checkFileProblems(root, files, committable) {
+	const first = /* @__PURE__ */ new Map();
+	return files.flatMap((path, index) => {
+		const at = `check.files.${String(index)}: ${path}`;
+		const shape = pathShapeProblem(path);
+		if (shape !== null) return [`${at} ${shape}`];
+		const normal = posix.normalize(path);
+		const earlier = first.get(normal);
+		if (earlier !== void 0) return [`${at} names the file of check.files.${String(earlier)}`];
+		first.set(normal, index);
+		const problem = shippedFileProblem(root, normal, committable);
+		return problem === null ? [] : [`${at} ${problem}`];
+	});
+}
+/** The largest bundle a proposal may carry: the commits of one pull request, not a repository. */
+const MAX_BUNDLE_BYTES = 1048576;
+/**
+* The problem of the bundle path `bundle` (`failsAt.pullRequest.bundle`), by the rules of
+* `check.files`, a control character (it would break the `compare:` lines `propose` prints), and
+* a size above `MAX_BUNDLE_BYTES`; empty when there is none.
+*/
+function bundleFileProblems(root, bundle, committable) {
+	if (Array.from({ length: bundle.length }, (_, index) => bundle.charCodeAt(index)).some((code) => code < 32 || code === 127)) return [`failsAt.pullRequest.bundle: ${JSON.stringify(bundle)} holds a control character; give the bundle a plain name`];
+	const at = `failsAt.pullRequest.bundle: ${bundle}`;
+	const shape = pathShapeProblem(bundle);
+	if (shape !== null) return [`${at} ${shape}`];
+	const normal = posix.normalize(bundle);
+	const problem = shippedFileProblem(root, normal, committable);
+	if (problem !== null) return [`${at} ${problem}`];
+	const { size } = statSync(join(root, normal));
+	if (size <= MAX_BUNDLE_BYTES) return [];
+	return [`${at} is ${String(size)} bytes, more than ${String(MAX_BUNDLE_BYTES)} (1 MiB); bundle only the pull request's commits`];
 }
 const START_FIX = "fix: a script the check runs belongs in check.files, a tool it needs comes from check.setup or PATH; exit 126 or 127 is never the failure a check looks for";
 const SETUP_FIX = "fix: setup runs in a copy without .git or node_modules and must install what the check needs there (this repository: pnpm install --frozen-lockfile --offline --ignore-scripts --trust-lockfile)";
@@ -18440,8 +18526,11 @@ function transcript(runs, side, timeoutSeconds) {
 // packages/cli/src/correct/propose-prove.ts
 /** The transcript of each side under `--transcripts`: its copy's directory name plus `.txt`. */
 const TRANSCRIPT_NAMES = ["fails-at.txt", "working-tree.txt"];
-/** The two copies, filled: the cited commit with the check files overlaid, the working tree. */
-function makeCopies(proof, guard) {
+/**
+* The two copies, filled: the cited commit with the check files overlaid, the working tree. Git
+* and `tar` run awaited in `guard.groups`, so a signal meanwhile ends `propose` (#417).
+*/
+async function makeCopies(proof, guard) {
 	const { root, file, proposal } = proof;
 	const { commit } = proposal.failsAt;
 	const copyRoot = makeCopyRoot(guard);
@@ -18460,7 +18549,10 @@ function makeCopies(proof, guard) {
 	});
 	const failsAt = side("fails-at", `at ${commit}`, true);
 	const workingTree = side("working-tree", "on the working tree", false);
-	extractCommit(proof.gitDir === null ? (args) => git$8(args, root) : bareGit(proof.gitDir), commit, copyRoot, failsAt.dir);
+	await extractCommit(proof.gitDir === null ? groupGit(root, guard) : bareGit(proof.gitDir, guard), commit, {
+		copyRoot,
+		dest: failsAt.dir
+	}, guard);
 	const placement = placementProblems(failsAt.dir, proposal.check.files);
 	if (placement.length > 0) throw new CorrectFailure([
 		`correct propose: ${file}: ${proposal.class} refused; check not run`,
@@ -18527,7 +18619,7 @@ async function proveCheck(proof, guard) {
 		timeoutSeconds: proof.timeout,
 		env: checkEnvironment(process.env, proof.root)
 	};
-	for (const side of makeCopies(proof, guard)) await proveSide(proof, side, {
+	for (const side of await makeCopies(proof, guard)) await proveSide(proof, side, {
 		guard,
 		limits
 	});
@@ -18535,14 +18627,14 @@ async function proveCheck(proof, guard) {
 }
 // packages/cli/src/correct/propose-pull.ts
 /** `stdout` of `git <args>` trimmed; a failure refuses, naming the command and git's message. */
-function mustGit(read, args) {
-	const result = read(args);
+async function mustGit(read, args) {
+	const result = await read(args);
 	if (result.status === 0) return result.stdout.trim();
 	throw new CorrectFailure([`correct propose: \`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`]);
 }
 /** Whether `ancestor` is `descendant` or one of its ancestors; refuses when git cannot tell. */
-function isAncestor(read, ancestor, descendant) {
-	const result = read([
+async function isAncestor(read, ancestor, descendant) {
+	const result = await read([
 		"merge-base",
 		"--is-ancestor",
 		ancestor,
@@ -18553,21 +18645,21 @@ function isAncestor(read, ancestor, descendant) {
 }
 /**
 * A new bare repository in a temp directory in `guard`'s keeping, of the object format of the
-* repository at `root`, that reads that repository's objects through `objects/info/alternates`
-* and writes its own: what it receives never reaches the repository. No template, so no hooks.
+* repository `repo` runs git in, that reads that repository's objects through
+* `objects/info/alternates` and writes its own: what it receives never reaches the repository.
+* No template, so no hooks.
 */
-function borrowingRepository(root, guard) {
-	const repo = (args) => git$8(args, root);
-	const objects = mustGit(repo, [
+async function borrowingRepository(repo, guard) {
+	const objects = await mustGit(repo, [
 		"rev-parse",
 		"--path-format=absolute",
 		"--git-path",
 		"objects"
 	]);
-	const format = mustGit(repo, ["rev-parse", "--show-object-format"]);
+	const format = await mustGit(repo, ["rev-parse", "--show-object-format"]);
 	const gitDir = join(makeCopyRoot(guard), "pull-request.git");
 	mkdirSync(gitDir);
-	mustGit(bareGit(gitDir), [
+	await mustGit(bareGit(gitDir, guard), [
 		"init",
 		"--quiet",
 		"--bare",
@@ -18587,15 +18679,15 @@ function gitMessage(stderr, full, shown) {
 * repository) and `git bundle unbundle`, which writes its objects and prints its refs, setting
 * none. Returns the refs by name, or the problem.
 */
-function readBundle$1(read, full, shown) {
+async function readBundle$1(read, full, shown) {
 	const at = `failsAt.pullRequest.bundle: ${shown}`;
-	const verify = read([
+	const verify = await read([
 		"bundle",
 		"verify",
 		full
 	]);
 	if (verify.status !== 0) return `${at} does not verify: ${gitMessage(verify.stderr, full, shown)}`;
-	const unbundle = read([
+	const unbundle = await read([
 		"bundle",
 		"unbundle",
 		full
@@ -18613,17 +18705,17 @@ function readBundle$1(read, full, shown) {
 * it is not the bundle's ref or one of its ancestors, it is an ancestor of `HEAD` (cite it without
 * `pullRequest`), or it shares no history with `HEAD`.
 */
-function commitProblem(read, commit, tips) {
+async function commitProblem(read, commit, tips) {
 	const at = `failsAt.commit: ${commit}`;
-	const peeled = read([
+	const peeled = await read([
 		"rev-parse",
 		"--verify",
 		"--quiet",
 		`${commit}^{commit}`
 	]);
-	if (peeled.status !== 0 || peeled.stdout.trim() !== commit || !isAncestor(read, commit, tips.prHead)) return `${at} is not ${tips.ref} of the bundle or one of its ancestors`;
-	if (isAncestor(read, commit, tips.head)) return `${at} is an ancestor of HEAD; cite it without failsAt.pullRequest`;
-	const base = read([
+	if (peeled.status !== 0 || peeled.stdout.trim() !== commit || !await isAncestor(read, commit, tips.prHead)) return `${at} is not ${tips.ref} of the bundle or one of its ancestors`;
+	if (await isAncestor(read, commit, tips.head)) return `${at} is an ancestor of HEAD; cite it without failsAt.pullRequest`;
+	const base = await read([
 		"merge-base",
 		commit,
 		tips.head
@@ -18633,17 +18725,17 @@ function commitProblem(read, commit, tips) {
 	throw new CorrectFailure([`correct propose: \`git merge-base ${commit} HEAD\` failed: ${base.stderr.trim()}`]);
 }
 /**
-* The squash merge of the pull request on `HEAD`'s first-parent history and its problems: none
-* there, or one that does not close the ticket of a review record `failsAt.source`.
+* The squash merge of the pull request on `HEAD`'s first-parent history of the repository `repo`
+* runs git in, and its problems: none there, or one that does not close the ticket of a review
+* record `failsAt.source`.
 */
-function squashMerge(root, input) {
-	const repo = (args) => git$8(args, root);
-	const history = mustGit(repo, [
+async function squashMerge(repo, input) {
+	const history = (await mustGit(repo, [
 		"log",
 		"--first-parent",
 		"--format=%H%x00%s",
 		"HEAD"
-	]).split("\n").map((line) => {
+	])).split("\n").map((line) => {
 		const [sha = "", subject = ""] = line.split("\0");
 		return {
 			sha,
@@ -18659,7 +18751,7 @@ function squashMerge(root, input) {
 	const problem = squashCloseProblem({
 		number,
 		merge: sha,
-		message: mustGit(repo, [
+		message: await mustGit(repo, [
 			"log",
 			"-1",
 			"--format=%B",
@@ -18676,10 +18768,10 @@ function shellWord(path) {
 	return /^[\w./@%+=:,-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`;
 }
 /** The problems of the bundle and the cited commit in it, and the bundle's head of the ref. */
-function bundleProblems(read, input, head) {
+async function bundleProblems(read, input, head) {
 	const shown = posix.normalize(input.pullRequest.bundle);
 	const ref = `refs/pull/${String(input.pullRequest.number)}/head`;
-	const refs = readBundle$1(read, join(input.root, shown), shown);
+	const refs = await readBundle$1(read, join(input.root, shown), shown);
 	if (typeof refs === "string") return {
 		prHead: "",
 		problems: [refs]
@@ -18689,7 +18781,7 @@ function bundleProblems(read, input, head) {
 		prHead: "",
 		problems: [`failsAt.pullRequest.bundle: ${shown} has no ${ref} (it holds ${refs.size === 0 ? "no ref" : [...refs.keys()].join(", ")})`]
 	};
-	const problem = commitProblem(read, input.proposal.failsAt.commit, {
+	const problem = await commitProblem(read, input.proposal.failsAt.commit, {
 		head,
 		ref,
 		prHead
@@ -18704,18 +18796,20 @@ function bundleProblems(read, input, head) {
 * cited commit is that head or an ancestor of it, not an ancestor of `HEAD` but sharing history
 * with it, and `HEAD`'s first-parent history holds the squash merge of `<n>` (closing the ticket
 * of a review record `failsAt.source`). The bundle is read into a temporary bare repository in
-* `guard`'s keeping, never into the repository. Refuses with every problem and a `fix:` line.
+* `guard`'s keeping, never into the repository; every git call is awaited in `guard.groups`.
+* Refuses with every problem and a `fix:` line.
 */
-function citePullRequest(input, guard) {
+async function citePullRequest(input, guard) {
 	const { root, file, proposal, pullRequest } = input;
-	const head = mustGit((args) => git$8(args, root), [
+	const repo = groupGit(root, guard);
+	const head = await mustGit(repo, [
 		"rev-parse",
 		"--verify",
 		"HEAD^{commit}"
 	]);
-	const squash = squashMerge(root, input);
-	const gitDir = borrowingRepository(root, guard);
-	const bundle = bundleProblems(bareGit(gitDir), input, head);
+	const squash = await squashMerge(repo, input);
+	const gitDir = await borrowingRepository(repo, guard);
+	const bundle = await bundleProblems(bareGit(gitDir, guard), input, head);
 	const problems = [...bundle.problems, ...squash.problems];
 	const ref = `refs/pull/${String(pullRequest.number)}/head`;
 	const shown = shellWord(posix.normalize(pullRequest.bundle));
@@ -18859,7 +18953,9 @@ async function propose(file, options) {
 * Prints what the proposal cites (`cites`, then where the commit is), reading a pull request's
 * bundle into a temporary repository first, then proves the check unless `--no-run`. The signal
 * handlers are in place before the first temp directory exists; every way out removes them all.
-* An ancestor of `HEAD` under `--no-run` needs no temp directory, so no handlers either.
+* Every process run in between is awaited, so a signal that arrives while one runs ends `propose`
+* by it even when `propose` would then end without a check run (#417). An ancestor of `HEAD`
+* under `--no-run` needs no temp directory, so no handlers either.
 */
 async function citeAndProve(validated, cites) {
 	const { root, file, proposal, committable } = validated;
@@ -18873,7 +18969,7 @@ async function citeAndProve(validated, cites) {
 		const citation = pullRequest === void 0 ? {
 			gitDir: null,
 			lines: ["an ancestor of HEAD"]
-		} : citePullRequest({
+		} : await citePullRequest({
 			root,
 			file,
 			proposal,
