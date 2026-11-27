@@ -84,7 +84,7 @@ export function finishMerged({ board, n, issueUrl, branch, prUrl, done }, ops = 
 
 /** The policy on origin/main: its `protectedPaths` hold even when the PR edits the policy. */
 function basePolicy() {
-  const ref = `origin/main:${POLICY_FILE}`;
+  const ref = `${BASE_REF}:${POLICY_FILE}`;
   const next = `fix ${POLICY_FILE} on main (a human-merged PR), then ship again`;
   const shown = git(["show", ref]);
   if (shown.code !== 0) throw new Refusal(`cannot read ${ref}:\n${tail(shown.out, 20)}`, next);

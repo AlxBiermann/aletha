@@ -124,9 +124,9 @@ function catchUpWithMain(branch) {
   gitOk(["fetch", "origin"], "check the network and `git remote -v`, then ship again");
   const synced = syncBranch(git, branch);
   if (synced !== null) say(synced);
-  if (git(["merge-base", "--is-ancestor", "origin/main", "HEAD"]).code !== 0) {
+  if (git(["merge-base", "--is-ancestor", BASE_REF, "HEAD"]).code !== 0) {
     say("ship: merging origin/main");
-    const merge = git(["merge", "--no-edit", "origin/main"]);
+    const merge = git(["merge", "--no-edit", BASE_REF]);
     if (merge.code !== 0) {
       throw new Refusal(
         `merging origin/main failed:\n${tail(merge.out, 20)}`,

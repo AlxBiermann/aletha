@@ -1,3 +1,4 @@
+import { BASE_REF } from "./bundle.mjs";
 import { loadPolicy } from "./policy.mjs";
 import { ROOT, run } from "./sh.mjs";
 
@@ -85,7 +86,7 @@ export function ticketBranch({ root = ROOT, env = process.env, policyRoot = ROOT
  * checkout at `root`. Renames count as delete + add, so both paths are listed. Repo-relative POSIX
  * paths, sorted.
  */
-export function changedFiles(base = "origin/main", root = ROOT) {
+export function changedFiles(base = BASE_REF, root = ROOT) {
   const mergeBase = git(["merge-base", base, "HEAD"], root).trim();
   const files = new Set([
     ...splitZ(git(["diff", "--name-only", "--no-renames", "-z", mergeBase], root)),

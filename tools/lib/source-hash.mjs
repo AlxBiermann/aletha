@@ -2,13 +2,15 @@ import { createHash } from "node:crypto";
 import { lstatSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { BASE_REF } from "./bundle.mjs";
+import { EVIDENCE_ROOT } from "./evidence-bundle.mjs";
 import { changedFiles } from "./git.mjs";
 import { ROOT, run } from "./sh.mjs";
 
-const EXCLUDED_PREFIX = ".aletha/evidence/";
 const OID = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 /** Paths per `git hash-object` call, well below any argument-length limit. */
 const HASH_BATCH = 200;
+/** git's modes of a regular file. */
+const REGULAR = new Set(["100644", "100755"]);
 
 function git(args, root, input, env) {
   const result = run("git", args, { cwd: root, input, env });
@@ -18,53 +20,20 @@ function git(args, root, input, env) {
   return result.stdout;
 }
 
-function entryKind(path) {
-  try {
-    const stat = lstatSync(path);
-    if (stat.isSymbolicLink()) return "symlink";
-    if (stat.isFile()) return "file";
-    return "other";
-  } catch {
-    return "missing";
-  }
-}
-
 /**
  * The whole-tree hash, a run's `sourceHash`: sha256 over `path\0oid\n` for every tracked or
- * untracked-but-not-ignored file that exists, excluding `.aletha/evidence/**`, sorted by path.
- * `oid` is the git blob id of the file as git would store it (filters applied); for symlinks, the
- * blob id of the link target. Still written and format-checked, but no Stage 0 check compares it:
- * a run is current by its `changeHash` (`branchKeys` of `tools/lib/change-key.mjs`, #155, #263).
+ * untracked-but-not-ignored path that holds a file, symlink or submodule, excluding
+ * `EVIDENCE_ROOT`, sorted by path. `oid` is `worktreeObjects`' (gitlinks included). Still written
+ * and format-checked, but no Stage 0 check compares it: a run is current by its `changeHash`
+ * (`branchKeys` of `tools/lib/change-key.mjs`, #155, #263).
  */
 export function sourceHash(root = ROOT) {
   const listed = git(["ls-files", "-co", "--exclude-standard", "-z"], root)
     .split("\0")
-    .filter((path) => path !== "" && !path.startsWith(EXCLUDED_PREFIX));
-  const files = [];
-  const links = [];
-  for (const path of [...new Set(listed)].sort()) {
-    const kind = entryKind(join(root, path));
-    if (kind === "file") files.push(path);
-    else if (kind === "symlink") links.push(path);
-  }
-
-  const oids = new Map();
-  if (files.length > 0) {
-    const out = git(["hash-object", "--stdin-paths"], root, files.join("\n") + "\n");
-    const hashes = out.split("\n").filter((line) => line !== "");
-    if (hashes.length !== files.length) {
-      throw new Error(`git hash-object returned ${hashes.length} ids for ${files.length} files`);
-    }
-    files.forEach((path, i) => oids.set(path, hashes[i]));
-  }
-  for (const path of links) {
-    const target = readlinkSync(join(root, path));
-    oids.set(path, git(["hash-object", "--stdin"], root, target).trim());
-  }
-
-  const hash = createHash("sha256");
-  for (const path of [...oids.keys()].sort()) hash.update(`${path}\0${oids.get(path)}\n`);
-  return hash.digest("hex");
+    .filter((path) => path !== "" && !path.startsWith(EVIDENCE_ROOT));
+  const how = { options: [], write: false, gitlinks: true };
+  const objects = worktreeObjects([...new Set(listed)], root, how);
+  return hashEntries(objects.filter(({ oid }) => oid !== null));
 }
 
 /** sha256 over `path\0oid\n` lines sorted by path; `entries` is `[{ path, oid }]`. Pure. */
@@ -110,29 +79,52 @@ function lstatOrNull(file) {
 }
 
 /**
+ * The commit id of the submodule at `path`: its checked-out `HEAD`, else (not checked out: no
+ * `.git` in it, or no commit yet) the index's gitlink; null when the index holds no gitlink there.
+ */
+function gitlinkOid(root, path, how) {
+  const args = [...how.options, "--literal-pathspecs", "ls-files", "-s", "-z", "--", path];
+  const entry = git(args, root, undefined, how.env)
+    .split("\0")
+    .find((line) => line.startsWith("160000 ") && line.endsWith(`\t${path}`));
+  if (entry === undefined) return null;
+  const staged = entry.split(" ")[1];
+  if (lstatOrNull(join(root, path, ".git")) === null) return staged;
+  const head = [...how.options, "-C", path, "rev-parse", "--verify", "-q", "HEAD^{commit}"];
+  const checkedOut = run("git", head, { cwd: root, env: how.env });
+  return checkedOut.code === 0 ? checkedOut.stdout.trim() : staged;
+}
+
+/** `worktreeObjects`' entry for `path`; a regular file's oid stays null for `hashFiles`. */
+function worktreeObject(root, path, how) {
+  const stat = lstatOrNull(join(root, path));
+  if (stat?.isSymbolicLink()) {
+    const args = [...how.options, "hash-object", "--stdin"];
+    return {
+      path,
+      mode: "120000",
+      oid: git(args, root, readlinkSync(join(root, path)), how.env).trim(),
+    };
+  }
+  if (stat?.isFile()) return { path, mode: fileMode(stat), oid: null };
+  const oid = how.gitlinks && stat?.isDirectory() ? gitlinkOid(root, path, how) : null;
+  return { path, mode: oid === null ? null : "160000", oid };
+}
+
+/**
  * What the working tree at `root` holds at each of `paths` (repo-relative), in input order:
- * `{ path, mode, oid }` with git's mode (`100644`, `100755`, `120000`) and blob id (a regular
- * file's `git hash-object` of its content, a symlink's of its target), or mode and oid `null` when
- * the path no longer holds a file or symlink (missing, under a file, now a directory). `how`:
- * `options`, global git options of the `hash-object` calls; `write`, store the regular files'
- * blobs in the object database (`-w`), so a later `git diff` can read them; `env` for git.
+ * `{ path, mode, oid }` with git's mode (`100644`, `100755`, `120000`, `160000`) and object id (a
+ * regular file's `git hash-object` of its content, a symlink's of its target, a submodule's commit
+ * from `gitlinkOid`), or mode and oid `null` when the path holds none of them (missing, under a
+ * file, a directory). Paths go to git as arguments, never through `--stdin-paths`, which unquotes
+ * `"…"`. `how`: `options`, global git options of the git calls; `write`, store the regular files'
+ * blobs in the object database (`-w`), so a later `git diff` can read them; `env` for git;
+ * `gitlinks`, report a submodule (`sourceHash`). The change key leaves it out, as the product's
+ * `worktreeSides` does; changing that is #430's.
  */
 export function worktreeObjects(paths, root = ROOT, how = { options: [], write: false }) {
-  const objects = [];
-  const regular = [];
-  for (const path of paths) {
-    const stat = lstatOrNull(join(root, path));
-    const object = { path, mode: null, oid: null };
-    objects.push(object);
-    if (stat?.isSymbolicLink()) {
-      const args = [...how.options, "hash-object", "--stdin"];
-      object.mode = "120000";
-      object.oid = git(args, root, readlinkSync(join(root, path)), how.env).trim();
-    } else if (stat?.isFile()) {
-      object.mode = fileMode(stat);
-      regular.push(object);
-    }
-  }
+  const objects = paths.map((path) => worktreeObject(root, path, how));
+  const regular = objects.filter(({ mode }) => REGULAR.has(mode));
   const oids = hashFiles(
     root,
     regular.map((object) => object.path),
@@ -142,9 +134,9 @@ export function worktreeObjects(paths, root = ROOT, how = { options: [], write: 
   return objects;
 }
 
-/** `paths` without `.aletha/evidence/`, which no key covers. Pure. */
+/** `paths` without `EVIDENCE_ROOT`, which no key covers. Pure. */
 export function keyedFiles(paths) {
-  return paths.filter((path) => !path.startsWith(EXCLUDED_PREFIX));
+  return paths.filter((path) => !path.startsWith(EVIDENCE_ROOT));
 }
 
 /**
