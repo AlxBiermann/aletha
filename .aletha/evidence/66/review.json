@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 66,
+  "reviewer": "omp task",
+  "changedHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/ticket/commands/start.mjs",
+      "line": 141,
+      "summary": "The git log range is still the literal \"refs/remotes/origin/main..HEAD\" (correct, but a second copy of the constant) while lines 109 and 115 now use BASE_REF; spell it `${BASE_REF}..HEAD`.",
+      "resolution": "wontfix: the line already passes the full ref, and it sits next to the hunk #95 changes in start.mjs at the same time; the orchestrator granted the overlap only for lines 109-115"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/review.mjs",
+      "line": 175,
+      "summary": "The new catch around branchReview reports every exception, a programming error too, with the next step 'run git fetch origin'; the result still fails closed, but either narrow the catch to git failures or word GIT_NEXT so it fits any error.",
+      "resolution": "wontfix: the result fails closed and shows the error first; the same wording is what review.mjs check printed on main for any error"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/source-hash.mjs",
+      "line": 49,
+      "summary": "hashFiles' comment still lists `how` as `{ options, write, env }` without the new `gitlinks`, and branchFiles' comment (line 144) still names `.aletha/evidence/` instead of EVIDENCE_ROOT; update both comments.",
+      "resolution": "wontfix: hashFiles reads only options, write and env, and branchFiles' comment names the folder EVIDENCE_ROOT holds; comment-only"
+    }
+  ]
+}
