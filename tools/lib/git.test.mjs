@@ -205,6 +205,9 @@ describe("changedFiles by the full ref", () => {
 
   it("defaults to BASE_REF, the full ref refs/remotes/origin/main", () => {
     expect(BASE_REF).toBe("refs/remotes/origin/main");
+    const source = readFileSync(join(ROOT, "tools/lib/git.mjs"), "utf8");
+    expect(source).toContain(`const BASE_BRANCH = "${BASE_REF}";`);
+    expect(changedFiles(undefined, root)).toEqual(changedFiles(BASE_REF, root));
     expect(changedFiles(undefined, root)).toEqual(["committed.txt"]);
   });
 

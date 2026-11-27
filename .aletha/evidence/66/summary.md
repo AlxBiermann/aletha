@@ -18,6 +18,7 @@ none
 
 ## Risks and deviations
 
+- `tools/lib/git.mjs` spells the full ref once more (`BASE_BRANCH`) instead of importing `BASE_REF` from `tools/lib/bundle.mjs`: the scratch tree of `tools/gate/checks/codeowners.test.mjs` copies `git.mjs` without `bundle.mjs`, and `bundle.mjs` pulls in `tools/promote.mjs`. A test pins the two spellings to each other.
 - The product's `sourceHash` (`packages/cli/src/evidence/repo.ts`) still uses `--stdin-paths` and skips submodules, so for a tree with a path starting with `"` or a submodule the two writers now record different `sourceHash` values. No check compares `sourceHash`, and this repository has neither; the product side is outside this ticket's Scope.
 - The Markdown helpers stay in `tools/review.mjs` rather than moving to `tools/lib/`, because `tools/ticket/criteria.mjs` (changed by #95 at the same time) imports `codeSpan` from there.
 - Item 3 was already partly on `main`: the `review` check and `ship`'s changed files used the full ref, so proof P7 also passes on `main`; the remaining short names are fixed and P8 proves the default of `changedFiles`.
