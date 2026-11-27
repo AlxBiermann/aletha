@@ -46,7 +46,9 @@
   - The baseline stays unprotected, so lowering it is routine. Raising it is an owner decision,
     made in a human-merged change to `eslint.config.ratchet.js` (for example a file-scoped
     override, or a newly enabled rule whose existing violations are admitted), not in the
-    baseline.
+    baseline. The baseline is machine-written data: its only writer is `ratchet update`, which
+    emits one canonical text (each list on one line), so `.prettierignore` lists it and Prettier
+    neither formats nor judges it (#543).
   - **The `node` preset (#171).** The config spreads `configs.node` of the plugin into the same
     files as the thresholds, with `aletha/no-imperative-timers` on and
     `"aletha/no-comments": "off"` on its own line, the default until the owner decides (#16)

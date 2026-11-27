@@ -1,6 +1,7 @@
 pnpm-lock.yaml
 dist
 .aletha/evidence
+.aletha/baseline.json
 docs/prd.md
 tools/vendor
 coverage
