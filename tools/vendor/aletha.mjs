@@ -3,7 +3,7 @@
 import { EventEmitter } from "node:events";
 import childProcess, { spawn, spawnSync } from "node:child_process";
 import path, { basename, delimiter, dirname, isAbsolute, join, parse, posix, relative, resolve, sep } from "node:path";
-import fs, { accessSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, { accessSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import process$1 from "node:process";
 import { stripVTControlCharacters } from "node:util";
 import { constants as constants$1, tmpdir } from "node:os";
@@ -19118,6 +19118,118 @@ function sourceHash(root) {
 	for (const path of [...oids.keys()].sort()) hash.update(`${path}\0${oids.get(path) ?? ""}\n`);
 	return hash.digest("hex");
 }
+// packages/cli/src/evidence/lock.ts
+/** How long a writer waits for a lock whose holder is alive before it refuses. */
+const LOCK_WAIT_MS = 1e4;
+/** Milliseconds between two attempts to take a held lock. */
+const POLL_MS = 50;
+/** Repo-relative folder of an issue's lock and temp files: ignored by git, never copied. */
+function cacheDir(issue) {
+	return `.aletha/.cache/evidence/${String(issue)}/`;
+}
+/** Repo-relative path of the lock of an issue's bundle; Stage 0's `lockPath`. */
+function lockPath(issue) {
+	return `${cacheDir(issue)}lock`;
+}
+function errorCode(error) {
+	return error instanceof Error && "code" in error ? error.code : void 0;
+}
+/** Whether a process with `pid` exists: `kill(pid, 0)` succeeds, or is refused (`EPERM`). */
+function pidAlive(pid) {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return errorCode(error) === "EPERM";
+	}
+}
+/** Blocks this process for `ms` milliseconds, as `sleep` of `tools/lib/sh.mjs`. */
+function sleep(ms) {
+	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+const LIVE = {
+	pid: process.pid,
+	alive: pidAlive,
+	sleep,
+	now: Date.now
+};
+/** Takes the lock if it is free: links a file holding the own pid to it; false when it is held. */
+function tryLock(root, issue, pid) {
+	const dir = join(root, cacheDir(issue));
+	mkdirSync(dir, { recursive: true });
+	const temp = join(dir, `lock.${String(pid)}.tmp`);
+	writeFileSync(temp, `${String(pid)}\n`);
+	try {
+		linkSync(temp, join(root, lockPath(issue)));
+		return true;
+	} catch (error) {
+		if (errorCode(error) !== "EEXIST") throw error;
+		return false;
+	} finally {
+		rmSync(temp, { force: true });
+	}
+}
+/** The pid a held lock names, null when it names none, undefined when it is gone already. */
+function holderOf(file) {
+	let text;
+	try {
+		text = readFileSync(file, "utf8").trim();
+	} catch (error) {
+		if (errorCode(error) === "ENOENT") return void 0;
+		throw error;
+	}
+	return /^\d+$/.test(text) ? Number(text) : null;
+}
+function staleLock(shown, pid) {
+	return new EvidenceFailure(`${shown} ${pid === null ? "names no pid" : `names pid ${String(pid)}, which is not running`}: a process ended while it held the lock; nothing written. Remove it, then run again: rm ${shown}`);
+}
+/**
+* Takes the lock of `issue`'s bundle. A lock of a live process is tried again every POLL_MS up to
+* LOCK_WAIT_MS, then refused naming it and its pid; a lock of a dead process, or one without a
+* pid, is refused at once with the `rm` that removes it, unless it changed meanwhile (its holder
+* removed it and ended): no takeover, since two processes taking over the same stale lock could
+* each remove the other's new one.
+*/
+function acquire(root, issue, io) {
+	const shown = lockPath(issue);
+	const deadline = io.now() + LOCK_WAIT_MS;
+	for (;;) {
+		if (tryLock(root, issue, io.pid)) return;
+		const pid = holderOf(join(root, shown));
+		if (pid === void 0) continue;
+		if (pid === null || !io.alive(pid)) {
+			if (holderOf(join(root, shown)) === pid) throw staleLock(shown, pid);
+			continue;
+		}
+		if (io.now() >= deadline) throw new EvidenceFailure(`${shown} is held by pid ${String(pid)} for more than ${String(LOCK_WAIT_MS / 1e3)} s; nothing written. Run again when that process has ended; if pid ${String(pid)} is no evidence run, remove the lock: rm ${shown}`);
+		io.sleep(POLL_MS);
+	}
+}
+/** Runs `action` while holding the lock of `issue`'s bundle; the lock goes when it returns or throws. */
+function withEvidenceLock(root, issue, action, io = LIVE) {
+	acquire(root, issue, io);
+	try {
+		return action();
+	} finally {
+		rmSync(join(root, lockPath(issue)), { force: true });
+	}
+}
+/**
+* Writes `text` to the repo-relative `path` by a temp file in the issue's cache folder, named
+* after this process, and a rename.
+*/
+function replaceFile$1(root, issue, path, text) {
+	const dir = join(root, cacheDir(issue));
+	mkdirSync(dir, { recursive: true });
+	const temp = join(dir, `${basename(path)}.${String(process.pid)}.tmp`);
+	writeFileSync(temp, text);
+	try {
+		renameSync(temp, join(root, path));
+	} catch (error) {
+		rmSync(temp, { force: true });
+		throw error;
+	}
+}
 // packages/cli/src/evidence/bundle.ts
 function invalid(issues) {
 	return new EvidenceFailure(`the evidence bundle is invalid:\n${issues.map((i) => `  ${i}`).join("\n")}\nfix or remove the named entries, then capture again`);
@@ -19148,17 +19260,42 @@ function readBundle(root, issue) {
 		throw invalid(error.issues);
 	}
 }
-/** Writes `evidence.json` of `issue` with `runs`, sorted by id. */
+/**
+* Replaces `evidence.json` of `issue` with `runs`, sorted by id, through a temp file and a rename,
+* so a reader sees the old or the new bundle whole. A read-modify-write holds the lock around it.
+*/
 function writeBundle(root, issue, runs) {
-	const file = join(root, evidenceBundlePath(issue));
-	mkdirSync(dirname(file), { recursive: true });
-	writeFileSync(file, serializeEvidenceBundle(issue, runs));
+	mkdirSync(join(root, evidenceDir(issue)), { recursive: true });
+	replaceFile$1(root, issue, evidenceBundlePath(issue), serializeEvidenceBundle(issue, runs));
 }
 /** Writes a transcript at its repo-relative `path`. */
 function writeTranscript(root, path, output) {
 	const file = join(root, path);
 	mkdirSync(dirname(file), { recursive: true });
 	writeFileSync(file, output);
+}
+/** Whether the bundle's `runs`, as re-read, still hold `replaces` unchanged under its id. */
+function unchanged(runs, replaces) {
+	return JSON.stringify(runs.find((r) => r.id === replaces.id)) === JSON.stringify(replaces);
+}
+/**
+* Under the lock (#542): re-reads the bundle of `issue` (an invalid one is refused), writes the
+* transcript of each written run and replaces `evidence.json` with the runs as re-read, each
+* written run upserted by id: a run another writer added since this one's first read stays. A
+* rewrite whose `replaces` another writer changed meanwhile is dropped; their ids are returned.
+* A kill between a new id's transcript and the rename leaves a stray transcript, which every
+* later read refuses by name until it is removed: no recovery, as it needs a kill between two
+* syscalls.
+*/
+function commitRuns(root, issue, written, io) {
+	return withEvidenceLock(root, issue, () => {
+		const stored = readBundle(root, issue)?.runs ?? [];
+		const kept = written.filter((w) => w.replaces === void 0 || unchanged(stored, w.replaces));
+		const runs = kept.reduce((all, { run }) => upsertRun(all, run), stored);
+		for (const { run, output } of kept) writeTranscript(root, run.transcript, output);
+		writeBundle(root, issue, runs);
+		return written.filter((w) => !kept.includes(w)).map((w) => w.run.id);
+	}, io);
 }
 /** The transcript at its repo-relative `path`, or null when the file is missing. */
 function readTranscript(root, path) {
@@ -19688,10 +19825,15 @@ function ticketRepo() {
 		root
 	};
 }
-function loadRuns(root, issue) {
+/** The runs of the bundle of `issue`, read while the caller holds its lock; none is a refusal. */
+function storedRuns(root, issue) {
 	const bundle = readBundle(root, issue);
 	if (bundle === null) throw new EvidenceFailure(`no evidence in ${evidenceBundlePath(issue)}; capture it: aletha evidence run P1 "<claim>" -- <command>`);
 	return bundle.runs;
+}
+/** `storedRuns` under the bundle's lock, so no writer's half-done write is read (#542). */
+function loadRuns(root, issue) {
+	return withEvidenceLock(root, issue, () => storedRuns(root, issue));
 }
 /**
 * Prints the result line of a run, with `note` after the transcript path (and the tail of its
@@ -19712,7 +19854,7 @@ function report(run, output, note = "") {
 function runEvidence(argv) {
 	const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
 	const { issue, root } = ticketRepo();
-	const runs = readBundle(root, issue)?.runs ?? [];
+	withEvidenceLock(root, issue, () => readBundle(root, issue));
 	mergeBase$1(root);
 	const { exitCode, output } = executeProof(root, command);
 	const entry = {
@@ -19726,8 +19868,10 @@ function runEvidence(argv) {
 		sourceHash: sourceHash(root),
 		changeHash: branchChangeKey(root)
 	};
-	writeTranscript(root, entry.transcript, output);
-	writeBundle(root, issue, upsertRun(runs, entry));
+	commitRuns(root, issue, [{
+		run: entry,
+		output
+	}]);
 	return report(entry, output) ? 0 : 1;
 }
 /**
@@ -19760,8 +19904,9 @@ function checkEvidence(root, stored) {
 }
 /**
 * Runs a stored proof again and keeps the run byte-identical, transcript included, unless
-* `rewriteReason` names a reason; then writes its transcript and returns it with the fresh exit
-* code and keys. Prints the run's line with `transcript kept` or the reason.
+* `rewriteReason` names a reason; then returns it with the fresh exit code and keys, and its
+* output for the transcript `commitRuns` writes. Prints the run's line with `transcript kept` or
+* the reason.
 */
 function rerunOne(root, stored, refresh) {
 	const { exitCode, output } = executeProof(root, stored.command);
@@ -19777,7 +19922,8 @@ function rerunOne(root, stored, refresh) {
 	if (reason === null) return {
 		run: stored,
 		rewritten: false,
-		passed: report(stored, output, "transcript kept")
+		passed: report(stored, output, "transcript kept"),
+		output
 	};
 	const run = {
 		...stored,
@@ -19785,17 +19931,25 @@ function rerunOne(root, stored, refresh) {
 		sourceHash: sourceHash(root),
 		changeHash: current
 	};
-	writeTranscript(root, run.transcript, output);
 	return {
 		run,
 		rewritten: true,
-		passed: report(run, output, `transcript rewritten: ${reason}`)
+		passed: report(run, output, `transcript rewritten: ${reason}`),
+		output
 	};
 }
 /**
+* Writes the runs `rerun` rewrote, by id, into the bundle as re-read under the lock (#542); a run
+* another `run` replaced while the proofs ran keeps that newer run, and the rewrite is dropped.
+*/
+function commitRewritten(root, issue, written) {
+	for (const id of commitRuns(root, issue, written)) console.log(`${id}: rewrite dropped; a run of ${id} was captured while rerun ran, and it stays`);
+}
+/**
 * `rerun`: runs every stored proof again and rewrites only the runs `rewriteReason` names;
-* `evidence.json` is written only when one was rewritten. `--refresh` rewrites all; `--check`
-* writes nothing (`checkEvidence`); the two exclude each other.
+* `evidence.json` is written only when one was rewritten, and then by `commitRewritten`: a `run`
+* that landed while the proofs ran stays. `--refresh` rewrites all; `--check` writes nothing
+* (`checkEvidence`); the two exclude each other.
 */
 function rerunEvidence(check, refresh) {
 	if (check && refresh) throw new UsageError("--refresh rewrites transcripts and --check writes nothing; pass one");
@@ -19809,14 +19963,17 @@ function rerunEvidence(check, refresh) {
 	mergeBase$1(root);
 	if (check) return checkEvidence(root, stored);
 	let failed = 0;
-	let rewritten = 0;
-	const runs = stored.map((r) => {
+	const written = [];
+	stored.forEach((r) => {
 		const result = rerunOne(root, r, refresh);
 		if (!result.passed) failed++;
-		if (result.rewritten) rewritten++;
-		return result.run;
+		if (result.rewritten) written.push({
+			run: result.run,
+			output: result.output,
+			replaces: r
+		});
 	});
-	if (rewritten > 0) writeBundle(root, issue, runs);
+	if (written.length > 0) commitRewritten(root, issue, written);
 	if (failed > 0) {
 		console.log(`evidence: ${String(failed)} run(s) no longer match their expected exit code or output`);
 		return 1;
@@ -19827,7 +19984,8 @@ function rerunEvidence(check, refresh) {
 function registerEvidenceArtifacts(id) {
 	if (id === void 0 || !isProofId(id)) throw new UsageError(`proof id must look like P1, got ${id === void 0 ? "none" : `"${id}"`}`);
 	const { issue, root } = ticketRepo();
-	for (const line of registerArtifacts(root, issue, id, loadRuns(root, issue))) console.log(line);
+	const lines = withEvidenceLock(root, issue, () => registerArtifacts(root, issue, id, storedRuns(root, issue)));
+	for (const line of lines) console.log(line);
 	return 0;
 }
 function summarizeEvidence() {
