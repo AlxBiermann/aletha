@@ -244,9 +244,10 @@ equal to `baseline-measured.json`; the same `check` now exits 1 naming the grown
 - Values are compared by position in the sorted list, not by function. In a file with
   complexities 30 and 11, removing the first function lets the second grow to 30 in the same
   change: `check` then reports `1 count(s) below it` and `update` records `[30]`.
-- `update` writes one canonical text, each list on one line, which Prettier wraps or joins by its
-  print width. A repository whose Prettier checks JSON lists the baseline in `.prettierignore`,
-  as this one does since #543; `update` on an unchanged tree then changes no byte.
+- `update` writes one canonical text, each `values` list on one line and `cleared` one rule per
+  line, which Prettier wraps or joins by its print width. A repository whose Prettier checks JSON
+  lists the baseline in `.prettierignore`, as this one does since #543; `update` on an unchanged
+  tree then changes no byte.
 - `--eslint-json` and `--baseline` are relative to the working directory, not to the repo's git
   root; only `--base` calls git.
 - Proofs never touch this repo's own `.aletha/baseline.json`; the tests pass `--baseline` inside
