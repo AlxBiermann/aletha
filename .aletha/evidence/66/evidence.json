@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "issue": 66,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "source-hash.mjs uses EVIDENCE_ROOT of the bundle module",
+      "command": "grep -c 'EVIDENCE_ROOT' tools/lib/source-hash.mjs",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/66/P1.txt",
+      "sourceHash": "a376a733e914e0caf2f3db2d2f2e4d1788e5b2d26689d7e783bfaeface2269ff",
+      "changeHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f"
+    },
+    {
+      "id": "P2",
+      "claim": "source-hash.mjs defines no prefix of its own",
+      "command": "grep -c 'const EXCLUDED_PREFIX = \"' tools/lib/source-hash.mjs",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/66/P2.txt",
+      "sourceHash": "a376a733e914e0caf2f3db2d2f2e4d1788e5b2d26689d7e783bfaeface2269ff",
+      "changeHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f"
+    },
+    {
+      "id": "P3",
+      "claim": "a quoted path is hashed as itself",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/source-hash.test.mjs -t \"quoted path\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/66/P3.txt",
+      "sourceHash": "a376a733e914e0caf2f3db2d2f2e4d1788e5b2d26689d7e783bfaeface2269ff",
+      "changeHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f"
+    },
+    {
+      "id": "P4",
+      "claim": "no hashing through --stdin-paths",
+      "command": "grep -c '\"--stdin-paths\"' tools/lib/source-hash.mjs",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/66/P4.txt",
+      "sourceHash": "a376a733e914e0caf2f3db2d2f2e4d1788e5b2d26689d7e783bfaeface2269ff",
+      "changeHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f"
+    },
+    {
+      "id": "P5",
+      "claim": "one code-span helper",
+      "command": "grep -lE '^(export )?function codeSpan' tools/evidence.mjs tools/review.mjs tools/lib/*.mjs | wc -l | tr -d ' '",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/66/P5.txt",
+      "sourceHash": "a376a733e914e0caf2f3db2d2f2e4d1788e5b2d26689d7e783bfaeface2269ff",
+      "changeHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f"
+    },
+    {
+      "id": "P6",
+      "claim": "reviewCheck turns a git failure into a failing result with a next: step",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/review.test.mjs -t \"git failure\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/66/P6.txt",
+      "sourceHash": "a376a733e914e0caf2f3db2d2f2e4d1788e5b2d26689d7e783bfaeface2269ff",
+      "changeHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f"
+    },
+    {
+      "id": "P7",
+      "claim": "a tag named origin/main does not empty the diff of the review check",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"export const probe = 1;\\n\" > packages/core/src/probe.ts && git add packages/core/src/probe.ts && git commit -qm probe && git tag origin/main HEAD && pnpm gate --only review'",
+      "expectExit": 1,
+      "expectOutput": "review\\.json",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/66/P7.txt",
+      "sourceHash": "a376a733e914e0caf2f3db2d2f2e4d1788e5b2d26689d7e783bfaeface2269ff",
+      "changeHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f"
+    },
+    {
+      "id": "P8",
+      "claim": "changedFiles defaults to the full ref BASE_REF",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/git.test.mjs -t \"full ref\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/66/P8.txt",
+      "sourceHash": "a376a733e914e0caf2f3db2d2f2e4d1788e5b2d26689d7e783bfaeface2269ff",
+      "changeHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f"
+    },
+    {
+      "id": "P9",
+      "claim": "both case tests read the unsafe-integer case and refuse it",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs packages/cli/src/evidence/bundle-cases.test.ts -t \"runs.0.exitCode--unsafe-integer\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/66/P9.txt",
+      "sourceHash": "a376a733e914e0caf2f3db2d2f2e4d1788e5b2d26689d7e783bfaeface2269ff",
+      "changeHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f"
+    },
+    {
+      "id": "P10",
+      "claim": "the case is no longer listed as skipped",
+      "command": "grep -c 'exitCode--unsafe-integer' fixtures/evidence/cases/README.md",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/66/P10.txt",
+      "sourceHash": "a376a733e914e0caf2f3db2d2f2e4d1788e5b2d26689d7e783bfaeface2269ff",
+      "changeHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f"
+    },
+    {
+      "id": "P11",
+      "claim": "bundles.test.ts is gone",
+      "command": "test -e packages/cli/src/evidence/bundles.test.ts",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/66/P11.txt",
+      "sourceHash": "a376a733e914e0caf2f3db2d2f2e4d1788e5b2d26689d7e783bfaeface2269ff",
+      "changeHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f"
+    },
+    {
+      "id": "P12",
+      "claim": "shared cases pass on both sides and every record parses with both readers",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs packages/cli/src/evidence/bundle-cases.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/66/P12.txt",
+      "sourceHash": "a376a733e914e0caf2f3db2d2f2e4d1788e5b2d26689d7e783bfaeface2269ff",
+      "changeHash": "fc93945a415c3d6e11f26ac4a5409965b8ba0a0f2c9ede4af7ddb6459844581f"
+    }
+  ]
+}
