@@ -4,6 +4,6 @@
 
  Test Files  2 passed (2)
       Tests  326 passed (326)
-   Start at  13:25:49
-   Duration  244ms (tests 61%, import 27%, transform 11%, worker 1%)
+   Start at  13:44:57
+   Duration  1.15s (tests 64%, import 20%, transform 15%, worker 1%)
 
