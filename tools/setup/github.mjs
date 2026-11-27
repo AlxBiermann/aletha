@@ -6,7 +6,7 @@
 // `.github/repo-settings.json`. Live: REST through `gh api` with the caller's login. `--apply` writes
 // only with a user token that administers the repository and sees the rulesets' bypass actors, so
 // the App's installation token and the Actions token are refused before any write. Agents never run
-// `--apply` (tools/hooks/command-guard.mjs denies it); see docs/architecture.md, "Ruleset drift".
+// `--apply` (tools/hooks/command-guard.mjs denies it); see docs/architecture/ruleset.md.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadPolicy } from "../lib/policy.mjs";

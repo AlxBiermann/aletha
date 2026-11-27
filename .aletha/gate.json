@@ -30,7 +30,7 @@
       "id": "boundaries",
       "phase": "static",
       "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row boundaries --root \"$ALETHA_GATE_ROOT\"",
-      "fix": "keep the dependency direction described in docs/architecture.md"
+      "fix": "keep the dependency direction described in docs/architecture/packages.md"
     },
     {
       "id": "dead-code",

@@ -1,12 +1,12 @@
 ---
 name: verify-aletha
-description: Drive the Aletha CLI end to end from sources against temp copies of fixture repos and capture the run as evidence. Use when verifying, demoing, or capturing evidence for an `aletha` CLI command, or when a ticket touches a feature listed in features/README.md.
+description: Drive the Aletha CLI end to end from sources against temp copies of fixture repos and capture the run as evidence. Use when verifying, demoing, or capturing evidence for an `aletha` CLI command, or when a ticket touches a feature that has a map in features/.
 ---
 
 # Verify the Aletha CLI
 
-Every command below runs from the repo root. Features and the source files they cover are listed in
-`features/README.md`; each feature has one map file there and one driver file
+Every command below runs from the repo root. The folder `features/` is the list of features: each
+feature has one map file there, which names the source files it covers, and one driver file
 `drivers/<feature>.mjs`, which the runner `scripts/drive.mjs` loads by name.
 
 ## Launch
@@ -45,10 +45,10 @@ command with its output and exit code, and asserts the expected exit code and ou
 unexpected result exits 1 and names the case. `drive.mjs list` prints the features with a driver,
 without importing them; it exits 1 when `drivers/` is missing, no folder, or holds no driver.
 
-A new feature gets four things in the same PR, all agent paths (no human merge): a fixture under
-`fixtures/<area>/`, a driver file `drivers/<feature>.mjs`, a feature-map file
-`features/<feature>.md` (format in `features/README.md`) and its row there. Set `last_verified` to
-the date of your drive run. `drive.mjs` itself is protected: a helper that several drivers share
+A new feature gets three things in the same PR, all agent paths (no human merge): a fixture under
+`fixtures/<area>/`, a driver file `drivers/<feature>.mjs` and a feature-map file
+`features/<feature>.md` (format in `features/README.md`). Set `last_verified` to the date of your
+drive run. `drive.mjs` itself is protected: a helper that several drivers share
 goes there in a ticket of its own; one that only your driver uses stays in your driver.
 
 **Driver contract.** `<feature>` matches `^[a-z0-9]+(-[a-z0-9]+)*$` and is not `doctor`,

@@ -13,7 +13,7 @@ const VITEST_CONFIG = ["--config", "vitest.config.ts"];
  * The worker cap for `cores` cores outside CI: half of them, at least 2. Two gates fill the cores;
  * from two gates at once the slowest test took a third to a half less time than uncapped, while
  * each suite is faster only from four gates on, and alone about 40 % slower (measurements:
- * docs/architecture.md, "Gates side by side").
+ * docs/architecture/parallel-work.md, "Gates side by side").
  */
 export function defaultWorkers(cores) {
   return Math.max(2, Math.floor(cores / 2));

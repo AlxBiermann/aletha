@@ -6,8 +6,8 @@
 // printed, written to disk or put into an error message: `check` prints metadata, `exec` hands the
 // token only to its child's environment, `git-credential` answers git on a pipe, and
 // `appTokenSource` hands it to the ticket tools in memory (#125, `sync-token.mjs`). Messages name
-// the endpoint and status of a failed request, never a credential. See docs/architecture.md,
-// "Agent identity".
+// the endpoint and status of a failed request, never a credential. See
+// docs/architecture/agent-identity.md.
 import { spawnSync } from "node:child_process";
 import { createPrivateKey, sign } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
@@ -106,7 +106,7 @@ export function readAppConfig(path) {
     text = readFileSync(path, "utf8");
   } catch (error) {
     if (error.code === "ENOENT" || error.code === "ENOTDIR") {
-      throw new Error(`no App config at ${path}; see docs/architecture.md, "Agent identity"`, {
+      throw new Error(`no App config at ${path}; see docs/architecture/agent-identity.md`, {
         cause: error,
       });
     }

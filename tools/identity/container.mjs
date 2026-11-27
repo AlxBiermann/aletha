@@ -3,7 +3,7 @@
 // clone (standalone, apart from the launcher's own checkout) is the only writable host mount; the
 // token directory the launcher keeps current is mounted read-only; home and /tmp are tmpfs;
 // nothing else of the host is mounted and no host variable passes except the allowlist below.
-// See docs/architecture.md, "Agent sessions".
+// See docs/architecture/agent-sessions.md.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";

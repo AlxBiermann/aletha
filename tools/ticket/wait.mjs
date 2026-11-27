@@ -198,7 +198,7 @@ export function mergeWaitDecision({ view, elapsedMs, pr, repo, updates = 0, catc
   if (view.reviewDecision === "REVIEW_REQUIRED" && elapsedMs >= REVIEW_GRACE_MS) {
     return refuse(
       `PR #${pr} still needs an approving review ${REVIEW_GRACE_MS / MINUTE_MS} min after its checks went green`,
-      `read the summary of the protected-paths run on PR #${pr}: "Approval not submitted" with Actions not permitted to approve means can_approve_pull_request_reviews in .github/repo-settings.json is not applied (the owner runs node tools/setup/github.mjs --apply, then re-runs that run); an approval by github-actions[bot] that GitHub does not count means the rollback in docs/architecture.md ("Code-owner enforcement"); then ship again`,
+      `read the summary of the protected-paths run on PR #${pr}: "Approval not submitted" with Actions not permitted to approve means can_approve_pull_request_reviews in .github/repo-settings.json is not applied (the owner runs node tools/setup/github.mjs --apply, then re-runs that run); an approval by github-actions[bot] that GitHub does not count means the rollback in docs/architecture/code-owner-enforcement.md ("Transition"); then ship again`,
     );
   }
   return { action: "wait" };

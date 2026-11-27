@@ -1,10 +1,11 @@
-// A reader for the YAML subset `gate:actions-pinned` keeps every workflow in (docs/architecture.md,
-// "Gate architecture"): block mappings and sequences by indentation, block scalars (`|`, `>`),
-// single- and double-quoted scalars without escapes, one-line flow sequences, plain scalars, and
-// `#` comments. No anchors, tags, flow mappings or multi-line plain scalars. Every scalar stays a
-// string; an empty value is null. For the workflow tests, which need no YAML dependency: a new
-// workflow test reads its file through `parseWorkflowYaml` (tools/ci/workflows.test.mjs);
-// tools/ci/metrics-workflow.test.mjs predates it and keeps its line helpers.
+// A reader for the YAML subset `gate:actions-pinned` keeps every workflow in
+// (docs/architecture/security-checks.md): block mappings and sequences by indentation, block
+// scalars (`|`, `>`), single- and double-quoted scalars without escapes, one-line flow sequences,
+// plain scalars, and `#` comments. No anchors, tags, flow mappings or multi-line plain scalars.
+// Every scalar stays a string; an empty value is null. For the workflow tests, which need no YAML
+// dependency: a new workflow test reads its file through `parseWorkflowYaml`
+// (tools/ci/workflows.test.mjs); tools/ci/metrics-workflow.test.mjs predates it and keeps its line
+// helpers.
 
 const indentOf = (line) => /^ */.exec(line)[0].length;
 const isCode = (line) => line.trim() !== "" && !line.trimStart().startsWith("#");

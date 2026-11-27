@@ -16,7 +16,7 @@
 // nothing of the owner's and not the App key is reachable (container.mjs, token-file.mjs). The
 // launcher runs from a checkout the container cannot write and runs nothing from the clone.
 // `doctor` reports which tier a session really is in (doctor.mjs). Node builtins only.
-// See docs/architecture.md, "Agent sessions".
+// See docs/architecture/agent-sessions.md.
 import { spawn } from "node:child_process";
 import { accessSync, chmodSync, existsSync, mkdirSync, realpathSync, statSync } from "node:fs";
 import { constants as fsConstants } from "node:fs";

@@ -1,10 +1,10 @@
-# Dependency audit of the root lockfile against the npm advisory database (docs/architecture.md,
-# "Gate architecture", job `audit`): no install, no token. A workflow of its own so a path filter
-# can choose the pull requests: only one that changes what pnpm resolves or how it audits gets a
-# run; any other leaves nothing pending, since `audit` is not a required check. The advisory
-# database changes without a push, so main is audited once a day; a red run on main files a
-# main-red issue: GitHub notifies of a failed scheduled run only the user who created the workflow
-# or last changed its cron line, here an agent's bot commit, not the owner.
+# Dependency audit of the root lockfile against the npm advisory database
+# (docs/architecture/security-checks.md, job `audit`): no install, no token. A workflow of its own
+# so a path filter can choose the pull requests: only one that changes what pnpm resolves or how it
+# audits gets a run; any other leaves nothing pending, since `audit` is not a required check. The
+# advisory database changes without a push, so main is audited once a day; a red run on main files
+# a main-red issue: GitHub notifies of a failed scheduled run only the user who created the
+# workflow or last changed its cron line, here an agent's bot commit, not the owner.
 name: audit
 
 on:

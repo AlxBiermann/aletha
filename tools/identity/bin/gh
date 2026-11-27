@@ -5,7 +5,7 @@
 # one call and puts it into that child's GH_TOKEN only: no stored login and no long-lived token is
 # used. Without an App config the call fails; it never falls back. `gh auth` subcommands that
 # would change or reveal a login are refused; `gh auth status` without --show-token is allowed.
-# See docs/architecture.md, "Agent sessions".
+# See docs/architecture/agent-sessions.md.
 set -u
 
 say() {

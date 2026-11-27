@@ -1,6 +1,6 @@
 name: fixtures
 
-# Reference fixtures (docs/architecture.md, "Reference fixtures"): every folder
+# Reference fixtures (docs/architecture/reference-fixtures.md): every folder
 # fixtures/reference/<name>/ installs from its own lockfile, builds and starts on a clean runner
 # (job `fixtures`), and that lockfile is checked against the npm advisory database (job `audit`).
 # Advisory, not a required check: the path filter means it never reports on a PR that does not
