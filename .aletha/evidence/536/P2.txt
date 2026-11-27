@@ -1,0 +1,11 @@
+drive: exit 137
+session open before cleanup: 1
+would stop process group 91266 (node) of aletha-verify-f2EYmE
+would close session verify-ok-counter-617addc0 of aletha-verify-f2EYmE
+would remove aletha-verify-f2EYmE
+verify cleanup --dry-run: would stop 1 process group(s), would remove 1 temp dir(s)
+stopped process group 91266 (node) of aletha-verify-f2EYmE
+closed session verify-ok-counter-617addc0 of aletha-verify-f2EYmE
+removed aletha-verify-f2EYmE
+verify cleanup: stopped 1 process group(s), removed 1 temp dir(s)
+dry run exit 0, cleanup exit 0, session open after cleanup: 0, server processes left: 0

@@ -1,0 +1,2 @@
+✔ P1 exit 0 → .aletha/evidence/999/P1.txt
+evidence: 1 proofs pass, 0 fail
