@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 106,
+  "hash": "339b61f790ddaea7d1ad70485777759491acaba6c43dfa5f3d66e750332247d5",
+  "criteria": "- [ ] **P1** The gate runner's argument parsing and report are table-tested: `NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/gate/run-report.test.mjs -t \"gate runner\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`; the cases include `--only=a,b`, an unknown id in `--only`, an unknown flag, the 40-line excerpt cap, `gate: GREEN` and `gate: RED (<ids>)` with two red checks.\n- [ ] **P2** The git helpers' renames and detached head are tested: `NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/lib/git.test.mjs -t \"renamed|detached\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-27",
+  "changes": []
+}

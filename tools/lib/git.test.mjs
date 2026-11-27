@@ -1,5 +1,13 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -221,6 +229,53 @@ describe("changedFiles by the full ref", () => {
     } finally {
       git(...remove);
     }
+  });
+});
+
+describe("changedFiles and currentBranch: renamed files and a detached head", () => {
+  const roots = [];
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k)));
+  const identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
+  const gitIn = (root, ...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", env });
+
+  /** A repo whose `files` are committed on main (= origin/main), checked out on agent/5-probe. */
+  function branchRepo(files) {
+    const root = mkdtempSync(join(tmpdir(), "aletha-renamed-"));
+    roots.push(root);
+    gitIn(root, "init", "-q", "-b", "main");
+    for (const file of files) writeFileSync(join(root, file), "same\n");
+    gitIn(root, "add", "-A");
+    gitIn(root, ...identity, "commit", "-qm", "base");
+    gitIn(root, "update-ref", "refs/remotes/origin/main", "HEAD");
+    gitIn(root, "checkout", "-qb", "agent/5-probe");
+    return root;
+  }
+
+  afterAll(() => {
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  });
+
+  it("lists both sides of a renamed file: committed, staged and in the work tree", () => {
+    // Same content under each pair of names, so git would see renames if it looked for them.
+    const root = branchRepo(["c-old.txt", "s-old.txt", "w-old.txt"]);
+    gitIn(root, "mv", "c-old.txt", "c-new.txt");
+    gitIn(root, ...identity, "commit", "-qm", "committed rename");
+    gitIn(root, "mv", "s-old.txt", "s-new.txt");
+    renameSync(join(root, "w-old.txt"), join(root, "w-new.txt"));
+    expect(changedFiles(BASE_REF, root)).toEqual([
+      "c-new.txt",
+      "c-old.txt",
+      "s-new.txt",
+      "s-old.txt",
+      "w-new.txt",
+      "w-old.txt",
+    ]);
+  });
+
+  it("returns HEAD on a detached head", () => {
+    const root = branchRepo(["a.txt"]);
+    gitIn(root, "checkout", "-q", "--detach");
+    expect(currentBranch(root, {})).toBe("HEAD");
   });
 });
 
