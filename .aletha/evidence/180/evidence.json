@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "issue": 180,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the checklist names driver files",
+      "command": "grep -c 'drivers/<feature>\\.mjs' .agents/skills/review-pr/references/checklist.md",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/180/P1.txt",
+      "sourceHash": "768d0fc81c09e989d158c18bd1e52479a0d510d34886a99d5c748ccca24973b8",
+      "changeHash": "490de4ff78ec6ae0f096cbe277c7d9015846f7ba61bd3125c73251825b67458e"
+    },
+    {
+      "id": "P2",
+      "claim": "doctor is named together with with-copy",
+      "command": "grep -c 'doctor.*with-copy\\|with-copy.*doctor' .agents/skills/review-pr/references/checklist.md",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/180/P2.txt",
+      "sourceHash": "768d0fc81c09e989d158c18bd1e52479a0d510d34886a99d5c748ccca24973b8",
+      "changeHash": "490de4ff78ec6ae0f096cbe277c7d9015846f7ba61bd3125c73251825b67458e"
+    },
+    {
+      "id": "P3",
+      "claim": "the stale count of three inputs is gone",
+      "command": "grep -c 'three inputs' .agents/skills/review-pr/SKILL.md",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/180/P3.txt",
+      "sourceHash": "768d0fc81c09e989d158c18bd1e52479a0d510d34886a99d5c748ccca24973b8",
+      "changeHash": "490de4ff78ec6ae0f096cbe277c7d9015846f7ba61bd3125c73251825b67458e"
+    },
+    {
+      "id": "P4",
+      "claim": "the finding shapes the skill prescribes pass the check",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/review.test.mjs -t 'finding without a file'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/180/P4.txt",
+      "sourceHash": "768d0fc81c09e989d158c18bd1e52479a0d510d34886a99d5c748ccca24973b8",
+      "changeHash": "490de4ff78ec6ae0f096cbe277c7d9015846f7ba61bd3125c73251825b67458e"
+    },
+    {
+      "id": "P5",
+      "claim": "a finding whose file is not a path is refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/review.test.mjs -t 'refuses a finding whose file'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/180/P5.txt",
+      "sourceHash": "768d0fc81c09e989d158c18bd1e52479a0d510d34886a99d5c748ccca24973b8",
+      "changeHash": "490de4ff78ec6ae0f096cbe277c7d9015846f7ba61bd3125c73251825b67458e"
+    },
+    {
+      "id": "P6",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/180/P6.txt",
+      "sourceHash": "768d0fc81c09e989d158c18bd1e52479a0d510d34886a99d5c748ccca24973b8",
+      "changeHash": "490de4ff78ec6ae0f096cbe277c7d9015846f7ba61bd3125c73251825b67458e"
+    },
+    {
+      "id": "P7",
+      "claim": "the skill sends out-of-Scope findings without a ticket to the summary's Risks and deviations",
+      "command": "grep -c 'Risks and deviations' .agents/skills/review-pr/SKILL.md",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/180/P7.txt",
+      "sourceHash": "768d0fc81c09e989d158c18bd1e52479a0d510d34886a99d5c748ccca24973b8",
+      "changeHash": "490de4ff78ec6ae0f096cbe277c7d9015846f7ba61bd3125c73251825b67458e"
+    },
+    {
+      "id": "P8",
+      "claim": "the skill names the path for a finding about the whole diff",
+      "command": "grep -c 'where the fix belongs' .agents/skills/review-pr/SKILL.md",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/180/P8.txt",
+      "sourceHash": "768d0fc81c09e989d158c18bd1e52479a0d510d34886a99d5c748ccca24973b8",
+      "changeHash": "490de4ff78ec6ae0f096cbe277c7d9015846f7ba61bd3125c73251825b67458e"
+    }
+  ]
+}
