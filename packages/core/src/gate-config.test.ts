@@ -278,6 +278,30 @@ describe("parseGateConfig, stopNext, stopRounds and stopHandoff: stop", () => {
   });
 });
 
+describe("parseGateConfig: stop.skip", () => {
+  const withSkip = (skip: unknown) => ({ schema: 1, checks: [lint, test], stop: { skip } });
+
+  it("accepts ids of the config's checks that leave at least one", () => {
+    expect(parseGateConfig(withSkip(["unit-tests"])).stop?.skip).toEqual(["unit-tests"]);
+  });
+
+  it("refuses an id that is no check and one named twice, naming the entry", () => {
+    expect(issuesOf(withSkip(["nope"]))).toEqual(['stop.skip.0: no check has the id "nope"']);
+    expect(issuesOf(withSkip(["unit-tests", "unit-tests"]))).toEqual([
+      'stop.skip.1: "unit-tests" is named twice',
+    ]);
+  });
+
+  it("refuses a skip of every check, an empty list and a list that is not of strings", () => {
+    expect(issuesOf(withSkip(["lint", "unit-tests"]))).toEqual([
+      "stop.skip: must leave the stop gate at least one check",
+    ]);
+    expect(issuesOf(withSkip([]))).toEqual(["stop.skip: must name at least one check"]);
+    expect(issuesOf(withSkip([7]))[0]).toMatch(/^stop\.skip\.0: .*string/);
+    expect(issuesOf(withSkip("lint"))[0]).toMatch(/^stop\.skip: .*array/);
+  });
+});
+
 describe("parseGateConfig and checkPhase: phase", () => {
   const config = (...checks: object[]) => ({ schema: 1, checks });
 

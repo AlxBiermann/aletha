@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "budgetSeconds": 2,
+  "checks": [
+    { "id": "red-first", "run": "echo red on purpose; exit 1", "fix": "make it green" },
+    { "id": "waits", "run": "while [ ! -e .aletha/.cache/never ]; do sleep 0.1; done" }
+  ]
+}

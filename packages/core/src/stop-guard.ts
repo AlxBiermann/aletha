@@ -45,15 +45,18 @@ function stopText(placeholders: readonly string[]) {
 const ROUNDS = `must be a whole number from 1 to ${String(MAX_STOP_ROUNDS)}`;
 
 /**
- * `stop` of `.aletha/gate.json`: what `aletha hook stop` says after a red gate of a ticket branch
- * and how many rounds it gives. `next`: the next step of every round but the last (`{issue}`).
- * `rounds`: the blocks in a row a session gets, 1 to 8. `handoff`: the last round's step, which
- * tells the agent to stop fixing and hand over (`{issue}`, `{rounds}`).
+ * `stop` of `.aletha/gate.json`: what `aletha hook stop` says after a red gate of a ticket branch,
+ * how many rounds it gives, and which checks it leaves out. `next`: the next step of every round
+ * but the last (`{issue}`). `rounds`: the blocks in a row a session gets, 1 to 8. `handoff`: the
+ * last round's step, which tells the agent to stop fixing and hand over (`{issue}`, `{rounds}`).
+ * `skip`: ids of checks the stop gate does not run, left to the gate before the merge; that each
+ * is a check of the config, none twice and not every check, `gate-config.ts` checks.
  */
 export const stopConfigSchema = z.strictObject({
   next: stopText(["{issue}"]).optional(),
   rounds: z.number().int(ROUNDS).min(1, ROUNDS).max(MAX_STOP_ROUNDS, ROUNDS).optional(),
   handoff: stopText(["{issue}", "{rounds}"]).optional(),
+  skip: z.array(z.string()).min(1, "must name at least one check").optional(),
 });
 
 export type StopConfig = z.infer<typeof stopConfigSchema>;

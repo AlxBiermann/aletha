@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "checks": [
+    { "id": "always-green", "run": "node -e \"process.exit(0)\"" },
+    {
+      "id": "always-red",
+      "run": "node -e \"console.log('red on purpose'); process.exit(1)\"",
+      "fix": "make it green"
+    }
+  ],
+  "stop": { "skip": ["nope"] }
+}

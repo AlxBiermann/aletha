@@ -42,7 +42,7 @@ interface ExecContext {
 /** A check after the budget ended: red, never started. */
 export function notRun(id: string, budgetSeconds: number): CheckResult {
   const reason = `not run: the gate's budget of ${String(budgetSeconds)} s was spent`;
-  return { id, status: "fail", output: "", reason };
+  return { id, status: "fail", output: "", reason, unfinished: true };
 }
 
 /**
@@ -51,7 +51,7 @@ export function notRun(id: string, budgetSeconds: number): CheckResult {
  */
 export function fixTimedOut(id: string, budgetSeconds: number): CheckResult {
   const reason = `not run: its autofix timed out after the gate's budget of ${String(budgetSeconds)} s`;
-  return { id, status: "fail", output: "", reason, fix: AUTOFIX_BUDGET_FIX };
+  return { id, status: "fail", output: "", reason, fix: AUTOFIX_BUDGET_FIX, unfinished: true };
 }
 
 /**
@@ -88,7 +88,7 @@ function resultOf(check: ExecCheck, run: ShellRun, budgetSeconds: number): Check
   if (run.timedOut) {
     const reason = `timed out after the gate's budget of ${String(budgetSeconds)} s`;
     const budgetFix = check.expect === undefined ? BUDGET_FIX : BUILTIN_BUDGET_FIX;
-    return { id, status: "fail", output, reason, fix: budgetFix };
+    return { id, status: "fail", output, reason, fix: budgetFix, unfinished: true };
   }
   if (run.overflow) {
     const reason = `stopped: printed more than ${String(MAX_OUTPUT_CHARS / 1024 / 1024)} MiB`;

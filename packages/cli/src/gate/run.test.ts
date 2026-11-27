@@ -657,10 +657,16 @@ describe("--root", () => {
       report: "✔ static-tree\n\ngate: GREEN",
       green: true,
     });
-    const { report } = await runGate(file, { ...options, phase: "static" });
+    const { report, outOfBudget } = await runGate(file, { ...options, phase: "static" });
     expect(report).toMatch(
       /^✔ static-tree\n✖ static-slow\n\n✖ static-slow\ntimed out after the gate's budget of 1 s\n/,
     );
+    // Nothing that finished is red: the run names the check the budget cut off.
+    expect(outOfBudget).toEqual(["static-slow"]);
+    // `exec-red` finished red: the run has a verdict, so it names none.
+    const both = await runGate(file, options);
+    expect(both.report).toContain("✖ exec-red\n✖ static-slow\n");
+    expect(both.outOfBudget).toBeUndefined();
     expect(await refusalOf(file, { ...options, only: ["own"] })).toBe(
       "unknown check id(s): own; valid: static-tree, exec-red, static-slow",
     );
@@ -766,9 +772,14 @@ describe("budget", () => {
       { id: "after", run: "exit 0", fix: "never shown" },
     ]);
     const started = performance.now();
-    const { report, green } = await runGate(file, { cwd: dir, env: ENV, budgetSeconds: 3 });
+    const { report, green, outOfBudget } = await runGate(file, {
+      cwd: dir,
+      env: ENV,
+      budgetSeconds: 3,
+    });
     expect(performance.now() - started).toBeLessThan(25_000); // well below the 300 s sleep
     expect(green).toBe(false);
+    expect(outOfBudget).toEqual(["slow", "skippable", "after"]);
     expect(report).toBe(
       [
         "✖ slow",
@@ -1189,6 +1200,7 @@ describe("--fix", () => {
     expect(performance.now() - started).toBeLessThan(25_000); // well below the 300 s sleep
     const { report, green, fixes } = run;
     expect(green).toBe(false);
+    expect(run.outOfBudget).toEqual(["first", "hangs", "later"]);
     expect(fixes).toBe(1); // the fix of `later` never starts
     expect(report).toBe(
       [
@@ -1352,7 +1364,9 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
     ]);
     const result = await runGate(file, { cwd: repo, env: ENV, changed: true, budgetSeconds: 3 });
     const reason = (text: string) => () => ({ status: "fail" as const, output: text });
-    expect(result).toEqual(
+    // Stage 0 has no `outOfBudget`: the parity is in the report and the verdict.
+    expect(result.outOfBudget).toEqual(["slow", "unrun"]);
+    expect({ report: result.report, green: result.green }).toEqual(
       stage0.runGate({
         root: repo,
         checks: [

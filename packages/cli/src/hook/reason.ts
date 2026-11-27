@@ -41,6 +41,19 @@ export function ticketHandoff(issue: number, round: number): string {
 /** Appended to the next step of a failure without a ticket number in its last round. */
 export const LAST_ROUND = "Last round: the next stop is let through.";
 
+/**
+ * The stderr line when the gate's budget ended before `checks` finished and no check that finished
+ * was red: the stop goes through without a verdict on them, which the gate before the merge gives.
+ */
+export function unfinishedNote(checks: readonly string[]): string {
+  const them = checks.length === 1 ? "it" : "them";
+  return (
+    `hook stop: the gate's budget ended before ${checks.join(", ")} finished and no check that ` +
+    `finished is red, so the stop goes through without a verdict on ${them}; the gate before the ` +
+    "merge runs every check in full. The loop guard's count is unchanged.\n"
+  );
+}
+
 /** The next step when the hook could not judge the session (policy, git, an internal error). */
 export const ERROR_NEXT =
   "The stop gate could not judge this session: fix the cause above; the session can end once the gate is green.";

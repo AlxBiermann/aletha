@@ -269,9 +269,29 @@ const checkSchema = z
   .transform(toCheck);
 
 /**
+ * The problems of `stop.skip` against the config's check ids `ids`, as `[path, message]`: an id
+ * that is no check, an id named twice, and a list that leaves the stop gate no check.
+ */
+function skipIssues(
+  ids: readonly string[],
+  skip: readonly string[],
+): [(string | number)[], string][] {
+  const issues: [(string | number)[], string][] = [];
+  skip.forEach((id, index) => {
+    const path = ["stop", "skip", index];
+    if (!ids.includes(id)) issues.push([path, `no check has the id "${id}"`]);
+    else if (skip.indexOf(id) !== index) issues.push([path, `"${id}" is named twice`]);
+  });
+  if (ids.every((id) => skip.includes(id))) {
+    issues.push([["stop", "skip"], "must leave the stop gate at least one check"]);
+  }
+  return issues;
+}
+
+/**
  * Schema of `.aletha/gate.json`, schema version 1: the checks `aletha gate run` runs, and what
- * `aletha hook stop` says and how many rounds it gives after a red gate (`stop`, `stop-guard.ts`;
- * ignored by `gate run`).
+ * `aletha hook stop` says, how many rounds it gives after a red gate and which checks it leaves
+ * out (`stop`, `stop-guard.ts`; ignored by `gate run`).
  */
 const gateConfigSchema = z
   .strictObject({
@@ -295,6 +315,14 @@ const gateConfigSchema = z
       const message = `duplicate id "${id}", also checks.${String(earlier)}.id`;
       ctx.addIssue({ code: "custom", path: ["checks", index, "id"], message });
     });
+    const skip = config.stop?.skip;
+    if (skip === undefined) return;
+    for (const [path, message] of skipIssues(
+      config.checks.map(({ id }) => id),
+      skip,
+    )) {
+      ctx.addIssue({ code: "custom", path, message });
+    }
   });
 
 export type GateConfig = z.infer<typeof gateConfigSchema>;

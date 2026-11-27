@@ -227,14 +227,30 @@ async function runFixes(checks: readonly GateCheck[], context: RunContext): Prom
   return { ran };
 }
 
-/** The result of `runGate`; `fixes`, only with `fix`, counts the `autofix` commands started. */
+/**
+ * The result of `runGate`; `fixes`, only with `fix`, counts the `autofix` commands started.
+ * `outOfBudget`, only when the run is red and every red check is one the budget ended before it
+ * finished (timed out, or never started), names those checks in file order: the run has no
+ * verdict on them and found nothing red in the checks that finished.
+ */
 export interface GateRunResult {
   readonly report: string;
   readonly green: boolean;
   readonly fixes?: number;
+  readonly outOfBudget?: readonly string[];
 }
 
-/** The run's result: the report and verdict of `results`, and with `fix` the fixes started. */
+/** The checks of a red run that the budget cut off, when they are all its red checks; else none. */
+function outOfBudgetOf(results: readonly TimedResult[]): { outOfBudget?: readonly string[] } {
+  const red = results.filter((result) => result.status === "fail");
+  if (red.length === 0 || red.some((result) => !("unfinished" in result))) return {};
+  return { outOfBudget: red.map(({ id }) => id) };
+}
+
+/**
+ * The run's result: the report and verdict of `results`, with `fix` the fixes started, and the
+ * checks the budget cut off when nothing else is red.
+ */
 function resultOf(
   results: readonly TimedResult[],
   durations: boolean,
@@ -244,6 +260,7 @@ function resultOf(
     report: renderReport(results, durations),
     green: results.every((result) => result.status !== "fail"),
     ...(fixes === undefined ? {} : { fixes: fixes.ran }),
+    ...outOfBudgetOf(results),
   };
 }
 

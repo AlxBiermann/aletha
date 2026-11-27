@@ -16,7 +16,14 @@ import { STOP_STATE_PATH, normalizeReport } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { CODECS, HARNESSES } from "./codecs.ts";
 import type { Harness } from "./codecs.ts";
-import { ERROR_NEXT, LAST_ROUND, POLICY_NEXT, ticketHandoff, ticketNext } from "./reason.ts";
+import {
+  ERROR_NEXT,
+  LAST_ROUND,
+  POLICY_NEXT,
+  ticketHandoff,
+  ticketNext,
+  unfinishedNote,
+} from "./reason.ts";
 import { stopHook } from "./stop.ts";
 import type { GateRunner, StopHookOptions } from "./stop.ts";
 
@@ -238,11 +245,63 @@ describe("hook stop: the case table", () => {
     },
   );
 
-  it("blocks checks the budget timed out or did not run", SLOW, async () => {
-    const { reason } = await stop(repo(), FRESH, undefined, { config: "slow.json" });
-    expect(reason).toContain("timed out after the gate's budget of 1 s");
-    expect(reason).toContain("not run: the gate's budget of 1 s was spent");
+  it(
+    "allows a gate the budget cut off before any finished check was red, names the unfinished checks and leaves the state",
+    SLOW,
+    async () => {
+      const dir = repo();
+      await stop(dir, FRESH, red);
+      const saved = readState(dir);
+      // fixtures/gate/slow.json: `slow` never ends within its 1 s budget, so `after` never starts.
+      const cut = await stop(dir, ACTIVE, undefined, { config: "slow.json" });
+      expect(cut).toEqual({ stdout: "", stderr: unfinishedNote(["slow", "after"]), reason: null });
+      expect(readState(dir)).toEqual(saved);
+    },
+  );
+
+  it("a cut-off stop uses no round: the next red stop continues the count", SLOW, async () => {
+    const report = "✔ a\n✖ b\n\n✖ b\ntimed out after the gate's budget of 9 s\n\ngate: RED (b)";
+    const cutOff: GateRunner = () => Promise.resolve({ report, green: false, outOfBudget: ["b"] });
+    const dir = repo();
+    await stop(dir, FRESH, red);
+    expect((await stop(dir, ACTIVE, cutOff)).stderr).toBe(unfinishedNote(["b"]));
+    expect((await stop(dir, ACTIVE, red)).reason).toBe(`${RED_REPORT}\n\n${ticketNext(7)}`);
+    expect(readState(dir)).toMatchObject({ blocks: 2, handoff: false });
   });
+
+  it(
+    "blocks a gate with a finished red check, also when the budget cut off others",
+    SLOW,
+    async () => {
+      const report = "✖ x\n✖ y\n\n✖ x\nfailed\n\n✖ y\nnot run: the gate's budget of 9 s was spent";
+      const redAndCut: GateRunner = () => Promise.resolve({ report, green: false });
+      const { reason, stderr } = await stop(repo(), FRESH, redAndCut);
+      expect(reason).toBe(`${report}\n\n${ticketNext(7)}`);
+      expect(stderr).toBe("");
+    },
+  );
+
+  it(
+    "runs every check but those stop.skip names; without stop.skip, every check",
+    SLOW,
+    async () => {
+      const seen: (readonly string[] | undefined)[] = [];
+      const recording: GateRunner = (config, options) => {
+        seen.push(options?.only);
+        return green(config, options);
+      };
+      const dir = repo();
+      await stop(dir, FRESH, recording, { config: "skip.json" });
+      await stop(dir, FRESH, recording, { config: "red.json" });
+      expect(seen).toEqual([["always-green"], undefined]);
+      // The real gate: the skipped red check never runs, so the stop is allowed.
+      expect(await stop(dir, FRESH, undefined, { config: "skip.json" })).toEqual({
+        stdout: "",
+        stderr: "",
+        reason: null,
+      });
+    },
+  );
 
   it("blocks with the refusal when the gate refuses to run", SLOW, async () => {
     const dir = repo();
