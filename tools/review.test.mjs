@@ -62,6 +62,28 @@ describe("review validation", () => {
     }
   });
 
+  // The review-pr skill: `file` is always a path (the summary's, or where the fix belongs for the
+  // diff as a whole); an out-of-Scope finding without a ticket is a `wontfix` naming the summary.
+  it("accepts a finding without a file as the skill prescribes", () => {
+    const findings = [
+      finding({ file: ".aletha/evidence/7/summary.md", line: null, resolution: "fixed" }),
+      finding({
+        file: "tools/x.mjs",
+        line: null,
+        resolution: "wontfix: outside the Scope; written under Risks and deviations in summary.md",
+      }),
+      finding({ severity: "minor", file: "tools/y.mjs", line: null, resolution: "ticket:#12" }),
+    ];
+    expect(validate(review({ findings }))).toEqual([]);
+  });
+
+  it.each([null, "", 3])("refuses a finding whose file is not a path: %j", (file) => {
+    const findings = [finding({ file, line: null, resolution: "fixed" })];
+    expect(validate(review({ findings }))).toEqual([
+      `${PATH}: findings[0]: "file" must be a non-empty string`,
+    ]);
+  });
+
   it.each([
     ["a missing file", null, `${PATH} is missing`],
     ["schema 2", review({ schema: 2 }), '"schema" is 2, expected 1'],

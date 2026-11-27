@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 180,
+  "reviewer": "omp task Ticket180.Review180",
+  "changedHash": "490de4ff78ec6ae0f096cbe277c7d9015846f7ba61bd3125c73251825b67458e",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/180/summary.md",
+      "line": null,
+      "summary": "The new `ticket:#<n>` rule in review-pr (a new ticket only for a reproduced defect or for work an MVP requirement needs) conflicts with `.agents/skills/work-ticket/SKILL.md` step 10 'Follow-up work: node tools/ticket.mjs new …', which has no such limit, and the summary's 'Risks and deviations' names only `docs/architecture/review.md`; add the work-ticket mismatch there (or file a follow-up ticket) so the owner sees the two skills disagree.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/review.test.mjs",
+      "line": 67,
+      "summary": "The test name 'accepts a finding without a file as the skill prescribes' is misleading because every finding in it has a `file` (only `line` is null); P4 requires this name, so add a comment saying the name means a finding with no single code location.",
+      "resolution": "wontfix: the comment directly above the test already says `file` is always a path (the summary's, or where the fix belongs for the diff as a whole), and the name is the one frozen criterion P4 selects"
+    }
+  ]
+}
