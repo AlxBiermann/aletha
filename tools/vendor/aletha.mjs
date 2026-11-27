@@ -13908,23 +13908,98 @@ function lintSkill$1({ folder, text }) {
 function formatSkillFinding(file, { line, message }) {
 	return line === null ? `${file}: ${message}` : `${file}: line ${String(line)}: ${message}`;
 }
+// packages/core/src/video-chapters.ts
+/** What follows a video's name in its chapter file name: `video-1.webm` → `video-1.chapters.json`. */
+const VIDEO_CHAPTERS_SUFFIX = ".chapters.json";
+/** A drive name (`--session`, `--name` of `aletha drive web`): lower-case letters, digits, inner dashes. */
+const DRIVE_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
+/** A video file name `video stop` writes: a drive name plus `.webm`. */
+const VIDEO_FILE = new RegExp(`${DRIVE_NAME.source.slice(0, -1)}\\.webm$`);
+/** Chapters in recorded order, each `atMs` at least the one before it. */
+const chaptersSchema = array(strictObject({
+	title: string().regex(/\S/, "must not be blank").regex(/^[^\n\r]*$/, "must be one line"),
+	atMs: number().int("must be an integer").nonnegative("must not be negative")
+})).superRefine((chapters, ctx) => {
+	chapters.forEach(({ atMs }, index) => {
+		const previous = chapters[index - 1]?.atMs;
+		if (previous === void 0 || atMs >= previous) return;
+		const message = `must not be below the previous chapter's atMs (${String(previous)})`;
+		ctx.addIssue({
+			code: "custom",
+			path: [index, "atMs"],
+			message
+		});
+	});
+});
+/** Schema of a chapter file, schema version 1. */
+const videoChaptersSchema = strictObject({
+	schema: literal(1),
+	video: string().regex(VIDEO_FILE, "expected a file name <name>.webm"),
+	chapters: chaptersSchema
+});
+const driveName = string().regex(DRIVE_NAME, "expected a drive name ([a-z0-9-], up to 63)");
+/**
+* Schema of `<out>/media-state.json`: the running video (name, start time in ms since the epoch,
+* chapters so far), the running Playwright trace (name) and the running performance trace (name)
+* of one `aletha drive web` session.
+*/
+const mediaStateSchema = strictObject({
+	video: strictObject({
+		name: driveName,
+		startedAt: number().int("must be an integer").nonnegative("must not be negative"),
+		chapters: chaptersSchema
+	}).optional(),
+	trace: strictObject({ name: driveName }).optional(),
+	perf: strictObject({ name: driveName }).optional()
+});
+/** Invalid chapter file or media state; `issues` holds one `<dotted.key.path>: <message>` line per problem. */
+var VideoChaptersError = class extends Error {
+	issues;
+	constructor(issues) {
+		super(issues.join("\n"));
+		this.name = "VideoChaptersError";
+		this.issues = issues;
+	}
+};
+function parseWith(schema, input) {
+	const result = schema.safeParse(input);
+	if (result.success) return result.data;
+	throw new VideoChaptersError(result.error.issues.map((issue) => `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`));
+}
+/** Validates parsed JSON against the chapter file schema; throws a `VideoChaptersError` naming each key path. */
+function parseVideoChapters(input) {
+	return parseWith(videoChaptersSchema, input);
+}
+/** Validates parsed JSON as a drive session's media state; throws a `VideoChaptersError` naming each key path. */
+function parseMediaState(input) {
+	return parseWith(mediaStateSchema, input);
+}
 // packages/core/src/verify-skill-run-processes.ts
 /**
 * What an `aletha verify doctor|drive` run leaves in each of its temp dirs, so that
-* `aletha verify cleanup` can later tell whether the run still runs and which process groups it
-* started, and the rule that decides what cleanup may stop and remove. A process is identified by
-* its PID together with its start time (`ps` `lstart`), never by its PID alone: a PID is reused
-* once its process is gone.
+* `aletha verify cleanup` can later tell whether the run still runs, which process groups it
+* started and which browser session it opened, and the rule that decides what cleanup may stop,
+* close and remove. A process is identified by its PID together with its start time (`ps`
+* `lstart`), never by its PID alone: a PID is reused once its process is gone.
 */
 /** The prefix of every temp dir of a run (and of `drive.mjs`'s own dirs). */
 const VERIFY_TEMP_PREFIX = "aletha-verify-";
 /** File in each temp dir holding the PID of the process that owns it (as in `drive.mjs`). */
 const VERIFY_OWNER_MARKER = ".aletha-verify-pid";
-/** The run's process record next to the marker: owner, skill and the process groups it started. */
+/** The run's process record next to the marker: owner, skill, process groups and session. */
 const VERIFY_PROCESS_RECORD = ".aletha-verify-processes.json";
 const pidSchema = number().int().positive();
 /** `ps` `lstart` with blanks collapsed; null when `ps` could not tell, which never matches. */
 const startedSchema = string().min(1).nullable();
+/**
+* The browser session of a drive: its name and the absolute folder its `drive web` calls run in,
+* where `aletha drive web close --session <name>` reaches it again. Its daemon is started by the
+* Playwright CLI in a process group of its own, so no recorded group holds it.
+*/
+const sessionSchema = strictObject({
+	name: string().regex(DRIVE_NAME),
+	cwd: string().regex(/^\//)
+});
 const verifyProcessRecordSchema = strictObject({
 	schema: literal(1),
 	/** Real path of the skill folder the run ran. */
@@ -13939,7 +14014,17 @@ const verifyProcessRecordSchema = strictObject({
 		pgid: pidSchema,
 		started: startedSchema,
 		command: string()
-	}))
+	})),
+	/**
+	* A drive's session, in every dir of the run from its start, so a cleanup never closes the
+	* session of a run that still runs; `used` once a `drive web` call is about to use it (written
+	* into the dir that lists the groups before that call runs). Null for `doctor`; a record of a
+	* CLI before #523 has none.
+	*/
+	session: strictObject({
+		...sessionSchema.shape,
+		used: boolean()
+	}).nullable().optional()
 });
 /** The `ps` columns `parseVerifyProcessTable` reads, in this order. */
 const VERIFY_PS_COLUMNS = "pid=,pgid=,stat=,lstart=";
@@ -14032,46 +14117,81 @@ function leaderRuns(table, group) {
 	if (entry === void 0 || entry.zombie || group.started === null) return false;
 	return entry.pgid === group.pgid && sameStart(entry.started, group.started);
 }
+/** Every recorded group of an ended run whose leader is still the recorded process. */
+function groupsToStop({ dir, run }, table) {
+	const stop = [];
+	for (const group of run.groups) {
+		if (stop.some(({ pgid }) => pgid === group.pgid) || !leaderRuns(table, group)) continue;
+		stop.push({
+			dir,
+			pgid: group.pgid,
+			command: group.command
+		});
+	}
+	return stop;
+}
+/**
+* The sessions ended runs used, each once, except a name a run that still runs records: the
+* session is named after the skill, feature and root, so a later run of the same feature uses the
+* name the killed one did, and closing it would close the live run's browser.
+*/
+function sessionsToClose(ended, busy) {
+	const close = [];
+	for (const { dir, run } of ended) {
+		const session = run.session ?? null;
+		if (session?.used !== true || busy.has(session.name)) continue;
+		if (close.some((entry) => entry.session.name === session.name)) continue;
+		close.push({
+			dir,
+			session: {
+				name: session.name,
+				cwd: session.cwd
+			}
+		});
+	}
+	return close;
+}
 /**
 * What cleanup may do with the leftovers of runs of `skill`, given the process table: a folder
 * without the owner marker, without a valid process record, of another skill, or whose marker
 * does not name the record's owner is never touched; one whose owner still runs stays. Of the
-* others, every recorded group whose leader is still the recorded process is stopped, and the
-* folder is removed. A group whose leader is gone or is another process now is left alone: its
-* group id alone does not prove it is the one the run started.
+* others, every recorded group whose leader is still the recorded process is stopped, the
+* browser session the run used is closed unless a run that still runs records that name, and
+* the folder is removed. A group whose leader is gone or is another process now is left alone:
+* its group id alone does not prove it is the one the run started. Only a session a record names
+* is ever closed, never one found by its name's look.
 */
 function verifyCleanupPlan(candidates, table, skill) {
-	const stop = [];
-	const remove = [];
+	const ended = [];
+	const busy = /* @__PURE__ */ new Set();
 	const sorted = [...candidates].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 	for (const candidate of sorted) {
 		if (!candidate.name.startsWith("aletha-verify-")) continue;
 		const run = runOf(candidate, skill);
-		if (run === null || ownerRuns(table, run.owner)) continue;
-		const seen = /* @__PURE__ */ new Set();
-		for (const group of run.groups) {
-			if (seen.has(group.pgid) || !leaderRuns(table, group)) continue;
-			seen.add(group.pgid);
-			stop.push({
-				dir: candidate.name,
-				pgid: group.pgid,
-				command: group.command
-			});
-		}
-		remove.push(candidate.name);
+		if (run === null) continue;
+		if (!ownerRuns(table, run.owner)) ended.push({
+			dir: candidate.name,
+			run
+		});
+		else if (run.session) busy.add(run.session.name);
 	}
 	return {
-		stop,
-		remove
+		stop: ended.flatMap((entry) => groupsToStop(entry, table)),
+		close: sessionsToClose(ended, busy),
+		remove: ended.map(({ dir }) => dir)
 	};
 }
-/** The process record of a run as written into its temp dirs. */
-function verifyProcessRecord(skill, owner, groups) {
+/**
+* The process record of a run as written into its temp dirs; a drive's `session` with `used`
+* once a `drive web` call is about to use it.
+*/
+function verifyProcessRecord(skill, owner, groups, session = null) {
 	const record = {
 		schema: 1,
 		skill,
 		owner,
-		groups: [...groups]
+		groups: [...groups],
+		session
 	};
 	return `${JSON.stringify(record, null, 2)}\n`;
 }
@@ -15413,72 +15533,6 @@ function levelText(evaluation, row) {
 		...emptyColumn ? ["empty columns: `aletha metrics summary` with the same options says why"] : [],
 		...signalLimitLines(criteria)
 	].join("\n");
-}
-// packages/core/src/video-chapters.ts
-/** What follows a video's name in its chapter file name: `video-1.webm` → `video-1.chapters.json`. */
-const VIDEO_CHAPTERS_SUFFIX = ".chapters.json";
-/** A drive name (`--session`, `--name` of `aletha drive web`): lower-case letters, digits, inner dashes. */
-const DRIVE_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
-/** A video file name `video stop` writes: a drive name plus `.webm`. */
-const VIDEO_FILE = new RegExp(`${DRIVE_NAME.source.slice(0, -1)}\\.webm$`);
-/** Chapters in recorded order, each `atMs` at least the one before it. */
-const chaptersSchema = array(strictObject({
-	title: string().regex(/\S/, "must not be blank").regex(/^[^\n\r]*$/, "must be one line"),
-	atMs: number().int("must be an integer").nonnegative("must not be negative")
-})).superRefine((chapters, ctx) => {
-	chapters.forEach(({ atMs }, index) => {
-		const previous = chapters[index - 1]?.atMs;
-		if (previous === void 0 || atMs >= previous) return;
-		const message = `must not be below the previous chapter's atMs (${String(previous)})`;
-		ctx.addIssue({
-			code: "custom",
-			path: [index, "atMs"],
-			message
-		});
-	});
-});
-/** Schema of a chapter file, schema version 1. */
-const videoChaptersSchema = strictObject({
-	schema: literal(1),
-	video: string().regex(VIDEO_FILE, "expected a file name <name>.webm"),
-	chapters: chaptersSchema
-});
-const driveName = string().regex(DRIVE_NAME, "expected a drive name ([a-z0-9-], up to 63)");
-/**
-* Schema of `<out>/media-state.json`: the running video (name, start time in ms since the epoch,
-* chapters so far), the running Playwright trace (name) and the running performance trace (name)
-* of one `aletha drive web` session.
-*/
-const mediaStateSchema = strictObject({
-	video: strictObject({
-		name: driveName,
-		startedAt: number().int("must be an integer").nonnegative("must not be negative"),
-		chapters: chaptersSchema
-	}).optional(),
-	trace: strictObject({ name: driveName }).optional(),
-	perf: strictObject({ name: driveName }).optional()
-});
-/** Invalid chapter file or media state; `issues` holds one `<dotted.key.path>: <message>` line per problem. */
-var VideoChaptersError = class extends Error {
-	issues;
-	constructor(issues) {
-		super(issues.join("\n"));
-		this.name = "VideoChaptersError";
-		this.issues = issues;
-	}
-};
-function parseWith(schema, input) {
-	const result = schema.safeParse(input);
-	if (result.success) return result.data;
-	throw new VideoChaptersError(result.error.issues.map((issue) => `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`));
-}
-/** Validates parsed JSON against the chapter file schema; throws a `VideoChaptersError` naming each key path. */
-function parseVideoChapters(input) {
-	return parseWith(videoChaptersSchema, input);
-}
-/** Validates parsed JSON as a drive session's media state; throws a `VideoChaptersError` naming each key path. */
-function parseMediaState(input) {
-	return parseWith(mediaStateSchema, input);
 }
 // packages/core/src/evidence-artifacts.ts
 /** The largest file a run may register: 25 MiB (a 7-second drive video is about 100 KB). */
@@ -19470,13 +19524,17 @@ function branchChangeKey(root) {
 * (`evidence check` passes there without reading anything).
 */
 const EVIDENCE_RUN_ENV = "ALETHA_EVIDENCE_RUN";
-/** Credentials a proof command never sees: proofs are re-run in CI and must not reach GitHub. */
-const TOKEN_VARS = [
-	"GH_TOKEN",
-	"GITHUB_TOKEN",
-	"GH_ENTERPRISE_TOKEN",
-	"GITHUB_ENTERPRISE_TOKEN"
-];
+/**
+* Credentials a proof command never sees, as the agent-session launcher withholds them
+* (`sessionEnv` in `tools/identity/agent-session.mjs`): every GitHub token variable (`TOKEN_VAR`
+* in `tools/identity/session-check.mjs`), git config from the environment (it can carry an
+* `http.extraheader` with a token) and the owner's SSH agent. Proofs are re-run in CI and must not
+* reach GitHub.
+*/
+const TOKEN_VAR = /^(GH|GITHUB)_\w*TOKEN$/;
+const WITHHELD_VARS = ["GIT_CONFIG_PARAMETERS", "SSH_AUTH_SOCK"];
+/** `gh`'s config dir in every proof: below `/dev/null`, so `gh` finds no stored login (#414). */
+const NO_GH_CONFIG = "/dev/null/aletha-gh-config";
 /** The variable naming the GitHub App's config file, read by `tools/identity/app-token.mjs`. */
 const APP_CONFIG_ENV = "ALETHA_APP_CONFIG";
 /**
@@ -19486,14 +19544,17 @@ const APP_CONFIG_ENV = "ALETHA_APP_CONFIG";
 */
 const NO_APP_CONFIG = "/dev/null/aletha-agent-app.json";
 /**
-* The exact environment of a proof command: `parentEnv` without the GitHub token variables (exact,
-* case-sensitive names) and with an App config that cannot exist, with colour off and `CI=1`, so a
-* proof prints the same locally and in CI and reaches neither a token nor the App. Pure; same as
-* `proofEnv` of `tools/evidence.mjs`.
+* The exact environment of a proof command: `parentEnv` without the withheld credentials (exact,
+* case-sensitive names), with a `gh` config dir and an App config that cannot exist, with colour
+* off and `CI=1`, so a proof prints the same locally and in CI and reaches neither a token, a
+* stored `gh` login nor the App. Pure; same as `proofEnv` of `tools/evidence.mjs`, both pinned to
+* `fixtures/evidence/proof-env-cases.json`.
 */
 function proofEnv(parentEnv) {
+	const kept = Object.entries(parentEnv).filter(([name]) => !TOKEN_VAR.test(name) && !WITHHELD_VARS.includes(name));
 	return {
-		...Object.fromEntries(Object.entries(parentEnv).filter(([name]) => !TOKEN_VARS.includes(name))),
+		...Object.fromEntries(kept),
+		GH_CONFIG_DIR: NO_GH_CONFIG,
 		[APP_CONFIG_ENV]: NO_APP_CONFIG,
 		NO_COLOR: "1",
 		FORCE_COLOR: "0",
@@ -19671,7 +19732,9 @@ function runEvidence(argv) {
 }
 /**
 * `rerun --check`: writes nothing; exit 1 when a run is stale (`staleReason` against the branch's
-* change key, judged before any proof runs) or no longer passes.
+* change key, judged before any proof runs) or no longer passes. The count
+* `evidence: <n> proofs pass, <m> fail` follows the runs, as Stage 0's last line (#61); the stale
+* summary comes after it, so a stale record never ends on the count CI accepts.
 */
 function checkEvidence(root, stored) {
 	const current = branchChangeKey(root);
@@ -19691,6 +19754,7 @@ function checkEvidence(root, stored) {
 		}, output)) failed++;
 	}
 	if (failed > 0) console.log(`evidence: ${String(failed)} run(s) no longer match their expected exit code or output`);
+	console.log(`evidence: ${String(stored.length - failed)} proofs pass, ${String(failed)} fail`);
 	if (stale > 0) console.log(`evidence: ${String(stale)} run(s) stale; capture again: aletha evidence rerun`);
 	return failed > 0 || stale > 0 ? 1 : 0;
 }
@@ -21822,245 +21886,6 @@ function lintCommand() {
 		process.exitCode = lintSkill(dir, options);
 	});
 }
-// packages/cli/src/verify-skill/ps.ts
-/** `ps` prints start times in one fixed form: C locale, UTC. */
-const PS_ENV = {
-	PATH: process.env.PATH ?? "/usr/bin:/bin",
-	LC_ALL: "C",
-	TZ: "UTC"
-};
-/**
-* The process table from `ps`: every process, or those among `pids`. Null when `ps` cannot be run
-* or fails; `ps -p` exiting 1 with no output means none of `pids` exists.
-*/
-function processTable(pids) {
-	const select = pids === void 0 ? ["-A"] : ["-p", pids.join(",")];
-	const result = spawnSync("ps", [
-		...select,
-		"-o",
-		VERIFY_PS_COLUMNS
-	], {
-		encoding: "utf8",
-		env: PS_ENV
-	});
-	if (result.error !== void 0) return null;
-	const none = pids !== void 0 && result.status === 1 && result.stdout.trim() === "";
-	if (result.status !== 0 && !none) return null;
-	return parseVerifyProcessTable(result.stdout);
-}
-/**
-* The start time of process `pid` as `ps` tells it; null when the process is gone already.
-* Throws when `ps` cannot be run, so a caller never records a process it cannot identify later.
-*/
-function startTime(pid) {
-	const table = processTable([pid]);
-	if (table === null) throw new Error(`ps -p ${String(pid)} failed, so its start time is unknown`);
-	return table.get(pid)?.started ?? null;
-}
-// packages/cli/src/verify-skill/target.ts
-/** Where a repo keeps its skills; `--skill` defaults to the only `verify-*` folder there. */
-const SKILLS_DIR$3 = ".agents/skills";
-/** Adds `--skill <dir>` and `--root <dir>` to an `aletha verify` subcommand. */
-function targetOptions(command) {
-	return command.option("--skill <dir>", `the skill folder (default: the only ${SKILLS_DIR$3}/verify-*/ folder of the root)`).option("--root <dir>", "the app's repository root (default: the working directory)");
-}
-/** `dir` as the user typed it, without trailing slashes. */
-function shown(dir) {
-	return dir.replace(/\/+$/, "") || "/";
-}
-/** The real path of the root folder, or why it is none. */
-function realRoot(root) {
-	const dir = root ?? ".";
-	try {
-		const real = realpathSync(dir);
-		if (statSync(real).isDirectory()) return {
-			ok: true,
-			value: real
-		};
-		return {
-			ok: false,
-			refusal: `--root ${shown(dir)}: not a folder`
-		};
-	} catch {
-		return {
-			ok: false,
-			refusal: `--root ${shown(dir)}: no such folder`
-		};
-	}
-}
-/** The only `verify-*` folder (or symlink to one) in the root's skills folder, as the user sees it. */
-function defaultSkill(root, typedRoot) {
-	const where = typedRoot === void 0 ? SKILLS_DIR$3 : `${shown(typedRoot)}/${SKILLS_DIR$3}`;
-	let names = [];
-	try {
-		names = readdirSync(join(root, SKILLS_DIR$3)).filter((name) => name.startsWith("verify-") && statSync(join(root, SKILLS_DIR$3, name)).isDirectory()).sort();
-	} catch {
-		names = [];
-	}
-	const [name] = names;
-	if (name === void 0) return {
-		ok: false,
-		refusal: `no verify skill in ${where}; pass --skill <dir>`
-	};
-	if (names.length > 1) return {
-		ok: false,
-		refusal: `several verify skills in ${where} (${names.join(", ")}); pass --skill <dir>`
-	};
-	return {
-		ok: true,
-		value: `${where}/${name}`
-	};
-}
-/**
-* The skill folder an `aletha verify` subcommand works on as the user named it (`--skill`, or the
-* root's only verify skill), and the real path of the root; nothing read yet.
-*/
-function locateSkill(options) {
-	const root = realRoot(options.root);
-	if (!root.ok) return root;
-	const found = options.skill === void 0 ? defaultSkill(root.value, options.root) : {
-		ok: true,
-		value: options.skill
-	};
-	if (!found.ok) return found;
-	return {
-		ok: true,
-		value: {
-			skillDir: found.value,
-			root: root.value
-		}
-	};
-}
-/**
-* The skill and app an `aletha verify` subcommand works on: the root, the skill (`locateSkill`),
-* read and linted with `loadVerifySkill`, the same function as `aletha verify lint`. A skill with
-* findings is refused, naming that command.
-*/
-function resolveTarget(options) {
-	const located = locateSkill(options);
-	if (!located.ok) return located;
-	const { skillDir, root } = located.value;
-	const loaded = loadVerifySkill(skillDir);
-	if (!loaded.ok) return {
-		ok: false,
-		refusal: loaded.refusal
-	};
-	const { lint } = loaded;
-	if (lint.findings.length > 0) {
-		const count = String(lint.findings.length);
-		return {
-			ok: false,
-			refusal: `${lint.name} has ${count} lint finding(s); see aletha verify lint ${shown(skillDir)}`
-		};
-	}
-	return {
-		ok: true,
-		value: {
-			skill: loaded.root,
-			root,
-			lint,
-			records: loaded.records
-		}
-	};
-}
-// packages/cli/src/verify-skill/cleanup.ts
-/** Whether `path` is owned by `uid` and writable by nobody else, so no other user wrote it. */
-function ownedAlone(path, uid) {
-	try {
-		const stat = lstatSync(path);
-		return stat.uid === uid && (stat.mode & 18) === 0;
-	} catch {
-		return false;
-	}
-}
-/** A regular file's text if `uid` owns it alone; null when missing, foreign or not a file. */
-function readText$1(path, uid) {
-	try {
-		return lstatSync(path).isFile() && ownedAlone(path, uid) ? readFileSync(path, "utf8") : null;
-	} catch {
-		return null;
-	}
-}
-/**
-* The `aletha-verify-*` folders directly in `tempRoot` with the texts of their owner marker and
-* process record. A symlink is no folder here, so nothing outside `tempRoot` is ever looked at;
-* a folder or file another user owns or may write is skipped, so no one can plant a record that
-* makes this user's cleanup stop this user's own processes (`/tmp` is shared on Linux).
-*/
-function leftoverCandidates(tempRoot, uid) {
-	return readdirSync(tempRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name.startsWith("aletha-verify-")).filter(({ name }) => ownedAlone(join(tempRoot, name), uid)).map(({ name }) => ({
-		name,
-		marker: readText$1(join(tempRoot, name, VERIFY_OWNER_MARKER), uid),
-		record: readText$1(join(tempRoot, name, VERIFY_PROCESS_RECORD), uid)
-	}));
-}
-/**
-* Stops the recorded process groups and removes the temp dirs that earlier runs of `skill` left
-* behind (`verifyCleanupPlan`), or with `dryRun` only lists them; returns the report's lines,
-* sorted by folder, the summary last.
-*/
-function cleanupLeftovers(options) {
-	const { tempRoot, dryRun } = options;
-	const plan = verifyCleanupPlan(leftoverCandidates(tempRoot, options.uid ?? currentUid()), options.table, options.skill);
-	const lines = [];
-	let stopped = 0;
-	for (const { dir, pgid, command } of plan.stop) {
-		const group = `process group ${String(pgid)} (${command}) of ${dir}`;
-		if (dryRun) lines.push(`would stop ${group}`);
-		else if (killGroup(pgid)) {
-			stopped += 1;
-			lines.push(`stopped ${group}`);
-		}
-	}
-	for (const dir of plan.remove) {
-		if (!dryRun) rmSync(join(tempRoot, dir), {
-			recursive: true,
-			force: true,
-			maxRetries: 3
-		});
-		lines.push(`${dryRun ? "would remove" : "removed"} ${dir}`);
-	}
-	lines.push(summaryLine(dryRun, dryRun ? plan.stop.length : stopped, plan.remove.length));
-	return lines;
-}
-/** This process's user id; -1 where there is none (so nothing counts as owned). */
-function currentUid() {
-	return process.getuid?.() ?? -1;
-}
-/** The report's last line: what was (or with `dryRun` would be) stopped and removed. */
-function summaryLine(dryRun, groups, dirs) {
-	const [g, d] = [String(groups), String(dirs)];
-	return dryRun ? `verify cleanup --dry-run: would stop ${g} process group(s), would remove ${d} temp dir(s)` : `verify cleanup: stopped ${g} process group(s), removed ${d} temp dir(s)`;
-}
-/** `aletha verify cleanup`; returns the exit code. */
-function cleanup(options) {
-	const located = locateSkill(options);
-	const loaded = located.ok ? loadVerifySkill(located.value.skillDir) : located;
-	if (!loaded.ok) {
-		console.error(`verify cleanup: ${loaded.refusal}`);
-		return 1;
-	}
-	const table = processTable();
-	if (table === null) {
-		console.error("verify cleanup: ps could not list the processes, so nothing was touched");
-		return 1;
-	}
-	const dryRun = options.dryRun === true;
-	const tempRoot = tmpdir();
-	for (const line of cleanupLeftovers({
-		tempRoot,
-		skill: loaded.root,
-		table,
-		dryRun
-	})) console.log(line);
-	return 0;
-}
-/** `aletha verify cleanup [--dry-run]`: what killed runs of the skill left behind, and only that. */
-function cleanupCommand() {
-	return targetOptions(new Command("cleanup").description("stop the process groups and remove the temp dirs that killed runs of a verify skill left behind, only those whose owner process is gone").option("--dry-run", "list what would be stopped and removed; change nothing")).action((options) => {
-		process.exitCode = cleanup(options);
-	});
-}
 // packages/cli/src/verify-skill/process.ts
 const SYSTEM_CLOCK = { after: (ms) => AbortSignal.timeout(ms) };
 /** Resolves true when `promise` settles first, false when `signal` aborts first. */
@@ -22102,16 +21927,47 @@ var RunResources = class extends ProcessGroups {
 };
 /**
 * Installs SIGINT, SIGTERM and SIGHUP handlers (`forwardSignals`) before the first spawn: a signal
-* kills every registered group (the `ctx.start` processes among them, without their grace),
-* removes the temp dirs and is raised again, so the CLI ends as it would have. A group is
-* registered in the same step as its spawn and a handler runs only from the event loop, so none
-* is missed. Returns the handlers' remover.
+* kills every registered group (the `ctx.start` processes among them, without their grace), runs
+* `beforeRemove` (close the browser session), removes the temp dirs and is raised again, so the
+* CLI ends as it would have. A group is registered in the same step as its spawn and a handler
+* runs only from the event loop, so none is missed. Returns the handlers' remover.
 */
-function guardSignals(resources) {
+function guardSignals(resources, beforeRemove) {
 	return forwardSignals(() => {
 		resources.killAll();
+		beforeRemove();
 		resources.removeTempDirs();
 	});
+}
+/**
+* Closes `session` the way a run closes its own: `aletha drive web close --session <name>`, run
+* by the CLI `cli` in the folder the run's `drive web` calls ran in, with the run's environment
+* `env` (Playwright keys the session's socket by the temp dir), killed after `CLOSE_SECONDS`.
+* Synchronous, for a signal handler and for `aletha verify cleanup`; never a kill by PID.
+*/
+function closeSessionNow(cli, session, env) {
+	const args = [
+		cli.script,
+		"drive",
+		"web",
+		"close",
+		"--session",
+		session.name
+	];
+	const result = spawnSync(cli.node, args, {
+		cwd: session.cwd,
+		env,
+		encoding: "utf8",
+		timeout: 6e4,
+		killSignal: "SIGKILL"
+	});
+	const lines = `${result.stdout}${result.stderr}`.trim().split("\n");
+	if (result.error === void 0 && result.status === 0) return { state: lines.includes(`closed: session ${session.name} was not open`) ? "not open" : "closed" };
+	const ended = result.status === null ? `killed by ${String(result.signal)}` : "failed";
+	return {
+		state: "failed",
+		reason: result.error?.message ?? `${ended}: ${lines[0] ?? ""}`
+	};
 }
 /**
 * Spawns `command` as the leader of a new process group registered in `resources`, on the CLI's
@@ -22137,6 +21993,41 @@ function startGroup(command, args, options, scope) {
 			hasExited: () => true
 		};
 	}
+}
+// packages/cli/src/verify-skill/ps.ts
+/** `ps` prints start times in one fixed form: C locale, UTC. */
+const PS_ENV = {
+	PATH: process.env.PATH ?? "/usr/bin:/bin",
+	LC_ALL: "C",
+	TZ: "UTC"
+};
+/**
+* The process table from `ps`: every process, or those among `pids`. Null when `ps` cannot be run
+* or fails; `ps -p` exiting 1 with no output means none of `pids` exists.
+*/
+function processTable(pids) {
+	const select = pids === void 0 ? ["-A"] : ["-p", pids.join(",")];
+	const result = spawnSync("ps", [
+		...select,
+		"-o",
+		VERIFY_PS_COLUMNS
+	], {
+		encoding: "utf8",
+		env: PS_ENV
+	});
+	if (result.error !== void 0) return null;
+	const none = pids !== void 0 && result.status === 1 && result.stdout.trim() === "";
+	if (result.status !== 0 && !none) return null;
+	return parseVerifyProcessTable(result.stdout);
+}
+/**
+* The start time of process `pid` as `ps` tells it; null when the process is gone already.
+* Throws when `ps` cannot be run, so a caller never records a process it cannot identify later.
+*/
+function startTime(pid) {
+	const table = processTable([pid]);
+	if (table === null) throw new Error(`ps -p ${String(pid)} failed, so its start time is unknown`);
+	return table.get(pid)?.started ?? null;
 }
 // packages/cli/src/verify-skill/scope.ts
 /** Records a failure in `step`, on one line and with the launched URL shown as `<url>`. */
@@ -22547,11 +22438,20 @@ function ending(result) {
 	if (result.code === null) return `killed by ${String(result.signal)}`;
 	return `exit ${String(result.code)}`;
 }
+/**
+* Before a `ctx.aletha` call runs `drive web`: the session is closed at the run's end, and the
+* process record names it from now on, so `aletha verify cleanup` closes it after a killed run.
+*/
+function beforeDriveWeb(scope, step) {
+	scope.state.usedDriveWeb = true;
+	const problem = scope.dirs.useSession();
+	if (problem !== null) record(scope.state, step, problem);
+}
 /** `ctx.aletha` and `ctx.run`: runs, prints the transcript block, checks `expect`. */
 async function commandCall(scope, step, call) {
 	const isAletha = call.kind === "aletha";
 	const shown = isAletha ? "aletha" : call.command;
-	if (isAletha && call.args[0] === "drive" && call.args[1] === "web") scope.state.usedDriveWeb = true;
+	if (isAletha && call.args[0] === "drive" && call.args[1] === "web") beforeDriveWeb(scope, step);
 	const line = verifyCommandLine(shown, call.args);
 	const expect = call.expect ?? {};
 	const label = verifyOneLine(expect.label ?? line);
@@ -22676,22 +22576,28 @@ var RunOutput = class {
 // packages/cli/src/verify-skill/run-dirs.ts
 /**
 * The temp dirs of one run and its process record. Every dir gets the record (the skill, the
-* owner: this process with its start time) and then the owner marker; the first dir made for a
-* process group also lists every group the run started, rewritten as each one is spawned, so
-* `aletha verify cleanup` can stop them after the CLI was killed. All are removed at the run's end
+* owner: this process with its start time, a drive's session) and then the owner marker; the
+* first dir made for a process group also lists every group the run started, rewritten as each
+* one is spawned, and marks the session used once a `drive web` call is about to use it, so
+* `aletha verify cleanup` can stop and close them after the CLI was killed, and never closes the
+* session while this run still runs. All are removed at the run's end
 * (`RunResources.removeTempDirs`).
 */
 var RunDirs = class {
 	#skill;
 	#resources;
 	#groups = [];
+	/** The run's session (null for `doctor`); `#inUse` once a `drive web` call used it. */
+	#session;
+	#inUse = false;
 	#owner = null;
 	#processDir = null;
 	/** The record could not be written once already; the run failed for it then. */
 	#unrecorded = false;
-	constructor(skill, resources) {
+	constructor(skill, resources, session = null) {
 		this.#skill = skill;
 		this.#resources = resources;
+		this.#session = session;
 	}
 	/**
 	* A new `aletha-verify-*` dir with the process record and the owner marker, both readable and
@@ -22700,7 +22606,7 @@ var RunDirs = class {
 	make() {
 		const dir = mkdtempSync(join(tmpdir(), VERIFY_TEMP_PREFIX));
 		this.#resources.tempDirs.push(dir);
-		this.#write(dir, []);
+		this.#write(dir, [], false);
 		writeFileSync(join(dir, VERIFY_OWNER_MARKER), String(process.pid), { mode: 384 });
 		return dir;
 	}
@@ -22710,29 +22616,54 @@ var RunDirs = class {
 	* the run to fail with.
 	*/
 	addGroup(pid, command) {
-		try {
+		return this.#record(command, () => {
 			this.#groups.push({
 				pgid: pid,
 				started: startTime(pid),
 				command
 			});
+		});
+	}
+	/**
+	* Records the run's session before the first `drive web` call runs: Playwright starts the
+	* session's daemon in a process group of its own, which no recorded group holds. Returns why
+	* it could not be recorded, as `addGroup` does; null for a run without a session.
+	*/
+	useSession() {
+		if (this.#session === null || this.#inUse) return null;
+		return this.#record(`the browser session ${this.#session.name}`, () => {
+			this.#inUse = true;
+		});
+	}
+	/** The session once a `drive web` call used it, else null. */
+	usedSession() {
+		return this.#inUse ? this.#session : null;
+	}
+	/** Applies `change`, then rewrites the record in the process dir (made on first use). */
+	#record(what, change) {
+		try {
+			change();
 			this.#processDir ??= this.make();
-			this.#write(this.#processDir, this.#groups);
+			this.#write(this.#processDir, this.#groups, this.#inUse);
 			return null;
 		} catch (error) {
 			if (this.#unrecorded) return null;
 			this.#unrecorded = true;
-			return `the runner could not record ${command} for aletha verify cleanup after a killed run: ${error instanceof Error ? error.message : String(error)}`;
+			return `the runner could not record ${what} for aletha verify cleanup after a killed run: ${error instanceof Error ? error.message : String(error)}`;
 		}
 	}
 	/** Writes the record into `dir` by a rename, so a reader never sees half of it. */
-	#write(dir, groups) {
+	#write(dir, groups, used) {
 		this.#owner ??= {
 			pid: process.pid,
 			started: startTime(process.pid)
 		};
 		const file = join(dir, VERIFY_PROCESS_RECORD);
-		const text = verifyProcessRecord(this.#skill, this.#owner, groups);
+		const session = this.#session === null ? null : {
+			...this.#session,
+			used
+		};
+		const text = verifyProcessRecord(this.#skill, this.#owner, groups, session);
 		writeFileSync(`${file}.next`, text, { mode: 384 });
 		renameSync(`${file}.next`, file);
 	}
@@ -22762,7 +22693,7 @@ const PASSED = /* @__PURE__ */ new Set([
 	"PLAYWRIGHT_BROWSERS_PATH",
 	"ALETHA_PLAYWRIGHT"
 ]);
-/** The environment of a run: the passed variables of `env`, colour off. */
+/** The environment of a run and of the session close of `aletha verify cleanup`: the passed variables of `env`, colour off. */
 function runEnvironment(env) {
 	const kept = Object.entries(env).filter(([key, value]) => value !== void 0 && (PASSED.has(key) || key.startsWith("LC_") || /^XDG_[A-Z]+_HOME$/.test(key)));
 	return {
@@ -22771,8 +22702,6 @@ function runEnvironment(env) {
 		FORCE_COLOR: "0"
 	};
 }
-/** Seconds the closing of the browser session may take after the run. */
-const CLOSE_SECONDS = 60;
 /**
 * A step's end as the child reports it: resolved, or failed with an error the runner records
 * unless it recorded it already (`ctx.fail`, a failed `expect`).
@@ -22889,7 +22818,7 @@ async function closeSession$1(scope, session) {
 	];
 	const result = await runCommand({
 		...scope,
-		budget: AbortSignal.timeout(CLOSE_SECONDS * 1e3)
+		budget: AbortSignal.timeout(6e4)
 	}, scope.cli.node, [scope.cli.script, ...args]);
 	const line = verifyCommandLine("aletha", args);
 	const end = ending(result);
@@ -22899,12 +22828,14 @@ async function closeSession$1(scope, session) {
 /**
 * Runs the skill's doctor, and for a feature also launch, the driver and stop, in a child process
 * of its own process group with the minimal environment, the budget and the run's cleanup: the
-* browser session closed and the temp dirs removed, also on failure and timeout. The verdict comes
-* from what this process observed (`verifyVerdict`), never from the skill's output.
+* browser session closed and the temp dirs removed, also on failure, timeout and a signal (a
+* SIGKILL leaves both to `aletha verify cleanup`, which the process record names them to). The
+* verdict comes from what this process observed (`verifyVerdict`), never from the skill's output.
 */
 async function runVerify(target, options) {
 	const { feature, clock = SYSTEM_CLOCK } = options;
 	const session = feature === null ? null : runSession(target, feature);
+	const env = runEnvironment(process.env);
 	const state = {
 		steps: verifyRunSteps(feature),
 		resolved: [],
@@ -22918,11 +22849,17 @@ async function runVerify(target, options) {
 		const problem = dirs.addGroup(pid, command);
 		if (problem !== null) record(state, state.current ?? "doctor", problem);
 	});
-	const dirs = new RunDirs(target.skill, resources);
-	const release = guardSignals(resources);
+	const recorded = session === null ? null : {
+		name: session,
+		cwd: target.root
+	};
+	const dirs = new RunDirs(target.skill, resources, recorded);
+	const release = guardSignals(resources, () => {
+		const used = dirs.usedSession();
+		if (used !== null) closeSessionNow(options.cli, used, env);
+	});
 	const budget = clock.after(options.timeoutSeconds * 1e3);
 	const output = new RunOutput((text) => process.stdout.write(text), () => state.url);
-	const env = runEnvironment(process.env);
 	const callScope = {
 		cli: options.cli,
 		root: target.root,
@@ -22981,6 +22918,247 @@ function printVerdict(result, featureCount) {
 	for (const { step, message } of verdict.failures) console.log(`✖ ${step}: ${message}`);
 	console.log(feature === null ? `verify doctor failed: ${skill}` : `verify drive ${feature}: failed`);
 	return 1;
+}
+// packages/cli/src/verify-skill/target.ts
+/** Where a repo keeps its skills; `--skill` defaults to the only `verify-*` folder there. */
+const SKILLS_DIR$3 = ".agents/skills";
+/** Adds `--skill <dir>` and `--root <dir>` to an `aletha verify` subcommand. */
+function targetOptions(command) {
+	return command.option("--skill <dir>", `the skill folder (default: the only ${SKILLS_DIR$3}/verify-*/ folder of the root)`).option("--root <dir>", "the app's repository root (default: the working directory)");
+}
+/** `dir` as the user typed it, without trailing slashes. */
+function shown(dir) {
+	return dir.replace(/\/+$/, "") || "/";
+}
+/** The real path of the root folder, or why it is none. */
+function realRoot(root) {
+	const dir = root ?? ".";
+	try {
+		const real = realpathSync(dir);
+		if (statSync(real).isDirectory()) return {
+			ok: true,
+			value: real
+		};
+		return {
+			ok: false,
+			refusal: `--root ${shown(dir)}: not a folder`
+		};
+	} catch {
+		return {
+			ok: false,
+			refusal: `--root ${shown(dir)}: no such folder`
+		};
+	}
+}
+/** The only `verify-*` folder (or symlink to one) in the root's skills folder, as the user sees it. */
+function defaultSkill(root, typedRoot) {
+	const where = typedRoot === void 0 ? SKILLS_DIR$3 : `${shown(typedRoot)}/${SKILLS_DIR$3}`;
+	let names = [];
+	try {
+		names = readdirSync(join(root, SKILLS_DIR$3)).filter((name) => name.startsWith("verify-") && statSync(join(root, SKILLS_DIR$3, name)).isDirectory()).sort();
+	} catch {
+		names = [];
+	}
+	const [name] = names;
+	if (name === void 0) return {
+		ok: false,
+		refusal: `no verify skill in ${where}; pass --skill <dir>`
+	};
+	if (names.length > 1) return {
+		ok: false,
+		refusal: `several verify skills in ${where} (${names.join(", ")}); pass --skill <dir>`
+	};
+	return {
+		ok: true,
+		value: `${where}/${name}`
+	};
+}
+/**
+* The skill folder an `aletha verify` subcommand works on as the user named it (`--skill`, or the
+* root's only verify skill), and the real path of the root; nothing read yet.
+*/
+function locateSkill(options) {
+	const root = realRoot(options.root);
+	if (!root.ok) return root;
+	const found = options.skill === void 0 ? defaultSkill(root.value, options.root) : {
+		ok: true,
+		value: options.skill
+	};
+	if (!found.ok) return found;
+	return {
+		ok: true,
+		value: {
+			skillDir: found.value,
+			root: root.value
+		}
+	};
+}
+/**
+* The skill and app an `aletha verify` subcommand works on: the root, the skill (`locateSkill`),
+* read and linted with `loadVerifySkill`, the same function as `aletha verify lint`. A skill with
+* findings is refused, naming that command.
+*/
+function resolveTarget(options) {
+	const located = locateSkill(options);
+	if (!located.ok) return located;
+	const { skillDir, root } = located.value;
+	const loaded = loadVerifySkill(skillDir);
+	if (!loaded.ok) return {
+		ok: false,
+		refusal: loaded.refusal
+	};
+	const { lint } = loaded;
+	if (lint.findings.length > 0) {
+		const count = String(lint.findings.length);
+		return {
+			ok: false,
+			refusal: `${lint.name} has ${count} lint finding(s); see aletha verify lint ${shown(skillDir)}`
+		};
+	}
+	return {
+		ok: true,
+		value: {
+			skill: loaded.root,
+			root,
+			lint,
+			records: loaded.records
+		}
+	};
+}
+// packages/cli/src/verify-skill/cleanup.ts
+/** Whether `path` is owned by `uid` and writable by nobody else, so no other user wrote it. */
+function ownedAlone(path, uid) {
+	try {
+		const stat = lstatSync(path);
+		return stat.uid === uid && (stat.mode & 18) === 0;
+	} catch {
+		return false;
+	}
+}
+/** A regular file's text if `uid` owns it alone; null when missing, foreign or not a file. */
+function readText$1(path, uid) {
+	try {
+		return lstatSync(path).isFile() && ownedAlone(path, uid) ? readFileSync(path, "utf8") : null;
+	} catch {
+		return null;
+	}
+}
+/**
+* The `aletha-verify-*` folders directly in `tempRoot` with the texts of their owner marker and
+* process record. A symlink is no folder here, so nothing outside `tempRoot` is ever looked at;
+* a folder or file another user owns or may write is skipped, so no one can plant a record that
+* makes this user's cleanup stop this user's own processes (`/tmp` is shared on Linux).
+*/
+function leftoverCandidates(tempRoot, uid) {
+	return readdirSync(tempRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name.startsWith("aletha-verify-")).filter(({ name }) => ownedAlone(join(tempRoot, name), uid)).map(({ name }) => ({
+		name,
+		marker: readText$1(join(tempRoot, name, VERIFY_OWNER_MARKER), uid),
+		record: readText$1(join(tempRoot, name, VERIFY_PROCESS_RECORD), uid)
+	}));
+}
+/** Stops the plan's groups (with `dryRun` only lists them); returns how many it stopped. */
+function stopGroups(plan, dryRun, lines) {
+	let stopped = 0;
+	for (const { dir, pgid, command } of plan.stop) {
+		const group = `process group ${String(pgid)} (${command}) of ${dir}`;
+		if (dryRun) lines.push(`would stop ${group}`);
+		else if (killGroup(pgid)) {
+			stopped += 1;
+			lines.push(`stopped ${group}`);
+		}
+	}
+	return stopped;
+}
+/**
+* Closes each session the plan names as the run would have (`closeSessionNow`), or with `dryRun`
+* only lists it; returns the dirs whose session could not be closed, whose lines name the command.
+*/
+function closeSessions(plan, options, lines) {
+	const kept = /* @__PURE__ */ new Set();
+	for (const { dir, session } of plan.close) {
+		const named = `session ${session.name} of ${dir}`;
+		if (options.dryRun) {
+			lines.push(`would close ${named}`);
+			continue;
+		}
+		const closed = closeSessionNow(options.cli, session, options.env);
+		if (closed.state === "failed") {
+			kept.add(dir);
+			const by = `aletha drive web close --session ${session.name}`;
+			lines.push(`could not close ${named} (${closed.reason}); kept ${dir} for the next cleanup; or close it in ${session.cwd}: ${by}`);
+		} else lines.push(closed.state === "closed" ? `closed ${named}` : `${named} was not open`);
+	}
+	return kept;
+}
+/**
+* Stops the recorded process groups, closes the recorded browser sessions and removes the temp
+* dirs that earlier runs of `skill` left behind (`verifyCleanupPlan`), or with `dryRun` only
+* lists them. A dir whose session could not be closed stays, so the next cleanup tries again.
+*/
+function cleanupLeftovers(options) {
+	const { tempRoot, dryRun } = options;
+	const plan = verifyCleanupPlan(leftoverCandidates(tempRoot, options.uid ?? currentUid()), options.table, options.skill);
+	const lines = [];
+	const stopped = stopGroups(plan, dryRun, lines);
+	const kept = closeSessions(plan, options, lines);
+	const remove = plan.remove.filter((dir) => !kept.has(dir));
+	for (const dir of remove) {
+		if (!dryRun) rmSync(join(tempRoot, dir), {
+			recursive: true,
+			force: true,
+			maxRetries: 3
+		});
+		lines.push(`${dryRun ? "would remove" : "removed"} ${dir}`);
+	}
+	lines.push(summaryLine(dryRun, dryRun ? plan.stop.length : stopped, remove.length));
+	return {
+		lines,
+		ok: kept.size === 0
+	};
+}
+/** This process's user id; -1 where there is none (so nothing counts as owned). */
+function currentUid() {
+	return process.getuid?.() ?? -1;
+}
+/** The report's last line: what was (or with `dryRun` would be) stopped and removed. */
+function summaryLine(dryRun, groups, dirs) {
+	const [g, d] = [String(groups), String(dirs)];
+	return dryRun ? `verify cleanup --dry-run: would stop ${g} process group(s), would remove ${d} temp dir(s)` : `verify cleanup: stopped ${g} process group(s), removed ${d} temp dir(s)`;
+}
+/** `aletha verify cleanup`; returns the exit code. */
+function cleanup(options) {
+	const located = locateSkill(options);
+	const loaded = located.ok ? loadVerifySkill(located.value.skillDir) : located;
+	const script = process.argv[1];
+	if (!loaded.ok || script === void 0) {
+		const refusal = loaded.ok ? "cannot tell the CLI's entry script" : loaded.refusal;
+		console.error(`verify cleanup: ${refusal}`);
+		return 1;
+	}
+	const table = processTable();
+	if (table === null) {
+		console.error("verify cleanup: ps could not list the processes, so nothing was touched");
+		return 1;
+	}
+	const report = cleanupLeftovers({
+		tempRoot: tmpdir(),
+		skill: loaded.root,
+		table,
+		dryRun: options.dryRun === true,
+		cli: {
+			node: process.execPath,
+			script
+		},
+		env: runEnvironment(process.env)
+	});
+	for (const line of report.lines) console.log(line);
+	return report.ok ? 0 : 1;
+}
+/** `aletha verify cleanup [--dry-run]`: what killed runs of the skill left behind, and only that. */
+function cleanupCommand() {
+	return targetOptions(new Command("cleanup").description("stop the process groups, close the browser session and remove the temp dirs that killed runs of a verify skill left behind, only those whose owner process is gone").option("--dry-run", "list what would be stopped, closed and removed; change nothing")).action((options) => {
+		process.exitCode = cleanup(options);
+	});
 }
 // packages/cli/src/verify-skill/run-command.ts
 /** Seconds a whole run may take, launch included, before its processes are killed (#369). */

@@ -1,0 +1,11 @@
+drive: exit 137
+session open before cleanup: 1
+would stop process group 9944 (node) of aletha-verify-L6cYMd
+would close session verify-ok-counter-3db13e86 of aletha-verify-L6cYMd
+would remove aletha-verify-L6cYMd
+verify cleanup --dry-run: would stop 1 process group(s), would remove 1 temp dir(s)
+stopped process group 9944 (node) of aletha-verify-L6cYMd
+closed session verify-ok-counter-3db13e86 of aletha-verify-L6cYMd
+removed aletha-verify-L6cYMd
+verify cleanup: stopped 1 process group(s), removed 1 temp dir(s)
+dry run exit 0, cleanup exit 0, session open after cleanup: 0, server processes left: 0
