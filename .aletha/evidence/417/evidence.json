@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 417,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "propose ends by a SIGTERM that arrives while git reads the bundle (--no-run) or the cited commit (refusal before the first check run), leaving no copy",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/propose-pull.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/417/P1.txt",
+      "sourceHash": "bc4a7b159f17de265c34eb0f0ba85e0d023dc5b41e7b307868ed420121249008",
+      "changeHash": "62a1c5379d1cf14f63e28da1491ecc8c8ffa116c865d9c067361cd812e7a061c"
+    },
+    {
+      "id": "P2",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/417/P2.txt",
+      "sourceHash": "bc4a7b159f17de265c34eb0f0ba85e0d023dc5b41e7b307868ed420121249008",
+      "changeHash": "62a1c5379d1cf14f63e28da1491ecc8c8ffa116c865d9c067361cd812e7a061c"
+    }
+  ]
+}
