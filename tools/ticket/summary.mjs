@@ -114,16 +114,35 @@ function nextItemCol(itemCol, line) {
   return line.trim() === "" || /^\s/.test(line) ? itemCol : null;
 }
 
-/** A line outside code: the next state, whether it opened a fence, and a marker's fault. */
-function outsideLine(state, line, n) {
+/**
+ * The fence marker of a line outside code, as `{ indent, marker, itemCol, onItem }`: right after a
+ * list item's marker (`- ```sh`: indented to the item's text column, which becomes the open item,
+ * `onItem`), or after the line's indentation (`itemCol`: the item open before); null without one.
+ */
+function fenceMarker(line, itemCol) {
+  const item = ITEM.exec(line);
+  const after = item === null ? null : /^(`{3,}|~{3,})/.exec(line.slice(item[0].length));
+  if (after !== null) {
+    const col = item[0].length;
+    return { indent: " ".repeat(col), marker: after[1], itemCol: col, onItem: true };
+  }
   const match = FENCE.exec(line);
+  return match === null ? null : { indent: match[1], marker: match[2], itemCol, onItem: false };
+}
+
+/**
+ * A line outside code: the next state, whether it is code, and a marker's fault. A fence opened on
+ * a list item's own line leaves that line a bullet (not code); the lines after it are code.
+ */
+function outsideLine(state, line, n) {
+  const found = fenceMarker(line, state.itemCol);
   const verdict =
-    match === null ? { opens: false, fault: null } : openerVerdict(match[1], state.itemCol);
+    found === null ? { opens: false, fault: null } : openerVerdict(found.indent, found.itemCol);
   if (verdict.opens) {
-    const width = match[1].length;
-    const nested = state.itemCol !== null && width >= state.itemCol;
-    const fence = { marker: match[2], indent: width, n, nested };
-    return { state: { ...state, fence }, code: true, fault: null };
+    const width = found.indent.length;
+    const nested = found.itemCol !== null && width >= found.itemCol;
+    const fence = { marker: found.marker, indent: width, n, nested };
+    return { state: { fence, itemCol: found.itemCol }, code: !found.onItem, fault: null };
   }
   const next = { fence: null, itemCol: nextItemCol(state.itemCol, line) };
   return { state: next, code: false, fault: verdict.fault };
