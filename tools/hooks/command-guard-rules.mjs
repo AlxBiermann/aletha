@@ -1,0 +1,150 @@
+// Rules of the command guard (`tools/hooks/command-guard.mjs`) split off with #59 and #75, with
+// their tables: the wrappers with a grammar of their own (`timeout`, the package runners), the
+// command lines that the proof wrappers and the runners' shell options hand to a shell, and the
+// `gh` calls denied by their words (`gh pr merge`, `gh repo edit` and its API form, an alias
+// definition, `gh auth status --show-token`). Pure functions over the words the guard's parser
+// returns; the guard imports them and holds the reasons.
+
+/** Options of `timeout` (GNU and BSD) that take a separate value before the duration. */
+const TIMEOUT_VALUE_FLAGS = ["-s", "--signal", "-k", "--kill-after"];
+const PACKAGE_FLAGS = ["-p", "--package"];
+// Package runners: the subcommands that make them run a program (none: the runner itself does),
+// their options that take a separate value, and whether any other first word is run as well
+// (pnpm falls back to exec for a word that is not one of its commands).
+const RUNNERS = new Map([
+  ["npx", { subcommands: [], valueFlags: PACKAGE_FLAGS }],
+  ["bunx", { subcommands: [], valueFlags: PACKAGE_FLAGS }],
+  ["bun", { subcommands: ["x"], valueFlags: PACKAGE_FLAGS }],
+  ["npm", { subcommands: ["exec", "x"], valueFlags: [...PACKAGE_FLAGS, "-w", "--workspace"] }],
+  ["pnpm", { subcommands: ["exec", "dlx"], valueFlags: ["--package"], fallback: true }],
+]);
+// Runner options whose value (npx, npm) or next word (pnpm) is a command line run by a shell.
+const SHELL_FLAGS = new Set(["-c", "--call", "--shell-mode"]);
+const CALL_PREFIX = "--call=";
+// The proof wrappers that run the words after `--` with `bash -c`, by file name, with the
+// subcommand that does (null: the script itself).
+const PROOF_WRAPPERS = new Map([
+  ["evidence.mjs", "run"],
+  ["with-copy.mjs", null],
+]);
+// `gh <group> <command>` pairs and the reason key they are denied with. An alias (`set`,
+// `import`) may later spell any denied command under a name the guard cannot know.
+const GH_DENIED = new Map([
+  ["pr merge", "merge"],
+  ["workflow disable", "settings"],
+  ["repo edit", "settings"],
+  ["alias set", "alias"],
+  ["alias import", "alias"],
+]);
+const TOKEN_FLAG = /^(-t|--show-token(=.*)?)$/;
+// The repository endpoint itself (`repos/o/r`, `/repos/{owner}/{repo}`, with host or query).
+const REPO_ENDPOINT = /^(https?:\/\/[^/]+)?\/?repos\/[^/\s]+\/[^/\s?#]+\/?([?#].*)?$/;
+const METHOD_FLAGS = new Set(["-X", "--method"]);
+const BODY_FLAGS = new Set(["-f", "--raw-field", "-F", "--field", "--input"]);
+
+function basename(word) {
+  return word.slice(word.lastIndexOf("/") + 1);
+}
+
+/** Skips the options of a wrapper; `valueFlags` take a separate value. Returns the next index. */
+export function skipOptions(argv, start, valueFlags) {
+  let i = start;
+  while (i < argv.length && argv[i].startsWith("-") && argv[i] !== "-") {
+    if (argv[i] === "--") return i + 1;
+    i += valueFlags.includes(argv[i]) ? 2 : 1;
+  }
+  return i;
+}
+
+/**
+ * The index of the program that `timeout` or a package runner at `i` runs (`timeout -s KILL 5`,
+ * `npx`, `bunx`, `bun x`, `npm exec|x`, `pnpm exec|dlx`, `pnpm <program>`), always after `i`; -1
+ * when `argv[i]` is none of them or runs no program (`npm install`, `pnpm --version`).
+ */
+export function commandStart(argv, i) {
+  const name = basename(argv[i] ?? "");
+  if (name === "timeout") return skipOptions(argv, i + 1, TIMEOUT_VALUE_FLAGS) + 1;
+  const runner = RUNNERS.get(name);
+  if (runner === undefined) return -1;
+  const next = argv[i + 1] ?? "";
+  if (runner.subcommands.includes(next)) return skipOptions(argv, i + 2, runner.valueFlags);
+  if (runner.subcommands.length === 0) return skipOptions(argv, i + 1, runner.valueFlags);
+  return runner.fallback === true && /^[^-]/.test(next) ? i + 1 : -1;
+}
+
+/** The words after `--` as one command line, joined like `shellJoin` in tools/evidence.mjs. */
+function shellJoin(words) {
+  if (words.length === 1) return words[0];
+  return words
+    .map((word) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`))
+    .join(" ");
+}
+
+function isProofWrapper(argv, i) {
+  const sub = PROOF_WRAPPERS.get(basename(argv[i]).toLowerCase());
+  return sub === null || (sub !== undefined && argv[i + 1] === sub);
+}
+
+/** The command line the first proof wrapper in `argv` runs: its words after `--`. */
+function proofCommands(argv) {
+  const at = argv.findIndex((_, i) => isProofWrapper(argv, i));
+  const separator = at === -1 ? -1 : argv.indexOf("--", at + 1);
+  return separator === -1 ? [] : [shellJoin(argv.slice(separator + 1))];
+}
+
+/** The shell strings of the package runners in `argv` (`npx -c '…'`, `pnpm exec -c '…'`). */
+function runnerShells(argv) {
+  return argv.flatMap((word, i) => {
+    const start = RUNNERS.has(basename(word)) ? commandStart(argv, i) : -1;
+    const shells = [];
+    for (let k = i + 1; k < start; k++) {
+      if (SHELL_FLAGS.has(argv[k])) shells.push(argv[k + 1] ?? "");
+      else if (argv[k].startsWith(CALL_PREFIX)) shells.push(argv[k].slice(CALL_PREFIX.length));
+    }
+    return shells;
+  });
+}
+
+/**
+ * The command lines the simple commands `segments` hand to a shell besides `sh -c` and `eval`:
+ * the words after `--` of `node tools/evidence.mjs run` and `with-copy.mjs`, and the shell
+ * strings of the package runners. The guard checks them like any other command.
+ */
+export function wrappedCommands(segments) {
+  return segments.flatMap((argv) => [...proofCommands(argv), ...runnerShells(argv)]);
+}
+
+/** The HTTP method of a `gh api` call: `-X`/`--method`, else POST with a body, else GET. */
+function apiMethod(options) {
+  const methods = options.filter(([name]) => METHOD_FLAGS.has(name));
+  if (methods.length > 0) return (methods.at(-1)[1] ?? "").toUpperCase();
+  return options.some(([name]) => BODY_FLAGS.has(name)) ? "POST" : "GET";
+}
+
+/** `gh auth` with `-t`/`--show-token`, also after `--` (`gh auth status --show-token`). */
+function authRule(positional, options) {
+  const words = [...positional, ...options.map(([name]) => name)];
+  return words.some((word) => TOKEN_FLAG.test(word)) ? "token" : undefined;
+}
+
+/** A write to the repository endpoint itself (`gh api -X PATCH repos/o/r`, `gh repo edit`). */
+function apiRule(positional, options) {
+  const repo = positional.slice(1).some((word) => REPO_ENDPOINT.test(word));
+  return repo && apiMethod(options) !== "GET" ? "settings" : undefined;
+}
+
+const GROUP_RULES = new Map([
+  ["auth", authRule],
+  ["api", apiRule],
+]);
+
+/**
+ * The reason key of a `gh` call denied by its words, from its positional words and its
+ * `[name, value]` options as the guard's `scanArgs` splits them, or undefined: a pair of
+ * `GH_DENIED`, `gh auth status --show-token`, or a write to the repository endpoint itself.
+ */
+export function ghRule(positional, options) {
+  const [group = "", command = ""] = positional;
+  const denied = GH_DENIED.get(`${group} ${command}`);
+  return denied ?? GROUP_RULES.get(group)?.(positional, options);
+}

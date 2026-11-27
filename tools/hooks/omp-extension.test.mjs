@@ -18,6 +18,7 @@ const COPIED = [
   ".omp/hooks/pre/aletha.ts",
   LAUNCHER,
   "tools/hooks/command-guard.mjs",
+  "tools/hooks/command-guard-rules.mjs",
   "tools/lib/bundle.mjs",
   "tools/lib/sh.mjs",
   "tools/promote.mjs",

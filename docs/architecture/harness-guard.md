@@ -2,27 +2,36 @@
 
 - **Harness guard.** `tools/hooks/command-guard.mjs` blocks force-pushes, `--no-verify`, pushes to
   `main`, `core.hooksPath` changes (also via `GIT_CONFIG_*`), ruleset, branch-protection, workflow
-  and repository-settings changes, `tools/setup/github.mjs --apply` (the owner's step; also behind
-  any runner or wrapper, with an expanded argument or under `xargs`), `gh auth token`, `login`,
-  `logout`, `switch`, `setup-git` and `refresh` (also after auth's own value options, after
-  options before the group as cobra reads them, or with the group or subcommand built at run
-  time), assignments of `GH_CONFIG_DIR`, `ALETHA_REAL_GH` and the
-  GitHub token variables (prefix, also `+=`, `env`, `sudo`, `export`/`declare`; #126), and merges
-  through `gh pr merge` or the API, also behind shell keywords, `gh` flags and
-  `pnpm exec`/`npx`/`xargs`. It also denies running a
-  credential helper by hand (`app-token.mjs git-credential` and `git credential fill`, also behind
-  other runners, wrappers, `xargs`, case variants and expanded words where they are run), and
-  lets `app-token.mjs exec` run only plain `gh api|issue|label|pr|release|repo|run|search|workflow`
-  (no `--jq`, no `--` passing flags to git) and `git fetch|ls-remote|push` (no `--upload-pack`,
-  `--receive-pack`, `--exec`), without variables, substitutions or expanded option words, with no
-  variable assignment but `ALETHA_APP_CONFIG`, checked by the same rules and never with a word
-  naming `GH_TOKEN`: the child holds the token. Hook input it cannot read is denied. The guard is
-  advisory: it runs from the working tree, so the agent it guards can edit it, and it sees only the
-  command line: not the scripts a command runs (a quoted command handed to `with-copy.mjs` or
-  `evidence.mjs run` is data to it; its parser drops quotes, so quoted text with whitespace counts
-  as data, except a brace whose members make up a whole helper call or that opens an option word
-  under `exec`; a quote-aware parser is #135), not git hooks or config, and not the
-  environment (an editor, pager or ssh variable exported earlier still reaches the child of
-  `exec`). The real controls are the base-branch CI checks ([Base judges PR](base-judges-pr.md)), the App identity agents act as
-  (no Administration permission, never a bypass actor), the `main` ruleset, and
-  `tools/setup/github.mjs`, through which only the owner changes that ruleset (#130).
+  and repository-settings changes (also `gh api` writes to the repository endpoint
+  `repos/<owner>/<repo>` itself, the API form of `gh repo edit`), `tools/setup/github.mjs --apply`
+  (the owner's step; also behind any runner or wrapper, with an expanded argument or under
+  `xargs`), `gh auth token`, `gh auth status --show-token`, `login`, `logout`, `switch`,
+  `setup-git` and `refresh` (also after auth's own value options, after options before the group
+  as cobra reads them, or with the group or subcommand built at run time), `gh alias set|import`
+  (an alias may later spell any denied command under a name the guard cannot know), assignments of
+  `GH_CONFIG_DIR`, `ALETHA_REAL_GH` and the GitHub token variables (prefix, also `+=`, `env`,
+  `sudo`, `export`/`declare`; #126), and merges through `gh pr merge` or the API, also behind
+  shell keywords, `gh` flags, `timeout` with its value options (`-s KILL`, `-k 5`), and the package
+  runners `npx`, `npm exec|x`, `bunx`, `bun x`, `pnpm exec|dlx` and `pnpm <program>` (#59). It
+  also denies running a credential helper by hand (`app-token.mjs git-credential` and
+  `git credential fill`, also behind other runners, wrappers, `xargs`, case variants and expanded
+  words where they are run), and lets `app-token.mjs exec` run only plain
+  `gh api|issue|label|pr|release|repo|run|search|workflow` (no `--jq`, no `--` passing flags to
+  git) and `git fetch|ls-remote|push` (no `--upload-pack`, `--receive-pack`, `--exec`), without
+  variables, substitutions or expanded option words, with no variable assignment but
+  `ALETHA_APP_CONFIG`, checked by the same rules and never with a word naming `GH_TOKEN`: the child
+  holds the token. The command lines other programs hand to a shell are checked like any command:
+  `sh -c`, `eval`, the words after `--` of `node tools/evidence.mjs run` and `with-copy.mjs` (one
+  word as written, several quoted and joined as `shellJoin` does; #75), and the shell strings of
+  the package runners (`npx -c|--call`, `npm exec -c`, `pnpm exec|dlx -c`). The rules beyond the
+  parser and the first command tables live in `tools/hooks/command-guard-rules.mjs`. Hook input it
+  cannot read is denied. The guard is advisory: it runs from the working tree, so the agent it
+  guards can edit it, and it sees only the command line: not the scripts a command runs (its
+  parser drops quotes, so quoted text with whitespace counts as data, except a brace whose members
+  make up a whole helper call or that opens an option word under `exec`, and a command line handed
+  to a shell as above; a quote-aware parser is #135), not the expansion of an alias defined before,
+  not git hooks or config, and not the environment (an editor, pager or ssh variable exported
+  earlier still reaches the child of `exec`). The real controls are the base-branch CI checks
+  ([Base judges PR](base-judges-pr.md)), the App identity agents act as (no Administration
+  permission, never a bypass actor), the `main` ruleset, and `tools/setup/github.mjs`, through
+  which only the owner changes that ruleset (#130).

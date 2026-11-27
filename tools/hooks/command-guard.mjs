@@ -5,13 +5,15 @@
 //
 // Advisory, not a control: it runs from the working tree, so the agent it guards can edit it, and
 // it sees only the command line. Scripts a command runs (`bash x.sh`, `node x.mjs`) are not
-// inspected and stay allowed. The real controls: agents act as the GitHub App
-// `trellis-ai-workflow-agent` (no Administration permission, never a bypass actor); the `main`
-// ruleset (`.github/ruleset-main.json`: required checks `gate`, `gate-exec`, `workflow-lint`, and
-// the code owner's approval for everything the `protected-paths` job, which runs base-branch code,
-// does not approve); and `tools/setup/github.mjs`, through which only the owner changes that
-// ruleset and the repository settings, and which alone checks the bypass list.
+// inspected and stay allowed; the command lines that `evidence.mjs run`, `with-copy.mjs` and the
+// package runners' shell options run are (`command-guard-rules.mjs`). The real controls: agents
+// act as the GitHub App `trellis-ai-workflow-agent` (no Administration permission, never a bypass
+// actor); the `main` ruleset (`.github/ruleset-main.json`: required checks `gate`, `gate-exec`,
+// `workflow-lint`, and the code owner's approval for everything the `protected-paths` job, which
+// runs base-branch code, does not approve); and `tools/setup/github.mjs`, through which only the
+// owner changes that ruleset and the repository settings, and which alone checks the bypass list.
 import fs from "node:fs";
+import { commandStart, ghRule, skipOptions, wrappedCommands } from "./command-guard-rules.mjs";
 
 const SHIP = "`node tools/ticket.mjs ship`";
 const PREFIX = "Aletha command guard: ";
@@ -27,10 +29,8 @@ const WRAPPERS = new Map([
   ["time", []],
   ["builtin", []],
   ["nice", ["-n"]],
-  ["npx", ["-p", "--package"]],
   ["xargs", ["-a", "-d", "-E", "-I", "-J", "-L", "-n", "-P", "-R", "-S", "-s"]],
 ]);
-const PNPM_RUNNERS = new Set(["exec", "dlx"]);
 // env's options that take a separate value (BSD and GNU), so the value is not read as the program.
 const ENV_VALUE_FLAGS = ["-u", "--unset", "-P", "-C", "--chdir", "-a", "--argv0"];
 const DECLARATIONS = new Set(["export", "declare", "typeset", "local", "readonly"]);
@@ -46,7 +46,8 @@ const ALLOW = Object.freeze({ allowed: true, reason: null });
 const REASONS = {
   merge: `\`gh pr merge\` and API merges are reserved for ${SHIP}; it enables auto-merge only when policy allows, and protected-path PRs wait for a human merge.`,
   settings: `changing rulesets, branch protection, workflows or repository settings is a human decision. Ask with \`node tools/ticket.mjs block <N> "<question>"\`; ship work with ${SHIP}.`,
-  token: `\`gh auth token\` hands out the credential that can merge outside the ship path. Use \`gh\` commands directly and finish with ${SHIP}.`,
+  token: `\`gh auth token\` and \`gh auth status --show-token\` hand out the credential that can merge outside the ship path. \`gh auth status\` shows the login without it; use \`gh\` commands directly and finish with ${SHIP}.`,
+  alias: `\`gh alias set|import\` defines a name that may later run any \`gh\` command or shell line, a denied one included, where this guard cannot see it. Call \`gh\` commands by their own name (\`gh pr view 12\`) and finish with ${SHIP}.`,
   authLogin: `\`gh auth login|logout|switch|setup-git|refresh\` changes which login \`gh\` and git act as; an agent session acts as the GitHub App, set up by \`node tools/identity/agent-session.mjs\`. Use \`gh\` and \`git\` directly and finish with ${SHIP}.`,
   identityEnv: `assigning GH_CONFIG_DIR, ALETHA_REAL_GH or a GitHub token variable (GH_TOKEN, GITHUB_TOKEN, GH_ENTERPRISE_TOKEN, GITHUB_ENTERPRISE_TOKEN) changes which login or which binary \`gh\` acts with; \`node tools/identity/agent-session.mjs\` sets the session's identity. Use \`gh\` directly and finish with ${SHIP}.`,
   force: `force-pushing is blocked. Integrate with \`git merge origin/main\`, then finish with ${SHIP}.`,
@@ -241,18 +242,8 @@ function parse(cmd) {
   return { segments, nested };
 }
 
-// Skips the options of a wrapper; `valueFlags` take a separate value. Returns the next index.
-function skipOptions(argv, start, valueFlags) {
-  let i = start;
-  while (i < argv.length && argv[i].startsWith("-") && argv[i] !== "-") {
-    if (argv[i] === "--") return i + 1;
-    i += valueFlags.includes(argv[i]) ? 2 : 1;
-  }
-  return i;
-}
-
-// Strips env assignments, shell reserved words and wrapper commands (`env`, `sudo`, `timeout 5`,
-// `pnpm exec`, `npx`, `xargs`, …).
+// Strips env assignments, shell reserved words and wrapper commands (`env`, `sudo`, `xargs`, …),
+// and `timeout` and the package runners (`timeout -s KILL 5`, `pnpm exec`, `npx`, `npm exec`, …).
 function resolveProgram(argv) {
   const assignments = [];
   let i = 0;
@@ -262,8 +253,7 @@ function resolveProgram(argv) {
     const name = basename(word);
     if (RESERVED.has(word)) i++;
     else if (name === "env") i = skipOptions(argv, i + 1, ENV_VALUE_FLAGS);
-    else if (name === "timeout") i = skipOptions(argv, i + 1, []) + 1;
-    else if (name === "pnpm" && PNPM_RUNNERS.has(argv[i + 1])) i = skipOptions(argv, i + 2, []);
+    else if (commandStart(argv, i) !== -1) i = commandStart(argv, i);
     else if (WRAPPERS.has(name)) i = skipOptions(argv, i + 1, WRAPPERS.get(name));
     else return { assignments, program: name, args: argv.slice(i + 1) };
   }
@@ -294,12 +284,6 @@ const GH_VALUE_FLAGS = new Set([
 ]);
 const GH_FIELD_FLAGS = new Set(["-f", "--raw-field", "-F", "--field"]);
 const GH_SETTINGS_ENDPOINT = /rulesets|branches\/\S+\/protection/;
-// `<group> <command>` pairs and the reason they are denied with.
-const GH_DENIED = new Map([
-  ["pr merge", "merge"],
-  ["workflow disable", "settings"],
-  ["repo edit", "settings"],
-]);
 // `gh auth` subcommands that reveal or change the login gh and git act as (#126).
 const AUTH_DENIED = new Map([
   ["token", "token"],
@@ -350,7 +334,7 @@ function authVerdict(args, positional) {
 function checkGh(args) {
   const { positional, options } = scanArgs(args, GH_VALUE_FLAGS);
   const [group = "", command = ""] = positional;
-  const denied = GH_DENIED.get(`${group} ${command}`);
+  const denied = ghRule(positional, options);
   if (denied !== undefined) return deny(denied);
   if (group === "pr" && DYNAMIC_WORD.test(command)) return deny("merge");
   const auth = authVerdict(args, positional);
@@ -431,8 +415,9 @@ function checkPush(args) {
 }
 
 const COMMIT_VALUE_SHORT = "mFcCt";
-// Short options whose value can only be attached (`-uno`): the rest of the word is the value.
-const COMMIT_ATTACHED_SHORT = "u";
+// Short options whose value can only be attached (`-uno`, `-Skeyid`): the rest of the word is the
+// value.
+const COMMIT_ATTACHED_SHORT = "uS";
 const COMMIT_VALUE_LONG = new Set([
   "--message",
   "--file",
@@ -626,7 +611,7 @@ function runsScript(word) {
 
 // The word that runs a script: the program word when it is a runner, a run-time word or the
 // helper, otherwise the first runner anywhere (behind a wrapper `resolveProgram` does not know,
-// such as `arch -arm64`, `pnpm node` or `timeout -s KILL 5`); null when there is none.
+// such as `arch -arm64`); null when there is none.
 function scriptRunner(argv, program) {
   if (program.index !== -1 && runsScript(program.word)) return program.index;
   const runner = argv.findIndex(isRunner);
@@ -818,7 +803,7 @@ function inspect(cmd, depth) {
     const verdict = checkSegment(argv, depth);
     if (!verdict.allowed) return verdict;
   }
-  for (const inner of nested) {
+  for (const inner of [...nested, ...wrappedCommands(segments)]) {
     const verdict = inspect(inner, depth + 1);
     if (!verdict.allowed) return verdict;
   }
