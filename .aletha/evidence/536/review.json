@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 536,
+  "reviewer": "omp task Ticket536.Review536",
+  "changedHash": "ccdcb372327bcdca6f50038882bb365ce4eaedfc834eae92f4a43206badae344",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/536/summary.md",
+      "line": 21,
+      "summary": "The claim that the gate paths' import closure 'reaches 65 source files' does not match my static closure, which gives 57 files (named @aletha/core imports resolved to their defining files); the conclusion still holds, so state how the 65 was counted or correct the number.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/536/evidence.json",
+      "line": null,
+      "summary": "P2 takes the server's process group only from the real cleanup's own 'stopped process group' line, so if that line were missing, pgid would be empty, the macOS `ps` check would count 0, and `kill -KILL -- -` would get a bare '-'; take the pgid from the dry run's 'would stop' line or the run record and fail when it is empty.",
+      "resolution": "fixed"
+    }
+  ]
+}
