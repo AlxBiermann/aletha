@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 209,
+  "hash": "69716ce27a85c60488ea074c5906d1ed69270761017cc730f5c1fbacec790be3",
+  "criteria": "- [ ] **P1** `node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop` exits 0 and drives the new cases: a config whose hanging check is in `stop.skip` allows; a budget spent with nothing finished red allows with the unfinished check named on stderr and leaves the state file as it was; a budget spent after a check that finished red blocks.\n- [ ] **P2** `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/hook.test.ts packages/core/src/stop-guard.test.ts packages/core/src/gate-config.test.ts packages/cli/src/gate/run.test.ts` passes (pass count).\n- [ ] **P3** A gate config whose `stop.skip` names a check it does not have is refused naming `stop.skip`: `node packages/cli/src/bin.ts gate run --config fixtures/hook/repo/skip-unknown.json` exits 1.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-27",
+  "changes": []
+}
