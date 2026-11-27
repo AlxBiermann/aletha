@@ -16,6 +16,8 @@
 const SUBSTITUTION = "$(…)";
 const QUOTED = "\0";
 const MASKS = new Map();
+// A file descriptor before `>` or `<`: a number, or a variable that bash 4.1+ and zsh assign one.
+const DESCRIPTOR = /^(\d+|\{[A-Za-z_][A-Za-z0-9_]*\})$/;
 
 /** The copy of `word` with its quoted characters masked; the word itself when it is unknown. */
 export function masked(word) {
@@ -33,9 +35,11 @@ function remember(word, mask) {
   else MASKS.set(word, Array.from(known, (c, k) => (c === QUOTED ? mask[k] : c)).join(""));
 }
 
+// Adds `text` to the word; `quoted` marks it as quoted text, also when it is empty (`''`, `""`).
 function add(s, text, quoted) {
   s.word += text;
   s.mask += quoted ? QUOTED.repeat(text.length) : text;
+  s.quoted ||= quoted;
   s.inWord = true;
 }
 
@@ -48,6 +52,7 @@ function endWord(s) {
   s.word = "";
   s.mask = "";
   s.inWord = false;
+  s.quoted = false;
 }
 
 function endSegment(s) {
@@ -93,7 +98,7 @@ function singleQuoted(s) {
 }
 
 function doubleQuoted(s) {
-  s.inWord = true;
+  add(s, "", true);
   for (s.i++; s.i < s.cmd.length && s.cmd[s.i] !== '"'; s.i++) {
     const c = s.cmd[s.i];
     if (c === "\\" && s.i + 1 < s.cmd.length) add(s, s.cmd[++s.i], true);
@@ -121,10 +126,11 @@ function heredoc(s) {
   s.i = i - 1;
 }
 
-// A redirection operator (`>`, `>>`, `<`, `2>&1`, `&>`, `&>>`): an unquoted number right before
-// `>` or `<` is its file descriptor, no word (`&>` takes none), and its target word is skipped.
+// A redirection operator (`>`, `>>`, `<`, `2>&1`, `&>`, `&>>`): an unquoted number or `{name}`
+// right before `>` or `<` is its file descriptor, no word (`&>` takes none), and its target word
+// is skipped.
 function redirection(s) {
-  const descriptor = s.cmd[s.i] !== "&" && /^\d+$/.test(s.word) && s.mask === s.word;
+  const descriptor = s.cmd[s.i] !== "&" && DESCRIPTOR.test(s.word) && !s.quoted;
   if (descriptor) s.inWord = false;
   endWord(s);
   while (/[<>&|]/.test(s.cmd[s.i + 1] ?? "")) s.i++;
@@ -185,6 +191,7 @@ export function parse(cmd) {
   const s = { cmd, i: 0, segments: [], nested: [], heredocs: [], segment: [], word: "", mask: "" };
   s.inWord = false;
   s.skipWord = false;
+  s.quoted = false;
   for (; s.i < cmd.length; s.i++) {
     const c = cmd[s.i];
     const handler = HANDLERS.find(([opens]) => opens(c, s));

@@ -420,6 +420,12 @@ const forbidden = [
   "timeout '5'>x git push --force",
   "nice -n '5'>x git push --force",
   'timeout "5"<x git push --force',
+  // Second review of #134: empty quotes make a number an argument; `{name}>` is a descriptor
+  "timeout ''5>x git push --force",
+  "timeout 5''>x git push --force",
+  'timeout ""5>x git push --force',
+  'nice -n ""5>x git push --force',
+  "timeout {fd}>x 5 git push --force",
   // #134 item 2: an unquoted brace with a quoted member is an expansion
   "node {'/x y/app-token.mjs',git-credential}",
   "arch -arm64 {node,'tools/identity/app-token.mjs',\"git-credential\",get}",
@@ -647,6 +653,8 @@ const allowed = [
   "node tools/ticket.mjs ship 2>/tmp/ship.err",
   "pnpm gate --phase static 2>&1 | tail -20",
   "timeout 600 node tools/ticket.mjs ship &>/tmp/ship.log",
+  "pnpm gate --phase static {log}>/tmp/gate.log",
+  "timeout 5>/tmp/out node tools/ticket.mjs ship",
 ];
 
 describe("checkCommand", () => {
