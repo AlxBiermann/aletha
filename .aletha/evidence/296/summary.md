@@ -12,8 +12,7 @@ the next promote.
 - `aletha metrics --help` names `docs/architecture/metrics.md`.
 - The `fix:` lines of `aletha correct propose` refusals name `docs/architecture/correction-loop.md`. Its tests, its driver and its feature map say the same.
 - Comments in the core metrics modules name `metrics.md`, `metrics-flake-rate.md`, `metrics-ci-minutes.md` and `metrics-lead-time.md`.
-- The feature maps `gate-run`, `metrics-changes`, `metrics-summary` and the three `reference-*` maps name the section file. So do the `reference-*` drivers and the three fixtures' `smoke.mjs` comments.
-- The changed files are covered by 8 feature maps: `metrics-changes`, `metrics-summary`, `metrics-fetch`, `correct-propose`, `reference-vite-react`, `reference-next`, `reference-electron` and `drive-electron`. All 8 were driven again on 2026-11-27 and passed, and each has a new `last_verified`. The 4 fixture drives ran locally after the fixture installs and are not stored proofs, because CI has no fixture install.
+- The changed files are covered by 9 feature maps: `metrics-changes`, `metrics-summary`, `metrics-fetch`, `correct`, `correct-propose`, `reference-vite-react`, `reference-next`, `reference-electron` and `drive-electron`. All 9 were driven again on 2026-11-27 and passed, and each has `last_verified` 2026-11-27. The 4 fixture drives ran locally after the fixture installs and are not stored proofs, because CI has no fixture install.
 
 ## After merge
 
@@ -21,7 +20,7 @@ the next promote.
 
 ## Risks and deviations
 
-- Before `start`, the scope grew from the ticket's first draft. These files were added to the codebase after the ticket was written: the Next.js and Electron fixtures with their maps, drivers and smoke scripts, the `correct propose` hint with its tests, its driver and its map, and `drive-electron`. The frozen check P1 needs all of them changed.
+- Before `start`, the scope grew from the ticket's first draft. These files were added to the codebase after the ticket was written: the Next.js and Electron fixtures with their maps, drivers and smoke scripts, the `correct propose` hint with its tests, its driver and its map, and `drive-electron`. The frozen check P1 needs all of them changed. After `start`, `map-drift` also asked for the `correct` map, whose `covers` include `packages/cli/src/correct/**`. It was added to the ticket's Scope, and the feature was driven again.
 - Files that use `docs/architecture.md` only as a sample path were left unchanged (`fixtures/protected-paths/agent-paths.json`, tests under `tools/`). So were old evidence files and protected files, which belong to #297.
 
 ## Untested until merge
