@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 95,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Items 1 and 2: no transition code is left in tools",
+      "command": "grep -rnE 'criteriaRequired|judgeBundleSource|JUDGE_BUNDLE_MODULE|JUDGE_MODULE|judgeKnowsSummary' tools --include='*.mjs' --exclude-dir=vendor",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/95/P1.txt",
+      "sourceHash": "3d44ec60f50af90c3abe95624adae17decf429d0405badabadc2cc7c325db079",
+      "changeHash": "afb8b6cb97bf80bb7c4918b00a7e5cbba7c2862f75449304eb434c6c8142f7d9"
+    },
+    {
+      "id": "P2",
+      "claim": "Item 1: a missing criteria.json fails coverage and names start whatever origin/main's bundle module names",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/commands/scenarios.test.mjs -t \"missing criteria.json whatever\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/95/P2.txt",
+      "sourceHash": "3d44ec60f50af90c3abe95624adae17decf429d0405badabadc2cc7c325db079",
+      "changeHash": "afb8b6cb97bf80bb7c4918b00a7e5cbba7c2862f75449304eb434c6c8142f7d9"
+    },
+    {
+      "id": "P3",
+      "claim": "Item 2: a missing summary.md on a code diff is refused by the gate check and by ship's decision whatever origin/main's bundle module names",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/summary.test.mjs tools/gate/checks/evidence.test.mjs -t \"whatever origin/main\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/95/P3.txt",
+      "sourceHash": "3d44ec60f50af90c3abe95624adae17decf429d0405badabadc2cc7c325db079",
+      "changeHash": "afb8b6cb97bf80bb7c4918b00a7e5cbba7c2862f75449304eb434c6c8142f7d9"
+    },
+    {
+      "id": "P4",
+      "claim": "Item 3: one rejecting test per layout GitHub renders otherwise, and one accepting test",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/summary.test.mjs -t \"lint as GitHub renders\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +6 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/95/P4.txt",
+      "sourceHash": "3d44ec60f50af90c3abe95624adae17decf429d0405badabadc2cc7c325db079",
+      "changeHash": "afb8b6cb97bf80bb7c4918b00a7e5cbba7c2862f75449304eb434c6c8142f7d9"
+    },
+    {
+      "id": "P5",
+      "claim": "Item 4: the App's auto-merge line names tools/setup/github.mjs for the bypass actors, the shared one does not",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/body.test.mjs -t \"bypass actors checked by the owner\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/95/P5.txt",
+      "sourceHash": "3d44ec60f50af90c3abe95624adae17decf429d0405badabadc2cc7c325db079",
+      "changeHash": "afb8b6cb97bf80bb7c4918b00a7e5cbba7c2862f75449304eb434c6c8142f7d9"
+    },
+    {
+      "id": "P6",
+      "claim": "Item 5: the waiting-for line follows the PR author (App: approval, no bypass; code owner: bypass, no approving review)",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/wait.test.mjs -t \"waiting for by author\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/95/P6.txt",
+      "sourceHash": "3d44ec60f50af90c3abe95624adae17decf429d0405badabadc2cc7c325db079",
+      "changeHash": "afb8b6cb97bf80bb7c4918b00a7e5cbba7c2862f75449304eb434c6c8142f7d9"
+    }
+  ]
+}
