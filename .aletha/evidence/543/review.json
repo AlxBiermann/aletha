@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 543,
+  "reviewer": "omp task Ticket543.Review543",
+  "changedHash": "c01303f592b73e9fd9c4019c2146f17177b1b1f8977b8b8a7ba11ce9ca83f1d3",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/543/evidence.json",
+      "line": null,
+      "summary": "Proof criterion P4 (`pnpm gate --phase static` exits 0) has no captured run (`ticket.mjs coverage` reports `no evidence for P4 of #543`), unlike sibling tickets such as #536 and #532; capture it with `node tools/evidence.mjs run P4 \"<claim>\" -- pnpm gate --phase static`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/ratchet.md",
+      "line": 50,
+      "summary": "Says `ratchet update` emits \"each list on one line\", but `serializeBaseline` writes `cleared` one rule per line (as the committed baseline now shows); reword to \"each `values` list on one line, `cleared` one rule per line\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/ratchet.md",
+      "line": 247,
+      "summary": "The new gotcha has the same error, saying `update` writes \"each list on one line\" when `cleared` is one rule per line; fix the wording the same way as in docs/architecture/ratchet.md.",
+      "resolution": "fixed"
+    }
+  ]
+}

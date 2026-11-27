@@ -10,8 +10,8 @@
       "expectOutput": "^ratchet update: \\.aletha/baseline\\.json unchanged$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/543/P1.txt",
-      "sourceHash": "25f7c15543be93d70b8b058b1863df0c8651cdfcf289d1a38aeb8ec4af6dd75b",
-      "changeHash": "6d7acde336d64900b512bd95f84b66319b5593a27b4b3b02a2906a160d4e4b45"
+      "sourceHash": "7211790e3b6dcb76c18ea87c7756a0af0f5d2daba72f9c0bb8382694a54d114c",
+      "changeHash": "c01303f592b73e9fd9c4019c2146f17177b1b1f8977b8b8a7ba11ce9ca83f1d3"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^lowered: .*: complexity [0-9]+ → [0-9]+$[\\s\\S]*1 count\\(s\\) lowered",
       "exitCode": 0,
       "transcript": ".aletha/evidence/543/P2.txt",
-      "sourceHash": "25f7c15543be93d70b8b058b1863df0c8651cdfcf289d1a38aeb8ec4af6dd75b",
-      "changeHash": "6d7acde336d64900b512bd95f84b66319b5593a27b4b3b02a2906a160d4e4b45"
+      "sourceHash": "7211790e3b6dcb76c18ea87c7756a0af0f5d2daba72f9c0bb8382694a54d114c",
+      "changeHash": "c01303f592b73e9fd9c4019c2146f17177b1b1f8977b8b8a7ba11ce9ca83f1d3"
     },
     {
       "id": "P3",
@@ -32,8 +32,19 @@
       "expectOutput": "^✖ format$[\\s\\S]*\\.aletha/policy\\.json",
       "exitCode": 1,
       "transcript": ".aletha/evidence/543/P3.txt",
-      "sourceHash": "25f7c15543be93d70b8b058b1863df0c8651cdfcf289d1a38aeb8ec4af6dd75b",
-      "changeHash": "6d7acde336d64900b512bd95f84b66319b5593a27b4b3b02a2906a160d4e4b45"
+      "sourceHash": "7211790e3b6dcb76c18ea87c7756a0af0f5d2daba72f9c0bb8382694a54d114c",
+      "changeHash": "c01303f592b73e9fd9c4019c2146f17177b1b1f8977b8b8a7ba11ce9ca83f1d3"
+    },
+    {
+      "id": "P4",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/543/P4.txt",
+      "sourceHash": "7211790e3b6dcb76c18ea87c7756a0af0f5d2daba72f9c0bb8382694a54d114c",
+      "changeHash": "c01303f592b73e9fd9c4019c2146f17177b1b1f8977b8b8a7ba11ce9ca83f1d3"
     }
   ]
 }
