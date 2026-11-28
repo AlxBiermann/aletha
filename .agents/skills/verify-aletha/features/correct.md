@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/correction*"
   - "packages/core/src/review*"
   - "packages/cli/src/correct/**"
-last_verified: 2026-11-27
+last_verified: 2026-11-28
 status: verified
 ---
 
@@ -61,7 +61,8 @@ status: verified
   transcripts and review summaries quote code) are never scanned for comments.
 - Per review record `.aletha/evidence/<N>/review.json` (`N` a positive whole number) a commit in
   range added, it reads the record as it was at that commit with the product schema
-  (`core/src/review.ts`, the structure rules of Stage 0's `validateReview`) and adds one entry per
+  (`core/src/review.ts`, the structure rules of Stage 0's `validateReview`, which takes the change
+  key as `current` since #557) and adds one entry per
   `blocker` or `major` finding, whatever its resolution: dated with the commit's committer date,
   note `review finding: <severity>, <fixed|ticket|wontfix> on #<N> at <file>:<line>: <summary>`
   (`:<line>` left out when it is null), whitespace folded to one line, clipped and cut like a
