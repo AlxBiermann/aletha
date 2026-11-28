@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/hook/**"
   - "packages/core/src/stop-guard*"
   - "fixtures/hook/**"
-last_verified: 2026-11-23
+last_verified: 2026-11-28
 status: verified
 ---
 
@@ -30,7 +30,18 @@ status: verified
   `.aletha/gate.json`, relative to the top level) and `--base` (default
   `refs/remotes/origin/main`), within the config's budget (`budgetSeconds`, default 120 s). It
   passes no `--root`: the work tree is both judge and judged tree, so the checks' `ALETHA_GATE_ROOT`
-  and `ALETHA_GATE_JUDGE` both name the top level.
+  and `ALETHA_GATE_JUDGE` both name the top level. With the config's `stop.skip` (#209; schema in
+  feature map `gate-run`) it runs every other check (`--only`), so a check too slow for the stop
+  gate (a whole test suite) is left to the gate before the merge; the report then lists only the
+  checks that ran. Without it every check runs.
+- A run the budget cut off before any check that finished was red (`runGate`'s `outOfBudget`: every
+  red check timed out or was not run) is no verdict on the change (#209): the stop is allowed in
+  the harness's allow format, stderr says
+  `hook stop: the gate's budget ended before <ids> finished and no check that finished is red, so the stop goes through without a verdict on them; the gate before the merge runs every check in full. The loop guard's count is unchanged.`
+  (`it` for one check), and the loop guard's state is neither counted nor cleared. A run with a
+  check that finished red blocks as before, its report also naming the checks timed out or not
+  run. What keeps an unjudged change from merging is outside the hook: the gate the repository
+  runs before the merge (here pre-push and the required CI checks).
 - Reason of a block: the gate report capped at 60 lines (the first 58, `… <n> more lines`, the last
   line), a blank line, then the next step, one line. On a ticket branch (a red gate, or a gate
   refusal) it is the config's `stop.next` when the config sets one, every `{issue}` replaced by the
@@ -87,7 +98,10 @@ status: verified
   | not a ticket branch, detached HEAD (driven)                                      | allow; the gate does not run; state untouched                                                                                                                  |
   | ticket branch with its `blocked-<N>` marker (driven)                             | allow                                                                                                                                                          |
   | gate green (driven)                                                              | allow; state removed                                                                                                                                           |
-  | gate red, also checks timed out or not run in the budget                         | block with the report; loop guard (red driven)                                                                                                                 |
+  | gate red, also checks timed out or not run in the budget (driven)                | block with the report; loop guard (red driven)                                                                                                                 |
+  | budget cut off, every red check timed out or not run (driven)                    | allow; stderr names those checks; state untouched, no round counted                                                                                            |
+  | config sets `stop.skip` (driven)                                                 | only the other checks run; verdict on them                                                                                                                     |
+  | `stop.skip` names no check, a check twice, every check, or is empty              | the config is invalid: block with its refusal naming `stop.skip`; loop guard                                                                                   |
   | gate refused: no or invalid config, a base not resolving                         | block with the refusal; loop guard (missing config driven)                                                                                                     |
   | gate red or refused, the config sets `stop.next` (driven for the four harnesses) | block; the reason ends with `stop.next`, every `{issue}` the ticket's number, instead of the default next step                                                 |
   | `stop.next` blank, multi-line or with an unknown placeholder                     | the config is invalid: block with its refusal naming `stop.next`, then the default next step                                                                   |
@@ -180,7 +194,10 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop`. Each step c
 `always-red`, which prints `red on purpose` with `fix: make it green`; `next.json`, `red.json` plus
 `stop.next` with `{issue}` twice; `handoff.json`, `red.json` plus `stop.rounds` 2 and
 `stop.handoff` with `{issue}` and `{rounds}`; `green.json`; `changing.json`, whose check prints
-another random number every run) into an `aletha-verify-*`
+another random number every run; `skip.json`, `red.json` plus `stop.skip` naming `always-red`;
+`skip-unknown.json`, whose `stop.skip` names `nope`; `cut-off.json`, budget 2 s, `quick`, then
+`waits`, which waits for a file that never appears, then `after`; `red-cut-off.json`, budget 2 s,
+`red-first`, which prints `red on purpose`, then `waits`) into an `aletha-verify-*`
 temp directory, commits it on `main`, points `refs/remotes/origin/main` at that commit and checks
 out `bot/7-probe`. It asserts the whole stdout and the exit code of each call: Claude Code and omp
 block the red gate with the same reason (report plus the `blocked-7` next step) and the fresh block
@@ -208,6 +225,12 @@ allowed and removes the saved
 state, `status: "error"` is blocked, a green gate gets `{}`. Codex blocks the red gate with
 `{"decision":"block",…}` and records `thr_123`; one `stop_hook_active` continuation blocks, the
 next is the hand-over round, the one after it is released with `{}`, and a green gate gets `{}`.
+`skip.json` is allowed (its only check left is green); `skip-unknown.json` blocks with the gate's
+refusal `stop.skip.0: no check has the id "nope"`. After a red block (state `blocks` 1),
+`cut-off.json` is allowed under Claude Code and omp with
+`hook stop: the gate's budget ended before waits, after finished and no check that finished is red, …`
+on stderr, and the state file still reads `blocks` 1; `red-cut-off.json` then blocks a fresh
+stop with `red-first`'s output and `waits` timed out, counted as round 1.
 
 ## Gotchas
 
@@ -274,3 +297,10 @@ next is the hand-over round, the one after it is released with `{}`, and a green
   for configs; the SIGTERM row lets the check send SIGTERM to the hook (its parent) instead of
   waiting on a timer.
 - A `blocked-<N>` marker outlives the decision it waited for: nothing in the product removes it.
+- A budget cut-off cannot tell load from a check the change made hang: both let the stop through
+  without a verdict (#209). The stop gate is the agent's early signal, not the merge decision; a
+  repository that uses `aletha hook stop` needs a gate before the merge that runs every check
+  without that budget. The stderr line of a cut-off is for logs and the user, not the agent: an
+  allowing verdict carries no reason to the model in any of the four formats, and this repo's omp
+  extension reads only the verdict. A check in `stop.skip` is never judged at a stop; keep the stop gate's checks fast
+  enough to finish under the load several sessions make, and leave the slow ones to that gate.

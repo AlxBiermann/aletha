@@ -64,7 +64,16 @@
      changing one was blocked up to 8 times. The hooks are an advisory local layer that runs from
      the working tree, as Stage 0's did; what they load of it (launcher, bundle, config, the
      Stage 0 scripts the rows name) is protected, and they never run the working tree's
-     `packages/` source.
+     `packages/` source. Today the stop gate runs all 18 rows of both phases, `test` (the whole
+     suite) among them, within `budgetSeconds` 150, and a run the budget cuts off blocks like a red
+     verdict and counts a round. The product since #209: a run cut off before any check that
+     finished was red lets the stop through with a stderr line naming the checks that did not
+     finish and counts no round, and `stop.skip` in the config names checks the stop gate leaves
+     out. This repo gets the first with the next promote and the second with a follow-up that
+     sets `"skip": ["test"]` in `.aletha/gate.json` (and its pin in `tools/gate/gate-json.test.mjs`;
+     an older bundle refuses the key, so not before the promote): then the stop gate runs the 17
+     `static` rows, and the suite runs where nothing merges without it, in the pre-push gate
+     (`tools/gate/launch.mjs`, every row, `--budget 1200`) and in the required check `gate-exec`.
   2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). Done in #385 for `pnpm gate`
      (so also `gate-exec`'s `pnpm gate --phase exec --durations`) and `.githooks/pre-push`: both
      run `tools/gate/launch.mjs`, which runs this checkout's bundle over its config with
