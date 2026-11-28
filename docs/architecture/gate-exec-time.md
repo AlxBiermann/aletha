@@ -83,13 +83,13 @@
   of the CLI tests drop only `GIT_*` and similar variables), so the variable reaches the children;
   a few start Node from a scratch environment and so without it, for example the `review.mjs hash`
   call in `tools/evidence.test.mjs` and some launcher and token tests under `tools/identity/` and
-  in `tools/ticket.test.mjs`. The gain is in starting the CLI from TypeScript sources: on the
-  10-core arm64 machine at load about 9, `node packages/cli/src/bin.ts policy check` took 209 ms
-  per start without the cache and 119 ms warm (ten starts each), a plain `.mjs` tool 64 ms either
-  way; the CLI tests of `map`, `ratchet`, `correct`, `evidence` and `hook` (249 tests, two
-  workers, load 3 to 12) took 32.0 and 32.6 s without it and 21.3 and 26.6 s with it, tools tests
-  with plain `.mjs` children no measurable change. On the runner every job starts with an empty
-  cache: the first start of each module pays the cold cost and writes the entry when it exits,
+  in `tools/ticket/commands/scenarios.test.mjs`. The gain is in starting the CLI from TypeScript
+  sources: on the 10-core arm64 machine at load about 9, `node packages/cli/src/bin.ts policy check`
+  took 209 ms per start without the cache and 119 ms warm (ten starts each), a plain `.mjs` tool
+  64 ms either way; the CLI tests of `map`, `ratchet`, `correct`, `evidence` and `hook` (249 tests,
+  two workers, load 3 to 12) took 32.0 and 32.6 s without it and 21.3 and 26.6 s with it, tools
+  tests with plain `.mjs` children no measurable change. On the runner every job starts with an
+  empty cache: the first start of each module pays the cold cost and writes the entry when it exits,
   every later start in the same job reads it. Measured on the PR of #303 with one vitest worker,
   as `gate-exec` runs on `main` before #281 gives it two: the `test` check (`✔ test (N s)`) took
   156.2 and 205.1 s on its first two runs (45204068232, 45205338963), against 237.8 to 356.6 s,

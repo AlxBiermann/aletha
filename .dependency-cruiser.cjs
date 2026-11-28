@@ -82,6 +82,14 @@ module.exports = {
       to: { path: "^packages/cli/src/[^/]+/(?!index\\.ts$)", pathNot: "^packages/cli/src/$1/" },
     },
     {
+      name: "tracker-entry-only",
+      severity: "error",
+      comment:
+        "The ticket tracker is reached only through its interface: trackerFor(policy) and adapterName in tools/ticket/tracker/index.mjs, plus the label migration in tools/ticket/tracker/migrate.mjs. The adapters and test stubs in that folder are private to it: import index.mjs instead (docs/architecture/ticket-tracker.md).",
+      from: { pathNot: "^tools/ticket/tracker/" },
+      to: { path: "^tools/ticket/tracker/(?!(index|migrate)\\.mjs$)" },
+    },
+    {
       name: "tools-standalone",
       severity: "error",
       comment: "Stage 0 tools never import product code (the gate never runs the code it checks).",

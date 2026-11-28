@@ -1,0 +1,9 @@
+✖ boundaries
+
+✖ boundaries
+error tracker-entry-only: tools/ticket/commands/next.mjs → tools/ticket/tracker/github-labels.mjs
+
+x 1 dependency violations (1 errors, 0 warnings). 470 modules, 2282 dependencies cruised.
+fix: keep the dependency direction described in docs/architecture/packages.md
+
+gate: RED (boundaries)
