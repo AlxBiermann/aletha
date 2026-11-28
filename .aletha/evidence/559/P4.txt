@@ -1,0 +1,7 @@
+✖ skills
+
+✖ skills
+.agents/skills/commented/SKILL.md: `description` must say when to use the skill ("Use when …")
+fix: correct the SKILL.md frontmatter
+
+gate: RED (skills)

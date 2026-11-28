@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "issue": 559,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "a judged plain folder's invalid skill is red inside a repository with valid skills; a judged folder without .agents/skills is green",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-builtin.test.ts -t \"aletha/skills lints the judged folder\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/559/P1.txt",
+      "sourceHash": "cb2530254029fba1d452734bbe51944bc6a3c65fa5534d4a75610926beb34248",
+      "changeHash": "78b3a62bfdd8fc0be290a9425546751eae1f2fb9e6991cc2d0f03691a1ba8eec"
+    },
+    {
+      "id": "P2",
+      "claim": "the gate-run feature drives green",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/559/P2.txt",
+      "sourceHash": "cb2530254029fba1d452734bbe51944bc6a3c65fa5534d4a75610926beb34248",
+      "changeHash": "78b3a62bfdd8fc0be290a9425546751eae1f2fb9e6991cc2d0f03691a1ba8eec"
+    },
+    {
+      "id": "P3",
+      "claim": "the shared cases pin Stage 0 to each case's verdict",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/gate/checks/skills.test.mjs packages/cli/src/skills/skills-cases.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/559/P3.txt",
+      "sourceHash": "cb2530254029fba1d452734bbe51944bc6a3c65fa5534d4a75610926beb34248",
+      "changeHash": "78b3a62bfdd8fc0be290a9425546751eae1f2fb9e6991cc2d0f03691a1ba8eec"
+    },
+    {
+      "id": "P4",
+      "claim": "Stage 0 refuses a description whose Use when stands in a YAML comment",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'cp -R fixtures/skills/cases/invalid/description--comment/commented .agents/skills/commented && node tools/gate/run.mjs --only skills'",
+      "expectExit": 1,
+      "expectOutput": "commented/SKILL\\.md: .*Use when",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/559/P4.txt",
+      "sourceHash": "cb2530254029fba1d452734bbe51944bc6a3c65fa5534d4a75610926beb34248",
+      "changeHash": "78b3a62bfdd8fc0be290a9425546751eae1f2fb9e6991cc2d0f03691a1ba8eec"
+    },
+    {
+      "id": "P5",
+      "claim": "Stage 0 refuses a duplicate key, naming the key and both lines",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'cp -R fixtures/skills/cases/invalid/frontmatter--duplicate-key/duplicate .agents/skills/duplicate && node tools/gate/run.mjs --only skills'",
+      "expectExit": 1,
+      "expectOutput": "duplicate/SKILL\\.md: .*description.*duplicate",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/559/P5.txt",
+      "sourceHash": "cb2530254029fba1d452734bbe51944bc6a3c65fa5534d4a75610926beb34248",
+      "changeHash": "78b3a62bfdd8fc0be290a9425546751eae1f2fb9e6991cc2d0f03691a1ba8eec"
+    },
+    {
+      "id": "P6",
+      "claim": "the guard's tests pass: a rejecting case per new form, today's CLI build accepted with exactly the admitted lines",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/promote.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/559/P6.txt",
+      "sourceHash": "cb2530254029fba1d452734bbe51944bc6a3c65fa5534d4a75610926beb34248",
+      "changeHash": "78b3a62bfdd8fc0be290a9425546751eae1f2fb9e6991cc2d0f03691a1ba8eec"
+    },
+    {
+      "id": "P7",
+      "claim": "the five reproduced forms are refused",
+      "command": "node --input-type=module -e 'import { foreignImports } from \"./tools/promote.mjs\"; const forms = [\"import.meta.resolve(\\\"./a.mjs\\\");\", \"new Function(\\\"return 1\\\")();\", \"eval(\\\"1\\\");\", \"new Worker(\\\"./w.mjs\\\");\", \"fork(\\\"./x.mjs\\\");\"]; const missed = forms.filter((f) => foreignImports(f).length === 0); console.log(`missed ${missed.length}`); process.exit(missed.length ? 1 : 0)'",
+      "expectExit": 0,
+      "expectOutput": "^missed 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/559/P7.txt",
+      "sourceHash": "cb2530254029fba1d452734bbe51944bc6a3c65fa5534d4a75610926beb34248",
+      "changeHash": "78b3a62bfdd8fc0be290a9425546751eae1f2fb9e6991cc2d0f03691a1ba8eec"
+    },
+    {
+      "id": "P9",
+      "claim": "every SKILL.md on main still passes Stage 0's reader",
+      "command": "node --input-type=module -e 'import { readdirSync, readFileSync } from \"node:fs\"; import { lintSkill } from \"./tools/gate/checks/skills.mjs\"; const dirs = [...readdirSync(\".agents/skills\").map((d) => [\".agents/skills\", d]), ...readdirSync(\"fixtures/verify-generated\").map((a) => [`fixtures/verify-generated/${a}`, \"verify-reference-app\"])]; const errors = dirs.flatMap(([p, d]) => lintSkill({ dir: d, content: readFileSync(`${p}/${d}/SKILL.md`, \"utf8\") })); console.log(errors.join(\"\\n\")); console.log(`${dirs.length} SKILL.md read, ${errors.length} finding(s)`); process.exit(errors.length ? 1 : 0)'",
+      "expectExit": 0,
+      "expectOutput": "^8 SKILL\\.md read, 0 finding\\(s\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/559/P9.txt",
+      "sourceHash": "cb2530254029fba1d452734bbe51944bc6a3c65fa5534d4a75610926beb34248",
+      "changeHash": "78b3a62bfdd8fc0be290a9425546751eae1f2fb9e6991cc2d0f03691a1ba8eec"
+    },
+    {
+      "id": "P10",
+      "claim": "skills lint --root lints the named root with paths relative to it; without it a subdirectory run lints the git root",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/cli/src/skills/lint.test.ts -t \"skills lint --root\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([2-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/559/P10.txt",
+      "sourceHash": "cb2530254029fba1d452734bbe51944bc6a3c65fa5534d4a75610926beb34248",
+      "changeHash": "78b3a62bfdd8fc0be290a9425546751eae1f2fb9e6991cc2d0f03691a1ba8eec"
+    },
+    {
+      "id": "P11",
+      "claim": "the skills-lint feature drives green, --root included",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs skills-lint",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/559/P11.txt",
+      "sourceHash": "cb2530254029fba1d452734bbe51944bc6a3c65fa5534d4a75610926beb34248",
+      "changeHash": "78b3a62bfdd8fc0be290a9425546751eae1f2fb9e6991cc2d0f03691a1ba8eec"
+    }
+  ]
+}

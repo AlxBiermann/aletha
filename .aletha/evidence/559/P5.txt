@@ -1,0 +1,7 @@
+✖ skills
+
+✖ skills
+.agents/skills/duplicate/SKILL.md: line 4: `description` is a duplicate key (first on line 3)
+fix: correct the SKILL.md frontmatter
+
+gate: RED (skills)
