@@ -4,9 +4,9 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { branchKeys } from "./change-key.mjs";
+import { changeKey } from "./change-key.mjs";
 import { run } from "./sh.mjs";
-import { branchHash, hashEntries, sourceHash } from "./source-hash.mjs";
+import { branchFiles, hashEntries, sourceHash } from "./source-hash.mjs";
 
 const IDENTITY = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
 const tempDirs = [];
@@ -133,7 +133,7 @@ describe("sourceHash", () => {
   });
 });
 
-describe("branchHash", () => {
+describe("branchFiles and the change key over them", () => {
   // No inherited GIT_* variable may point git at another repository or identity.
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")),
@@ -149,12 +149,6 @@ describe("branchHash", () => {
       env,
       encoding: "utf8",
     });
-  const blob = (content) =>
-    execFileSync("git", ["hash-object", "--stdin"], {
-      input: content,
-      env,
-      encoding: "utf8",
-    }).trim();
   const write = (path, content) => writeFileSync(join(root, path), content);
 
   /**
@@ -190,98 +184,38 @@ describe("branchHash", () => {
 
   it("is unchanged after merging a base commit that adds an unrelated file", () => {
     branchRepo();
-    const before = branchHash(root);
+    const before = changeKey(root);
     mergeMain("unrelated.txt", "x\n");
-    expect(branchHash(root)).toBe(before);
-  });
-
-  it("changes after merging a base commit that changes a file the branch changes (#172)", () => {
-    branchRepo();
-    const before = branchHash(root);
-    mergeMain(DOC, text(["main", ...LINES.slice(1)]));
-    expect(git("show", `HEAD:${DOC}`)).toBe(text(["main", ...LINES.slice(1, 7), "branch"]));
-    expect(branchHash(root)).not.toBe(before);
+    expect(changeKey(root)).toBe(before);
   });
 
   it("counts uncommitted and untracked changes", () => {
     branchRepo();
-    const committed = branchHash(root);
+    const committed = changeKey(root);
     write("a.txt", "edited\n");
-    const uncommitted = branchHash(root);
+    const uncommitted = changeKey(root);
     expect(uncommitted).not.toBe(committed);
     write("new.txt", "new\n");
-    expect(branchHash(root)).not.toBe(uncommitted);
+    expect(changeKey(root)).not.toBe(uncommitted);
   });
 
   it("excludes .aletha/evidence/, written or committed", () => {
     branchRepo();
-    const before = branchHash(root);
+    const before = changeKey(root);
     mkdirSync(join(root, ".aletha/evidence/1"), { recursive: true });
     write(".aletha/evidence/1/P1.txt", "transcript\n");
-    expect(branchHash(root)).toBe(before);
+    expect(changeKey(root)).toBe(before);
     git("add", "-A");
     git("commit", "-q", "-m", "evidence");
-    expect(branchHash(root)).toBe(before);
+    expect(changeKey(root)).toBe(before);
   });
 
-  it("hashes paths literally, a symlink by its target and a removed path as deleted", () => {
+  it("lists paths literally: a quoted name, a symlink and a removed path", () => {
     branchRepo();
     write('"q"', "quoted\n");
     symlinkSync("../target", join(root, "link"));
     rmSync(join(root, "a.txt"));
-    expect(branchHash(root)).toBe(
-      hashEntries([
-        { path: DOC, oid: blob(text([...LINES.slice(0, 7), "branch"])) },
-        { path: '"q"', oid: blob("quoted\n") },
-        { path: "link", oid: blob("../target") },
-        { path: "a.txt", oid: "deleted" },
-      ]),
-    );
-  });
-
-  it("marks a path under a file and a path that is now a directory as deleted", () => {
-    branchRepo();
-    rmSync(join(root, "docs"), { recursive: true });
-    write("docs", "now a file\n");
-    rmSync(join(root, "a.txt"));
-    mkdirSync(join(root, "a.txt"));
-    expect(branchHash(root)).toBe(
-      hashEntries([
-        { path: DOC, oid: "deleted" },
-        { path: "docs", oid: blob("now a file\n") },
-        { path: "a.txt", oid: "deleted" },
-      ]),
-    );
-  });
-
-  // A judge without `tools/lib/change-key.mjs` compares records with this content key: the value
-  // must stay the sha256 over `path\0blob-oid\n` of the branch's files, pinned here independently
-  // of the code. `branchKeys` accepts it and, while origin/main lacks that module, records it.
-  it("is the content key of branchKeys, which a record holds while the judge lacks the change key", () => {
-    branchRepo();
-    write("new.txt", "new\n");
-    const lines = (entries) => entries.map(([path, oid]) => `${path}\0${oid}\n`).join("");
-    const sha = (s) => createHash("sha256").update(s).digest("hex");
-    const branchDoc = blob(text([...LINES.slice(0, 7), "branch"]));
-    const expected = sha(
-      lines([
-        [DOC, branchDoc],
-        ["new.txt", blob("new\n")],
-      ]),
-    );
-    expect(branchHash(root)).toBe(expected);
-    expect(branchKeys(root)).toMatchObject({ content: expected, record: expected });
-    mergeMain(DOC, text(["main", ...LINES.slice(1)]));
-    const mergedDoc = blob(text(["main", ...LINES.slice(1, 7), "branch"]));
-    expect(branchKeys(root).content).toBe(
-      sha(
-        lines([
-          [DOC, mergedDoc],
-          ["new.txt", blob("new\n")],
-        ]),
-      ),
-    );
-    expect(branchKeys(root, [DOC]).content).toBe(sha(lines([[DOC, mergedDoc]])));
+    expect(branchFiles(root)).toEqual(['"q"', "a.txt", DOC, "link"]);
   });
 
   it("hashEntries is independent of input order and changes with any oid", () => {

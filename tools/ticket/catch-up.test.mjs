@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BASE_REF } from "../lib/bundle.mjs";
-import { branchKeys, mergeKeepsKey } from "../lib/change-key.mjs";
+import { changeKey, mergeKeepsKey } from "../lib/change-key.mjs";
 import { run } from "../lib/sh.mjs";
 import { branchFiles } from "../lib/source-hash.mjs";
 import { shipWait, syncBranch } from "./catch-up.mjs";
@@ -240,7 +240,7 @@ describe("shipWait: catch-up on the auto-merge path", () => {
 
   it("clean merge in a shared file: main edits a.txt away from the branch's hunk; updated on GitHub with the trial merge's tree, still armed", () => {
     // Review and proofs recorded with the change key of the branch as it waits.
-    const reviewed = branchKeys(w.local).change;
+    const reviewed = changeKey(w.local);
     w.moveMain("a.txt", `${LINES.slice(0, -1).join("\n")}\nEIGHT\n`);
     const { ops, record } = opsFor(w, { recorded: [reviewed, reviewed] });
     const result = shipWait(waitOf(w), ops);
@@ -284,8 +284,8 @@ describe("shipWait: catch-up on the auto-merge path", () => {
     expect(w.remoteHead()).toBe(w.head);
   });
 
-  it("clean merge in a shared file with a record holding the content key: disarmed, merged here", () => {
-    const recorded = [branchKeys(w.local).change, branchKeys(w.local).content];
+  it("clean merge in a shared file with a record holding another key (the content key of #155): disarmed, merged here", () => {
+    const recorded = [changeKey(w.local), "c".repeat(64)];
     w.moveMain("a.txt", `${LINES.slice(0, -1).join("\n")}\nEIGHT\n`);
     const { ops, record } = opsFor(w, { recorded });
     const error = thrown(() => shipWait(waitOf(w), ops));

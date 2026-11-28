@@ -73,7 +73,7 @@ export function cmdCoverage(args, ctx) {
   const prefix = ctx.policy.branchPrefix;
   const n = issueFromBranch(currentBranch(root), prefix);
   if (n === null) {
-    say(`coverage: not an ${branchPattern(prefix)} branch, nothing to check`);
+    say(`coverage: not on a ticket branch (${branchPattern(prefix)}), nothing to check`);
     return;
   }
   const { ids, criteria } = requireCoverage(

@@ -159,9 +159,31 @@ function writeBlobs(root: string, paths: readonly string[]): string[] {
 }
 
 /**
+ * The side of the submodule at `path`, a directory in the working tree: `160000` and its commit,
+ * the checked-out `HEAD`, else (not checked out: no `.git` in it, or no commit yet) the index's
+ * gitlink; null when the index holds no gitlink there. Stage 0's `gitlinkOid`
+ * (`tools/lib/source-hash.mjs`), so a trial merge's tree and the working tree key it alike (#430).
+ */
+function gitlinkSide(root: string, path: string): ChangeSide | null {
+  const entry = splitZ(git(root, ["ls-files", "-s", "-z", "--", path])).find(
+    (line) => line.startsWith("160000 ") && line.endsWith(`\t${path}`),
+  );
+  if (entry === undefined) return null;
+  const staged = entry.split(" ")[1] ?? "";
+  if (lstatOrNull(join(root, path, ".git")) === null) return { mode: "160000", oid: staged };
+  const head = spawnSync(
+    "git",
+    [...GIT_OPTIONS, "-C", path, "rev-parse", "--verify", "-q", "HEAD^{commit}"],
+    { cwd: root, env: pinnedEnv(), encoding: "utf8" },
+  );
+  return { mode: "160000", oid: head.status === 0 ? head.stdout.trim() : staged };
+}
+
+/**
  * What the working tree holds at each of `paths`: git's mode (an executable bit for the owner
- * gives `100755`) and blob id, a symlink's blob that of its target; a path that holds neither (gone,
- * under a file, a directory now) is left out.
+ * gives `100755`) and blob id, a symlink's blob that of its target, a submodule's commit
+ * (`gitlinkSide`); a path that holds none of them (gone, under a file, a plain directory) is left
+ * out.
  */
 function worktreeSides(root: string, paths: readonly string[]): Map<string, ChangeSide> {
   const sides = new Map<string, ChangeSide>();
@@ -174,6 +196,9 @@ function worktreeSides(root: string, paths: readonly string[]): Map<string, Chan
       sides.set(path, { mode: "120000", oid });
     } else if (stat?.isFile() === true) {
       regular.push({ path, mode: (stat.mode & 0o100) === 0 ? "100644" : "100755" });
+    } else if (stat?.isDirectory() === true) {
+      const side = gitlinkSide(root, path);
+      if (side !== null) sides.set(path, side);
     }
   }
   const oids = writeBlobs(

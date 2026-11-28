@@ -3,7 +3,7 @@
 import { accessSync, constants } from "node:fs";
 import { join } from "node:path";
 import { BASE_REF } from "../../lib/bundle.mjs";
-import { branchKeys } from "../../lib/change-key.mjs";
+import { changeKey } from "../../lib/change-key.mjs";
 import { bundleDir } from "../../lib/evidence-bundle.mjs";
 import { branchPattern, changedFiles, currentBranch, issueFromBranch } from "../../lib/git.mjs";
 import { ROOT } from "../../lib/sh.mjs";
@@ -53,7 +53,7 @@ function shipStart(ctx) {
   const n = issueFromBranch(branch, policy.branchPrefix);
   if (n === null) {
     throw new Refusal(
-      `"${branch}" is not an ${branchPattern(policy.branchPrefix)} branch`,
+      `"${branch}" is not a ticket branch (${branchPattern(policy.branchPrefix)})`,
       "start a ticket first: node tools/ticket.mjs start <N>",
     );
   }
@@ -166,7 +166,7 @@ function gateBeforePush(s) {
     read: readReview(ROOT, n),
     required: reviewRequired(reviewed),
     issue: n,
-    keys: branchKeys(ROOT, reviewed),
+    current: changeKey(ROOT, { files: reviewed }),
   });
   if (reviewErrors.length) {
     throw new Refusal(

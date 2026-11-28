@@ -19,6 +19,6 @@
   changes and the review findings not fixed, and appends the summary's `After merge` steps. A new
   PR gets the to-dos known before the `protected-paths` check and the ruleset are read, and one
   more edit only if the settled plan changes them; an open PR is edited once, after the plan
-  settles. The file sits outside `branchHash` and `sourceHash`, so fixing it stales neither the
+  settles. The file sits outside the change key and `sourceHash`, so fixing it stales neither the
   review nor the proofs. On a diff that changes only Markdown the file is optional; without it
   `ship` writes a `## Summary` marked as generated.

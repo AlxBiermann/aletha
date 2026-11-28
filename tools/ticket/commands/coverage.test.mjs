@@ -53,7 +53,9 @@ describe("coverage --root", () => {
       execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });
       const result = coverage(["--root", dir]);
       expect(result.stderr).toBe("");
-      expect(result.stdout).toBe(`coverage: not an ${PREFIX}<N>-… branch, nothing to check\n`);
+      expect(result.stdout).toBe(
+        `coverage: not on a ticket branch (${PREFIX}<N>-…), nothing to check\n`,
+      );
       expect(result.status).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -157,6 +159,7 @@ describe("coverage --root", () => {
       execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });
       const off = coverage(["--root", dir]);
       expect(off.status).toBe(0);
+      expect(last(off)).toBe(`coverage: not on a ticket branch (${PREFIX}<N>-…), nothing to check`);
       expect(last(off)).toMatch(pattern);
       execFileSync("git", ["checkout", "-q", "-b", `${PREFIX}7-probe`], { cwd: dir });
       const body = "## Proof criteria\n\n- [ ] **P1** one\n";

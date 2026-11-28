@@ -3,27 +3,15 @@
 // place it sits at. A proof run's `changeHash` and the review record's `changedHash` hold it. A
 // merge of `main` that changes another part of a file the branch changes leaves it unchanged; an
 // edit inside or within `CONTEXT_LINES` lines of the branch's hunks, a hand-resolved conflict, or
-// the branch's own next edit (moving a hunk included) changes it.
-//
-// Transition: records written before #263 hold the content key of #155 (`branchHash` in
-// `./source-hash.mjs`). `branchKeys` judges a record current when it holds either key, and writes
-// the change key only once the judge CI uses (origin/main's tools) has this module.
+// the branch's own next edit (moving a hunk included) changes it. A record holding any other key
+// (the content key of #155 that records before #263 hold included) is stale.
 import { createHash } from "node:crypto";
 import { BASE_REF } from "./bundle.mjs";
 import { ROOT, run } from "./sh.mjs";
-import {
-  branchFiles,
-  branchHash,
-  hashEntries,
-  keyedFiles,
-  worktreeObjects,
-} from "./source-hash.mjs";
+import { branchFiles, hashEntries, keyedFiles, worktreeObjects } from "./source-hash.mjs";
 
 /** Lines of context around each hunk: what decides "next to" (and what a reviewer is shown). */
 export const CONTEXT_LINES = 3;
-
-/** This module's path: origin/main having it means the judge in CI knows the change key. */
-const CHANGE_KEY_MODULE = "tools/lib/change-key.mjs";
 
 /**
  * Global git options of every call here: no lock, literal paths, no line-ending conversion, no
@@ -169,12 +157,13 @@ function treeObjects(root, treeish, paths) {
 
 /**
  * The after side of `paths`: the tree `tree`, or the working tree when it is null (its regular
- * files' blobs written to the object database, so the diff reads exactly what is on disk).
+ * files' blobs written to the object database, so the diff reads exactly what is on disk; a
+ * submodule as the tree holds it, `160000` and its commit, checked out or not, #430).
  */
 function afterObjects(root, tree, paths) {
   if (tree !== null) return treeObjects(root, tree, paths);
   const objects = new Map();
-  const how = { options: GIT_OPTIONS, write: true, env: ENV };
+  const how = { options: GIT_OPTIONS, write: true, env: ENV, gitlinks: true };
   for (const { path, mode, oid } of worktreeObjects(paths, root, how)) {
     if (mode !== null) objects.set(path, { mode, oid });
   }
@@ -211,27 +200,6 @@ export function changeKey(
     return { path, oid: fileEntry(...sides, hunksOf(root, ...sides)) };
   });
   return hashEntries(entries);
-}
-
-/** Whether the judge on origin/main (CI's `gate`) knows the change key: it has this module. */
-function judgeKnowsChangeKey(root = ROOT) {
-  return gitRun(root, ["cat-file", "-e", `${BASE_REF}:${CHANGE_KEY_MODULE}`]).code === 0;
-}
-
-/**
- * The keys of the branch at `root` over `files` (by default `branchFiles(root)`): `change`, the
- * change key; `content`, the content key of #155 (`branchHash`); `record`, the one a new record
- * holds: `change` once the judge on origin/main knows it, else `content`.
- */
-export function branchKeys(root = ROOT, files = branchFiles(root)) {
-  const change = changeKey(root, { files });
-  const content = branchHash(root, files);
-  return { change, content, record: judgeKnowsChangeKey(root) ? change : content };
-}
-
-/** Whether a recorded key is current against `keys` (`branchKeys`): either key matches. Pure. */
-export function keyCurrent(recorded, keys) {
-  return recorded === keys.change || recorded === keys.content;
 }
 
 /**

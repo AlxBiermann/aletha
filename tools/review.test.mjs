@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { branchKeys } from "./lib/change-key.mjs";
+import { changeKey } from "./lib/change-key.mjs";
+import { branchFiles, hashEntries, worktreeObjects } from "./lib/source-hash.mjs";
 import {
   cell,
   codeSpan,
@@ -19,6 +20,15 @@ import { ROOT } from "./lib/sh.mjs";
 
 const HASH = "a".repeat(64);
 const PATH = ".aletha/evidence/7/review.json";
+
+/** The content key of #155 (no tool computes it since #269): each branch file's blob id. */
+const contentKey = (root) =>
+  hashEntries(
+    worktreeObjects(branchFiles(root), root).map(({ path, oid }) => ({
+      path,
+      oid: oid ?? "deleted",
+    })),
+  );
 
 function review(overrides = {}) {
   return {
@@ -45,9 +55,7 @@ function finding(overrides) {
   return { severity: "major", file: "tools/x.mjs", line: 1, summary: "probe", ...overrides };
 }
 
-/** `branchKeys` of a checkout whose change key is HASH and content key another value. */
-const KEYS = { change: HASH, content: "c".repeat(64), record: HASH };
-const validate = (r, issue = 7) => validateReview(r, { issue, keys: KEYS });
+const validate = (r, issue = 7) => validateReview(r, { issue, current: HASH });
 
 describe("review validation", () => {
   it("accepts one complete, current file", () => {
@@ -178,7 +186,7 @@ describe("review requirement", () => {
 
 describe("review on the PR", () => {
   const read = (record) => ({ review: record, errors: [] });
-  const args = { issue: 7, keys: KEYS };
+  const args = { issue: 7, current: HASH };
 
   it("shows a valid record and no record on a Markdown-only diff", () => {
     expect(prReview({ read: read(review()), required: true, ...args })).toEqual({
@@ -296,7 +304,7 @@ describe("reviewCheck on another checkout", () => {
     expect(missing.output).toContain(`${PATH} is missing`);
 
     mkdirSync(join(root, ".aletha", "evidence", "7"), { recursive: true });
-    const record = review({ changedHash: branchKeys(root).record, findings: [] });
+    const record = review({ changedHash: changeKey(root), findings: [] });
     writeFileSync(join(root, PATH), JSON.stringify(record));
     expect(reviewCheck({}, root)).toMatchObject({ status: "pass" });
 
@@ -384,9 +392,9 @@ describe("reviewCheck with the branch prefix from the policy", () => {
   });
 });
 
-// The review record through the transition of #263: a record holds the change key or the content
-// key of #155; it is current while the one it holds matches. Real git in a temp repo whose `main`
-// is also origin/main; git reads no global config and no inherited GIT_* variable.
+// The review record's key (#263): current while it is the change key now; any other key, the content
+// key of #155 that records before #263 hold included, is stale (#269). Real git in a temp repo whose
+// `main` is also origin/main; git reads no global config and no inherited GIT_* variable.
 describe("branch change key", () => {
   let root;
   const PREFIX = loadPolicy().branchPrefix;
@@ -452,46 +460,30 @@ describe("branch change key", () => {
     write(PATH, JSON.stringify(review({ changedHash, findings: [] })));
   const status = () => reviewCheck({}, root);
 
-  it("accepts a record holding the content key or the change key while it matches", () => {
+  it("a record holding the content key of #155 is stale; the change key passes", () => {
     edit("a.mjs", 20, "export const v20 = 'branch';");
     commit("branch");
-    const keys = branchKeys(root);
-    expect(keys.change).not.toBe(keys.content);
-    expect(keys.record).toBe(keys.content);
-    for (const key of [keys.content, keys.change]) {
-      recordReview(key);
-      expect(status()).toMatchObject({ status: "pass" });
-    }
-    expect(recordedKeys(root, 7)).toEqual([keys.change]);
+    const current = changeKey(root);
+    const content = contentKey(root);
+    expect(content).not.toBe(current);
+    recordReview(content);
+    const stale = status();
+    expect(stale.status).toBe("fail");
+    expect(stale.output).toContain(
+      `"changedHash" is stale: the branch's own change differs from the reviewed one (its edit, or a merge of main inside or within 3 lines of its hunks; now ${current})`,
+    );
+    recordReview(current);
+    expect(status()).toMatchObject({ status: "pass" });
+    expect(recordedKeys(root, 7)).toEqual([current]);
   });
 
   it("keeps a change-key record current after main changes another part of a shared file", () => {
     edit("a.mjs", 20, "export const v20 = 'branch';");
     commit("branch");
-    const keys = branchKeys(root);
+    const reviewed = changeKey(root);
     expect(mergeMain(() => edit("a.mjs", 2, "export const v2 = 'main';"))).toBe(true);
-    recordReview(keys.change);
+    recordReview(reviewed);
     expect(status()).toMatchObject({ status: "pass" });
-    recordReview(keys.content);
-    const stale = status();
-    expect(stale.status).toBe("fail");
-    expect(stale.output).toContain(
-      `"changedHash" is stale: the branch's own change differs from the reviewed one (its edit, or a merge of main inside or within 3 lines of its hunks; now ${branchKeys(root).content})`,
-    );
-  });
-
-  it("records the content key until origin/main has tools/lib/change-key.mjs, then the change key", () => {
-    edit("a.mjs", 20, "export const v20 = 'branch';");
-    commit("branch");
-    const before = branchKeys(root);
-    expect(before.record).toBe(before.content);
-    git("switch", "-q", "main");
-    mkdirSync(join(root, "tools/lib"), { recursive: true });
-    write("tools/lib/change-key.mjs", "export {};\n");
-    commit("main gets the change key");
-    git("update-ref", "refs/remotes/origin/main", "main");
-    git("switch", "-q", `${PREFIX}7-probe`);
-    expect(branchKeys(root)).toEqual({ ...before, record: before.change });
   });
 
   // #172's case: git sees the edit right above the new row as a conflict; resolved by hand, the
@@ -501,7 +493,7 @@ describe("branch change key", () => {
     edit("a.mjs", 20, "export const v20 = 'branch';");
     edit(DOC, 9, "| branch row", true);
     commit("branch adds a row");
-    const reviewed = branchKeys(root).change;
+    const reviewed = changeKey(root);
     recordReview(reviewed);
     expect(status()).toMatchObject({ status: "pass" });
     rmSync(join(root, PATH));
@@ -512,7 +504,7 @@ describe("branch change key", () => {
     recordReview(reviewed);
     expect(status().output).toContain('"changedHash" is stale');
 
-    const again = branchKeys(root).change;
+    const again = changeKey(root);
     rmSync(join(root, PATH));
     expect(mergeMain(() => edit(DOC, 8, "| row 8, edited on main"))).toBe(true);
     recordReview(again);

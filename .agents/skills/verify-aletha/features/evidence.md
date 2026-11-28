@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-11-27
+last_verified: 2026-11-28
 status: verified
 ---
 
@@ -26,9 +26,10 @@ status: verified
   the branch changes against its merge base with `refs/remotes/origin/main` (committed or not,
   untracked included, `.aletha/evidence/` excluded), a text file by its hunks with 3 lines of
   context and the place each sits at, an added, deleted, binary or symlinked file by its whole
-  sides. Pure hashing in `packages/core/src/change-key.ts`, git in
-  `packages/cli/src/evidence/change-key.ts`. The content key of #155 is not computed: a run that
-  holds it is stale for the product.
+  sides, a submodule by `160000` and its commit (in the working tree the checked-out one, else the
+  index's gitlink, as a merged tree holds it, #430). Pure hashing in
+  `packages/core/src/change-key.ts`, git in `packages/cli/src/evidence/change-key.ts`. No other
+  key is computed, here or in Stage 0 (#269): a run that holds the content key of #155 is stale.
 - `evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>` runs
   the command with bash at the repo root, stderr interleaved, in the proof environment, the same
   as Stage 0's (both pinned to `fixtures/evidence/proof-env-cases.json`, #414): the parent's
@@ -46,7 +47,7 @@ status: verified
   `exitCode`, `sourceHash`, `changeHash`) only for a reason, by Stage 0's rule (`rewriteReason`
   in `packages/cli/src/evidence/rewrite.ts`, pure): `--refresh`, `no changeHash`,
   `the branch's change differs` (its `changeHash` is not the change key now; a run holding the
-  content key of #155 counts here, where Stage 0 says `recorded with the other key`),
+  content key of #155 counts here, in Stage 0 too),
   `exit code <old> → <new>`, `output matches /<regex>/ now` or `output no longer matches /<regex>/`
   (the `--expect-output` verdict of the fresh output against that of the stored transcript), in
   that order. Each run's line ends in `(transcript kept)` or `(transcript rewritten: <reason>)`. A
@@ -230,7 +231,7 @@ refused naming P3 and the path, and the page is gone.
 - `evidence check` has the rules of Stage 0's gate check `evidence` that any repository has, and
   lacks this repository's own: the frozen `criteria.json` and criteria coverage, the `summary.md`
   lint and requirement, and the rule that no stored proof runs the test suite stay in Stage 0.
-  The content key of #155 is not current here, where Stage 0 still accepts it.
+  A run holding the content key of #155 is stale in both.
   `packages/cli/src/evidence/check.test.ts` runs Stage 0's `checkRuns` (imported by URL) and the
   product's rule on the shared valid cases and on failed and stale runs and asserts the same
   verdict per run.

@@ -6,13 +6,21 @@ import { afterEach, describe, expect, it } from "vitest";
 import { EVIDENCE_RUN_ENV } from "../../evidence.mjs";
 import { POLICY_FILE, loadPolicy } from "../../lib/policy.mjs";
 import { ROOT } from "../../lib/sh.mjs";
-import { branchKeys } from "../../lib/change-key.mjs";
+import { changeKey } from "../../lib/change-key.mjs";
+import { branchFiles, hashEntries, worktreeObjects } from "../../lib/source-hash.mjs";
 import { SUMMARY_HINT } from "../../ticket/summary.mjs";
 import { check, checkRuns } from "./evidence.mjs";
 
 const HASH = "a".repeat(64);
-/** `branchKeys` of a checkout whose change key is HASH, with another content key. */
-const KEYS = { change: HASH, content: "c".repeat(64), record: HASH };
+
+/** The content key of #155 (no tool computes it since #269): each branch file's blob id. */
+const contentKey = (root) =>
+  hashEntries(
+    worktreeObjects(branchFiles(root), root).map(({ path, oid }) => ({
+      path,
+      oid: oid ?? "deleted",
+    })),
+  );
 
 function bundle(runOverrides = {}) {
   return {
@@ -38,14 +46,14 @@ const transcriptOf = () => "ok\n";
 
 describe("checkRuns", () => {
   it("accepts a current bundle", () => {
-    expect(checkRuns({ issue: 7, bundle: bundle(), keys: KEYS, transcriptOf })).toEqual([]);
+    expect(checkRuns({ issue: 7, bundle: bundle(), current: HASH, transcriptOf })).toEqual([]);
   });
 
-  it("reports a run whose changeHash matches neither key as stale, naming the re-run", () => {
+  it("reports a run whose changeHash is not the change key now as stale, naming the re-run", () => {
     const errors = checkRuns({
       issue: 7,
       bundle: bundle({ changeHash: "b".repeat(64) }),
-      keys: KEYS,
+      current: HASH,
       transcriptOf,
     });
     expect(errors).toEqual([
@@ -57,7 +65,7 @@ describe("checkRuns", () => {
     const errors = checkRuns({
       issue: 7,
       bundle: bundle({ changeHash: undefined }),
-      keys: KEYS,
+      current: HASH,
       transcriptOf,
     });
     expect(errors).toEqual([
@@ -67,29 +75,31 @@ describe("checkRuns", () => {
 
   it("keeps a run with the current changeHash current whatever its sourceHash", () => {
     const old = bundle({ sourceHash: "c".repeat(64) });
-    expect(checkRuns({ issue: 7, bundle: old, keys: KEYS, transcriptOf })).toEqual([]);
+    expect(checkRuns({ issue: 7, bundle: old, current: HASH, transcriptOf })).toEqual([]);
   });
 
-  it("branch change key: a run holding the content key of #155 is current while it matches", () => {
-    const content = bundle({ changeHash: KEYS.content });
-    expect(checkRuns({ issue: 7, bundle: content, keys: KEYS, transcriptOf })).toEqual([]);
+  it("reports a run holding the content key of #155 as stale", () => {
+    const content = bundle({ changeHash: "c".repeat(64) });
+    expect(checkRuns({ issue: 7, bundle: content, current: HASH, transcriptOf })).toEqual([
+      expect.stringContaining("P1: stale, the branch's own change differs from when it ran"),
+    ]);
   });
 
   it("reports a wrong exit code and accepts an expected failure", () => {
     const wrong = checkRuns({
       issue: 7,
       bundle: bundle({ exitCode: 1 }),
-      keys: KEYS,
+      current: HASH,
       transcriptOf,
     });
     expect(wrong).toEqual([expect.stringContaining("P1: exit 1, expected 0")]);
     const expected = bundle({ expectExit: 1, exitCode: 1 });
-    expect(checkRuns({ issue: 7, bundle: expected, keys: KEYS, transcriptOf })).toEqual([]);
+    expect(checkRuns({ issue: 7, bundle: expected, current: HASH, transcriptOf })).toEqual([]);
   });
 
   it("re-checks the output assertion against the transcript", () => {
     const asserted = bundle({ expectOutput: "^yes$" });
-    const errors = checkRuns({ issue: 7, bundle: asserted, keys: KEYS, transcriptOf });
+    const errors = checkRuns({ issue: 7, bundle: asserted, current: HASH, transcriptOf });
     expect(errors).toEqual([expect.stringContaining("P1: output does not match /^yes$/")]);
   });
 });
@@ -97,7 +107,7 @@ describe("checkRuns", () => {
 describe("checkRuns: a suite-running proof", () => {
   it("refuses a stored `pnpm gate` run expecting exit 0, naming the run id, the command and the re-capture, and nothing else about it", () => {
     const whole = bundle({ command: "pnpm gate", changeHash: undefined, exitCode: 1 });
-    const errors = checkRuns({ issue: 7, bundle: whole, keys: KEYS, transcriptOf });
+    const errors = checkRuns({ issue: 7, bundle: whole, current: HASH, transcriptOf });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(
       /^\.aletha\/evidence\/7\/evidence\.json: P1: runs the test suite on this tree \(`pnpm gate`\), which the exec gate already runs once; re-capture it with node tools\/evidence\.mjs run P1 "<claim>" -- <command>, the command: `pnpm gate --phase static` \(every static check\) or specific tests by path: /,
@@ -106,7 +116,7 @@ describe("checkRuns: a suite-running proof", () => {
 
   it("names the --only list without test for a gate that selects it", () => {
     const only = bundle({ command: "CI=1 pnpm gate --only lint,test 2>&1" });
-    const errors = checkRuns({ issue: 7, bundle: only, keys: KEYS, transcriptOf });
+    const errors = checkRuns({ issue: 7, bundle: only, current: HASH, transcriptOf });
     expect(errors).toEqual([
       expect.stringContaining(
         'P1: runs the test suite on this tree (`pnpm gate --only lint,test`), which the exec gate already runs once; re-capture it with node tools/evidence.mjs run P1 "<claim>" -- <command>, the command: `pnpm gate --only lint` (the same list without test)',
@@ -124,9 +134,9 @@ describe("checkRuns: a suite-running proof", () => {
       { command: "pnpm gate --only test", expectExit: 1, exitCode: 1 },
     ];
     for (const overrides of accepted) {
-      expect(checkRuns({ issue: 7, bundle: bundle(overrides), keys: KEYS, transcriptOf })).toEqual(
-        [],
-      );
+      expect(
+        checkRuns({ issue: 7, bundle: bundle(overrides), current: HASH, transcriptOf }),
+      ).toEqual([]);
     }
   });
 });
@@ -274,7 +284,7 @@ describe("check: summary.md", () => {
     git("commit", "-q", "-am", "change");
     mkdirSync(join(root, DIR), { recursive: true });
     writeFileSync(join(root, DIR, "P1.txt"), "ok\n");
-    const changeHash = branchKeys(root).record;
+    const changeHash = changeKey(root);
     const run = { ...bundle().runs[0], transcript: `${DIR}/P1.txt`, changeHash };
     writeFileSync(
       join(root, DIR, "evidence.json"),
@@ -359,21 +369,21 @@ describe("check: summary.md", () => {
     };
   }
 
-  it("changeHash with the content key: current after an unrelated main commit, stale after a merge that changes a branch file", () => {
-    const mergeMain = keyedRun((dir) => branchKeys(dir).content);
+  it("changeHash with the content key of #155: stale, also after a main commit that changes no branch file; the change key passes", () => {
+    const mergeMain = keyedRun(contentKey);
     mergeMain("unrelated.mjs", "x\n");
-    expect(check(root, {})).toEqual({ status: "pass", output: "1 proof runs current" });
-    mergeMain("a.mjs", withLine(1, "main").join("\n") + "\n");
-    expect(readFileSync(join(root, "a.mjs"), "utf8")).toBe(
-      ["main", ...lines.slice(1, 7), "branch"].join("\n") + "\n",
-    );
     const result = check(root, {});
     expect(result.status).toBe("fail");
     expect(result.output).toContain("P1: stale, the branch's own change differs");
+    const file = join(root, DIR, "evidence.json");
+    const record = JSON.parse(readFileSync(file, "utf8"));
+    record.runs[0].changeHash = changeKey(root);
+    writeFileSync(file, JSON.stringify(record));
+    expect(check(root, {})).toEqual({ status: "pass", output: "1 proof runs current" });
   });
 
   it("branch change key: a change-key run stays current after main changes another part of a branch file, not after an edit in its context", () => {
-    const mergeMain = keyedRun((dir) => branchKeys(dir).change);
+    const mergeMain = keyedRun(changeKey);
     mergeMain("a.mjs", withLine(1, "main").join("\n") + "\n");
     expect(check(root, {})).toEqual({ status: "pass", output: "1 proof runs current" });
     mergeMain("a.mjs", ["main", ...lines.slice(1, 5), "main six", "7", "8"].join("\n") + "\n");

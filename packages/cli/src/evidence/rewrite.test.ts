@@ -4,22 +4,14 @@ import { describe, expect, it } from "vitest";
 import { rewriteReason } from "./rewrite.ts";
 import type { RewriteInput } from "./rewrite.ts";
 
-// The product's rule against Stage 0's `rewriteReason` (`tools/evidence.mjs`) on the same inputs.
-// Stage 0 is given the keys it holds once the judge on origin/main knows the change key (every
-// checkout since #263): `record` and `change` are the product's key, `content` the content key of
-// #155, which the product does not compute.
+// The product's rule against Stage 0's `rewriteReason` (`tools/evidence.mjs`) on the same inputs:
+// both take the branch's change key now as `current` and compute no other key (#269).
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 
-interface Stage0Keys {
-  change: string;
-  content: string;
-  record: string;
-}
-
 // Imported by URL: tools/ is untyped Stage 0 ESM (and never imports packages/).
 const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/evidence.mjs")).href)) as {
-  rewriteReason: (input: Omit<RewriteInput, "current"> & { keys: Stage0Keys }) => string | null;
+  rewriteReason: (input: RewriteInput) => string | null;
 };
 
 const KEY = "a".repeat(64);
@@ -37,14 +29,6 @@ function input(over: Partial<RewriteInput> & { stored?: RewriteInput["stored"] }
     refresh: false,
     ...over,
   } satisfies RewriteInput;
-}
-
-/** Stage 0's reason for the same input. */
-function stage0Reason({ current, ...rest }: RewriteInput): string | null {
-  return stage0.rewriteReason({
-    ...rest,
-    keys: { change: current, content: CONTENT, record: current },
-  });
 }
 
 const CASES: [string, RewriteInput, string | null][] = [
@@ -125,14 +109,12 @@ const CASES: [string, RewriteInput, string | null][] = [
 describe("rewrite reason", () => {
   it.each(CASES)("rewrite reason: %s, the same as Stage 0's", (_name, given, expected) => {
     expect(rewriteReason(given)).toBe(expected);
-    expect(stage0Reason(given)).toBe(expected);
+    expect(stage0.rewriteReason(given)).toBe(expected);
   });
 
-  // The one difference: the product knows no content key, so a run that holds it is a run whose
-  // changeHash is not the change key now. Both rewrite it.
-  it("rewrite reason for a run holding the content key of #155: rewritten by both, named apart", () => {
+  it("rewrite reason for a run holding the content key of #155: the same from both", () => {
     const given = input({ stored: { changeHash: CONTENT, exitCode: 0 } });
     expect(rewriteReason(given)).toBe("the branch's change differs");
-    expect(stage0Reason(given)).toBe("recorded with the other key");
+    expect(stage0.rewriteReason(given)).toBe("the branch's change differs");
   });
 });

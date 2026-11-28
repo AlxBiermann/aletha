@@ -288,7 +288,7 @@ const stage0 = (await import(
   checkRuns: (input: {
     issue: number;
     bundle: EvidenceBundle;
-    keys: { change: string; content: string };
+    current: string;
     transcriptOf: (run: EvidenceRun) => string;
   }) => string[];
 };
@@ -314,8 +314,8 @@ function verdicts(lines: readonly string[]): Record<string, Verdict[]> {
   return byRun;
 }
 
-/** Both rules on the same runs, transcripts and change key (`content`: Stage 0's second key). */
-function both(runs: EvidenceRun[], transcriptOf: (run: EvidenceRun) => string, content = CURRENT) {
+/** Both rules on the same runs, transcripts and change key. */
+function both(runs: EvidenceRun[], transcriptOf: (run: EvidenceRun) => string) {
   const bundle: EvidenceBundle = { schema: 1, issue: ISSUE, runs };
   return {
     product: verdicts(
@@ -324,9 +324,7 @@ function both(runs: EvidenceRun[], transcriptOf: (run: EvidenceRun) => string, c
         stripVTControlCharacters,
       ),
     ),
-    stage0: verdicts(
-      stage0.checkRuns({ issue: ISSUE, bundle, keys: { change: CURRENT, content }, transcriptOf }),
-    ),
+    stage0: verdicts(stage0.checkRuns({ issue: ISSUE, bundle, current: CURRENT, transcriptOf })),
   };
 }
 
@@ -382,8 +380,8 @@ describe("evidence check against Stage 0's checkRuns", () => {
     expect(result.product).toEqual(result.stage0);
   });
 
-  it("differs from Stage 0 only where it is meant to: the content key of #155 is not current", () => {
-    const result = both([run("P1", { changeHash: OTHER })], () => "", OTHER);
-    expect(result).toEqual({ product: { P1: ["stale"] }, stage0: {} });
+  it("gives Stage 0's verdict on a run holding the content key of #155: stale for both", () => {
+    const result = both([run("P1", { changeHash: OTHER })], () => "");
+    expect(result).toEqual({ product: { P1: ["stale"] }, stage0: { P1: ["stale"] } });
   });
 });

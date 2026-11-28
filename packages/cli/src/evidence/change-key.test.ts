@@ -142,8 +142,6 @@ interface Case {
   readonly then: () => void;
   /** Whether the recorded key is still current afterwards. */
   readonly current: boolean;
-  /** Stage 0's trial-merge verdict (`mergeKeepsKey`) where it differs from `current`. */
-  readonly trialMerge?: boolean;
 }
 
 const DOC = "doc.md";
@@ -387,9 +385,20 @@ const CASES: readonly Case[] = [
       });
     },
     current: true,
-    // Stage 0's trial merge keys the gitlink by the merged tree (`160000`), its working-tree key
-    // by what is on disk (a directory, so no entry): it predicts stale where both keys stay equal.
-    trialMerge: false,
+  },
+  {
+    name: "a checked-out submodule gitlink; its checked-out commit moves after the record",
+    files: { "other.txt": "other\n" },
+    branch: () => {
+      gitOk("init", "-q", "-b", "main", "sub");
+      gitOk("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub one");
+      const head = gitOk("-C", "sub", "rev-parse", "HEAD").trim();
+      gitOk("update-index", "--add", "--cacheinfo", `160000,${head},sub`);
+    },
+    then: () => {
+      gitOk("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub two");
+    },
+    current: false,
   },
   {
     name: "250 added files, more than one git batch; main edits another file",
@@ -422,14 +431,14 @@ const CASES: readonly Case[] = [
 ];
 
 describe("changeHash equals Stage 0's change key", () => {
-  it.each(CASES)("$name", ({ files, branch, then, current, trialMerge = current }) => {
+  it.each(CASES)("$name", ({ files, branch, then, current }) => {
     repo(files);
     commit("branch", branch);
     recorded = bothKeys();
     then();
     const now = bothKeys();
     expect(staleReason(recorded, now) === null, "current by the product").toBe(current);
-    if (predicted !== null) expect(predicted, "Stage 0's trial merge").toBe(trialMerge);
+    if (predicted !== null) expect(predicted, "Stage 0's trial merge").toBe(current);
   });
 
   it("is the sha256 of nothing on a branch that changes nothing, and keys a subdirectory's file", () => {

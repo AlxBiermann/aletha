@@ -22,7 +22,6 @@ import {
   mergeKeepsKey,
   trialMerge,
 } from "./change-key.mjs";
-import { branchHash } from "./source-hash.mjs";
 
 const ORIGIN_MAIN = "refs/remotes/origin/main";
 const DOC = "docs/architecture.md";
@@ -106,12 +105,9 @@ describe("branch change key", () => {
     repo({ [DOC]: text(lines(30)) });
     commit("branch", () => replace(DOC, 20, "branch's line 20"));
     const before = key();
-    const content = branchHash(root);
     moveMain(() => insert(DOC, 2, ["", "A new paragraph from main.", ""]));
     expect(mergeMain()).toBe(true);
     expect(key()).toBe(before);
-    // The content key of #155 went stale on the same merge.
-    expect(branchHash(root)).not.toBe(content);
   });
 
   it("is unchanged after main adds a table row with four unchanged lines between it and the branch's row", () => {
@@ -257,6 +253,46 @@ describe("branch change key", () => {
     expect(untracked).not.toBe(mode);
     commit("branch commits everything");
     expect(key()).toBe(untracked);
+  });
+
+  it("keys a gitlink added without a checkout as a trial merge does: kept across a merge of main (#430)", () => {
+    repo({ "other.txt": "other\n" });
+    commit("branch: a gitlink, no checkout", () => {
+      mkdirSync(join(root, "sub"));
+      git("update-index", "--add", "--cacheinfo", `160000,${git("rev-parse", "HEAD").trim()},sub`);
+    });
+    const before = key();
+    expect(before).not.toBe(changeKey(root, { files: [] }));
+    moveMain(() => write("other.txt", "other, edited on main\n"));
+    expect(mergeKeepsKey(root, ORIGIN_MAIN, [before])).toBe(true);
+    expect(mergeMain()).toBe(true);
+    expect(key()).toBe(before);
+  });
+
+  it("keys a checked-out gitlink by its checked-out commit, kept across a merge of main (#430)", () => {
+    repo({ "other.txt": "other\n" });
+    commit("branch: a checked-out submodule", () => {
+      git("init", "-q", "-b", "main", "sub");
+      git("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub one");
+      const head = git("-C", "sub", "rev-parse", "HEAD").trim();
+      git("update-index", "--add", "--cacheinfo", `160000,${head},sub`);
+    });
+    const before = key();
+    // main moves without a checkout, so the submodule's directory never enters main's index.
+    const stdin = (args, input) =>
+      execFileSync("git", args, { cwd: root, input, encoding: "utf8" });
+    const blob = stdin(["hash-object", "-w", "--stdin"], "other, edited on main\n").trim();
+    const tree = stdin(["mktree"], `100644 blob ${blob}\tother.txt\n`).trim();
+    git(
+      "update-ref",
+      ORIGIN_MAIN,
+      git("commit-tree", tree, "-p", "main", "-m", "main moves").trim(),
+    );
+    expect(mergeKeepsKey(root, ORIGIN_MAIN, [before])).toBe(true);
+    expect(mergeMain()).toBe(true);
+    expect(key()).toBe(before);
+    git("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub two");
+    expect(key()).not.toBe(before);
   });
 
   it("is the same in a fresh clone at the merge commit, as CI checks it out, as before the merge", () => {
