@@ -29,9 +29,9 @@ status: verified
   `packages/core/src/gate-config.ts`.
 - `stop` is for `aletha hook stop` (feature map `hook-stop`), which ends the reason of a blocked
   stop with `stop.next`, gives a red session `stop.rounds` blocks in a row and ends the last one,
-  the hand-over round, with `stop.handoff`, and does not run the checks `stop.skip` names; `gate
-run` validates it and otherwise ignores it.
-  `stop` is an object with the optional keys `next`, `rounds`, `handoff` and `skip` (schema and readers in
+  the hand-over round, with `stop.handoff`, and does not run the checks `stop.skip` names;
+  `gate run` validates it and otherwise ignores it. `stop` is an object with the optional keys
+  `next`, `rounds`, `handoff` and `skip` (schema and readers in
   `packages/core/src/stop-guard.ts`). `next`: not blank, no NUL byte, one line (a `\n` or `\r` is
   refused with
   `stop.next: must be one line`), and no `{name}` (word characters, `.`, `-` between braces) but
@@ -232,8 +232,10 @@ run` validates it and otherwise ignores it.
   module: `runGate(configPath, { cwd, root, only, phase, env, changed, base, budgetSeconds, cliEntry, durations, fix, clock })`
   returns a promise of `{ report, green }` (with `fix` also `fixes`, the number of `autofix`
   commands it started; and `outOfBudget`, the ids in file order, when the run is red and every
-  red check is one the budget cut off: timed out, not run, or not run after its autofix timed out,
-  so nothing that finished is red; `aletha hook stop` lets such a stop through, #209) and rejects
+  red check is one the budget cut off: killed at the budget (a check that exited by itself as the
+  budget ran out counts as finished, `packages/cli/src/gate/run-exec.test.ts`), not run, or not
+  run after its autofix timed out, so nothing that finished is red; `aletha hook stop` lets such a
+  stop through, #209) and rejects
   with `GateRefusal` carrying the refusal
   text, also when a selected check is a built-in and neither `cliEntry` nor `process.argv[1]`
   names the CLI; `readGateConfig(configPath, judge)` returns the parsed config of

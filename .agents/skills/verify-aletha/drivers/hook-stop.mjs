@@ -462,12 +462,13 @@ function driveNext(dir) {
 }
 
 /**
- * `skip.json` (`red.json` plus `stop.skip` naming `always-red`): the red check is not run, so the
- * stop goes; `skip-unknown.json` names a check it does not have, which the gate refuses.
+ * `skip.json` (`red.json` plus `waits`, which never ends, and `stop.skip` naming `always-red` and
+ * `waits`): neither runs, so the stop goes; `skip-unknown.json` names a check it does not have,
+ * which the gate refuses.
  */
 function driveSkip(dir) {
   expectHook({
-    label: "stop.skip leaves always-red out: the stop gate is green, allowed",
+    label: "stop.skip leaves the red always-red and the hanging waits out: green, allowed",
     args: ["--harness", "claude", "--config", "skip.json"],
     dir,
     stdin: FRESH,
@@ -483,7 +484,7 @@ function driveSkip(dir) {
 }
 
 /**
- * `cut-off.json` (budget 2 s; `waits` waits for a file that never appears): nothing that finished
+ * `cut-off.json` (budget 5 s; `waits` waits for a file that never appears): nothing that finished
  * is red, so the stop goes with the unfinished checks named on stderr and the loop guard's state
  * as it was. `red-cut-off.json`: a check finished red before the budget ran out, so it blocks.
  */
@@ -498,7 +499,7 @@ function driveBudget(dir) {
     out: claudeBlock(RED_REASON),
   });
   const unfinished =
-    /^hook stop: the gate's budget ended before waits, after finished and no check that finished is red, so the stop goes through without a verdict on them; the gate before the merge runs every check in full\. The loop guard's count is unchanged\.\n$/;
+    /^hook stop: the gate's budget ended before waits, after finished and no check that finished is red, so the stop goes through without a verdict on them; leave them to the gate before the merge\. The loop guard's count is unchanged\.\n$/;
   for (const [harness, out] of [
     ["claude", ""],
     ["omp", '{"block":false}\n'],
@@ -519,7 +520,7 @@ function driveBudget(dir) {
     args: ["--harness", "claude", "--config", "red-cut-off.json"],
     dir,
     stdin: FRESH,
-    out: /^\{"decision":"block","reason":"✖ red-first\\n✖ waits\\n\\n✖ red-first\\nred on purpose\\nfix: make it green\\n\\n✖ waits\\ntimed out after the gate's budget of 2 s\\n/,
+    out: /^\{"decision":"block","reason":"✖ red-first\\n✖ waits\\n\\n✖ red-first\\nred on purpose\\nfix: make it green\\n\\n✖ waits\\ntimed out after the gate's budget of 5 s\\n/,
   });
   expectState(dir, counted, "that block counts as round 1");
 }

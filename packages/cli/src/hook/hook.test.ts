@@ -264,7 +264,11 @@ describe("hook stop: the case table", () => {
     const cutOff: GateRunner = () => Promise.resolve({ report, green: false, outOfBudget: ["b"] });
     const dir = repo();
     await stop(dir, FRESH, red);
-    expect((await stop(dir, ACTIVE, cutOff)).stderr).toBe(unfinishedNote(["b"]));
+    expect((await stop(dir, ACTIVE, cutOff)).stderr).toBe(
+      "hook stop: the gate's budget ended before b finished and no check that finished is red, " +
+        "so the stop goes through without a verdict on it; leave it to the gate before the " +
+        "merge. The loop guard's count is unchanged.\n",
+    );
     expect((await stop(dir, ACTIVE, red)).reason).toBe(`${RED_REPORT}\n\n${ticketNext(7)}`);
     expect(readState(dir)).toMatchObject({ blocks: 2, handoff: false });
   });

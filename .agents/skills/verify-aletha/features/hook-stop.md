@@ -35,9 +35,10 @@ status: verified
   gate (a whole test suite) is left to the gate before the merge; the report then lists only the
   checks that ran. Without it every check runs.
 - A run the budget cut off before any check that finished was red (`runGate`'s `outOfBudget`: every
-  red check timed out or was not run) is no verdict on the change (#209): the stop is allowed in
-  the harness's allow format, stderr says
-  `hook stop: the gate's budget ended before <ids> finished and no check that finished is red, so the stop goes through without a verdict on them; the gate before the merge runs every check in full. The loop guard's count is unchanged.`
+  red check was killed by the budget or not run; one that exited by itself as the budget ran out
+  counts as finished) is no verdict on the change (#209): the stop is allowed in the harness's
+  allow format, stderr says
+  `hook stop: the gate's budget ended before <ids> finished and no check that finished is red, so the stop goes through without a verdict on them; leave them to the gate before the merge. The loop guard's count is unchanged.`
   (`it` for one check), and the loop guard's state is neither counted nor cleared. A run with a
   check that finished red blocks as before, its report also naming the checks timed out or not
   run. What keeps an unjudged change from merging is outside the hook: the gate the repository
@@ -194,9 +195,10 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop`. Each step c
 `always-red`, which prints `red on purpose` with `fix: make it green`; `next.json`, `red.json` plus
 `stop.next` with `{issue}` twice; `handoff.json`, `red.json` plus `stop.rounds` 2 and
 `stop.handoff` with `{issue}` and `{rounds}`; `green.json`; `changing.json`, whose check prints
-another random number every run; `skip.json`, `red.json` plus `stop.skip` naming `always-red`;
-`skip-unknown.json`, whose `stop.skip` names `nope`; `cut-off.json`, budget 2 s, `quick`, then
-`waits`, which waits for a file that never appears, then `after`; `red-cut-off.json`, budget 2 s,
+another random number every run; `skip.json`, budget 5 s, `red.json`'s checks plus `waits`,
+which waits for a file that never appears, and `stop.skip` naming `always-red` and `waits`;
+`skip-unknown.json`, whose `stop.skip` names `nope`; `cut-off.json`, budget 5 s, `quick`, then
+`waits`, then `after`; `red-cut-off.json`, budget 5 s,
 `red-first`, which prints `red on purpose`, then `waits`) into an `aletha-verify-*`
 temp directory, commits it on `main`, points `refs/remotes/origin/main` at that commit and checks
 out `bot/7-probe`. It asserts the whole stdout and the exit code of each call: Claude Code and omp
@@ -225,7 +227,7 @@ allowed and removes the saved
 state, `status: "error"` is blocked, a green gate gets `{}`. Codex blocks the red gate with
 `{"decision":"block",…}` and records `thr_123`; one `stop_hook_active` continuation blocks, the
 next is the hand-over round, the one after it is released with `{}`, and a green gate gets `{}`.
-`skip.json` is allowed (its only check left is green); `skip-unknown.json` blocks with the gate's
+`skip.json` is allowed (the only check left is green; without the skip the red check would block); `skip-unknown.json` blocks with the gate's
 refusal `stop.skip.0: no check has the id "nope"`. After a red block (state `blocks` 1),
 `cut-off.json` is allowed under Claude Code and omp with
 `hook stop: the gate's budget ended before waits, after finished and no check that finished is red, …`
@@ -285,7 +287,9 @@ stop with `red-first`'s output and `waits` timed out, counted as round 1.
   turn interrupted after two or more blocks leaves a state with a hash, and the next turn's first
   red stop with the same report gets the hand-over block, or, after an interrupted hand-over round
   (`"handoff": true`), is released without a block (a different `session_id` would count
-  as a new session; Cursor's stays the same across turns). Cursor's docs count `loop_count` "for
+  as a new session; Cursor's stays the same across turns). A stop the budget cut off (#209) also
+  ends a turn with the state left as it was, `"handoff": true` included, so without `active` the
+  next red stop is released the same way. Cursor's docs count `loop_count` "for
   this conversation" and do not say that a new user message resets it. The Cursor codec therefore
   removes the state when the user aborts, so an interrupted loop leaves nothing behind either way;
   only a turn that ends otherwise in the middle of a loop (Cursor's own `loop_limit`, a crash)

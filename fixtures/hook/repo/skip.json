@@ -1,12 +1,14 @@
 {
   "schema": 1,
+  "budgetSeconds": 5,
   "checks": [
     { "id": "always-green", "run": "node -e \"process.exit(0)\"" },
     {
       "id": "always-red",
       "run": "node -e \"console.log('red on purpose'); process.exit(1)\"",
       "fix": "make it green"
-    }
+    },
+    { "id": "waits", "run": "while [ ! -e .aletha/.cache/never ]; do sleep 0.1; done" }
   ],
-  "stop": { "skip": ["always-red"] }
+  "stop": { "skip": ["always-red", "waits"] }
 }

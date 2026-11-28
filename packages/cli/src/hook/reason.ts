@@ -49,8 +49,8 @@ export function unfinishedNote(checks: readonly string[]): string {
   const them = checks.length === 1 ? "it" : "them";
   return (
     `hook stop: the gate's budget ended before ${checks.join(", ")} finished and no check that ` +
-    `finished is red, so the stop goes through without a verdict on ${them}; the gate before the ` +
-    "merge runs every check in full. The loop guard's count is unchanged.\n"
+    `finished is red, so the stop goes through without a verdict on ${them}; leave ${them} to the ` +
+    "gate before the merge. The loop guard's count is unchanged.\n"
   );
 }
 
