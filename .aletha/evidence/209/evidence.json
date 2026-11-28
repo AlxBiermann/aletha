@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 209,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "hook-stop driver drives stop.skip with a hanging check, the budget cut-off allow with the state kept, and the block after a finished red check",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop",
+      "expectExit": 0,
+      "expectOutput": "^## stop\\.skip leaves the red always-red and the hanging waits out: green, allowed\\n[^\\n]*\\nexit 0\\nok[\\s\\S]*^## claude: budget cut off, nothing finished red: allowed, waits and after named on stderr\\n[^\\n]*\\nhook stop: the gate.s budget ended before waits, after finished[^\\n]*\\nexit 0\\nok[\\s\\S]*^## a cut-off stop leaves the loop guard.s state as it was\\n[^\\n]*\\n\\{\"session\":null,\"hash\":null,\"blocks\":1,\"handoff\":false\\}\\nok[\\s\\S]*^## budget cut off after red-first finished red: blocked\\n[^\\n]*\\n\\{\"decision\":\"block\"[\\s\\S]*^drive hook-stop: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/209/P1.txt",
+      "sourceHash": "53382ce2893dcc76dbb3b7c9727f7d8712fa45455a94ed4bb26379c59f438f64",
+      "changeHash": "0f635c165d49e60b4964662c567c79d0d3655d93ebf70512937a4a670f0f15a7"
+    },
+    {
+      "id": "P2",
+      "claim": "the hook, stop-guard, gate-config and runner tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/hook.test.ts packages/core/src/stop-guard.test.ts packages/core/src/gate-config.test.ts packages/cli/src/gate/run.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Test Files +4 passed \\(4\\)\\n +Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/209/P2.txt",
+      "sourceHash": "53382ce2893dcc76dbb3b7c9727f7d8712fa45455a94ed4bb26379c59f438f64",
+      "changeHash": "0f635c165d49e60b4964662c567c79d0d3655d93ebf70512937a4a670f0f15a7"
+    },
+    {
+      "id": "P3",
+      "claim": "a stop.skip naming no check is refused at stop.skip.0",
+      "command": "node packages/cli/src/bin.ts gate run --config fixtures/hook/repo/skip-unknown.json",
+      "expectExit": 1,
+      "expectOutput": "^  stop\\.skip\\.0: no check has the id \"nope\"$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/209/P3.txt",
+      "sourceHash": "53382ce2893dcc76dbb3b7c9727f7d8712fa45455a94ed4bb26379c59f438f64",
+      "changeHash": "0f635c165d49e60b4964662c567c79d0d3655d93ebf70512937a4a670f0f15a7"
+    },
+    {
+      "id": "P4",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/209/P4.txt",
+      "sourceHash": "53382ce2893dcc76dbb3b7c9727f7d8712fa45455a94ed4bb26379c59f438f64",
+      "changeHash": "0f635c165d49e60b4964662c567c79d0d3655d93ebf70512937a4a670f0f15a7"
+    }
+  ]
+}

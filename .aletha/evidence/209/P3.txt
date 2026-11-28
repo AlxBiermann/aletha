@@ -1,0 +1,2 @@
+gate config invalid: fixtures/hook/repo/skip-unknown.json
+  stop.skip.0: no check has the id "nope"
