@@ -1,9 +1,9 @@
 // `## Scope` of a ticket (#158): the paths its PR will change, one backticked glob per bullet, and
 // the transition for tickets filed before the grammar reached `main`. Pure; no IO.
 //
-// The parsed Scope is the ticket's promise, read by tools that plan work; nothing compares a PR's
-// changed files with it (docs/architecture/ticket-tracker.md).
-import { UNSUPPORTED_GLOB } from "../lib/glob.mjs";
+// The parsed Scope is the ticket's promise, read by tools that plan work; `ship` reports the
+// changed files outside it and never refuses for them (docs/architecture/ticket-tracker.md).
+import { UNSUPPORTED_GLOB, firstMatch } from "../lib/glob.mjs";
 
 /** The format every non-blank line of `## Scope` follows. */
 const SCOPE_FORMAT = '"- `<glob>` [note]"';
@@ -86,6 +86,25 @@ export function legacyScopeNotice(n, scope, repo) {
   const { errors } = parseScope(scope);
   if (errors.length === 0) return null;
   return `#${n}: notice: "## Scope" predates the Scope grammar (${errors[0]}); accepted as written. Rewrite it as ${SCOPE_FORMAT} bullets: gh issue edit ${n} -R ${repo} --body-file <file>`;
+}
+
+/**
+ * `ship`'s Scope report (#196): of `files` (the files the branch changes), the ones that no glob
+ * of the ticket's `## Scope` text `scope` matches, read as `start`'s overlap check reads it
+ * (`parseScope`, `tools/lib/glob.mjs`'s subset, case ignored). `evidenceDir`, the bundle `ship`
+ * commits itself, is always in Scope. Returns `{ outside, lines }`: those files and the lines
+ * `ship` prints, one per file; a Scope that does not parse (a legacy prose one, or none) is not
+ * compared, and one line says so. A report only: it changes nothing about the merge path.
+ */
+export function scopeReport({ files, scope, evidenceDir }) {
+  const { entries, errors } = parseScope(scope ?? "");
+  if (errors.length > 0) {
+    const why = `${errors[0]}; this ticket's Scope is not in the bullet grammar`;
+    return { outside: [], lines: [`ship: outside Scope not checked: ${why}`] };
+  }
+  const globs = [`${evidenceDir}/**`, ...entries.map((entry) => entry.glob)];
+  const outside = files.filter((file) => firstMatch(file, globs) === null);
+  return { outside, lines: outside.map((file) => `ship: outside Scope: ${file}`) };
 }
 
 // Overlap (#160): whether two globs of `tools/lib/glob.mjs`'s subset can match one common path.

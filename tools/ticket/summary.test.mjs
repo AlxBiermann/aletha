@@ -452,6 +452,17 @@ describe("owner todos", () => {
       'Review left 1 finding not fixed in this PR (follow-up ticket, wontfix or no resolution), see "Review".',
     ]);
   });
+
+  it("names the changed files outside Scope in one to-do, after the overlap one", () => {
+    const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: null, armed: false });
+    const outsideScope = ["README.md", "tools/x.mjs"];
+    expect(todos({ plan, overlap: "Started while …", outsideScope })).toEqual([
+      MERGE_TODOS.auto,
+      "Started while …",
+      "2 changed files are outside the ticket's Scope: `README.md`, `tools/x.mjs`. A report only: check that this ticket needed the change; the merge path does not depend on the Scope.",
+    ]);
+    expect(todos({ plan, outsideScope: [] })).toEqual([MERGE_TODOS.auto]);
+  });
 });
 
 describe("overlap todo", () => {
@@ -584,7 +595,7 @@ describe("PR body order", () => {
   };
   const MACHINE = ["Proof criteria", "Evidence", "Review", "Protected paths", "Identity"];
 
-  function body(decision, hitsOf = hits.slice(0, 2)) {
+  function body(decision, hitsOf = hits.slice(0, 2), extra = {}) {
     const parts = {
       issue: 7,
       summary: decision,
@@ -600,6 +611,7 @@ describe("PR body order", () => {
       facts: shared,
       opener: null,
       policy,
+      ...extra,
     };
     return shipPrBody(
       parts,
@@ -663,5 +675,15 @@ describe("PR body order", () => {
     const merged = mergePrBody(second, fallback);
     expect(merged).not.toContain("## Changes");
     expect(merged.endsWith("## Notes\n\nSee the owner checklist.\n")).toBe(true);
+  });
+
+  it("the PR body's to-dos name the files outside Scope, and hold no such item without them", () => {
+    const todoOf = (text) => parseSections(text).sections.get("What you need to do");
+    const outside = todoOf(body(written, [], { outsideScope: ["README.md"] }));
+    expect(outside).toContain(
+      "- 1 changed file is outside the ticket's Scope: `README.md`. A report only: check that this ticket needed the change; the merge path does not depend on the Scope.",
+    );
+    expect(todoOf(body(written, [], { outsideScope: [] }))).not.toContain("outside the ticket's");
+    expect(todoOf(body(written, []))).not.toContain("outside the ticket's");
   });
 });
