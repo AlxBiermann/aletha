@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 559,
+  "reviewer": "omp task Ticket559.Review559",
+  "changedHash": "e6d5c6e5686b69fbdb48e293b824b532f699b7d64498d344e3a05fbe70713799",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/skills.mjs",
+      "line": 514,
+      "summary": "INDICATOR leaves out the flow indicator `,`, so Stage 0 accepts `name: ,x` (read as \",x\"), which YAML refuses because a plain scalar cannot start with a c-indicator. The ticket asks Stage 0 to refuse a value that starts with a flow indicator, so add `,` to the character class and add `,x` to the rejecting loop in tools/gate/checks/skills.test.mjs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/559/summary.md",
+      "line": 23,
+      "summary": "The Risks list of forms the guard does not see is incomplete: `fork` used as a value (`const f = cp.fork; f(\"./x.mjs\")`, which the real rolldown build accepted when I tried it) and a destructured `const [node] = process.argv` both get through. Name them in this Risks bullet and in the 'Not read' sentence of docs/architecture/promote.md:150.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/skills-lint.mjs",
+      "line": 20,
+      "summary": "The feature map (features/skills-lint.md:19-24) says a `--root` that is not a folder is refused with `cannot read --root <dir>: no such folder` and that a `[dir]` must lie inside the root, but driveRoot has no case for either. Add an expectExact case for each, for example `skills lint --root nope` (exit 1) and `skills lint .. --root .` in `sub/` (exit 1, 'leads out of the repository').",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/skills-lint.mjs",
+      "line": 22,
+      "summary": "driveRoot filters the GIT_* variables by hand and throws a plain Error when `git init` fails, although drive.mjs already exports `ENV` and `gitAt`, which throws DriveFailure. Use `gitAt([\"init\", \"-q\"], root, date)` (or spawn with `ENV`) so the driver follows the shared helpers.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/skills.mjs",
+      "line": 529,
+      "summary": "A double-quoted value that holds a literal tab, which YAML allows, is refused as 'a double-quoted value may use only the escapes JSON knows'. The refusal fails closed, but the message names the wrong cause; give a message that names control characters, or accept a tab.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/promote-code.mjs",
+      "line": 764,
+      "summary": "In moduleOf the store-path regex starts with `(?:^|\\/)`, so any repo-tracked path ending in `/node_modules/.pnpm/<x>/node_modules/zod/...` would be normalised to zod's pinned module. The per-module duplicate check limits this while the real zod line is in the bundle. sourcesByLine already makes sources root-relative, so anchor the regex as `^node_modules\\/\\.pnpm\\/`.",
+      "resolution": "wontfix: in a scratch copy node_modules is a symlink, so the real-path sources start with `../`; an anchored pattern would refuse every such build, and the exact-text pin with the per-module all-or-nothing rule still bounds it (reviewer accepted in round 2)"
+    }
+  ]
+}

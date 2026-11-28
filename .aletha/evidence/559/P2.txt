@@ -21,7 +21,7 @@ ok
 
 ## --durations: each check's line ends with its seconds; the rest is unchanged
 $ aletha gate run --config green.json --durations   (cwd: temp copy)
-✔ always-green (0.0 s)
+✔ always-green (0.1 s)
 
 gate: GREEN
 exit 0
@@ -29,8 +29,8 @@ ok
 
 ## --durations on a red gate: same exit code, details and last line
 $ aletha gate run --config red.json --durations   (cwd: temp copy)
-✔ always-green (0.0 s)
-✖ always-red (0.0 s)
+✔ always-green (0.1 s)
+✖ always-red (0.1 s)
 
 ✖ always-red
 red on purpose
@@ -320,7 +320,7 @@ ok
 
 ## --durations with --changed: a skipped check shows (0.0 s)
 $ aletha gate run --changed --config changed.json --durations   (cwd: temp copy)
-✖ docs (0.0 s)
+✖ docs (0.1 s)
 – code (no changed files) (0.0 s)
 
 ✖ docs

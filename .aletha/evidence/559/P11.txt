@@ -31,6 +31,18 @@ skills lint: 1 finding(s) in 1 skill(s)
 exit 1
 ok
 
+## with --root, a directory out of the named folder is refused
+$ aletha skills lint .. --root .   (cwd: temp copy)
+skills lint: .. leads out of the repository; lint the skills where they live
+exit 1
+ok
+
+## a --root that is no folder is refused
+$ aletha skills lint --root nope   (cwd: temp copy)
+skills lint: cannot read --root nope: no such folder
+exit 1
+ok
+
 ## shared case invalid/body--length is refused as pinned
 $ aletha skills lint .   (cwd: temp copy)
 long-body/SKILL.md: body has 599 lines, at most 500 allowed; move detail into references/
