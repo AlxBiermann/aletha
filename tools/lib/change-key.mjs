@@ -163,7 +163,7 @@ function treeObjects(root, treeish, paths) {
 function afterObjects(root, tree, paths) {
   if (tree !== null) return treeObjects(root, tree, paths);
   const objects = new Map();
-  const how = { options: GIT_OPTIONS, write: true, env: ENV, gitlinks: true };
+  const how = { options: GIT_OPTIONS, write: true, env: ENV };
   for (const { path, mode, oid } of worktreeObjects(paths, root, how)) {
     if (mode !== null) objects.set(path, { mode, oid });
   }

@@ -158,6 +158,25 @@ function writeBlobs(root: string, paths: readonly string[]): string[] {
   return oids;
 }
 
+/** git's repository-local variables (`git rev-parse --local-env-vars`). */
+const LOCAL_ENV_VARS: readonly string[] = [
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_CONFIG",
+  "GIT_CONFIG_PARAMETERS",
+  "GIT_CONFIG_COUNT",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_IMPLICIT_WORK_TREE",
+  "GIT_GRAFT_FILE",
+  "GIT_INDEX_FILE",
+  "GIT_NO_REPLACE_OBJECTS",
+  "GIT_REPLACE_REF_BASE",
+  "GIT_PREFIX",
+  "GIT_SHALLOW_FILE",
+  "GIT_COMMON_DIR",
+];
+
 /**
  * The side of the submodule at `path`, a directory in the working tree: `160000` and its commit,
  * the checked-out `HEAD`, else (not checked out: no `.git` in it, or no commit yet) the index's
@@ -171,10 +190,15 @@ function gitlinkSide(root: string, path: string): ChangeSide | null {
   if (entry === undefined) return null;
   const staged = entry.split(" ")[1] ?? "";
   if (lstatOrNull(join(root, path, ".git")) === null) return { mode: "160000", oid: staged };
+  // git's repository-local variables (`git rev-parse --local-env-vars`) unset, as `git submodule`
+  // does: inherited from a hook (`GIT_DIR`, `GIT_INDEX_FILE`) they would point at the parent.
+  const env = Object.fromEntries(
+    Object.entries(pinnedEnv()).filter(([name]) => !LOCAL_ENV_VARS.includes(name)),
+  );
   const head = spawnSync(
     "git",
     [...GIT_OPTIONS, "-C", path, "rev-parse", "--verify", "-q", "HEAD^{commit}"],
-    { cwd: root, env: pinnedEnv(), encoding: "utf8" },
+    { cwd: root, env, encoding: "utf8" },
   );
   return { mode: "160000", oid: head.status === 0 ? head.stdout.trim() : staged };
 }

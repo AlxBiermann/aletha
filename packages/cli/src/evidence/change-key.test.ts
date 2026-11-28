@@ -448,4 +448,26 @@ describe("changeHash equals Stage 0's change key", () => {
     write("sub dir/ä.txt", "new\n");
     expect(bothKeys()).not.toBe("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
   });
+
+  it("keys a checked-out submodule by its own HEAD under an inherited GIT_DIR, as in a git hook", () => {
+    repo({ "other.txt": "other\n" });
+    commit("branch: a checked-out submodule", () => {
+      gitOk("init", "-q", "-b", "main", "sub");
+      gitOk("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub one");
+      const head = gitOk("-C", "sub", "rev-parse", "HEAD").trim();
+      gitOk("update-index", "--add", "--cacheinfo", `160000,${head},sub`);
+    });
+    const plain = bothKeys();
+    vi.stubEnv("GIT_DIR", join(root, ".git"));
+    expect(bothKeys()).toBe(plain);
+  });
+
+  it("keys a file replaced by a plain directory as deleted in both", () => {
+    repo({ "a.txt": "a\n", "other.txt": "other\n" });
+    const before = bothKeys();
+    rmSync(join(root, "a.txt"));
+    mkdirSync(join(root, "a.txt"));
+    write("a.txt/inner.txt", "inner\n");
+    expect(bothKeys()).not.toBe(before);
+  });
 });

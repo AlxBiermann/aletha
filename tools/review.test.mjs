@@ -21,7 +21,7 @@ import { ROOT } from "./lib/sh.mjs";
 const HASH = "a".repeat(64);
 const PATH = ".aletha/evidence/7/review.json";
 
-/** The content key of #155 (no tool computes it since #269): each branch file's blob id. */
+/** The content key of #155 (no tool computes it since #269), on a branch without a submodule. */
 const contentKey = (root) =>
   hashEntries(
     worktreeObjects(branchFiles(root), root).map(({ path, oid }) => ({

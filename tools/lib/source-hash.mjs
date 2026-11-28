@@ -11,6 +11,30 @@ const OID = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 const HASH_BATCH = 200;
 /** git's modes of a regular file. */
 const REGULAR = new Set(["100644", "100755"]);
+/**
+ * git's repository-local variables (`git rev-parse --local-env-vars`), unset for the call inside a
+ * submodule, as `git submodule` does: inherited from a hook (`GIT_DIR`, `GIT_INDEX_FILE`) they
+ * would point it at the parent repository.
+ */
+const SUBMODULE_ENV = Object.fromEntries(
+  [
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+  ].map((name) => [name, undefined]),
+);
 
 function git(args, root, input, env) {
   const result = run("git", args, { cwd: root, input, env });
@@ -90,7 +114,7 @@ function gitlinkOid(root, path, how) {
   const staged = entry.split(" ")[1];
   if (lstatOrNull(join(root, path, ".git")) === null) return staged;
   const head = [...how.options, "-C", path, "rev-parse", "--verify", "-q", "HEAD^{commit}"];
-  const checkedOut = run("git", head, { cwd: root, env: how.env });
+  const checkedOut = run("git", head, { cwd: root, env: { ...how.env, ...SUBMODULE_ENV } });
   return checkedOut.code === 0 ? checkedOut.stdout.trim() : staged;
 }
 
@@ -115,7 +139,7 @@ function worktreeObject(root, path, how) {
  * `{ path, mode, oid }` with git's mode (`100644`, `100755`, `120000`, `160000`) and object id (a
  * regular file's `git hash-object` of its content, a symlink's of its target, a submodule's commit
  * from `gitlinkOid`), or mode and oid `null` when the path holds none of them (missing, under a
- * file, a directory). Paths go to git as arguments, never through `--stdin-paths`, which unquotes
+ * file, a plain directory). Paths go to git as arguments, never through `--stdin-paths`, which unquotes
  * `"…"`. `how`: `options`, global git options of the git calls; `write`, store the regular files'
  * blobs in the object database (`-w`), so a later `git diff` can read them; `env` for git. A
  * submodule counts for `sourceHash` and for the change key alike (#430), as in the product's
