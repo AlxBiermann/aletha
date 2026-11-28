@@ -207,8 +207,8 @@ exit 0
 $ node serve.mjs
 killed by SIGTERM
 ## close the browser session
-$ aletha drive web close --session verify-ok-counter-3c8e5419
-| closed: session verify-ok-counter-3c8e5419 was not open
+$ aletha drive web close --session verify-ok-counter-d9db1f2c
+| closed: session verify-ok-counter-d9db1f2c was not open
 exit 0
 recorded features/counter.run.json: features/counter.md is verified, last_verified 2026-11-28
 verify drive counter: ok
