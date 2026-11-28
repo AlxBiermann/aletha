@@ -421,6 +421,41 @@ describe("built-ins corrections, skills and codeowners through aletha gate run",
     writeFileSync(join(moved, ".github/CODEOWNERS"), rendered.stdout);
     expect(aletha(judge, ...run)).toEqual({ code: 0, out: "✔ codeowners\n\ngate: GREEN\n" });
   });
+
+  // #559: `skills lint` once read the skills of the git root around the judged tree.
+  const SKILLS_ONLY = [{ id: "skills", use: "aletha/skills" }];
+  const MISNAMED = "---\nname: other-name\ndescription: Checks things. Use when probing.\n---\n";
+
+  it("aletha/skills lints the judged folder: its invalid skill is red inside a repository whose skills are valid", () => {
+    const judge = selfHostTree("folder-judge", SKILLS_ONLY);
+    const judged = join(selfHostTree("folder-outer-valid"), "judged");
+    mkdirSync(join(judged, ".agents/skills/bad-skill"), { recursive: true });
+    writeFileSync(join(judged, ".agents/skills/bad-skill/SKILL.md"), MISNAMED);
+    expect(aletha(judge, "gate", "run", "--config", "gate.json", "--root", judged)).toEqual({
+      code: 1,
+      out: [
+        "✖ skills",
+        "",
+        "✖ skills",
+        '.agents/skills/bad-skill/SKILL.md: `name` "other-name" must equal the folder name "bad-skill"',
+        SKILLS_FIX,
+        "",
+        "gate: RED (skills)",
+        "",
+      ].join("\n"),
+    });
+  });
+
+  it("aletha/skills lints the judged folder: without .agents/skills it is green inside a repository whose skills are invalid", () => {
+    const judge = selfHostTree("folder-judge-green", SKILLS_ONLY);
+    const outer = selfHostTree("folder-outer-invalid");
+    breakTree(outer);
+    const judged = join(outer, "judged");
+    mkdirSync(judged);
+    const run = ["gate", "run", "--config", "gate.json", "--root"];
+    expect(aletha(judge, ...run, outer).code).toBe(1);
+    expect(aletha(judge, ...run, judged)).toEqual({ code: 0, out: "✔ skills\n\ngate: GREEN\n" });
+  });
 });
 
 describe("built-in aletha/evidence through aletha gate run", SPAWNS, () => {
@@ -532,7 +567,7 @@ describe("built-ins corrections, skills and codeowners through runGate", SPAWNS,
     });
     expect(runs).toEqual([
       run(["correct", "check", "--file", ".aletha/corrections.jsonl"]),
-      run(["skills", "lint"]),
+      run(["skills", "lint", "--root", "."]),
       run(["gate", "codeowners", "--check", ".github/CODEOWNERS"]),
     ]);
   });

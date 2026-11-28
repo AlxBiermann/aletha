@@ -1,7 +1,7 @@
 import { Command } from "commander";
-import { SKILLS_DIR, lintSkills, repositoryRoot } from "./lint.ts";
+import { SKILLS_DIR, lintSkillsIn } from "./lint.ts";
 
-/** `aletha skills lint [dir]`: every skill folder against the Agent Skills rules (V-1). */
+/** `aletha skills lint [dir] [--root <dir>]`: every skill folder against the Agent Skills rules (V-1). */
 export function skillsCommand(): Command {
   const skills = new Command("skills").description("check the repository's agent skills");
   skills
@@ -10,9 +10,12 @@ export function skillsCommand(): Command {
       `check every skill folder: name, description, body length (default: ${SKILLS_DIR})`,
     )
     .argument("[dir]", "a skills directory inside the repository, for example .claude/skills")
-    .action((dir: string | undefined) => {
-      const cwd = process.cwd();
-      const result = lintSkills(repositoryRoot(cwd), dir, cwd);
+    .option(
+      "--root <dir>",
+      "the repository whose skills are linted and whose paths are printed (default: the git work tree around the working directory)",
+    )
+    .action((dir: string | undefined, options: { root?: string }) => {
+      const result = lintSkillsIn(process.cwd(), dir, options.root);
       for (const line of result.findings) console.error(line);
       if (result.code === 0) console.log(result.summary);
       else console.error(result.summary);

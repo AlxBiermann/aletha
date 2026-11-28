@@ -529,7 +529,7 @@ describe("planCheck: built-ins corrections, skills and codeowners", () => {
   it("each runs its command with the running CLI, in full under --changed", () => {
     expect(plans.map(({ command }) => command)).toEqual([
       `${prefix} 'correct' 'check' '--file' '.aletha/corrections.jsonl'`,
-      `${prefix} 'skills' 'lint'`,
+      `${prefix} 'skills' 'lint' '--root' '.'`,
       `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
       `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
     ]);

@@ -1,0 +1,1 @@
+duplicate/SKILL.md: line 4: `description` is a duplicate key (first on line 3)

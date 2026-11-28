@@ -188,3 +188,21 @@ export function lintSkills(root: string, dir: string | undefined, cwd: string): 
   if (!lstatSync(real).isDirectory()) return refuse(`cannot read ${typed}: not a folder`);
   return lintDir(realRoot, real);
 }
+
+/**
+ * `aletha skills lint [dir] [--root <root>]` run in `cwd`: lints with `root` (resolved against
+ * `cwd`) as the repository, which a gate's built-in names as the judged tree (#559); without it,
+ * the git work tree around `cwd` (`repositoryRoot`). A `root` that is no folder is refused.
+ */
+export function lintSkillsIn(
+  cwd: string,
+  dir: string | undefined,
+  root: string | undefined,
+): SkillsLintResult {
+  if (root === undefined) return lintSkills(repositoryRoot(cwd), dir, cwd);
+  const real = realOrNull(resolve(cwd, root));
+  if (real === null || !statSync(real).isDirectory()) {
+    return refuse(`cannot read --root ${root}: no such folder`);
+  }
+  return lintSkills(resolve(cwd, root), dir, cwd);
+}

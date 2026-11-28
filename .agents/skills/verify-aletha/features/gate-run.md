@@ -88,7 +88,7 @@ status: verified
   Pinned in `packages/cli/src/gate/run-builtin.test.ts` and
   `packages/core/src/gate-config.test.ts`; the driver of this feature does not run it.
 - `aletha/corrections` runs `correct check --file .aletha/corrections.jsonl`, `aletha/skills`
-  runs `skills lint`, `aletha/codeowners` runs `gate codeowners --check .github/CODEOWNERS`, the
+  runs `skills lint --root .`, `aletha/codeowners` runs `gate codeowners --check .github/CODEOWNERS`, the
   same way (running CLI, own process group, budget, fail closed). Result lines:
   `^corrections ok: [0-9]+ line\(s\)$`, `^skills ok: `, `^codeowners ok: \.github\/CODEOWNERS$`;
   exit 0 without it is red with `aletha correct check exited 0 without its result line (<pattern>)`
@@ -113,7 +113,7 @@ status: verified
   repository `--changed` lists the changed files of (and resolves `--base` in), and so what the
   built-ins read: `aletha/map-lint` lints `<dir>`'s maps (`dir` relative to it), `aletha/map-drift`
   measures `<dir>`'s history, `aletha/corrections` checks `<dir>`'s queue, `aletha/skills` lints
-  the skills of the git root around `<dir>` (the checkout itself in CI), `aletha/codeowners`
+  `<dir>`'s own skills (`--root .`, also when `<dir>` is a plain folder inside another repository), `aletha/codeowners`
   compares `<dir>`'s `CODEOWNERS` with `<dir>`'s policy; all still run with the CLI that runs the gate. `--only`, `--phase`
   and the budget select from the caller's config as without `--root`. A `<dir>` that does not
   exist or is not a directory is refused before the config is read and anything runs:
@@ -453,11 +453,11 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   0's `loadPolicy(root)` does: the check asks whether `CODEOWNERS` matches the policy in the same
   tree. Who may merge a policy change is decided by the base branch's policy in
   `protected-paths` and by GitHub reading `CODEOWNERS` from the base branch, so this is no hole.
-- `aletha/skills` runs `skills lint` without a directory, so a missing `.agents/skills` passes
-  as in Stage 0; it reads the skills of the git root around the judged tree. A judged tree that
-  is a plain folder inside another repository would have that repository's skills linted; every
-  judged tree in CI is a checkout of its own.
-- `aletha/skills` differs from Stage 0's `skills` in the six cases listed in
+- `aletha/skills` runs `skills lint --root .` without a directory, so a missing `.agents/skills`
+  passes as in Stage 0, and it reads the skills of the judged tree itself, never those of a git
+  repository around it (#559): a judged plain folder with an invalid skill is red, one without
+  `.agents/skills` is green (`run-builtin.test.ts`).
+- `aletha/skills` differs from Stage 0's `skills` in the five cases listed in
   `fixtures/skills/cases/README.md`; this repo's skills use none of them.
 - `aletha/map-drift` judges `git diff <base>...HEAD`, committed changes only, like
   `aletha map drift`: an uncommitted change to a covered file does not drift until committed.

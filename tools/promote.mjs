@@ -11,7 +11,8 @@
 // differs from that build. The bundles change only in a human-merged PR, since `tools/` is
 // protected; a package change without a promote leaves the gate on the promoted version. Every
 // build passes a guard (`foreignImports`) that refuses a load of anything but a Node builtin and
-// the one admitted import; it tells code from string and template literal text with the
+// the one admitted import, and code that compiles text or starts Node with another script but the
+// admitted lines (promote-code.mjs); it tells code from string and template literal text with the
 // TypeScript parser (promote-parse.mjs).
 import {
   existsSync,
@@ -25,6 +26,7 @@ import {
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { COMMENT_LINE, codeRuns } from "./promote-code.mjs";
 import { literalSpans, loadTypescript, spanAt } from "./promote-parse.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 
@@ -43,7 +45,6 @@ export const BUNDLES = [
 ];
 const USAGE = "usage: pnpm promote [--check]";
 
-const COMMENT_LINE = /^\s*(?:\*|\/\/|\/\*)/;
 // Each pattern consumes only where its candidate starts and looks ahead for the rest, so every
 // start is tried on its own: a candidate dropped as literal text cannot swallow the code after it.
 // A statement's lookahead captures its whole text, too.
@@ -179,8 +180,9 @@ export function banner(entry) {
  * `spans` (`literalSpans` of the bundle: string and template literal tokens) is no load: a
  * statement whose whole text lies in one span, and a dynamic load or `createRequire` that starts
  * in one (its `(` then lies in the same span, since only whitespace may come between), do not
- * count either. The admitted import is judged before, on every match, as without spans. Empty
- * means the bundle loads only Node builtins and the admitted import. Pure.
+ * count either. The admitted import is judged before, on every match, as without spans. Then the
+ * code forms of `codeRuns` (`Function on line 12`, …), but the `ADMITTED_CODE` lines. Empty means
+ * the bundle loads only Node builtins and the admitted import, and runs only admitted code. Pure.
  */
 export function foreignImports(code, sourcesOf = [], spans = []) {
   const inText = (start, end) => {
@@ -198,7 +200,7 @@ export function foreignImports(code, sourcesOf = [], spans = []) {
   for (const load of unadmitted(dynamicLoads(lines, starts), lines, sourcesOf)) {
     if (spanAt(spans, load.offset) === -1) found.push(load.found);
   }
-  found.push(...createRequires(lines, starts, spans));
+  found.push(...createRequires(lines, starts, spans), ...codeRuns(lines, starts, spans, sourcesOf));
   return [...new Set(found)].sort();
 }
 
@@ -270,7 +272,7 @@ function refusal(code, outFile, root, ts) {
   const parsed = literalSpans(ts, code);
   if (parsed.error !== undefined) return parsed.error;
   const foreign = foreignImports(code, sourcesByLine(outFile, root), parsed.spans);
-  if (foreign.length > 0) return `the bundle loads modules outside itself: ${foreign.join(", ")}`;
+  if (foreign.length > 0) return `the bundle loads code from outside itself: ${foreign.join(", ")}`;
   return undefined;
 }
 

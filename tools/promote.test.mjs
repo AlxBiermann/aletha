@@ -25,6 +25,7 @@ import {
   main,
   rolldownWarnings,
 } from "./promote.mjs";
+import { ADMITTED_CODE, moduleOf } from "./promote-code.mjs";
 import { literalSpans, loadTypescript } from "./promote-parse.mjs";
 
 const { ts: TS } = loadTypescript(ROOT);
@@ -268,7 +269,7 @@ describe("foreignImports", () => {
   });
 });
 
-const REFUSED = "the bundle loads modules outside itself: ";
+const REFUSED = "the bundle loads code from outside itself: ";
 const HOST = ADMITTED_IMPORT.source;
 
 describe("buildBundle of the CLI", () => {
@@ -282,9 +283,16 @@ describe("buildBundle of the CLI", () => {
     const lines = code.split("\n");
     const { spans } = literalSpans(TS, code);
     const unmapped = foreignImports(code, [], spans);
-    expect(unmapped).toEqual([expect.stringMatching(/^import\(<expression>\) on line \d+$/)]);
-    const line = Number(/\d+$/.exec(unmapped[0])[0]);
+    const isImport = (finding) => finding.startsWith("import(");
+    expect(unmapped.filter(isImport)).toEqual([
+      expect.stringMatching(/^import\(<expression>\) on line \d+$/),
+    ]);
+    const lineOf = (finding) => lines[Number(/\d+$/.exec(finding)[0]) - 1].trim();
+    const line = Number(/\d+$/.exec(unmapped.find(isImport))[0]);
     expect(lines[line - 1].trim()).toBe(ADMITTED_IMPORT.line);
+    // Without the source map every code form is refused: they are exactly the admitted lines (#559).
+    const runs = unmapped.filter((finding) => !isImport(finding)).map(lineOf);
+    expect(runs.sort()).toEqual(ADMITTED_CODE.map((admitted) => admitted.line).sort());
     expect(lines.filter((text) => text === `// ${HOST}`)).toHaveLength(1);
     expect(lines.indexOf(`// ${HOST}`)).toBeLessThan(line);
     // Code `aletha init` writes as text passes as text (#503): the omp module's import at column 0
@@ -525,6 +533,97 @@ describe("foreignImports with the source map's lines", () => {
       "import(<expression>) on line 1",
       "require(<expression>) on line 2",
     ]);
+  });
+});
+
+describe("foreignImports refuses code that compiles text or starts another script (#559)", () => {
+  it("names each form with its line", () => {
+    const code = [
+      'const u = import.meta.resolve("./a.mjs");',
+      'new Function("return 1")();',
+      'const f = Function("x"), F = Function;',
+      'eval("1"); (0, eval)("2");',
+      'new Worker("./w.mjs");',
+      'fork("./x.mjs"); cp.fork("./y.mjs"); const f = cp.fork; f("./z.mjs");',
+      'spawn(process.execPath, ["x.mjs"]); spawn(process$1.argv[0], []);',
+      "const { execPath, argv0 } = process;",
+    ].join("\n");
+    expect(foreignImports(code)).toEqual([
+      "Function on line 2",
+      "Function on line 3",
+      "Worker on line 5",
+      "argv0 on line 8",
+      "eval on line 4",
+      "execPath on line 7",
+      "execPath on line 8",
+      "fork on line 6",
+      "import.meta.resolve on line 1",
+      "process$1.argv[0] on line 7",
+    ]);
+  });
+
+  it("leaves the names in literal text, comments and other identifiers alone", () => {
+    const code = [
+      'const s = "eval(1); new Function()"; const t = `fork(${"Worker"})`;',
+      "// new Function(); eval(x)",
+      "const allowsEval = x.evaluate(myFunction, forked, Workers, execPathname);",
+    ].join("\n");
+    expect(foreignImports(code, [], literalSpans(TS, code).spans)).toEqual([]);
+  });
+
+  it("refuses a form in a template substitution, which is code", () => {
+    const code = "const t = `a ${eval(x)} b`;";
+    expect(foreignImports(code, [], literalSpans(TS, code).spans)).toEqual(["eval on line 1"]);
+  });
+
+  it("admits each pinned line on a line of its module alone, a store path by its module", () => {
+    const lines = ADMITTED_CODE.map(({ line }) => `\t\t${line}`);
+    const store = (source) =>
+      source.replace(/^node_modules\/([^/]+)/, "../x/node_modules/.pnpm/$1@1.0.0/node_modules/$1");
+    const sources = ADMITTED_CODE.map(({ source }) => [store(source)]);
+    expect(foreignImports(lines.join("\n"), sources)).toEqual([]);
+    expect(moduleOf("node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/util.js")).toBe(
+      "node_modules/zod/v4/core/util.js",
+    );
+    expect(moduleOf("packages/cli/src/gate/run.ts")).toBe("packages/cli/src/gate/run.ts");
+  });
+
+  it("refuses a pinned text from another module, beside another line, or on a mixed line", () => {
+    const [run] = ADMITTED_CODE;
+    const line = run.line;
+    expect(foreignImports(line, [["packages/cli/src/other.ts"]])).toEqual(["execPath on line 1"]);
+    expect(foreignImports(`${line}\nfork(x);`, [[run.source], [run.source]])).toEqual([
+      "execPath on line 1",
+      "fork on line 2",
+    ]);
+    expect(foreignImports(`${line}\n${line}`, [[run.source], [run.source]])).toEqual([
+      "execPath on line 1",
+      "execPath on line 2",
+    ]);
+    expect(foreignImports(line, [[run.source, "packages/cli/src/a.ts"]])).toEqual([
+      "execPath on line 1",
+    ]);
+    expect(foreignImports(`${line} eval(x);`, [[run.source]])).toEqual([
+      "eval on line 1",
+      "execPath on line 1",
+    ]);
+  });
+
+  it("refuses new Function and fork, also fork taken as a value, through the real bundler", () => {
+    const source = [
+      'import * as cp from "node:child_process";',
+      'export const run = (): unknown => new Function("return 1")();',
+      'export const start = (): unknown => cp.fork("./x.mjs");',
+      "export const later = (): unknown => { const f = cp.fork; return f; };",
+      "",
+    ].join("\n");
+    const built = guard({ "packages/cli/src/runs.ts": source });
+    const [fn] = built.linesOf('new Function("return 1")');
+    // rolldown inlines `f`: the value use is printed as `return cp.fork;`.
+    const forks = [...built.linesOf('fork("./x.mjs")'), ...built.linesOf("return cp.fork;")];
+    expect(forks).toHaveLength(2);
+    const findings = [`Function on ${fn}`, ...forks.map((line) => `fork on ${line}`)].sort();
+    expect(built.error).toBe(`${REFUSED}${findings.join(", ")}`);
   });
 });
 

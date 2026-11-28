@@ -31,11 +31,8 @@ product, or earlier when the named ticket fixes Stage 0.
 - `valid/description-literal` right in the product: a literal (`|`) block scalar is a valid YAML
   string too; its line breaks stay in the text, whose length and "Use when" the product checks.
   Stage 0 refuses it as above (#398).
-- `invalid/description--comment` right in the product: ` # …` after a plain value starts a YAML
-  comment, so the description never says "Use when"; Stage 0 reads the comment as text and accepts
-  (#428).
-- `invalid/frontmatter--duplicate-key` right in the product: YAML refuses a duplicate key; Stage 0
-  keeps the last value and accepts (#428).
+- `invalid/frontmatter--duplicate-key` wording only: both refuse line 4; Stage 0 also names the
+  line of the first `description` (#559).
 - `invalid/frontmatter--missing` wording only: both refuse; the product prints the shared parser's
   message with its line (#398).
 - `invalid/frontmatter--broken-yaml` wording only: both refuse line 3; the product prints the
