@@ -1,6 +1,6 @@
 // The forms of the `pnpm promote` guard (promote.mjs, `foreignImports`) beyond module loads (#559):
 // code that compiles text (`Function`, `eval`), resolves or runs a module the bundle does not hold
-// (`import.meta.resolve`, `Worker`, `fork(`), or starts Node with a script of the caller's choosing
+// (`import.meta.resolve`, `Worker`, `fork`), or starts Node with a script of the caller's choosing
 // (`execPath`, `argv0`, `process.argv[0]`). A spawn of another program (`git`, `bash`) runs that
 // program, not code in the bundle's process, and is not read. The lines of a bundle that hold one
 // of these forms in code are refused, but the `ADMITTED_CODE` lines: docs/architecture/promote.md,
@@ -16,7 +16,7 @@ const FORMS = [
   ["Function", /(?<![\w$])Function(?![\w$])/g],
   ["eval", /(?<![\w$])eval(?![\w$])/g],
   ["Worker", /(?<![\w$])Worker(?![\w$])/g],
-  ["fork()", /(?<![\w$])fork\s*\(/g],
+  ["fork", /(?<![\w$])fork(?![\w$])/g],
   [null, /(?<![\w$])(?:execPath|argv0)(?![\w$])|\bprocess(?:\$\d+)?\s*\.\s*argv\s*\[\s*0\s*\]/g],
 ];
 

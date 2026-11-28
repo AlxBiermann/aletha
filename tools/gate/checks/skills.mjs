@@ -16,7 +16,7 @@ const SUBSET =
 const KEY_LINE = /^([A-Za-z0-9_-]+):(?:\s(.*))?$/;
 const BLOCK_SCALAR = /^[>|][-+]?$/;
 // Flow collections, anchors, aliases, tags, directives, reserved characters, block indicators.
-const INDICATOR = /^(?:[[\]{}&*!%@`|>]|[-?:](?:\s|$))/;
+const INDICATOR = /^(?:[[\]{},&*!%@`|>]|[-?:](?:\s|$))/;
 const SINGLE_QUOTED = /^'((?:[^']|'')*)'(?:\s+#.*)?$/;
 const DOUBLE_QUOTED = /^"((?:[^"\\]|\\.)*)"(?:\s+#.*)?$/;
 
@@ -31,7 +31,9 @@ function readQuoted(text) {
   try {
     return { value: JSON.parse(`"${double[1]}"`), nested: false };
   } catch {
-    return { error: "a double-quoted value may use only the escapes JSON knows" };
+    return {
+      error: "a double-quoted value may hold no control character and only the escapes JSON knows",
+    };
   }
 }
 

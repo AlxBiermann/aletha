@@ -72,7 +72,8 @@ describe("parseFrontmatter: the subset Stage 0 reads (#559)", () => {
   });
 
   it("refuses a value starting with an indicator, and a quote with text after it", () => {
-    for (const value of ["[a, b]", "{a: b}", "&anchor x", "*alias", "!tag x", "- item", "> # c"]) {
+    const values = ["[a, b]", "{a: b}", ",x", "&anchor x", "*alias", "!tag x", "- item", "> # c"];
+    for (const value of values) {
       expect(parse([`name: ${value}`]).error, value).toMatch(
         new RegExp(`^line 2: \`name\`: a value starting with "\\${value[0]}"; Stage 0 reads `),
       );
@@ -81,6 +82,9 @@ describe("parseFrontmatter: the subset Stage 0 reads (#559)", () => {
       "line 2: `name`: a quoted value must end with its closing quote, or a ` # comment` after it",
     );
     expect(parse(["name: 'open"]).error).toMatch(/^line 2: `name`: a quoted value must end/);
+    expect(parse(['name: "a\tb"']).error).toBe(
+      "line 2: `name`: a double-quoted value may hold no control character and only the escapes JSON knows",
+    );
   });
 
   it("refuses a key without a space after its colon", () => {

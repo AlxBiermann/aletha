@@ -532,7 +532,7 @@ describe("foreignImports refuses code that compiles text or starts another scrip
       'const f = Function("x"), F = Function;',
       'eval("1"); (0, eval)("2");',
       'new Worker("./w.mjs");',
-      'fork("./x.mjs"); cp.fork("./y.mjs");',
+      'fork("./x.mjs"); cp.fork("./y.mjs"); const f = cp.fork; f("./z.mjs");',
       'spawn(process.execPath, ["x.mjs"]); spawn(process$1.argv[0], []);',
       "const { execPath, argv0 } = process;",
     ].join("\n");
@@ -544,7 +544,7 @@ describe("foreignImports refuses code that compiles text or starts another scrip
       "eval on line 4",
       "execPath on line 7",
       "execPath on line 8",
-      "fork() on line 6",
+      "fork on line 6",
       "import.meta.resolve on line 1",
       "process$1.argv[0] on line 7",
     ]);
@@ -582,7 +582,7 @@ describe("foreignImports refuses code that compiles text or starts another scrip
     expect(foreignImports(line, [["packages/cli/src/other.ts"]])).toEqual(["execPath on line 1"]);
     expect(foreignImports(`${line}\nfork(x);`, [[run.source], [run.source]])).toEqual([
       "execPath on line 1",
-      "fork() on line 2",
+      "fork on line 2",
     ]);
     expect(foreignImports(`${line}\n${line}`, [[run.source], [run.source]])).toEqual([
       "execPath on line 1",
@@ -597,17 +597,21 @@ describe("foreignImports refuses code that compiles text or starts another scrip
     ]);
   });
 
-  it("refuses new Function and fork in a product module, through the real bundler", () => {
+  it("refuses new Function and fork, also fork taken as a value, through the real bundler", () => {
     const source = [
-      'import { fork } from "node:child_process";',
+      'import * as cp from "node:child_process";',
       'export const run = (): unknown => new Function("return 1")();',
-      'export const start = (): unknown => fork("./x.mjs");',
+      'export const start = (): unknown => cp.fork("./x.mjs");',
+      "export const later = (): unknown => { const f = cp.fork; return f; };",
       "",
     ].join("\n");
     const built = guard({ "packages/cli/src/runs.ts": source });
     const [fn] = built.linesOf('new Function("return 1")');
-    const [forked] = built.linesOf('fork("./x.mjs")');
-    expect(built.error).toBe(`${REFUSED}Function on ${fn}, fork() on ${forked}`);
+    // rolldown inlines `f`: the value use is printed as `return cp.fork;`.
+    const forks = [...built.linesOf('fork("./x.mjs")'), ...built.linesOf("return cp.fork;")];
+    expect(forks).toHaveLength(2);
+    const findings = [`Function on ${fn}`, ...forks.map((line) => `fork on ${line}`)].sort();
+    expect(built.error).toBe(`${REFUSED}${findings.join(", ")}`);
   });
 });
 

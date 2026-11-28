@@ -133,7 +133,8 @@
 - **Code the bundle may run (#559).** Besides module loads the guard refuses, in code outside
   literal text and comment lines and each named with its line (`Function on line 12`): `import.meta.resolve`,
   the identifier `Function` (so `new Function(`, `Function(` and an alias like `const F = Function`),
-  the identifier `eval`, the identifier `Worker`, a `fork(` call, and the identifiers `execPath`
+  the identifier `eval`, the identifier `Worker`, the identifier `fork` (a call or the function
+  taken as a value), and the identifiers `execPath`
   and `argv0` and `process.argv[0]` (also as rolldown's `process$1`), which start Node with a
   script of the caller's choosing (`tools/promote-code.mjs`). Admitted are the 7 lines
   `ADMITTED_CODE` lists, each by the module the source map attributes its line to and its exact
@@ -150,4 +151,5 @@
   holds none of these forms, the CLI exactly the 7 admitted lines. Not read: a spawn of another
   program (`git`, `bash` for proof commands, Playwright), which runs that program and not code in
   the bundle's process, and spellings a text search cannot see (`globalThis["Fun" + "ction"]`, a
-  `.constructor` chain, `node:vm`), which are left to the promote PR's review of the source diff.
+  `.constructor` chain, `node:vm`, `process.argv` destructured as `const [node] = process.argv`),
+  which are left to the promote PR's review of the source diff.

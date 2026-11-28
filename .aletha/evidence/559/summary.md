@@ -8,7 +8,7 @@ The ticket folded three gaps in what the gate and the promote guard accept. The 
 - The built-in `aletha/skills` runs `skills lint --root .`, so `gate run --root <judged>` lints the judged folder; the pinned args line and the table's sha256 in `tools/lib/bundle-callers.test.mjs` are recomputed.
 - Stage 0's frontmatter reader (`tools/gate/checks/skills.mjs`) reads top-level `key: value` lines with a plain value (` #` starts a comment), a whole quoted value (a comment may follow), or an empty value or block scalar with indented lines below; it refuses a duplicate key (`line 4: `description` is a duplicate key (first on line 3)`), an indented line below a one-line value, a value starting with a YAML indicator, and text after a closing quote.
 - The cases README lists one difference less: `description--comment` agrees now; `frontmatter--duplicate-key` differs in wording only.
-- `foreignImports` refuses `import.meta.resolve`, `Function`, `eval`, `Worker`, `fork(`, `execPath`, `argv0` and `process.argv[0]` in code (new module `tools/promote-code.mjs`); it admits 7 lines, each by its module in the source map and its exact text: the CLI starting itself (3), zod's JIT (2), commander's executable-subcommand launcher (2).
+- `foreignImports` refuses `import.meta.resolve`, `Function`, `eval`, `Worker`, `fork` (a call or taken as a value), `execPath`, `argv0` and `process.argv[0]` in code, never in string or template text or comments (new module `tools/promote-code.mjs`); it admits 7 lines, each by its module in the source map and its exact text: the CLI starting itself (3), zod's JIT (2), commander's executable-subcommand launcher (2).
 - The guard's refusal reads `the bundle loads code from outside itself: …` (was `loads modules`).
 
 ## After merge

@@ -1,8 +1,7 @@
 // Driver of features/skills-lint.md: `aletha skills lint`. Contract: ../SKILL.md.
-import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { FIXTURES, expectExact, makeTempDir, withFixtures } from "../scripts/drive.mjs";
+import { FIXTURES, expectExact, gitAt, makeTempDir, withFixtures } from "../scripts/drive.mjs";
 
 const CASES = "skills/cases";
 
@@ -60,15 +59,12 @@ function driveRepository() {
 /**
  * `--root` (#559): in a git repository whose skills pass, a subfolder with a misnamed skill. Run
  * in the subfolder, `skills lint` still lints the git root's skills; with `--root .` it lints the
- * subfolder's, with paths relative to it.
+ * subfolder's, with paths relative to it; a directory out of that root and a root that is no
+ * folder are refused.
  */
 function driveRoot() {
   const root = repository();
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")),
-  );
-  const init = spawnSync("git", ["init", "-q", root], { env, encoding: "utf8" });
-  if (init.status !== 0) throw new Error(`git init: ${init.stderr}`);
+  gitAt(["init", "-q"], root, "2026-11-28T00:00:00Z");
   const sub = join(root, "sub");
   cpSync(
     join(FIXTURES, CASES, "invalid/name--folder/correct"),
@@ -92,6 +88,20 @@ function driveRoot() {
       "skills lint: 1 finding(s) in 1 skill(s)",
       "",
     ].join("\n"),
+  });
+  expectExact({
+    label: "with --root, a directory out of the named folder is refused",
+    args: ["skills", "lint", "..", "--root", "."],
+    cwd: sub,
+    exit: 1,
+    out: "skills lint: .. leads out of the repository; lint the skills where they live\n",
+  });
+  expectExact({
+    label: "a --root that is no folder is refused",
+    args: ["skills", "lint", "--root", "nope"],
+    cwd: sub,
+    exit: 1,
+    out: "skills lint: cannot read --root nope: no such folder\n",
   });
 }
 
