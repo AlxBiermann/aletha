@@ -2,7 +2,7 @@
 // API. Contract: ../SKILL.md. No token and no network: the stub listens on 127.0.0.1 on a port the
 // OS picks (never printed), and the CLI gets a dummy token through its environment.
 import { spawn, spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import {
@@ -256,6 +256,7 @@ export default async function drive() {
     expectUnchanged(file, text, "redirect");
 
     await driveJobsRateLimit(stub);
+    await driveCallBudget(stub);
 
     stub.state.mode = "ok";
     const repo = makeTempDir();
@@ -315,4 +316,58 @@ async function driveJobsRateLimit(stub) {
     `GET ${JOBS(500)}`,
   ]);
   expectSnapshot(file);
+}
+
+/**
+ * `--max-calls`: a budget that ends in the jobs calls stops them before the call beyond it,
+ * unsent, writes every run (run 500 without jobs) and exits 0; one that ends before the attempts
+ * call stops there, writes nothing and exits 1; `0` is refused before any call.
+ */
+async function driveCallBudget(stub) {
+  stub.state.mode = "ok";
+  const dir = makeTempDir();
+  const file = join(dir, "snapshot.json");
+  await expectFetch(stub, {
+    label: "--max-calls 5: the sixth call (the jobs of run 500) is not sent; exit 0",
+    cwd: dir,
+    args: [...ARGS, "--max-calls", "5"],
+    exit: 0,
+    out: "fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 1 runs) of acme/widgets since 2026-11-01: snapshot.json\nreused 0 runs\n5 API calls\n--max-calls 5 reached: 1 runs without jobs; fetch again for their jobs\n",
+  });
+  expectRequests(stub, "--max-calls 5", [
+    "POST /graphql",
+    "POST /graphql",
+    `GET ${RUNS}`,
+    "GET /repos/acme/widgets/actions/runs/501/attempts/1",
+    `GET ${JOBS(501)}`,
+  ]);
+  const partial = JSON.parse(readFileSync(file, "utf8"));
+  const lacking = partial.runs.filter((run) => run.attempts.some((a) => a.jobs === undefined));
+  if (JSON.stringify(lacking.map((run) => run.id)) !== "[500]") {
+    throw new DriveFailure(`expected only run 500 without jobs, got ${JSON.stringify(lacking)}`);
+  }
+  console.log("the snapshot holds the jobs of run 501; run 500 has none\n");
+
+  const fresh = makeTempDir();
+  await expectFetch(stub, {
+    label: "--max-calls 3: the attempts call is not sent; nothing written; exit 1",
+    cwd: fresh,
+    args: [...ARGS, "--max-calls", "3"],
+    exit: 1,
+    out: "metrics fetch: --max-calls 3 reached before GET /repos/acme/widgets/actions/runs/501/attempts/1; not sent\nmetrics fetch: nothing written: no part of the range was complete; snapshot.json stays as it was; run it with a higher --max-calls\n",
+  });
+  expectRequests(stub, "--max-calls 3", ["POST /graphql", "POST /graphql", `GET ${RUNS}`]);
+  if (existsSync(join(fresh, "snapshot.json"))) {
+    throw new DriveFailure("--max-calls 3 wrote a snapshot");
+  }
+  console.log("--max-calls 3: no snapshot.json written\n");
+
+  await expectFetch(stub, {
+    label: "--max-calls 0 is refused before any call",
+    cwd: fresh,
+    args: [...ARGS, "--max-calls", "0"],
+    exit: 1,
+    out: 'metrics fetch: --max-calls must be a whole number from 1 on, got "0"\n',
+  });
+  expectRequests(stub, "--max-calls 0", []);
 }

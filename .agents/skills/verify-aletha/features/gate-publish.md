@@ -4,7 +4,7 @@ covers:
   - "packages/cli/src/gate/publish*"
   - "packages/cli/src/github/client.ts"
   - "fixtures/gate/results/**"
-last_verified: 2026-11-25
+last_verified: 2026-11-28
 status: verified
 ---
 
@@ -44,3 +44,4 @@ Then, with the same step: a stub that answers 403 (three requests, the refusal t
 - The summary limit is counted in UTF-8 bytes, which is never less than characters: a report in a script of three bytes per character is cut at a third of the characters.
 - Only the last component of the path is refused as a symbolic link; the directories above it are the workflow's own (`$RUNNER_TEMP/aletha-gate-results`, made by the download step).
 - The unit tests cover what the driver does not: `packages/core/src/check-run.test.ts` (titles, the fence, the cut at the limit and one byte above it), `packages/cli/src/gate/publish.test.ts` (a stub `fetch`: one refused request among three, a rate limit, a directory and a FIFO at the path, a file that is not JSON, the forged group lists, a key of the file's choosing in the output, the event file ignored) and `packages/cli/src/github/client.test.ts` (`post`: a redirect refused, the rate limit).
+- The client's optional call budget `maxCalls` (#560: `CallBudgetSpent` before a request beyond it, unsent) is set only by `metrics fetch --max-calls`; `gate publish` sets none, so its three requests go out as before.

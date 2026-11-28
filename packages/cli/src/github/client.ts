@@ -35,6 +35,23 @@ export class RateLimited extends Error {
   }
 }
 
+/**
+ * The client's `maxCalls` would be exceeded by the next request, which is not sent: a stop the
+ * command set itself, which it handles like GitHub's rate limit (`call` has no status, `resetAt`
+ * is null).
+ */
+export class CallBudgetSpent extends RateLimited {
+  /** The budget that is spent: every request of the command so far. */
+  readonly maxCalls: number;
+
+  constructor(call: string, maxCalls: number) {
+    super(call, null);
+    this.name = "CallBudgetSpent";
+    this.message = `${call} not sent: all ${String(maxCalls)} calls of the budget are made`;
+    this.maxCalls = maxCalls;
+  }
+}
+
 /** A mapped response and, for a REST list, the URL of its next page. */
 export interface Reply<T> {
   readonly value: T;
@@ -51,12 +68,16 @@ export interface GithubCaller {
   readonly access: string;
 }
 
-/** The client's settings: the caller, the REST base URL, the token, the `fetch` and the clock. */
+/**
+ * The client's settings: the caller, the REST base URL, the token, the `fetch` and the clock, and
+ * at most how many requests it sends (none: no limit).
+ */
 export interface GithubApiOptions extends GithubCaller {
   readonly base: string;
   readonly token: string;
   readonly fetch: FetchFn;
   readonly now: () => number;
+  readonly maxCalls?: number;
 }
 
 /** `<method> <path with query>` as printed: never the host or its port. */
@@ -113,7 +134,8 @@ async function discard(response: Response): Promise<void> {
 /**
  * The GitHub REST and GraphQL calls of one command, one at a time. The token goes only to the
  * origin of `base`: a redirect or a next page on another origin is refused before anything is
- * sent there. Counts every request in `calls`; never retries.
+ * sent there. Counts every request in `calls`, a followed redirect too; never retries. A request
+ * beyond `maxCalls` is not sent: `CallBudgetSpent` is thrown instead.
  */
 export class GithubApi {
   calls = 0;
@@ -201,6 +223,9 @@ export class GithubApi {
     let url = start;
     for (let hops = 0; ; hops += 1) {
       const call = callName(method, url);
+      const { maxCalls } = this.#options;
+      if (maxCalls !== undefined && this.calls >= maxCalls)
+        throw new CallBudgetSpent(call, maxCalls);
       this.calls += 1;
       const response = await this.#fetch(url, call, {
         method,

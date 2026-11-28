@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "packages/cli/src/metrics/jobs.ts"
   - "fixtures/metrics/api/**"
-last_verified: 2026-11-27
+last_verified: 2026-11-28
 status: verified
 ---
 
@@ -15,7 +15,7 @@ status: verified
 
 ## Sub-features
 
-- `aletha metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
+- `aletha metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>] [--max-calls <n>]`
   is the only metrics command that goes online. It writes one snapshot file of the merged PRs and
   the Actions workflow runs of a GitHub repository from `--since` (00:00 UTC) on; every
   computation reads that file, offline. `--repo` defaults to the `origin` remote's GitHub
@@ -56,7 +56,9 @@ status: verified
   `fetched <p> merged PRs and <r> workflow runs (<a> attempts, jobs of <j> runs) of <repo> since <date>: <file>`,
   `reused <n> runs` (plus `(<file> <why>)` when the file at `--out` could not be reused) and
   `<n> API calls`.
-- Refusals, exit 1, before any request: an impossible or future `--since`, a `--repo` that is not
+- Refusals, exit 1, before any request: a `--max-calls` that is not a whole number from 1 on
+  (`metrics fetch: --max-calls must be a whole number from 1 on, got "0"`, checked first, so also
+  without a token), an impossible or future `--since`, a `--repo` that is not
   `<owner>/<name>` (or none and no GitHub `origin`), an `--api-url` that is not https or plain
   http on `127.0.0.1`, `localhost` or `[::1]` (`refusing to send a token over plain http …`), no
   token (naming both variables and the read access needed), no `--out` outside a git
@@ -72,6 +74,18 @@ status: verified
   every run, those not reached without `jobs`, the last line is
   `rate limit reached: <n> runs without jobs; fetch again after <reset, UTC>`, and the exit code
   is 0. The next fetch into the same file reuses what it got and asks only for the rest.
+- `--max-calls <n>` (#288, #560) leaves REST headroom for other users of the token (the Actions
+  token allows 1000 requests an hour per repository): the client counts every request, a
+  followed redirect too, and does not send one beyond `n`; the fetch then stops exactly as at a
+  rate limit, with the budget named instead of a reset time. In the PR list, a runs listing or an
+  attempt: `metrics fetch: --max-calls <n> reached before <METHOD> <path>; not sent`, exit 1, and
+  `wrote <file> for <day> to <day> only (…); run the same command again for the range from <since>`
+  (complete UTC days, per-day mode) or `nothing written: …; run it with a higher --max-calls`. In
+  the jobs calls: `<n> API calls`, then
+  `--max-calls <n> reached: <r> runs without jobs; fetch again for their jobs`, exit 0. The
+  snapshot marks the stop as schema 1 marks any incomplete fetch, with no field of its own: runs
+  without `jobs`, or a later `since`; `metrics summary` and `metrics changes` already name what
+  that leaves unmeasured. The daily `metrics` workflow does not pass it yet.
 
 ## How to get to it (user POV)
 
@@ -105,7 +119,12 @@ a fresh directory (exit 0, `jobs of 1 runs`,
 `rate limit reached: 1 runs without jobs; fetch again after 2026-11-23T13:00:00.000Z`, run 500
 without jobs in the file) followed by a fetch that reuses run 501 and asks only for the jobs of
 run 500 (`reused 1 runs`, `4 API calls`, the expected snapshot); finally the defaults in a temp
-repo with a GitHub `origin` and that this repository git-ignores the default path.
+repo with a GitHub `origin` and that this repository git-ignores the default path. Between them,
+`--max-calls 5` in a fresh directory (exit 0, the five requests up to the jobs of run 501,
+`5 API calls`, `--max-calls 5 reached: 1 runs without jobs; fetch again for their jobs`, run 500
+without jobs in the file), `--max-calls 3` in another (exit 1, three requests, the stop before
+`GET …/runs/501/attempts/1` and `nothing written`, no file) and `--max-calls 0` (exit 1, no
+request, the refusal).
 
 ## Gotchas
 
@@ -118,7 +137,9 @@ repo with a GitHub `origin` and that this repository git-ignores the default pat
   (`packages/cli/src/metrics/fetch.test.ts`, and `packages/cli/src/github/client.test.ts` for the
   client alone) a stub `fetch`. They cover the per-day split with `Link` pages, a day above 1000
   runs, a same-host redirect (followed and counted), a next page on another host, the rate limits
-  and the partial write, `GH_TOKEN` and GitHub Enterprise Server.
+  and the partial write, `GH_TOKEN` and GitHub Enterprise Server, and `--max-calls`: a stop in
+  the jobs calls and the next fetch, before an attempts call, in the per-day listings, at a
+  redirect hop, and the refused values (`0`, `-1`, `1.5`, `abc`, empty, `1e3`).
 - The client (`packages/cli/src/github/client.ts`) is shared with `correct fetch` and, through its
   REST `post`, with `gate publish` (#467; feature map `gate-publish`). Since #467 an answer whose
   body ends while it is read is a refusal naming the call

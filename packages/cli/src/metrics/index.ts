@@ -45,7 +45,7 @@ function summaryCommand(): Command {
 /**
  * `aletha metrics changes [--ref <ref>] [--github <file>] [--format text|csv]`, `aletha metrics
  * summary …` (`summaryCommand`) and `aletha metrics fetch [--repo <owner/name>] --since <date>
- * [--out <file>] [--api-url <url>]`.
+ * [--out <file>] [--api-url <url>] [--max-calls <n>]`.
  */
 export function metricsCommand(): Command {
   const metrics = new Command("metrics").description(
@@ -86,6 +86,10 @@ export function metricsCommand(): Command {
       "--api-url <url>",
       "REST API base URL (GitHub Enterprise Server: https://<host>/api/v3)",
       DEFAULT_API_URL,
+    )
+    .option(
+      "--max-calls <n>",
+      "send at most n API requests (≥ 1); the next one stops the fetch as GitHub's rate limit would, keeping what it got",
     )
     .action(async (options: FetchOptions) => {
       process.exitCode = await runFetch(options);

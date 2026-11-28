@@ -454,6 +454,79 @@ describe("metrics fetch: rate limits", () => {
   });
 });
 
+describe("metrics fetch: --max-calls", () => {
+  it("stops the jobs calls before the call beyond the budget, unsent: exit 0, the snapshot without those jobs; the next fetch asks only for the rest", async () => {
+    const out = join(tempDir(), "snapshot.json");
+    const first = await fetchWith(fixtures, { out, maxCalls: "5" });
+    expect(first.err).toEqual([]);
+    expect(first.code).toBe(0);
+    expect(first.calls.at(-1)).toBe(`GET ${RUNS}/501${JOBS}`);
+    expect(first.out).toEqual([
+      `fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 1 runs) of acme/widgets since 2026-11-01: ${out}`,
+      "reused 0 runs",
+      "5 API calls",
+      "--max-calls 5 reached: 1 runs without jobs; fetch again for their jobs",
+    ]);
+    const lacking = snapshotIn(out).runs.filter((run) => run.attempts[0]?.jobs === undefined);
+    expect(lacking.map((run) => run.id)).toEqual([500]);
+    const second = await fetchWith(fixtures, { out, maxCalls: "4" });
+    expect(second.calls.at(-1)).toBe(`GET ${RUNS}/500${JOBS}`);
+    expect(second.out.slice(1)).toEqual(["reused 1 runs", "4 API calls"]);
+    expect(readFileSync(out, "utf8")).toBe(expectedText());
+  });
+
+  it("stops before an attempts call beyond the budget like a rate limit there: exit 1, nothing written", async () => {
+    const result = await fetchWith(fixtures, { maxCalls: "3" });
+    expect(result.code).toBe(1);
+    expect(result.calls).toEqual(["POST /graphql", "POST /graphql", `GET ${ALL_RUNS}`]);
+    expect(result.err).toEqual([
+      `metrics fetch: --max-calls 3 reached before GET ${RUNS}/501/attempts/1; not sent`,
+      "metrics fetch: nothing written: no part of the range was complete; snapshot.json stays as it was; run it with a higher --max-calls",
+    ]);
+    expect(existsSync(result.file)).toBe(false);
+  });
+
+  it("writes the complete days with a later since when the budget ends in the per-day listings", async () => {
+    const result = await fetchWith(daily(), { since: "2026-11-03", maxCalls: "5" });
+    expect(result.code).toBe(1);
+    expect(result.calls).toHaveLength(5);
+    expect(result.err).toEqual([
+      `metrics fetch: --max-calls 5 reached before GET ${RUNS}?created=2026-11-04T00:00:00Z..2026-11-04T23:59:59Z&per_page=100; not sent`,
+      "metrics fetch: wrote snapshot.json for 2026-11-05 to 2026-11-05 only (1 merged PRs and 2 workflow runs (2 attempts, jobs of 0 runs)); run the same command again for the range from 2026-11-03",
+    ]);
+    expect(snapshotIn(result.file).since).toBe("2026-11-05");
+  });
+
+  it("counts a followed redirect: the hop beyond the budget is not sent", async () => {
+    const moved = "/repositories/1/actions/runs/501/attempts/1";
+    const result = await fetchWith(
+      (request) =>
+        request.call.endsWith(`${RUNS}/501/attempts/1`)
+          ? new Response(null, { status: 301, headers: { location: moved } })
+          : fixtures(request),
+      { maxCalls: "4" },
+    );
+    expect(result.code).toBe(1);
+    expect(result.calls.at(-1)).toBe(`GET ${RUNS}/501/attempts/1`);
+    expect(result.err[0]).toBe(
+      `metrics fetch: --max-calls 4 reached before GET ${moved}; not sent`,
+    );
+  });
+
+  it("refuses a budget that is not a whole number from 1 on before any call", async () => {
+    for (const value of ["0", "-1", "1.5", "abc", "", "1e3"]) {
+      const result = await fetchWith(fixtures, { maxCalls: value });
+      expect([result.code, result.calls, result.err]).toEqual([
+        1,
+        [],
+        [
+          `metrics fetch: --max-calls must be a whole number from 1 on, got ${JSON.stringify(value)}`,
+        ],
+      ]);
+    }
+  });
+});
+
 describe("metrics fetch: jobs and reuse", () => {
   /** A temp dir holding `snapshot.json` with `text`; its path. */
   function existing(text: string): string {
