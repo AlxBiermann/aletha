@@ -9,10 +9,13 @@ describe("shellResult: a check the budget cut off", () => {
     expect(killed).toMatchObject({ id: "slow", status: "fail", unfinished: true });
   });
 
-  it("finished when it exited by itself as the budget ran out: its exit code may be a verdict", () => {
-    const exited = shellResult({ id: "late" }, { ...run, code: 1 }, 3);
-    expect(exited).toMatchObject({ id: "late", status: "fail" });
-    expect(exited).not.toHaveProperty("unfinished");
+  it("finished when it exited by itself as the budget ran out: its exit code decides", () => {
+    const red = shellResult({ id: "late" }, { ...run, code: 1 }, 3);
+    expect(red).toEqual({ id: "late", status: "fail", output: "partial", fix: undefined });
+    expect(shellResult({ id: "late" }, { ...run, code: 0 }, 3)).toEqual({
+      id: "late",
+      status: "pass",
+    });
   });
 
   it("a check killed by another signal, or that could not start, is not unfinished", () => {

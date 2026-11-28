@@ -79,9 +79,10 @@ function exitResult(check: ExecCheck, output: string, code: number): CheckResult
 }
 
 /**
- * The result of a check that ended as `run` says. A timed-out check is `unfinished` only when the
- * budget's kill ended it (no exit code): one that exited by itself as the budget ran out finished,
- * and its exit code may be a verdict. Pure; exported for its tests.
+ * The result of a check that ended as `run` says. A check the budget's kill ended (timed out, no
+ * exit code) is red and `unfinished`; one that exited by itself as the budget ran out finished, so
+ * its exit code decides as for any other check (the checks after it are still not run). Pure;
+ * exported for its tests.
  */
 export function shellResult(check: ExecCheck, run: ShellRun, budgetSeconds: number): CheckResult {
   const { id, fix } = check;
@@ -89,11 +90,10 @@ export function shellResult(check: ExecCheck, run: ShellRun, budgetSeconds: numb
   if (run.error !== null) {
     return { id, status: "fail", output, reason: `cannot run: ${run.error}`, fix };
   }
-  if (run.timedOut) {
+  if (run.timedOut && run.code === null) {
     const reason = `timed out after the gate's budget of ${String(budgetSeconds)} s`;
     const budgetFix = check.expect === undefined ? BUDGET_FIX : BUILTIN_BUDGET_FIX;
-    const unfinished = run.code === null ? { unfinished: true as const } : {};
-    return { id, status: "fail", output, reason, fix: budgetFix, ...unfinished };
+    return { id, status: "fail", output, reason, fix: budgetFix, unfinished: true };
   }
   if (run.overflow) {
     const reason = `stopped: printed more than ${String(MAX_OUTPUT_CHARS / 1024 / 1024)} MiB`;
