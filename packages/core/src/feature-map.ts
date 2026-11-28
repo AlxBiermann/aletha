@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseScalar } from "./feature-map-scalar.ts";
 
 /** Frontmatter of a feature-map file under `.agents/skills/verify-<app>/features/`. */
 const frontmatterSchema = z.object({
@@ -103,17 +104,25 @@ interface Frontmatter {
   findings: FeatureMapFinding[];
 }
 
-function parseScalar(raw: string): string {
-  const value = raw.trim();
-  if (/^".*"$/.test(value)) {
-    try {
-      return String(JSON.parse(value));
-    } catch {
-      return value.slice(1, -1);
-    }
+/** Where a scalar stands: its top-level key, the 1-based line for a finding, inside `[…]` or not. */
+interface ScalarAt {
+  key: string;
+  line: number;
+  inFlow?: boolean;
+}
+
+/**
+ * The scalar `raw`; one `parseScalar` refuses is a finding at `at.line` (once per line and
+ * message, as a flow list's items share their line), and its text is kept as written.
+ */
+function readScalar(fm: Frontmatter, at: ScalarAt, raw: string): string {
+  const read = parseScalar(raw, at.inFlow ?? false);
+  if ("value" in read) return read.value;
+  const message = `\`${at.key}\`: ${read.error}`;
+  if (!fm.findings.some((f) => f.line === at.line && f.message === message)) {
+    fm.findings.push({ line: at.line, key: at.key, message });
   }
-  if (/^'.*'$/.test(value)) return value.slice(1, -1).replaceAll("''", "'");
-  return value.replace(/\s+#.*$/, "");
+  return raw.trim();
 }
 
 const KEY_LINE = /^([A-Za-z_][\w-]*):(?:\s+(.*))?$/;
@@ -157,7 +166,8 @@ function blockBelow(lines: readonly string[], start: number, close: number): Blo
 function readBlock(fm: Frontmatter, key: string, block: readonly BlockLine[]): unknown {
   const content = block.filter(({ line }) => !isSkipped(line));
   if (content.length === 0) return null;
-  return ITEM_LINE.test(content[0]?.line ?? "") ? readList(fm, key, content) : readMap(fm, content);
+  if (!ITEM_LINE.test(content[0]?.line ?? "")) return readMap(fm, key, content);
+  return readList(fm, key, content);
 }
 
 /** The `- item` lines of `key`'s block as a list; other lines are findings. */
@@ -169,7 +179,7 @@ function readList(fm: Frontmatter, key: string, content: readonly BlockLine[]): 
       fm.findings.push(unsupported(index, line));
       continue;
     }
-    list.push(parseScalar(item));
+    list.push(readScalar(fm, { key, line: index + 1 }, item));
     fm.itemLines.get(key)?.push(index + 1);
   }
   return list;
@@ -179,7 +189,11 @@ function readList(fm: Frontmatter, key: string, content: readonly BlockLine[]): 
  * The indented `key: value` lines of a block as a map of scalars, all at the indent of the first;
  * other lines, deeper nesting among them, are findings.
  */
-function readMap(fm: Frontmatter, content: readonly BlockLine[]): Record<string, string> {
+function readMap(
+  fm: Frontmatter,
+  key: string,
+  content: readonly BlockLine[],
+): Record<string, string> {
   // Whitespace only, so it is safe inside the pattern; a deeper or shallower line does not match.
   const indent = /^\s*/.exec(content[0]?.line ?? "")?.[0] ?? "";
   const keyLine = new RegExp(`^${indent}([A-Za-z_][\\w-]*):(?:\\s+(.*))?$`);
@@ -187,7 +201,7 @@ function readMap(fm: Frontmatter, content: readonly BlockLine[]): Record<string,
   for (const { index, line } of content) {
     const entry = keyLine.exec(line);
     if (entry === null) fm.findings.push(unsupported(index, line));
-    else map[entry[1] ?? ""] = parseScalar(entry[2] ?? "");
+    else map[entry[1] ?? ""] = readScalar(fm, { key, line: index + 1 }, entry[2] ?? "");
   }
   return map;
 }
@@ -218,11 +232,13 @@ function readValue(
   for (const { index, line } of block) {
     if (!isSkipped(line)) fm.findings.push(unsupported(index, line));
   }
+  const line = fm.keyLines.get(key) ?? 1;
   if (value.startsWith("[") && value.endsWith("]")) {
     const inner = value.slice(1, -1).trim();
-    return inner === "" ? [] : inner.split(",").map(parseScalar);
+    if (inner === "") return [];
+    return inner.split(",").map((item) => readScalar(fm, { key, line, inFlow: true }, item));
   }
-  return parseScalar(value);
+  return readScalar(fm, { key, line }, value);
 }
 
 /** The index of the closing `---` line, or the finding that the frontmatter is missing or open. */

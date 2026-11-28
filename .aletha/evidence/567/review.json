@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 567,
+  "reviewer": "omp task Ticket567.Review567",
+  "changedHash": "278d91845acbcf0635000859a679d5e456732a51c2e95b36eaa7a784bd76c6b6",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/567/summary.md",
+      "line": 15,
+      "summary": "The After merge step says 'A promote is due' but gives no command, which checklist item 17 requires; name it exactly as #559's summary does: run `pnpm promote`, then commit `tools/vendor/aletha.mjs` in a promote PR (`pnpm promote --check` shows that the bundle lags).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/feature-map.ts",
+      "line": 255,
+      "summary": "Flow-list items go through `readScalar`, so `covers: [\"a\" # c, \"b\"]` is accepted as [\"a\",\"b\"] with no finding, although in YAML the `#` comments out the rest of the line and leaves the list unclosed; refuse a `#` comment after a quoted item inside a flow list (or say this exception in the feature map), and add a test for it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/feature-map.ts",
+      "line": 141,
+      "summary": "When `readScalar` refuses a value it returns the raw text with its quotes, so the rules add follow-up findings (`name: \"a\" b` also reports `\"\"a\" b\"` as not kebab-case and not the folder name; P2 shows 3 findings where Stage 0 shows 1); either keep the refused value out of the rule checks, or keep the disclosure in the summary and narrow the feature map's 'same words' claim.",
+      "resolution": "wontfix: the product reports all findings as it does for its other parser findings while Stage 0 stops at the first; disclosed under Risks in summary.md and stated in the skills-lint map"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/skills-lint.md",
+      "line": 67,
+      "summary": "'Quoted values read alike in both, in the same words' holds only because the shared invalid cases put the bad value on `description`; the same fault on `name` makes the product print two more findings that Stage 0 does not, so qualify the sentence (the parser's line is the same, and the rules may add findings) or pin a `name` case in the README's list of differences.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/feature-map.test.ts",
+      "line": 223,
+      "summary": "The refusal table has no flow-list item, no raw control character inside double quotes (for example a literal tab, which the reader refuses with the escape message), and no unclosed single quote, even though summary.md says the tests cover 'each refusal with its line' and lists flow list items; add these rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/567/summary.md",
+      "line": 8,
+      "summary": "For flow list items the finding is at the key's line, not at the item's own line, and several bad items on that line give several identical findings; either say that, or deduplicate them in `readValue`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/feature-map.test.ts",
+      "line": 2,
+      "summary": "The test imports `readFrontmatter` from `./feature-map.ts`, while the file's other imports come from `./index.ts`; that is fine because index does not export it, but a short comment saying why the import is direct would keep the convention clear.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/feature-map-scalar.ts",
+      "line": 19,
+      "summary": "The new flow-list comment rule covers quoted items only: a plain item such as `covers: [a # c, b]` is still read as [\"a\",\"b\"] with no finding, though its ` # c` also hides the closing `]` in YAML; apply FLOW_COMMENT to plain flow items too (when `inFlow` and the value matches `\\s+#`), or say in map-lint.md that only quoted items are checked.",
+      "resolution": "wontfix: the assignment keeps plain values and their comments unchanged; written under Risks in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/feature-map-scalar.ts",
+      "line": 21,
+      "summary": "Inside a flow list QUOTE_UNCLOSED still offers 'or a ` # comment` after it', which FLOW_COMMENT then refuses (`covers: [\"a\" b]`); use a flow variant of the message or leave it as is, since the words are Stage 0's.",
+      "resolution": "wontfix: the words are Stage 0's and stay shared"
+    }
+  ]
+}

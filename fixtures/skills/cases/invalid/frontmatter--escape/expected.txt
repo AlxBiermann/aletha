@@ -1,0 +1,1 @@
+escape/SKILL.md: line 3: `description`: a double-quoted value may hold no control character and only the escapes JSON knows

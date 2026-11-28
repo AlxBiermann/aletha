@@ -1,0 +1,1 @@
+after-quote/SKILL.md: line 3: `description`: a quoted value must end with its closing quote, or a ` # comment` after it
