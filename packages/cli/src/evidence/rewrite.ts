@@ -2,9 +2,8 @@ import { stripVTControlCharacters } from "node:util";
 import type { EvidenceRun } from "@aletha/core";
 
 // When `aletha evidence rerun` rewrites a stored run: the rule of Stage 0's `rewriteReason`
-// (`tools/evidence.mjs`, #263) with the product's single key. Stage 0 also accepts the content key
-// of #155 and rewrites a run holding it with `recorded with the other key`; the product computes
-// no content key, so such a run is one whose `changeHash` is not the change key now.
+// (`tools/evidence.mjs`, #263), one key on both sides since #269: a run whose `changeHash` is not
+// the change key now (the content key of #155 included) is rewritten.
 // `rewrite.test.ts` pins both rules to each other, `rerun-cases.test.ts` both `rerun`s.
 
 /** What the rule judges: a stored run, its transcript, and the proof's result and key now. */

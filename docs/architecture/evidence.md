@@ -8,8 +8,9 @@
   `protected paths touched; …`. The evidence re-run and coverage steps (#61) require the last line
   to match the pattern each holds in `line='…'`: `evidence: <n> proofs pass, 0 fail` (`n` ≥ 1;
   `rerun --check` always ends with the count `evidence: <n> proofs pass, <m> fail`) or
-  `evidence: not an <branchPrefix><N>-… branch, nothing to re-run`, and
-  `coverage: proof criteria are …` or the line that ends `branch, nothing to check`; the tests
+  `evidence: not on a ticket branch (<branchPrefix><N>-…), nothing to re-run`, and
+  `coverage: proof criteria are …` or `coverage: not on a ticket branch (…), nothing to check`
+  (the wording of the product's messages, #119); the tests
   of both tools read the pattern from `gate.yml` and pin their lines to it.
   The product's `aletha evidence rerun --check` prints the same count line after its runs, and its
   stale summary after that. CI installs with `--ignore-scripts`, so no lifecycle script from an
@@ -18,7 +19,7 @@
   `gate-exec` runs `node tools/evidence.mjs rerun --check` (exit code and output, no hash);
   `gate` runs `ticket.mjs coverage --root pr` from the base's tools. **When a proof is current.**
   Each run records `changeHash` and the review record `changedHash`, both a key of the branch's
-  own change (`branchKeys` in `tools/lib/change-key.mjs`, #263), and the `evidence` and `review`
+  own change (`changeKey` in `tools/lib/change-key.mjs`, #263), and the `evidence` and `review`
   checks compare only that. The **change key** covers every file the branch changes against its
   merge base with origin/main (committed or not, untracked included, evidence folder excluded):
   a text file by the hunks of a blob-to-blob `git diff` of the merge base's version against the
@@ -29,7 +30,9 @@
   every other line verbatim (whitespace included), plus its mode on both sides; an added file by
   its whole content, a deleted one by the merge base's version, a binary file (a NUL byte or a
   byte sequence that is not UTF-8 on either side, which a UTF-8 reader could not tell apart), a
-  symlink or a type change by both sides whole. A blob-to-blob diff has no path, so no
+  symlink or a type change by both sides whole. A submodule's side is `160000` and its commit, in
+  the working tree the checked-out one (else the index's gitlink), so the working tree and a
+  merged tree key it alike (#430). A blob-to-blob diff has no path, so no
   attribute shapes it; every diff option config could change is pinned (`DIFF_OPTIONS`), the
   user's and the system's attributes files are off, and `GIT_DIFF_OPTS` and `GIT_EXTERNAL_DIFF`
   are removed. Only the repo's own `.gitattributes` and a clone's `.git/info/attributes` still
@@ -70,26 +73,23 @@
   cases in `packages/cli/src/evidence/change-key.test.ts`, which build small git histories and
   assert both strings and the current or stale verdict after each merge of `main` (Stage 0's
   trial merge included). `aletha evidence rerun --check` judges a run stale when its
-  `changeHash` is missing or not the change key now; the product computes no content key, so a
-  record that still holds one is stale there (#269 drops it from Stage 0). Stage 0's `rerun`
-  keeps a run byte-identical while its `changeHash` is current and the key a new record gets, its
-  exit code and its `--expect-output` verdict match, and rewrites a run without `changeHash`
-  once. The product's `rerun` follows the same rule with its one key (`rewriteReason` in
-  `packages/cli/src/evidence/rewrite.ts`, #399; a content-key run is rewritten as
-  `the branch's change differs`), prints the same `(transcript kept)` and
+  `changeHash` is missing or not the change key now; neither the product nor Stage 0 computes
+  any other key (#269), so a record that still holds the content key of #155 is stale in both.
+  Stage 0's `rerun` keeps a run byte-identical while its `changeHash` is the change key now, its
+  exit code and its `--expect-output` verdict match, and rewrites a run without `changeHash` or
+  with another key once. The product's `rerun` follows the same rule (`rewriteReason` in
+  `packages/cli/src/evidence/rewrite.ts`, #399; a run holding another key is rewritten as
+  `the branch's change differs` by both), prints the same `(transcript kept)` and
   `(transcript rewritten: <reason>)` lines, and has `--refresh`; the cases in
   `packages/cli/src/evidence/rerun-cases.test.ts` run both `rerun`s on the same records and
   compare lines, exit codes and the files they write.
-  **Transition (#263):** `gate` judges with `main`'s tools and `review.json` refuses unknown keys,
-  so a record holds one key in its existing field. A recorded key is current when it equals the
-  change key or the content key of #155 (`branchHash` in `tools/lib/source-hash.mjs`: path and
-  blob id of every file the branch changes) computed now. New records (`evidence.mjs run` and
-  `rerun`, `node tools/review.mjs hash`) get the change key once origin/main has
-  `tools/lib/change-key.mjs`, the content key before, so #263's own PR met the judge it replaces;
-  `rerun` rewrites a content-key run once the judge knows the change key. A PR open when #263
-  merged keeps its content-key records current until one of its files changes, as before; its
-  next `ship` merges `main`, `rerun` writes the change key, and a stale review needs one re-review
-  round, recorded with the change key. #269 drops the content key once no open PR holds one.
+  **Transition (#263, ended by #269):** until #269 a recorded key was also current when it equalled
+  the content key of #155 (path and blob id of every file the branch changes), and new records got
+  the change key only once origin/main had `tools/lib/change-key.mjs`, so #263's own PR met the
+  judge it replaced. #269 dropped the content key once no open PR held a record with it: such a
+  record is now stale like any other key, `rerun` rewrites its runs and its review needs one
+  re-review round. The field and its format stay, so every committed record still parses in both
+  readers, and records of merged tickets are never judged again.
   **Transition (#155):** a PR is judged by the base's tools, so the PR that introduced
   `changeHash` was judged by `sourceHash` and refreshed its evidence (`rerun --refresh`) right
   before its last `ship`; merged tickets' bundles are never judged again (the check reads only the

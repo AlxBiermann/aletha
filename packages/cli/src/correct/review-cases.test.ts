@@ -35,10 +35,7 @@ function caseRecord(c: ReviewCase): unknown {
 
 // Imported by URL: tools/ is untyped Stage 0 ESM (and never imports packages/).
 const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/review.mjs")).href)) as {
-  validateReview: (
-    review: unknown,
-    options: { issue: number; keys: Record<string, unknown> },
-  ) => string[];
+  validateReview: (review: unknown, options: { issue: number; current: unknown }) => string[];
 };
 
 /**
@@ -48,11 +45,10 @@ const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/review.mjs")).
  * the finding or the record itself when nothing is quoted.
  */
 function stage0Keys(record: unknown, recordIssue: number): string[] {
-  // `branchKeys` of a checkout whose change is the record's own, so only its structure counts.
-  const changedHash = (record as { changedHash?: unknown } | null)?.changedHash;
-  const keys = { change: changedHash, content: "-", record: "-" };
+  // The change key of a checkout whose change is the record's own, so only its structure counts.
+  const current = (record as { changedHash?: unknown } | null)?.changedHash;
   return stage0
-    .validateReview(record, { issue: recordIssue, keys })
+    .validateReview(record, { issue: recordIssue, current })
     .map((error) => {
       const match =
         /^\.aletha\/evidence\/\d+\/review\.json(?: is missing|: (?:findings\[(\d+)\]: )?(.*))/s.exec(

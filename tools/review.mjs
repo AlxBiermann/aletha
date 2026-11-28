@@ -9,7 +9,7 @@
 // findings were answered. It does not prove that the review was good.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CONTEXT_LINES, branchKeys, keyCurrent } from "./lib/change-key.mjs";
+import { CONTEXT_LINES, changeKey } from "./lib/change-key.mjs";
 import { EVIDENCE_ROOT, readBundle, reviewPath } from "./lib/evidence-bundle.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
 import { ROOT } from "./lib/sh.mjs";
@@ -42,8 +42,8 @@ export function reviewRequired(files) {
 
 /**
  * The keys the records of `issue` under `root` hold: each proof run's `changeHash` and the review
- * record's `changedHash`, where present. Unreadable records hold none. Both are `branchKeys`
- * values (`tools/lib/change-key.mjs`), so the review and the evidence go stale on the same changes.
+ * record's `changedHash`, where present. Unreadable records hold none. Both are `changeKey` values
+ * (`tools/lib/change-key.mjs`), so the review and the evidence go stale on the same changes.
  */
 export function recordedKeys(root, issue) {
   const runs = readBundle(root, issue).bundle?.runs;
@@ -96,9 +96,9 @@ function validateFinding(finding, i, file) {
 
 /**
  * Error strings for the review record of `issue`, empty when it is complete and current. `review`
- * is the parsed file or null when it is missing; `keys` is `branchKeys()` now. Pure.
+ * is the parsed file or null when it is missing; `current` is the branch's `changeKey` now. Pure.
  */
-export function validateReview(review, { issue, keys }) {
+export function validateReview(review, { issue, current }) {
   const file = reviewPath(issue);
   if (review === null) {
     return [
@@ -120,9 +120,9 @@ export function validateReview(review, { issue, keys }) {
     errors.push(
       `${file}: "changedHash" must be 64 lowercase hex characters (node tools/review.mjs hash)`,
     );
-  } else if (!keyCurrent(review.changedHash, keys)) {
+  } else if (review.changedHash !== current) {
     errors.push(
-      `${file}: "changedHash" is stale: the branch's own change differs from the reviewed one (its edit, or a merge of main inside or within ${CONTEXT_LINES} lines of its hunks; now ${keys.record}); send the reviewer the diff since the reviewed commit`,
+      `${file}: "changedHash" is stale: the branch's own change differs from the reviewed one (its edit, or a merge of main inside or within ${CONTEXT_LINES} lines of its hunks; now ${current}); send the reviewer the diff since the reviewed commit`,
     );
   }
   if (!VERDICTS.includes(review.verdict)) {
@@ -184,7 +184,7 @@ function branchReview(root, issue) {
   }
   const { review, errors } = readReview(root, issue);
   if (errors.length) return { status: "fail", output: errors.join("\n") };
-  const problems = validateReview(review, { issue, keys: branchKeys(root, files) });
+  const problems = validateReview(review, { issue, current: changeKey(root, { files }) });
   if (problems.length) return { status: "fail", output: problems.join("\n") };
   const n = review.findings.length;
   return {
@@ -197,10 +197,10 @@ function branchReview(root, issue) {
  * The record `ship` shows on the PR, from `readReview`'s result `read`: `{ review, errors }`.
  * A record is required when `required`; one that exists is validated even when it is not. Pure.
  */
-export function prReview({ read, required, issue, keys }) {
+export function prReview({ read, required, issue, current }) {
   if (read.errors.length) return { review: null, errors: read.errors };
   if (read.review === null && !required) return { review: null, errors: [] };
-  const errors = validateReview(read.review, { issue, keys });
+  const errors = validateReview(read.review, { issue, current });
   return { review: errors.length ? null : read.review, errors };
 }
 
@@ -252,7 +252,7 @@ function main(argv) {
       );
       return 1;
     }
-    console.log(branchKeys(ROOT, files).record);
+    console.log(changeKey(ROOT, { files }));
     return 0;
   }
   let target;

@@ -142,8 +142,6 @@ interface Case {
   readonly then: () => void;
   /** Whether the recorded key is still current afterwards. */
   readonly current: boolean;
-  /** Stage 0's trial-merge verdict (`mergeKeepsKey`) where it differs from `current`. */
-  readonly trialMerge?: boolean;
 }
 
 const DOC = "doc.md";
@@ -387,9 +385,20 @@ const CASES: readonly Case[] = [
       });
     },
     current: true,
-    // Stage 0's trial merge keys the gitlink by the merged tree (`160000`), its working-tree key
-    // by what is on disk (a directory, so no entry): it predicts stale where both keys stay equal.
-    trialMerge: false,
+  },
+  {
+    name: "a checked-out submodule gitlink; its checked-out commit moves after the record",
+    files: { "other.txt": "other\n" },
+    branch: () => {
+      gitOk("init", "-q", "-b", "main", "sub");
+      gitOk("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub one");
+      const head = gitOk("-C", "sub", "rev-parse", "HEAD").trim();
+      gitOk("update-index", "--add", "--cacheinfo", `160000,${head},sub`);
+    },
+    then: () => {
+      gitOk("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub two");
+    },
+    current: false,
   },
   {
     name: "250 added files, more than one git batch; main edits another file",
@@ -422,14 +431,14 @@ const CASES: readonly Case[] = [
 ];
 
 describe("changeHash equals Stage 0's change key", () => {
-  it.each(CASES)("$name", ({ files, branch, then, current, trialMerge = current }) => {
+  it.each(CASES)("$name", ({ files, branch, then, current }) => {
     repo(files);
     commit("branch", branch);
     recorded = bothKeys();
     then();
     const now = bothKeys();
     expect(staleReason(recorded, now) === null, "current by the product").toBe(current);
-    if (predicted !== null) expect(predicted, "Stage 0's trial merge").toBe(trialMerge);
+    if (predicted !== null) expect(predicted, "Stage 0's trial merge").toBe(current);
   });
 
   it("is the sha256 of nothing on a branch that changes nothing, and keys a subdirectory's file", () => {
@@ -438,5 +447,27 @@ describe("changeHash equals Stage 0's change key", () => {
     mkdirSync(join(root, "sub dir"));
     write("sub dir/ä.txt", "new\n");
     expect(bothKeys()).not.toBe("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+  });
+
+  it("keys a checked-out submodule by its own HEAD under an inherited GIT_DIR, as in a git hook", () => {
+    repo({ "other.txt": "other\n" });
+    commit("branch: a checked-out submodule", () => {
+      gitOk("init", "-q", "-b", "main", "sub");
+      gitOk("-C", "sub", "commit", "-q", "--allow-empty", "-m", "sub one");
+      const head = gitOk("-C", "sub", "rev-parse", "HEAD").trim();
+      gitOk("update-index", "--add", "--cacheinfo", `160000,${head},sub`);
+    });
+    const plain = bothKeys();
+    vi.stubEnv("GIT_DIR", join(root, ".git"));
+    expect(bothKeys()).toBe(plain);
+  });
+
+  it("keys a file replaced by a plain directory as deleted in both", () => {
+    repo({ "a.txt": "a\n", "other.txt": "other\n" });
+    const before = bothKeys();
+    rmSync(join(root, "a.txt"));
+    mkdirSync(join(root, "a.txt"));
+    write("a.txt/inner.txt", "inner\n");
+    expect(bothKeys()).not.toBe(before);
   });
 });

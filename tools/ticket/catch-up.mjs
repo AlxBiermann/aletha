@@ -73,8 +73,8 @@ export function syncBranch(git, branch) {
 
 /**
  * main changed `overlap`, files this branch changes too, and a merge does not keep the change key
- * of the records (a conflict, an edit inside or next to the branch's hunks, or a record holding the
- * content key): cancel auto-merge, merge origin/main here, re-run the proofs, and refuse; nothing is
+ * of the records (a conflict, an edit inside or next to the branch's hunks, or a record holding
+ * another key): cancel auto-merge, merge origin/main here, re-run the proofs, and refuse; nothing is
  * pushed, so no merge that makes the recorded review stale reaches the PR unannounced.
  */
 function mergeHere(c, ops, overlap) {

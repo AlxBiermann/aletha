@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 557,
+  "reviewer": "omp task Ticket557.Review557",
+  "changedHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/557/evidence.json",
+      "line": null,
+      "summary": "Proof criterion P8 (`pnpm gate --phase static` exits 0) is in the frozen criteria.json but has no run in evidence.json, which has P1–P7 and P9–P12, so coverage refuses `ship` with `no evidence for P8 of #557`. Fix: capture it with `node tools/evidence.mjs run P8 \"<claim>\" -- pnpm gate --phase static`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/557/summary.md",
+      "line": null,
+      "summary": "The \"Untested until merge\" entry for P9 is wrong in two ways: P9's command already passes `-c protocol.file.allow=always`, and CI's `node tools/evidence.mjs rerun --check` re-runs P9 on the Linux runner before the merge. Fix: drop the entry, or say only that P9 has not yet run on Linux before CI runs it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/change-key.test.ts",
+      "line": 390,
+      "summary": "The new directory branch now runs `ls-files` for every listed path that is a directory, but no shared case pins Stage 0 and the product together on the two edge cases: a file replaced by a plain directory, and a gitlink in the index whose directory is missing. Both give `absent` by reading the code. Fix: add one shared case for each so the parity is tested, not just inferred.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/source-hash.mjs",
+      "line": 93,
+      "summary": "`git -C <sub> rev-parse HEAD` (and the product's copy in packages/cli/src/evidence/change-key.ts `gitlinkSide`) inherits GIT_DIR, GIT_WORK_TREE and similar variables. With an absolute GIT_DIR inherited, it reads the parent repository's HEAD and silently keys the submodule wrong, and that key is compared now. Fix: clear git's local environment variables for that call, as `git submodule` does (`git rev-parse --local-env-vars`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/change-key.mjs",
+      "line": 166,
+      "summary": "`gitlinks: true` is a dead option: `worktreeObject` no longer reads `how.gitlinks`. Fix: remove it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/source-hash.mjs",
+      "line": 118,
+      "summary": "The `worktreeObjects` comment still lists \"a directory\" among the paths that give mode/oid null, but a gitlink directory now gives `160000`. Fix: say \"a plain directory\", as the product's `worktreeSides` comment does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/review.test.mjs",
+      "line": 24,
+      "summary": "The `contentKey` helper is copied verbatim in tools/gate/checks/evidence.test.mjs:16. It also no longer reproduces #155's key exactly for a gitlink, because `worktreeObjects` now reports submodules where #155's code had a deleted entry. Fix: in that comment, note that it only covers branches without a gitlink, or keep one shared helper.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/change-key.test.ts",
+      "line": 465,
+      "summary": "The case 'keys a file replaced by a plain directory as deleted in both' checks only that the two implementations agree and that the key changed, not 'as deleted', and its inner file stays untracked, so ls-files finds no index entry under the directory; stage the inner file (`git add a.txt/inner.txt`) so a non-gitlink entry under the path is read and filtered, or rename the case.",
+      "resolution": "wontfix: the parity of both implementations on a plain directory is what the case pins; a staged inner file is a different path, not the directory's entry"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/557/summary.md",
+      "line": null,
+      "summary": "The P9 and inherited-GIT_DIR item sits under 'Untested until merge', but by its own wording CI's rerun --check and test run on this PR cover both before the merge; move it to 'Risks and deviations' or drop it.",
+      "resolution": "wontfix: CI starts no jobs until 2026-12-01, so the owner merges before any Linux run; the line stays where he looks for it"
+    }
+  ]
+}

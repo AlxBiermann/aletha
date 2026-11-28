@@ -1,0 +1,3 @@
+gitlink in the index: 160000
+trial merge keeps the key: true
+key after the merge equals the recorded one: true

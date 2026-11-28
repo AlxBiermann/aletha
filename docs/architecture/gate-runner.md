@@ -95,8 +95,8 @@
     (`tools/evidence.mjs`, #402): the frozen `criteria.json` and the coverage of proof criteria
     (the product knows no criteria: they come from the tracker), the `summary.md` lint and
     requirement, and the proof-command rule over stored runs (#226: no stored proof runs the test
-    suite). The content key of #155 does not count as current either (the product never
-    computed it), and `sourceHash` is not compared, as in Stage 0.
+    suite). The content key of #155 is current in neither (#269), and `sourceHash` is not
+    compared, as in Stage 0.
   - A check of the working tree reads exactly the current evidence root (`EVIDENCE_ROOT`,
     `.aletha/evidence/`): a folder under a former root (`.trellis/evidence/`, which readers of git
     history accept since #448) is no evidence.

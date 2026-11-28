@@ -11,6 +11,30 @@ const OID = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 const HASH_BATCH = 200;
 /** git's modes of a regular file. */
 const REGULAR = new Set(["100644", "100755"]);
+/**
+ * git's repository-local variables (`git rev-parse --local-env-vars`), unset for the call inside a
+ * submodule, as `git submodule` does: inherited from a hook (`GIT_DIR`, `GIT_INDEX_FILE`) they
+ * would point it at the parent repository.
+ */
+const SUBMODULE_ENV = Object.fromEntries(
+  [
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+  ].map((name) => [name, undefined]),
+);
 
 function git(args, root, input, env) {
   const result = run("git", args, { cwd: root, input, env });
@@ -23,16 +47,15 @@ function git(args, root, input, env) {
 /**
  * The whole-tree hash, a run's `sourceHash`: sha256 over `path\0oid\n` for every tracked or
  * untracked-but-not-ignored path that holds a file, symlink or submodule, excluding
- * `EVIDENCE_ROOT`, sorted by path. `oid` is `worktreeObjects`' (gitlinks included). Still written
- * and format-checked, but no Stage 0 check compares it: a run is current by its `changeHash`
- * (`branchKeys` of `tools/lib/change-key.mjs`, #155, #263).
+ * `EVIDENCE_ROOT`, sorted by path. `oid` is `worktreeObjects`'. Still written and format-checked,
+ * but no Stage 0 check compares it: a run is current by its `changeHash` (`changeKey` of
+ * `tools/lib/change-key.mjs`, #155, #263).
  */
 export function sourceHash(root = ROOT) {
   const listed = git(["ls-files", "-co", "--exclude-standard", "-z"], root)
     .split("\0")
     .filter((path) => path !== "" && !path.startsWith(EVIDENCE_ROOT));
-  const how = { options: [], write: false, gitlinks: true };
-  const objects = worktreeObjects([...new Set(listed)], root, how);
+  const objects = worktreeObjects([...new Set(listed)], root);
   return hashEntries(objects.filter(({ oid }) => oid !== null));
 }
 
@@ -91,7 +114,7 @@ function gitlinkOid(root, path, how) {
   const staged = entry.split(" ")[1];
   if (lstatOrNull(join(root, path, ".git")) === null) return staged;
   const head = [...how.options, "-C", path, "rev-parse", "--verify", "-q", "HEAD^{commit}"];
-  const checkedOut = run("git", head, { cwd: root, env: how.env });
+  const checkedOut = run("git", head, { cwd: root, env: { ...how.env, ...SUBMODULE_ENV } });
   return checkedOut.code === 0 ? checkedOut.stdout.trim() : staged;
 }
 
@@ -107,7 +130,7 @@ function worktreeObject(root, path, how) {
     };
   }
   if (stat?.isFile()) return { path, mode: fileMode(stat), oid: null };
-  const oid = how.gitlinks && stat?.isDirectory() ? gitlinkOid(root, path, how) : null;
+  const oid = stat?.isDirectory() ? gitlinkOid(root, path, how) : null;
   return { path, mode: oid === null ? null : "160000", oid };
 }
 
@@ -116,11 +139,11 @@ function worktreeObject(root, path, how) {
  * `{ path, mode, oid }` with git's mode (`100644`, `100755`, `120000`, `160000`) and object id (a
  * regular file's `git hash-object` of its content, a symlink's of its target, a submodule's commit
  * from `gitlinkOid`), or mode and oid `null` when the path holds none of them (missing, under a
- * file, a directory). Paths go to git as arguments, never through `--stdin-paths`, which unquotes
+ * file, a plain directory). Paths go to git as arguments, never through `--stdin-paths`, which unquotes
  * `"…"`. `how`: `options`, global git options of the git calls; `write`, store the regular files'
- * blobs in the object database (`-w`), so a later `git diff` can read them; `env` for git;
- * `gitlinks`, report a submodule (`sourceHash`). The change key leaves it out, as the product's
- * `worktreeSides` does; changing that is #430's.
+ * blobs in the object database (`-w`), so a later `git diff` can read them; `env` for git. A
+ * submodule counts for `sourceHash` and for the change key alike (#430), as in the product's
+ * `worktreeSides`.
  */
 export function worktreeObjects(paths, root = ROOT, how = { options: [], write: false }) {
   const objects = paths.map((path) => worktreeObject(root, path, how));
@@ -145,17 +168,4 @@ export function keyedFiles(paths) {
  */
 export function branchFiles(root = ROOT) {
   return keyedFiles(changedFiles(BASE_REF, root));
-}
-
-/**
- * The content key of #155: `hashEntries` of `files` (by default `branchFiles(root)`; a caller that
- * already holds that list passes it), a regular file's oid its working-tree blob id, a symlink's
- * the blob id of its target, a path that no longer holds either `deleted`. A merge of `main` that
- * touches none of these files leaves it unchanged; any edit of one of them, by the branch or by
- * such a merge, changes it. Records written before #263 hold it; the change key
- * (`tools/lib/change-key.mjs`) replaces it, and `branchKeys` there accepts both.
- */
-export function branchHash(root = ROOT, files = branchFiles(root)) {
-  const entries = worktreeObjects(files, root);
-  return hashEntries(entries.map(({ path, oid }) => ({ path, oid: oid ?? "deleted" })));
 }

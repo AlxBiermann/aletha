@@ -126,7 +126,7 @@ jobs:
           set -o pipefail
           node "$JUDGE/tools/ticket.mjs" coverage --root pr 2>&1 | tee "$RUNNER_TEMP/coverage.txt"
           last=$(tail -n 1 "$RUNNER_TEMP/coverage.txt")
-          line='^coverage: (proof criteria are .+|not an .+ branch, nothing to check)$'
+          line='^coverage: (proof criteria are .+|not on a ticket branch \(.+\), nothing to check)$'
           if ! [[ "$last" =~ $line ]]; then
             echo "::error::ticket.mjs coverage exited 0 without its result line (got: '$last')"
             exit 1
@@ -193,7 +193,7 @@ jobs:
           set -o pipefail
           node tools/evidence.mjs rerun --check 2>&1 | tee "$RUNNER_TEMP/evidence.txt"
           last=$(tail -n 1 "$RUNNER_TEMP/evidence.txt")
-          line='^evidence: ([1-9][0-9]* proofs pass, 0 fail|not an .+ branch, nothing to re-run)$'
+          line='^evidence: ([1-9][0-9]* proofs pass, 0 fail|not on a ticket branch \(.+\), nothing to re-run)$'
           if ! [[ "$last" =~ $line ]]; then
             echo "::error::node tools/evidence.mjs rerun --check exited 0 without its result line (got: '$last')"
             exit 1

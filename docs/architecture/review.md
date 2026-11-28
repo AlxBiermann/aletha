@@ -7,11 +7,11 @@
   checklist and needs a review is reviewed with `origin/main`'s copy), and the author recorded its
   verdict and findings and resolved every `blocker` and `major` one (`fixed`, `ticket:#<n>` or
   `wontfix: <reason>`).
-  `changedHash` is `branchHash` (`tools/lib/source-hash.mjs`), the value a proof run records as
-  `changeHash`: only the branch's own changed files (sha256 over
-  `path\0blob-oid\n`, `deleted` for removed files), so a later edit to them, or a merge of `main`
-  that changed one of them, makes the review and the proofs stale, while a merge of `main` that
-  touched other files does not. `tools/review.mjs` is the one implementation of the record
+  `changedHash` is the change key (`changeKey` in `tools/lib/change-key.mjs`, #263), the value a
+  proof run records as `changeHash`: the branch's own hunks with 3 lines of context, so a later
+  edit to them, or a merge of `main` that changes a line inside or within 3 lines of one, makes
+  the review and the proofs stale, while a merge of `main` that changes other files or other parts
+  of a shared file does not. `tools/review.mjs` is the one implementation of the record
   (`hash`, `check`, validation, PR-body section). **Limit:** the check proves that
   a review took place on the current diff and that its findings were answered; it cannot prove
   that the review was good, that the reviewer was really a different agent, or that the author

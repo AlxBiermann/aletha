@@ -13,7 +13,7 @@ import {
 import { branchPattern, changedFiles, ticketBranch } from "../../lib/git.mjs";
 import { storedRunRefusals } from "../../lib/proof-command.mjs";
 import { ROOT } from "../../lib/sh.mjs";
-import { CONTEXT_LINES, branchKeys, keyCurrent } from "../../lib/change-key.mjs";
+import { CONTEXT_LINES, changeKey } from "../../lib/change-key.mjs";
 import { reviewRequired } from "../../review.mjs";
 import { SUMMARY_HINT, lintSummary } from "../../ticket/summary.mjs";
 
@@ -22,11 +22,11 @@ import { SUMMARY_HINT, lintSummary } from "../../ticket/summary.mjs";
  * `storedRunRefusals`, read from the stored `command` and `expectExit`; such a run needs a new
  * capture, so nothing else is reported for it), each passed (exit code and output assertion
  * against its transcript, `transcriptOf(run)`) and ran on the branch's change as it is now
- * (`changeHash` current against `keys`, the `branchKeys` of the checkout). `sourceHash` is not
+ * (`changeHash` equal to `current`, the `changeKey` of the checkout). `sourceHash` is not
  * compared: a merge of `main` that changes no file of the branch, or only lines away from its
  * hunks, keeps every run current. Pure.
  */
-export function checkRuns({ issue, bundle, keys, transcriptOf }) {
+export function checkRuns({ issue, bundle, current, transcriptOf }) {
   const errors = [];
   for (const r of bundle.runs) {
     const where = `${bundlePath(issue)}: ${r.id}`;
@@ -37,16 +37,16 @@ export function checkRuns({ issue, bundle, keys, transcriptOf }) {
     }
     const failure = runFailure(r, transcriptOf(r));
     if (failure) errors.push(`${where}: ${failure}`);
-    const stale = staleness(r, keys);
+    const stale = staleness(r, current);
     if (stale) errors.push(`${where}: stale, ${stale}; re-run: node tools/evidence.mjs rerun`);
   }
   return errors;
 }
 
-/** Why a run is stale against `keys`, or null when its `changeHash` is current. Pure. */
-function staleness(r, keys) {
+/** Why a run is stale against `current`, or null when its `changeHash` is current. Pure. */
+function staleness(r, current) {
   if (r.changeHash === undefined) return "recorded without changeHash";
-  if (keyCurrent(r.changeHash, keys)) return null;
+  if (r.changeHash === current) return null;
   return `the branch's own change differs from when it ran (its edit, or a merge of main inside or within ${CONTEXT_LINES} lines of its hunks; changeHash differs)`;
 }
 
@@ -109,7 +109,7 @@ export function check(root = ROOT, env = process.env, policyRoot = ROOT) {
   const failures = checkRuns({
     issue,
     bundle,
-    keys: branchKeys(root),
+    current: changeKey(root),
     transcriptOf: (r) => readFileSync(join(root, r.transcript), "utf8"),
   });
   return failures.length === 0

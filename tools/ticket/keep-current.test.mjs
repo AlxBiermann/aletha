@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { branchKeys } from "../lib/change-key.mjs";
+import { changeKey } from "../lib/change-key.mjs";
 import { run } from "../lib/sh.mjs";
 import { Refusal } from "./github.mjs";
 import { catchUpOf, keepCurrent, keepCurrentArgs, qualify } from "./keep-current.mjs";
@@ -128,7 +128,7 @@ function world() {
     /** The change key of `name` against origin/main, as the branch's own checkout records it. */
     keyOf(name) {
       git(author, "checkout", "-q", name);
-      return branchKeys(author).change;
+      return changeKey(author);
     },
     moveMain(path, content) {
       git(seed, "pull", "-q", "--ff-only", "origin", "main");
