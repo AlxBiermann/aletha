@@ -9,9 +9,10 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
 - **Interface.** `trackerFor(policy)` in `tools/ticket/tracker/index.mjs` returns the adapter;
   its registry there is the only code that knows the adapters, and nothing outside that folder
   imports one: the dependency-cruiser rule `tracker-entry-only` (`.dependency-cruiser.cjs`, gate
-  check `boundaries`) lets code outside it import only `index.mjs` and the label migration
-  `migrate.mjs`. An adapter has `name`, `repo`, `where`, `settleMs` and `fields()` (Status,
-  Priority, Size names in board order), `option(field, name)` (an unknown name refuses with
+  check `boundaries`, which cruises `tools/` and `packages/`) lets code outside it import only
+  `index.mjs` and the label migration `migrate.mjs`. An adapter has `name`, `repo`, `where`,
+  `settleMs` and `fields()` (Status, Priority, Size names in board order), `option(field, name)`
+  (an unknown name refuses with
   `unknown <field> "<name>"; existing: …`), `rank(field, name)` (unset last), `items()` (tracked
   issues of `board.repo` with `ref`, `number`, `title`, `state`, `status`, `priority`, `size`),
   `item(number)`, `add(issue)`, `set(ref, option)`, `ensureStatus(number, url, option)` (re-read,
