@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 558,
+  "hash": "96fc2cbc10d65d25826cf217727c1a77a22b9c08efed2017fc03855d280cc558",
+  "criteria": "- [ ] **P1** Item 1, the rule rejects an adapter import from outside the folder: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"import \\\"../tracker/github-labels.mjs\\\";\\n\" >> tools/ticket/commands/next.mjs && node tools/gate/run.mjs --only boundaries'` exits 1 (`--expect-exit 1`) and its output matches `tracker-entry-only`.\n- [ ] **P2** Item 1, the entry stays allowed: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"import \\\"../tracker/index.mjs\\\";\\n\" >> tools/ticket/commands/next.mjs && node tools/gate/run.mjs --only boundaries'` exits 0 and its output matches `^gate: GREEN$`.\n- [ ] **P3** Item 2, the row names all three places: `grep -F 'branch prefix' AGENTS.md | grep -F 'packages/' | grep -cF '.agents/skills/'` exits 0 and its output matches `^1$`.\n- [ ] **P4** Item 3, the doc names no removed file and the new one: `! grep -n 'tools/ticket.test.mjs' docs/architecture/gate-exec-time.md && grep -c 'tools/ticket/commands/scenarios.test.mjs' docs/architecture/gate-exec-time.md` exits 0 and its output matches `^[1-9]`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-28",
+  "changes": []
+}
