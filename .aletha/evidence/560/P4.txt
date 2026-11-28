@@ -1,0 +1,1 @@
+metrics fetch: --max-calls must be a whole number from 1 on, got "0"
