@@ -99,7 +99,7 @@ const BUILTIN_ARGS = {
     'args: () => ["correct", "check", "--file", CORRECTIONS_PATH],',
     "correct check",
   ],
-  "aletha/skills": ['args: () => ["skills", "lint"],', "skills lint"],
+  "aletha/skills": ['args: () => ["skills", "lint", "--root", "."],', "skills lint"],
   "aletha/codeowners": [
     'args: () => ["gate", "codeowners", "--check", ".github/CODEOWNERS"],',
     "gate codeowners",
@@ -109,7 +109,7 @@ const BUILTIN_ARGS = {
 /** How often `BUILTINS` occurs in its module: a new use of the table fails here first. */
 const BUILTINS_WORDS = 6;
 /** The sha256 of the table, from `const BUILTINS = {` through its `} satisfies …;` line. */
-const BUILTINS_HASH = "6f9b17f33c053ade585912a05aa25b2d32343a762d9fefedab9ae01c76c9a59a";
+const BUILTINS_HASH = "4273e73a453e598c1f7f13fbd265db2e2a8d268377b20914c61dd6f862b321fc";
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
 const wordCount = (text, word) =>
@@ -558,7 +558,7 @@ describe("problems", () => {
       expect.stringMatching(table),
     ]);
     const changedArgs = source.replace(
-      'args: () => ["skills", "lint"],',
+      'args: () => ["skills", "lint", "--root", "."],',
       'args: () => ["verify", "drive"],',
     );
     expect(builtins(changedArgs).problems).toEqual([

@@ -1,4 +1,5 @@
 // Driver of features/skills-lint.md: `aletha skills lint`. Contract: ../SKILL.md.
+import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { FIXTURES, expectExact, makeTempDir, withFixtures } from "../scripts/drive.mjs";
@@ -57,6 +58,44 @@ function driveRepository() {
 }
 
 /**
+ * `--root` (#559): in a git repository whose skills pass, a subfolder with a misnamed skill. Run
+ * in the subfolder, `skills lint` still lints the git root's skills; with `--root .` it lints the
+ * subfolder's, with paths relative to it.
+ */
+function driveRoot() {
+  const root = repository();
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")),
+  );
+  const init = spawnSync("git", ["init", "-q", root], { env, encoding: "utf8" });
+  if (init.status !== 0) throw new Error(`git init: ${init.stderr}`);
+  const sub = join(root, "sub");
+  cpSync(
+    join(FIXTURES, CASES, "invalid/name--folder/correct"),
+    join(sub, ".agents/skills/correct"),
+    { recursive: true },
+  );
+  expectExact({
+    label: "without --root, a run in a subfolder lints the git root's skills",
+    args: ["skills", "lint"],
+    cwd: sub,
+    exit: 0,
+    out: "skills ok: 2 skill(s)\n",
+  });
+  expectExact({
+    label: "with --root, the named folder's skills are linted, paths relative to it",
+    args: ["skills", "lint", "--root", "."],
+    cwd: sub,
+    exit: 1,
+    out: [
+      '.agents/skills/correct/SKILL.md: `name` "corrected" must equal the folder name "correct"',
+      "skills lint: 1 finding(s) in 1 skill(s)",
+      "",
+    ].join("\n"),
+  });
+}
+
+/**
  * Every invalid shared case, linted as a directory: the product prints exactly its `expected.txt`
  * and the count line (each folder of the case is one skill).
  */
@@ -80,5 +119,6 @@ function driveCases() {
 
 export default function drive() {
   driveRepository();
+  driveRoot();
   driveCases();
 }

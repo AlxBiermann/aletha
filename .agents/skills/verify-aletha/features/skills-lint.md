@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/skill*"
   - "packages/cli/src/skills/**"
   - "fixtures/skills/**"
-last_verified: 2026-11-27
+last_verified: 2026-11-28
 status: verified
 ---
 
@@ -16,6 +16,12 @@ status: verified
   a directory argument, the skill folders of that directory. No `.agents/skills` at all passes with
   `skills ok: no .agents/skills directory`; a missing directory named on the command line is
   refused.
+- `--root <dir>` (#559) names the repository instead of the git work tree: its `.agents/skills`
+  is the default directory, a directory argument must lie inside it, and paths are printed
+  relative to it. The built-in `aletha/skills` of `gate run` passes `--root .`, so under
+  `gate run --root` the judged folder's skills are linted, also when it is a plain folder inside
+  another repository. A `--root` that is no folder is refused
+  (`cannot read --root <dir>: no such folder`). Without `--root` nothing changes.
 - Rules, in Stage 0's words (`tools/gate/checks/skills.mjs`): a folder holds `SKILL.md`; its
   frontmatter has a `name` that is lowercase kebab-case, at most 64 characters and equal to the
   folder name, and a `description` of 1 to 1024 characters that says "Use when"; the body has at
@@ -34,8 +40,9 @@ status: verified
 ## How to get to it (user POV)
 
 From the repository run `aletha skills lint`, or `aletha skills lint .claude/skills` for a linked
-directory. During development the command is `node packages/cli/src/bin.ts skills lint`. A user
-sees one `skills ok` line, or one line per problem naming the file, the rule and its fix.
+directory, or `aletha skills lint --root <dir>` for the skills of another folder. During
+development the command is `node packages/cli/src/bin.ts skills lint`. A user sees one
+`skills ok` line, or one line per problem naming the file, the rule and its fix.
 
 ## Driving it with the CLI harness
 
@@ -44,15 +51,19 @@ repository whose `.agents/skills` is a copy of `fixtures/skills/cases/valid/seve
 `.claude/skills` linking to it and a folder link `alpha-alias` to `alpha`, and asserts the exact
 output `skills ok: 2 skill(s)` for the default directory and for `.claude/skills`. It then adds the
 shared case `invalid/name--folder` (folder `correct`, name `corrected`) and a link `outside` to
-`../../..` and asserts both refusals in Stage 0's words with exit 1. Last, it lints a copy of every
-shared case under `fixtures/skills/cases/invalid/` and asserts the exact output: the lines of its
-`expected.txt` and the count line.
+`../../..` and asserts both refusals in Stage 0's words with exit 1. Then it makes another such
+repository a git work tree with the case `invalid/name--folder` in a subfolder `sub/`, and asserts
+that `skills lint` run in `sub/` still passes on the git root's skills, while
+`skills lint --root .` there refuses the subfolder's skill with its path relative to `sub/`.
+Last, it lints a copy of every shared case under `fixtures/skills/cases/invalid/` and asserts the
+exact output: the lines of its `expected.txt` and the count line.
 
 ## Gotchas
 
 - The frontmatter is read by the parser `map lint` and `verify lint` use, a YAML subset; Stage 0
-  has its own line reader. Where they disagree (a block-scalar description, a YAML comment, a
-  duplicate key, the parser's wording) the cases README lists it; `skills-cases.test.ts` pins both.
+  has its own line reader of a smaller subset, which refuses what it does not read (#559). Where
+  they disagree (a block-scalar description, the wording of a duplicate key and of the parser's
+  other messages) the cases README lists it; `skills-cases.test.ts` pins both.
 - An empty `.agents/skills` passes with `skills ok: 0 skill(s)`, as Stage 0's `0 skills ok` does;
   the swap of the gate row (#398) keeps that verdict.
 - The body may hold placeholders and any sections: unlike a feature map, a skill's body is free.

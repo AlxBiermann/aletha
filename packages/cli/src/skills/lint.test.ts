@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { lintSkills, repositoryRoot } from "./lint.ts";
+import { lintSkills, lintSkillsIn, repositoryRoot } from "./lint.ts";
 
 const VALID = "---\nname: alpha\ndescription: Does work. Use when asked.\n---\n\n# Alpha\n";
 
@@ -149,5 +149,60 @@ describe("repositoryRoot", () => {
     expect(repositoryRoot(join(root, ".agents/skills"))).toBe(root);
     const plain = repo();
     expect(repositoryRoot(plain)).toBe(plain);
+  });
+});
+
+describe("lintSkillsIn", () => {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+  );
+
+  /** A git repository with valid skills and, in `sub/`, a folder whose skill is misnamed. */
+  function nested(): string {
+    const root = repo();
+    execFileSync("git", ["init", "-q", root], { env, stdio: "pipe" });
+    mkdirSync(join(root, "sub/.agents/skills/bad"), { recursive: true });
+    writeFileSync(join(root, "sub/.agents/skills/bad/SKILL.md"), VALID);
+    return root;
+  }
+
+  it("skills lint --root lints the named root's skills, with paths relative to it", () => {
+    const root = nested();
+    const sub = join(root, "sub");
+    const finding = '.agents/skills/bad/SKILL.md: `name` "alpha" must equal the folder name "bad"';
+    const red = {
+      code: 1,
+      summary: "skills lint: 1 finding(s) in 1 skill(s)",
+      findings: [finding],
+    };
+    expect(lintSkillsIn(sub, undefined, ".")).toEqual(red);
+    expect(lintSkillsIn(root, undefined, "sub")).toEqual(red);
+    expect(lintSkillsIn(sub, ".agents/skills", ".")).toEqual(red);
+    expect(lintSkillsIn(root, "sub/.agents/skills", "sub")).toEqual(red);
+    expect(lintSkillsIn(sub, "..", ".").summary).toBe(
+      "skills lint: .. leads out of the repository; lint the skills where they live",
+    );
+    expect(lintSkillsIn(root, undefined, "src")).toEqual({
+      code: 1,
+      summary: "skills lint: cannot read --root src: no such folder",
+      findings: [],
+    });
+    expect(lintSkillsIn(sub, undefined, ".agents")).toEqual({
+      code: 0,
+      summary: "skills ok: no .agents/skills directory",
+      findings: [],
+    });
+  });
+
+  it("skills lint --root absent: a run in a subdirectory still lints the git root's skills", () => {
+    const root = nested();
+    expect(lintSkillsIn(join(root, "sub"), undefined, undefined)).toEqual({
+      code: 0,
+      summary: "skills ok: 1 skill(s)",
+      findings: [],
+    });
+    expect(lintSkillsIn(join(root, "sub"), undefined, undefined)).toEqual(
+      lintSkills(root, undefined, root),
+    );
   });
 });

@@ -106,8 +106,10 @@ interface Builtin {
  * `feature-map`, `map-drift`, `corrections` and `skills` checks (`tools/gate/run.mjs`,
  * `tools/gate/checks/`); `codeowners` fixes with the product's own regeneration command. Each
  * reads the tree it runs in (the judged tree): `correct check` gets that tree's queue as `--file`
- * rather than the one at the git root around it, and `gate codeowners` reads that tree's
- * `CODEOWNERS` and `.aletha/policy.json`, as Stage 0's `codeowners` check does.
+ * rather than the one at the git root around it, `skills lint` gets that tree as `--root`, so a
+ * judged plain folder inside another repository has its own skills linted (#559), and
+ * `gate codeowners` reads that tree's `CODEOWNERS` and `.aletha/policy.json`, as Stage 0's
+ * `codeowners` check does.
  */
 const BUILTINS = {
   "aletha/map-lint": {
@@ -126,7 +128,7 @@ const BUILTINS = {
     fix: "line format: see the `correct` skill",
   },
   "aletha/skills": {
-    args: () => ["skills", "lint"],
+    args: () => ["skills", "lint", "--root", "."],
     resultLine: /^skills ok: /m,
     fix: "correct the SKILL.md frontmatter",
     omit: /^skills lint: [0-9]+ finding\(s\) in [0-9]+ skill\(s\)$/,

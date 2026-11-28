@@ -44,7 +44,7 @@
   flag. This repo's rows get their `autofix` commands where `pnpm gate` switches (#385).
 - **Built-ins for the Stage 0-only checks (#390).** Three more `use` names reach product
   commands the way `aletha/map-lint` does (#174): `aletha/corrections` runs
-  `correct check --file .aletha/corrections.jsonl`, `aletha/skills` runs `skills lint`, and
+  `correct check --file .aletha/corrections.jsonl`, `aletha/skills` runs `skills lint --root .`, and
   `aletha/codeowners` runs `gate codeowners --check .github/CODEOWNERS`, each as one `BUILTINS`
   entry in `packages/core/src/gate-config.ts`: the running CLI's own entry
   (`process.execPath` plus `process.argv[1]`, in a judging job the judge's bundle) with those
@@ -53,8 +53,9 @@
   result line (`corrections ok: <n> line(s)`, `skills ok: `, `codeowners ok: .github/CODEOWNERS`);
   static, no `files`, `changed` or `autofix`. Each reads the tree it runs in, so under `--root`
   the judged tree: `correct check` gets that tree's queue as `--file`, because its default is the
-  queue at the git root around the working directory; `skills lint` reads `.agents/skills` of the
-  git root around it, which for a judged checkout is the checkout. `codeowners` compares the
+  queue at the git root around the working directory; `skills lint` gets that tree as `--root .`
+  for the same reason (#559), so a judged plain folder inside another repository has its own
+  `.agents/skills` linted, not the repository's. `codeowners` compares the
   judged tree's `CODEOWNERS` with the rendering of the judged tree's `.aletha/policy.json`, as
   Stage 0's `loadPolicy(root)` does, and that is deliberate: the check asks whether `CODEOWNERS`
   matches the policy in the same tree, so the merged tree stays consistent. Who may merge a
