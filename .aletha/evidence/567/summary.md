@@ -21,6 +21,7 @@ The product's frontmatter reader (behind `aletha map lint`, `aletha verify lint`
 - On a refused quoted value the reader keeps the text as written, so the rules may add their own findings: `name: "a" b` also reports that the name is not kebab-case and not the folder name (P2). Stage 0 stops at the first error and prints only the parser's line; the `skills-lint` map says so. The shared invalid cases put the bad value on `description`, where no rule adds a finding.
 - P5 compares the branch's reader with the vendored bundle, which on `main` at `c71c6f2` printed exactly what `main`'s source printed (checked by hand before the change); after the next promote P5 compares the fixed reader with itself.
 - `map drift` reads `covers` through the same parser and, as before, leaves the parser's findings to `map lint`: a glob with text after its closing quote is kept as written there.
+- A comment after a plain flow list item (`covers: [a # c, b]`) is still read as before (`a`, `b`), without a finding, although in YAML it would hide the closing `]`: the ticket keeps plain values and their comments unchanged (review nit, not changed here).
 - Scope: `packages/cli/src/skills/**` was dropped before `start` (the cases test picks up new cases without an edit); the four feature maps are listed by name; `packages/core/src/feature-map-scalar.ts` was added after `start` for the split.
 
 ## Untested until merge
