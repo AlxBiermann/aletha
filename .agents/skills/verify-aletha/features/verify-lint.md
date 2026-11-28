@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/verify-skill/record*"
   - "packages/cli/src/verify-skill/skill-dir*"
   - "fixtures/verify-skill/verify-ok/**"
-last_verified: 2026-11-26
+last_verified: 2026-11-28
 status: verified
 ---
 
@@ -86,6 +86,8 @@ next to a draft map is ignored.
 - The frontmatter parser is the feature map's YAML subset: `key: value` scalars, lists, `>` and
   `|` block scalars, and one level of nested `key: value` maps (such as `metadata`). Deeper
   nesting is an unsupported frontmatter line, and text after ` #` in a plain scalar is a comment.
+  A quoted scalar keeps a `#` inside its quotes and may be followed by a ` # comment` only; other
+  text after its closing quote, or an escape JSON does not know, is a finding at its line (#567).
 - The drive asserts exact line numbers in `fixtures/verify-skill/verify-ok/`, which the map
   covers: a fixture edit means driving again and adjusting the driver's expected lines.
 - The `name` and `description` messages come from `packages/core/src/skill.ts`

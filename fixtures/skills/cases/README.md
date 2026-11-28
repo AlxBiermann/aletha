@@ -16,7 +16,10 @@ runs every case through both, so a case added here is run by both without an edi
   Stage 0 accepts the case). Every case with a `stage0.txt` is listed below, and only those.
 
 An unclosed frontmatter is built by the test itself: Prettier rewrites a lone opening `---` line as
-`***`, so it cannot live here as a file.
+`***`, so it cannot live here as a file. Prettier also rewrites a frontmatter value's quotes to the
+style that needs fewer escapes: a case keeps a double-quoted value only with an escape single
+quotes cannot write (`\t` in `valid/quoted-comment`), and a single-quoted one only when it holds
+more double quotes than single ones.
 
 ## Differences
 

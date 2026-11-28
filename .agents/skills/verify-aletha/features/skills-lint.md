@@ -26,7 +26,8 @@ status: verified
   frontmatter has a `name` that is lowercase kebab-case, at most 64 characters and equal to the
   folder name, and a `description` of 1 to 1024 characters that says "Use when"; the body has at
   most 500 lines. A frontmatter the parser rejects (missing, not closed, an unsupported line, a
-  duplicate key) is reported with its line.
+  duplicate key, a quoted value with text after its closing quote or an escape JSON does not
+  know) is reported with its line; a quoted value may be followed by a ` # comment` (#567).
 - Prints one `<file>: <message>` line per finding, skill folders by name and each folder's findings
   in rule order, then a count, and exits 1; prints `skills ok: N skill(s)` and exits 0 otherwise.
   It writes nothing.
@@ -63,7 +64,9 @@ exact output: the lines of its `expected.txt` and the count line.
 - The frontmatter is read by the parser `map lint` and `verify lint` use, a YAML subset; Stage 0
   has its own line reader of a smaller subset, which refuses what it does not read (#559). Where
   they disagree (a block-scalar description, the wording of a duplicate key and of the parser's
-  other messages) the cases README lists it; `skills-cases.test.ts` pins both.
+  other messages) the cases README lists it; `skills-cases.test.ts` pins both. Quoted values
+  read alike in both, in the same words (`valid/quoted-comment`, `invalid/frontmatter--after-quote`,
+  `invalid/frontmatter--escape`).
 - An empty `.agents/skills` passes with `skills ok: 0 skill(s)`, as Stage 0's `0 skills ok` does;
   the swap of the gate row (#398) keeps that verdict.
 - The body may hold placeholders and any sections: unlike a feature map, a skill's body is free.

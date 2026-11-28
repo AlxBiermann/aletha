@@ -103,17 +103,43 @@ interface Frontmatter {
   findings: FeatureMapFinding[];
 }
 
-function parseScalar(raw: string): string {
+// A whole quoted value, which whitespace and a `#` comment may follow (Stage 0's reader reads the
+// same subset: `tools/gate/checks/skills.mjs`, pinned by `fixtures/skills/cases/`).
+const SINGLE_QUOTED = /^'((?:[^']|'')*)'(?:\s+#.*)?$/;
+const DOUBLE_QUOTED = /^"((?:[^"\\]|\\.)*)"(?:\s+#.*)?$/;
+const QUOTE_UNCLOSED = "a quoted value must end with its closing quote, or a ` # comment` after it";
+const BAD_ESCAPE =
+  "a double-quoted value may hold no control character and only the escapes JSON knows";
+
+/**
+ * A scalar as written: a plain value without its ` # comment`, a single-quoted value (`''` is a
+ * quote) or a double-quoted value (the escapes JSON knows), either quoted one followed by nothing
+ * or by a ` # comment`. Anything else that starts with a quote is `{ error }`.
+ */
+function parseScalar(raw: string): { value: string } | { error: string } {
   const value = raw.trim();
-  if (/^".*"$/.test(value)) {
-    try {
-      return String(JSON.parse(value));
-    } catch {
-      return value.slice(1, -1);
-    }
+  if (value.startsWith("'")) {
+    const single = SINGLE_QUOTED.exec(value)?.[1];
+    return single === undefined
+      ? { error: QUOTE_UNCLOSED }
+      : { value: single.replaceAll("''", "'") };
   }
-  if (/^'.*'$/.test(value)) return value.slice(1, -1).replaceAll("''", "'");
-  return value.replace(/\s+#.*$/, "");
+  if (!value.startsWith('"')) return { value: value.replace(/\s+#.*$/, "") };
+  const double = DOUBLE_QUOTED.exec(value)?.[1];
+  if (double === undefined) return { error: QUOTE_UNCLOSED };
+  try {
+    return { value: String(JSON.parse(`"${double}"`)) };
+  } catch {
+    return { error: BAD_ESCAPE };
+  }
+}
+
+/** The scalar `raw` of `key`; one `parseScalar` refuses is a finding at `line`, kept as written. */
+function readScalar(fm: Frontmatter, key: string, line: number, raw: string): string {
+  const read = parseScalar(raw);
+  if ("value" in read) return read.value;
+  fm.findings.push({ line, key, message: `\`${key}\`: ${read.error}` });
+  return raw.trim();
 }
 
 const KEY_LINE = /^([A-Za-z_][\w-]*):(?:\s+(.*))?$/;
@@ -157,7 +183,8 @@ function blockBelow(lines: readonly string[], start: number, close: number): Blo
 function readBlock(fm: Frontmatter, key: string, block: readonly BlockLine[]): unknown {
   const content = block.filter(({ line }) => !isSkipped(line));
   if (content.length === 0) return null;
-  return ITEM_LINE.test(content[0]?.line ?? "") ? readList(fm, key, content) : readMap(fm, content);
+  if (!ITEM_LINE.test(content[0]?.line ?? "")) return readMap(fm, key, content);
+  return readList(fm, key, content);
 }
 
 /** The `- item` lines of `key`'s block as a list; other lines are findings. */
@@ -169,7 +196,7 @@ function readList(fm: Frontmatter, key: string, content: readonly BlockLine[]): 
       fm.findings.push(unsupported(index, line));
       continue;
     }
-    list.push(parseScalar(item));
+    list.push(readScalar(fm, key, index + 1, item));
     fm.itemLines.get(key)?.push(index + 1);
   }
   return list;
@@ -179,7 +206,11 @@ function readList(fm: Frontmatter, key: string, content: readonly BlockLine[]): 
  * The indented `key: value` lines of a block as a map of scalars, all at the indent of the first;
  * other lines, deeper nesting among them, are findings.
  */
-function readMap(fm: Frontmatter, content: readonly BlockLine[]): Record<string, string> {
+function readMap(
+  fm: Frontmatter,
+  key: string,
+  content: readonly BlockLine[],
+): Record<string, string> {
   // Whitespace only, so it is safe inside the pattern; a deeper or shallower line does not match.
   const indent = /^\s*/.exec(content[0]?.line ?? "")?.[0] ?? "";
   const keyLine = new RegExp(`^${indent}([A-Za-z_][\\w-]*):(?:\\s+(.*))?$`);
@@ -187,7 +218,7 @@ function readMap(fm: Frontmatter, content: readonly BlockLine[]): Record<string,
   for (const { index, line } of content) {
     const entry = keyLine.exec(line);
     if (entry === null) fm.findings.push(unsupported(index, line));
-    else map[entry[1] ?? ""] = parseScalar(entry[2] ?? "");
+    else map[entry[1] ?? ""] = readScalar(fm, key, index + 1, entry[2] ?? "");
   }
   return map;
 }
@@ -218,11 +249,12 @@ function readValue(
   for (const { index, line } of block) {
     if (!isSkipped(line)) fm.findings.push(unsupported(index, line));
   }
+  const line = fm.keyLines.get(key) ?? 1;
   if (value.startsWith("[") && value.endsWith("]")) {
     const inner = value.slice(1, -1).trim();
-    return inner === "" ? [] : inner.split(",").map(parseScalar);
+    return inner === "" ? [] : inner.split(",").map((item) => readScalar(fm, key, line, item));
   }
-  return parseScalar(value);
+  return readScalar(fm, key, line, value);
 }
 
 /** The index of the closing `---` line, or the finding that the frontmatter is missing or open. */

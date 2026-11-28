@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/feature-map*"
   - "packages/cli/src/map/**"
-last_verified: 2026-11-24
+last_verified: 2026-11-28
 status: verified
 ---
 
@@ -43,7 +43,12 @@ and the key `status` for the others.
   `aletha map lint [dir]` or `<file>` in backticks.
 - The frontmatter parser is a subset of YAML: `key: value` scalars, block lists (`- item`), flow
   lists (`[a, b]`), `>` and `|` block scalars, and one level of nested `key: value` maps. Anything
-  else is reported as an unsupported frontmatter line.
+  else is reported as an unsupported frontmatter line. A plain scalar ends before ` #` (a comment);
+  a quoted one (`'…'` with `''` for a quote, `"…"` with the escapes JSON knows) keeps a `#` inside
+  its quotes and may be followed by a ` # comment` only (#567). Other text after the closing
+  quote, a missing closing quote, or an escape JSON does not know is a finding at the value's
+  line, in Stage 0's words: "a quoted value must end with its closing quote, or a ` # comment`
+  after it", "a double-quoted value may hold no control character and only the escapes JSON knows".
 - Status text after the key comes from zod and may change with a zod upgrade; assert on the key.
 - `map lint` and `map drift` share `packages/cli/src/map/` and `packages/core/src/feature-map.ts`,
   so a change to either drifts both map files: drive both features and update both maps.
