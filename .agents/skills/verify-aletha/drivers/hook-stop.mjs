@@ -21,6 +21,10 @@ export const fixtures = [
   "hook/repo/changing.json",
   "hook/repo/next.json",
   "hook/repo/handoff.json",
+  "hook/repo/skip.json",
+  "hook/repo/skip-unknown.json",
+  "hook/repo/cut-off.json",
+  "hook/repo/red-cut-off.json",
   "hook/input/cursor-stop.json",
   "hook/input/codex-stop.json",
 ];
@@ -457,9 +461,73 @@ function driveNext(dir) {
   });
 }
 
+/**
+ * `skip.json` (`red.json` plus `waits`, which never ends, and `stop.skip` naming `always-red` and
+ * `waits`): neither runs, so the stop goes; `skip-unknown.json` names a check it does not have,
+ * which the gate refuses.
+ */
+function driveSkip(dir) {
+  expectHook({
+    label: "stop.skip leaves the red always-red and the hanging waits out: green, allowed",
+    args: ["--harness", "claude", "--config", "skip.json"],
+    dir,
+    stdin: FRESH,
+    out: "",
+  });
+  expectHook({
+    label: "stop.skip naming no check: blocked with the gate's refusal",
+    args: ["--harness", "claude", "--config", "skip-unknown.json"],
+    dir,
+    stdin: FRESH,
+    out: /^\{"decision":"block","reason":"gate config invalid: skip-unknown\.json\\n {2}stop\.skip\.0: no check has the id \\"nope\\"\\n\\nFix the cause; /,
+  });
+}
+
+/**
+ * `cut-off.json` (budget 5 s; `waits` waits for a file that never appears): nothing that finished
+ * is red, so the stop goes with the unfinished checks named on stderr and the loop guard's state
+ * as it was. `red-cut-off.json`: a check finished red before the budget ran out, so it blocks.
+ */
+function driveBudget(dir) {
+  const counted = '{"session":null,"hash":null,"blocks":1,"handoff":false}\n';
+  const red = ["--harness", "claude", "--config", "red.json"];
+  expectHook({
+    label: "a red block counts 1",
+    args: red,
+    dir,
+    stdin: FRESH,
+    out: claudeBlock(RED_REASON),
+  });
+  const unfinished =
+    /^hook stop: the gate's budget ended before waits, after finished and no check that finished is red, so the stop goes through without a verdict on them; leave them to the gate before the merge\. The loop guard's count is unchanged\.\n$/;
+  for (const [harness, out] of [
+    ["claude", ""],
+    ["omp", '{"block":false}\n'],
+  ]) {
+    expectHook({
+      label: `${harness}: budget cut off, nothing finished red: allowed, waits and after named on stderr`,
+      args: ["--harness", harness, "--config", "cut-off.json"],
+      dir,
+      stdin: ACTIVE,
+      out,
+      err: unfinished,
+    });
+  }
+  expectState(dir, counted, "a cut-off stop leaves the loop guard's state as it was");
+  rmSync(join(dir, STATE));
+  expectHook({
+    label: "budget cut off after red-first finished red: blocked",
+    args: ["--harness", "claude", "--config", "red-cut-off.json"],
+    dir,
+    stdin: FRESH,
+    out: /^\{"decision":"block","reason":"✖ red-first\\n✖ waits\\n\\n✖ red-first\\nred on purpose\\nfix: make it green\\n\\n✖ waits\\ntimed out after the gate's budget of 5 s\\n/,
+  });
+  expectState(dir, counted, "that block counts as round 1");
+}
+
 export default function drive() {
   const steps = [driveHarnesses, driveRelease, driveRounds, driveAllow, driveFailures, driveNext];
-  for (const step of [...steps, driveHandoff, driveCursor, driveCodex]) {
+  for (const step of [...steps, driveHandoff, driveCursor, driveCodex, driveSkip, driveBudget]) {
     withFixtures([REPO], (dir) => {
       ticketRepo(dir);
       step(dir);

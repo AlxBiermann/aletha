@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
   - "packages/cli/src/process/**"
-last_verified: 2026-11-26
+last_verified: 2026-11-28
 status: verified
 ---
 
@@ -17,7 +17,7 @@ status: verified
 - Reads the gate config `.aletha/gate.json` in the working directory, or the file given with
   `--config <path>` (relative to the working directory, also with `--root`; one reader,
   `readGateConfig` in `packages/cli/src/gate/run-config.ts`, shared with `aletha hook stop`):
-  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "autofix": "<shell command>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "aletha/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "aletha/map-drift", "base": "<ref>" }, { "id": "<kebab-case>", "use": "aletha/corrections" }, { "id": "<kebab-case>", "use": "aletha/skills" }, { "id": "<kebab-case>", "use": "aletha/codeowners" }], "stop": { "next": "<one line with {issue}>", "rounds": <1 to 8>, "handoff": "<one line with {issue} and {rounds}>" } }`;
+  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "autofix": "<shell command>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "aletha/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "aletha/map-drift", "base": "<ref>" }, { "id": "<kebab-case>", "use": "aletha/corrections" }, { "id": "<kebab-case>", "use": "aletha/skills" }, { "id": "<kebab-case>", "use": "aletha/codeowners" }], "stop": { "next": "<one line with {issue}>", "rounds": <1 to 8>, "handoff": "<one line with {issue} and {rounds}>", "skip": ["<check id>"] } }`;
   each check has `run` or `use` (below); `budgetSeconds`, `phase`, `fix`, `autofix`, `files`,
   `changed`, `dir`, `base` and `stop` optional. At least one check, unique ids, no
   unknown keys, `run`, `fix`, `autofix` and `changed` not blank and without a NUL byte
@@ -29,8 +29,9 @@ status: verified
   `packages/core/src/gate-config.ts`.
 - `stop` is for `aletha hook stop` (feature map `hook-stop`), which ends the reason of a blocked
   stop with `stop.next`, gives a red session `stop.rounds` blocks in a row and ends the last one,
-  the hand-over round, with `stop.handoff`; `gate run` validates it and otherwise ignores it.
-  `stop` is an object with the optional keys `next`, `rounds` and `handoff` (schema and readers in
+  the hand-over round, with `stop.handoff`, and does not run the checks `stop.skip` names;
+  `gate run` validates it and otherwise ignores it. `stop` is an object with the optional keys
+  `next`, `rounds`, `handoff` and `skip` (schema and readers in
   `packages/core/src/stop-guard.ts`). `next`: not blank, no NUL byte, one line (a `\n` or `\r` is
   refused with
   `stop.next: must be one line`), and no `{name}` (word characters, `.`, `-` between braces) but
@@ -39,7 +40,12 @@ status: verified
   `1.5` are refused with `stop.rounds: must be a whole number from 1 to 8`, a string at
   `stop.rounds` as not a number. `handoff`: the same rules as `next`, with the placeholders
   `{issue}` and `{rounds}` (`stop.handoff: unknown placeholder {branch}; only {issue} and {rounds} are replaced`).
-  An unknown key under `stop` is refused at `stop`, a `stop`
+  `skip` (#209): ids of the config's checks, at least one (an empty list is refused with
+  `stop.skip: must name at least one check`); checked against the checks in
+  `packages/core/src/gate-config.ts`, an id that is no check is refused at its entry
+  (`stop.skip.0: no check has the id "nope"`), and so is a second mention
+  (`stop.skip.1: "test" is named twice`), and a list naming every check is refused with
+  `stop.skip: must leave the stop gate at least one check`. An unknown key under `stop` is refused at `stop`, a `stop`
   that is not an object at `stop`. `stopNext(config, issue)` (core) returns the text with every
   `{issue}` replaced by the number, literally (`$&` stays `$&`); `stopRounds(config)` the rounds;
   `stopHandoff(config, issue, round)` the hand-over text with every `{issue}` and `{rounds}` (the
@@ -225,7 +231,12 @@ status: verified
 - `packages/cli/src/gate/index.ts` exports the runner and the config reader for the `hook`
   module: `runGate(configPath, { cwd, root, only, phase, env, changed, base, budgetSeconds, cliEntry, durations, fix, clock })`
   returns a promise of `{ report, green }` (with `fix` also `fixes`, the number of `autofix`
-  commands it started) and rejects with `GateRefusal` carrying the refusal
+  commands it started; and `outOfBudget`, the ids in file order, when the run is red and every
+  red check is one the budget cut off: killed at the budget (a check that exited by itself as the
+  budget ran out counts as finished, `packages/cli/src/gate/run-exec.test.ts`), not run, or not
+  run after its autofix timed out, so nothing that finished is red; `aletha hook stop` lets such a
+  stop through, #209) and rejects
+  with `GateRefusal` carrying the refusal
   text, also when a selected check is a built-in and neither `cliEntry` nor `process.argv[1]`
   names the CLI; `readGateConfig(configPath, judge)` returns the parsed config of
   `configPath` resolved against `judge` or throws that `GateRefusal`.

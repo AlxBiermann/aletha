@@ -25,6 +25,7 @@ import {
   capReport,
   ticketHandoff,
   ticketNext,
+  unfinishedNote,
 } from "./reason.ts";
 import { readStopState, saveStopState } from "./state.ts";
 
@@ -60,11 +61,15 @@ interface Steps {
   readonly rounds: number;
 }
 
-/** The session before the loop guard: not gated, green, or red with a report and its steps. */
+/**
+ * The session before the loop guard: not gated, green, red with a report and its steps, or cut off
+ * by the budget: red only through `checks`, which did not finish, so no verdict on the change.
+ */
 type Outcome =
   | { readonly kind: "pass" }
   | { readonly kind: "green" }
-  | { readonly kind: "red"; readonly report: string; readonly steps: Steps };
+  | { readonly kind: "red"; readonly report: string; readonly steps: Steps }
+  | { readonly kind: "unfinished"; readonly checks: readonly string[] };
 
 /**
  * The steps of a failure without a ticket number (policy, git, an internal error): `next` on every
@@ -125,29 +130,63 @@ function branchPrefix(root: string): string {
 }
 
 /**
- * The steps after a red gate of issue `issue`: the gate config's `stop.next`, `stop.handoff` and
- * `stop.rounds`, else `ticketNext`, `ticketHandoff` and the default rounds. The config is read as
- * `gate run` reads it (`readGateConfig`, from `root`, the directory the gate runs from); one it
- * refuses has none here, and `runGate` reports why.
+ * What the hook takes from the gate config before the checks run: the steps after a red gate of
+ * issue `issue` (the config's `stop.next`, `stop.handoff` and `stop.rounds`, else `ticketNext`,
+ * `ticketHandoff` and the default rounds) and, with `stop.skip`, the checks the stop gate runs
+ * (`only`: every check but those). The config is read as `gate run` reads it (`readGateConfig`,
+ * from `root`, the directory the gate runs from); one it refuses has none of them here, and
+ * `runGate` reports why.
  */
-function ticketSteps(root: string, configPath: string, issue: number): Steps {
-  let stop: GateConfig["stop"];
+function ticketPlan(root: string, configPath: string, issue: number) {
+  let config: GateConfig | undefined;
   try {
-    stop = readGateConfig(configPath, root).stop;
+    config = readGateConfig(configPath, root);
   } catch (error) {
     if (!(error instanceof GateRefusal)) throw error;
   }
-  return {
+  const stop = config?.stop;
+  const steps: Steps = {
     next: stopNext({ stop }, issue) ?? ticketNext(issue),
     handoff: (round) => stopHandoff({ stop }, issue, round) ?? ticketHandoff(issue, round),
     rounds: stopRounds({ stop }),
   };
+  const skip = stop?.skip;
+  if (config === undefined || skip === undefined) return { steps };
+  return { steps, only: config.checks.map(({ id }) => id).filter((id) => !skip.includes(id)) };
 }
 
 /**
- * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker with
- * `gate run --changed`; any other branch passes. A gate refusal is a red report. The steps come
- * from the config as it was before the checks ran.
+ * Runs `gate run --changed` over the checks of `ticketPlan` and reads its result: green, cut off
+ * by the budget with nothing that finished red (`unfinished`), or red; a gate refusal is a red
+ * report. The steps come from the config as it was before the checks ran.
+ */
+async function gateOutcome(
+  root: string,
+  issue: number,
+  options: StopHookOptions,
+  runner: GateRunner,
+): Promise<Outcome> {
+  const config = options.config ?? GATE_CONFIG_PATH;
+  const { steps, only } = ticketPlan(root, config, issue);
+  const selected = {
+    ...(options.base === undefined ? {} : { base: options.base }),
+    ...(only === undefined ? {} : { only }),
+  };
+  const env = options.env ?? process.env;
+  try {
+    const gate = await runner(config, { cwd: root, env, changed: true, ...selected });
+    if (gate.green) return { kind: "green" };
+    if (gate.outOfBudget !== undefined) return { kind: "unfinished", checks: gate.outOfBudget };
+    return { kind: "red", report: gate.report, steps };
+  } catch (error) {
+    if (!(error instanceof GateRefusal)) throw error;
+    return { kind: "red", report: error.message, steps };
+  }
+}
+
+/**
+ * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker
+ * (`gateOutcome`); any other branch passes.
  */
 async function judge(root: string, options: StopHookOptions, runner: GateRunner) {
   const env = options.env ?? process.env;
@@ -156,17 +195,7 @@ async function judge(root: string, options: StopHookOptions, runner: GateRunner)
   const issue = branch === null ? null : issueFromBranch(branch, prefix);
   if (issue === null) return { kind: "pass" } as const;
   if (existsSync(join(root, blockedMarkerPath(issue)))) return { kind: "pass" } as const;
-  const config = options.config ?? GATE_CONFIG_PATH;
-  const steps = ticketSteps(root, config, issue);
-  const base = options.base === undefined ? {} : { base: options.base };
-  try {
-    const gate = await runner(config, { cwd: root, env, changed: true, ...base });
-    if (gate.green) return { kind: "green" } as const;
-    return { kind: "red", report: gate.report, steps } as const;
-  } catch (error) {
-    if (!(error instanceof GateRefusal)) throw error;
-    return { kind: "red", report: error.message, steps } as const;
-  }
+  return gateOutcome(root, issue, options, runner);
 }
 
 /** Any failure as a red outcome: an expected one with its message, anything else as internal. */
@@ -238,10 +267,24 @@ function endLoop(options: StopHookOptions): string {
 }
 
 /**
+ * The stderr note of an outcome the loop guard never sees, which allows the stop: none for a
+ * session that is not gated, `unfinishedNote` for a gate the budget cut off with nothing that
+ * finished red; null for green and red, which go through the guard.
+ */
+function unguardedNote(outcome: Outcome): string | null {
+  if (outcome.kind === "pass") return "";
+  if (outcome.kind === "unfinished") return unfinishedNote(outcome.checks);
+  return null;
+}
+
+/**
  * `aletha hook stop`: reads the harness's stop JSON, gates a ticket branch, runs the loop guard
  * and returns the harness's stdout and a note for stderr. A stop the user aborted is allowed before
- * anything is judged and clears the guard's state. Never rejects: any failure becomes a red report
- * that the loop guard releases after its hand-over round, like a red gate.
+ * anything is judged and clears the guard's state. A gate the budget cut off before any check that
+ * finished was red is no verdict on the change: the stop is allowed with a note naming the checks
+ * that did not finish, and the guard's state stays as it was (no round counted, none cleared).
+ * Never rejects: any failure becomes a red report that the loop guard releases after its hand-over
+ * round, like a red gate.
  */
 export async function stopHook(
   options: StopHookOptions,
@@ -253,7 +296,8 @@ export async function stopHook(
     return { stdout: codec.render({ block: false }), stderr: endLoop(options) };
   }
   const { root, outcome } = await locate(options, runner);
-  if (outcome.kind === "pass") return { stdout: codec.render({ block: false }), stderr: "" };
+  const note = unguardedNote(outcome);
+  if (note !== null) return { stdout: codec.render({ block: false }), stderr: note };
   const red = outcome.kind === "red";
   const hash = red
     ? createHash("sha256").update(normalizeReport(outcome.report)).digest("hex")

@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 209,
+  "reviewer": "omp task Ticket209.Review209",
+  "changedHash": "0f635c165d49e60b4964662c567c79d0d3655d93ebf70512937a4a670f0f15a7",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run-exec.ts",
+      "line": 88,
+      "summary": "`resultOf` checks `run.timedOut` (which `runShell` sets as `scope.budget.aborted`, read only after the exit is awaited) before it checks the exit code. A check that exits non-zero just before the deadline, with the event loop late under load, is marked `unfinished`, and since #209 the hook allows that stop instead of blocking it. Fix: count a run as timed out only when the budget's kill ended it (for example `run.code === null` and the budget aborted), and add a test for it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/hook-stop.md",
+      "line": 282,
+      "summary": "A stop the budget cuts off now ends the turn in the middle of a loop and leaves the loop guard's state as it was, `handoff: true` included. With no `active` flag (Cursor running the Claude Code hook), the next turn's first red stop can then be released without any block. The 'Stale state' gotcha names only interrupted turns as the cause. Fix: name the cut-off as a cause in that gotcha, or drop a saved `handoff: true` on a cut-off.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/hook-stop.mjs",
+      "line": 468,
+      "summary": "P1 promises that 'a config whose hanging check is in `stop.skip` allows', but `skip.json` skips the always-red check, not a hanging one, so the proof shows a slightly different claim. Fix: make the skipped check in `skip.json` hang (or add a second case where it does), so the transcript matches P1's wording.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/hook.test.ts",
+      "line": 548,
+      "summary": "The hook tests build the expected stderr with `unfinishedNote` itself, so no test asserts the literal text or the `it`/`them` wording for one check; only the driver checks the literal text, and only for two checks. Fix: assert the literal one-check line once.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/hook-stop.mjs",
+      "line": null,
+      "summary": "`cut-off.json` and `red-cut-off.json` need `quick` or `red-first` to finish within a 2 s budget; under heavy load such a check could itself time out and fail the case. Fix: give the fast check more time, for example a budget of 5 s with the hanging check unchanged.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/gate-run.md",
+      "line": 33,
+      "summary": "The rewrap splits the inline code `gate run` over two lines and leaves the next line starting at column 0 inside the list item, with the following line longer than the map's width. Fix: rewrap the paragraph so the code span stays on one line and the item keeps its indent.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/reason.ts",
+      "line": 53,
+      "summary": "The product's stderr line says 'the gate before the merge runs every check in full', but the CLI cannot know whether a user's repo has such a gate. Fix: soften it, for example 'leave them to the gate before the merge', as the Decision words it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/209/summary.md",
+      "line": null,
+      "summary": "The Decision names the runner's field `unfinished` and has it list the checks that did not finish; the code names it `outOfBudget` and sets it only when every red check was cut off. The summary does not list this as a deviation. Fix: add one line under 'Risks and deviations'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run-exec.ts",
+      "line": 92,
+      "summary": "`shellResult` marks a check red as timed out whenever `run.timedOut` is true, even when it exited by itself with code 0 as the budget ran out; that red is not `unfinished`, so the hook now blocks a green check and counts a round. Fix: when `run.timedOut && run.code !== null`, return `exitResult(check, output, run.code)` (later checks still not run), and add a code-0 case to run-exec.test.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/209/summary.md",
+      "line": null,
+      "summary": "The first 'Changes' bullet still says 'when every red check timed out or was not run'. Fix: say 'was killed by the budget or not run', as the maps do.",
+      "resolution": "fixed"
+    }
+  ]
+}

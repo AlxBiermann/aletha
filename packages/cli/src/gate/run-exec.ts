@@ -42,7 +42,7 @@ interface ExecContext {
 /** A check after the budget ended: red, never started. */
 export function notRun(id: string, budgetSeconds: number): CheckResult {
   const reason = `not run: the gate's budget of ${String(budgetSeconds)} s was spent`;
-  return { id, status: "fail", output: "", reason };
+  return { id, status: "fail", output: "", reason, unfinished: true };
 }
 
 /**
@@ -51,7 +51,7 @@ export function notRun(id: string, budgetSeconds: number): CheckResult {
  */
 export function fixTimedOut(id: string, budgetSeconds: number): CheckResult {
   const reason = `not run: its autofix timed out after the gate's budget of ${String(budgetSeconds)} s`;
-  return { id, status: "fail", output: "", reason, fix: AUTOFIX_BUDGET_FIX };
+  return { id, status: "fail", output: "", reason, fix: AUTOFIX_BUDGET_FIX, unfinished: true };
 }
 
 /**
@@ -78,17 +78,22 @@ function exitResult(check: ExecCheck, output: string, code: number): CheckResult
   return { id, status: "fail", output, reason: expect.missing, fix };
 }
 
-/** The result of a check that ended as `run` says. */
-function resultOf(check: ExecCheck, run: ShellRun, budgetSeconds: number): CheckResult {
+/**
+ * The result of a check that ended as `run` says. A check the budget's kill ended (timed out, no
+ * exit code) is red and `unfinished`; one that exited by itself as the budget ran out finished, so
+ * its exit code decides as for any other check (the checks after it are still not run). Pure;
+ * exported for its tests.
+ */
+export function shellResult(check: ExecCheck, run: ShellRun, budgetSeconds: number): CheckResult {
   const { id, fix } = check;
   const { output } = run;
   if (run.error !== null) {
     return { id, status: "fail", output, reason: `cannot run: ${run.error}`, fix };
   }
-  if (run.timedOut) {
+  if (run.timedOut && run.code === null) {
     const reason = `timed out after the gate's budget of ${String(budgetSeconds)} s`;
     const budgetFix = check.expect === undefined ? BUDGET_FIX : BUILTIN_BUDGET_FIX;
-    return { id, status: "fail", output, reason, fix: budgetFix };
+    return { id, status: "fail", output, reason, fix: budgetFix, unfinished: true };
   }
   if (run.overflow) {
     const reason = `stopped: printed more than ${String(MAX_OUTPUT_CHARS / 1024 / 1024)} MiB`;
@@ -129,5 +134,5 @@ export async function executeCheck(
   const env = { ...context.env, ...COLOR_OFF };
   const options = { cwd: context.cwd, env, maxChars: MAX_OUTPUT_CHARS };
   const run = await runShell(command, options, { groups: context.groups, budget });
-  return { result: resultOf(check, run, context.budgetSeconds), timedOut: run.timedOut };
+  return { result: shellResult(check, run, context.budgetSeconds), timedOut: run.timedOut };
 }

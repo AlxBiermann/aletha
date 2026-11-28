@@ -78,7 +78,16 @@
     Measured on 2026-11-23 on a ticket-branch copy, the whole hook, two runs each: Stage 0's
     77 s and 100 s, the product's 87 s and 113 s (load average 2 to 11); while the load average
     rose to 65 both used the 150 s, Stage 0's with no check result in its report, the product's
-    with `format`, `lint` and `typecheck` green and the rest timed out or not run.
+    with `format`, `lint` and `typecheck` green and the rest timed out or not run. Measured again
+    in the week of 2026-11-24 on the 10-core machine: `test` alone about 90 s idle, 160–350 s
+    with three to five agents working (load average 9 to 40), once 583 s; a stop's timeout blocked
+    like a red verdict and cost one of the loop guard's three rounds (an identical timeout report
+    also counts as no progress). Since #209 the product's hook lets a stop through
+    when the budget cut off the run before any check that finished was red, without counting a
+    round, and runs only the checks `stop.skip` in the gate config does not name
+    ([Self-hosting](self-hosting.md)); this repo's stop gate gets both once the bundle is
+    promoted, and leaves `test` to the pre-push gate and `gate-exec` once `.aletha/gate.json`
+    sets `"skip": ["test"]`.
   - **Not yet controlled.** The Scope is the ticket's promise; nothing checks a PR against it
     (#196). A PR that falls behind `main` while `ship` waits is caught up by `ship` unless `main`
     changed one of its files ([Catch-up](merge-queue.md)), and sessions on one
