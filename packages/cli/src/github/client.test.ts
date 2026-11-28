@@ -1,6 +1,6 @@
 import { GithubResponseError } from "@aletha/core";
 import { describe, expect, it } from "vitest";
-import { GithubApi, GithubFailure, RateLimited, githubToken } from "./index.ts";
+import { CallBudgetSpent, GithubApi, GithubFailure, RateLimited, githubToken } from "./index.ts";
 import type { FetchFn, GithubCaller } from "./index.ts";
 
 const CALLER: GithubCaller = {
@@ -115,6 +115,27 @@ describe("GithubApi", () => {
     expect(error).toBeInstanceOf(RateLimited);
     expect((error as RateLimited).resetAt).toBe("1970-01-01T00:01:00.000Z");
     expect([seen.length, api.calls]).toEqual([1, 1]);
+  });
+
+  it("sends no request beyond maxCalls, a GraphQL POST neither: CallBudgetSpent, a RateLimited without reset", async () => {
+    const { seen, fetch } = stub(() => new Response("{}"));
+    const api = new GithubApi({
+      ...CALLER,
+      base: BASE,
+      token: "t",
+      fetch,
+      now: () => 0,
+      maxCalls: 2,
+    });
+    await api.get(api.url("/a"), parse);
+    await api.get(api.url("/b"), parse);
+    const error: unknown = await api
+      .graphql(new URL(`${BASE}/graphql`), {}, parse)
+      .catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(CallBudgetSpent);
+    expect(error).toBeInstanceOf(RateLimited);
+    expect(error).toMatchObject({ call: "POST /graphql", resetAt: null, maxCalls: 2 });
+    expect([seen.length, api.calls]).toEqual([2, 2]);
   });
 
   it("names the caller once, then each issue indented, when a response lacks fields", async () => {

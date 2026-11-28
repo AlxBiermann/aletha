@@ -10,7 +10,7 @@ covers:
   - "packages/cli/src/metrics/index.ts"
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
-last_verified: 2026-11-27
+last_verified: 2026-11-28
 status: verified
 ---
 
@@ -125,7 +125,8 @@ line), and the refusals of `fixtures/metrics/github/invalid-attempts.json` namin
   (`packages/cli/src/level/`) imports: `readSummary`, `MetricsFailure` and the two readers of a
   commit's tree in `git.ts`, `readTreeFiles` and `readTreeTexts`, which no `metrics` command
   calls. Another reader is exported there when a module imports it; `gate:dead-code` rejects an
-  unread re-export (#114).
+  unread re-export (#114). It also registers `metrics fetch` and its options (`--max-calls` since
+  #560, feature `metrics-fetch`); `metrics changes` is unchanged by them.
 - The command reads git only; `--github` adds a snapshot file, read offline. `tokens` has no
   data source (#256): its column stays empty and the text output says so.
 - `ci_minutes` is runner time, not billed minutes: GitHub bills private repositories per job

@@ -193,10 +193,117 @@ const typescriptForms = [
 });
 
 const ELECTRON_WINDOW = "new BrowserWindow({ webPreferences: { nodeIntegration: true } });";
+const CREATE_REQUIRE = 'import { createRequire } from "node:module";';
+const MADE_REQUIRE = `${CREATE_REQUIRE} const require = createRequire(import.meta.url);`;
+
+const createRequireForms = [
+  constructed(
+    "createRequire's require, destructured",
+    `${MADE_REQUIRE} const { BrowserWindow } = require("electron");`,
+    "BrowserWindow",
+  ),
+  constructed(
+    "createRequire's require, the module in a variable",
+    `${MADE_REQUIRE} const electron = require("electron");`,
+    "electron.BrowserWindow",
+  ),
+  constructed(
+    "createRequire's require called at once",
+    CREATE_REQUIRE,
+    '(createRequire(import.meta.url)("electron").BrowserWindow)',
+  ),
+  constructed(
+    "createRequire renamed, its require under another name",
+    'import { createRequire as make } from "node:module"; const load = make(import.meta.url); const { WebContentsView } = load("electron");',
+    "WebContentsView",
+  ),
+  constructed(
+    "createRequire as a member of module's default import",
+    'import mod from "module"; const require = mod.createRequire(import.meta.url); const { BrowserView } = require("electron");',
+    "BrowserView",
+  ),
+];
+
+const HANDLER = "win.webContents.setWindowOpenHandler";
+
+const openHandlerForms = [
+  invalid(
+    "an allowing handler's arrow body",
+    `${HANDLER}(() => ({ action: "allow", overrideBrowserWindowOptions: { webPreferences: { nodeIntegration: true } } }));`,
+    ["nodeIntegration", "nodeIntegration"],
+  ),
+  invalid(
+    "a return of a function expression, beside a deny",
+    `${HANDLER}(function ({ url }) { if (url === HELP) { return { action: "allow", overrideBrowserWindowOptions: { webPreferences: { sandbox: false } } }; } return { action: "deny" }; });`,
+    ["sandbox", "sandbox"],
+  ),
+  invalid(
+    "a handler and its options in consts",
+    `const child = { webPreferences: { contextIsolation: false } }; const handler = () => ({ action: "allow", overrideBrowserWindowOptions: child }); ${HANDLER}(handler);`,
+    ["contextIsolation", "contextIsolation"],
+  ),
+  invalid(
+    "a declared handler",
+    `function handler() { return { action: "allow", overrideBrowserWindowOptions: { webPreferences: { webSecurity: false } } }; } ${HANDLER}(handler);`,
+    ["webSecurity", "webSecurity"],
+  ),
+  {
+    ...invalid(
+      "TypeScript: action as const",
+      `${HANDLER}(() => ({ action: "allow" as const, overrideBrowserWindowOptions: { webPreferences: { experimentalFeatures: true } } }));`,
+      ["experimentalFeatures", "experimentalFeatures"],
+    ),
+    languageOptions: typescript,
+  },
+];
+
+const UNSAFE_CHILD = "overrideBrowserWindowOptions: { webPreferences: { sandbox: false } }";
+
+const lookAlikes = [
+  { name: "a handler that denies", code: `${HANDLER}(() => ({ action: "deny" }));` },
+  {
+    name: "a denying handler with unsafe options",
+    code: `${HANDLER}(() => ({ action: "deny", ${UNSAFE_CHILD} }));`,
+  },
+  {
+    name: "a handler whose action is no literal",
+    code: `${HANDLER}(() => ({ action, ${UNSAFE_CHILD} }));`,
+  },
+  {
+    name: "an allowing object a nested function returns",
+    code: `${HANDLER}(() => { const make = () => ({ action: "allow", ${UNSAFE_CHILD} }); return { action: "deny" }; });`,
+  },
+  {
+    name: "an allowing handler with secure options",
+    code: `${HANDLER}(() => ({ action: "allow", overrideBrowserWindowOptions: { webPreferences: { sandbox: true } } }));`,
+  },
+  {
+    name: "another handler method",
+    code: `win.webContents.setPermissionRequestHandler(() => ({ action: "allow", ${UNSAFE_CHILD} }));`,
+  },
+  { name: "a handler from a parameter", code: `function wire(handler) { ${HANDLER}(handler); }` },
+  {
+    name: "createRequire's require of another module",
+    code: `${MADE_REQUIRE} const { BrowserWindow } = require("./window.cjs"); ${ELECTRON_WINDOW}`,
+  },
+  {
+    name: "a createRequire of another module",
+    code: `import { createRequire } from "./loader.js"; const require = createRequire(import.meta.url); const { BrowserWindow } = require("electron"); ${ELECTRON_WINDOW}`,
+  },
+  {
+    name: "a declared local require",
+    code: `function require(name) { return name; } const { BrowserWindow } = require("electron"); ${ELECTRON_WINDOW}`,
+  },
+  {
+    name: "a reassigned require from createRequire",
+    code: `${CREATE_REQUIRE} let require = createRequire(import.meta.url); require = other; const { BrowserWindow } = require("electron"); ${ELECTRON_WINDOW}`,
+  },
+];
 
 ruleTester.run("no-unsafe-web-preferences", noUnsafeWebPreferences, {
   assertionOptions: { requireMessage: "messageId", requireData: true },
   valid: [
+    ...lookAlikes,
     {
       name: "every checked key at its secure value",
       code:
@@ -304,6 +411,8 @@ ruleTester.run("no-unsafe-web-preferences", noUnsafeWebPreferences, {
     ...importForms,
     ...valueForms,
     ...typescriptForms,
+    ...createRequireForms,
+    ...openHandlerForms,
     {
       name: "two unsafe keys in one window, each reported",
       code: `${IMPORT} new BrowserWindow({ webPreferences: { nodeIntegration: true, contextIsolation: false } });`,

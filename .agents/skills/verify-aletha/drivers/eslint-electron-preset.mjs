@@ -91,19 +91,23 @@ function seededReference() {
 
 export default function drive() {
   lint({
-    label: "the preset reports every unsafe form in main.ts, each with its fix",
+    label:
+      "the preset reports every unsafe form in main.ts, each with its fix, a child window and createRequire's require too",
     file: "fixtures/eslint-plugin/electron/main.ts",
     exit: 1,
     expected: [
-      `10:7 ${RULE} nodeIntegration`,
-      `11:7 ${RULE} contextIsolation`,
-      `16:18 ${RULE} sandbox`,
-      `23:44 ${RULE} webSecurity`,
-      `32:52 ${RULE} nodeIntegrationInSubFrames`,
+      `11:7 ${RULE} nodeIntegration`,
+      `12:7 ${RULE} contextIsolation`,
+      `17:18 ${RULE} sandbox`,
+      `24:44 ${RULE} webSecurity`,
+      `33:52 ${RULE} nodeIntegrationInSubFrames`,
+      `38:58 ${RULE} allowRunningInsecureContent`,
+      `43:55 ${RULE} nodeIntegrationInWorker`,
     ],
   });
   lint({
-    label: "the preset passes clean.ts (secure literals, defaults, a foreign class, a parameter)",
+    label:
+      "the preset passes clean.ts (secure literals, defaults, a foreign class, a parameter, a denying handler, createRequire's require of another module)",
     file: "fixtures/eslint-plugin/electron/clean.ts",
     exit: 0,
     expected: [],

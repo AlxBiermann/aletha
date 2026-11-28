@@ -1,5 +1,6 @@
 import { BrowserWindow, WebContentsView, type WebPreferences } from "electron";
 import * as electron from "electron";
+import { createRequire } from "node:module";
 
 const isDev = process.env["NODE_ENV"] !== "production";
 
@@ -30,3 +31,15 @@ export function openViewer(): electron.BrowserWindow {
 const { BrowserWindow: Frame } = require("electron");
 
 export const frame = new Frame({ webPreferences: { ["nodeIntegrationInSubFrames"]: true } });
+
+const nodeRequire = createRequire(import.meta.url);
+const { BrowserView } = nodeRequire("electron");
+
+export const panel = new BrowserView({ webPreferences: { allowRunningInsecureContent: true } });
+
+export function allowHelp(window: BrowserWindow): void {
+  window.webContents.setWindowOpenHandler(() => ({
+    action: "allow",
+    overrideBrowserWindowOptions: { webPreferences: { nodeIntegrationInWorker: true } },
+  }));
+}

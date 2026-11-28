@@ -22,6 +22,7 @@ import type {
 } from "@aletha/core";
 import { MetricsFailure } from "./git.ts";
 import {
+  CallBudgetSpent,
   GithubApi,
   GithubFailure,
   RateLimited,
@@ -47,6 +48,8 @@ export interface FetchOptions {
   readonly since: string;
   readonly out?: string;
   readonly apiUrl: string;
+  /** `--max-calls <n>`: at most this many requests; the next one stops the fetch unsent. */
+  readonly maxCalls?: string;
 }
 
 /** What `runFetch` reads besides the options; tests pass a stub `fetch` and a fixed clock. */
@@ -76,6 +79,14 @@ interface Progress {
 
 function refuse(...lines: string[]): never {
   throw new MetricsFailure(lines.map((line) => `metrics fetch: ${line}`));
+}
+
+/** `--max-calls` as a whole number from 1 on; null when it is not given. */
+function callBudget(value: string | undefined): number | null {
+  if (value === undefined) return null;
+  const number = /^\d+$/.test(value) ? Number(value) : Number.NaN;
+  if (Number.isSafeInteger(number) && number >= 1) return number;
+  return refuse(`--max-calls must be a whole number from 1 on, got ${JSON.stringify(value)}`);
 }
 
 /** The merged PRs, page by page, until a page ends before `since`. */
@@ -195,29 +206,56 @@ function snapshotOf(plan: Plan, since: string, pulls: SnapshotPull[], progress: 
   }
 }
 
-/** After a rate limit: writes the complete days if there are any, says when and how to go on. */
-function stopAtRateLimit(limit: RateLimited, plan: Plan, calls: number, progress: Progress): never {
-  const after = limit.resetAt ?? "the rate limit resets";
+/**
+ * How a stop before the jobs is told: its first line, and the advice that ends the last one: after
+ * the reset for a rate limit; with a higher budget for `--max-calls`, since the same budget makes
+ * the same calls again (runs without jobs are not reused) and stops at the same request.
+ */
+function stopWords(limit: RateLimited, calls: number) {
+  if (limit instanceof CallBudgetSpent) {
+    const first = `--max-calls ${String(limit.maxCalls)} reached before ${limit.call}; not sent`;
+    return { first, again: "run it with a higher --max-calls" };
+  }
+  const again = `run the same command again after ${limit.resetAt ?? "the rate limit resets"}`;
   const first = `${limit.call} rate limit reached after ${String(calls)} API calls; it resets at ${limit.resetAt ?? "a time GitHub did not name"}; not retried`;
+  return { first, again };
+}
+
+/**
+ * After a rate limit or the `--max-calls` budget: writes the complete days if there are any, says
+ * how to go on.
+ */
+function stopAtRateLimit(limit: RateLimited, plan: Plan, calls: number, progress: Progress): never {
+  const { first, again } = stopWords(limit, calls);
   const from = progress.completeFrom;
   if (progress.pulls === null || from === null) {
     refuse(
       first,
-      `nothing written: no part of the range was complete; ${plan.out.shown} stays as it was; run the same command again after ${after}`,
+      `nothing written: no part of the range was complete; ${plan.out.shown} stays as it was; ${again}`,
     );
   }
   const snapshot = snapshotOf(plan, from, progress.pulls, progress);
   writeSnapshot(plan.out, snapshot);
   refuse(
     first,
-    `wrote ${plan.out.shown} for ${from} to ${plan.fetchedAt.slice(0, 10)} only (${counts(snapshot)}); run the same command again after ${after} for the range from ${plan.since}`,
+    `wrote ${plan.out.shown} for ${from} to ${plan.fetchedAt.slice(0, 10)} only (${counts(snapshot)}); ${again} for the range from ${plan.since}`,
   );
 }
 
+/** The last line after a stop in the jobs calls: how many runs lack jobs and how to go on. */
+function jobsStopLine(limit: RateLimited, snapshot: GithubSnapshot): string {
+  const lacking = `${String(withoutJobs(snapshot))} runs without jobs`;
+  if (limit instanceof CallBudgetSpent) {
+    return `--max-calls ${String(limit.maxCalls)} reached: ${lacking}; fetch again for their jobs`;
+  }
+  const after = limit.resetAt ?? "the rate limit resets (GitHub named no time)";
+  return `rate limit reached: ${lacking}; fetch again after ${after}`;
+}
+
 /**
- * Fetches everything `plan` names, reusing finished runs of `previous`; on a rate limit before
- * the jobs, `stopAtRateLimit`. A rate limit during the jobs calls ends them: the snapshot keeps
- * what they got, and the limit is returned with it.
+ * Fetches everything `plan` names, reusing finished runs of `previous`; on a rate limit or the
+ * budget before the jobs, `stopAtRateLimit`. Either during the jobs calls ends them: the snapshot
+ * keeps what they got, and the stop is returned with it.
  */
 async function fetchSnapshot(api: GithubApi, plan: Plan, previous: Progress["previous"]) {
   const progress: Progress = { pulls: null, runs: [], completeFrom: null, previous, reused: 0 };
@@ -265,10 +303,18 @@ export async function runFetch(
 ): Promise<number> {
   let token = "";
   try {
+    const maxCalls = callBudget(options.maxCalls);
     const plan = planSnapshotFetch(CALLER, GITHUB_SNAPSHOT_PATH, options, context);
     token = plan.token;
     const now = () => context.now().getTime();
-    const api = new GithubApi({ ...CALLER, base: plan.base, token, fetch: context.fetch, now });
+    const api = new GithubApi({
+      ...CALLER,
+      base: plan.base,
+      token,
+      fetch: context.fetch,
+      now,
+      ...(maxCalls === null ? {} : { maxCalls }),
+    });
     const previous = previousRuns(plan.out.path, `${plan.owner}/${plan.name}`);
     const { snapshot, reused, limit } = await fetchSnapshot(api, plan, previous.runs);
     writeSnapshot(plan.out, snapshot);
@@ -278,12 +324,7 @@ export async function runFetch(
     const note = previous.note === null ? "" : ` (${plan.out.shown} ${previous.note})`;
     context.log(`reused ${String(reused)} runs${note}`);
     context.log(`${String(api.calls)} API calls`);
-    if (limit !== null) {
-      const after = limit.resetAt ?? "the rate limit resets (GitHub named no time)";
-      context.log(
-        `rate limit reached: ${String(withoutJobs(snapshot))} runs without jobs; fetch again after ${after}`,
-      );
-    }
+    if (limit !== null) context.log(jobsStopLine(limit, snapshot));
     return 0;
   } catch (error) {
     if (!(error instanceof MetricsFailure) && !(error instanceof GithubFailure)) throw error;

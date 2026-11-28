@@ -10,7 +10,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
-last_verified: 2026-11-27
+last_verified: 2026-11-28
 status: verified
 ---
 
@@ -169,3 +169,7 @@ it has no lead time.
 - `evidence_changes` counts each change once with its own bundle, read under every root of
   `EVIDENCE_ROOTS` like `metrics changes` (#448): merges from before an evidence root moved keep
   their evidence, and the commit that moved the root does not take it.
+- A snapshot that `metrics fetch --max-calls` (#560) stopped in the jobs calls holds runs without
+  job data, like one a rate limit stopped: the CI minutes of the windows they touch stay empty with
+  `<n> runs without job data …`, and the next fetch into the same file fills them in. One stopped
+  in the listings starts later (`since`), as named in the `github snapshot` line.

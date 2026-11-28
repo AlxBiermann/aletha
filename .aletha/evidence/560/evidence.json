@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 560,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the rule reports a setWindowOpenHandler child window and createRequire's require, and ignores a local require, a require of another module and a denying handler",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-unsafe-web-preferences.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/560/P1.txt",
+      "sourceHash": "cd54b4c144e3c017ab04b47777dc08d5f227c0982aeace571d6a8a463027d556",
+      "changeHash": "23b4181b5547dbce7e00e7b6715b459fa534a7607198afdbfa78b491d686c8cf"
+    },
+    {
+      "id": "P2",
+      "claim": "the driver asserts the two new reports in main.ts, the clean look-alikes and the reference app without a report",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs eslint-electron-preset",
+      "expectExit": 0,
+      "expectOutput": "drive eslint-electron-preset: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/560/P2.txt",
+      "sourceHash": "cd54b4c144e3c017ab04b47777dc08d5f227c0982aeace571d6a8a463027d556",
+      "changeHash": "23b4181b5547dbce7e00e7b6715b459fa534a7607198afdbfa78b491d686c8cf"
+    },
+    {
+      "id": "P3",
+      "claim": "--max-calls 5 stops before the sixth call with exit 0 and run 500 without jobs; --max-calls 3 stops before the attempts call, writes nothing, exit 1",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-fetch",
+      "expectExit": 0,
+      "expectOutput": "^--max-calls 5 reached: 1 runs without jobs; fetch again for their jobs$[\\s\\S]*drive metrics-fetch: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/560/P3.txt",
+      "sourceHash": "cd54b4c144e3c017ab04b47777dc08d5f227c0982aeace571d6a8a463027d556",
+      "changeHash": "23b4181b5547dbce7e00e7b6715b459fa534a7607198afdbfa78b491d686c8cf"
+    },
+    {
+      "id": "P4",
+      "claim": "--max-calls 0 is refused by the option before any call, not as an unknown option",
+      "command": "env -u GH_TOKEN -u GITHUB_TOKEN node packages/cli/src/bin.ts metrics fetch --since 2026-11-01 --max-calls 0",
+      "expectExit": 1,
+      "expectOutput": "^(?!.*unknown option).*--max-calls",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/560/P4.txt",
+      "sourceHash": "cd54b4c144e3c017ab04b47777dc08d5f227c0982aeace571d6a8a463027d556",
+      "changeHash": "23b4181b5547dbce7e00e7b6715b459fa534a7607198afdbfa78b491d686c8cf"
+    },
+    {
+      "id": "P5",
+      "claim": "the budget in the client and in metrics fetch, the refused values, an injected transport and no timers",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/fetch.test.ts packages/cli/src/github/client.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/560/P5.txt",
+      "sourceHash": "cd54b4c144e3c017ab04b47777dc08d5f227c0982aeace571d6a8a463027d556",
+      "changeHash": "23b4181b5547dbce7e00e7b6715b459fa534a7607198afdbfa78b491d686c8cf"
+    },
+    {
+      "id": "P6",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/560/P6.txt",
+      "sourceHash": "cd54b4c144e3c017ab04b47777dc08d5f227c0982aeace571d6a8a463027d556",
+      "changeHash": "23b4181b5547dbce7e00e7b6715b459fa534a7607198afdbfa78b491d686c8cf"
+    }
+  ]
+}

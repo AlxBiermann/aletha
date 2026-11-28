@@ -77,7 +77,9 @@ describe("buildBundle of the ESLint plugin", () => {
     const modules = [...code.matchAll(/^\/\/ (\S+)$/gm)].map((m) => m[1]);
     expect(modules).toEqual(expect.arrayContaining(["packages/eslint-plugin/src/index.ts"]));
     expect(modules.filter((path) => !path.startsWith("packages/eslint-plugin/"))).toEqual([]);
-    expect(foreignImports(code)).toEqual([]);
+    // Judged as `buildBundle` judges it, with the literal spans (#560): the rule names
+    // `createRequire` in string literals, which is text, not a load.
+    expect(foreignImports(code, [], literalSpans(TS, code).spans)).toEqual([]);
     expect(second.bytes.equals(first.bytes)).toBe(true);
   });
 });
@@ -252,6 +254,16 @@ describe("foreignImports", () => {
       "createRequire on line 5",
       "import(<expression>) on line 2",
       "require(fs) on line 3",
+    ]);
+  });
+
+  it("accepts createRequire inside a string literal when given the literal spans; a call in code stays refused (above)", () => {
+    const code = 'export const named = (name) => name === "createRequire";';
+    expect(foreignImports(code, [], literalSpans(TS, code).spans)).toEqual([]);
+    const called = 'import { createRequire } from "node:module";\nconst r = createRequire(x);';
+    expect(foreignImports(called, [], literalSpans(TS, called).spans)).toEqual([
+      "createRequire on line 1",
+      "createRequire on line 2",
     ]);
   });
 });
