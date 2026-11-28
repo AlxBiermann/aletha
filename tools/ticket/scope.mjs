@@ -91,18 +91,25 @@ export function legacyScopeNotice(n, scope, repo) {
 /**
  * `ship`'s Scope report (#196): of `files` (the files the branch changes), the ones that no glob
  * of the ticket's `## Scope` text `scope` matches, read as `start`'s overlap check reads it
- * (`parseScope`, `tools/lib/glob.mjs`'s subset, case ignored). `evidenceDir`, the bundle `ship`
- * commits itself, is always in Scope. Returns `{ outside, lines }`: those files and the lines
- * `ship` prints, one per file; a Scope that does not parse (a legacy prose one, or none) is not
- * compared, and one line says so. A report only: it changes nothing about the merge path.
+ * (`parseScope`, `tools/lib/glob.mjs`'s subset, case ignored). `evidenceDir` (`bundleDir`: the
+ * bundle `ship` commits itself, with or without a trailing `/`) is always in Scope. Returns
+ * `{ outside, lines }`: those files and the lines `ship` prints, one per file; a missing Scope
+ * section or one that does not parse (a legacy prose one) is not compared, and one line says so.
+ * A report only: it changes nothing about the merge path.
  */
 export function scopeReport({ files, scope, evidenceDir }) {
-  const { entries, errors } = parseScope(scope ?? "");
+  if (scope === undefined) {
+    return {
+      outside: [],
+      lines: ['ship: outside Scope not checked: the ticket has no "## Scope"'],
+    };
+  }
+  const { entries, errors } = parseScope(scope);
   if (errors.length > 0) {
     const why = `${errors[0]}; this ticket's Scope is not in the bullet grammar`;
     return { outside: [], lines: [`ship: outside Scope not checked: ${why}`] };
   }
-  const globs = [`${evidenceDir}/**`, ...entries.map((entry) => entry.glob)];
+  const globs = [`${evidenceDir.replace(/\/$/, "")}/**`, ...entries.map((entry) => entry.glob)];
   const outside = files.filter((file) => firstMatch(file, globs) === null);
   return { outside, lines: outside.map((file) => `ship: outside Scope: ${file}`) };
 }

@@ -92,8 +92,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     subset as the overlap check, case ignored, with `.aletha/evidence/<N>/**` (the bundle `ship`
     commits itself) always in Scope. It prints `ship: outside Scope: <file>` per file outside,
     and the PR body's `## What you need to do` gains one item naming them. A Scope that does not
-    parse (a legacy prose one) is not compared: one line `ship: outside Scope not checked: …`
-    says so. It is a report only: `ship` never refuses for it, and the merge path stays decided by
+    parse (a legacy prose one) or a missing section is not compared: one line
+    `ship: outside Scope not checked: …` says so. It is a report only: `ship` never refuses for
+    it, and the merge path stays decided by
     the diff (`protected-paths`, `agentPaths`), never by the Scope.
 - **Blocker states** (#421). `next` and `start` judge a ticket's `## Blocked by` from the tracker
   items they read anyway: a blocker the tracker holds counts by its item's `state`, and only one
