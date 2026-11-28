@@ -1,0 +1,2 @@
+bundles accepted by both readers: 225/225
+reviews accepted by both readers: 209/209

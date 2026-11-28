@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "issue": 557,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Item 1: a record holding the content key is stale for the review check and the evidence check",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/review.test.mjs tools/gate/checks/evidence.test.mjs -t 'content key'",
+      "expectExit": 0,
+      "expectOutput": "Tests +([2-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/557/P1.txt",
+      "sourceHash": "bbc565866129f63373962617795ccee7a116ff882d30fd816d44c1b40f4c555d",
+      "changeHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4"
+    },
+    {
+      "id": "P2",
+      "claim": "Item 1: no code path computes or accepts the content key any more",
+      "command": "grep -rnE 'branchHash|judgeKnowsChangeKey|branchKeys|keyCurrent|the other key' tools --include=*.mjs --exclude-dir=vendor",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/557/P2.txt",
+      "sourceHash": "bbc565866129f63373962617795ccee7a116ff882d30fd816d44c1b40f4c555d",
+      "changeHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4"
+    },
+    {
+      "id": "P3",
+      "claim": "Item 2: a branch that adds a gitlink keeps its key across a merge of main, by mergeKeepsKey too",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/change-key.test.mjs -t gitlink",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/557/P3.txt",
+      "sourceHash": "bbc565866129f63373962617795ccee7a116ff882d30fd816d44c1b40f4c555d",
+      "changeHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4"
+    },
+    {
+      "id": "P4",
+      "claim": "Item 2: the shared case passes without its exception",
+      "command": "grep -c 'trialMerge: false' packages/cli/src/evidence/change-key.test.ts",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/557/P4.txt",
+      "sourceHash": "bbc565866129f63373962617795ccee7a116ff882d30fd816d44c1b40f4c555d",
+      "changeHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4"
+    },
+    {
+      "id": "P5",
+      "claim": "Item 2: the shared cases still hold both keys equal",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/change-key.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/557/P5.txt",
+      "sourceHash": "bbc565866129f63373962617795ccee7a116ff882d30fd816d44c1b40f4c555d",
+      "changeHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4"
+    },
+    {
+      "id": "P6",
+      "claim": "Item 3: in a with-copy --git copy whose policy has branchPrefix bot/, evidence run says not on a ticket branch (bot/<N>-…)",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- \"$(cat <<'INNER'\nnode -e 'const f=\".aletha/policy.json\";const fs=require(\"fs\");const p=JSON.parse(fs.readFileSync(f,\"utf8\"));p.branchPrefix=\"bot/\";fs.writeFileSync(f,JSON.stringify(p,null,2)+\"\\n\")' && node tools/evidence.mjs run P1 \"t\" -- true\nINNER\n)\"",
+      "expectExit": 1,
+      "expectOutput": "not on a ticket branch \\(bot/<N>-…\\)",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/557/P6.txt",
+      "sourceHash": "bbc565866129f63373962617795ccee7a116ff882d30fd816d44c1b40f4c555d",
+      "changeHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4"
+    },
+    {
+      "id": "P7",
+      "claim": "Item 3: no message keeps the old article",
+      "command": "grep -rnE 'an \\$\\{branchPattern' tools --include=*.mjs --exclude-dir=vendor",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/557/P7.txt",
+      "sourceHash": "bbc565866129f63373962617795ccee7a116ff882d30fd816d44c1b40f4c555d",
+      "changeHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/557/P8.txt",
+      "sourceHash": "bbc565866129f63373962617795ccee7a116ff882d30fd816d44c1b40f4c555d",
+      "changeHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4"
+    },
+    {
+      "id": "P9",
+      "claim": "Item 2 with a real submodule from a local bare repository: the trial merge keeps the key and the merged key equals the recorded one",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- \"$(cat <<'INNER'\nset -e\ntmp=$(mktemp -d); trap 'rm -rf \"$tmp\"' EXIT\nid='-c user.name=probe -c user.email=probe@example.invalid'\ngit init -q \"$tmp/src\" && git $id -C \"$tmp/src\" commit -q --allow-empty -m sub && git clone -q --bare \"$tmp/src\" \"$tmp/sub.git\"\ngit $id -c protocol.file.allow=always submodule add -q \"$tmp/sub.git\" sub >/dev/null 2>&1\ngit $id commit -q -m \"add submodule sub\"\nkey='import { changeKey, mergeKeepsKey } from \"./tools/lib/change-key.mjs\"; const k = changeKey(process.cwd());'\nrecorded=$(node --input-type=module -e \"$key console.log(k)\")\nexport GIT_INDEX_FILE=\"$tmp/index\"\ngit read-tree refs/remotes/origin/main\ngit update-index --add --cacheinfo \"100644,$(echo 'edited on main' | git hash-object -w --stdin),main-only.txt\"\nmain=$(git $id commit-tree \"$(git write-tree)\" -p refs/remotes/origin/main -m \"main edits another file\")\nunset GIT_INDEX_FILE\ngit update-ref refs/remotes/origin/main \"$main\"\nkeeps=$(node --input-type=module -e \"$key console.log(mergeKeepsKey(process.cwd(), 'refs/remotes/origin/main', ['$recorded']))\")\ngit $id merge -q --no-edit refs/remotes/origin/main\nnow=$(node --input-type=module -e \"$key console.log(k)\")\necho \"gitlink in the index: $(git ls-files -s sub | cut -c1-6)\"\necho \"trial merge keeps the key: $keeps\"\necho \"key after the merge equals the recorded one: $([ \"$now\" = \"$recorded\" ] && echo true || echo false)\"\nINNER\n)\"",
+      "expectExit": 0,
+      "expectOutput": "^trial merge keeps the key: true\\nkey after the merge equals the recorded one: true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/557/P9.txt",
+      "sourceHash": "bbc565866129f63373962617795ccee7a116ff882d30fd816d44c1b40f4c555d",
+      "changeHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4"
+    },
+    {
+      "id": "P10",
+      "claim": "Item 1: every committed record under .aletha/evidence/ is still accepted by both readers",
+      "command": "node --input-type=module -e '\nimport { readdirSync, readFileSync, existsSync } from \"node:fs\";\nimport { readBundle } from \"./tools/lib/evidence-bundle.mjs\";\nimport { readReview, validateReview } from \"./tools/review.mjs\";\nimport { parseEvidenceBundle, parseReviewRecord } from \"./packages/core/src/index.ts\";\nconst dirs = readdirSync(\".aletha/evidence\").filter((d) => /^[1-9][0-9]*$/.test(d)).map(Number);\nlet bundles = 0, reviews = 0; const bad = [];\nfor (const n of dirs) {\n  const dir = `.aletha/evidence/${n}`;\n  if (existsSync(`${dir}/evidence.json`)) {\n    bundles++;\n    const s0 = readBundle(\".\", n).errors;\n    if (s0.length) bad.push(`stage0 ${n}: ${s0[0]}`);\n    const entries = readdirSync(dir, { withFileTypes: true }).map((e) => ({ name: e.name, isFile: e.isFile() }));\n    try { parseEvidenceBundle(JSON.parse(readFileSync(`${dir}/evidence.json`, \"utf8\")), n, entries); } catch (e) { bad.push(`product ${n}: ${e.message.split(\"\\n\")[0]}`); }\n  }\n  if (existsSync(`${dir}/review.json`)) {\n    reviews++;\n    const { review } = readReview(\".\", n);\n    const s0 = validateReview(review, { issue: n, current: review.changedHash });\n    if (s0.length) bad.push(`stage0 review ${n}: ${s0[0]}`);\n    try { parseReviewRecord(review, n); } catch (e) { bad.push(`product review ${n}: ${e.message.split(\"\\n\")[0]}`); }\n  }\n}\nfor (const line of bad) console.log(line);\nconsole.log(`bundles accepted by both readers: ${bundles - new Set(bad.filter((l) => !l.includes(\"review\")).map((l) => l.split(\":\")[0].split(\" \").pop())).size}/${bundles}`);\nconsole.log(`reviews accepted by both readers: ${reviews - new Set(bad.filter((l) => l.includes(\"review\")).map((l) => l.split(\":\")[0].split(\" \").pop())).size}/${reviews}`);\nprocess.exitCode = bad.length === 0 ? 0 : 1;\n'",
+      "expectExit": 0,
+      "expectOutput": "^bundles accepted by both readers: (\\d+)/\\1\\nreviews accepted by both readers: (\\d+)/\\2$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/557/P10.txt",
+      "sourceHash": "bbc565866129f63373962617795ccee7a116ff882d30fd816d44c1b40f4c555d",
+      "changeHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4"
+    },
+    {
+      "id": "P11",
+      "claim": "Item 1: the product's parity tests pin Stage 0 equal to the product on a run holding the content key",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/check.test.ts packages/cli/src/evidence/rewrite.test.ts -t 'content key'",
+      "expectExit": 0,
+      "expectOutput": "Tests +([2-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/557/P11.txt",
+      "sourceHash": "bbc565866129f63373962617795ccee7a116ff882d30fd816d44c1b40f4c555d",
+      "changeHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4"
+    },
+    {
+      "id": "P12",
+      "claim": "Item 3: the CI result-line patterns accept the new lines",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/evidence.test.mjs tools/ticket/commands/coverage.test.mjs -t 'the result line the CI step asserts'",
+      "expectExit": 0,
+      "expectOutput": "Tests +2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/557/P12.txt",
+      "sourceHash": "bbc565866129f63373962617795ccee7a116ff882d30fd816d44c1b40f4c555d",
+      "changeHash": "a71572d28cbde82e67f97265d3fe703a6409e76f7f456b9ecdf812ca2f2b6bd4"
+    }
+  ]
+}
