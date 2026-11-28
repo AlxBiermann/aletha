@@ -32,6 +32,7 @@ const path = require("node:path");
 const file = path.join(__dirname, "state.json");
 const state = JSON.parse(fs.readFileSync(file, "utf8"));
 const args = process.argv.slice(2);
+fs.appendFileSync(path.join(__dirname, "calls.log"), args.join(" ") + "\\n");
 const flag = (name) => args[args.indexOf(name) + 1];
 const out = (value) => {
   process.stdout.write(JSON.stringify(value) + "\\n");
@@ -77,7 +78,7 @@ if (group === "api" && verb === "graphql") {
   }
   const node = (i) => ({
     id: "I" + i.number,
-    content: { number: i.number, state: "OPEN", title: state.issues[i.number].title,
+    content: { number: i.number, state: state.issues[i.number].state, title: state.issues[i.number].title,
       repository: { nameWithOwner: state.repo } },
     status: i.status ? { name: i.status } : null,
     priority: null,
@@ -485,6 +486,54 @@ describe("overlap against a stub gh", () => {
           "",
         ].join("\n"),
       );
+    } finally {
+      scratch.cleanup();
+    }
+  });
+});
+
+describe("blocker states against a stub gh", () => {
+  it("next and start judge a tracked blocker from the tracker items and look up only an untracked one", () => {
+    const scratch = scratchRepo();
+    const { ticket } = scratch;
+    const blocked = (n, list) => scratchIssue(n, { body: body({ "Blocked by": list }) });
+    // The blocker lookups `gh issue view <n> --json state`, without the repo argument.
+    const views = () =>
+      readFileSync(join(scratch.repo, "..", "bin", "calls.log"), "utf8")
+        .split("\n")
+        .filter((line) => /^issue view (4|5|6) /.test(line))
+        .map((line) => line.replace(/ -R \S+/, ""));
+    try {
+      scratch.state((s) => {
+        s.issues[3] = blocked(3, "#4");
+        s.issues[4] = scratchIssue(4);
+        s.issues[5] = scratchIssue(5, { state: "CLOSED" });
+        s.issues[6] = scratchIssue(6, { state: "CLOSED" });
+        s.issues[7] = blocked(7, "#5, #6");
+        // #4 (open) and #5 (closed) are tracked; #6 is not.
+        s.items = [
+          { number: 3, status: "Ready" },
+          { number: 4, status: "Backlog" },
+          { number: 5, status: "Done" },
+          { number: 7, status: "Ready" },
+        ];
+      });
+
+      const next = ticket("next");
+      expect(next.stderr).toBe("");
+      expect(next.stdout).toBe("#7 probe 7\nstart: node tools/ticket.mjs start 7\n");
+      expect(views()).toEqual(["issue view 6 --json state"]);
+
+      // The rejecting case: the open tracked blocker #4 still blocks, read from the items.
+      const refused = ticket("start", "3");
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toMatch(/^ticket start: #3 is blocked by open #4\n/);
+      expect(views()).toHaveLength(1);
+
+      const started = ticket("start", "7");
+      expect(started.stderr).toBe("");
+      expect(started.status).toBe(0);
+      expect(views()).toEqual(["issue view 6 --json state", "issue view 6 --json state"]);
     } finally {
       scratch.cleanup();
     }

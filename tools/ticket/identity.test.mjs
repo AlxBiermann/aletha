@@ -20,6 +20,7 @@ import {
   ambientGhJson,
   gh,
   ghJson,
+  ghRead,
   ghOk,
   git,
   mergePr,
@@ -283,6 +284,44 @@ describe("App calls", () => {
     expect(() => gh(["pr", "view", "1"])).toThrow(
       "gh pr view must act as the GitHub App, but no installation token could be minted: POST /app/installations/1/access_tokens: HTTP 401",
     );
+    expect(calls()).toEqual([]);
+  });
+
+  it("token refresh in a wait: a mint without an answer (network, 5xx, no worker answer) is a failed read", () => {
+    const { calls } = stubs();
+    for (const cause of [
+      "POST /app/installations/1/access_tokens: request failed (ECONNRESET)",
+      "GET /repos/o/r/installation: request failed (TimeoutError)",
+      "POST /app/installations/1/access_tokens: HTTP 502: Bad Gateway",
+      "no answer within 100 s",
+    ]) {
+      actAsStubApp({ mintError: cause });
+      const message = `gh pr view must act as the GitHub App, but no installation token could be minted: ${cause}`;
+      expect(ghRead(["pr", "view", "1"])).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: message,
+        out: message,
+      });
+      // Outside a wait the same mint is a refusal, as before #220.
+      expect(() => gh(["pr", "view", "1"])).toThrow(message);
+    }
+    expect(calls()).toEqual([]);
+  });
+
+  it("token refresh in a wait: a mint GitHub refused (401, 403, no installation) stays a refusal", () => {
+    const { calls } = stubs();
+    for (const cause of [
+      "POST /app/installations/1/access_tokens: HTTP 401: Bad credentials",
+      "POST /app/installations/1/access_tokens: HTTP 403",
+      "GET /repos/o/r/installation: HTTP 404: Not Found",
+      "no App config at /cfg/app.json; see docs/architecture/agent-identity.md",
+    ]) {
+      actAsStubApp({ mintError: cause });
+      expect(() => ghRead(["pr", "view", "1"])).toThrow(
+        `gh pr view must act as the GitHub App, but no installation token could be minted: ${cause}`,
+      );
+    }
     expect(calls()).toEqual([]);
   });
 

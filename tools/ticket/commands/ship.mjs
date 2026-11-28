@@ -9,12 +9,13 @@ import { branchPattern, changedFiles, currentBranch, issueFromBranch } from "../
 import { ROOT } from "../../lib/sh.mjs";
 import { REVIEW_HINT, prReview, readReview, reviewRequired, reviewedFiles } from "../../review.mjs";
 import { announceIdentity } from "../actor.mjs";
-import { PLAYBOOKS, prTitle } from "../body.mjs";
+import { PLAYBOOKS, parseSections, prTitle } from "../body.mjs";
 import { syncBranch } from "../catch-up.mjs";
 import { UsageError, WAIT_OPS, parseArgs, say } from "../cli.mjs";
 import { cancelAutoMerge } from "../disarm.mjs";
 import { Refusal, fetchIssue, ghJson, git, gitOk, openPr, tail } from "../github.mjs";
 import { CANCEL_REASONS, PRE_PUSH_HOOK, shipRunsGate } from "../plan.mjs";
+import { scopeReport } from "../scope.mjs";
 import { trackerFor } from "../tracker/index.mjs";
 import { requireCoverage } from "./coverage.mjs";
 import { dirtyOutside, rerunEvidence, runGate, shipSummary } from "./ship-evidence.mjs";
@@ -176,6 +177,17 @@ function gateBeforePush(s) {
   return { head, runsGate, changed, review };
 }
 
+/**
+ * The changed files outside the ticket's `## Scope` (#196), one line each before the push, and
+ * returned for the PR's to-dos. A report: it never refuses and never changes the merge path.
+ */
+function reportScope({ issue, changed, evidenceDir }) {
+  const scope = parseSections(issue.body ?? "").sections.get("Scope");
+  const report = scopeReport({ files: changed, scope, evidenceDir });
+  for (const line of report.lines) say(line);
+  return report.outside;
+}
+
 /** (5) push */
 function pushBranch({ branch, runsGate }) {
   const push = git(["push", "-u", "origin", "HEAD"]);
@@ -208,6 +220,7 @@ export function cmdShip(args, ctx) {
   s.owned = shipSummary(s.n);
   rerunEvidence(s, criteriaChange);
   Object.assign(s, gateBeforePush(s));
+  s.outsideScope = reportScope(s);
   pushBranch(s);
   Object.assign(s, openShipPr(s));
   if (settleShip(s) === "human") return;

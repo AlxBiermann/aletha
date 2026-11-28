@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bundleDir } from "../lib/evidence-bundle.mjs";
 import { firstMatch } from "../lib/glob.mjs";
 import { lintTicketBody } from "./body.mjs";
 import {
@@ -7,6 +8,7 @@ import {
   parseScope,
   predatesScopeGrammar,
   scopeOverlap,
+  scopeReport,
 } from "./scope.mjs";
 
 const FORMAT = '"- `<glob>` [note]"';
@@ -263,5 +265,67 @@ describe("scopeOverlap", () => {
       expect(firstMatch(a, [b])).toBeNull();
       expect(globsOverlap(a, b)).toBe(false);
     }
+  });
+});
+
+describe("scopeReport: files outside Scope (#196)", () => {
+  // The value `ship` passes: `bundleDir`, `.aletha/evidence/7/` with its trailing slash.
+  const evidenceDir = bundleDir(7);
+  const scope = [
+    "- `tools/ticket/*.mjs` protected",
+    "- `docs/architecture/ticket-tracker.md`",
+    "- `.aletha/baseline.json` shared: only lowered",
+  ].join("\n");
+  const report = (files, text = scope) => scopeReport({ files, scope: text, evidenceDir });
+
+  it("names each file outside Scope, one line per file", () => {
+    const files = ["README.md", "docs/architecture/ticket-tracker.md", "tools/ticket/scope.mjs"];
+    files.push("tools/ticket/tracker/index.mjs");
+    expect(report(files)).toEqual({
+      outside: ["README.md", "tools/ticket/tracker/index.mjs"],
+      lines: [
+        "ship: outside Scope: README.md",
+        "ship: outside Scope: tools/ticket/tracker/index.mjs",
+      ],
+    });
+  });
+
+  it("reports nothing for a branch whose files are all inside Scope", () => {
+    const files = ["tools/ticket/scope.mjs", ".aletha/baseline.json"];
+    expect(report(files)).toEqual({ outside: [], lines: [] });
+  });
+
+  it("never reports the evidence bundle ship commits itself; another ticket's is outside Scope", () => {
+    const files = [".aletha/evidence/7/criteria.json", ".aletha/evidence/7/summary.md"];
+    expect(report(files)).toEqual({ outside: [], lines: [] });
+    expect(report([".aletha/evidence/8/summary.md"]).outside).toEqual([
+      ".aletha/evidence/8/summary.md",
+    ]);
+    // Without the trailing slash too.
+    const files7 = [".aletha/evidence/7/P1.txt"];
+    const bare = scopeReport({ files: files7, scope, evidenceDir: ".aletha/evidence/7" });
+    expect(bare.outside).toEqual([]);
+  });
+
+  it("matches as the overlap check reads Scope: glob.mjs's subset, case ignored", () => {
+    const text = "- `packages/**`\n- `Docs/*.md`";
+    expect(report(["packages/core/src/a.ts", "docs/x.md", "docs/a/x.md"], text).outside).toEqual([
+      "docs/a/x.md",
+    ]);
+  });
+
+  it("does not compare a legacy prose Scope: one line says so", () => {
+    const prose = "The ticket tool and its docs.";
+    expect(report(["README.md"], prose)).toEqual({
+      outside: [],
+      lines: [
+        `ship: outside Scope not checked: "## Scope" line "${prose}" is not ${FORMAT}; this ticket's Scope is not in the bullet grammar`,
+      ],
+    });
+    const noSection = scopeReport({ files: ["README.md"], scope: undefined, evidenceDir });
+    expect(noSection).toEqual({
+      outside: [],
+      lines: ['ship: outside Scope not checked: the ticket has no "## Scope"'],
+    });
   });
 });

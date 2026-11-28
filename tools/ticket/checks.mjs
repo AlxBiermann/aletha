@@ -4,7 +4,8 @@
 // (`{ sleep(ms), now(), say(line) }`), so tests drive these with a stub `gh` and a fake clock.
 // A read that fails without an answer is no failed check (#190): it is repeated within the wait's
 // deadline (`readFailureDecision`), and at the deadline `ship` stops with the PR left as it is.
-import { ArmedRefusal, Refusal, gh, parseGhJson, tail } from "./github.mjs";
+// The reads go through `ghRead`, so a token refresh without an answer is such a failed read (#220).
+import { ArmedRefusal, Refusal, gh, ghRead, parseGhJson, tail } from "./github.mjs";
 import { PROTECTED_CHECK, protectedCheckConclusion } from "./plan.mjs";
 import {
   CHECKS_GREEN,
@@ -39,7 +40,7 @@ function unread(read, error, ops) {
 /** `gh <args>` as JSON; a failed call is read again within `read.deadline` (`unread`). */
 export function readJson(args, read, ops) {
   for (;;) {
-    const result = gh(args);
+    const result = ghRead(args);
     if (result.code === 0) return parseGhJson(args, result.stdout);
     unread(read, errorLine(result), ops);
   }
@@ -79,7 +80,7 @@ function waitForHead({ repo, pr, sha, armed }, ops) {
  */
 function listChecks({ repo, pr, required }) {
   const args = ["pr", "checks", String(pr), "-R", repo, "--json", "name,bucket,link"];
-  const result = gh(required ? [...args, "--required"] : args);
+  const result = ghRead(required ? [...args, "--required"] : args);
   if (result.code !== 0 && NO_CHECKS.test(result.out)) return { checks: [], buckets: [] };
   if (result.code !== 0) return { error: errorLine(result) };
   try {
@@ -176,7 +177,8 @@ function judged(c, clock, { out, listed }, ops) {
 /** One `gh pr checks --watch` on PR `c.pr`; each refresh is a GraphQL request, so every 20 s. */
 function watchOnce({ repo, pr, required }) {
   const watch = ["--watch", "--fail-fast", "--interval", "20", ...(required ? ["--required"] : [])];
-  return gh(["pr", "checks", String(pr), "-R", repo, ...watch], { timeout: MERGE_TIMEOUT_MS });
+  const args = ["pr", "checks", String(pr), "-R", repo, ...watch];
+  return ghRead(args, { timeout: MERGE_TIMEOUT_MS });
 }
 
 /** `required ` on the human path's wait, which watches only the required checks; else empty. */

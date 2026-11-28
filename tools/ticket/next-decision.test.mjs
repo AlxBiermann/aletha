@@ -23,8 +23,23 @@ describe("pickNext", () => {
     body: `## Scope\n\n- \`${scope}\`\n`,
     ...extra,
   });
+  /** Issue `number` whose `## Blocked by` lists `blockers`. */
+  const blockedIssue = (number, blockers, extra = {}) => {
+    const plain = issue(number, undefined, extra);
+    const list = blockers.map((n) => `#${n}`).join(", ");
+    return { ...plain, body: `${plain.body}\n## Blocked by\n\n${list}\n` };
+  };
   const never = (what) => () => {
     throw new Error(`${what} must not be read`);
+  };
+  /** A lookup of untracked blockers answering from `states`, recording each number asked. */
+  const lookupOf = (states) => {
+    const asked = [];
+    const blockerState = (n) => {
+      asked.push(n);
+      return states[n] ?? "OPEN";
+    };
+    return { asked, blockerState };
   };
 
   /** `pickNext` on tracker `items` whose open issues are `issues`; `options` override inputs. */
@@ -33,7 +48,7 @@ describe("pickNext", () => {
     return pickNext({
       red: null,
       read: () => ({ items, bodies }),
-      blocked: () => false,
+      blockerState: never("an untracked blocker"),
       grooming: never("grooming"),
       tracker,
       prUrl: () => null,
@@ -44,7 +59,7 @@ describe("pickNext", () => {
 
   it("a trusted main-red issue comes first, and the queue is never read", () => {
     const red = { number: 40, title: "main is red: abc1234" };
-    const choice = pick([], [], { red, read: never("the queue"), blocked: never("a blocker") });
+    const choice = pick([], [], { red, read: never("the queue") });
     expect(choice).toEqual({ pick: red, red: true, lines: [], refusal: null });
   });
 
@@ -57,24 +72,45 @@ describe("pickNext", () => {
       item(4, "Backlog", "P0"),
       item(6, "Ready", "P0", "CLOSED"),
     ];
-    const issues = [2, 3, 4, 5, 9].map((n) => issue(n));
-    const asked = [];
-    const blocked = (candidate) => {
-      asked.push(candidate.number);
-      return candidate.number !== 2;
-    };
-    const choice = pick(items, issues, { blocked });
-    expect(asked).toEqual([9, 3, 5, 2]);
+    const blocked = [blockedIssue(3, [30]), issue(4), blockedIssue(5, [50]), blockedIssue(9, [90])];
+    const { asked, blockerState } = lookupOf({});
+    const choice = pick(items, [issue(2), ...blocked], { blockerState });
+    expect(asked).toEqual([90, 30, 50]);
     expect(choice.pick.number).toBe(2);
     expect(choice.refusal).toBeNull();
-    expect(pick(items, issues).pick.number).toBe(9);
+    expect(
+      pick(
+        items,
+        [2, 3, 4, 5, 9].map((n) => issue(n)),
+      ).pick.number,
+    ).toBe(9);
   });
 
-  it("skips a Ready ticket with an open blocker", () => {
+  it("skips a Ready ticket with an open untracked blocker", () => {
     const items = [item(3, "Ready", "P0"), item(8, "Ready", "P1")];
-    const blocked = (candidate) => candidate.number === 3;
-    const choice = pick(items, [issue(3), issue(8)], { blocked });
+    const { blockerState } = lookupOf({});
+    const choice = pick(items, [blockedIssue(3, [4]), issue(8)], { blockerState });
     expect(choice).toEqual({ pick: issue(8), red: false, lines: [], refusal: null });
+  });
+
+  it("judges a tracked blocker from the items, without a lookup: a closed one ends", () => {
+    const items = [item(3, "Ready", "P0"), item(30, "Done", null, "CLOSED")];
+    const choice = pick(items, [blockedIssue(3, [30])]);
+    expect(choice.pick.number).toBe(3);
+  });
+
+  it("an open tracked blocker still blocks, without a lookup", () => {
+    const items = [item(3, "Ready", "P0"), item(8, "Ready", "P1"), item(31, "Backlog")];
+    const choice = pick(items, [blockedIssue(3, [31]), issue(8)]);
+    expect(choice.pick.number).toBe(8);
+  });
+
+  it("looks up each untracked blocker once per judgment: closed and merged end it", () => {
+    const items = [item(3, "Ready", "P0"), item(30, "Backlog", null, "CLOSED")];
+    const { asked, blockerState } = lookupOf({ 40: "CLOSED", 41: "MERGED" });
+    const choice = pick(items, [blockedIssue(3, [30, 40, 41])], { blockerState });
+    expect(choice.pick.number).toBe(3);
+    expect(asked).toEqual([40, 41]);
   });
 
   it("refuses with the overlap refusal when every candidate overlaps work in flight", () => {
@@ -98,15 +134,11 @@ describe("pickNext", () => {
       issue(11),
       issue(12, "x", { labels: [{ name: "needs-human" }] }),
       issue(14),
-      issue(13),
+      blockedIssue(13, [61]),
     ];
-    const asked = [];
-    const blocked = (candidate) => {
-      asked.push(candidate.number);
-      return candidate.number === 3 || candidate.number === 13;
-    };
-    const choice = pick(items, [issue(3)], { blocked, grooming });
-    expect(asked).toEqual([3, 13, 14]);
+    const { asked, blockerState } = lookupOf({});
+    const choice = pick(items, [blockedIssue(3, [60])], { blockerState, grooming });
+    expect(asked).toEqual([60, 61]);
     expect(choice).toEqual({
       pick: null,
       red: false,
@@ -119,9 +151,12 @@ describe("pickNext", () => {
   });
 
   it("refuses when nothing is Ready and nothing can be groomed", () => {
-    const grooming = () => [issue(11, "x", { labels: [{ name: "needs-human" }] }), issue(12)];
-    const blocked = (candidate) => candidate.number === 12;
-    const choice = pick([item(11, "Backlog")], [], { blocked, grooming });
+    const grooming = () => [
+      issue(11, "x", { labels: [{ name: "needs-human" }] }),
+      blockedIssue(12, [62]),
+    ];
+    const { blockerState } = lookupOf({});
+    const choice = pick([item(11, "Backlog")], [], { blockerState, grooming });
     expect(choice.pick).toBeNull();
     expect(choice.refusal).toEqual({
       cause: "nothing Ready and nothing to groom with closed blockers",

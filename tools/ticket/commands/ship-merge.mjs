@@ -169,6 +169,7 @@ export function openShipPr(s) {
     facts,
     opener: earlier?.author?.login ?? (facts.kind === "app" ? facts.login : null),
     overlap: shipOverlapTodo(s),
+    outsideScope: s.outsideScope,
     policy,
   };
   const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };

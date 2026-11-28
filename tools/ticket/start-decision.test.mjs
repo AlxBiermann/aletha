@@ -1,5 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { resumeNotice, startRefusal, startStatusDecision } from "./start-decision.mjs";
+import {
+  blockerStates,
+  openBlockerNumbers,
+  resumeNotice,
+  startRefusal,
+  startStatusDecision,
+} from "./start-decision.mjs";
+
+describe("blocker states", () => {
+  const items = [
+    { number: 4, state: "OPEN" },
+    { number: 5, state: "CLOSED" },
+  ];
+
+  it("takes a tracked blocker's state from the items and looks up only an untracked one", () => {
+    const asked = [];
+    const lookup = (n) => {
+      asked.push(n);
+      return n === 12 ? "MERGED" : "OPEN";
+    };
+    const states = blockerStates([4, 5, 12, 13], items, lookup);
+    expect([...states]).toEqual([
+      [4, "OPEN"],
+      [5, "CLOSED"],
+      [12, "MERGED"],
+      [13, "OPEN"],
+    ]);
+    expect(asked).toEqual([12, 13]);
+    expect(openBlockerNumbers(states)).toEqual([4, 13]);
+  });
+
+  it("an open tracked blocker blocks without a lookup; none listed asks nothing", () => {
+    const never = () => {
+      throw new Error("no lookup");
+    };
+    expect(openBlockerNumbers(blockerStates([4], items, never))).toEqual([4]);
+    expect(openBlockerNumbers(blockerStates([5], items, never))).toEqual([]);
+    expect(blockerStates([], items, never).size).toBe(0);
+  });
+});
 
 describe("start status", () => {
   const url = "https://github.com/o/r/pull/9";
@@ -116,7 +155,7 @@ describe("startRefusal", () => {
     others: [{ number: 3 }],
     wip: 2,
     red: [],
-    blockers: [],
+    blockers: new Map(),
     dirty: false,
   };
 
@@ -165,8 +204,14 @@ describe("startRefusal", () => {
       "fix main first: node tools/ticket.mjs start 9",
     ],
     [
-      "open blockers",
-      { blockers: [4, 12] },
+      "open blockers (their states as start read them)",
+      {
+        blockers: new Map([
+          [4, "OPEN"],
+          [5, "CLOSED"],
+          [12, "OPEN"],
+        ]),
+      },
       "#7 is blocked by open #4, #12",
       `finish the blockers first, or ${PICK_ANOTHER}`,
     ],
@@ -191,6 +236,15 @@ describe("startRefusal", () => {
     ["In review with a pending PR", { status: "In review", pr: { url, checks: ["pending"] } }],
     ["In review without a PR", { status: "In review" }],
     ["an untracked trusted main-red issue", { item: null, status: null, mainRed: true }],
+    [
+      "blockers that are closed or merged",
+      {
+        blockers: new Map([
+          [4, "CLOSED"],
+          [12, "MERGED"],
+        ]),
+      },
+    ],
   ];
 
   for (const [name, change] of accepted) {
@@ -200,7 +254,8 @@ describe("startRefusal", () => {
   }
 
   it("refuses with the first reason in start's order", () => {
-    const closed = { issue: { number: 7, state: "MERGED" }, blockers: [4], dirty: true };
+    const blockers = new Map([[4, "OPEN"]]);
+    const closed = { issue: { number: 7, state: "MERGED" }, blockers, dirty: true };
     expect(startRefusal({ ...ready, ...closed })).toEqual({
       cause: "#7 is merged",
       next: PICK_ANOTHER,

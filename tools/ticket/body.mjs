@@ -359,7 +359,8 @@ function withIdentity(body, { facts, hits, policy }) {
  * `{ summary, fallback }` of `summaryDecision`; `evidence`, `hits`, `review` and `criteria` as
  * `renderPrBody` takes them; `frozen`, the validated `criteria.json` (null: none); `facts`, the
  * identity `ship` acts as; `opener`, the login that opened the PR (null: the shared login);
- * `overlap`, the to-do of `overlapTodo` (absent or null: none); `policy`.
+ * `overlap`, the to-do of `overlapTodo` (absent or null: none); `outsideScope`, the changed files
+ * outside the ticket's Scope (`scopeReport`; absent or empty: none); `policy`.
  */
 export function shipPrBody(parts, plan) {
   const { issue, summary, hits, review, frozen, facts, opener, overlap, policy } = parts;
@@ -370,6 +371,7 @@ export function shipPrBody(parts, plan) {
     codeOwner: policy.codeOwner,
     criteriaChanges: frozen?.changes.length ?? 0,
     overlap,
+    outsideScope: parts.outsideScope,
     review,
     afterMerge: summary.summary?.afterMerge ?? [],
   });

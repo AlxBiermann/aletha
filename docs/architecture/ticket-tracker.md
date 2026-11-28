@@ -84,12 +84,25 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     `git fetch`) errs the same way, and `start --worktree` prints the notice twice, once per
     checkout. A ticket file of `new --status Ready` has no issue yet and always meets the grammar.
     Legacy Scopes are rewritten when groomed or started; nothing converts them in bulk.
-  - **A promise, not an enforcement.** The parsed Scope is what the ticket says its PR will
+  - **A promise, reported, not enforced.** The parsed Scope is what the ticket says its PR will
     change, read by tools that plan work (`next` and `start` keep tickets with overlapping Scope
-    apart, see [Worktrees](worktrees.md), [Parallel work](parallel-work.md)).
-    Nothing compares a PR's changed files with it, and the merge path is decided by the diff
-    (`protected-paths`, `agentPaths`), never by the Scope. #196 would make `ship` report changed
-    files outside the Scope.
+    apart, see [Worktrees](worktrees.md), [Parallel work](parallel-work.md)). Before it pushes,
+    `ship` compares the branch's changed files (`changedFiles` against `origin/main`) with it
+    (#196, `scopeReport` in `tools/ticket/scope.mjs`): the same `parseScope` and the same glob
+    subset as the overlap check, case ignored, with `.aletha/evidence/<N>/**` (the bundle `ship`
+    commits itself) always in Scope. It prints `ship: outside Scope: <file>` per file outside,
+    and the PR body's `## What you need to do` gains one item naming them. A Scope that does not
+    parse (a legacy prose one) or a missing section is not compared: one line
+    `ship: outside Scope not checked: …` says so. It is a report only: `ship` never refuses for
+    it, and the merge path stays decided by
+    the diff (`protected-paths`, `agentPaths`), never by the Scope.
+- **Blocker states** (#421). `next` and `start` judge a ticket's `## Blocked by` from the tracker
+  items they read anyway: a blocker the tracker holds counts by its item's `state`, and only one
+  it does not hold is read with `gh issue view <n> --json state` (once per process). Closed and
+  merged end a blocker. Under `github-labels`, whose items are the open issues, an open blocker
+  needs no call and a closed one still does; `github-project` holds closed items too.
+  `blockerStates` in `tools/ticket/start-decision.mjs` builds the states that `pickNext` and
+  `startRefusal` judge.
 - **Migration.** `node tools/ticket.mjs migrate-labels [--from <export.json>] [--apply]` reads the
   Project through `github-project` (or a saved `gh project item-list --format json` export) and
   the open issues' labels, and plans the labels: one line per issue to change

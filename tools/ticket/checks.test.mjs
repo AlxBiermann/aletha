@@ -5,8 +5,9 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { appActor } from "./actor.mjs";
 import { waitForChecks, waitForProtectedCheck } from "./checks.mjs";
-import { ArmedRefusal, Refusal } from "./github.mjs";
+import { ArmedRefusal, Refusal, useActor } from "./github.mjs";
 import { shipPlan } from "./plan.mjs";
 import { RETRY_PAUSE_MS } from "./wait.mjs";
 
@@ -109,8 +110,54 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  useActor(() => null);
   rmSync(dir, { recursive: true, force: true });
   vi.unstubAllEnvs();
+});
+
+// The App's token refresh as the worker reports a mint that got no answer from GitHub (#220).
+const MINT_NETWORK = "POST /app/installations/1/access_tokens: request failed (ECONNRESET)";
+const MINT_FAILED = `gh pr checks must act as the GitHub App, but no installation token could be minted: ${MINT_NETWORK}`;
+
+/** Acts as a stub App whose mint fails with `MINT_NETWORK` on the calls `failing(i)` names (from 1). */
+function actAsApp(failing) {
+  let mints = 0;
+  const tokens = () => {
+    mints += 1;
+    if (failing(mints)) throw new Error(MINT_NETWORK);
+    return { token: "app-token-for-tests", slug: "probe-app", appId: 42 };
+  };
+  useActor(() => appActor({ configPath: "/cfg/app.json", tokens }));
+}
+
+describe("waitForChecks: token refresh (#220)", () => {
+  it("token refresh fails once on a network error while watching: one retry line, green, nothing disarmed", () => {
+    script({ view: [head], watch: [ok("all checks passed")], list: [checks("pass", "pass")] });
+    actAsApp((mint) => mint === 2); // 1: gh pr view, 2: the first watch
+    const { ops, record } = opsWith();
+    expect(waitForChecks(watchOf(), ops)).toBeUndefined();
+    expect(record.said).toEqual([
+      `ship: gh pr checks failed without a failed check (${MINT_FAILED}); watching again`,
+    ]);
+    expect(record.sleeps).toEqual([RETRY_PAUSE_MS]);
+    expect(calls().filter((call) => call.includes("--watch"))).toHaveLength(1);
+    expect(calls().some((call) => call.includes("--disable-auto"))).toBe(false);
+  });
+
+  it("token refresh keeps failing until the deadline: the PR stays armed, never disarmed", () => {
+    script({ view: [head], watch: [ok("all checks passed")], list: [checks("pending")] });
+    actAsApp((mint) => mint > 1);
+    const { ops, record } = opsWith({ tick: 5 * MINUTE });
+    const error = thrown(() => waitForChecks(watchOf(), ops));
+    expect(error).toBeInstanceOf(ArmedRefusal);
+    expect(error.message).toBe(
+      `could not read the checks of PR #${PR} within 15 min: gh pr checks failed without a failed check (${MINT_FAILED})`,
+    );
+    expect(record.said).toHaveLength(3);
+    expect(calls()).toEqual([`pr view ${PR} -R ${REPO} --json headRefOid`]);
+    const plan = shipPlan({ hits: [], armed: true, refused: true, keepArmed: true });
+    expect(plan).toMatchObject({ disarm: false, status: "In review" });
+  });
 });
 
 describe("waitForChecks: watch call failure (#190)", () => {

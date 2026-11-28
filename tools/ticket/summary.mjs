@@ -358,6 +358,16 @@ function hitsTodo(hits) {
   return rest > 0 ? `${files} and ${rest} more under "Protected paths".` : `${files}.`;
 }
 
+/**
+ * The owner's to-do for the changed files outside the ticket's Scope (`outside`, from
+ * `scopeReport`, #196): a report, so it asks for a look, not a fix.
+ */
+function scopeTodo(outside) {
+  const files = outside.map((file) => code(file)).join(", ");
+  const what = plural(outside.length, "changed file is", "changed files are");
+  return `${what} outside the ticket's Scope: ${files}. A report only: check that this ticket needed the change; the merge path does not depend on the Scope.`;
+}
+
 /** A GitHub login as comments and the API name it, compared: no `[bot]` suffix, no case. */
 const loginKey = (login) => (login ?? "").replace(/\[bot\]$/, "").toLowerCase();
 
@@ -394,8 +404,9 @@ export function overlapTodo(comments, authors) {
  * `hits` the files that need a human, `opener` the login that opened the PR or null for the shared
  * login, `codeOwner` from the policy); that "Update branch" is safe, when a human merges; why a human
  * is needed; the number of recorded criteria changes; the start next to overlapping work
- * (`overlap` from `overlapTodo`; absent or null: none); review findings not fixed here (`review`
- * null: none recorded); and every `afterMerge` step, verbatim.
+ * (`overlap` from `overlapTodo`; absent or null: none); the changed files outside the ticket's
+ * Scope (`outsideScope` from `scopeReport`; absent or empty: none); review findings not fixed
+ * here (`review` null: none recorded); and every `afterMerge` step, verbatim.
  */
 export function ownerTodos(parts) {
   const { plan, hits, opener, codeOwner, criteriaChanges, overlap, review, afterMerge } = parts;
@@ -408,6 +419,7 @@ export function ownerTodos(parts) {
     );
   }
   if (overlap) todos.push(overlap);
+  if (parts.outsideScope?.length > 0) todos.push(scopeTodo(parts.outsideScope));
   const open = (review?.findings ?? []).filter((f) => f.resolution !== "fixed").length;
   if (open > 0) {
     todos.push(
