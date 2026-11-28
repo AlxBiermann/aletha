@@ -11,6 +11,7 @@ Two follow-ups folded into one ticket. The Electron lint rule `aletha/no-unsafe-
 - The snapshot gets no new field: it marks the stop the way it already marks any incomplete fetch (runs without jobs, a later `since`), and `metrics summary` and `metrics changes` already say what that leaves unmeasured.
 - `--max-calls 0`, a negative number, a fraction or text is refused before any request.
 - Feature maps `eslint-electron-preset`, `metrics-fetch`, `gate-publish`, `metrics-changes` and `metrics-summary` and the architecture section `docs/architecture/metrics-github-snapshot.md` describe the new behaviour; each feature was driven again.
+- `tools/promote.test.mjs` (protected, so this PR waits for the owner's merge): the test that the built plugin bundle "loads nothing" now judges it with the literal spans, as `pnpm promote` itself does; the rule names `createRequire` in string literals, which the span-less call took for a load. A new row pins it: `createRequire` inside a string literal is accepted, a `createRequire(…)` in code is still refused.
 
 ## After merge
 
@@ -25,6 +26,7 @@ Two follow-ups folded into one ticket. The Electron lint rule `aletha/no-unsafe-
 - `packages/cli/src/github/index.ts` was added to Scope after `start`: it exports the new `CallBudgetSpent`. The budget lives in the shared client (`packages/cli/src/github/client.ts`) so a followed redirect counts too; `gate publish` and `correct fetch` set no budget and behave as before.
 - `setWindowOpenHandler` is matched by the method name alone: the receiver (`win.webContents`, an event's `contents`) cannot be traced to `electron` by scope analysis. A non-Electron method of that name returning an allowing object with unsafe `webPreferences` would be reported.
 - Not followed (no report): a conditional handler result (`return ok ? allow : deny`), an `action` that is not the literal `"allow"`, and a `createRequire` taken from `require("node:module")`.
+- #559 (in flight) also changes the promote guard (`tools/promote*.mjs`, a new `tools/promote-code.mjs`) and `tools/promote.test.mjs`; the two PRs meet in that test file. The orchestrator's batch verification covers them together, and whichever ships second resolves the merge.
 
 ## Untested until merge
 
