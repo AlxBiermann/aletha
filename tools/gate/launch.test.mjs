@@ -143,7 +143,7 @@ describe("the launcher in a checkout", () => {
     if (root) rmSync(root, { recursive: true, force: true });
     root = realpathSync(mkdtempSync(join(tmpdir(), "aletha-launch-")));
     const files = ["tools/gate/launch.mjs", "tools/lib/bundle.mjs", "tools/lib/sh.mjs"];
-    const promote = ["tools/promote.mjs", "tools/promote-parse.mjs"];
+    const promote = ["tools/promote.mjs", "tools/promote-parse.mjs", "tools/promote-code.mjs"];
     for (const file of [...files, ...promote, ".githooks/pre-push"]) {
       mkdirSync(join(root, dirname(file)), { recursive: true });
       copyFileSync(join(ROOT, file), join(root, file));

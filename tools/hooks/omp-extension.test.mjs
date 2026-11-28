@@ -24,6 +24,7 @@ const COPIED = [
   "tools/lib/sh.mjs",
   "tools/promote.mjs",
   "tools/promote-parse.mjs",
+  "tools/promote-code.mjs",
   BUNDLE,
   POLICY_FILE,
 ];

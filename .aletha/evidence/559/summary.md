@@ -17,7 +17,7 @@ The ticket folded three gaps in what the gate and the promote guard accept. The 
 
 ## Risks and deviations
 
-- Scope gained `packages/core/src/gate-config.test.ts` (its planned command of `aletha/skills` changes), added to the ticket after `start`.
+- Scope gained, after `start`: `packages/core/src/gate-config.test.ts` (its planned command of `aletha/skills` changes) and `tools/gate/launch.test.mjs`, `tools/hooks/stop.test.mjs`, `tools/hooks/omp-extension.test.mjs` (their temp checkouts copy the promote modules, now also `tools/promote-code.mjs`; the pre-push gate found it).
 - Started with an overlap granted by the orchestrator: #209 also changes `packages/core/src/gate-config.ts`, `packages/cli/src/gate/run-builtin.test.ts` and `.agents/skills/verify-aletha/features/gate-run.md`; this PR ships second.
 - `tools/lib/bundle-callers.test.mjs` lists `tools/promote-code.mjs` among the modules that name a way to start Node: it names those forms as the guard's data and starts nothing.
 - The guard is a text search: `globalThis["Fun" + "ction"]`, a `.constructor` chain, `node:vm`, `const [node] = process.argv` and a spawn of `node` by name are not seen; none is in either bundle today. The promote PR's review of the source diff stays the control. The ticket's Goal named a `fork(` call; the guard refuses the identifier `fork` (also taken as a value), after the review found the value form getting through.
