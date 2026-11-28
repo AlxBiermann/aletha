@@ -1,0 +1,4 @@
+.agents/skills/a/SKILL.md: line 2: `name`: a quoted value must end with its closing quote, or a ` # comment` after it
+.agents/skills/a/SKILL.md: `name` ""a" b" must be lowercase kebab-case (a-z, 0-9, -)
+.agents/skills/a/SKILL.md: `name` ""a" b" must equal the folder name "a"
+skills lint: 3 finding(s) in 1 skill(s)

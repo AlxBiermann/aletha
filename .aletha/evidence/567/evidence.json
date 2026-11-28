@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 567,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A quoted value followed by a comment is read without its quotes: the reproduction passes",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p q/.agents/skills/qname && printf -- \"---\\nname: \\\"qname\\\" # a comment\\ndescription: \\\"Does work. Use when asked.\\\" # note\\n---\\n\\n# Q\\n\" > q/.agents/skills/qname/SKILL.md && cd q && git init -q && node ../packages/cli/src/bin.ts skills lint'",
+      "expectExit": 0,
+      "expectOutput": "^skills ok: 1 skill\\(s\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/567/P1.txt",
+      "sourceHash": "2afe47179972be54016fc012b52dcec05ae2ac7959090ed31bf3a5725c793d74",
+      "changeHash": "bd65de76f53bf85e448660bab1ec58ffaad957f87ee879e9a6acee4eaabe4101"
+    },
+    {
+      "id": "P2",
+      "claim": "Text after a closing quote that is no comment is refused with the file and line",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p q/.agents/skills/a && printf -- \"---\\nname: \\\"a\\\" b\\ndescription: Does work. Use when asked.\\n---\\n\\n# A\\n\" > q/.agents/skills/a/SKILL.md && cd q && git init -q && node ../packages/cli/src/bin.ts skills lint'",
+      "expectExit": 1,
+      "expectOutput": "^\\.agents/skills/a/SKILL\\.md: line 2: .name.: a quoted value must end with its closing quote",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/567/P2.txt",
+      "sourceHash": "2afe47179972be54016fc012b52dcec05ae2ac7959090ed31bf3a5725c793d74",
+      "changeHash": "bd65de76f53bf85e448660bab1ec58ffaad957f87ee879e9a6acee4eaabe4101"
+    },
+    {
+      "id": "P3",
+      "claim": "The frontmatter reader's table tests and the three lints' tests, shared skill cases through both readers, pass",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/core/src/feature-map.test.ts packages/core/src/skill.test.ts packages/core/src/verify-skill.test.ts packages/cli/src/skills/ packages/cli/src/map/ packages/cli/src/verify-skill/lint.test.ts tools/gate/checks/skills.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/567/P3.txt",
+      "sourceHash": "2afe47179972be54016fc012b52dcec05ae2ac7959090ed31bf3a5725c793d74",
+      "changeHash": "bd65de76f53bf85e448660bab1ec58ffaad957f87ee879e9a6acee4eaabe4101"
+    },
+    {
+      "id": "P5",
+      "claim": "map lint, verify lint and skills lint over the repository print exactly what main's reader (the vendored bundle) prints",
+      "command": "r() { echo \"\\$ $*\"; node \"$CLI\" \"$@\" 2>&1; echo \"exit $?\"; }; all() { r map lint; for d in $(git ls-files \"*features/*.md\" | xargs -n1 dirname | sort -u); do r map lint \"$d\"; done; for d in $(git ls-files \"*SKILL.md\" | xargs -n1 dirname | sort); do if [ -d \"$d/features\" ]; then r verify lint \"$d\"; fi; done; r skills lint; for d in $(git ls-files \"*SKILL.md\" | grep -v -e quoted-comment -e frontmatter--after-quote -e frontmatter--escape | xargs -n1 dirname | xargs -n1 dirname | sort -u); do r skills lint \"$d\"; done; }; a=$(CLI=tools/vendor/aletha.mjs; all); b=$(CLI=packages/cli/src/bin.ts; all); if [ \"$a\" = \"$b\" ]; then echo \"identical: $(grep -c \"^[$] \" <<<\"$a\") runs, $(grep -c \"^exit 1$\" <<<\"$a\") refusing\"; else diff <(echo \"$a\") <(echo \"$b\"); exit 1; fi",
+      "expectExit": 0,
+      "expectOutput": "^identical: [1-9][0-9]+ runs, [1-9][0-9]* refusing$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/567/P5.txt",
+      "sourceHash": "2afe47179972be54016fc012b52dcec05ae2ac7959090ed31bf3a5725c793d74",
+      "changeHash": "bd65de76f53bf85e448660bab1ec58ffaad957f87ee879e9a6acee4eaabe4101"
+    },
+    {
+      "id": "P6",
+      "claim": "The map-lint, map-drift, verify-lint and skills-lint features drive green",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs map-lint && node .agents/skills/verify-aletha/scripts/drive.mjs map-drift && node .agents/skills/verify-aletha/scripts/drive.mjs verify-lint && node .agents/skills/verify-aletha/scripts/drive.mjs skills-lint",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/567/P6.txt",
+      "sourceHash": "2afe47179972be54016fc012b52dcec05ae2ac7959090ed31bf3a5725c793d74",
+      "changeHash": "bd65de76f53bf85e448660bab1ec58ffaad957f87ee879e9a6acee4eaabe4101"
+    }
+  ]
+}
