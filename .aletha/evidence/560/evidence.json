@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/560/P1.txt",
-      "sourceHash": "4784375860b7daf06314639c78c70283cfe02afbff2e89bbb35d5299094cda58",
-      "changeHash": "cea294520731b2cf46b593649e25f9393deb999b7ecfa398f86885e687140083"
+      "sourceHash": "cc5447531de7db5f048b706e8aee62cf5a592005b038593511f0e2253b4490e9",
+      "changeHash": "3f5b269b30d3a0d0d8a074de5001c35855a3d612f977d03755f8a3bfc2efd6ff"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "drive eslint-electron-preset: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/560/P2.txt",
-      "sourceHash": "4784375860b7daf06314639c78c70283cfe02afbff2e89bbb35d5299094cda58",
-      "changeHash": "cea294520731b2cf46b593649e25f9393deb999b7ecfa398f86885e687140083"
+      "sourceHash": "cc5447531de7db5f048b706e8aee62cf5a592005b038593511f0e2253b4490e9",
+      "changeHash": "3f5b269b30d3a0d0d8a074de5001c35855a3d612f977d03755f8a3bfc2efd6ff"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^--max-calls 5 reached: 1 runs without jobs; fetch again for their jobs$[\\s\\S]*drive metrics-fetch: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/560/P3.txt",
-      "sourceHash": "4784375860b7daf06314639c78c70283cfe02afbff2e89bbb35d5299094cda58",
-      "changeHash": "cea294520731b2cf46b593649e25f9393deb999b7ecfa398f86885e687140083"
+      "sourceHash": "cc5447531de7db5f048b706e8aee62cf5a592005b038593511f0e2253b4490e9",
+      "changeHash": "3f5b269b30d3a0d0d8a074de5001c35855a3d612f977d03755f8a3bfc2efd6ff"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^(?!.*unknown option).*--max-calls",
       "exitCode": 1,
       "transcript": ".aletha/evidence/560/P4.txt",
-      "sourceHash": "4784375860b7daf06314639c78c70283cfe02afbff2e89bbb35d5299094cda58",
-      "changeHash": "cea294520731b2cf46b593649e25f9393deb999b7ecfa398f86885e687140083"
+      "sourceHash": "cc5447531de7db5f048b706e8aee62cf5a592005b038593511f0e2253b4490e9",
+      "changeHash": "3f5b269b30d3a0d0d8a074de5001c35855a3d612f977d03755f8a3bfc2efd6ff"
     },
     {
       "id": "P5",
@@ -54,8 +54,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/560/P5.txt",
-      "sourceHash": "4784375860b7daf06314639c78c70283cfe02afbff2e89bbb35d5299094cda58",
-      "changeHash": "cea294520731b2cf46b593649e25f9393deb999b7ecfa398f86885e687140083"
+      "sourceHash": "cc5447531de7db5f048b706e8aee62cf5a592005b038593511f0e2253b4490e9",
+      "changeHash": "3f5b269b30d3a0d0d8a074de5001c35855a3d612f977d03755f8a3bfc2efd6ff"
+    },
+    {
+      "id": "P6",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/560/P6.txt",
+      "sourceHash": "cc5447531de7db5f048b706e8aee62cf5a592005b038593511f0e2253b4490e9",
+      "changeHash": "3f5b269b30d3a0d0d8a074de5001c35855a3d612f977d03755f8a3bfc2efd6ff"
     }
   ]
 }

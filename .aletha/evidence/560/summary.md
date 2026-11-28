@@ -1,6 +1,6 @@
 ## Summary
 
-Two follow-ups folded into one ticket. The Electron lint rule `aletha/no-unsafe-web-preferences` now also checks the `webPreferences` of a child window that a `setWindowOpenHandler` handler allows, and recognises `electron` loaded through a `require` made by `createRequire`. `aletha metrics fetch` gets `--max-calls <n>`: it never sends more than `n` API requests and stops at that point exactly as it already stops at GitHub's rate limit, so one fetch can no longer use up the token's hourly limit that other workflows share.
+Two follow-ups folded into one ticket. The Electron lint rule `aletha/no-unsafe-web-preferences` now also checks the `webPreferences` of a child window that a `setWindowOpenHandler` handler allows, and recognises `electron` loaded through a `require` made by `createRequire`. `aletha metrics fetch` gets `--max-calls <n>`: it never sends more than `n` API requests and stops at that point as it already stops at GitHub's rate limit, except that a stop before the jobs calls needs a higher budget to get further, so one fetch can no longer use up the token's hourly limit that other workflows share.
 
 ## Changes
 

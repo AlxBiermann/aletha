@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 560,
+  "reviewer": "omp task Ticket560.Review560",
+  "changedHash": "3f5b269b30d3a0d0d8a074de5001c35855a3d612f977d03755f8a3bfc2efd6ff",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/metrics/fetch.ts",
+      "line": 219,
+      "summary": "If the budget runs out in the per-day listings or attempts, the message says to `run the same command again for the range from <since>`, but that rerun does nothing new: the written runs have no `jobs`, so `reusableRun` (core `github-snapshot-api.ts:293`) won't reuse them, and the rerun makes the same calls and stops at the same request every time (I ran it 3 times against a stub with `--max-calls 8`: exit 1 and the same output each time). This breaks the ticket's promise that 'the next fetch continues'; fix: for a `CallBudgetSpent`, say to rerun with a higher `--max-calls` (as the nothing-written case already does), or make the days already written reusable.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/metrics-fetch.md",
+      "line": 82,
+      "summary": "The feature map, and `docs/architecture/metrics-github-snapshot.md:66` ('same partial writes'), describe the per-day budget stop as resumable by running the same command again; once the message is fixed, update both to say that a stop in the listings or attempts needs a higher `--max-calls`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/560/summary.md",
+      "line": 3,
+      "summary": "The summary says the fetch 'stops exactly as it already stops at GitHub's rate limit' and tells the owner to make `tools/ci/metrics-fetch.mjs` handle the budget lines like its rate-limit lines. That wrapper's `NEXT.partial` message says 'the next run … fetches the rest', which is false under a fixed budget. Fix: add this to Risks, and in After merge state that the wrapper must not promise progress after a budget stop in the listings.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/github/client.test.ts",
+      "line": 120,
+      "summary": "The test name says 'a GraphQL POST included', but the POST is only counted and the request that gets blocked is a GET; either add a case where a `graphql` or `post` call is the one refused, or rename the test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/560/summary.md",
+      "line": 3,
+      "summary": "The opening paragraph still says the fetch 'stops at that point exactly as it already stops at GitHub's rate limit', which the new Risks bullet contradicts (a stop before the jobs can't be resumed with the same budget); drop 'exactly' or say 'as at the rate limit, except that a stop before the jobs needs a higher budget'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/560/evidence.json",
+      "line": null,
+      "summary": "P3 and P5 were captured at 89420729, before 5eeb6541 changed fetch.ts, fetch.test.ts and client.test.ts, so their sourceHash/changeHash are stale; recapture P3 and P5 (P1 too if the hash covers the whole tree) before ship.",
+      "resolution": "fixed"
+    }
+  ]
+}
