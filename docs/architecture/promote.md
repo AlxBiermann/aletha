@@ -43,7 +43,8 @@
   naming the bundle, on any rolldown warning (rolldown keeps an unresolved
   import as an external and exits 0), on a module comment that still leaves the repo, and on
   anything in the output that loads a module other than a Node builtin (`import … from`, `import()`,
-  `require()`, `createRequire`), but the one admitted import. The guard reads the bundle by
+  `require()`, `createRequire`), but the one admitted import, or that runs code from outside it
+  (below, "Code the bundle may run"). The guard reads the bundle by
   syntax (#503): the text matches of these forms are the candidates, as before, and the TypeScript
   parser of the root's `node_modules` (`tools/promote-parse.mjs`; syntax only, nothing of the
   bundle runs) says where string and template literal text lies. A candidate that lies in that
@@ -76,7 +77,7 @@
   `await import(pathToFileURL(join(spec.skill, file)).href)` in
   `packages/cli/src/verify-skill/host.ts` (#368): the skill's code is the input of that command, so
   it cannot be inlined. `foreignImports` admits this one load (`ADMITTED_IMPORT` in
-  `tools/promote.mjs`) and refuses every other one with the same message as before. The load is
+  `tools/promote.mjs`) and refuses every other one (`the bundle loads code from outside itself: …`). The load is
   admitted only when it is on a bundle line that rolldown's source map attributes to `host.ts`
   alone, with exactly the expected text, and when it is the only dynamic load from `host.ts` in the
   bundle: a second dynamic import in `host.ts` refuses both, as does the same expression in another
@@ -129,3 +130,24 @@
     the judge would shrink. But "the promoted CLI" would then no longer be the whole product CLI,
     and `tools/promote.mjs` would need a second entry. The V-1 grooming already noted that the
     vendored bundle cannot serve `verify new|install`.
+- **Code the bundle may run (#559).** Besides module loads the guard refuses, in code outside
+  literal text and comment lines and each named with its line (`Function on line 12`): `import.meta.resolve`,
+  the identifier `Function` (so `new Function(`, `Function(` and an alias like `const F = Function`),
+  the identifier `eval`, the identifier `Worker`, a `fork(` call, and the identifiers `execPath`
+  and `argv0` and `process.argv[0]` (also as rolldown's `process$1`), which start Node with a
+  script of the caller's choosing (`tools/promote-code.mjs`). Admitted are the 7 lines
+  `ADMITTED_CODE` lists, each by the module the source map attributes its line to and its exact
+  text: the CLI starting its own entry (`process.execPath` with `process.argv[1]`) in
+  `packages/cli/src/gate/run.ts` (`gate run` built-ins), `verify-skill/run-command.ts` and
+  `verify-skill/cleanup.ts`; zod's `new Function("")` (`zod/v4/core/util.js`, its JIT probe) and
+  `const F = Function` (`zod/v4/core/doc.js`, its JIT), which compile code zod builds from the
+  bundle's own schemas; and commander's two lines in `lib/command.js` that launch an executable
+  subcommand, which run only for a subcommand declared as one, and the CLI declares none. A
+  module's candidates pass only all together, on lines of that module alone, when they are exactly
+  its admitted lines; any other candidate of an admitting module refuses them all. A dependency's
+  module is named from `node_modules/` on, without the pnpm store folder, so a version bump keeps
+  the pin while the line text stays. Measured on the bundles of 2026-11-28: the ESLint plugin
+  holds none of these forms, the CLI exactly the 7 admitted lines. Not read: a spawn of another
+  program (`git`, `bash` for proof commands, Playwright), which runs that program and not code in
+  the bundle's process, and spellings a text search cannot see (`globalThis["Fun" + "ction"]`, a
+  `.constructor` chain, `node:vm`), which are left to the promote PR's review of the source diff.
