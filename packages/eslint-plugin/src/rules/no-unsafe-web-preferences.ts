@@ -1,16 +1,22 @@
 // Rule `no-unsafe-web-preferences` (PRD G-1): a `webPreferences` option that tears down the
 // boundary between a page and Node, or the web's own protections, in a window or view built from
-// `electron`. The keys are items 2, 3, 4, 6, 8 and 9 of Electron's security checklist
+// `electron`, or in a child window a `setWindowOpenHandler` handler allows. The keys are items 2,
+// 3, 4, 6, 8 and 9 of Electron's security checklist
 // (https://www.electronjs.org/docs/latest/tutorial/security); each secure value is Electron's
 // default (contextIsolation since 12, sandbox since 20), so an omitted key is safe. Scope analysis
-// decides which class comes from `electron`. The rule follows object literals and variables that
-// are never reassigned after their initializer, and reports nothing it cannot see: a parameter, a
+// decides which class comes from `electron`, through imports, the global `require` and one made
+// by `createRequire` of `node:module`. The rule follows object literals and variables that are
+// never reassigned after their initializer, and reports nothing it cannot see: a parameter, a
 // spread, a call result.
 import type { Rule, Scope, SourceCode } from "eslint";
 
 type Node = Rule.Node;
 type ObjectNode = Extract<Node, { type: "ObjectExpression" }>;
 type Property = Extract<ObjectNode["properties"][number], { type: "Property" }>;
+type FunctionNode = Extract<
+  Node,
+  { type: "ArrowFunctionExpression" | "FunctionExpression" | "FunctionDeclaration" }
+>;
 
 /** The fields of a key, literal or template node this rule reads; any ESTree node fits. */
 interface Key {
@@ -63,7 +69,13 @@ export const UNSAFE_OPTIONS: Readonly<Record<string, UnsafeOption>> = {
   },
 };
 
-const ELECTRON = new Set(["electron", "electron/main"]);
+const ELECTRON: ReadonlySet<string> = new Set(["electron", "electron/main"]);
+// The module that exports `createRequire`, under both of its names.
+const NODE_MODULE: ReadonlySet<string> = new Set(["module", "node:module"]);
+// The `webContents` method whose handler may return the options of a child window.
+const OPEN_HANDLER = "setWindowOpenHandler";
+// The function nodes whose `return` belongs to themselves, not to the function around them.
+const FUNCTIONS = new Set(["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"]);
 const WINDOW_CLASSES = new Set(["BrowserWindow", "BrowserView", "WebContentsView"]);
 // TypeScript wrappers that leave the wrapped value as it is: `x as T`, `x!`, `satisfies`, `<T>x`.
 const TS_WRAPPERS = new Set([
@@ -109,10 +121,10 @@ function staticName(key: Key, computed = false): string | undefined {
   return typeof key.name === "string" ? key.name : undefined;
 }
 
-/** Whether a source literal names `electron` or `electron/main`. */
-function isElectronSource(source: Key | null | undefined): boolean {
+/** Whether a source literal names one of `modules`: `electron` or `electron/main` by default. */
+function isSourceOf(source: Key | null | undefined, modules = ELECTRON): boolean {
   const name = source ? stringValue(source) : undefined;
-  return name !== undefined && ELECTRON.has(name);
+  return name !== undefined && modules.has(name);
 }
 
 /** `import type …` and `import { type x }` bind no value. */
@@ -161,13 +173,43 @@ function objectLiteral(sourceCode: SourceCode, node: Node, depth = DEPTH): Objec
   return next && objectLiteral(sourceCode, next, depth - 1);
 }
 
-/** `require("electron")` through the global `require`, not a local function of that name. */
+/** What the identifier `node` imports from one of `modules`, when it is such an import binding. */
+function importOf(sourceCode: SourceCode, node: Node, modules: ReadonlySet<string>) {
+  const definition = soleDefinition(variableOf(sourceCode, node));
+  return definition?.type === "ImportBinding" ? importedFrom(definition, modules) : undefined;
+}
+
+/** `createRequire` of `node:module`: a named import, or a member of the module's import. */
+function isCreateRequire(sourceCode: SourceCode, node: Node): boolean {
+  const inner = unwrapped(node);
+  if (inner.type !== "MemberExpression") {
+    return importOf(sourceCode, inner, NODE_MODULE) === "createRequire";
+  }
+  const name = staticName(inner.property, inner.computed);
+  return (
+    name === "createRequire" && importOf(sourceCode, asNode(inner.object), NODE_MODULE) === MODULE
+  );
+}
+
+/**
+ * Whether `callee` is a `require`: the global one, or one `createRequire(…)` returns, called at
+ * once or held by a never-reassigned variable (`const require = createRequire(import.meta.url)`).
+ */
+function isRequire(sourceCode: SourceCode, callee: Node): boolean {
+  const inner = unwrapped(callee);
+  if (inner.type === "Identifier" && inner.name === "require") {
+    if (!variableOf(sourceCode, inner)?.defs.length) return true;
+  }
+  const made = inner.type === "Identifier" ? initialValue(sourceCode, inner) : inner;
+  const call = made && unwrapped(made);
+  return call?.type === "CallExpression" && isCreateRequire(sourceCode, asNode(call.callee));
+}
+
+/** `require("electron")` through the global `require` or one made by `createRequire`. */
 function isRequireOfElectron(sourceCode: SourceCode, node: Node): boolean {
   if (node.type !== "CallExpression" || node.arguments.length !== 1) return false;
   const [source] = node.arguments;
-  const callee = asNode(node.callee);
-  if (callee.type !== "Identifier" || callee.name !== "require") return false;
-  return isElectronSource(source) && !variableOf(sourceCode, callee)?.defs.length;
+  return isSourceOf(source) && isRequire(sourceCode, asNode(node.callee));
 }
 
 /** The parts of an import binding's node this rule reads, TypeScript's `import x = require(…)` too. */
@@ -177,19 +219,19 @@ interface Binding {
   moduleReference?: { expression?: Key };
 }
 
-/** What TypeScript's `import x = require("electron")` holds: the module object, unless type-only. */
-function requiredWithImport(binding: Binding): string | undefined {
-  const fromElectron = isElectronSource(binding.moduleReference?.expression);
-  return fromElectron && !isTypeOnly(binding) ? MODULE : undefined;
+/** What TypeScript's `import x = require("<module>")` holds: the module object, unless type-only. */
+function requiredWithImport(binding: Binding, modules: ReadonlySet<string>): string | undefined {
+  const fromModule = isSourceOf(binding.moduleReference?.expression, modules);
+  return fromModule && !isTypeOnly(binding) ? MODULE : undefined;
 }
 
-/** What an import binding from `electron` holds: an export's name, `*` for the module object. */
-function importedFromElectron(definition: Scope.Definition): string | undefined {
+/** What an import binding from one of `modules` holds: an export's name, `*` for the module object. */
+function importedFrom(definition: Scope.Definition, modules = ELECTRON): string | undefined {
   if (definition.type !== "ImportBinding") return undefined;
   const binding: Binding = definition.node;
-  if (binding.type === "TSImportEqualsDeclaration") return requiredWithImport(binding);
+  if (binding.type === "TSImportEqualsDeclaration") return requiredWithImport(binding, modules);
   const declaration = definition.parent;
-  if (!isElectronSource(declaration.source) || isTypeOnly(declaration) || isTypeOnly(binding)) {
+  if (!isSourceOf(declaration.source, modules) || isTypeOnly(declaration) || isTypeOnly(binding)) {
     return undefined;
   }
   const name = binding.imported ? staticName(binding.imported) : MODULE;
@@ -202,7 +244,7 @@ function isElectronModule(sourceCode: SourceCode, node: Node, depth = DEPTH): bo
   if (isRequireOfElectron(sourceCode, inner)) return true;
   if (inner.type !== "Identifier" || depth === 0) return false;
   const definition = soleDefinition(variableOf(sourceCode, inner));
-  if (definition?.type === "ImportBinding") return importedFromElectron(definition) === MODULE;
+  if (definition?.type === "ImportBinding") return importedFrom(definition) === MODULE;
   const init = initialValue(sourceCode, inner);
   return init !== undefined && isElectronModule(sourceCode, init, depth - 1);
 }
@@ -237,7 +279,7 @@ function electronExport(sourceCode: SourceCode, node: Node, depth = DEPTH): stri
   if (inner.type !== "Identifier" || depth === 0) return undefined;
   const definition = soleDefinition(variableOf(sourceCode, inner));
   if (definition === undefined) return undefined;
-  if (definition.type === "ImportBinding") return importedFromElectron(definition);
+  if (definition.type === "ImportBinding") return importedFrom(definition);
   const init = initialValue(sourceCode, inner);
   return init
     ? electronExport(sourceCode, init, depth - 1)
@@ -277,12 +319,76 @@ function preferencesOf(sourceCode: SourceCode, options: Node): ObjectNode | unde
   return preferences && objectLiteral(sourceCode, asNode(preferences.value));
 }
 
+/** Whether `node` is a function: an arrow, a function expression or a declaration. */
+function isFunction(node: Node): node is FunctionNode {
+  return FUNCTIONS.has(node.type);
+}
+
+/** The function `node` is, or names through a declaration or a never-reassigned variable. */
+function functionOf(sourceCode: SourceCode, node: Node): FunctionNode | undefined {
+  const inner = unwrapped(node);
+  if (isFunction(inner)) return inner;
+  const definition = soleDefinition(variableOf(sourceCode, inner));
+  const target =
+    definition?.type === "FunctionName" ? asNode(definition.node) : initialValue(sourceCode, inner);
+  const value = target && unwrapped(target);
+  return value && isFunction(value) ? value : undefined;
+}
+
+/** The values `fn` returns: an arrow's expression body, else each `return x` outside nested functions. */
+function returnedValues(sourceCode: SourceCode, fn: FunctionNode): Node[] {
+  if (fn.body.type !== "BlockStatement") return [asNode(fn.body)];
+  const values: Node[] = [];
+  const visit = (node: { type: string }): void => {
+    if (node.type === "ReturnStatement") {
+      const { argument } = node as { argument?: { type: string } | null };
+      if (argument) values.push(asNode(argument));
+      return;
+    }
+    if (FUNCTIONS.has(node.type)) return;
+    const children = (sourceCode.visitorKeys[node.type] ?? []).flatMap(
+      (key) => (node as unknown as Record<string, unknown>)[key],
+    );
+    for (const child of children) {
+      if (typeof child === "object" && child !== null && "type" in child) visit(child as Node);
+    }
+  };
+  fn.body.body.forEach(visit);
+  return values;
+}
+
+/**
+ * The `webPreferences` object literal of the child window a window-open handler allows with the
+ * returned `value`: `{ action: "allow", overrideBrowserWindowOptions: { webPreferences } }`.
+ */
+function childPreferences(sourceCode: SourceCode, value: Node): ObjectNode | undefined {
+  const object = objectLiteral(sourceCode, value);
+  const standing = new Map(object ? standingProperties(object) : []);
+  const action = standing.get("action");
+  if (action === undefined || stringValue(unwrapped(action.value)) !== "allow") return undefined;
+  const options = standing.get("overrideBrowserWindowOptions");
+  return options && preferencesOf(sourceCode, asNode(options.value));
+}
+
+/** The `webPreferences` literals a `webContents.setWindowOpenHandler(handler)` call gives. */
+function handlerPreferences(sourceCode: SourceCode, call: Node): ObjectNode[] {
+  if (call.type !== "CallExpression") return [];
+  const callee = unwrapped(asNode(call.callee));
+  if (callee.type !== "MemberExpression") return [];
+  if (staticName(callee.property, callee.computed) !== OPEN_HANDLER) return [];
+  const [handler] = call.arguments;
+  const fn = handler && functionOf(sourceCode, asNode(handler));
+  return (fn ? returnedValues(sourceCode, fn) : [])
+    .map((value) => childPreferences(sourceCode, value))
+    .filter((preferences) => preferences !== undefined);
+}
+
 export const noUnsafeWebPreferences: Rule.RuleModule = {
   meta: {
     type: "problem",
     docs: {
       description:
-        "Disallow `webPreferences` of an Electron window or view that turn off a protection Electron's security checklist keeps on by default",
+        "Disallow `webPreferences` of an Electron window, view or allowed child window that turn off a protection Electron's security checklist keeps on by default",
       url: "https://www.electronjs.org/docs/latest/tutorial/security",
     },
     schema: [],
@@ -290,22 +396,25 @@ export const noUnsafeWebPreferences: Rule.RuleModule = {
   },
   create(context) {
     const { sourceCode } = context;
+    const report = (preferences: ObjectNode | undefined) => {
+      for (const { property, key, secure, risk } of preferences ? unsafeOptions(preferences) : []) {
+        context.report({
+          node: asNode(property),
+          messageId: "unsafe",
+          data: { key, secure: String(secure), risk },
+        });
+      }
+    };
     return {
       NewExpression(node) {
         const [options] = node.arguments;
         if (options === undefined) return;
         const name = electronExport(sourceCode, asNode(node.callee));
         if (name === undefined || !WINDOW_CLASSES.has(name)) return;
-        const preferences = preferencesOf(sourceCode, asNode(options));
-        for (const { property, key, secure, risk } of preferences
-          ? unsafeOptions(preferences)
-          : []) {
-          context.report({
-            node: asNode(property),
-            messageId: "unsafe",
-            data: { key, secure: String(secure), risk },
-          });
-        }
+        report(preferencesOf(sourceCode, asNode(options)));
+      },
+      CallExpression(node) {
+        handlerPreferences(sourceCode, node).forEach(report);
       },
     };
   },
