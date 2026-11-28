@@ -7,6 +7,23 @@ import { checksState } from "./wait.mjs";
 const RESUME_COMMITS = 20;
 /** The next step of a refusal that leaves the ticket alone. */
 const PICK_ANOTHER = "pick another ticket: node tools/ticket.mjs next";
+/** The states of a blocker that no longer blocks: a closed issue, a merged PR. */
+const ENDED = ["CLOSED", "MERGED"];
+
+/**
+ * The state of each blocker in `numbers` as a map number → state (#421): a tracked blocker's from
+ * its item in `items` (the tracker's read, which `next` and `start` make anyway), any other's from
+ * `lookup(n)` (one `gh issue view` per untracked number).
+ */
+export function blockerStates(numbers, items, lookup) {
+  const tracked = new Map(items.map((item) => [item.number, item.state]));
+  return new Map(numbers.map((n) => [n, tracked.has(n) ? tracked.get(n) : lookup(n)]));
+}
+
+/** The numbers of `states` (from `blockerStates`) whose blocker is neither closed nor merged. */
+export function openBlockerNumbers(states) {
+  return [...states].filter(([, state]) => !ENDED.includes(state)).map(([n]) => n);
+}
 
 /**
  * What `start` prints when it checks out an existing ticket branch: the branch, how many commits
@@ -97,9 +114,10 @@ function mainIsRed({ red }) {
 }
 
 function blockedByOpen({ issue, blockers }) {
-  if (blockers.length === 0) return null;
+  const open = openBlockerNumbers(blockers);
+  if (open.length === 0) return null;
   return {
-    cause: `#${issue.number} is blocked by open ${blockers.map((b) => `#${b}`).join(", ")}`,
+    cause: `#${issue.number} is blocked by open ${open.map((b) => `#${b}`).join(", ")}`,
     next: `finish the blockers first, or ${PICK_ANOTHER}`,
   };
 }
@@ -133,9 +151,9 @@ const RULES = [
  * of an `In review` ticket with its check buckets, else null) with `status` (the item's status,
  * null without one), judged by `startStatusDecision`; `others` (`othersInProgress`) with `wip`
  * (`wip.maxInProgress`); `red` (the open trusted main-red issues other than this one); `blockers`
- * (the numbers of its open blockers); `dirty` (whether the working tree is dirty; `start
- * --worktree` passes false). The first of these fields still undefined ends the check: `start`
- * asks after each read, so it reads nothing that an earlier refusal makes moot.
+ * (the state of each of its blockers, from `blockerStates`); `dirty` (whether the working tree is
+ * dirty; `start --worktree` passes false). The first of these fields still undefined ends the
+ * check: `start` asks after each read, so it reads nothing that an earlier refusal makes moot.
  */
 export function startRefusal(state) {
   for (const [field, rule] of RULES) {

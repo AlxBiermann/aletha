@@ -99,6 +99,18 @@ export class MergeRefusal extends Refusal {}
  */
 export class ArmedRefusal extends Refusal {}
 
+/**
+ * The App's installation token could not be minted for a call (`tools/ticket/actor.mjs`).
+ * `transient`: the mint got no answer (a network error, a 5xx, no answer from the token worker),
+ * so the next try may succeed; false when GitHub or the config refused it (#220).
+ */
+export class MintRefusal extends Refusal {
+  constructor(cause, next, transient) {
+    super(cause, next);
+    this.transient = transient;
+  }
+}
+
 /** Where a refusal under the App points for the App's own state (not the ambient login's). */
 export const APP_CHECK =
   "node tools/identity/app-token.mjs check shows whether the App can act (owner checklist on #29)";
@@ -148,6 +160,20 @@ export function gh(args, opts = {}) {
   const denied = acting.ghDenied(args, result);
   if (denied) throw denied;
   return result;
+}
+
+/**
+ * `gh` for a read in one of `ship`'s wait loops (#220): a mint that failed on a transient cause
+ * is a failed call (exit 1, the refusal's message as stderr), which the loop reads again within
+ * its deadline (#190) and which never counts as an answer. Every other refusal throws as `gh`'s.
+ */
+export function ghRead(args, opts = {}) {
+  try {
+    return gh(args, opts);
+  } catch (error) {
+    if (!(error instanceof MintRefusal) || !error.transient) throw error;
+    return { code: 1, stdout: "", stderr: error.message, out: error.message };
+  }
 }
 
 /** Runs gh; refuses on failure with its output, returns stdout only (stderr is never data). */
@@ -229,15 +255,18 @@ export function openIssues(repo, label, fields = "number,title") {
   return list.sort((a, b) => a.number - b.number);
 }
 
-/** Blockers that are neither closed nor merged. */
-export function openBlockers(repo, numbers, cache = new Map()) {
-  return numbers.filter((n) => {
-    if (!cache.has(n)) {
-      cache.set(n, ghJson(["issue", "view", String(n), "-R", repo, "--json", "state"]).state);
+/**
+ * The state lookup of blockers the tracker items do not hold (`blockerStates`): one
+ * `gh issue view <n> --json state` per number, remembered for the life of the lookup.
+ */
+export function blockerLookup(repo) {
+  const states = new Map();
+  return (n) => {
+    if (!states.has(n)) {
+      states.set(n, ghJson(["issue", "view", String(n), "-R", repo, "--json", "state"]).state);
     }
-    const state = cache.get(n);
-    return state !== "CLOSED" && state !== "MERGED";
-  });
+    return states.get(n);
+  };
 }
 
 /** Fetched state of each `## Related` reference; a failed lookup is reported, never refused. */

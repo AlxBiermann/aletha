@@ -24,11 +24,11 @@ import { cancelAutoMerge } from "../disarm.mjs";
 import { liveCriteria, today } from "../frozen-criteria.mjs";
 import {
   Refusal,
+  blockerLookup,
   checkBuckets,
   fetchIssue,
   fetchRelated,
   gitOk,
-  openBlockers,
   openIssueBodies,
   openIssues,
   tail,
@@ -45,6 +45,7 @@ import {
 } from "../overlap.mjs";
 import { CANCEL_REASONS } from "../plan.mjs";
 import {
+  blockerStates,
   othersInProgress,
   resumeNotice,
   startRefusal,
@@ -218,16 +219,18 @@ function refuseOverlap(policy, issue, started, reason) {
 
 /**
  * `start`'s refusals outside the tracker, each judged by `startRefusal` once read: a red main,
- * open blockers, and (`clean`) a dirty working tree. `start --worktree` passes `clean: false`:
- * the tree it works in is the new one.
+ * open blockers (tracked ones judged from `items`, the tracker items `trackedStart` read), and
+ * (`clean`) a dirty working tree. `start --worktree` passes `clean: false`: the tree it works in
+ * is the new one.
  */
-function refuseOtherWork(repo, state, { clean = true } = {}) {
+function refuseOtherWork(repo, state, items, { clean = true } = {}) {
   const { issue } = state;
   state.red = openIssues(repo, "main-red", RED_FIELDS)
     .filter(trustedMainRed)
     .filter((r) => r.number !== issue.number);
   refuse(state);
-  state.blockers = openBlockers(repo, parseBlockers(issue.body ?? ""));
+  const blockers = parseBlockers(issue.body ?? "");
+  state.blockers = blockerStates(blockers, items, blockerLookup(repo));
   refuse(state);
   state.dirty = clean && gitOk(["status", "--porcelain"]).trim() !== "";
   refuse(state);
@@ -291,7 +294,7 @@ function startInWorktree(ctx, n, list, reason) {
   announceIdentity("start", ctx.identity, say);
   const state = startableIssue(repo, n);
   const started = trackedStart(policy, trackerFor(policy), state);
-  refuseOtherWork(repo, state, { clean: false });
+  refuseOtherWork(repo, state, started.items, { clean: false });
   refuseOverlap(policy, state.issue, started, reason);
   gitOk(["fetch", "--prune", "origin"], FETCH_HINT);
   say(`start: ${plan.create ? "adding" : "resuming"} the worktree ${dir}`);
@@ -333,7 +336,7 @@ export function cmdStart(args, ctx) {
   const issue = state.issue;
   const tracker = trackerFor(policy);
   const started = trackedStart(policy, tracker, state);
-  refuseOtherWork(repo, state);
+  refuseOtherWork(repo, state, started.items);
   const comment = refuseOverlap(policy, issue, started, reason);
 
   const inProgress = tracker.option("Status", "In progress");

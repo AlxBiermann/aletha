@@ -1,9 +1,12 @@
 // What `ticket.mjs next` picks: the main-red issue, else the first Ready ticket by priority that
 // has closed blockers and no Scope overlap with work in flight, else the ticket to groom. Pure: the
-// tracker items, issues and blocker states reach it through the callbacks the caller passes, which
-// it calls lazily and in order, so `next` reads GitHub only as far as the decision needs.
+// tracker items, issues and the states of untracked blockers reach it through the callbacks the
+// caller passes, which it calls lazily and in order, so `next` reads GitHub only as far as the
+// decision needs.
+import { parseBlockers } from "./body.mjs";
 import { hasLabel } from "./github.mjs";
 import { inFlightItems, nextChoice, nextOverlapRefusal, withScopes } from "./overlap.mjs";
+import { blockerStates, openBlockerNumbers } from "./start-decision.mjs";
 
 /** The refusal when nothing is Ready and nothing can be groomed. */
 const NOTHING_TO_GROOM = {
@@ -56,19 +59,24 @@ function groomRefusal(tracker, items, grooming, blocked) {
 /**
  * `next`'s decision. `red`: the trusted main-red issue (null: none), picked first; `read()`:
  * `{ items, bodies }`, the tracker's items and the open issues by number (`openIssueBodies`), read
- * only without `red`; `blocked(issue)`: whether a blocker of `issue` is open; `grooming()`: the
+ * only without `red`; `blockerState(n)`: the state of blocker `n` when the tracker items do not
+ * hold it (a tracked blocker is judged from its item, #421); `grooming()`: the
  * open `needs-grooming` issues (`{ number, title, body, labels }`), read only when no Ready ticket
  * can start and none was skipped for an overlap; `tracker`: its `rank` orders by Priority;
  * `prUrl`, `repo`: as `nextChoice` takes them. Returns `{ pick, red, lines, refusal }`: the issue
  * to start (null: none), whether it is the main-red one, the warning and `skip` lines to print
  * (always empty when `grooming` was read), and `{ cause, next }` when nothing can start.
  */
-export function pickNext({ red, read, blocked, grooming, tracker, prUrl, repo }) {
+export function pickNext({ red, read, blockerState, grooming, tracker, prUrl, repo }) {
   let items = [];
   const queue = () => {
     const tracked = read();
     items = tracked.items;
     return nextQueue(tracker, items, tracked.bodies);
+  };
+  const blocked = (issue) => {
+    const states = blockerStates(parseBlockers(issue.body ?? ""), items, blockerState);
+    return openBlockerNumbers(states).length > 0;
   };
   const { skipped, ...choice } = nextChoice({ red, queue, blocked, prUrl, repo });
   if (choice.pick !== null) return { ...choice, refusal: null };

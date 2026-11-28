@@ -1,9 +1,8 @@
 // `ticket.mjs next`: names the ticket to start (`pickNext`), else refuses with what to do.
-import { parseBlockers } from "../body.mjs";
 import { RED_FIELDS, UsageError, parseArgs, say } from "../cli.mjs";
 import {
   Refusal,
-  openBlockers,
+  blockerLookup,
   openIssueBodies,
   openIssues,
   ticketPrUrls,
@@ -18,11 +17,10 @@ export function cmdNext(args, ctx) {
   const policy = ctx.policy;
   const repo = policy.board.repo;
   const tracker = trackerFor(policy);
-  const cache = new Map();
   const choice = pickNext({
     red: openIssues(repo, "main-red", RED_FIELDS).find(trustedMainRed) ?? null,
     read: () => ({ items: tracker.items(), bodies: openIssueBodies(repo) }),
-    blocked: (issue) => openBlockers(repo, parseBlockers(issue.body ?? ""), cache).length > 0,
+    blockerState: blockerLookup(repo),
     grooming: () => openIssues(repo, "needs-grooming", "number,title,body,labels"),
     tracker,
     prUrl: ticketPrUrls(policy),

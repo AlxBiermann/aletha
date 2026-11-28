@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { CONFIG_ENV, execEnv } from "../identity/app-token.mjs";
 import { syncTokenSource } from "../identity/sync-token.mjs";
 import { run } from "../lib/sh.mjs";
-import { APP_CHECK, Refusal, actingAs, ghJson } from "./github.mjs";
+import { APP_CHECK, MintRefusal, Refusal, actingAs, ghJson } from "./github.mjs";
 import {
   ROLLBACK,
   appGitEnv,
@@ -85,9 +85,17 @@ function lookupBot(slug, appId) {
 }
 
 /**
+ * A mint error (the worker's message) that may pass on the next try (#220): a request without an
+ * answer (`request failed (<code>)`), a 5xx, or no answer from the token worker in time. GitHub
+ * refusing (401, 403, 404: no installation) or a broken config is not.
+ */
+const TRANSIENT_MINT = /: request failed \(|: HTTP 5\d\d\b|^no answer within /;
+
+/**
  * The App actor for `configPath`. `tokens()` returns `{ token, slug, appId, … }` synchronously
  * (injectable for tests); `env` is the environment the child environments start from. Every
- * failure to act as the App is a `Refusal` naming the call; nothing falls back to the ambient login.
+ * failure to act as the App is a `Refusal` naming the call (a failed mint a `MintRefusal`, marked
+ * `transient` by `TRANSIENT_MINT`); nothing falls back to the ambient login.
  */
 export function appActor({ configPath, tokens = defaultTokens(configPath), env = process.env }) {
   let bot = null;
@@ -96,9 +104,10 @@ export function appActor({ configPath, tokens = defaultTokens(configPath), env =
     try {
       return tokens();
     } catch (error) {
-      throw new Refusal(
+      throw new MintRefusal(
         `${call} must act as the GitHub App, but no installation token could be minted: ${error.message}`,
         `fix the cause (${APP_CHECK}), or ${ROLLBACK}`,
+        TRANSIENT_MINT.test(error.message),
       );
     }
   };

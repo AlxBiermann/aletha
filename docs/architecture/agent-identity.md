@@ -79,7 +79,11 @@
   `GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n` before it runs the gate. A call that must act as the App
   and cannot (no config, a refused mint, GitHub's 403 other than a rate limit, a 401 for an expired
   or revoked token) is a refusal naming the call and, for a 403, the App permission it needs;
-  nothing is retried as the ambient login. Two things stay on the ambient login, stated in the
+  nothing is retried as the ambient login. Inside `ship`'s wait loops a mint that got no answer
+  (a network error, a 5xx, no answer from the token worker) is a failed read instead (#220,
+  `ghRead` in `tools/ticket/github.mjs`): read again within the wait's deadline, and at it the PR
+  stays armed, as for any failed read (#190); a mint GitHub refused stays a refusal there too.
+  Two things stay on the ambient login, stated in the
   output: the `github-project` tracker, because an App cannot use a user-owned Project (the
   `github-labels` tracker acts as the App; [Ticket tracker](ticket-tracker.md)), and `coverage`. `ship`'s ruleset
   precheck compares by identity: as the App it leaves out the bypass actors, which an App token
