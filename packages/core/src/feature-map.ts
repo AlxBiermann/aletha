@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseScalar } from "./feature-map-scalar.ts";
 
 /** Frontmatter of a feature-map file under `.agents/skills/verify-<app>/features/`. */
 const frontmatterSchema = z.object({
@@ -103,42 +104,24 @@ interface Frontmatter {
   findings: FeatureMapFinding[];
 }
 
-// A whole quoted value, which whitespace and a `#` comment may follow (Stage 0's reader reads the
-// same subset: `tools/gate/checks/skills.mjs`, pinned by `fixtures/skills/cases/`).
-const SINGLE_QUOTED = /^'((?:[^']|'')*)'(?:\s+#.*)?$/;
-const DOUBLE_QUOTED = /^"((?:[^"\\]|\\.)*)"(?:\s+#.*)?$/;
-const QUOTE_UNCLOSED = "a quoted value must end with its closing quote, or a ` # comment` after it";
-const BAD_ESCAPE =
-  "a double-quoted value may hold no control character and only the escapes JSON knows";
-
-/**
- * A scalar as written: a plain value without its ` # comment`, a single-quoted value (`''` is a
- * quote) or a double-quoted value (the escapes JSON knows), either quoted one followed by nothing
- * or by a ` # comment`. Anything else that starts with a quote is `{ error }`.
- */
-function parseScalar(raw: string): { value: string } | { error: string } {
-  const value = raw.trim();
-  if (value.startsWith("'")) {
-    const single = SINGLE_QUOTED.exec(value)?.[1];
-    return single === undefined
-      ? { error: QUOTE_UNCLOSED }
-      : { value: single.replaceAll("''", "'") };
-  }
-  if (!value.startsWith('"')) return { value: value.replace(/\s+#.*$/, "") };
-  const double = DOUBLE_QUOTED.exec(value)?.[1];
-  if (double === undefined) return { error: QUOTE_UNCLOSED };
-  try {
-    return { value: String(JSON.parse(`"${double}"`)) };
-  } catch {
-    return { error: BAD_ESCAPE };
-  }
+/** Where a scalar stands: its top-level key, the 1-based line for a finding, inside `[…]` or not. */
+interface ScalarAt {
+  key: string;
+  line: number;
+  inFlow?: boolean;
 }
 
-/** The scalar `raw` of `key`; one `parseScalar` refuses is a finding at `line`, kept as written. */
-function readScalar(fm: Frontmatter, key: string, line: number, raw: string): string {
-  const read = parseScalar(raw);
+/**
+ * The scalar `raw`; one `parseScalar` refuses is a finding at `at.line` (once per line and
+ * message, as a flow list's items share their line), and its text is kept as written.
+ */
+function readScalar(fm: Frontmatter, at: ScalarAt, raw: string): string {
+  const read = parseScalar(raw, at.inFlow ?? false);
   if ("value" in read) return read.value;
-  fm.findings.push({ line, key, message: `\`${key}\`: ${read.error}` });
+  const message = `\`${at.key}\`: ${read.error}`;
+  if (!fm.findings.some((f) => f.line === at.line && f.message === message)) {
+    fm.findings.push({ line: at.line, key: at.key, message });
+  }
   return raw.trim();
 }
 
@@ -196,7 +179,7 @@ function readList(fm: Frontmatter, key: string, content: readonly BlockLine[]): 
       fm.findings.push(unsupported(index, line));
       continue;
     }
-    list.push(readScalar(fm, key, index + 1, item));
+    list.push(readScalar(fm, { key, line: index + 1 }, item));
     fm.itemLines.get(key)?.push(index + 1);
   }
   return list;
@@ -218,7 +201,7 @@ function readMap(
   for (const { index, line } of content) {
     const entry = keyLine.exec(line);
     if (entry === null) fm.findings.push(unsupported(index, line));
-    else map[entry[1] ?? ""] = readScalar(fm, key, index + 1, entry[2] ?? "");
+    else map[entry[1] ?? ""] = readScalar(fm, { key, line: index + 1 }, entry[2] ?? "");
   }
   return map;
 }
@@ -252,9 +235,10 @@ function readValue(
   const line = fm.keyLines.get(key) ?? 1;
   if (value.startsWith("[") && value.endsWith("]")) {
     const inner = value.slice(1, -1).trim();
-    return inner === "" ? [] : inner.split(",").map((item) => readScalar(fm, key, line, item));
+    if (inner === "") return [];
+    return inner.split(",").map((item) => readScalar(fm, { key, line, inFlow: true }, item));
   }
-  return readScalar(fm, key, line, value);
+  return readScalar(fm, { key, line }, value);
 }
 
 /** The index of the closing `---` line, or the finding that the frontmatter is missing or open. */

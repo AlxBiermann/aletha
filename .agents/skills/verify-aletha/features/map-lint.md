@@ -45,10 +45,12 @@ and the key `status` for the others.
   lists (`[a, b]`), `>` and `|` block scalars, and one level of nested `key: value` maps. Anything
   else is reported as an unsupported frontmatter line. A plain scalar ends before ` #` (a comment);
   a quoted one (`'…'` with `''` for a quote, `"…"` with the escapes JSON knows) keeps a `#` inside
-  its quotes and may be followed by a ` # comment` only (#567). Other text after the closing
-  quote, a missing closing quote, or an escape JSON does not know is a finding at the value's
-  line, in Stage 0's words: "a quoted value must end with its closing quote, or a ` # comment`
-  after it", "a double-quoted value may hold no control character and only the escapes JSON knows".
+  its quotes and may be followed by a ` # comment` only, never inside a flow list (#567). Other
+  text after the closing quote, a missing closing quote, or an escape JSON does not know is a
+  finding at the value's line (a flow list's: the key's line, once), in Stage 0's words: "a quoted
+  value must end with its closing quote, or a ` # comment` after it", "a double-quoted value may
+  hold no control character and only the escapes JSON knows". The scalar reader lives in
+  `packages/core/src/feature-map-scalar.ts`.
 - Status text after the key comes from zod and may change with a zod upgrade; assert on the key.
 - `map lint` and `map drift` share `packages/cli/src/map/` and `packages/core/src/feature-map.ts`,
   so a change to either drifts both map files: drive both features and update both maps.

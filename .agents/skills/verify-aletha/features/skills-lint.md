@@ -64,9 +64,11 @@ exact output: the lines of its `expected.txt` and the count line.
 - The frontmatter is read by the parser `map lint` and `verify lint` use, a YAML subset; Stage 0
   has its own line reader of a smaller subset, which refuses what it does not read (#559). Where
   they disagree (a block-scalar description, the wording of a duplicate key and of the parser's
-  other messages) the cases README lists it; `skills-cases.test.ts` pins both. Quoted values
-  read alike in both, in the same words (`valid/quoted-comment`, `invalid/frontmatter--after-quote`,
-  `invalid/frontmatter--escape`).
+  other messages) the cases README lists it; `skills-cases.test.ts` pins both. A quoted value is
+  read alike by both, and a refused one gets the same line and words from both
+  (`valid/quoted-comment`, `invalid/frontmatter--after-quote`, `invalid/frontmatter--escape`);
+  but Stage 0 stops there, while the product keeps the refused text as written and checks the
+  rules on it too, so a refused `name` adds the kebab-case and folder-name findings.
 - An empty `.agents/skills` passes with `skills ok: 0 skill(s)`, as Stage 0's `0 skills ok` does;
   the swap of the gate row (#398) keeps that verdict.
 - The body may hold placeholders and any sections: unlike a feature map, a skill's body is free.

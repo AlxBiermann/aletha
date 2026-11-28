@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+// Direct: `readFrontmatter` is the reader every Markdown contract shares, not exported by the index.
 import { readFrontmatter } from "./feature-map.ts";
 import { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./index.ts";
 
@@ -186,6 +187,7 @@ describe("lintFeatureMap", () => {
 const QUOTE_UNCLOSED = "a quoted value must end with its closing quote, or a ` # comment` after it";
 const BAD_ESCAPE =
   "a double-quoted value may hold no control character and only the escapes JSON knows";
+const FLOW_COMMENT = "a ` # comment` inside a flow list hides its closing `]`";
 
 describe("readFrontmatter: quoted scalars", () => {
   it.each([
@@ -203,28 +205,43 @@ describe("readFrontmatter: quoted scalars", () => {
     expect(read.fields).toEqual({ name: value });
   });
 
-  it("reads quoted list items and nested map values before a comment", () => {
+  it("reads quoted list items, flow list items and nested map values", () => {
     const read = readFrontmatter(
       [
         "---",
         "covers:",
         '  - "src/**" # all',
         "  - 'lib/*' # some",
+        "flow: [\"a # b\", 'c']",
         "meta:",
         '  owner: "me" # c',
         "---",
       ].join("\n"),
     );
     expect(read.findings).toEqual([]);
-    expect(read.fields).toEqual({ covers: ["src/**", "lib/*"], meta: { owner: "me" } });
+    expect(read.fields).toEqual({
+      covers: ["src/**", "lib/*"],
+      flow: ["a # b", "c"],
+      meta: { owner: "me" },
+    });
   });
 
   it.each([
     ["text after a closing double quote", ['name: "a" b'], 2, "name", QUOTE_UNCLOSED],
     ["text after a closing single quote", ["name: 'a' b"], 2, "name", QUOTE_UNCLOSED],
     ["a comment without a space before it", ['name: "a"# c'], 2, "name", QUOTE_UNCLOSED],
-    ["a missing closing quote", ['name: "a'], 2, "name", QUOTE_UNCLOSED],
+    ["a missing closing double quote", ['name: "a'], 2, "name", QUOTE_UNCLOSED],
+    ["a missing closing single quote", ["name: 'a"], 2, "name", QUOTE_UNCLOSED],
     ["an escape JSON does not know", ['name: "a \\q"'], 2, "name", BAD_ESCAPE],
+    ["a raw tab inside double quotes", ['name: "a\tb"'], 2, "name", BAD_ESCAPE],
+    ["a flow item with text after its quote", ['covers: ["a" b]'], 2, "covers", QUOTE_UNCLOSED],
+    [
+      "comments after flow items, once for their line",
+      ['covers: ["a" # c, "b" # d]'],
+      2,
+      "covers",
+      FLOW_COMMENT,
+    ],
     [
       "a list item with text after its quote",
       ["covers:", '  - "a" b'],
