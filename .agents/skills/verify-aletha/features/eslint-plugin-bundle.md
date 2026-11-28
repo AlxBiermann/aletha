@@ -2,7 +2,7 @@
 covers:
   - "tools/vendor/eslint-plugin.mjs"
   - "fixtures/eslint-plugin-bundle/**"
-last_verified: 2026-11-24
+last_verified: 2026-11-28
 status: verified
 ---
 
