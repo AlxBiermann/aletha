@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 556,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Item 1: a tracked blocker is judged from the items without a lookup, an untracked one with one lookup, an open tracked blocker still blocks",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/ticket/next-decision.test.mjs tools/ticket/start-decision.test.mjs -t \"blocker\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/556/P1.txt",
+      "sourceHash": "be265795e3f9d4053a5dfa97f4f4fb41bc6554a0b237000443b5e995ebef2874",
+      "changeHash": "9c33c406276c06f36a8bede2fb8b32cf2cd7613b717de30c403bb998121fe478"
+    },
+    {
+      "id": "P2",
+      "claim": "Item 1: next and start with a tracked blocker make no gh issue view call for it; the untracked one is looked up",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/ticket/commands/scenarios.test.mjs -t \"blocker\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/556/P2.txt",
+      "sourceHash": "be265795e3f9d4053a5dfa97f4f4fb41bc6554a0b237000443b5e995ebef2874",
+      "changeHash": "9c33c406276c06f36a8bede2fb8b32cf2cd7613b717de30c403bb998121fe478"
+    },
+    {
+      "id": "P3",
+      "claim": "Item 2: a mint failing once on a network error in the checks wait prints one retry line, ends green, disarms nothing; a 401 mint is a refusal",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/ticket/checks.test.mjs tools/ticket/identity.test.mjs -t \"token refresh\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([2-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/556/P3.txt",
+      "sourceHash": "be265795e3f9d4053a5dfa97f4f4fb41bc6554a0b237000443b5e995ebef2874",
+      "changeHash": "9c33c406276c06f36a8bede2fb8b32cf2cd7613b717de30c403bb998121fe478"
+    },
+    {
+      "id": "P4",
+      "claim": "Item 3: a file outside Scope is named, an all-inside branch is not, evidence is never reported, a legacy Scope is not compared",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/ticket/scope.test.mjs -t \"outside Scope\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([4-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/556/P4.txt",
+      "sourceHash": "be265795e3f9d4053a5dfa97f4f4fb41bc6554a0b237000443b5e995ebef2874",
+      "changeHash": "9c33c406276c06f36a8bede2fb8b32cf2cd7613b717de30c403bb998121fe478"
+    },
+    {
+      "id": "P5",
+      "claim": "Item 3: the PR body's owner to-dos name the files outside Scope and hold no such item without them",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/ticket/summary.test.mjs -t \"outside Scope\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +([2-9]|[1-9][0-9]+) passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/556/P5.txt",
+      "sourceHash": "be265795e3f9d4053a5dfa97f4f4fb41bc6554a0b237000443b5e995ebef2874",
+      "changeHash": "9c33c406276c06f36a8bede2fb8b32cf2cd7613b717de30c403bb998121fe478"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/556/P6.txt",
+      "sourceHash": "be265795e3f9d4053a5dfa97f4f4fb41bc6554a0b237000443b5e995ebef2874",
+      "changeHash": "9c33c406276c06f36a8bede2fb8b32cf2cd7613b717de30c403bb998121fe478"
+    }
+  ]
+}

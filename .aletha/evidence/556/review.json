@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 556,
+  "reviewer": "omp task Ticket556.Review556",
+  "changedHash": "9c33c406276c06f36a8bede2fb8b32cf2cd7613b717de30c403bb998121fe478",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/ticket/scope.mjs",
+      "line": 105,
+      "summary": "`scopeReport` builds the glob as `${evidenceDir}/**`, but `bundleDir(n)` (which `ship.mjs` passes as `s.evidenceDir`) already ends in a slash, so the glob is `.aletha/evidence/556//**` and matches no evidence file: every real `ship` prints `ship: outside Scope: .aletha/evidence/<N>/…` for its own bundle and puts it in the PR to-do, against item 3. Fix: drop the trailing slash before adding `/**` (or build the glob from `EVIDENCE_ROOT`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/ticket/scope.test.mjs",
+      "line": 271,
+      "summary": "The evidence test (P4) uses its own copy of the path, `.aletha/evidence/7` with no trailing slash, instead of the real `bundleDir(7)`, so it passes while the real input fails (checklist 9). Fix: use `bundleDir(7)` from `tools/lib/evidence-bundle.mjs` so the test catches the bug above.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/556/summary.md",
+      "line": null,
+      "summary": "The summary says 'the ticket's evidence bundle always counts as inside' and that the scratch run of one commit inside the Scope printed nothing; with the real `bundleDir` any branch that holds its evidence files reports them. Fix the code and then this claim, or narrow the claim to what the scratch run showed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/ticket-tracker.md",
+      "line": 93,
+      "summary": "The doc says `.aletha/evidence/<N>/**` is always in Scope, which the current code does not do. It is right once the `scope.mjs` fix lands; keep the two in step.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/catch-up.mjs",
+      "line": 119,
+      "summary": "The update-branch call inside the merge wait still uses `gh` rather than `ghRead`, so a transient mint there throws a plain refusal and `ship` cancels auto-merge. This matches how any failed update-branch call is handled today (a write, not a read), but it is the one place in the wait loops where item 2's case still disarms; either note it in the docs or keep the PR armed for a transient mint there.",
+      "resolution": "wontfix: a write, not a read, and item 2 is about reads; written under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/actor.mjs",
+      "line": 92,
+      "summary": "`TRANSIENT_MINT` decides by matching the message text of `app-token.mjs` and `sync-token.mjs`, so changing that wording silently turns transient into refused (fail-closed, already named under Risks). A sturdier fix: the token source attaches a `transient` flag to its Error and `actor.mjs` reads that.",
+      "resolution": "wontfix: a flag from the token source changes tools/identity/, outside this ticket's Scope; written under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/scope.mjs",
+      "line": 102,
+      "summary": "When the ticket has no `## Scope` section at all, the 'not checked' line still says the Scope 'is not in the bullet grammar', which is misleading. Fix: word that case separately (no `## Scope` section).",
+      "resolution": "fixed"
+    }
+  ]
+}
