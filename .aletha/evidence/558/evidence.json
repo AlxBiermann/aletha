@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 558,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "tracker-entry-only rejects an adapter import from tools/ticket/commands/next.mjs",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"import \\\"../tracker/github-labels.mjs\\\";\\n\" >> tools/ticket/commands/next.mjs && node tools/gate/run.mjs --only boundaries'",
+      "expectExit": 1,
+      "expectOutput": "error tracker-entry-only: tools/ticket/commands/next\\.mjs → tools/ticket/tracker/github-labels\\.mjs",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/558/P1.txt",
+      "sourceHash": "f9872eebbd18697173ffaecbb89bae2b78024e0fdb4fe0247a1b3df0a4cb08d0",
+      "changeHash": "f0f427b1b648bca43dea1eb5816b20fbd94bf7057765a189a36c5758aa250112"
+    },
+    {
+      "id": "P2",
+      "claim": "importing tools/ticket/tracker/index.mjs from a command stays allowed",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"import \\\"../tracker/index.mjs\\\";\\n\" >> tools/ticket/commands/next.mjs && node tools/gate/run.mjs --only boundaries'",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/558/P2.txt",
+      "sourceHash": "f9872eebbd18697173ffaecbb89bae2b78024e0fdb4fe0247a1b3df0a4cb08d0",
+      "changeHash": "f0f427b1b648bca43dea1eb5816b20fbd94bf7057765a189a36c5758aa250112"
+    },
+    {
+      "id": "P3",
+      "claim": "the branch-prefix row names tools/, packages/ and .agents/skills/",
+      "command": "grep -F 'branch prefix' AGENTS.md | grep -F 'packages/' | grep -cF '.agents/skills/'",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/558/P3.txt",
+      "sourceHash": "f9872eebbd18697173ffaecbb89bae2b78024e0fdb4fe0247a1b3df0a4cb08d0",
+      "changeHash": "f0f427b1b648bca43dea1eb5816b20fbd94bf7057765a189a36c5758aa250112"
+    },
+    {
+      "id": "P4",
+      "claim": "gate-exec-time.md names scenarios.test.mjs and no longer the removed tools/ticket.test.mjs",
+      "command": "! grep -n 'tools/ticket.test.mjs' docs/architecture/gate-exec-time.md && grep -c 'tools/ticket/commands/scenarios.test.mjs' docs/architecture/gate-exec-time.md",
+      "expectExit": 0,
+      "expectOutput": "^[1-9]",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/558/P4.txt",
+      "sourceHash": "f9872eebbd18697173ffaecbb89bae2b78024e0fdb4fe0247a1b3df0a4cb08d0",
+      "changeHash": "f0f427b1b648bca43dea1eb5816b20fbd94bf7057765a189a36c5758aa250112"
+    },
+    {
+      "id": "P5",
+      "claim": "the static gate is green on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/558/P5.txt",
+      "sourceHash": "f9872eebbd18697173ffaecbb89bae2b78024e0fdb4fe0247a1b3df0a4cb08d0",
+      "changeHash": "f0f427b1b648bca43dea1eb5816b20fbd94bf7057765a189a36c5758aa250112"
+    }
+  ]
+}
