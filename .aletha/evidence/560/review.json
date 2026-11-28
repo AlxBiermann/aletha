@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 560,
   "reviewer": "omp task Ticket560.Review560",
-  "changedHash": "3f5b269b30d3a0d0d8a074de5001c35855a3d612f977d03755f8a3bfc2efd6ff",
+  "changedHash": "23b4181b5547dbce7e00e7b6715b459fa534a7607198afdbfa78b491d686c8cf",
   "verdict": "approve",
   "findings": [
     {
@@ -45,6 +45,13 @@
       "file": ".aletha/evidence/560/evidence.json",
       "line": null,
       "summary": "P3 and P5 were captured at 89420729, before 5eeb6541 changed fetch.ts, fetch.test.ts and client.test.ts, so their sourceHash/changeHash are stale; recapture P3 and P5 (P1 too if the hash covers the whole tree) before ship.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/560/summary.md",
+      "line": 26,
+      "summary": "`tools/promote.test.mjs` is outside the ticket's Scope, and the ticket says 'Only agent paths change', but Risks and deviations names only `github/index.ts` as added to Scope; add a deviation bullet saying Main added the protected `tools/promote.test.mjs` after `start` (and add it to the ticket's Scope), so the owner sees why this PR now needs their merge.",
       "resolution": "fixed"
     }
   ]

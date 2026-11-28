@@ -27,6 +27,7 @@ Two follow-ups folded into one ticket. The Electron lint rule `aletha/no-unsafe-
 - `setWindowOpenHandler` is matched by the method name alone: the receiver (`win.webContents`, an event's `contents`) cannot be traced to `electron` by scope analysis. A non-Electron method of that name returning an allowing object with unsafe `webPreferences` would be reported.
 - Not followed (no report): a conditional handler result (`return ok ? allow : deny`), an `action` that is not the literal `"allow"`, and a `createRequire` taken from `require("node:module")`.
 - #559 (in flight) also changes the promote guard (`tools/promote*.mjs`, a new `tools/promote-code.mjs`) and `tools/promote.test.mjs`; the two PRs meet in that test file. The orchestrator's batch verification covers them together, and whichever ships second resolves the merge.
+- The ticket's Goal said only agent paths change. After `start`, on the orchestrator's decision, the protected `tools/promote.test.mjs` was added to Scope (see Changes), so this PR needs the owner's merge.
 
 ## Untested until merge
 
