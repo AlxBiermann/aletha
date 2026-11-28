@@ -79,6 +79,16 @@
       "changeHash": "e6d5c6e5686b69fbdb48e293b824b532f699b7d64498d344e3a05fbe70713799"
     },
     {
+      "id": "P8",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/559/P8.txt",
+      "sourceHash": "482b8dc0383499af448d597d98462ae6e6d0d22de8a6ed07c328622da420be17",
+      "changeHash": "e6d5c6e5686b69fbdb48e293b824b532f699b7d64498d344e3a05fbe70713799"
+    },
+    {
       "id": "P9",
       "claim": "every SKILL.md on main still passes Stage 0's reader",
       "command": "node --input-type=module -e 'import { readdirSync, readFileSync } from \"node:fs\"; import { lintSkill } from \"./tools/gate/checks/skills.mjs\"; const dirs = [...readdirSync(\".agents/skills\").map((d) => [\".agents/skills\", d]), ...readdirSync(\"fixtures/verify-generated\").map((a) => [`fixtures/verify-generated/${a}`, \"verify-reference-app\"])]; const errors = dirs.flatMap(([p, d]) => lintSkill({ dir: d, content: readFileSync(`${p}/${d}/SKILL.md`, \"utf8\") })); console.log(errors.join(\"\\n\")); console.log(`${dirs.length} SKILL.md read, ${errors.length} finding(s)`); process.exit(errors.length ? 1 : 0)'",
