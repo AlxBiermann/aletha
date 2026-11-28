@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { isBinary } from "./lib/change-key.mjs";
+import { EVIDENCE_ROOT } from "./lib/evidence-bundle.mjs";
 import { firstMatch } from "./lib/glob.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 
@@ -64,7 +65,7 @@ const FORMER_ROOT_REASON =
  */
 const ALLOW = [
   {
-    path: ".aletha/evidence/**",
+    path: `${EVIDENCE_ROOT}**`,
     literal: null,
     reason:
       "evidence records (transcripts, criteria, reviews, summaries) are what ran and what was " +
