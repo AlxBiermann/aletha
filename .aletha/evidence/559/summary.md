@@ -20,7 +20,7 @@ The ticket folded three gaps in what the gate and the promote guard accept. The 
 - Scope gained `packages/core/src/gate-config.test.ts` (its planned command of `aletha/skills` changes), added to the ticket after `start`.
 - Started with an overlap granted by the orchestrator: #209 also changes `packages/core/src/gate-config.ts`, `packages/cli/src/gate/run-builtin.test.ts` and `.agents/skills/verify-aletha/features/gate-run.md`; this PR ships second.
 - `tools/lib/bundle-callers.test.mjs` lists `tools/promote-code.mjs` among the modules that name a way to start Node: it names those forms as the guard's data and starts nothing.
-- The guard is a text search: `globalThis["Fun" + "ction"]`, a `.constructor` chain, `node:vm` and a spawn of `node` by name are not seen; none is in either bundle today. The promote PR's review of the source diff stays the control.
+- The guard is a text search: `globalThis["Fun" + "ction"]`, a `.constructor` chain, `node:vm`, `const [node] = process.argv` and a spawn of `node` by name are not seen; none is in either bundle today. The promote PR's review of the source diff stays the control. The ticket's Goal named a `fork(` call; the guard refuses the identifier `fork` (also taken as a value), after the review found the value form getting through.
 - The admitted dependency lines are pinned by their exact text: a zod or commander update that changes one of them fails `pnpm promote` until a human re-pins it in `tools/promote-code.mjs`.
 - The product's frontmatter parser (`parseScalar` in `packages/core/src/feature-map.ts`) keeps the quotes of a quoted value followed by a comment (`name: "qname" # c` reads `"qname"`); not fixed here (outside Scope), reported to the orchestrator.
 
