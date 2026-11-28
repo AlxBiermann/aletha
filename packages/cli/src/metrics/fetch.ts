@@ -207,22 +207,18 @@ function snapshotOf(plan: Plan, since: string, pulls: SnapshotPull[], progress: 
 }
 
 /**
- * How a stop before the jobs is told: its first line, and the words that end the advice to run
- * again: after the reset for a rate limit, as is for the budget (`again`) or with a higher one
- * when nothing was written (`retry`).
+ * How a stop before the jobs is told: its first line, and the advice that ends the last one: after
+ * the reset for a rate limit; with a higher budget for `--max-calls`, since the same budget makes
+ * the same calls again (runs without jobs are not reused) and stops at the same request.
  */
 function stopWords(limit: RateLimited, calls: number) {
   if (limit instanceof CallBudgetSpent) {
     const first = `--max-calls ${String(limit.maxCalls)} reached before ${limit.call}; not sent`;
-    return {
-      first,
-      again: "run the same command again",
-      retry: "run it with a higher --max-calls",
-    };
+    return { first, again: "run it with a higher --max-calls" };
   }
   const again = `run the same command again after ${limit.resetAt ?? "the rate limit resets"}`;
   const first = `${limit.call} rate limit reached after ${String(calls)} API calls; it resets at ${limit.resetAt ?? "a time GitHub did not name"}; not retried`;
-  return { first, again, retry: again };
+  return { first, again };
 }
 
 /**
@@ -230,12 +226,12 @@ function stopWords(limit: RateLimited, calls: number) {
  * how to go on.
  */
 function stopAtRateLimit(limit: RateLimited, plan: Plan, calls: number, progress: Progress): never {
-  const { first, again, retry } = stopWords(limit, calls);
+  const { first, again } = stopWords(limit, calls);
   const from = progress.completeFrom;
   if (progress.pulls === null || from === null) {
     refuse(
       first,
-      `nothing written: no part of the range was complete; ${plan.out.shown} stays as it was; ${retry}`,
+      `nothing written: no part of the range was complete; ${plan.out.shown} stays as it was; ${again}`,
     );
   }
   const snapshot = snapshotOf(plan, from, progress.pulls, progress);

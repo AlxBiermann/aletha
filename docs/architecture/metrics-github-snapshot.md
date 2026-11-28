@@ -63,8 +63,11 @@ the numbers stay reproducible offline and in proofs.
   else) caps the requests of one fetch, so a cold start leaves room in the token's hourly REST
   limit for the other workflows. The client counts every request, a followed redirect too, and
   throws `CallBudgetSpent`, a `RateLimited` without a reset time, instead of sending one beyond
-  `n`; the fetch handles it exactly as the rate limit (same exit codes, same partial writes), its
-  lines naming `--max-calls <n>` instead of a reset. The snapshot needs no new field: schema 1
+  `n`; the fetch handles it as the rate limit (same exit codes, same partial writes), its lines
+  naming `--max-calls <n>` instead of a reset. A stop before the jobs advises a higher budget,
+  since the same one would repeat the same calls (written runs without jobs are not reused); a
+  stop in the jobs calls advises fetching again, which reuses the runs that got their jobs. The
+  snapshot needs no new field: schema 1
   already marks an incomplete fetch by runs without `jobs` and by a later `since`, and the readers
   name what that leaves unmeasured. The daily run does not pass it yet
   ([Daily metrics run](metrics-daily-run.md)).

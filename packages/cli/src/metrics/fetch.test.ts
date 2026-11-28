@@ -486,15 +486,18 @@ describe("metrics fetch: --max-calls", () => {
     expect(existsSync(result.file)).toBe(false);
   });
 
-  it("writes the complete days with a later since when the budget ends in the per-day listings", async () => {
-    const result = await fetchWith(daily(), { since: "2026-11-03", maxCalls: "5" });
+  it("writes the complete days with a later since when the budget ends in the per-day listings; the same budget again stops at the same request", async () => {
+    const out = join(tempDir(), "snapshot.json");
+    const result = await fetchWith(daily(), { since: "2026-11-03", maxCalls: "5", out });
     expect(result.code).toBe(1);
     expect(result.calls).toHaveLength(5);
     expect(result.err).toEqual([
       `metrics fetch: --max-calls 5 reached before GET ${RUNS}?created=2026-11-04T00:00:00Z..2026-11-04T23:59:59Z&per_page=100; not sent`,
-      "metrics fetch: wrote snapshot.json for 2026-11-05 to 2026-11-05 only (1 merged PRs and 2 workflow runs (2 attempts, jobs of 0 runs)); run the same command again for the range from 2026-11-03",
+      `metrics fetch: wrote ${out} for 2026-11-05 to 2026-11-05 only (1 merged PRs and 2 workflow runs (2 attempts, jobs of 0 runs)); run it with a higher --max-calls for the range from 2026-11-03`,
     ]);
-    expect(snapshotIn(result.file).since).toBe("2026-11-05");
+    expect(snapshotIn(out).since).toBe("2026-11-05");
+    const again = await fetchWith(daily(), { since: "2026-11-03", maxCalls: "5", out });
+    expect([again.code, again.calls, again.err]).toEqual([1, result.calls, result.err]);
   });
 
   it("counts a followed redirect: the hop beyond the budget is not sent", async () => {

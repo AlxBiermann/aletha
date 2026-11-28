@@ -76,16 +76,20 @@ status: verified
   is 0. The next fetch into the same file reuses what it got and asks only for the rest.
 - `--max-calls <n>` (#288, #560) leaves REST headroom for other users of the token (the Actions
   token allows 1000 requests an hour per repository): the client counts every request, a
-  followed redirect too, and does not send one beyond `n`; the fetch then stops exactly as at a
-  rate limit, with the budget named instead of a reset time. In the PR list, a runs listing or an
-  attempt: `metrics fetch: --max-calls <n> reached before <METHOD> <path>; not sent`, exit 1, and
-  `wrote <file> for <day> to <day> only (…); run the same command again for the range from <since>`
-  (complete UTC days, per-day mode) or `nothing written: …; run it with a higher --max-calls`. In
-  the jobs calls: `<n> API calls`, then
-  `--max-calls <n> reached: <r> runs without jobs; fetch again for their jobs`, exit 0. The
-  snapshot marks the stop as schema 1 marks any incomplete fetch, with no field of its own: runs
-  without `jobs`, or a later `since`; `metrics summary` and `metrics changes` already name what
-  that leaves unmeasured. The daily `metrics` workflow does not pass it yet.
+  followed redirect too, and does not send one beyond `n`; the fetch then stops as at a rate
+  limit (same exit codes, same writes), with the budget named instead of a reset time. In the PR
+  list, a runs listing or an attempt: `metrics fetch: --max-calls <n> reached before <METHOD> <path>; not sent`,
+  exit 1, and `wrote <file> for <day> to <day> only (…); run it with a higher --max-calls for the range from <since>`
+  (complete UTC days, per-day mode) or `nothing written: …; run it with a higher --max-calls`:
+  unlike after a rate limit, the same command would make the same calls again (the days written
+  hold runs without jobs, which are not reused) and stop at the same request. In the jobs calls:
+  `<n> API calls`, then `--max-calls <n> reached: <r> runs without jobs; fetch again for their jobs`,
+  exit 0; the next fetch into the same file reuses the runs that got jobs, so the same budget
+  goes further each time, as long as it covers the listings and the earlier attempts of the runs
+  still without jobs. The snapshot marks the stop as schema 1 marks any incomplete fetch, with no
+  field of its own: runs without `jobs`, or a later `since`; `metrics summary` and
+  `metrics changes` already name what that leaves unmeasured. The daily `metrics` workflow does
+  not pass it yet.
 
 ## How to get to it (user POV)
 

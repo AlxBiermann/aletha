@@ -117,7 +117,7 @@ describe("GithubApi", () => {
     expect([seen.length, api.calls]).toEqual([1, 1]);
   });
 
-  it("sends no request beyond maxCalls, a GraphQL POST included: CallBudgetSpent, a RateLimited without reset", async () => {
+  it("sends no request beyond maxCalls, a GraphQL POST neither: CallBudgetSpent, a RateLimited without reset", async () => {
     const { seen, fetch } = stub(() => new Response("{}"));
     const api = new GithubApi({
       ...CALLER,
@@ -128,11 +128,13 @@ describe("GithubApi", () => {
       maxCalls: 2,
     });
     await api.get(api.url("/a"), parse);
-    await api.graphql(new URL(`${BASE}/graphql`), {}, parse);
-    const error: unknown = await api.get(api.url("/b"), parse).catch((reason: unknown) => reason);
+    await api.get(api.url("/b"), parse);
+    const error: unknown = await api
+      .graphql(new URL(`${BASE}/graphql`), {}, parse)
+      .catch((reason: unknown) => reason);
     expect(error).toBeInstanceOf(CallBudgetSpent);
     expect(error).toBeInstanceOf(RateLimited);
-    expect(error).toMatchObject({ call: "GET /b", resetAt: null, maxCalls: 2 });
+    expect(error).toMatchObject({ call: "POST /graphql", resetAt: null, maxCalls: 2 });
     expect([seen.length, api.calls]).toEqual([2, 2]);
   });
 
