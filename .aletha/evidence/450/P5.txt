@@ -1,0 +1,18 @@
+
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-LtOhgN
+
+stdout | tools/former-name.test.mjs
+former-name: no git checkout at the repository root; skipping the tracked-files scan
+
+ ↓ tools/former-name.test.mjs > the former name in this repository > only allow-listed mentions in its tracked files
+ ✓ tools/former-name.test.mjs > the former-name scan > refuses a tracked old path and an old variable, naming both and their new forms 35ms
+ ✓ tools/former-name.test.mjs > the former-name scan > refuses a second mention on a line an entry covers in part 31ms
+ ✓ tools/former-name.test.mjs > the former-name scan > refuses an allow-list entry that matches no tracked file or covers no mention 30ms
+ ✓ tools/former-name.test.mjs > the former-name scan > accepts the mentions its entries cover, by glob and by literal 31ms
+ ✓ tools/former-name.test.mjs > the former-name scan > skips binary files and untracked ones, and reads a symlink's target 40ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed | 1 skipped (6)
+   Start at  19:31:38
+   Duration  288ms (tests 75%, transform 14%, import 10%, worker 1%)
+

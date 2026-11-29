@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 450,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "only allow-listed mentions of the former name in this repository's tracked files",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/former-name.test.mjs -t 'only allow-listed'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/450/P1.txt",
+      "sourceHash": "ed76547946a995418029f98d4bcf72cbc1d9bc2530168c784b5227e1429a10a8",
+      "changeHash": "4514b22b706fe16603ae267b1470168d4bd8b2572f96931d6464604da4b84fe0"
+    },
+    {
+      "id": "P2",
+      "claim": "a tracked old path and an old variable fail naming both and their new forms; an allow-list entry that matches no tracked file or covers no mention fails naming the entry",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/former-name.test.mjs -t refuses",
+      "expectExit": 0,
+      "expectOutput": "Tests +3 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/450/P2.txt",
+      "sourceHash": "ed76547946a995418029f98d4bcf72cbc1d9bc2530168c784b5227e1429a10a8",
+      "changeHash": "4514b22b706fe16603ae267b1470168d4bd8b2572f96931d6464604da4b84fe0"
+    },
+    {
+      "id": "P3",
+      "claim": "a tracked docs/probe.md with TRELLIS_GATE_ROOT fails the repository test, naming the file, the line and the new form",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"TRELLIS_GATE_ROOT=1\\n\" > docs/probe.md && git add docs/probe.md && pnpm exec vitest run --config vitest.config.ts tools/former-name.test.mjs -t \"only allow-listed\"'",
+      "expectExit": 1,
+      "expectOutput": "docs/probe\\.md:1: TRELLIS_GATE_ROOT → ALETHA_GATE_ROOT",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/450/P3.txt",
+      "sourceHash": "ed76547946a995418029f98d4bcf72cbc1d9bc2530168c784b5227e1429a10a8",
+      "changeHash": "4514b22b706fe16603ae267b1470168d4bd8b2572f96931d6464604da4b84fe0"
+    },
+    {
+      "id": "P4",
+      "claim": "a tracked old-name line under .aletha/evidence/ is allow-listed: the repository test stays green",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkdir -p .aletha/evidence/999 && printf \"TRELLIS_GATE_ROOT=1\\n\" > .aletha/evidence/999/P1.txt && git add .aletha/evidence/999/P1.txt && pnpm exec vitest run --config vitest.config.ts tools/former-name.test.mjs -t \"only allow-listed\"'",
+      "expectExit": 0,
+      "expectOutput": "Tests +1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/450/P4.txt",
+      "sourceHash": "ed76547946a995418029f98d4bcf72cbc1d9bc2530168c784b5227e1429a10a8",
+      "changeHash": "4514b22b706fe16603ae267b1470168d4bd8b2572f96931d6464604da4b84fe0"
+    },
+    {
+      "id": "P5",
+      "claim": "in a copy without git the repository scan is skipped with a line saying why; the refusal tests still pass",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'pnpm exec vitest run --config vitest.config.ts tools/former-name.test.mjs --reporter=verbose'",
+      "expectExit": 0,
+      "expectOutput": "former-name: no git checkout at the repository root[\\s\\S]*Tests +5 passed \\| 1 skipped",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/450/P5.txt",
+      "sourceHash": "ed76547946a995418029f98d4bcf72cbc1d9bc2530168c784b5227e1429a10a8",
+      "changeHash": "4514b22b706fe16603ae267b1470168d4bd8b2572f96931d6464604da4b84fe0"
+    },
+    {
+      "id": "P6",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/450/P6.txt",
+      "sourceHash": "ed76547946a995418029f98d4bcf72cbc1d9bc2530168c784b5227e1429a10a8",
+      "changeHash": "4514b22b706fe16603ae267b1470168d4bd8b2572f96931d6464604da4b84fe0"
+    }
+  ]
+}

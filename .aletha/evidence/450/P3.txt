@@ -1,0 +1,34 @@
+
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-t01iaU
+
+ ❯ tools/former-name.test.mjs (6 tests | 1 failed | 5 skipped) 132ms
+   ❯ the former name in this repository (1)
+     × only allow-listed mentions in its tracked files 131ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/former-name.test.mjs > the former name in this repository > only allow-listed mentions in its tracked files
+AssertionError: expected 'The former name Trellis is back (#450…' to be '' // Object.is equality
+
+- Expected
++ Received
+
++ The former name Trellis is back (#450). Rename each mention to the new form shown, or add an entry { path, literal, reason } to ALLOW in tools/former-name.test.mjs when the old name must stay:
++   docs/probe.md:1: TRELLIS_GATE_ROOT → ALETHA_GATE_ROOT
+
+ ❯ tools/former-name.test.mjs:241:39
+    239| describe("the former name in this repository", () => {
+    240|   it.skipIf(!CHECKOUT)("only allow-listed mentions in its tracked file…
+    241|     expect(report(scan(ROOT, ALLOW))).toBe("");
+       |                                       ^
+    242|   });
+    243| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 skipped (6)
+   Start at  18:46:20
+   Duration  267ms (tests 70%, transform 17%, import 12%, worker 1%)
+

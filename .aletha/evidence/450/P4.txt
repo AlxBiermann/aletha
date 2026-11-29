@@ -1,0 +1,9 @@
+
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-esyRHS
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 5 skipped (6)
+   Start at  19:00:46
+   Duration  428ms (tests 68%, transform 19%, import 13%, worker 1%)
+
