@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 570,
+  "reviewer": "omp task Ticket570.Review570",
+  "changedHash": "1d8c5a04f76c4e63e0117f8a58d574a3d7d1edfd7b86c690134fc34343d86897",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/570/evidence.json",
+      "line": null,
+      "summary": "Criterion P5 (`pnpm gate --phase static` exits 0) is frozen in criteria.json, but evidence.json and the P<n>.txt files hold only P1 to P4; every recent ticket (552 to 567) records that run, so run `pnpm gate --phase static` through the evidence recorder as P5 before `ship`.",
+      "resolution": "fixed"
+    }
+  ]
+}

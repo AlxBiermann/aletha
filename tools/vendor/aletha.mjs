@@ -9869,15 +9869,18 @@ function stopText$1(placeholders) {
 }
 const ROUNDS = `must be a whole number from 1 to ${String(8)}`;
 /**
-* `stop` of `.aletha/gate.json`: what `aletha hook stop` says after a red gate of a ticket branch
-* and how many rounds it gives. `next`: the next step of every round but the last (`{issue}`).
-* `rounds`: the blocks in a row a session gets, 1 to 8. `handoff`: the last round's step, which
-* tells the agent to stop fixing and hand over (`{issue}`, `{rounds}`).
+* `stop` of `.aletha/gate.json`: what `aletha hook stop` says after a red gate of a ticket branch,
+* how many rounds it gives, and which checks it leaves out. `next`: the next step of every round
+* but the last (`{issue}`). `rounds`: the blocks in a row a session gets, 1 to 8. `handoff`: the
+* last round's step, which tells the agent to stop fixing and hand over (`{issue}`, `{rounds}`).
+* `skip`: ids of checks the stop gate does not run, left to the gate before the merge; that each
+* is a check of the config, none twice and not every check, `gate-config.ts` checks.
 */
 const stopConfigSchema = strictObject({
 	next: stopText$1(["{issue}"]).optional(),
 	rounds: number().int(ROUNDS).min(1, ROUNDS).max(8, ROUNDS).optional(),
-	handoff: stopText$1(["{issue}", "{rounds}"]).optional()
+	handoff: stopText$1(["{issue}", "{rounds}"]).optional(),
+	skip: array(string()).min(1, "must name at least one check").optional()
 });
 /**
 * The config's `stop.next` for the ticket branch of issue `issue`, every `{issue}` replaced by the
@@ -10003,8 +10006,10 @@ function checkPhase(check) {
 * `feature-map`, `map-drift`, `corrections` and `skills` checks (`tools/gate/run.mjs`,
 * `tools/gate/checks/`); `codeowners` fixes with the product's own regeneration command. Each
 * reads the tree it runs in (the judged tree): `correct check` gets that tree's queue as `--file`
-* rather than the one at the git root around it, and `gate codeowners` reads that tree's
-* `CODEOWNERS` and `.aletha/policy.json`, as Stage 0's `codeowners` check does.
+* rather than the one at the git root around it, `skills lint` gets that tree as `--root`, so a
+* judged plain folder inside another repository has its own skills linted (#559), and
+* `gate codeowners` reads that tree's `CODEOWNERS` and `.aletha/policy.json`, as Stage 0's
+* `codeowners` check does.
 */
 const BUILTINS = {
 	"aletha/map-lint": {
@@ -10037,7 +10042,12 @@ const BUILTINS = {
 		fix: "line format: see the `correct` skill"
 	},
 	"aletha/skills": {
-		args: () => ["skills", "lint"],
+		args: () => [
+			"skills",
+			"lint",
+			"--root",
+			"."
+		],
 		resultLine: /^skills ok: /m,
 		fix: "correct the SKILL.md frontmatter",
 		omit: /^skills lint: [0-9]+ finding\(s\) in [0-9]+ skill\(s\)$/
@@ -10140,9 +10150,27 @@ const checkSchema$1 = strictObject({
 	});
 }).transform(toCheck);
 /**
+* The problems of `stop.skip` against the config's check ids `ids`, as `[path, message]`: an id
+* that is no check, an id named twice, and a list that leaves the stop gate no check.
+*/
+function skipIssues(ids, skip) {
+	const issues = [];
+	skip.forEach((id, index) => {
+		const path = [
+			"stop",
+			"skip",
+			index
+		];
+		if (!ids.includes(id)) issues.push([path, `no check has the id "${id}"`]);
+		else if (skip.indexOf(id) !== index) issues.push([path, `"${id}" is named twice`]);
+	});
+	if (ids.every((id) => skip.includes(id))) issues.push([["stop", "skip"], "must leave the stop gate at least one check"]);
+	return issues;
+}
+/**
 * Schema of `.aletha/gate.json`, schema version 1: the checks `aletha gate run` runs, and what
-* `aletha hook stop` says and how many rounds it gives after a red gate (`stop`, `stop-guard.ts`;
-* ignored by `gate run`).
+* `aletha hook stop` says, how many rounds it gives after a red gate and which checks it leaves
+* out (`stop`, `stop-guard.ts`; ignored by `gate run`).
 */
 const gateConfigSchema = strictObject({
 	schema: literal(1),
@@ -10167,6 +10195,13 @@ const gateConfigSchema = strictObject({
 			],
 			message
 		});
+	});
+	const skip = config.stop?.skip;
+	if (skip === void 0) return;
+	for (const [path, message] of skipIssues(config.checks.map(({ id }) => id), skip)) ctx.addIssue({
+		code: "custom",
+		path,
+		message
 	});
 });
 /** Invalid gate config; `issues` holds one `<dotted.key.path>: <message>` line per problem. */
@@ -13271,6 +13306,32 @@ function readWith(path, parse) {
 		};
 	}
 }
+// packages/core/src/feature-map-scalar.ts
+const SINGLE_QUOTED = /^'((?:[^']|'')*)'(\s+#.*)?$/;
+const DOUBLE_QUOTED = /^"((?:[^"\\]|\\.)*)"(\s+#.*)?$/;
+const QUOTE_UNCLOSED = "a quoted value must end with its closing quote, or a ` # comment` after it";
+const BAD_ESCAPE = "a double-quoted value may hold no control character and only the escapes JSON knows";
+const FLOW_COMMENT = "a ` # comment` inside a flow list hides its closing `]`";
+/**
+* A scalar as written: a plain value without its ` # comment`, a single-quoted value (`''` is a
+* quote) or a double-quoted value (the escapes JSON knows), either quoted one followed by nothing
+* or, outside a flow list, by a ` # comment`. Anything else that starts with a quote is `{ error }`.
+*/
+function parseScalar(raw, inFlow) {
+	const value = raw.trim();
+	const quote = value[0];
+	if (quote !== "'" && quote !== "\"") return { value: value.replace(/\s+#.*$/, "") };
+	const match = (quote === "'" ? SINGLE_QUOTED : DOUBLE_QUOTED).exec(value);
+	if (match === null) return { error: QUOTE_UNCLOSED };
+	if (inFlow && match[2] !== void 0) return { error: FLOW_COMMENT };
+	const text = match[1] ?? "";
+	if (quote === "'") return { value: text.replaceAll("''", "'") };
+	try {
+		return { value: String(JSON.parse(`"${text}"`)) };
+	} catch {
+		return { error: BAD_ESCAPE };
+	}
+}
 // packages/core/src/feature-map.ts
 /** Frontmatter of a feature-map file under `.agents/skills/verify-<app>/features/`. */
 const frontmatterSchema = object({
@@ -13308,15 +13369,20 @@ const FENCE$1 = /^ {0,3}(`{3,}|~{3,})/;
 const H2 = /^## +(.*?)\s*$/;
 const INLINE_CODE = /(`+)[^`]*?\1/g;
 const PLACEHOLDER = /\b(?:TODO|TBD)\b|<(?!https?:\/\/)[A-Za-z][^<>`]*>/g;
-function parseScalar(raw) {
-	const value = raw.trim();
-	if (/^".*"$/.test(value)) try {
-		return String(JSON.parse(value));
-	} catch {
-		return value.slice(1, -1);
-	}
-	if (/^'.*'$/.test(value)) return value.slice(1, -1).replaceAll("''", "'");
-	return value.replace(/\s+#.*$/, "");
+/**
+* The scalar `raw`; one `parseScalar` refuses is a finding at `at.line` (once per line and
+* message, as a flow list's items share their line), and its text is kept as written.
+*/
+function readScalar(fm, at, raw) {
+	const read = parseScalar(raw, at.inFlow ?? false);
+	if ("value" in read) return read.value;
+	const message = `\`${at.key}\`: ${read.error}`;
+	if (!fm.findings.some((f) => f.line === at.line && f.message === message)) fm.findings.push({
+		line: at.line,
+		key: at.key,
+		message
+	});
+	return raw.trim();
 }
 const KEY_LINE = /^([A-Za-z_][\w-]*):(?:\s+(.*))?$/;
 const ITEM_LINE = /^\s*- +(.*)$/;
@@ -13352,7 +13418,8 @@ function blockBelow(lines, start, close) {
 function readBlock(fm, key, block) {
 	const content = block.filter(({ line }) => !isSkipped(line));
 	if (content.length === 0) return null;
-	return ITEM_LINE.test(content[0]?.line ?? "") ? readList(fm, key, content) : readMap(fm, content);
+	if (!ITEM_LINE.test(content[0]?.line ?? "")) return readMap(fm, key, content);
+	return readList(fm, key, content);
 }
 /** The `- item` lines of `key`'s block as a list; other lines are findings. */
 function readList(fm, key, content) {
@@ -13363,7 +13430,10 @@ function readList(fm, key, content) {
 			fm.findings.push(unsupported(index, line));
 			continue;
 		}
-		list.push(parseScalar(item));
+		list.push(readScalar(fm, {
+			key,
+			line: index + 1
+		}, item));
 		fm.itemLines.get(key)?.push(index + 1);
 	}
 	return list;
@@ -13372,14 +13442,17 @@ function readList(fm, key, content) {
 * The indented `key: value` lines of a block as a map of scalars, all at the indent of the first;
 * other lines, deeper nesting among them, are findings.
 */
-function readMap(fm, content) {
+function readMap(fm, key, content) {
 	const indent = /^\s*/.exec(content[0]?.line ?? "")?.[0] ?? "";
 	const keyLine = new RegExp(`^${indent}([A-Za-z_][\\w-]*):(?:\\s+(.*))?$`);
 	const map = {};
 	for (const { index, line } of content) {
 		const entry = keyLine.exec(line);
 		if (entry === null) fm.findings.push(unsupported(index, line));
-		else map[entry[1] ?? ""] = parseScalar(entry[2] ?? "");
+		else map[entry[1] ?? ""] = readScalar(fm, {
+			key,
+			line: index + 1
+		}, entry[2] ?? "");
 	}
 	return map;
 }
@@ -13399,11 +13472,20 @@ function readValue(fm, key, value, block) {
 	if (style !== void 0) return readBlockScalar(fm, style, block);
 	if (value === "") return readBlock(fm, key, block);
 	for (const { index, line } of block) if (!isSkipped(line)) fm.findings.push(unsupported(index, line));
+	const line = fm.keyLines.get(key) ?? 1;
 	if (value.startsWith("[") && value.endsWith("]")) {
 		const inner = value.slice(1, -1).trim();
-		return inner === "" ? [] : inner.split(",").map(parseScalar);
+		if (inner === "") return [];
+		return inner.split(",").map((item) => readScalar(fm, {
+			key,
+			line,
+			inFlow: true
+		}, item));
 	}
-	return parseScalar(value);
+	return readScalar(fm, {
+		key,
+		line
+	}, value);
 }
 /** The index of the closing `---` line, or the finding that the frontmatter is missing or open. */
 function frontmatterClose(lines) {
@@ -17374,6 +17456,21 @@ var RateLimited = class extends Error {
 		this.resetAt = resetAt;
 	}
 };
+/**
+* The client's `maxCalls` would be exceeded by the next request, which is not sent: a stop the
+* command set itself, which it handles like GitHub's rate limit (`call` has no status, `resetAt`
+* is null).
+*/
+var CallBudgetSpent = class extends RateLimited {
+	/** The budget that is spent: every request of the command so far. */
+	maxCalls;
+	constructor(call, maxCalls) {
+		super(call, null);
+		this.name = "CallBudgetSpent";
+		this.message = `${call} not sent: all ${String(maxCalls)} calls of the budget are made`;
+		this.maxCalls = maxCalls;
+	}
+};
 /** `<method> <path with query>` as printed: never the host or its port. */
 function callName(method, url) {
 	const path = `${url.pathname}${url.search}`;
@@ -17419,7 +17516,8 @@ async function discard(response) {
 /**
 * The GitHub REST and GraphQL calls of one command, one at a time. The token goes only to the
 * origin of `base`: a redirect or a next page on another origin is refused before anything is
-* sent there. Counts every request in `calls`; never retries.
+* sent there. Counts every request in `calls`, a followed redirect too; never retries. A request
+* beyond `maxCalls` is not sent: `CallBudgetSpent` is thrown instead.
 */
 var GithubApi = class {
 	calls = 0;
@@ -17491,6 +17589,8 @@ var GithubApi = class {
 		let url = start;
 		for (let hops = 0;; hops += 1) {
 			const call = callName(method, url);
+			const { maxCalls } = this.#options;
+			if (maxCalls !== void 0 && this.calls >= maxCalls) throw new CallBudgetSpent(call, maxCalls);
 			this.calls += 1;
 			const response = await this.#fetch(url, call, {
 				method,
@@ -18210,7 +18310,7 @@ function bareGit(gitDir, guard) {
 	]);
 }
 /** Where a refusal points for the proposal format and the checks. */
-const FORMAT_HINT = "docs/architecture.md, \"Correction loop\"";
+const FORMAT_HINT = "docs/architecture/correction-loop.md";
 function errorText$1(error) {
 	return error instanceof Error ? error.message : String(error);
 }
@@ -19684,10 +19784,68 @@ function writeBlobs(root, paths) {
 	}
 	return oids;
 }
+/** git's repository-local variables (`git rev-parse --local-env-vars`). */
+const LOCAL_ENV_VARS = [
+	"GIT_ALTERNATE_OBJECT_DIRECTORIES",
+	"GIT_CONFIG",
+	"GIT_CONFIG_PARAMETERS",
+	"GIT_CONFIG_COUNT",
+	"GIT_OBJECT_DIRECTORY",
+	"GIT_DIR",
+	"GIT_WORK_TREE",
+	"GIT_IMPLICIT_WORK_TREE",
+	"GIT_GRAFT_FILE",
+	"GIT_INDEX_FILE",
+	"GIT_NO_REPLACE_OBJECTS",
+	"GIT_REPLACE_REF_BASE",
+	"GIT_PREFIX",
+	"GIT_SHALLOW_FILE",
+	"GIT_COMMON_DIR"
+];
+/**
+* The side of the submodule at `path`, a directory in the working tree: `160000` and its commit,
+* the checked-out `HEAD`, else (not checked out: no `.git` in it, or no commit yet) the index's
+* gitlink; null when the index holds no gitlink there. Stage 0's `gitlinkOid`
+* (`tools/lib/source-hash.mjs`), so a trial merge's tree and the working tree key it alike (#430).
+*/
+function gitlinkSide(root, path) {
+	const entry = splitZ(git$6(root, [
+		"ls-files",
+		"-s",
+		"-z",
+		"--",
+		path
+	])).find((line) => line.startsWith("160000 ") && line.endsWith(`\t${path}`));
+	if (entry === void 0) return null;
+	const staged = entry.split(" ")[1] ?? "";
+	if (lstatOrNull$1(join(root, path, ".git")) === null) return {
+		mode: "160000",
+		oid: staged
+	};
+	const env = Object.fromEntries(Object.entries(pinnedEnv()).filter(([name]) => !LOCAL_ENV_VARS.includes(name)));
+	const head = spawnSync("git", [
+		...GIT_OPTIONS,
+		"-C",
+		path,
+		"rev-parse",
+		"--verify",
+		"-q",
+		"HEAD^{commit}"
+	], {
+		cwd: root,
+		env,
+		encoding: "utf8"
+	});
+	return {
+		mode: "160000",
+		oid: head.status === 0 ? head.stdout.trim() : staged
+	};
+}
 /**
 * What the working tree holds at each of `paths`: git's mode (an executable bit for the owner
-* gives `100755`) and blob id, a symlink's blob that of its target; a path that holds neither (gone,
-* under a file, a directory now) is left out.
+* gives `100755`) and blob id, a symlink's blob that of its target, a submodule's commit
+* (`gitlinkSide`); a path that holds none of them (gone, under a file, a plain directory) is left
+* out.
 */
 function worktreeSides(root, paths) {
 	const sides = /* @__PURE__ */ new Map();
@@ -19707,6 +19865,10 @@ function worktreeSides(root, paths) {
 			path,
 			mode: (stat.mode & 64) === 0 ? "100644" : "100755"
 		});
+		else if (stat?.isDirectory() === true) {
+			const side = gitlinkSide(root, path);
+			if (side !== null) sides.set(path, side);
+		}
 	}
 	const oids = writeBlobs(root, regular.map(({ path }) => path));
 	regular.forEach(({ path, mode }, i) => sides.set(path, {
@@ -20764,7 +20926,8 @@ function notRun(id, budgetSeconds) {
 		id,
 		status: "fail",
 		output: "",
-		reason: `not run: the gate's budget of ${String(budgetSeconds)} s was spent`
+		reason: `not run: the gate's budget of ${String(budgetSeconds)} s was spent`,
+		unfinished: true
 	};
 }
 /**
@@ -20777,7 +20940,8 @@ function fixTimedOut(id, budgetSeconds) {
 		status: "fail",
 		output: "",
 		reason: `not run: its autofix timed out after the gate's budget of ${String(budgetSeconds)} s`,
-		fix: AUTOFIX_BUDGET_FIX
+		fix: AUTOFIX_BUDGET_FIX,
+		unfinished: true
 	};
 }
 /**
@@ -20813,8 +20977,13 @@ function exitResult(check, output, code) {
 		fix
 	};
 }
-/** The result of a check that ended as `run` says. */
-function resultOf$1(check, run, budgetSeconds) {
+/**
+* The result of a check that ended as `run` says. A check the budget's kill ended (timed out, no
+* exit code) is red and `unfinished`; one that exited by itself as the budget ran out finished, so
+* its exit code decides as for any other check (the checks after it are still not run). Pure;
+* exported for its tests.
+*/
+function shellResult(check, run, budgetSeconds) {
 	const { id, fix } = check;
 	const { output } = run;
 	if (run.error !== null) return {
@@ -20824,12 +20993,13 @@ function resultOf$1(check, run, budgetSeconds) {
 		reason: `cannot run: ${run.error}`,
 		fix
 	};
-	if (run.timedOut) return {
+	if (run.timedOut && run.code === null) return {
 		id,
 		status: "fail",
 		output,
 		reason: `timed out after the gate's budget of ${String(budgetSeconds)} s`,
-		fix: check.expect === void 0 ? BUDGET_FIX : BUILTIN_BUDGET_FIX
+		fix: check.expect === void 0 ? BUDGET_FIX : BUILTIN_BUDGET_FIX,
+		unfinished: true
 	};
 	if (run.overflow) return {
 		id,
@@ -20879,7 +21049,7 @@ async function executeCheck(check, command, context) {
 		budget
 	});
 	return {
-		result: resultOf$1(check, run, context.budgetSeconds),
+		result: shellResult(check, run, context.budgetSeconds),
 		timedOut: run.timedOut
 	};
 }
@@ -21145,12 +21315,22 @@ async function runFixes(checks, context) {
 	}
 	return { ran };
 }
-/** The run's result: the report and verdict of `results`, and with `fix` the fixes started. */
+/** The checks of a red run that the budget cut off, when they are all its red checks; else none. */
+function outOfBudgetOf(results) {
+	const red = results.filter((result) => result.status === "fail");
+	if (red.length === 0 || red.some((result) => !("unfinished" in result))) return {};
+	return { outOfBudget: red.map(({ id }) => id) };
+}
+/**
+* The run's result: the report and verdict of `results`, with `fix` the fixes started, and the
+* checks the budget cut off when nothing else is red.
+*/
 function resultOf(results, durations, fixes) {
 	return {
 		report: renderReport(results, durations),
 		green: results.every((result) => result.status !== "fail"),
-		...fixes === void 0 ? {} : { fixes: fixes.ran }
+		...fixes === void 0 ? {} : { fixes: fixes.ran },
+		...outOfBudgetOf(results)
 	};
 }
 /**
@@ -21487,6 +21667,15 @@ function ticketHandoff(issue, round) {
 }
 /** Appended to the next step of a failure without a ticket number in its last round. */
 const LAST_ROUND = "Last round: the next stop is let through.";
+/**
+* The stderr line when the gate's budget ended before `checks` finished and no check that finished
+* was red: the stop goes through without a verdict on them, which the gate before the merge gives.
+*/
+function unfinishedNote(checks) {
+	const them = checks.length === 1 ? "it" : "them";
+	return `hook stop: the gate's budget ended before ${checks.join(", ")} finished and no check that finished is red, so the stop goes through without a verdict on ${them}; leave ${them} to the gate before the merge. The loop guard's count is unchanged.
+`;
+}
 /** The next step when the hook could not judge the session (policy, git, an internal error). */
 const ERROR_NEXT = "The stop gate could not judge this session: fix the cause above; the session can end once the gate is green.";
 /** The next step when the policy that names the ticket branches cannot be read. */
@@ -21594,47 +21783,58 @@ function branchPrefix(root) {
 	throw new HookFailure([`hook stop: ${DEFAULT_POLICY_PATH} cannot be used:`, ...problems].join("\n"), POLICY_NEXT);
 }
 /**
-* The steps after a red gate of issue `issue`: the gate config's `stop.next`, `stop.handoff` and
-* `stop.rounds`, else `ticketNext`, `ticketHandoff` and the default rounds. The config is read as
-* `gate run` reads it (`readGateConfig`, from `root`, the directory the gate runs from); one it
-* refuses has none here, and `runGate` reports why.
+* What the hook takes from the gate config before the checks run: the steps after a red gate of
+* issue `issue` (the config's `stop.next`, `stop.handoff` and `stop.rounds`, else `ticketNext`,
+* `ticketHandoff` and the default rounds) and, with `stop.skip`, the checks the stop gate runs
+* (`only`: every check but those). The config is read as `gate run` reads it (`readGateConfig`,
+* from `root`, the directory the gate runs from); one it refuses has none of them here, and
+* `runGate` reports why.
 */
-function ticketSteps(root, configPath, issue) {
-	let stop;
+function ticketPlan(root, configPath, issue) {
+	let config;
 	try {
-		stop = readGateConfig(configPath, root).stop;
+		config = readGateConfig(configPath, root);
 	} catch (error) {
 		if (!(error instanceof GateRefusal)) throw error;
 	}
-	return {
+	const stop = config?.stop;
+	const steps = {
 		next: stopNext({ stop }, issue) ?? ticketNext(issue),
 		handoff: (round) => stopHandoff({ stop }, issue, round) ?? ticketHandoff(issue, round),
 		rounds: stopRounds({ stop })
 	};
+	const skip = stop?.skip;
+	if (config === void 0 || skip === void 0) return { steps };
+	return {
+		steps,
+		only: config.checks.map(({ id }) => id).filter((id) => !skip.includes(id))
+	};
 }
 /**
-* Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker with
-* `gate run --changed`; any other branch passes. A gate refusal is a red report. The steps come
-* from the config as it was before the checks ran.
+* Runs `gate run --changed` over the checks of `ticketPlan` and reads its result: green, cut off
+* by the budget with nothing that finished red (`unfinished`), or red; a gate refusal is a red
+* report. The steps come from the config as it was before the checks ran.
 */
-async function judge(root, options, runner) {
-	const env = options.env ?? process.env;
-	const prefix = branchPrefix(root);
-	const branch = currentBranch(root, env);
-	const issue = branch === null ? null : issueFromBranch(branch, prefix);
-	if (issue === null) return { kind: "pass" };
-	if (existsSync(join(root, blockedMarkerPath(issue)))) return { kind: "pass" };
+async function gateOutcome(root, issue, options, runner) {
 	const config = options.config ?? ".aletha/gate.json";
-	const steps = ticketSteps(root, config, issue);
-	const base = options.base === void 0 ? {} : { base: options.base };
+	const { steps, only } = ticketPlan(root, config, issue);
+	const selected = {
+		...options.base === void 0 ? {} : { base: options.base },
+		...only === void 0 ? {} : { only }
+	};
+	const env = options.env ?? process.env;
 	try {
 		const gate = await runner(config, {
 			cwd: root,
 			env,
 			changed: true,
-			...base
+			...selected
 		});
 		if (gate.green) return { kind: "green" };
+		if (gate.outOfBudget !== void 0) return {
+			kind: "unfinished",
+			checks: gate.outOfBudget
+		};
 		return {
 			kind: "red",
 			report: gate.report,
@@ -21648,6 +21848,19 @@ async function judge(root, options, runner) {
 			steps
 		};
 	}
+}
+/**
+* Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker
+* (`gateOutcome`); any other branch passes.
+*/
+async function judge(root, options, runner) {
+	const env = options.env ?? process.env;
+	const prefix = branchPrefix(root);
+	const branch = currentBranch(root, env);
+	const issue = branch === null ? null : issueFromBranch(branch, prefix);
+	if (issue === null) return { kind: "pass" };
+	if (existsSync(join(root, blockedMarkerPath(issue)))) return { kind: "pass" };
+	return gateOutcome(root, issue, options, runner);
 }
 /** Any failure as a red outcome: an expected one with its message, anything else as internal. */
 function failed(error) {
@@ -21728,10 +21941,23 @@ function endLoop(options) {
 	return unsaved === null ? "" : `hook stop: ${unsaved}\n`;
 }
 /**
+* The stderr note of an outcome the loop guard never sees, which allows the stop: none for a
+* session that is not gated, `unfinishedNote` for a gate the budget cut off with nothing that
+* finished red; null for green and red, which go through the guard.
+*/
+function unguardedNote(outcome) {
+	if (outcome.kind === "pass") return "";
+	if (outcome.kind === "unfinished") return unfinishedNote(outcome.checks);
+	return null;
+}
+/**
 * `aletha hook stop`: reads the harness's stop JSON, gates a ticket branch, runs the loop guard
 * and returns the harness's stdout and a note for stderr. A stop the user aborted is allowed before
-* anything is judged and clears the guard's state. Never rejects: any failure becomes a red report
-* that the loop guard releases after its hand-over round, like a red gate.
+* anything is judged and clears the guard's state. A gate the budget cut off before any check that
+* finished was red is no verdict on the change: the stop is allowed with a note naming the checks
+* that did not finish, and the guard's state stays as it was (no round counted, none cleared).
+* Never rejects: any failure becomes a red report that the loop guard releases after its hand-over
+* round, like a red gate.
 */
 async function stopHook(options, runner = runGate) {
 	const codec = CODECS[options.harness];
@@ -21741,9 +21967,10 @@ async function stopHook(options, runner = runGate) {
 		stderr: endLoop(options)
 	};
 	const { root, outcome } = await locate(options, runner);
-	if (outcome.kind === "pass") return {
+	const note = unguardedNote(outcome);
+	if (note !== null) return {
 		stdout: codec.render({ block: false }),
-		stderr: ""
+		stderr: note
 	};
 	const red = outcome.kind === "red";
 	const hash = red ? createHash("sha256").update(normalizeReport(outcome.report)).digest("hex") : "";
@@ -25089,6 +25316,13 @@ const CALLER = {
 function refuse$1(...lines) {
 	throw new MetricsFailure(lines.map((line) => `metrics fetch: ${line}`));
 }
+/** `--max-calls` as a whole number from 1 on; null when it is not given. */
+function callBudget(value) {
+	if (value === void 0) return null;
+	const number = /^\d+$/.test(value) ? Number(value) : NaN;
+	if (Number.isSafeInteger(number) && number >= 1) return number;
+	return refuse$1(`--max-calls must be a whole number from 1 on, got ${JSON.stringify(value)}`);
+}
 /** The merged PRs, page by page, until a page ends before `since`. */
 async function fetchPulls(api, plan) {
 	const url = new URL(graphqlUrl(plan.base));
@@ -25197,20 +25431,44 @@ function snapshotOf(plan, since, pulls, progress) {
 		return refuse$1("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
 	}
 }
-/** After a rate limit: writes the complete days if there are any, says when and how to go on. */
-function stopAtRateLimit(limit, plan, calls, progress) {
-	const after = limit.resetAt ?? "the rate limit resets";
-	const first = `${limit.call} rate limit reached after ${String(calls)} API calls; it resets at ${limit.resetAt ?? "a time GitHub did not name"}; not retried`;
-	const from = progress.completeFrom;
-	if (progress.pulls === null || from === null) refuse$1(first, `nothing written: no part of the range was complete; ${plan.out.shown} stays as it was; run the same command again after ${after}`);
-	const snapshot = snapshotOf(plan, from, progress.pulls, progress);
-	writeSnapshot(plan.out, snapshot);
-	refuse$1(first, `wrote ${plan.out.shown} for ${from} to ${plan.fetchedAt.slice(0, 10)} only (${counts(snapshot)}); run the same command again after ${after} for the range from ${plan.since}`);
+/**
+* How a stop before the jobs is told: its first line, and the advice that ends the last one: after
+* the reset for a rate limit; with a higher budget for `--max-calls`, since the same budget makes
+* the same calls again (runs without jobs are not reused) and stops at the same request.
+*/
+function stopWords(limit, calls) {
+	if (limit instanceof CallBudgetSpent) return {
+		first: `--max-calls ${String(limit.maxCalls)} reached before ${limit.call}; not sent`,
+		again: "run it with a higher --max-calls"
+	};
+	const again = `run the same command again after ${limit.resetAt ?? "the rate limit resets"}`;
+	return {
+		first: `${limit.call} rate limit reached after ${String(calls)} API calls; it resets at ${limit.resetAt ?? "a time GitHub did not name"}; not retried`,
+		again
+	};
 }
 /**
-* Fetches everything `plan` names, reusing finished runs of `previous`; on a rate limit before
-* the jobs, `stopAtRateLimit`. A rate limit during the jobs calls ends them: the snapshot keeps
-* what they got, and the limit is returned with it.
+* After a rate limit or the `--max-calls` budget: writes the complete days if there are any, says
+* how to go on.
+*/
+function stopAtRateLimit(limit, plan, calls, progress) {
+	const { first, again } = stopWords(limit, calls);
+	const from = progress.completeFrom;
+	if (progress.pulls === null || from === null) refuse$1(first, `nothing written: no part of the range was complete; ${plan.out.shown} stays as it was; ${again}`);
+	const snapshot = snapshotOf(plan, from, progress.pulls, progress);
+	writeSnapshot(plan.out, snapshot);
+	refuse$1(first, `wrote ${plan.out.shown} for ${from} to ${plan.fetchedAt.slice(0, 10)} only (${counts(snapshot)}); ${again} for the range from ${plan.since}`);
+}
+/** The last line after a stop in the jobs calls: how many runs lack jobs and how to go on. */
+function jobsStopLine(limit, snapshot) {
+	const lacking = `${String(withoutJobs(snapshot))} runs without jobs`;
+	if (limit instanceof CallBudgetSpent) return `--max-calls ${String(limit.maxCalls)} reached: ${lacking}; fetch again for their jobs`;
+	return `rate limit reached: ${lacking}; fetch again after ${limit.resetAt ?? "the rate limit resets (GitHub named no time)"}`;
+}
+/**
+* Fetches everything `plan` names, reusing finished runs of `previous`; on a rate limit or the
+* budget before the jobs, `stopAtRateLimit`. Either during the jobs calls ends them: the snapshot
+* keeps what they got, and the stop is returned with it.
 */
 async function fetchSnapshot(api, plan, previous) {
 	const progress = {
@@ -25258,6 +25516,7 @@ function defaultContext() {
 async function runFetch(options, context = defaultContext()) {
 	let token = "";
 	try {
+		const maxCalls = callBudget(options.maxCalls);
 		const plan = planSnapshotFetch(CALLER, GITHUB_SNAPSHOT_PATH, options, context);
 		token = plan.token;
 		const now = () => context.now().getTime();
@@ -25266,7 +25525,8 @@ async function runFetch(options, context = defaultContext()) {
 			base: plan.base,
 			token,
 			fetch: context.fetch,
-			now
+			now,
+			...maxCalls === null ? {} : { maxCalls }
 		});
 		const previous = previousRuns(plan.out.path, `${plan.owner}/${plan.name}`);
 		const { snapshot, reused, limit } = await fetchSnapshot(api, plan, previous.runs);
@@ -25275,10 +25535,7 @@ async function runFetch(options, context = defaultContext()) {
 		const note = previous.note === null ? "" : ` (${plan.out.shown} ${previous.note})`;
 		context.log(`reused ${String(reused)} runs${note}`);
 		context.log(`${String(api.calls)} API calls`);
-		if (limit !== null) {
-			const after = limit.resetAt ?? "the rate limit resets (GitHub named no time)";
-			context.log(`rate limit reached: ${String(withoutJobs(snapshot))} runs without jobs; fetch again after ${after}`);
-		}
+		if (limit !== null) context.log(jobsStopLine(limit, snapshot));
 		return 0;
 	} catch (error) {
 		if (!(error instanceof MetricsFailure) && !(error instanceof GithubFailure)) throw error;
@@ -25358,15 +25615,15 @@ function summaryCommand() {
 /**
 * `aletha metrics changes [--ref <ref>] [--github <file>] [--format text|csv]`, `aletha metrics
 * summary …` (`summaryCommand`) and `aletha metrics fetch [--repo <owner/name>] --since <date>
-* [--out <file>] [--api-url <url>]`.
+* [--out <file>] [--api-url <url>] [--max-calls <n>]`.
 */
 function metricsCommand() {
-	const metrics = new Command("metrics").description("K-2 metrics from git and a GitHub snapshot: merged changes, reverts, evidence (definitions: docs/architecture.md, Metrics)");
+	const metrics = new Command("metrics").description("K-2 metrics from git and a GitHub snapshot: merged changes, reverts, evidence (definitions: docs/architecture/metrics.md)");
 	metrics.command("changes").description("one row per first-parent commit of a branch: PR, revert, evidence status, with --github its CI attempts; offline").option("--ref <ref>", "branch, tag or commit whose first-parent history to read", "main").option("--github <file>", `snapshot of \`metrics fetch\` (e.g. ${GITHUB_SNAPSHOT_PATH}): fills ci_runs and ci_flaky_runs`).addOption(new Option("--format <format>", "output format").choices(CHANGES_FORMATS).default("text")).action((options) => {
 		process.exitCode = runChanges(options);
 	});
 	metrics.addCommand(summaryCommand());
-	metrics.command("fetch").description("write a snapshot of merged PRs and Actions runs from the GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only metrics command that goes online").option("--repo <owner/name>", "GitHub repository (default: the origin remote's)").requiredOption("--since <YYYY-MM-DD>", "first UTC day: PRs merged and runs created from then on").option("--out <file>", `snapshot file (default: ${GITHUB_SNAPSHOT_PATH} at the repository root)`).option("--api-url <url>", "REST API base URL (GitHub Enterprise Server: https://<host>/api/v3)", DEFAULT_API_URL$1).action(async (options) => {
+	metrics.command("fetch").description("write a snapshot of merged PRs and Actions runs from the GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only metrics command that goes online").option("--repo <owner/name>", "GitHub repository (default: the origin remote's)").requiredOption("--since <YYYY-MM-DD>", "first UTC day: PRs merged and runs created from then on").option("--out <file>", `snapshot file (default: ${GITHUB_SNAPSHOT_PATH} at the repository root)`).option("--api-url <url>", "REST API base URL (GitHub Enterprise Server: https://<host>/api/v3)", DEFAULT_API_URL$1).option("--max-calls <n>", "send at most n API requests (≥ 1); the next one stops the fetch as GitHub's rate limit would, keeping what it got").action(async (options) => {
 		process.exitCode = await runFetch(options);
 	});
 	return metrics;
@@ -26277,13 +26534,23 @@ function lintSkills(root, dir, cwd) {
 	if (!lstatSync(real).isDirectory()) return refuse(`cannot read ${typed}: not a folder`);
 	return lintDir(realRoot, real);
 }
+/**
+* `aletha skills lint [dir] [--root <root>]` run in `cwd`: lints with `root` (resolved against
+* `cwd`) as the repository, which a gate's built-in names as the judged tree (#559); without it,
+* the git work tree around `cwd` (`repositoryRoot`). A `root` that is no folder is refused.
+*/
+function lintSkillsIn(cwd, dir, root) {
+	if (root === void 0) return lintSkills(repositoryRoot(cwd), dir, cwd);
+	const real = realOrNull(resolve(cwd, root));
+	if (real === null || !statSync(real).isDirectory()) return refuse(`cannot read --root ${root}: no such folder`);
+	return lintSkills(resolve(cwd, root), dir, cwd);
+}
 // packages/cli/src/skills/index.ts
-/** `aletha skills lint [dir]`: every skill folder against the Agent Skills rules (V-1). */
+/** `aletha skills lint [dir] [--root <dir>]`: every skill folder against the Agent Skills rules (V-1). */
 function skillsCommand() {
 	const skills = new Command("skills").description("check the repository's agent skills");
-	skills.command("lint").description(`check every skill folder: name, description, body length (default: ${SKILLS_DIR})`).argument("[dir]", "a skills directory inside the repository, for example .claude/skills").action((dir) => {
-		const cwd = process.cwd();
-		const result = lintSkills(repositoryRoot(cwd), dir, cwd);
+	skills.command("lint").description(`check every skill folder: name, description, body length (default: ${SKILLS_DIR})`).argument("[dir]", "a skills directory inside the repository, for example .claude/skills").option("--root <dir>", "the repository whose skills are linted and whose paths are printed (default: the git work tree around the working directory)").action((dir, options) => {
+		const result = lintSkillsIn(process.cwd(), dir, options.root);
 		for (const line of result.findings) console.error(line);
 		if (result.code === 0) console.log(result.summary);
 		else console.error(result.summary);
