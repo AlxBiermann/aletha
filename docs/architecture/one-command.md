@@ -30,18 +30,18 @@
   is Stage 0's row flag and not the launcher's; `--budget`, `--changed`, `--base` and `--config`
   are the product's flags. Unknown ids, an empty selection, `--phase` that selects nothing, every
   report line, the last line and the streams (report on stdout, refusals on stderr) are Stage
-  0's. The Claude Code and omp stop hooks run the same checks of both phases through the
-  product (#246):
+  0's. The Claude Code and omp stop hooks run the checks through the product (#246):
   `tools/hooks/stop.mjs` launches `node tools/vendor/aletha.mjs hook stop`, which runs
   `gate run --changed` over `.aletha/gate.json` (no row sets `files`, so every row runs; each row
   is `node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`,
   which without `--root` is the checkout's own runner on the checkout;
   [Self-hosting](self-hosting.md)) one check after another within the config's `budgetSeconds`
-  of 150; a spent budget shows the checks that ran, the one that timed out and the ones not run,
-  and blocks the stop like a red verdict. A bundle promoted after #209 lets such a stop through
-  when no check that finished is red (no round counted) and leaves out the checks the config's
-  `stop.skip` names; this repo then sets it to `test`, so the stop gate runs the `static` rows
-  and the suite runs in pre-push and `gate-exec` only ([Self-hosting](self-hosting.md)).
+  of 150, leaving out the checks the config's `stop.skip` names: here `test` (#561), so the stop
+  gate runs the 17 `static` rows, the same checks as CI's `gate`, and the suite runs in pre-push
+  and `gate-exec` only ([Self-hosting](self-hosting.md)). A spent budget shows the checks that
+  ran, the one that timed out and the ones not run; since the promote of #571 (#209) it lets the
+  stop through when no check that finished is red (no round counted), and blocks it like a red
+  verdict otherwise.
   Both launchers start the bundle as the leader of its own process group and pass the first
   SIGINT, SIGTERM or SIGHUP they get on to it (#532; `runForwarding` in `tools/lib/sh.mjs`, the
   handlers installed before the spawn; later signals are not passed on): the bundle ends its
