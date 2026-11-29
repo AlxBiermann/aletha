@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/561/P1.txt",
-      "sourceHash": "2b5011d86586e5fd05c647e5ddcc8ab793e0b7ee479e4793988c3375382bb855",
-      "changeHash": "ee67aa09589f515a2f83c813b060b1870415b6ad74f1e25adcf28e911bd4dc52"
+      "sourceHash": "b61f8e2763b5d7ca694bbca6a13ec96c5539c3bec793f9d721b1c7fafa2cdbd7",
+      "changeHash": "94116501498b8d841b8d2584353006db36ba58751eaeba0ba5348f232a726d66"
     },
     {
       "id": "P2",
@@ -21,8 +21,19 @@
       "expectOutput": "^✔ typecheck\\n✔ boundaries$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/561/P2.txt",
-      "sourceHash": "2b5011d86586e5fd05c647e5ddcc8ab793e0b7ee479e4793988c3375382bb855",
-      "changeHash": "ee67aa09589f515a2f83c813b060b1870415b6ad74f1e25adcf28e911bd4dc52"
+      "sourceHash": "b61f8e2763b5d7ca694bbca6a13ec96c5539c3bec793f9d721b1c7fafa2cdbd7",
+      "changeHash": "94116501498b8d841b8d2584353006db36ba58751eaeba0ba5348f232a726d66"
+    },
+    {
+      "id": "P3",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/561/P3.txt",
+      "sourceHash": "b61f8e2763b5d7ca694bbca6a13ec96c5539c3bec793f9d721b1c7fafa2cdbd7",
+      "changeHash": "94116501498b8d841b8d2584353006db36ba58751eaeba0ba5348f232a726d66"
     }
   ]
 }
