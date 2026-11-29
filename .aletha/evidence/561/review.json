@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 561,
+  "reviewer": "omp task Ticket561.Rereview561 (round 2; round 1: omp task Ticket561.Review561)",
+  "changedHash": "94116501498b8d841b8d2584353006db36ba58751eaeba0ba5348f232a726d66",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "docs/architecture/self-hosting.md",
+      "line": 37,
+      "summary": "This file was edited on this branch, but it still says `tools/gate/gate-json.test.mjs` rejects any `stop` other than exactly `{ next, handoff }`, so by its own words this repo's new config would fail; change it to `{ next, handoff, skip }` with `skip` `[\"test\"]` and add the rejected `skip` variants (missing, empty, another list, another order) to the list of red cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "AGENTS.md",
+      "line": 77,
+      "summary": "The new rule row names the path enforcers `.aletha/gate.json` and `.githooks/pre-push` but no test with a rejecting case (checklist item 9); add `tools/gate/gate-json.test.mjs`, which pins `stop.skip` to `[\"test\"]`, to its enforcer tokens.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/561/summary.md",
+      "line": 3,
+      "summary": "\"a failing test can no longer end a session's stop loop\" says the opposite of what changed (a failing test no longer blocks a stop or costs a loop-guard round); reword it to \"a failing test no longer blocks a session's stop, but it still cannot be pushed or merged\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/one-command.md",
+      "line": 35,
+      "summary": "The aside \"(no row sets `files`, so every row runs …)\" now clashes with \"leaving out the checks the config's `stop.skip` names\" four lines later; reword it to \"so `--changed` drops no row\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/gate-json.test.mjs",
+      "line": 164,
+      "summary": "The new test checks the `STOP_SKIP` constant, not `.aletha/gate.json`, and its title says \"only exec checks\" while it asserts exactly `[[\"test\",\"exec\"]]`; rename it to say it pins `test` as the one skipped check and an exec one, or say in a comment that the file is held to it through `STOP`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/parallel-work.md",
+      "line": 57,
+      "summary": "The reflow left a short line, \"(proof re-run, a whole-gate proof,\", in the middle of the paragraph; rewrap the paragraph.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/one-command.md",
+      "line": 36,
+      "summary": "The reflow leaves a short line ('row; each row is'), and parallel-work.md:59 has another ('with half the cores, at least 2'). These are wrapping only, so the text is correct, and they don't block approval.",
+      "resolution": "wontfix: wrapping only; the short line in one-command.md keeps the inline code on one line, which Prettier needs, and the paragraphs already hold short lines elsewhere"
+    }
+  ]
+}

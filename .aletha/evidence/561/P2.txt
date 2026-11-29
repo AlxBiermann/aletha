@@ -1,0 +1,25 @@
+✔ format
+✔ lint
+✔ typecheck
+✔ boundaries
+✔ dead-code
+✔ repo-files
+✔ secrets
+✔ actions-pinned
+✔ codeowners
+✔ skills
+✔ agents-md
+✔ corrections
+✔ feature-map
+✔ map-drift
+✔ ratchet
+✖ evidence
+✔ review
+
+✖ evidence
+.aletha/evidence/999/evidence.json is missing; capture each proof criterion with node tools/evidence.mjs run <P-id> "<claim>" -- <command>
+fix: node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun; summary.md: write or fix it as the work-ticket skill says ("Summary for the owner")
+
+gate: RED (evidence)
+
+Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block 999 "<question>"`.

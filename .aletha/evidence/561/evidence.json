@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 561,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "gate-json.test.mjs passes, including stop without skip or with another skip list being red",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/gate-json.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/561/P1.txt",
+      "sourceHash": "b61f8e2763b5d7ca694bbca6a13ec96c5539c3bec793f9d721b1c7fafa2cdbd7",
+      "changeHash": "94116501498b8d841b8d2584353006db36ba58751eaeba0ba5348f232a726d66"
+    },
+    {
+      "id": "P2",
+      "claim": "the stop hook's report in a ticket-branch copy goes from typecheck straight to boundaries: no test row",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'echo {\\\"stop_hook_active\\\":false} | node tools/vendor/aletha.mjs hook stop --harness claude | jq -r .reason'",
+      "expectExit": 0,
+      "expectOutput": "^✔ typecheck\\n✔ boundaries$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/561/P2.txt",
+      "sourceHash": "b61f8e2763b5d7ca694bbca6a13ec96c5539c3bec793f9d721b1c7fafa2cdbd7",
+      "changeHash": "94116501498b8d841b8d2584353006db36ba58751eaeba0ba5348f232a726d66"
+    },
+    {
+      "id": "P3",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/561/P3.txt",
+      "sourceHash": "b61f8e2763b5d7ca694bbca6a13ec96c5539c3bec793f9d721b1c7fafa2cdbd7",
+      "changeHash": "94116501498b8d841b8d2584353006db36ba58751eaeba0ba5348f232a726d66"
+    }
+  ]
+}

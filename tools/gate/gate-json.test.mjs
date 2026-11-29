@@ -24,8 +24,14 @@ const STOP_NEXT =
  */
 const STOP_HANDOFF =
   'Round {rounds} and the gate is still red: stop fixing and run `node tools/ticket.mjs block {issue} "<what each round tried; what is still red; what you need decided>"`.';
+/**
+ * The checks this repo's stop gate leaves out (#561): `test`, the whole suite, which under load
+ * outran `budgetSeconds` and cost a loop-guard round (#209). It runs where nothing merges without
+ * it: the pre-push gate (`tools/gate/launch.mjs`, every row) and the required check `gate-exec`.
+ */
+const STOP_SKIP = ["test"];
 /** `stop` exactly, keys in this order and no others. */
-const STOP = { next: STOP_NEXT, handoff: STOP_HANDOFF };
+const STOP = { next: STOP_NEXT, handoff: STOP_HANDOFF, skip: STOP_SKIP };
 const CONFIG_KEYS = ["schema", "budgetSeconds", "checks", "stop"];
 const ROW_KEYS = ["id", "phase", "run", "fix", "autofix"];
 /**
@@ -153,6 +159,12 @@ describe(`${CONFIG_FILE} mirrors Stage 0's CHECKS`, () => {
 
   it("a mirror built from CHECKS passes, so each rejecting case below fails for its own edit", () => {
     expect(gateJsonProblems(mirror(CHECKS), CHECKS)).toEqual([]);
+  });
+
+  it("the one check the stop gate skips is test, an exec check, so every static row judges a stop", () => {
+    // The file is held to `STOP_SKIP` through `STOP` in the first test of this block.
+    const skipped = CHECKS.filter((check) => STOP_SKIP.includes(check.id));
+    expect(skipped.map((check) => [check.id, check.phase])).toEqual([["test", "exec"]]);
   });
 
   it("the autofix commands are the ones Stage 0's --fix runs, in its order", () => {
@@ -287,7 +299,7 @@ describe("rejecting cases", () => {
   });
 
   it("another budget, another next step, or another top-level key", () => {
-    const stop = { next: "stop", handoff: STOP_HANDOFF };
+    const stop = { ...STOP, next: "stop" };
     const config = { ...mirror(CHECKS), budgetSeconds: 120, stop, extra: 1 };
     expect(gateJsonProblems(config, CHECKS)).toEqual([
       "unexpected key extra",
@@ -316,10 +328,25 @@ describe("rejecting cases", () => {
 
   it("a stop without the hand-over step, with another one, in another order, or with its own round count", () => {
     for (const stop of [
-      { next: STOP_NEXT },
-      { next: STOP_NEXT, handoff: "Round {rounds} and the gate is still red: stop fixing." },
-      { handoff: STOP_HANDOFF, next: STOP_NEXT },
+      { next: STOP_NEXT, skip: STOP_SKIP },
+      { ...STOP, handoff: "Round {rounds} and the gate is still red: stop fixing." },
+      { handoff: STOP_HANDOFF, next: STOP_NEXT, skip: STOP_SKIP },
       { ...STOP, rounds: 3 },
+    ]) {
+      const config = { ...mirror(CHECKS), stop };
+      expect(gateJsonProblems(config, CHECKS)).toEqual([
+        `stop ${JSON.stringify(stop)}, expected ${JSON.stringify(STOP)}`,
+      ]);
+    }
+  });
+
+  it("a stop without skip, with another list, or with skip before the other keys", () => {
+    for (const stop of [
+      { next: STOP_NEXT, handoff: STOP_HANDOFF },
+      { ...STOP, skip: [] },
+      { ...STOP, skip: ["lint"] },
+      { ...STOP, skip: ["test", "lint"] },
+      { skip: STOP_SKIP, next: STOP_NEXT, handoff: STOP_HANDOFF },
     ]) {
       const config = { ...mirror(CHECKS), stop };
       expect(gateJsonProblems(config, CHECKS)).toEqual([
