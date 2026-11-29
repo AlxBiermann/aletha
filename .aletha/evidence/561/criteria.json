@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 561,
+  "hash": "8878e57bb0ee60e1ff176ad204fb72fc0e3a79744b78997598a5293f026f2672",
+  "criteria": "- [ ] **P1** `pnpm exec vitest run --config vitest.config.ts tools/gate/gate-json.test.mjs` passes (pass count), including a case that a `stop` without `skip` or with another list is red.\n- [ ] **P2** `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'echo {\\\"stop_hook_active\\\":false} | node tools/vendor/aletha.mjs hook stop --harness claude | jq -r .reason'` prints a report in which the line `✔ typecheck` is directly followed by the line `✔ boundaries` (no `test` line).\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-29",
+  "changes": []
+}
