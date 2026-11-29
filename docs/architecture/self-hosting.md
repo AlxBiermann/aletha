@@ -34,8 +34,9 @@
   `format`, ESLint `--fix` on `lint`, measured by running `runGate` on a tree whose tools log
   their arguments) or one on any other row (#385), and so is a budget or next step other than
   Stage 0's stop hook's (pinned in the test as they were before #246), and a `stop` other than
-  exactly `{ next, handoff }` in that order with both pinned texts
-  (a missing or changed hand-over, or a `stop.rounds` of its own), so a gate run over the file
+  exactly `{ next, handoff, skip }` in that order with both pinned texts and `skip` `["test"]`
+  (a missing or changed hand-over, a `stop.rounds` of its own, a missing, empty or other `skip`
+  list, or `skip` before the other keys; #561), so a gate run over the file
   cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0 check brings
   its row in the same PR. The test cannot load the product's schema (`tools/` never imports
   `packages/`); the parity proofs of #245 show the source CLI accepts the file, and a refused

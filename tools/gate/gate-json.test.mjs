@@ -161,7 +161,8 @@ describe(`${CONFIG_FILE} mirrors Stage 0's CHECKS`, () => {
     expect(gateJsonProblems(mirror(CHECKS), CHECKS)).toEqual([]);
   });
 
-  it("the stop gate leaves out only exec checks: every static row still judges a stop", () => {
+  it("the one check the stop gate skips is test, an exec check, so every static row judges a stop", () => {
+    // The file is held to `STOP_SKIP` through `STOP` in the first test of this block.
     const skipped = CHECKS.filter((check) => STOP_SKIP.includes(check.id));
     expect(skipped.map((check) => [check.id, check.phase])).toEqual([["test", "exec"]]);
   });

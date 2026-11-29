@@ -54,9 +54,9 @@
     `node tools/ticket.mjs keep-current` once he has approved and armed them.
   - **Gates side by side (#200).** Each session runs the gate on its own: every stop (the
     `static` rows only since #561), the pre-push hook, and up to three test-suite runs per `ship`
-    (proof re-run, a whole-gate proof,
-    the pre-push gate; #206 cuts that down). vitest alone starts cores − 1 workers per run, so
-    outside CI the gate's `test` check passes `--maxWorkers` with half the cores, at least 2
+    (proof re-run, a whole-gate proof, the pre-push gate; #206 cuts that down). vitest alone
+    starts cores − 1 workers per run, so outside CI the gate's `test` check passes `--maxWorkers`
+    with half the cores, at least 2
     (`tools/gate/checks/test-workers.mjs`; 5 on the 10-core machine). CI is recognised by
     `GITHUB_ACTIONS=true`, as `tools/lib/git.mjs` does (`CI=true` is set in agent shells too);
     there vitest keeps its default. `ALETHA_TEST_WORKERS=<n>`, a positive whole number,

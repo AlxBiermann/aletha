@@ -32,9 +32,10 @@
   report line, the last line and the streams (report on stdout, refusals on stderr) are Stage
   0's. The Claude Code and omp stop hooks run the checks through the product (#246):
   `tools/hooks/stop.mjs` launches `node tools/vendor/aletha.mjs hook stop`, which runs
-  `gate run --changed` over `.aletha/gate.json` (no row sets `files`, so every row runs; each row
-  is `node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`,
-  which without `--root` is the checkout's own runner on the checkout;
+  `gate run --changed` over `.aletha/gate.json` (no row sets `files`, so `--changed` drops no
+  row; each row is
+  `node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`, which
+  without `--root` is the checkout's own runner on the checkout;
   [Self-hosting](self-hosting.md)) one check after another within the config's `budgetSeconds`
   of 150, leaving out the checks the config's `stop.skip` names: here `test` (#561), so the stop
   gate runs the 17 `static` rows, the same checks as CI's `gate`, and the suite runs in pre-push
