@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 450,
+  "reviewer": "omp task Ticket450.Review450",
+  "changedHash": "4514b22b706fe16603ae267b1470168d4bd8b2572f96931d6464604da4b84fe0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/former-name.test.mjs",
+      "line": 67,
+      "summary": "The allow-list entry `.aletha/evidence/**` hard-codes the evidence root, which `tools/lib/evidence-bundle.mjs` already exports as `EVIDENCE_ROOT` (checklist 14); build the glob as `${EVIDENCE_ROOT}**` from that import instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/former-name.test.mjs",
+      "line": 60,
+      "summary": "The ticket asks for an allow-list entry for `tools/vendor/aletha.mjs`, but the bundle is skipped only because the literal U+FFFD inside `isBinary` (vendor line 8989) makes it read as binary; the code comment and the summary explain this and the test fails safely if that changes, so it is acceptable, but noting the ticket deviation in the PR's Risks would keep it visible.",
+      "resolution": "wontfix: already disclosed under Risks and deviations in summary.md; the reviewer accepted it in round 2"
+    }
+  ]
+}

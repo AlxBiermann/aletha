@@ -4,5 +4,11 @@
   "hash": "59358d94d89cc3a21612be9f2839231cee82e8a74b41be597e58b7d453dc7dcf",
   "criteria": "- [ ] **P1** `pnpm exec vitest run --config vitest.config.ts tools/former-name.test.mjs -t \"only allow-listed\"` prints `Tests +[1-9][0-9]* passed`\n- [ ] **P2** `pnpm exec vitest run --config vitest.config.ts tools/former-name.test.mjs -t \"refuses\"` prints `Tests +[1-9][0-9]* passed`: a temp git repo with one tracked `.trellis/policy.json` path and one `TRELLIS_GATE_ROOT` line fails, naming both and their new forms; an allow-list entry that matches no tracked file, or covers no mention, fails naming the entry\n- [ ] **P3** In a `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git` copy, a tracked `docs/probe.md` with a `TRELLIS_GATE_ROOT` line makes `pnpm exec vitest run --config vitest.config.ts tools/former-name.test.mjs -t \"only allow-listed\"` exit 1, printing `docs/probe.md:1` and `ALETHA_GATE_ROOT`\n- [ ] **P4** In a `with-copy.mjs --git` copy, a tracked `.aletha/evidence/999/P1.txt` with the same line leaves that run green (`Tests +1 passed`)\n- [ ] **P5** In a `with-copy.mjs` copy without git, that run skips the repository test (`Tests +1 skipped`) and prints the line that says why\n- [ ] **P6** `pnpm gate --phase static` exits 0",
   "frozenAt": "2026-11-28",
-  "changes": []
+  "changes": [
+    {
+      "at": "2026-11-29",
+      "hash": "ed7193869731482921f0a3e0b67edf62b9fb42c9b36c5d11966d7da550b5ffda",
+      "reason": "P5 reworded: vitest counts tests a -t filter leaves out as skipped and its default reporter hides a passing file's console output, so P5 runs the whole file with --reporter=verbose in a copy without git and expects the skip line and 'Tests +5 passed | 1 skipped'; same intent, nothing weakened"
+    }
+  ]
 }
