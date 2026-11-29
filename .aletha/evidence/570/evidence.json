@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 570,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "pnpm promote --check finds both committed bundles equal to fresh builds",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "^promote: tools/vendor/aletha\\.mjs is up to date[\\s\\S]*^promote: tools/vendor/eslint-plugin\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/570/P1.txt",
+      "sourceHash": "cf9ddb55393e1186b9d9b102ff959affc62e81a3887507d7d1502ea6d910ca13",
+      "changeHash": "1d8c5a04f76c4e63e0117f8a58d574a3d7d1edfd7b86c690134fc34343d86897"
+    },
+    {
+      "id": "P2",
+      "claim": "the vendored hook stop accepts stop.skip in a gate config and leaves always-red and waits out: the stop of a ticket branch is allowed",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'out=$(echo '\\''{\"stop_hook_active\":false}'\\'' | node tools/vendor/aletha.mjs hook stop --harness claude --config fixtures/hook/repo/skip.json); code=$?; echo \"hook exit $code, stdout [$out]\"; test \"$code\" -eq 0 && test -z \"$out\"'",
+      "expectExit": 0,
+      "expectOutput": "^hook exit 0, stdout \\[\\]$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/570/P2.txt",
+      "sourceHash": "cf9ddb55393e1186b9d9b102ff959affc62e81a3887507d7d1502ea6d910ca13",
+      "changeHash": "1d8c5a04f76c4e63e0117f8a58d574a3d7d1edfd7b86c690134fc34343d86897"
+    },
+    {
+      "id": "P3",
+      "claim": "the vendored ESLint plugin reports the unsafe webPreferences returned from setWindowOpenHandler (line 43)",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin-bundle/electron-preset.config.mjs fixtures/eslint-plugin/electron/main.ts",
+      "expectExit": 1,
+      "expectOutput": "^ +43:55 +error .*nodeIntegrationInWorker.* +aletha/no-unsafe-web-preferences$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/570/P3.txt",
+      "sourceHash": "cf9ddb55393e1186b9d9b102ff959affc62e81a3887507d7d1502ea6d910ca13",
+      "changeHash": "1d8c5a04f76c4e63e0117f8a58d574a3d7d1edfd7b86c690134fc34343d86897"
+    },
+    {
+      "id": "P4",
+      "claim": "bundle-callers and promote tests pass",
+      "command": "CI=true env -u GH_TOKEN -u GITHUB_TOKEN pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs tools/promote.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/570/P4.txt",
+      "sourceHash": "cf9ddb55393e1186b9d9b102ff959affc62e81a3887507d7d1502ea6d910ca13",
+      "changeHash": "1d8c5a04f76c4e63e0117f8a58d574a3d7d1edfd7b86c690134fc34343d86897"
+    },
+    {
+      "id": "P5",
+      "claim": "the static gate is green on the branch with both promoted bundles",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/570/P5.txt",
+      "sourceHash": "cf9ddb55393e1186b9d9b102ff959affc62e81a3887507d7d1502ea6d910ca13",
+      "changeHash": "1d8c5a04f76c4e63e0117f8a58d574a3d7d1edfd7b86c690134fc34343d86897"
+    }
+  ]
+}
