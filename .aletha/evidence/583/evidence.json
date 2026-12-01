@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 583,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the committed CLI bundle equals a fresh build",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "^promote: tools/vendor/aletha\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/583/P1.txt",
+      "sourceHash": "9ef185674125bd9685032962359f5308e7fcc997be7591099d17cffae111c510",
+      "changeHash": "751342319b64aa31d08129bb49e3be863c1d8e4d625845459b8d3e45b7b2dc14"
+    },
+    {
+      "id": "P2",
+      "claim": "the vendored metrics fetch keeps run 500 without jobs after three 502 answers and exits 0",
+      "command": "node --input-type=module -e '\nimport { createServer } from \"node:http\";\nimport { spawn } from \"node:child_process\";\nimport { readFileSync, mkdtempSync, rmSync } from \"node:fs\";\nimport { tmpdir } from \"node:os\";\nimport { join } from \"node:path\";\nconst fx = (name) => readFileSync(join(\"fixtures/metrics/api\", name), \"utf8\");\nconst RUNS = \"/repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100\";\nconst JOBS = (id) => \"/repos/acme/widgets/actions/runs/\" + id + \"/jobs?filter=all&per_page=100\";\nlet tries = 0;\nconst server = createServer((req, res) => {\n  let body = \"\";\n  req.on(\"data\", (chunk) => (body += chunk));\n  req.on(\"end\", () => {\n    const url = decodeURIComponent(req.url ?? \"\");\n    let status = 200;\n    let text = \"{\\\"message\\\":\\\"Not Found\\\"}\";\n    if (req.method === \"POST\" && url === \"/graphql\")\n      text = fx(JSON.parse(body).variables.cursor === null ? \"graphql-page-1.json\" : \"graphql-page-2.json\");\n    else if (url === RUNS) text = fx(\"runs-page-1.json\");\n    else if (url === \"/repos/acme/widgets/actions/runs/501/attempts/1\") text = fx(\"run-501-attempt-1.json\");\n    else if (url === JOBS(501)) text = fx(\"run-501-jobs.json\");\n    else if (url === JOBS(500)) { tries += 1; status = 502; text = \"{\\\"message\\\":\\\"Server Error\\\"}\"; }\n    else status = 404;\n    res.writeHead(status, { \"content-type\": \"application/json\" });\n    res.end(text);\n  });\n});\nawait new Promise((resolve) => server.listen(0, \"127.0.0.1\", resolve));\nconst dir = mkdtempSync(join(tmpdir(), \"aletha-p583-\"));\nconst env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(GH_|GITHUB_|GIT_|ALETHA_)/.test(key)));\nconst args = [join(process.cwd(), \"tools/vendor/aletha.mjs\"), \"metrics\", \"fetch\", \"--repo\", \"acme/widgets\", \"--since\", \"2026-11-01\", \"--out\", \"snapshot.json\", \"--api-url\", \"http://127.0.0.1:\" + server.address().port];\nconst child = spawn(process.execPath, args, { cwd: dir, env: { ...env, GITHUB_TOKEN: \"dummy-token-p583\" } });\nlet out = \"\";\nchild.stdout.on(\"data\", (chunk) => (out += chunk));\nchild.stderr.on(\"data\", (chunk) => (out += chunk));\nconst code = await new Promise((resolve) => child.on(\"close\", (c) => resolve(c ?? 1)));\nserver.closeAllConnections();\nserver.close();\nrmSync(dir, { recursive: true, force: true });\nconsole.log(\"vendored metrics fetch: exit \" + code + \", jobs of run 500 asked \" + tries + \" times\");\nprocess.stdout.write(out);\nprocess.exit(code);\n'",
+      "expectExit": 0,
+      "expectOutput": "jobs of run 500 asked 3 times[\\s\\S]*^1 jobs calls failed: 1 runs without jobs; fetch again for their jobs$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/583/P2.txt",
+      "sourceHash": "9ef185674125bd9685032962359f5308e7fcc997be7591099d17cffae111c510",
+      "changeHash": "751342319b64aa31d08129bb49e3be863c1d8e4d625845459b8d3e45b7b2dc14"
+    },
+    {
+      "id": "P3",
+      "claim": "the promote guard and the bundle-callers test accept the bundle",
+      "command": "CI=true env -u GH_TOKEN -u GITHUB_TOKEN pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs tools/promote.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/583/P3.txt",
+      "sourceHash": "9ef185674125bd9685032962359f5308e7fcc997be7591099d17cffae111c510",
+      "changeHash": "751342319b64aa31d08129bb49e3be863c1d8e4d625845459b8d3e45b7b2dc14"
+    },
+    {
+      "id": "P4",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/583/P4.txt",
+      "sourceHash": "9ef185674125bd9685032962359f5308e7fcc997be7591099d17cffae111c510",
+      "changeHash": "751342319b64aa31d08129bb49e3be863c1d8e4d625845459b8d3e45b7b2dc14"
+    }
+  ]
+}

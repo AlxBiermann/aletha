@@ -1,0 +1,6 @@
+vendored metrics fetch: exit 0, jobs of run 500 asked 3 times
+fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 1 runs) of acme/widgets since 2026-11-01: snapshot.json
+reused 0 runs
+8 API calls
+metrics fetch: GET /repos/acme/widgets/actions/runs/500/jobs?filter=all&per_page=100: 502 Server Error after 3 tries; the run is kept without jobs
+1 jobs calls failed: 1 runs without jobs; fetch again for their jobs
