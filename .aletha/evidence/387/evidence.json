@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/387/P1.txt",
-      "sourceHash": "17c3885bc3c71bb6d7cd5fc1ab896a8914f139a5f06aa6f0588ca28b69858216",
-      "changeHash": "77e24e4d8667fdcda80fcd87d7cb6f0388c73538bb26546a146c3b1e353fa4b2"
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
     },
     {
       "id": "P2",
@@ -20,8 +20,8 @@
       "expectExit": 1,
       "exitCode": 1,
       "transcript": ".aletha/evidence/387/P2.txt",
-      "sourceHash": "17c3885bc3c71bb6d7cd5fc1ab896a8914f139a5f06aa6f0588ca28b69858216",
-      "changeHash": "77e24e4d8667fdcda80fcd87d7cb6f0388c73538bb26546a146c3b1e353fa4b2"
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
     },
     {
       "id": "P3",
@@ -31,8 +31,8 @@
       "expectOutput": "^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/387/P3.txt",
-      "sourceHash": "17c3885bc3c71bb6d7cd5fc1ab896a8914f139a5f06aa6f0588ca28b69858216",
-      "changeHash": "77e24e4d8667fdcda80fcd87d7cb6f0388c73538bb26546a146c3b1e353fa4b2"
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectOutput": "unknown gate check \"gate:nope\"",
       "exitCode": 1,
       "transcript": ".aletha/evidence/387/P4.txt",
-      "sourceHash": "17c3885bc3c71bb6d7cd5fc1ab896a8914f139a5f06aa6f0588ca28b69858216",
-      "changeHash": "77e24e4d8667fdcda80fcd87d7cb6f0388c73538bb26546a146c3b1e353fa4b2"
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
     },
     {
       "id": "P5",
@@ -53,8 +53,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/387/P5.txt",
-      "sourceHash": "17c3885bc3c71bb6d7cd5fc1ab896a8914f139a5f06aa6f0588ca28b69858216",
-      "changeHash": "77e24e4d8667fdcda80fcd87d7cb6f0388c73538bb26546a146c3b1e353fa4b2"
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green on this branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/387/P6.txt",
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
     },
     {
       "id": "P7",
@@ -64,8 +75,8 @@
       "expectOutput": "^✖ lint$[\\s\\S]*'undefinedName387' is not defined",
       "exitCode": 1,
       "transcript": ".aletha/evidence/387/P7.txt",
-      "sourceHash": "17c3885bc3c71bb6d7cd5fc1ab896a8914f139a5f06aa6f0588ca28b69858216",
-      "changeHash": "77e24e4d8667fdcda80fcd87d7cb6f0388c73538bb26546a146c3b1e353fa4b2"
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
     },
     {
       "id": "P8",
@@ -75,8 +86,8 @@
       "expectOutput": "^✖ agents-md$[\\s\\S]*unknown gate check \"gate:nope\"[\\s\\S]*^gate: RED \\(agents-md\\)$",
       "exitCode": 1,
       "transcript": ".aletha/evidence/387/P8.txt",
-      "sourceHash": "17c3885bc3c71bb6d7cd5fc1ab896a8914f139a5f06aa6f0588ca28b69858216",
-      "changeHash": "77e24e4d8667fdcda80fcd87d7cb6f0388c73538bb26546a146c3b1e353fa4b2"
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
     }
   ]
 }
