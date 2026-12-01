@@ -76,16 +76,19 @@
     ([Using conditions to control job execution](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions)).
     `tools/ci/workflows.test.mjs` holds that, and the per-event table below. Any change to the
     required checks also changes `.github/ruleset-main.json` (see [Ruleset drift](ruleset.md)).
+    The check runs `aletha/guardrails`, `aletha/evidence` and `aletha/feature-map`, which the job
+    `publish` creates on this repository's pull requests since #470, are published but not
+    required ([Check runs](check-runs.md), "This repo").
   - **Which event runs which job (#357).** The test evaluates every `if:` and `needs:` of the
     workflows as GitHub does (`tools/ci/workflow-sim.mjs`, `workflow-expr.mjs`,
     `workflow-yaml.mjs`; no YAML dependency, the `actions-pinned` grammar keeps the files simple):
 
-    | `gate.yml` run          | `gate` | `gate-exec` | `evidence-link`              | `workflow-lint` | `main-red`             |
-    | ----------------------- | ------ | ----------- | ---------------------------- | --------------- | ---------------------- |
-    | pull request            | runs   | runs        | runs (this repository's PRs) | runs            | never                  |
-    | push to `main`          | runs   | skipped     | skipped                      | skipped         | when `gate` fails      |
-    | dispatch on `main`      | runs   | runs        | skipped                      | runs            | when any of them fails |
-    | dispatch on another ref | runs   | runs        | skipped                      | runs            | never                  |
+    | `gate.yml` run          | `gate` | `gate-exec` | `evidence-link`              | `publish`                    | `workflow-lint` | `main-red`             |
+    | ----------------------- | ------ | ----------- | ---------------------------- | ---------------------------- | --------------- | ---------------------- |
+    | pull request            | runs   | runs        | runs (this repository's PRs) | runs (this repository's PRs) | runs            | never                  |
+    | push to `main`          | runs   | skipped     | skipped                      | skipped                      | skipped         | when `gate` fails      |
+    | dispatch on `main`      | runs   | runs        | skipped                      | skipped                      | runs            | when any of them fails |
+    | dispatch on another ref | runs   | runs        | skipped                      | skipped                      | runs            | never                  |
 
     A push to `main` runs only the static `gate`: the ruleset requires a branch that is up to date
     with `main` and merges by squash, so the merge commit's tree is the PR head's, which

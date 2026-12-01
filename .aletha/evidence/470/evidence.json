@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 470,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The config carries the six groups and the drift guard pins them",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/gate-json.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/470/P1.txt",
+      "sourceHash": "301085396b4e1c003e7526a25ed17485c16ddb8c1e19f4085b2eeadd44a2ca43",
+      "changeHash": "50a47d3522e3aeae40a87dacaccdcacff6651e2f085d70411f8dd68f1684b824"
+    },
+    {
+      "id": "P2",
+      "claim": "Only publish can write checks, it never meets the PR, its step equals the bundle's, and it runs on this repo's PRs only",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/check-runs-workflow.test.mjs -t 'check runs'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/470/P2.txt",
+      "sourceHash": "301085396b4e1c003e7526a25ed17485c16ddb8c1e19f4085b2eeadd44a2ca43",
+      "changeHash": "50a47d3522e3aeae40a87dacaccdcacff6651e2f085d70411f8dd68f1684b824"
+    },
+    {
+      "id": "P3",
+      "claim": "The existing workflow guards still hold with the new job",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/workflows.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/470/P3.txt",
+      "sourceHash": "301085396b4e1c003e7526a25ed17485c16ddb8c1e19f4085b2eeadd44a2ca43",
+      "changeHash": "50a47d3522e3aeae40a87dacaccdcacff6651e2f085d70411f8dd68f1684b824"
+    },
+    {
+      "id": "P4",
+      "claim": "In the job's layout the launcher writes this repo's groups",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkdir ws && git worktree add -q ws/pr HEAD && git worktree add -q --no-checkout ws/base HEAD && git -C ws/base sparse-checkout set --no-cone /tools/ /.nvmrc /.aletha/policy.json /.aletha/gate.json && git -C ws/base checkout -q && cd ws && node base/tools/gate/launch.mjs --phase static --only feature-map,map-drift --root pr --results \"$PWD/result.json\" && cat result.json'",
+      "expectExit": 0,
+      "expectOutput": "\"name\": \"aletha/feature-map\",\\n +\"conclusion\": \"success\",\\n +\"checks\": \\[\\n +\"feature-map\",\\n +\"map-drift\"\\n +\\]",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/470/P4.txt",
+      "sourceHash": "301085396b4e1c003e7526a25ed17485c16ddb8c1e19f4085b2eeadd44a2ca43",
+      "changeHash": "50a47d3522e3aeae40a87dacaccdcacff6651e2f085d70411f8dd68f1684b824"
+    },
+    {
+      "id": "P5",
+      "claim": "No other job can publish",
+      "command": "grep -c 'checks: write' .github/workflows/gate.yml",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/470/P5.txt",
+      "sourceHash": "301085396b4e1c003e7526a25ed17485c16ddb8c1e19f4085b2eeadd44a2ca43",
+      "changeHash": "50a47d3522e3aeae40a87dacaccdcacff6651e2f085d70411f8dd68f1684b824"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/470/P6.txt",
+      "sourceHash": "301085396b4e1c003e7526a25ed17485c16ddb8c1e19f4085b2eeadd44a2ca43",
+      "changeHash": "50a47d3522e3aeae40a87dacaccdcacff6651e2f085d70411f8dd68f1684b824"
+    }
+  ]
+}

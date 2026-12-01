@@ -264,7 +264,7 @@ describe(".github/workflows/gate.yml", () => {
 
   it("runs each job on these events: on a push to main only gate, and main-red when it fails", () => {
     expect(eligibility(workflow, EVENTS)).toEqual({
-      pull_request: ["gate", "gate-exec", "evidence-link", "workflow-lint"],
+      pull_request: ["gate", "gate-exec", "evidence-link", "publish", "workflow-lint"],
       "push to main": ["gate", "main-red"],
       "dispatch on main": ["gate", "gate-exec", "workflow-lint", "main-red"],
       "dispatch on another branch": ["gate", "gate-exec", "workflow-lint"],
@@ -273,6 +273,7 @@ describe(".github/workflows/gate.yml", () => {
       gate: "success",
       "gate-exec": "skipped",
       "evidence-link": "skipped",
+      publish: "skipped",
       "workflow-lint": "skipped",
       "main-red": "skipped",
     });

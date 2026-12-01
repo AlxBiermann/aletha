@@ -55,6 +55,7 @@ jobs:
             /tools/
             /.nvmrc
             /.aletha/policy.json
+            /.aletha/gate.json
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: pr/package.json
@@ -97,6 +98,7 @@ jobs:
       # Tool binaries for the static checks. No lifecycle scripts: a `preinstall` in an unprotected
       # packages/*/package.json must not run in the job that decides the merge.
       - name: Install pr/
+        id: install
         working-directory: pr
         run: pnpm install --frozen-lockfile --ignore-scripts
       # Fail closed: a gate that exits 0 without printing its verdict (for example an entry point
@@ -131,6 +133,26 @@ jobs:
             echo "::error::ticket.mjs coverage exited 0 without its result line (got: '$last')"
             exit 1
           fi
+      # The results of the check runs aletha/guardrails, aletha/evidence and aletha/feature-map
+      # (#470): the default branch's launcher runs the rows its .aletha/gate.json groups and writes
+      # the results file that the job `publish` turns into check runs. Neither step is the `gate`
+      # verdict (the static step above is): both `continue-on-error`, and without a file the
+      # download in `publish` fails and nothing is published. After a red static step too, when
+      # the red check runs matter, but only after the install. Pull requests of this repository
+      # only, like `publish`. No token: the upload action uses the runner's runtime token.
+      - name: Check-run results
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        run: node base/tools/gate/launch.mjs --phase static --only lint,boundaries,feature-map,map-drift,ratchet,evidence --root pr --results "$RUNNER_TEMP/aletha-gate.json"
+      - name: Hand the results to the publishing job
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: aletha-gate-results-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/aletha-gate.json
+          overwrite: true
+          retention-days: 1
 
   # Advisory until the owner makes it required. Runs the PR's tests and proof commands, which can
   # print anything: it guards against honest mistakes, not a deliberate PR. No `run:` step gets a
@@ -302,6 +324,48 @@ jobs:
           else
             echo "no evidence page and no evidence comment: nothing to do"
           fi
+
+  # The check runs aletha/guardrails, aletha/evidence and aletha/feature-map (#470), in the shape
+  # of the workflow `aletha gate workflow` prints (#466). The only job that may write checks, so it
+  # never checks out or installs the pull request: it runs the default branch's bundle on the
+  # results file `gate` uploaded, which it reads as hostile input (`gate publish` refuses a file
+  # that is no regular file, over 1 MiB, off its schema, or judged another commit;
+  # docs/architecture/check-runs.md). After a red `gate` too. Pull requests of this repository
+  # only: a fork's token cannot write checks, and on a push the `evidence` row skips, which makes
+  # aletha/evidence `failure`. Not a required check: without a valid file the download or the
+  # publishing step fails and no check run appears; `ticket.mjs ship` still stops on that red job.
+  # Re-run all jobs, not only this one: the artifact's name carries the run attempt.
+  publish:
+    needs: gate
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the default branch's bundle
+      checks: write # create the three check runs
+    steps:
+      - name: Check out the default branch into base/
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: base
+          persist-credentials: false
+      # The Node of the repo; no cache.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: base/.nvmrc
+      - name: Take the results from the judging job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aletha-gate-results-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/aletha-gate-results
+      # The only `run:` step with the token.
+      - name: Publish the check runs
+        working-directory: base
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node tools/vendor/aletha.mjs gate publish --results "$RUNNER_TEMP/aletha-gate-results/aletha-gate.json" --sha "$HEAD_SHA"
 
   # Workflow lint. zizmor reads the PR head's .github/ as data: offline (no API lookups, so no
   # token), with no config file (a PR could add one), honouring only inline `zizmor: ignore[…]`
