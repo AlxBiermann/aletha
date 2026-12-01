@@ -90,13 +90,27 @@ function stepKeyProblems(workflow) {
     if (step.shell !== "bash") problems.push(`${name} runs under ${String(step.shell)}, not bash`);
   }
   for (const [where, value] of [
-    ["the workflow", workflow.defaults],
-    ["job gate", job.defaults],
+    ["the workflow defaults", workflow.defaults],
+    ["job gate defaults", job.defaults],
     ["job gate continue-on-error", job["continue-on-error"]],
+    ["the workflow env", workflow.env],
+    ["job gate env", job.env],
   ]) {
     if (value !== undefined) problems.push(`${where} sets ${JSON.stringify(value)}`);
   }
-  return problems;
+  return [...problems, ...envProblems(job)];
+}
+
+/** The only variable a gate step may set: none (NODE_OPTIONS and kin would load PR code). */
+const ALLOWED_ENV = { [REPO_FILES]: [], [STATIC]: [], [COVERAGE]: ["GH_TOKEN"] };
+
+/** Step `env` keys beyond `ALLOWED_ENV`. */
+function envProblems(job) {
+  return Object.entries(ALLOWED_ENV).flatMap(([name, allowed]) =>
+    Object.keys(stepNamed(job, name)?.env ?? {})
+      .filter((key) => !allowed.includes(key))
+      .map((key) => `${name} sets env ${key}`),
+  );
 }
 
 /** No bootstrap and no step that runs the judged tree's tools. */
@@ -285,7 +299,44 @@ describe("the judging job of .github/workflows/gate.yml", () => {
         "  gate:\n    runs-on: ubuntu-latest\n",
         "  gate:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: pr\n",
       ],
-      'job gate sets {"run":{"working-directory":"pr"}}',
+      'job gate defaults sets {"run":{"working-directory":"pr"}}',
+    ],
+    [
+      "a static step that loads PR code through NODE_OPTIONS",
+      [
+        STATIC_HEAD,
+        `${STATIC_HEAD}        env:\n          NODE_OPTIONS: --import ./pr/tools/x.mjs\n`,
+      ],
+      `${STATIC} sets env NODE_OPTIONS`,
+    ],
+    [
+      "a repo-files step with an environment",
+      [REPO_HEAD, `${REPO_HEAD}        env:\n          NODE_PATH: pr/node_modules\n`],
+      `${REPO_FILES} sets env NODE_PATH`,
+    ],
+    [
+      "a coverage step with more than its token",
+      [
+        "          GH_TOKEN: ${{ github.token }}\n        run: |\n          set -o pipefail\n          node base/tools/ticket.mjs",
+        "          GH_TOKEN: ${{ github.token }}\n          NODE_OPTIONS: --require ./pr/x.cjs\n        run: |\n          set -o pipefail\n          node base/tools/ticket.mjs",
+      ],
+      `${COVERAGE} sets env NODE_OPTIONS`,
+    ],
+    [
+      "an environment for the whole job",
+      [
+        "  gate:\n    runs-on: ubuntu-latest\n",
+        "  gate:\n    runs-on: ubuntu-latest\n    env:\n      NODE_OPTIONS: --import ./pr/x.mjs\n",
+      ],
+      'job gate env sets {"NODE_OPTIONS":"--import ./pr/x.mjs"}',
+    ],
+    [
+      "an environment for the whole workflow",
+      [
+        "permissions:\n  contents: read\n  issues: read\n",
+        "env:\n  NODE_OPTIONS: --import ./pr/x.mjs\npermissions:\n  contents: read\n  issues: read\n",
+      ],
+      'the workflow env sets {"NODE_OPTIONS":"--import ./pr/x.mjs"}',
     ],
   ])("judging job: catches %s", (_, [from, to], problem) => {
     expect(shapeProblems(mutate(SOURCE, from, to))).toContain(problem);
