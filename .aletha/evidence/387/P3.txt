@@ -1,0 +1,11 @@
+✔ repo-files
+✔ secrets
+✔ actions-pinned
+✔ codeowners
+✔ skills
+✔ agents-md
+✔ corrections
+✔ feature-map
+✔ map-drift
+
+gate: GREEN
