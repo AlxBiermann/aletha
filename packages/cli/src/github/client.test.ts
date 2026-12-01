@@ -282,12 +282,39 @@ describe("GithubApi retries", () => {
   it("makes at most 10 retries per client, then fails at the first try: at most 15 s of waits", async () => {
     const { seen, fetch } = inTurn(bad(502));
     const { api, waits } = retrying(fetch);
+    expect([api.canRetry, client(fetch).canRetry]).toEqual([true, false]);
     for (let k = 0; k < 6; k += 1) {
       await expect(api.get(api.url("/x"), parse)).rejects.toBeInstanceOf(TransientFailure);
     }
     expect(seen.length).toBe(5 * 3 + 1);
     expect(waits).toEqual(Array<number[]>(5).fill([1000, 2000]).flat());
     expect(waits.reduce((sum, ms) => sum + ms, 0)).toBe(15_000);
+    expect(api.canRetry).toBe(false);
+  });
+
+  it("takes a body its try's deadline cut short as no answer: a TransientFailure, not sent again, one retry used up", async () => {
+    const cut = () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(
+              new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+            );
+          },
+        }),
+      );
+    const { seen, fetch } = inTurn(cut);
+    const { api, waits } = retrying(fetch);
+    const error: unknown = await api.get(api.url("/x"), parse).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(TransientFailure);
+    expect(error).toMatchObject({
+      lines: [
+        "probe fetch: GET /x: 200 the response ended early: The operation was aborted due to timeout",
+      ],
+    });
+    expect([seen.length, waits]).toEqual([1, []]);
+    for (let k = 1; k < 10; k += 1) await api.get(api.url("/x"), parse).catch(() => undefined);
+    expect(api.canRetry).toBe(false);
   });
 
   it("counts every retry against maxCalls and sends none beyond it, without waiting for it", async () => {

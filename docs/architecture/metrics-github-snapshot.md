@@ -60,24 +60,32 @@ the numbers stay reproducible offline and in proofs.
   404 for a run deleted after it was listed, a 401, a 403 that is no rate limit) exits 1 and
   writes nothing, like every other call, so the calls made so far are spent for nothing.
 - **Server errors and no answer** (#576): the client of `metrics fetch` retries a GET or GraphQL
-  query that gets a 5xx or no answer (a connection that fails, or no answer within 30 s per try)
-  twice, after 1 s and then 2 s, and at most 10 times per fetch; then such a call fails at its
-  first try. Nothing else is retried: not a rate limit (it stops the command, see above), not 401,
-  403 or 404, not a REST POST. The wait is injected (`FetchContext.wait`; tests pass one that
-  returns at once, the CLI blocks its thread as the ticket tools' polls do). A jobs call that
-  still fails is skipped: the run stays in the snapshot without `jobs`, the fetch goes on and
-  prints, after `<n> API calls`, one line per skipped call
+  query that gets a 5xx or no answer (a connection that fails, or no answer within 20 s per try,
+  twice the 10 s after which GitHub ends a request itself) twice, after 1 s and then 2 s, and at
+  most 10 times per fetch; after that such a call fails at its first try (its message then has
+  no ` after <n> tries`). A body the 20 s cut short counts as no answer and uses up one retry
+  without being sent again. Nothing
+  else is retried: not a rate limit (it stops the command, see above), not 401, 403 or 404, not a
+  REST POST. The wait is injected (`FetchContext.wait`; tests pass one that returns at once, the
+  CLI blocks its thread as the ticket tools' polls do). A jobs call that still fails is skipped:
+  the run stays in the snapshot without `jobs` and the fetch goes on; once the 10 retries are
+  spent, the first such call also ends the jobs calls, the runs not reached keep no jobs. The
+  fetch prints, after `<n> API calls`, one line per skipped call
   (`metrics fetch: GET …/runs/<id>/jobs?filter=all&per_page=100: 502 Server Error after 3 tries; the run is kept without jobs`)
   and last `<k> jobs calls failed: <n> runs without jobs; fetch again for their jobs` (before a
-  rate-limit or budget line, when the jobs calls also stopped), and exits 0; the next fetch into
-  the same file asks again for their jobs. Any other call that still fails (the PR list,
-  a runs listing, an attempt) exits 1 and writes nothing, as before, with ` after 3 tries`. The
-  bound for the daily run (`timeout-minutes: 15`; the failed runs of 2026-12-01 took under two
-  minutes): at most 15 s of waits and 10 extra requests per fetch when GitHub answers a 5xx at
-  once, as it did then; at most about 5 minutes more (10 retries of 30 s, plus the waits) when
-  every retried try hangs. The retries count against `--max-calls` like any request; a retry the
-  budget does not cover is not sent, nor waited for, and the fetch stops there as at the budget.
-  `correct fetch` and `gate publish` pass no wait: their calls are never retried.
+  rate-limit or budget line, when the jobs calls also stopped there), and exits 0; the next fetch
+  into the same file asks again for their jobs. Any other call that still fails (the PR list, a
+  runs listing, an attempt) exits 1 and writes nothing, as before. The bound for the daily run
+  (`timeout-minutes: 15`; the failed runs of 2026-12-01 took under two minutes): when GitHub
+  answers a 5xx at once, as it did then, at most 15 s of waits and 10 extra requests per fetch;
+  when every failing try hangs, at most 21 tries end at their 20 s deadline (10 retries or cut
+  bodies, at most 10 first tries that were retried, and the one after which the fetch stops or
+  fails), about
+  7 minutes plus the 15 s of waits. The retries count against `--max-calls` like any request; a
+  retry the budget does not cover is not sent, nor waited for, and the fetch stops there as at
+  the budget (`--max-calls <n> reached before <call>; not sent`, though that call's earlier try
+  was sent and failed). `correct fetch` and `gate publish` pass no wait: their calls are never
+  retried.
 - **Call budget** (#560): `--max-calls <n>` (a whole number from 1 on, checked before anything
   else) caps the requests of one fetch, so a cold start leaves room in the token's hourly REST
   limit for the other workflows. The client counts every request, a followed redirect too, and

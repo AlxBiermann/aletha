@@ -555,6 +555,24 @@ describe("metrics fetch: server errors and no answer", () => {
     },
   );
 
+  it("ends the jobs calls at a failed jobs call once the 10 retries are spent: the rest keep no jobs, exit 0", async () => {
+    const tries = new Map<string, number>();
+    const result = await fetchWith((request) => {
+      const key = `${request.call} ${request.body ?? ""}`;
+      const n = (tries.get(key) ?? 0) + 1;
+      tries.set(key, n);
+      const jobs501 = request.call.endsWith(`${RUNS}/501${JOBS}`);
+      return jobs501 || n <= 2 ? json(failing, 502) : fixtures(request);
+    });
+    expect([result.code, result.err]).toEqual([0, []]);
+    expect(result.waits).toHaveLength(10);
+    expect(result.calls.filter((call) => call.endsWith(`${RUNS}/500${JOBS}`))).toEqual([]);
+    expect(result.out.slice(-2)).toEqual([
+      `metrics fetch: GET ${RUNS}/501${JOBS}: 502 Server Error after 3 tries; the run is kept without jobs`,
+      "1 jobs calls failed: 2 runs without jobs; fetch again for their jobs",
+    ]);
+  });
+
   it("counts every retry against --max-calls: the budget ends after the retry, the next jobs call unsent", async () => {
     const result = await fetchWith(
       failingAt(`${RUNS}/501${JOBS}`, 1, () => json(failing, 502)),

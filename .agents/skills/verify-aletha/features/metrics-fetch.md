@@ -68,10 +68,12 @@ status: verified
   key path), a redirect or a next page on another host, a host that does not answer, a single day
   above 1000 runs. None of them touches an existing snapshot.
 - Server errors and no answer (#576): a GET or GraphQL query that gets a 5xx or no answer (a
-  failed connection, or none within 30 s per try) is tried again after 1 s, then after 2 s, at
-  most 10 retries per fetch; nothing else is retried (no rate limit, no 401, 403 or 404). When it
-  still fails, the message ends ` after 3 tries`. On a run's jobs call the run is kept without
-  `jobs` and the fetch goes on: after `<n> API calls` it prints
+  failed connection, or none within 20 s per try) is tried again after 1 s, then after 2 s, at
+  most 10 retries per fetch (a body the 20 s cut short uses up one, unsent); nothing else is
+  retried (no rate limit, no 401, 403 or 404). A call that still fails after retries says
+  ` after 3 tries`; once the retries are spent such a call fails at its first try. On a run's jobs
+  call the run is kept without `jobs` and the fetch goes on, until a failed jobs call finds the
+  retries spent, which also ends the jobs calls; after `<n> API calls` it prints
   `metrics fetch: GET …/runs/<id>/jobs?filter=all&per_page=100: 502 Server Error after 3 tries; the run is kept without jobs`
   per such call and last `<k> jobs calls failed: <n> runs without jobs; fetch again for their jobs`
   (followed by the rate-limit or `--max-calls` line when the jobs calls also stopped), exit 0. On
@@ -140,7 +142,7 @@ repo with a GitHub `origin` and that this repository git-ignores the default pat
 without jobs in the file), `--max-calls 3` in another (exit 1, three requests, the stop before
 `GET …/runs/501/attempts/1` and `nothing written`, no file) and `--max-calls 0` (exit 1, no
 request, the refusal); then a 502 on every try of the jobs of run 500 in a temp git repo (exit 0,
-`8 API calls`, three tries of that call with the real waits of 1 s and 2 s, the line per skipped
+`8 API calls`, three tries of that call (the CLI waits 1 s and 2 s between them; the driver checks the requests), the line per skipped
 call and `1 jobs calls failed: 1 runs without jobs; fetch again for their jobs` last), followed
 by `metrics summary --ref HEAD --until 2026-11-04 --window 3 --github snapshot.json` there
 (exit 0, `not measured: CI minutes (1 run without job data started in the window or the day before)`),
@@ -163,9 +165,10 @@ and a 403 that is no rate limit on the same call in a fresh directory (exit 1, t
   redirect hop, and the refused values (`0`, `-1`, `1.5`, `abc`, empty, `1e3`); and the retries
   (#576) with an injected wait that returns at once: a 502 answered on the retry, a 502 on every
   try of a jobs call and of the runs list, a 503 on the PR list, no answer on a jobs call, 401,
-  403 and 404 on a jobs call (one try), and `--max-calls` across retries; the client alone in
-  `packages/cli/src/github/client.test.ts` (the waits, the cap of 10 retries, the per-try signal,
-  no retry of a POST, a rate limit or without a wait).
+  403 and 404 on a jobs call (one try), the jobs calls ending once the retries are spent, and
+  `--max-calls` across retries; the client alone in `packages/cli/src/github/client.test.ts` (the
+  waits, the cap of 10 retries, the per-try signal, a body its deadline cut short, no retry of a
+  POST, a rate limit or without a wait).
 - The client (`packages/cli/src/github/client.ts`) is shared with `correct fetch` and, through its
   REST `post`, with `gate publish` (#467; feature map `gate-publish`). Since #467 an answer whose
   body ends while it is read is a refusal naming the call

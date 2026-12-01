@@ -15,8 +15,11 @@ const MESSAGE_MAX = 200;
 const RETRY_WAITS_MS: readonly number[] = [1000, 2000];
 /** Retries of one client in all; beyond them a 5xx or no answer fails at its first try. */
 const MAX_RETRIES = 10;
-/** How long a try of a retried call waits for its answer before it counts as no answer. */
-const TRY_TIMEOUT_MS = 30_000;
+/**
+ * How long a try of a retried call may take, its body included, before it counts as no answer:
+ * twice the 10 s after which GitHub ends a request itself.
+ */
+const TRY_TIMEOUT_MS = 20_000;
 
 /** A refusal of the client or the token lookup: the lines to print, each naming the command. */
 export class GithubFailure extends Error {
@@ -178,6 +181,11 @@ export class GithubApi {
   constructor(options: GithubApiOptions) {
     this.#options = options;
     this.#origin = new URL(options.base).origin;
+  }
+
+  /** True while a 5xx or no answer would still be retried: a `wait` given, retries left. */
+  get canRetry(): boolean {
+    return this.#options.wait !== undefined && this.#retries < MAX_RETRIES;
   }
 
   /** The URL of `path` (starting with `/`) under the REST base, with `query`. */
@@ -360,16 +368,21 @@ export class GithubApi {
     return this.#refuse(first, ...(denied ? [this.#options.access] : []));
   }
 
-  /** The body of `response`; a connection that ends while it is read is a refusal naming the call. */
+  /**
+   * The body of `response`; a connection that ends while it is read is a refusal naming the call,
+   * a `TransientFailure` when the try's own deadline ended it, which uses up one retry unsent (so
+   * the retries bound the time also of bodies that stall).
+   */
   async #body(response: Response, call: string): Promise<string> {
     try {
       return await response.text();
     } catch (error) {
-      const status = String(response.status);
-      return this.#refuseAnswer(
-        response,
-        `${call}: ${status} the response ended early: ${reasonOf(error)}`,
-      );
+      const line = `${call}: ${String(response.status)} the response ended early: ${reasonOf(error)}`;
+      if (error instanceof Error && error.name === "TimeoutError") {
+        this.#retries += 1;
+        throw new TransientFailure(call, `${this.#options.command}: ${line}`);
+      }
+      return this.#refuseAnswer(response, line);
     }
   }
 
