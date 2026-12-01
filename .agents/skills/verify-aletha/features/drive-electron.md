@@ -144,8 +144,8 @@ a drive that passed. A start that fails (no `xvfb-run`, for example) is reported
 - Under `xvfb-run` the process the driver starts is the wrapper script, and a signal to it would
   leave Xvfb and Electron behind. There the driver finds the main process as the one process
   started from the binary with this run's profile and without `--type=`, and signals that PID;
-  `xvfb-run` then ends with its command. This Linux path has not run yet (no Actions before
-  2026-12-01).
+  `xvfb-run` then ends with its command. This Linux path has not run yet: Actions ran no job from
+  2026-11-23 to 2026-12-01, and no CI run has driven it since.
 - `--remote-debugging-port=0` together with the driver's own temp profile means several drives,
   or a drive next to the fixture's smoke, do not collide on a port or a profile.
 - macOS prints `sandbox_extension_issue_file_to_process failed … (Operation not permitted)` on

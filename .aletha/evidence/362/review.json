@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 362,
+  "reviewer": "omp task Ticket362.Review362",
+  "changedHash": "5eee3a0d6428ac669764743195436ff34416d31c815f8ea73381e87606f5903a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/362/evidence.json",
+      "line": null,
+      "summary": "Proof criterion P8 (`pnpm gate --phase static` exits 0) has no run in the bundle, so `node tools/ticket.mjs coverage` exits 1 with 'no evidence for P8 of #362' and ship and CI's coverage check will refuse; capture it with `node tools/evidence.mjs run P8 \"<claim>\" -- pnpm gate --phase static`, as #574 did.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/actions-out-of-minutes.md",
+      "line": 67,
+      "summary": "The commit-list command leaves out `--abbrev=8`, unlike the ticket, the summary and P6, so its output does not match the 8-character hashes in `.aletha/evidence/362/P6.txt`; add `--abbrev=8`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/actions-out-of-minutes.md",
+      "line": 81,
+      "summary": "The PR #575 bullet cites run 46719417041 for `audit` green too, but `audit` ran in its own run 46719416948; link that run for `audit` or take `audit` out of the sentence that cites the `gate` run.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/362/summary.md",
+      "line": 12,
+      "summary": "Same as in the doc: run 46719417041 is cited for PR #575's `audit` green, but `audit` was run 46719416948; cite that run separately.",
+      "resolution": "fixed"
+    }
+  ]
+}

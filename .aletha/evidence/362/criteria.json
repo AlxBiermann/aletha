@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 362,
+  "hash": "80cd1a23104fcc029aa484d71f11a744ecf35ae97c245d86e88a320416908d1b",
+  "criteria": "- [ ] **P1** The product's policy reader accepts the policy without the entry: `node tools/vendor/aletha.mjs policy check` exits 0.\n- [ ] **P2** Stage 0's policy reader accepts it: `pnpm exec vitest run --config vitest.config.ts tools/lib/policy.test.mjs -t \"accepts the repo policy\"` reports `Tests  1 passed`.\n- [ ] **P3** No `overrides` key is left: `grep -c -F '\"overrides\"' .aletha/policy.json` prints 0 and exits 1.\n- [ ] **P4** The record stays in the architecture and names the first green run: `grep -c -F 'Actions out of minutes' docs/architecture.md && grep -c -F 'actions/runs/46715283497' docs/architecture/actions-out-of-minutes.md` exits 0.\n- [ ] **P5** \"Required checks\" no longer points at the override: `grep -c -F 'actions-out-of-minutes.md' docs/architecture/security-checks.md` prints 0 and exits 1.\n- [ ] **P6** The commits merged under the override: `git log --first-parent --format='%h %ad %s' --date=short --abbrev=8 1c86dee^..30c50cb` lists `30c50cbc` first and `1c86dee1` last.\n- [ ] **P7** Their count: `git rev-list --first-parent --count 1c86dee^..30c50cb` prints 111.\n- [ ] **P8** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-01",
+  "changes": []
+}

@@ -164,8 +164,8 @@
   artifact would need another edit. **Clicks:** GitHub serves an unzipped artifact itself
   ([changelog 2026-02-26](https://github.blog/changelog/2026-02-26-github-actions-now-supports-uploading-and-downloading-non-zipped-artifacts)),
   so the comment's link should open the page and the browser's player plays the video (two
-  clicks); not yet measured: no PR with media has run since #241, and no Actions run before
-  2026-12-01 ([Actions out of minutes](actions-out-of-minutes.md)). The owner records the count
+  clicks); not yet measured: no PR with media has run in CI since #241 (Actions ran no job from
+  2026-11-23 to 2026-12-01, [Actions out of minutes](actions-out-of-minutes.md)). The owner records the count
   here on the first one.
 - **Frozen proof criteria.** The agent that must meet the criteria may not change them silently.
   `ticket.mjs start` writes `.aletha/evidence/<N>/criteria.json` (`schema`, `issue`, `criteria`:

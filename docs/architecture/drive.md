@@ -298,5 +298,6 @@ state entry and names `perf start`.
   `close`, and the running trace's file name has moved by then. The later `perf stop` with the
   first `--out` reports `Playwright reported <path> but wrote no file`.
 - `perf stop` checks that the file exists, not what is in it; the drivers check the content.
-- Not run on Linux yet: `gate-exec` runs the `drive-web` driver there, and no Actions job runs
-  before 2026-12-01.
+- Not run on Linux yet: `gate-exec` runs the `drive-web` driver there, and no `gate-exec` run has
+  driven `perf` since Actions ran jobs again on 2026-12-01 (none ran from 2026-11-23,
+  [Actions out of minutes](actions-out-of-minutes.md)).
