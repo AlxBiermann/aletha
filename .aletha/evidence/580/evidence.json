@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 580,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The launcher block in README.md, written to a temp dir with the checkout path filled in, prints the CLI's package version and exits 0",
+      "command": "d=$(mktemp -d) && awk '/^#!\\/bin\\/sh$/{f=1} f{print} /^exec node /{f=0}' README.md | sed \"s|/path/to/aletha|$PWD|\" > \"$d/aletha\" && chmod +x \"$d/aletha\" && v=$(cd \"$d\" && env -u ALETHA_HOME ./aletha --version); s=$?; rm -rf \"$d\"; echo \"version: $v\"; test \"$s\" -eq 0 && test \"$v\" = \"$(node -p \"require('./packages/cli/package.json').version\")\"",
+      "expectExit": 0,
+      "expectOutput": "^version: [0-9]+\\.[0-9]+\\.[0-9]+$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/580/P1.txt",
+      "sourceHash": "cca64eee88fd207347715e61ea00cdd7259fc415bb372e59c9d365ab21b30802",
+      "changeHash": "5f6f4935239023d36f5d283b8060e5b43340b786cb67d0f833329f6f6a5149ac"
+    },
+    {
+      "id": "P2",
+      "claim": "With ALETHA_HOME at a directory without the CLI, the README launcher exits 127 and names the missing path",
+      "command": "d=$(mktemp -d) && awk '/^#!\\/bin\\/sh$/{f=1} f{print} /^exec node /{f=0}' README.md | sed \"s|/path/to/aletha|$PWD|\" > \"$d/aletha\" && chmod +x \"$d/aletha\" && out=$(cd \"$d\" && ALETHA_HOME=\"$d/none\" ./aletha --version 2>&1); s=$?; rm -rf \"$d\"; echo \"exit $s: $out\" | sed \"s|$d|TMP|\"; test \"$s\" -eq 127",
+      "expectExit": 0,
+      "expectOutput": "^exit 127: aletha: no CLI at TMP/none/packages/cli/src/bin\\.ts",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/580/P2.txt",
+      "sourceHash": "cca64eee88fd207347715e61ea00cdd7259fc415bb372e59c9d365ab21b30802",
+      "changeHash": "5f6f4935239023d36f5d283b8060e5b43340b786cb67d0f833329f6f6a5149ac"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/580/P3.txt",
+      "sourceHash": "cca64eee88fd207347715e61ea00cdd7259fc415bb372e59c9d365ab21b30802",
+      "changeHash": "5f6f4935239023d36f5d283b8060e5b43340b786cb67d0f833329f6f6a5149ac"
+    }
+  ]
+}
