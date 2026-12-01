@@ -65,9 +65,9 @@
   - **Commits merged under it.** 111 commits on `main` (first parent), from `1c86dee` (#355,
     2026-11-24) to `30c50cb` (#573, 2026-11-29):
     `git log --first-parent --format='%h %ad %s' --date=short --abbrev=8 1c86dee^..30c50cb`. No CI
-    run tested
-    any of them alone; the first that covered their combined tree is the dispatched `gate` run at
-    `30c50cb` below. The full list is in the evidence of #362 (`.aletha/evidence/362/P6.txt`).
+    run tested any of them alone; the first that covered their combined tree is the dispatched
+    `gate` run at `30c50cb` below. The full list is in the evidence of #362
+    (`.aletha/evidence/362/P6.txt`).
   - **How it ended.** The minutes reset on 2026-12-01. A push to `main` runs only `gate` (#357,
     [Which event runs which job](security-checks.md)), so the first full run was dispatched by
     hand (`gh workflow run gate --ref main`), and the first PR after it ran on real CI:
