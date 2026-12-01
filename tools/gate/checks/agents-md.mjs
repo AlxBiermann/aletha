@@ -8,8 +8,9 @@ const RULES_HEADING = "## Rules and what enforces them";
 const MAX_LINES = 120;
 const WORKFLOWS_DIR = ".github/workflows";
 const HOOKS_DIR = "tools/hooks";
-// The judged tree's gate registry: read as text, never imported (see `declaredCheckIds`).
-export const GATE_RUNNER = "tools/gate/run.mjs";
+// The gate config whose row ids `gate:<id>` tokens name: the judge's and the judged tree's, both
+// read as data (see `configIds`).
+export const GATE_CONFIG = ".aletha/gate.json";
 
 function contentLines(content) {
   const lines = content.replace(/\r\n/g, "\n").split("\n");
@@ -43,7 +44,7 @@ export function workflowJobIds(yaml) {
 
 /**
  * Lints AGENTS.md. Inputs are plain data so the check needs no repo state:
- * - `checkIds`: ids of the gate CHECKS
+ * - `checkIds`: the gate row ids a `gate:<id>` token may name
  * - `workflowJobs`: job ids from `.github/workflows/*.yml`
  * - `hooks`: `{ files, contents }`: names of the existing `tools/hooks/<name>.mjs`, and each
  *   harness file (`HARNESS_FILES`) → its content, or null when missing (see `hookErrors`)
@@ -123,8 +124,52 @@ function tokenError(token, { checkIds, workflowJobs, pathExists }) {
     : `enforcer \`${token}\` is neither gate:<id>, ci:<job>, hook:<name>, nor an existing repo path`;
 }
 
-function readOrEmpty(path) {
-  return existsSync(path) ? readFileSync(path, "utf8") : "";
+/**
+ * Row ids of a gate config's `text`, read as data: `{ ids }`, or `{ error }` naming `file` when
+ * the text is no JSON object with a `checks` list whose entries each carry a non-empty string
+ * `id`. Nothing else of the config is judged here (the gate that reads it refuses a bad one).
+ * Pure.
+ */
+export function configIds(text, file) {
+  let config;
+  try {
+    config = JSON.parse(text);
+  } catch (error) {
+    return { error: `${file}: not JSON (${error.message})` };
+  }
+  const checks = config?.checks;
+  if (!Array.isArray(checks)) return { error: `${file}: no "checks" list` };
+  const bad = checks.findIndex((row) => typeof row?.id !== "string" || row.id === "");
+  if (bad !== -1) return { error: `${file}: checks[${bad}] has no "id"` };
+  return { ids: checks.map((row) => row.id) };
+}
+
+/** `configIds` of the gate config in `dir`, named `label` in an error; an unreadable one too. */
+function readConfigIds(dir, label) {
+  let text;
+  try {
+    text = readFileSync(join(dir, GATE_CONFIG), "utf8");
+  } catch (error) {
+    return { error: `${label}: cannot read it (${error.code ?? error.message})` };
+  }
+  return configIds(text, label);
+}
+
+/**
+ * The `gate:<id>` vocabulary: the row ids of the judge's gate config and of the judged tree's,
+ * `{ ids, errors }`; an error per config that is missing, unreadable or without row ids.
+ */
+function gateIds(root, judge) {
+  const judged = readConfigIds(root, GATE_CONFIG);
+  const own =
+    resolve(judge) === resolve(root)
+      ? judged
+      : readConfigIds(judge, `the judge's ${GATE_CONFIG} (${join(judge, GATE_CONFIG)})`);
+  const results = own === judged ? [judged] : [own, judged];
+  return {
+    ids: [...new Set(results.flatMap((result) => result.ids ?? []))],
+    errors: results.flatMap((result) => (result.error === undefined ? [] : [result.error])),
+  };
 }
 
 function listFiles(dir, suffix) {
@@ -135,24 +180,12 @@ function listFiles(dir, suffix) {
 }
 
 /**
- * Check ids a gate runner's source declares: inside the `export const CHECKS = [` … `];` block
- * (the closing `];` at the start of a line), every line that opens an entry with
- * `id: "<kebab-id>"`. The source is only read as text, so a judged tree's runner adds ids to the
- * rule table's vocabulary without its code running. No such block: no ids. Pure.
+ * Lints `AGENTS.md` of the tree at `root`. `gate:<id>` tokens resolve against the row ids of the
+ * judge's `.aletha/gate.json` (`judge`, the checkout this script runs from) and of the judged
+ * tree's, so a PR that adds a row can add its rule row in the same PR while the default branch's
+ * gate judges it. A config that is missing, unreadable or has no row ids is red, naming the file.
  */
-export function declaredCheckIds(source) {
-  const block = /^export const CHECKS = \[\n([\s\S]*?)^\];/m.exec(source.replace(/\r\n/g, "\n"));
-  if (!block) return [];
-  const ids = [...block[1].matchAll(/^\s*(?:\{\s*)?id: "([a-z0-9]+(?:-[a-z0-9]+)*)"/gm)];
-  return [...new Set(ids.map((match) => match[1]))];
-}
-
-/**
- * Lints `AGENTS.md` of the tree at `root`. `checkIds` are the ids of the gate that judges; ids the
- * judged tree's own `tools/gate/run.mjs` declares are accepted too, so a PR that adds a check can
- * add its rule row in the same PR while an older gate judges it.
- */
-export function check(checkIds, root = ROOT) {
+export function check(root = ROOT, judge = ROOT) {
   const agentsFile = join(root, AGENTS_FILE);
   if (!existsSync(agentsFile)) return { status: "fail", output: `${AGENTS_FILE} is missing` };
   const workflowJobs = listFiles(join(root, WORKFLOWS_DIR), ".yml").flatMap((name) =>
@@ -171,10 +204,13 @@ export function check(checkIds, root = ROOT) {
     const absolute = resolve(root, path);
     return (absolute === root || absolute.startsWith(root + sep)) && existsSync(absolute);
   };
-  const declared = declaredCheckIds(readOrEmpty(join(root, GATE_RUNNER)));
+  const vocabulary = gateIds(root, judge);
+  if (vocabulary.errors.length > 0) {
+    return { status: "fail", output: vocabulary.errors.join("\n") };
+  }
   const errors = lintAgentsMd({
     content: readFileSync(agentsFile, "utf8"),
-    checkIds: [...new Set([...checkIds, ...declared])],
+    checkIds: vocabulary.ids,
     workflowJobs,
     hooks,
     pathExists,

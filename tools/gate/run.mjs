@@ -1,9 +1,8 @@
 // Stage 0 gate:
 // `node tools/gate/run.mjs [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations]`.
-// Without flags it runs every check. Since #385 `pnpm gate` and pre-push run the product
-// (`tools/gate/launch.mjs`), whose `.aletha/gate.json` rows run this file's checks one by one
-// (`--row`, below). The required CI job `gate` (.github/workflows/gate.yml) still runs the default
-// branch's copy of this file with `--phase static --root pr` until #387.
+// Without flags it runs every check. Since #385 `pnpm gate` and pre-push, and since #387 the
+// required CI job `gate` (.github/workflows/gate.yml), run the product (`tools/gate/launch.mjs`),
+// whose `.aletha/gate.json` rows run this file's checks one by one (`--row`, below).
 // `--row <id> [--root <dir>]` runs one check for a row of `.aletha/gate.json` and prints only
 // that check's own output, so the product runner's report of the row is Stage 0's (#381).
 import { existsSync, readdirSync, statSync } from "node:fs";
@@ -167,11 +166,7 @@ export const CHECKS = [
     id: "agents-md",
     phase: "static",
     fix: "add the enforcer or delete the rule",
-    run: ({ root }) =>
-      agentsMd.check(
-        CHECKS.map((c) => c.id),
-        root,
-      ),
+    run: ({ root }) => agentsMd.check(root),
   },
   {
     id: "corrections",
