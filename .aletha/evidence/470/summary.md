@@ -17,7 +17,7 @@ The ticket asked that this repository's own CI publish the three check runs of H
 
 - Check that the three names are on the first pull request after this merge, with real conclusions, in a checkout of this repository with that pull request's number in `PR`: `gh api repos/AlxBiermann/aletha/commits/$(gh pr view "$PR" --json headRefOid --jq .headRefOid)/check-runs --jq '.check_runs[] | select(.name | startswith("aletha/")) | [.name, .conclusion, .app.slug] | @tsv'` prints three lines by `github-actions`, each `success` or `failure`; a red group's check run shows the failing check's report in its summary (pull request page, Checks tab, for example `aletha/feature-map`). The orchestrator runs this on the next ticket's pull request and records the result on #470.
 - Optional, your decision: make the three check runs required. Add `{"context": "aletha/guardrails", "integration_id": 15368}`, the same for `aletha/evidence` and `aletha/feature-map`, to `rules.required_status_checks.required_status_checks` in `.github/ruleset-main.json` (a protected-path PR), then run `node tools/setup/github.mjs --apply` yourself. In the UI the names are offered under Settings, Rules, Rulesets, `main`, "Require status checks to pass", "Add checks" once a check run of that name exists. Requiring `aletha/evidence` blocks every pull request from a branch that is not a ticket branch (see Changes); require only the other two, or decide that first.
-- Nothing to do for #362: it waits for the first `push` run of `gate` on `main` after this merge, which runs only `gate` (no `publish` on a push).
+- Nothing to do for #362: it closed when PR #577 merged; this merge's `push` run of `gate` on `main` runs only `gate` (no `publish` on a push).
 
 ## Risks and deviations
 

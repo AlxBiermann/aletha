@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 470,
   "reviewer": "omp task Ticket470.Review470",
-  "changedHash": "a387f51aee9631552500128a056480db9e8ca381f9557ef88c73c34fa859b52a",
-  "verdict": "approve",
+  "changedHash": "50a47d3522e3aeae40a87dacaccdcacff6651e2f085d70411f8dd68f1684b824",
+  "verdict": "changes-requested",
   "findings": [
     {
       "severity": "major",
@@ -52,6 +52,13 @@
       "file": "tools/ci/check-runs-workflow.test.mjs",
       "line": 106,
       "summary": "`isolationProblems` checks only a checkout's `ref`. It would not catch `with.repository` pointing at the head repo, or `cache:` on `publish`'s setup-node (which restores a cache saved from the PR's own scope into the job that holds `checks: write`). Fix: pin the checkout's `with` exactly and reject `cache` in `publish`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/470/summary.md",
+      "line": 20,
+      "summary": "The After merge bullet 'Nothing to do for #362: it waits for the first push run of gate on main after this merge' is stale: #362 was closed at 2026-12-01T19:57:34Z, when PR #577 (c4dc0f6, now merged into this branch) merged. Fix: drop the bullet, or say #362 is already done and this merge's push run runs only gate.",
       "resolution": "fixed"
     }
   ]
