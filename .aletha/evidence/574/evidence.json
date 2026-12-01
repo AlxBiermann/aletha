@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 574,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "no lockfile entry is left on a vulnerable cross-spawn 7.0.x: grep counts 0",
+      "command": "grep -cE 'cross-spawn(@|: )7\\.0\\.' pnpm-lock.yaml",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/574/P1.txt",
+      "sourceHash": "2914a9e25be6657f7635b2f8ac149438de98767392d637088bb499d1bdbc78f6",
+      "changeHash": "503b9ae7e54f2f94ebc722e3a1ca1abb2868c49ed78c462aaa0f26b43bb72285"
+    },
+    {
+      "id": "P2",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/574/P2.txt",
+      "sourceHash": "2914a9e25be6657f7635b2f8ac149438de98767392d637088bb499d1bdbc78f6",
+      "changeHash": "503b9ae7e54f2f94ebc722e3a1ca1abb2868c49ed78c462aaa0f26b43bb72285"
+    }
+  ]
+}
