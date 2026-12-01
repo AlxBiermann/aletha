@@ -325,7 +325,7 @@ jobs:
           fi
 
   # The check runs aletha/guardrails, aletha/evidence and aletha/feature-map (#470), in the shape
-  # of the workflow `aletha gate workflow` prints (#466). The only job with `checks: write`, so it
+  # of the workflow `aletha gate workflow` prints (#466). The only job that may write checks, so it
   # never checks out or installs the pull request: it runs the default branch's bundle on the
   # results file `gate` uploaded, which it reads as hostile input (`gate publish` refuses a file
   # that is no regular file, over 1 MiB, off its schema, or judged another commit;
