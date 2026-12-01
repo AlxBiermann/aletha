@@ -1,0 +1,1 @@
+exit 127: aletha: no CLI at TMP/none/packages/cli/src/bin.ts (set ALETHA_HOME to an Aletha checkout)
