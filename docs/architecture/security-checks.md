@@ -76,6 +76,9 @@
     ([Using conditions to control job execution](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions)).
     `tools/ci/workflows.test.mjs` holds that, and the per-event table below. Any change to the
     required checks also changes `.github/ruleset-main.json` (see [Ruleset drift](ruleset.md)).
+    The check runs `aletha/guardrails`, `aletha/evidence` and `aletha/feature-map`, which the job
+    `publish` creates on this repository's pull requests since #470, are published but not
+    required ([Check runs](check-runs.md), "This repo").
     From 2026-11-23 until 2026-12-01 Actions runs none of them and the owner merges every PR
     through the admin bypass after a local stand-in for them (override in `overrides` of
     `.aletha/policy.json`; [This repo vs. the product](this-repo.md), [Actions out of minutes](actions-out-of-minutes.md)).

@@ -33,7 +33,20 @@ const STOP_SKIP = ["test"];
 /** `stop` exactly, keys in this order and no others. */
 const STOP = { next: STOP_NEXT, handoff: STOP_HANDOFF, skip: STOP_SKIP };
 const CONFIG_KEYS = ["schema", "budgetSeconds", "checks", "stop"];
-const ROW_KEYS = ["id", "phase", "run", "fix", "autofix"];
+const ROW_KEYS = ["id", "phase", "group", "run", "fix", "autofix"];
+/**
+ * The rows this repo publishes as check runs (#470, PRD H-2), by group: the Guardrails module's
+ * lint presets, dependency-cruiser rules and baseline ratchet; the evidence check; the feature-map
+ * lint and drift check. Every other row has no group and only decides the gate's exit code.
+ */
+const GROUPS = {
+  lint: "guardrails",
+  boundaries: "guardrails",
+  ratchet: "guardrails",
+  evidence: "evidence",
+  "feature-map": "feature-map",
+  "map-drift": "feature-map",
+};
 /**
  * The commands Stage 0's `pnpm gate --fix` (`runGate` in `run.mjs`) runs in the judged tree before
  * the checks, as a shell command each: the `autofix` of the `format` and `lint` rows, which
@@ -56,23 +69,29 @@ const rowCommand = (id) =>
 
 const show = (value) => (value === undefined ? "(none)" : String(value));
 
-/** The row that mirrors Stage 0 check `check`. Pure. */
+/** The row that mirrors Stage 0 check `check`, with its group from `GROUPS`. Pure. */
 function mirrorRow(check) {
   const row = {
     id: check.id,
     phase: check.phase,
+    ...(Object.hasOwn(GROUPS, check.id) ? { group: GROUPS[check.id] } : {}),
     run: rowCommand(check.id),
   };
   const withFix = check.fix ? { ...row, fix: check.fix } : row;
   return Object.hasOwn(AUTOFIX, check.id) ? { ...withFix, autofix: AUTOFIX[check.id] } : withFix;
 }
 
-/** Problems of one row against the Stage 0 check of its id. Pure. */
+/** Problems of one row against the Stage 0 check of its id and the group table. Pure. */
 function rowProblems(row, check) {
   const expected = mirrorRow(check);
   const unexpected = Object.keys(row).filter((key) => !ROW_KEYS.includes(key));
   return [
     ...unexpected.map((key) => `row ${check.id}: unexpected key ${key}`),
+    ...(row.group === expected.group
+      ? []
+      : [
+          `row ${check.id}: group ${show(row.group)}, the check-run table has ${show(expected.group)}`,
+        ]),
     ...["phase", "run", "fix", "autofix"]
       .filter((key) => row[key] !== expected[key])
       .map(
@@ -165,6 +184,21 @@ describe(`${CONFIG_FILE} mirrors Stage 0's CHECKS`, () => {
     // The file is held to `STOP_SKIP` through `STOP` in the first test of this block.
     const skipped = CHECKS.filter((check) => STOP_SKIP.includes(check.id));
     expect(skipped.map((check) => [check.id, check.phase])).toEqual([["test", "exec"]]);
+  });
+
+  it("the grouped rows are the six of the check-run table, each static and in its group", () => {
+    const config = JSON.parse(readFileSync(join(ROOT, CONFIG_FILE), "utf8"));
+    const grouped = config.checks
+      .filter((row) => row.group !== undefined)
+      .map((row) => [row.id, row.phase, row.group]);
+    expect(grouped).toEqual([
+      ["lint", "static", "guardrails"],
+      ["boundaries", "static", "guardrails"],
+      ["feature-map", "static", "feature-map"],
+      ["map-drift", "static", "feature-map"],
+      ["ratchet", "static", "guardrails"],
+      ["evidence", "static", "evidence"],
+    ]);
   });
 
   it("the autofix commands are the ones Stage 0's --fix runs, in its order", () => {
@@ -369,6 +403,29 @@ describe("rejecting cases", () => {
     const added = withRow("typecheck", (row) => ({ ...row, autofix: "tsc --build" }));
     expect(gateJsonProblems(added, CHECKS)).toEqual([
       "row typecheck: autofix tsc --build, Stage 0 has (none)",
+    ]);
+  });
+
+  it("a grouped row outside the check-run table", () => {
+    const config = withRow("secrets", (row) => ({ ...row, group: "guardrails" }));
+    expect(gateJsonProblems(config, CHECKS)).toEqual([
+      "row secrets: group guardrails, the check-run table has (none)",
+    ]);
+  });
+
+  it("a listed row in another group", () => {
+    const config = withRow("map-drift", (row) => ({ ...row, group: "evidence" }));
+    expect(gateJsonProblems(config, CHECKS)).toEqual([
+      "row map-drift: group evidence, the check-run table has feature-map",
+    ]);
+  });
+
+  it("a listed row without its group", () => {
+    const config = withRow("evidence", (row) =>
+      Object.fromEntries(Object.entries(row).filter(([key]) => key !== "group")),
+    );
+    expect(gateJsonProblems(config, CHECKS)).toEqual([
+      "row evidence: group (none), the check-run table has evidence",
     ]);
   });
 });

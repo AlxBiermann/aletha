@@ -10,9 +10,8 @@ that runs both (`aletha gate workflow`, #466) is [gate-workflow.md](gate-workflo
 - **Groups are data.** A check of `.aletha/gate.json` may carry `"group"`: `guardrails`,
   `evidence` or `feature-map` (`GATE_GROUPS` in `packages/core/src/gate-group.ts`, in this order
   everywhere; the published name is `aletha/<group>`). A check without `group` belongs to none of
-  the three and still decides the gate's exit code. This repository's own `.aletha/gate.json` gets
-  its `group` keys in #470: the vendored bundle refuses unknown keys until a promote carries this
-  schema.
+  the three and still decides the gate's exit code. This repository's own `.aletha/gate.json`
+  carries its `group` keys since #470 (section "This repo" below).
 - **Only static checks have a group.** `parseGateConfig` refuses a group on a check whose phase
   is `exec`, which a `run` check without `"phase": "static"` is. The groups are judged in the job
   whose results file becomes the check runs, and that job judges another tree
@@ -83,3 +82,46 @@ Feature map `gate-run`.
 - **Fork pull requests.** Their token is read-only whatever the workflow asks for: each of the three requests is refused with 403, the command names the access and exits 1, and no check run appears. A repository that requires the three check runs cannot merge such a pull request through the workflow alone; an App (Beta) removes the limit.
 - **A second run on the same commit.** The command never looks for an existing check run and never updates one. Run again for the same commit (a re-run of the workflow, or a run after one that published only some groups), it creates the three check runs again, so the commit then carries two check runs of one name. By GitHub's documentation of check runs, the pull request shows the latest of a name and a required check takes that one; this was not run against GitHub.
 - **Proven against a stub.** Nothing here calls GitHub. The driver `gate-publish` prints the workflow, takes the gate step and the publishing step from its text, runs them as Actions runs a step in two separate directories with a copied file as the artifact, and reads what a local stub received; the unit tests use a stub `fetch`. The first run on GitHub Actions is #470.
+
+## This repo
+
+Since #470 this repository publishes the three check runs on its own pull requests, in the shape
+of the workflow a repository installs ([gate-workflow.md](gate-workflow.md)), inside
+`.github/workflows/gate.yml`:
+
+| Group         | Rows of `.aletha/gate.json`     | Check run            |
+| ------------- | ------------------------------- | -------------------- |
+| `guardrails`  | `lint`, `boundaries`, `ratchet` | `aletha/guardrails`  |
+| `evidence`    | `evidence`                      | `aletha/evidence`    |
+| `feature-map` | `feature-map`, `map-drift`      | `aletha/feature-map` |
+
+`tools/gate/gate-json.test.mjs` pins this table; every other row has no group.
+
+- **Job `gate`** (the required check, with the workflow's read-only token) keeps its Stage 0
+  static step as its verdict. After it, also when it was red, but only after a successful install
+  and only on pull requests of this repository, the step `Check-run results` runs the default
+  branch's launcher over the grouped rows (`node base/tools/gate/launch.mjs --phase static --only <grouped rows> --root pr --results "$RUNNER_TEMP/aletha-gate.json"`)
+  with `continue-on-error: true`, so it never decides `gate`. The next step uploads the file as
+  the artifact `aletha-gate-results-<attempt>`. This job loads the pull request's protected tool
+  config and binaries, and code run there could write `$GITHUB_ENV` for every later step of the
+  job, so it never gets a write permission.
+- **Job `publish`** (`needs: gate`, also after a red `gate`; pull requests of this repository
+  only) is the only job with `checks: write`. It checks out only the default branch, installs
+  nothing, downloads the artifact into `$RUNNER_TEMP/aletha-gate-results`, and runs the default
+  branch's bundle in the step `aletha gate workflow` prints, the only step that gets the token.
+  The file is hostile input there ("Publishing" above). `tools/ci/check-runs-workflow.test.mjs`
+  holds both jobs to this.
+- **No results file, or a bad one.** The download fails, or `gate publish` refuses the file: the
+  job `publish` is red and no check run appears. Nothing is published as `failure` then: a
+  verdict without a valid file would be the publisher's guess. A missing check run never counts
+  as green, and `publish` is no required check, so it blocks no merge.
+- **A base without groups.** Rows and groups come from the default branch's `.aletha/gate.json`.
+  While it has none (the runs of #470's own pull request), each check run is `neutral`, titled
+  `no check in group <group>`, its summary saying the gate config has no check in the group: no
+  group was judged, which is no green verdict.
+- **Not on a push, a dispatch or a fork.** On a push to `main` the `evidence` row skips (no ticket
+  branch), so `aletha/evidence` would be `failure` on every commit; a fork's token cannot write
+  checks.
+- **Published, not required.** The ruleset on `main` requires `gate`, `gate-exec` and
+  `workflow-lint` only. Requiring the three names is the owner's change to
+  `.github/ruleset-main.json`, applied with `node tools/setup/github.mjs --apply`.

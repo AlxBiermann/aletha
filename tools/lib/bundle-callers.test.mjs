@@ -13,13 +13,15 @@ import { describe, expect, it } from "vitest";
 import { ROOT } from "./sh.mjs";
 
 /**
- * The subcommands the gate runs through the vendored CLI: its Stage 0 checks and launchers, and
- * the built-ins `gate run` runs for a `use` row. Never `verify`.
+ * The subcommands the gate runs through the vendored CLI: its Stage 0 checks and launchers, the
+ * built-ins `gate run` runs for a `use` row, and `gate publish` in the job `publish` of
+ * .github/workflows/gate.yml (#470), which reads only a results file. Never `verify`.
  */
 const ALLOWED = [
   "correct check",
   "evidence check",
   "gate codeowners",
+  "gate publish",
   "gate run",
   "hook stop",
   "map drift",
@@ -380,6 +382,7 @@ describe("callers of the vendored CLI", () => {
       "tools/gate/checks/ratchet.mjs: ratchet update",
       "tools/gate/launch.mjs: gate run",
       "tools/hooks/stop.mjs: hook stop",
+      ".github/workflows/gate.yml: gate publish",
     ]);
     expect([...problems(sites), ...extra]).toEqual([]);
   });
