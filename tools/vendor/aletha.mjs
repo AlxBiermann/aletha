@@ -17434,6 +17434,18 @@ function runCorrect(...action) {
 const MAX_REDIRECTS = 3;
 /** Characters of an error message from the API that are printed. */
 const MESSAGE_MAX = 200;
+/**
+* The waits before the retries of a GET or GraphQL query that got a 5xx or no answer, in order:
+* three tries at most, which outlast a blip of a few seconds, not an outage.
+*/
+const RETRY_WAITS_MS = [1e3, 2e3];
+/** Retries of one client in all; beyond them a 5xx or no answer fails at its first try. */
+const MAX_RETRIES = 10;
+/**
+* How long a try of a retried call may take, its body included, before it counts as no answer:
+* twice the 10 s after which GitHub ends a request itself.
+*/
+const TRY_TIMEOUT_MS = 2e4;
 /** A refusal of the client or the token lookup: the lines to print, each naming the command. */
 var GithubFailure = class extends Error {
 	lines;
@@ -17469,6 +17481,18 @@ var CallBudgetSpent = class extends RateLimited {
 		this.name = "CallBudgetSpent";
 		this.message = `${call} not sent: all ${String(maxCalls)} calls of the budget are made`;
 		this.maxCalls = maxCalls;
+	}
+};
+/**
+* A 5xx or no answer, after the tries the client made (`call`: `<METHOD> <path>`): a `GithubFailure`
+* a caller may skip where it can do without that call.
+*/
+var TransientFailure = class extends GithubFailure {
+	call;
+	constructor(call, line) {
+		super([line]);
+		this.name = "TransientFailure";
+		this.call = call;
 	}
 };
 /** `<method> <path with query>` as printed: never the host or its port. */
@@ -17513,19 +17537,30 @@ function reasonOf$2(error) {
 async function discard(response) {
 	await response.body?.cancel().catch(() => void 0);
 }
+/** ` after <n> tries` for a request sent more than once, else nothing. */
+const afterTries = (tries) => tries > 1 ? ` after ${String(tries)} tries` : "";
 /**
 * The GitHub REST and GraphQL calls of one command, one at a time. The token goes only to the
 * origin of `base`: a redirect or a next page on another origin is refused before anything is
-* sent there. Counts every request in `calls`, a followed redirect too; never retries. A request
-* beyond `maxCalls` is not sent: `CallBudgetSpent` is thrown instead.
+* sent there. Counts every request in `calls`, a followed redirect and a retry too. With `wait`,
+* a GET or GraphQL query that gets a 5xx or no answer (none within `TRY_TIMEOUT_MS`) is sent
+* again after each wait of `RETRY_WAITS_MS`, at most `MAX_RETRIES` times per client; a REST POST
+* and any other answer (a rate limit, 401, 403, 404) are never retried. A 5xx or no answer that is
+* left is a `TransientFailure`. A request beyond `maxCalls` is not sent: `CallBudgetSpent` is
+* thrown instead.
 */
 var GithubApi = class {
 	calls = 0;
+	#retries = 0;
 	#options;
 	#origin;
 	constructor(options) {
 		this.#options = options;
 		this.#origin = new URL(options.base).origin;
+	}
+	/** True while a 5xx or no answer would still be retried: a `wait` given, retries left. */
+	get canRetry() {
+		return this.#options.wait !== void 0 && this.#retries < MAX_RETRIES;
 	}
 	/** The URL of `path` (starting with `/`) under the REST base, with `query`. */
 	url(path, query = {}) {
@@ -17535,8 +17570,9 @@ var GithubApi = class {
 	}
 	/** GETs `url` and maps its JSON with `parse`; the `Link` header's next page alongside. */
 	async get(url, parse) {
-		const { response, call } = await this.#send("GET", url);
-		const json = await this.#read(response, call);
+		const sent = await this.#send("GET", url, null, true);
+		const { response, call } = sent;
+		const json = await this.#read(sent);
 		const link = nextLink(response.headers.get("link"));
 		const next = link === null ? null : this.#urlIn(link, url, `${call}: the Link header's next page`);
 		if (next !== null && next.origin !== this.#origin) this.#refuse(`${call}: ${String(response.status)} next page on another host (${next.origin}) refused; the token is only sent to the --api-url host`);
@@ -17547,8 +17583,9 @@ var GithubApi = class {
 	}
 	/** POSTs the GraphQL `query` with `variables` to `url` and maps its JSON with `parse`. */
 	async graphql(url, body, parse) {
-		const { response, call } = await this.#send("POST", url, JSON.stringify(body));
-		const json = await this.#read(response, call);
+		const sent = await this.#send("POST", url, JSON.stringify(body), true);
+		const { response, call } = sent;
+		const json = await this.#read(sent);
 		const problem = graphqlError(json);
 		const status = String(response.status);
 		if (problem?.rateLimited === true) throw new RateLimited(`${call}: ${status}`, resetAt(response, this.#options.now()));
@@ -17563,8 +17600,9 @@ var GithubApi = class {
 	* a redirect is refused and nothing is retried, since a POST sent twice creates twice.
 	*/
 	async post(url, body, parse) {
-		const { response, call } = await this.#send("POST", url, JSON.stringify(body));
-		const json = await this.#read(response, call);
+		const sent = await this.#send("POST", url, JSON.stringify(body), false);
+		const json = await this.#read(sent);
+		const { call } = sent;
 		return this.#mapped(call, () => parse(json));
 	}
 	/** Throws a `GithubFailure` of `lines`, each after the command's name. */
@@ -17584,34 +17622,79 @@ var GithubApi = class {
 	#urlIn(value, base, what) {
 		return URL.parse(value, base) ?? this.#refuse(`${what} is not a URL`);
 	}
-	/** Sends one request, following same-origin redirects of a GET; refuses any other redirect. */
-	async #send(method, start, body) {
+	/**
+	* Sends one request, following same-origin redirects of a GET; refuses any other redirect.
+	* `retry`: a 5xx or no answer is retried as the class says.
+	*/
+	async #send(method, start, body, retry) {
 		let url = start;
 		for (let hops = 0;; hops += 1) {
 			const call = callName(method, url);
-			const { maxCalls } = this.#options;
-			if (maxCalls !== void 0 && this.calls >= maxCalls) throw new CallBudgetSpent(call, maxCalls);
-			this.calls += 1;
-			const response = await this.#fetch(url, call, {
+			const init = {
 				method,
-				headers: this.#headers(body !== void 0),
-				body: body ?? null,
+				headers: this.#headers(body !== null),
+				body,
 				redirect: "manual"
-			});
+			};
+			const { response, tries } = await this.#tried(url, call, init, retry);
 			if (response.status < 300 || response.status > 399) return {
 				response,
-				call
+				call,
+				tries
 			};
 			await discard(response);
 			url = this.#redirect(response, url, call, method === "GET" && hops < MAX_REDIRECTS);
 		}
 	}
-	/** `fetch`, with a failure to reach the host (DNS, connection, TLS) as a refusal naming the call. */
-	async #fetch(url, call, init) {
+	/** Throws `CallBudgetSpent` when `maxCalls` requests are sent, before the next one (`call`). */
+	#budget(call) {
+		const { maxCalls } = this.#options;
+		if (maxCalls !== void 0 && this.calls >= maxCalls) throw new CallBudgetSpent(call, maxCalls);
+	}
+	/**
+	* Sends `init` to `url` until it gets an answer that is not retried; how many tries it took. A
+	* retried call gives each try `TRY_TIMEOUT_MS`; a retry `maxCalls` does not cover stops before
+	* its wait.
+	*/
+	async #tried(url, call, init, retry) {
+		const retried = retry && this.#options.wait !== void 0;
+		for (let tries = 1;; tries += 1) {
+			this.#budget(call);
+			this.calls += 1;
+			const deadline = retried ? { signal: AbortSignal.timeout(TRY_TIMEOUT_MS) } : {};
+			const answer = await this.#fetch(url, {
+				...init,
+				...deadline
+			});
+			const wait = retried ? this.#retryWait(tries, answer) : null;
+			if (wait === null) return this.#answered(answer, call, tries);
+			if (answer instanceof Response) await discard(answer);
+			this.#budget(call);
+			this.#retries += 1;
+			await this.#options.wait?.(wait);
+		}
+	}
+	/** The wait in ms before trying again after `answer` on try `tries`; null: not retried. */
+	#retryWait(tries, answer) {
+		const ms = RETRY_WAITS_MS[tries - 1];
+		const transient = !(answer instanceof Response) || answer.status >= 500;
+		return ms !== void 0 && transient && this.#retries < MAX_RETRIES ? ms : null;
+	}
+	/** The response of `answer`; no answer is a `TransientFailure` naming the call and the tries. */
+	#answered(answer, call, tries) {
+		if (answer instanceof Response) return {
+			response: answer,
+			tries
+		};
+		const line = `${call}: no response: ${reasonOf$2(answer)}${afterTries(tries)}`;
+		throw new TransientFailure(call, `${this.#options.command}: ${line}`);
+	}
+	/** `fetch`; a failure to reach the host (DNS, connection, TLS) is returned as an `Error`. */
+	async #fetch(url, init) {
 		try {
 			return await this.#options.fetch(url, init);
 		} catch (error) {
-			return this.#refuse(`${call}: no response: ${reasonOf$2(error)}`);
+			return error instanceof Error ? error : new Error(String(error));
 		}
 	}
 	/** The target of the redirect `response` when `follow`; refuses another origin first. */
@@ -17638,17 +17721,29 @@ var GithubApi = class {
 		const denied = response.status === 401 || response.status === 403;
 		return this.#refuse(first, ...denied ? [this.#options.access] : []);
 	}
-	/** The body of `response`; a connection that ends while it is read is a refusal naming the call. */
+	/**
+	* The body of `response`; a connection that ends while it is read is a refusal naming the call.
+	* When the try's own deadline ended a 2xx or 5xx body, it is a `TransientFailure` instead, which
+	* uses up one retry unsent (so the retries bound the time also of bodies that stall).
+	*/
 	async #body(response, call) {
 		try {
 			return await response.text();
 		} catch (error) {
-			const status = String(response.status);
-			return this.#refuseAnswer(response, `${call}: ${status} the response ended early: ${reasonOf$2(error)}`);
+			const line = `${call}: ${String(response.status)} the response ended early: ${reasonOf$2(error)}`;
+			if (error instanceof Error && error.name === "TimeoutError" && (response.ok || response.status >= 500)) {
+				this.#retries += 1;
+				throw new TransientFailure(call, `${this.#options.command}: ${line}`);
+			}
+			return this.#refuseAnswer(response, line);
 		}
 	}
-	/** The JSON of `response`; a rate limit throws `RateLimited`, any other error a `GithubFailure`. */
-	async #read(response, call) {
+	/**
+	* The JSON of the response `sent` after `tries`; a rate limit throws `RateLimited`, a 5xx a
+	* `TransientFailure`, any other error a `GithubFailure`.
+	*/
+	async #read(sent) {
+		const { response, call } = sent;
 		const status = String(response.status);
 		if (isRateLimit(response)) {
 			await discard(response);
@@ -17661,8 +17756,9 @@ var GithubApi = class {
 		} catch {}
 		if (response.ok && json !== void 0) return json;
 		if (response.ok) this.#refuse(`${call}: ${status} the response is not JSON`);
-		const message = errorMessage$1(json, this.#options.token) ?? response.statusText;
-		return this.#refuseAnswer(response, `${call}: ${status} ${message}`);
+		const line = `${call}: ${status} ${errorMessage$1(json, this.#options.token) ?? response.statusText}${afterTries(sent.tries)}`;
+		if (response.status >= 500) throw new TransientFailure(call, `${this.#options.command}: ${line}`);
+		return this.#refuseAnswer(response, line);
 	}
 };
 // packages/cli/src/github/token.ts
@@ -25281,27 +25377,44 @@ async function listJobs(api, runs, id) {
 	}
 	return jobs;
 }
+/** Lists the jobs of `run` into `byId`; returns a `TransientFailure` or `RateLimited`, else null. */
+async function tryJobs(api, runs, run, byId) {
+	try {
+		byId.set(run.id, withJobs(run, await listJobs(api, runs, run.id)));
+		return null;
+	} catch (error) {
+		if (error instanceof TransientFailure || error instanceof RateLimited) return error;
+		throw error;
+	}
+}
 /**
 * The jobs of each run of `runs` that has finished (every attempt has a conclusion) and has none
 * yet (not reused), newest run first, one listing per run under the runs path `runs` (`withJobs`
-* decides whether it is final). A rate limit stops the calls: the runs not reached keep no jobs
-* and the limit is returned; any other error is thrown.
+* decides whether it is final). A `TransientFailure` skips that run, which keeps no jobs; one on a
+* call that started with the client's retries already spent also ends the calls, so a GitHub that
+* keeps failing costs a bounded time. A rate limit stops the calls: the runs not reached keep no
+* jobs and the limit is returned; any other error is thrown.
 */
 async function fetchJobs(api, runs, collected) {
 	const byId = new Map(collected.map((run) => [run.id, run]));
 	const todo = collected.filter(({ attempts }) => attempts.every((a) => a.jobs === void 0 && a.conclusion !== null)).sort((a, b) => b.id - a.id);
-	for (const run of todo) try {
-		byId.set(run.id, withJobs(run, await listJobs(api, runs, run.id)));
-	} catch (error) {
-		if (!(error instanceof RateLimited)) throw error;
-		return {
+	const skipped = [];
+	for (const run of todo) {
+		const couldRetry = api.canRetry;
+		const failure = await tryJobs(api, runs, run, byId);
+		if (failure instanceof RateLimited) return {
 			runs: [...byId.values()],
-			limit: error
+			limit: failure,
+			skipped
 		};
+		if (failure === null) continue;
+		skipped.push(failure);
+		if (!couldRetry) break;
 	}
 	return {
 		runs: [...byId.values()],
-		limit: null
+		limit: null,
+		skipped
 	};
 }
 // packages/cli/src/metrics/fetch.ts
@@ -25466,9 +25579,20 @@ function jobsStopLine(limit, snapshot) {
 	return `rate limit reached: ${lacking}; fetch again after ${limit.resetAt ?? "the rate limit resets (GitHub named no time)"}`;
 }
 /**
+* The lines after the counts: each jobs call `skipped` (a 5xx or no answer after the retries),
+* then how many runs lack jobs, then the stop in the jobs calls, if any, which counts them too.
+*/
+function jobsLines(skipped, limit, snapshot) {
+	const lines = skipped.map((failure) => `${failure.message}; the run is kept without jobs`);
+	if (skipped.length > 0) lines.push(`${String(skipped.length)} jobs calls failed: ${String(withoutJobs(snapshot))} runs without jobs; fetch again for their jobs`);
+	if (limit !== null) lines.push(jobsStopLine(limit, snapshot));
+	return lines;
+}
+/**
 * Fetches everything `plan` names, reusing finished runs of `previous`; on a rate limit or the
 * budget before the jobs, `stopAtRateLimit`. Either during the jobs calls ends them: the snapshot
-* keeps what they got, and the stop is returned with it.
+* keeps what they got, and the stop is returned with it, as are the runs whose jobs call failed
+* after the client's retries (kept without jobs). A 5xx or no answer anywhere else fails the fetch.
 */
 async function fetchSnapshot(api, plan, previous) {
 	const progress = {
@@ -25492,8 +25616,19 @@ async function fetchSnapshot(api, plan, previous) {
 	return {
 		snapshot: snapshotOf(plan, plan.since, pulls, progress),
 		reused: progress.reused,
-		limit: jobs.limit
+		limit: jobs.limit,
+		skipped: jobs.skipped
 	};
+}
+/**
+* Blocks for `ms` before the client retries, as the ticket tools' polls do (`sleep` in
+* `tools/lib/sh.mjs`): no GitHub event says when a failed call may work again, the client sends
+* one request at a time, and a blocked thread keeps the process alive, where the unref'd timer of
+* an `AbortSignal.timeout` would let it exit.
+*/
+function pause(ms) {
+	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+	return Promise.resolve();
 }
 function defaultContext() {
 	return {
@@ -25501,6 +25636,7 @@ function defaultContext() {
 		env: process.env,
 		fetch: (url, init) => fetch(url, init),
 		now: () => /* @__PURE__ */ new Date(),
+		wait: pause,
 		log: (line) => {
 			console.log(line);
 		},
@@ -25526,16 +25662,17 @@ async function runFetch(options, context = defaultContext()) {
 			token,
 			fetch: context.fetch,
 			now,
+			wait: context.wait,
 			...maxCalls === null ? {} : { maxCalls }
 		});
 		const previous = previousRuns(plan.out.path, `${plan.owner}/${plan.name}`);
-		const { snapshot, reused, limit } = await fetchSnapshot(api, plan, previous.runs);
+		const { snapshot, reused, limit, skipped } = await fetchSnapshot(api, plan, previous.runs);
 		writeSnapshot(plan.out, snapshot);
 		context.log(`fetched ${counts(snapshot)} of ${snapshot.repo} since ${snapshot.since}: ${plan.out.shown}`);
 		const note = previous.note === null ? "" : ` (${plan.out.shown} ${previous.note})`;
 		context.log(`reused ${String(reused)} runs${note}`);
 		context.log(`${String(api.calls)} API calls`);
-		if (limit !== null) context.log(jobsStopLine(limit, snapshot));
+		for (const line of jobsLines(skipped, limit, snapshot)) context.log(line.replaceAll(token, "***"));
 		return 0;
 	} catch (error) {
 		if (!(error instanceof MetricsFailure) && !(error instanceof GithubFailure)) throw error;
