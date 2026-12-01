@@ -64,7 +64,8 @@
     session, with the owner's login, so the side being checked ran its own checks.
   - **Commits merged under it.** 111 commits on `main` (first parent), from `1c86dee` (#355,
     2026-11-24) to `30c50cb` (#573, 2026-11-29):
-    `git log --first-parent --format='%h %ad %s' --date=short 1c86dee^..30c50cb`. No CI run tested
+    `git log --first-parent --format='%h %ad %s' --date=short --abbrev=8 1c86dee^..30c50cb`. No CI
+    run tested
     any of them alone; the first that covered their combined tree is the dispatched `gate` run at
     `30c50cb` below. The full list is in the evidence of #362 (`.aletha/evidence/362/P6.txt`).
   - **How it ended.** The minutes reset on 2026-12-01. A push to `main` runs only `gate` (#357,
@@ -76,9 +77,10 @@
       `fixtures` and `ruleset-drift` dispatched on the same commit: green. `audit`: red for an
       advisory published meanwhile, not for a merged change (#574, the `main-red` issue). `metrics`:
       red for a GitHub 502 on one jobs call (#576).
-    - PR #575 (#574) updated `pnpm-lock.yaml`: `gate`, `gate-exec`, `workflow-lint`,
-      `evidence-link` and `audit` green
-      ([run 46719417041](https://github.com/AlxBiermann/aletha/actions/runs/46719417041)),
+    - PR #575 (#574) updated `pnpm-lock.yaml`: `gate`, `gate-exec`, `workflow-lint` and
+      `evidence-link` green
+      ([run 46719417041](https://github.com/AlxBiermann/aletha/actions/runs/46719417041)), `audit`
+      green ([run 46719416948](https://github.com/AlxBiermann/aletha/actions/runs/46719416948)),
       `protected-paths` red as designed for a protected file; merged on 2026-12-01 as `2f58bc2`
       with the owner's approving review, a normal squash merge without the bypass.
     - 2026-12-01T19:24Z, `push` on `main` at `2f58bc2`: `gate` green, the other jobs skipped by
