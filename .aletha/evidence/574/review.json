@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 574,
+  "reviewer": "omp task Ticket574.Review574",
+  "changedHash": "503b9ae7e54f2f94ebc722e3a1ca1abb2868c49ed78c462aaa0f26b43bb72285",
+  "verdict": "changes-requested",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/574/evidence.json",
+      "line": null,
+      "summary": "Proof criterion P2 (`pnpm gate --phase static` exits 0) has no run in evidence.json and no P2.txt, unlike other tickets such as #105, #107 and #110 that record their gate criterion; capture it with `node tools/evidence.mjs run P2 \"static gate is green\" -- pnpm gate --phase static`.",
+      "resolution": "fixed"
+    }
+  ]
+}
