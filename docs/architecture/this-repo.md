@@ -1,7 +1,7 @@
 # This repo vs. the product
 
-This repo runs Aletha on itself, with six deliberate differences; the last one is temporary
-([Actions out of minutes](actions-out-of-minutes.md)).
+This repo runs Aletha on itself, with five deliberate differences; a sixth, temporary one ended on
+2026-12-01 ([Actions out of minutes](actions-out-of-minutes.md)).
 
 - **Auto-merge override.** This repo auto-merges PRs without protected paths from day 1 instead of
   from level 3; the override in `.aletha/policy.json` (`autoMerge.override`) does not expire.
