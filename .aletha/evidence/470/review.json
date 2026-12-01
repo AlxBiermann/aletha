@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 470,
+  "reviewer": "omp task Ticket470.Review470",
+  "changedHash": "a387f51aee9631552500128a056480db9e8ca381f9557ef88c73c34fa859b52a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/470/summary.md",
+      "line": 10,
+      "summary": "The claim that `publish` is not required 'so it blocks no merge' is false on ship's merge path: `shipPlan` sets `wait: \"all\"` (tools/ticket/plan.mjs:165) and `waitForChecks` then watches every check with `--fail-fast`, so a red `publish` (API or artifact hiccup) or a `failure` aletha/* run makes ship refuse and disarm auto-merge. Re-running only the failed `publish` can never succeed, because the artifact name carries the new run_attempt. Fix: say this in the summary and in check-runs.md (re-run all jobs), or file a follow-up so ship's all-checks wait ignores `publish`/`aletha/*`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/470/summary.md",
+      "line": 18,
+      "summary": "The optional owner step 'make the three check runs required' leaves out that aletha/evidence is `failure` on every pull request whose branch is not a ticket branch: the evidence row skips there and any skip makes the group fail (packages/core/src/gate-group.ts:36). Requiring it would block every non-`agent/` PR that `gate` lets through today. Fix: state that consequence in the step, or limit `publish` and the results steps to ticket branches.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/check-runs.md",
+      "line": 122,
+      "summary": "'This repo' explains the red aletha/evidence only for pushes, not for this repository's non-ticket-branch PRs, which `publish` does run on. Line 117's 'blocks no merge' has the same inaccuracy as the summary about ship's all-checks wait. Fix: add both points.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/gate.yml",
+      "line": 147,
+      "summary": "The upload step has no `continue-on-error`, so an artifact-service failure or exhausted artifact storage now turns the required `gate` red, which contradicts 'keeps deciding exactly as before'. Fix: add `continue-on-error: true` (a missing artifact already fails `publish` at the download) plus a rejecting mutation in check-runs-workflow.test.mjs, or correct the summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ci/check-runs-workflow.test.mjs",
+      "line": 85,
+      "summary": "`permissionProblems` reads `granted.checks`, so `permissions: write-all` on a job other than `gate` (for example `workflow-lint`, which checks out the PR) passes 'only publish can write checks'; the P5 grep misses it too. Fix: treat any string permissions value other than `read-all` as granting checks, and add that mutation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/security-checks.md",
+      "line": 89,
+      "summary": "The per-event job table, which the text says workflows.test.mjs holds, has no `publish` column, although the test's table now has one. Fix: add `publish` (runs on this repository's PRs, skipped otherwise).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/check-runs-workflow.test.mjs",
+      "line": 106,
+      "summary": "`isolationProblems` checks only a checkout's `ref`. It would not catch `with.repository` pointing at the head repo, or `cache:` on `publish`'s setup-node (which restores a cache saved from the PR's own scope into the job that holds `checks: write`). Fix: pin the checkout's `with` exactly and reject `cache` in `publish`.",
+      "resolution": "fixed"
+    }
+  ]
+}

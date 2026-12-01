@@ -1,0 +1,65 @@
+✔ feature-map
+✔ map-drift
+
+gate: GREEN
+{
+  "schema": 1,
+  "head": "632bcf1ead79a93f6358b1efc521482cbc94f42b",
+  "config": {
+    "path": ".aletha/gate.json",
+    "sha256": "5b9e2ee884476bc65a5a6b407809edb23bac4fddff2e49ea0788699b715de161"
+  },
+  "green": true,
+  "checks": [
+    {
+      "id": "feature-map",
+      "status": "pass",
+      "seconds": 0.122,
+      "group": "feature-map"
+    },
+    {
+      "id": "map-drift",
+      "status": "pass",
+      "seconds": 0.147,
+      "group": "feature-map"
+    }
+  ],
+  "groups": [
+    {
+      "group": "guardrails",
+      "name": "aletha/guardrails",
+      "conclusion": "failure",
+      "checks": [
+        "lint",
+        "boundaries",
+        "ratchet"
+      ],
+      "missing": [
+        "lint",
+        "boundaries",
+        "ratchet"
+      ]
+    },
+    {
+      "group": "evidence",
+      "name": "aletha/evidence",
+      "conclusion": "failure",
+      "checks": [
+        "evidence"
+      ],
+      "missing": [
+        "evidence"
+      ]
+    },
+    {
+      "group": "feature-map",
+      "name": "aletha/feature-map",
+      "conclusion": "success",
+      "checks": [
+        "feature-map",
+        "map-drift"
+      ],
+      "missing": []
+    }
+  ]
+}
