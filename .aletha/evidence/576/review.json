@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 576,
+  "reviewer": "omp task subagent (Ticket576.Review576, Ticket576.Rereview576, Ticket576.Rereview576b)",
+  "changedHash": "291ede6a0066375a343a4d96c8b604a939d64a436c6d091059cbf44fc1ad1cf7",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/github/client.ts",
+      "line": 364,
+      "summary": "The new 30 s per-try deadline also aborts body reads, and `#body` turns that abort into a plain `GithubFailure` ('the response ended early'), so a jobs call whose body stalls more than 30 s fails the whole fetch with exit 1 instead of being retried and skipped (before, the limit was Node's 300 s); treat an abort by the client's own deadline as no answer (a `TransientFailure` that is retried).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/576/summary.md",
+      "line": 12,
+      "summary": "The worst-case bound ('about 5 minutes' when tries hang) counts only the 10 retries: after the retry cap, every further hanging jobs call still waits its 30 s deadline and is skipped, so a sustained hang costs 30 s per remaining run and can run into `timeout-minutes: 15`; state the bound correctly here and in docs/architecture/metrics-github-snapshot.md:77, or stop the jobs calls once the retry cap is spent.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/github/client.ts",
+      "line": 208,
+      "summary": "`graphql()` always passes `retry=true`, so whether a call is safe to retry depends only on the caller passing no `wait`, and a future GraphQL mutation with a wait would be sent twice; only allow the retry for queries.",
+      "resolution": "wontfix: every GraphQL call of the client is a query; recorded under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/metrics-github-snapshot.md",
+      "line": 74,
+      "summary": "The doc says a call that still fails ends with ' after 3 tries', but after the 10-retry cap such a call fails at its first try with no suffix, and a retry the budget does not cover is reported as '--max-calls … reached before <call>; not sent' although that call was sent and got a 5xx; describe both cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/metrics-fetch.md",
+      "line": 143,
+      "summary": "The harness section says the driver shows 'three tries … with the real waits of 1 s and 2 s', but the driver checks only the three requests, not the waits (checklist 10); either check the time spent or drop the claim about the waits.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/metrics/jobs.ts",
+      "line": 116,
+      "summary": "The jobs calls stop right after the jobs call that spends the last retry, not at the next failing one as summary.md:9 and the docs say, so a few runs with a lasting 502 drop the jobs of every later run; fix by reading `api.canRetry` before the call and breaking only if it was already false (same time bound), or else reword summary.md, metrics-fetch.md and metrics-github-snapshot.md to say the call that spends the last retry ends the jobs calls.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/github/client.ts",
+      "line": 381,
+      "summary": "A 401/403/404 whose body the 20 s deadline cuts short becomes a skippable TransientFailure, so a jobs call is skipped with exit 0 against ticket item 3; fix by taking the TimeoutError path only for 2xx and 5xx answers and refusing 401/403/404 through `#refuseAnswer` as before, with a test.",
+      "resolution": "fixed"
+    }
+  ]
+}

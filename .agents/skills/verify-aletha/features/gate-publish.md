@@ -4,7 +4,7 @@ covers:
   - "packages/cli/src/gate/publish*"
   - "packages/cli/src/github/client.ts"
   - "fixtures/gate/results/**"
-last_verified: 2026-11-28
+last_verified: 2026-12-01
 status: verified
 ---
 
@@ -45,3 +45,4 @@ Then, with the same step: a stub that answers 403 (three requests, the refusal t
 - Only the last component of the path is refused as a symbolic link; the directories above it are the workflow's own (`$RUNNER_TEMP/aletha-gate-results`, made by the download step).
 - The unit tests cover what the driver does not: `packages/core/src/check-run.test.ts` (titles, the fence, the cut at the limit and one byte above it), `packages/cli/src/gate/publish.test.ts` (a stub `fetch`: one refused request among three, a rate limit, a directory and a FIFO at the path, a file that is not JSON, the forged group lists, a key of the file's choosing in the output, the event file ignored) and `packages/cli/src/github/client.test.ts` (`post`: a redirect refused, the rate limit).
 - The client's optional call budget `maxCalls` (#560: `CallBudgetSpent` before a request beyond it, unsent) is set only by `metrics fetch --max-calls`; `gate publish` sets none, so its three requests go out as before.
+- The client's retries of a 5xx or no answer (#576) need a `wait` and cover only GET and GraphQL queries; `gate publish` sends REST POSTs and sets no wait, so a 5xx or no answer is printed once, as before, never sent again (a POST sent twice would create two check runs). Its message is unchanged: ` after <n> tries` appears only on a call that was retried.

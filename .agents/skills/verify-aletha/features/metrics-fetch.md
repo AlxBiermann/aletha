@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "packages/cli/src/metrics/jobs.ts"
   - "fixtures/metrics/api/**"
-last_verified: 2026-11-28
+last_verified: 2026-12-01
 status: verified
 ---
 
@@ -48,7 +48,8 @@ status: verified
   #257) still parses. A job listing that is not final (a job without a start or end, a job of an
   attempt the listing did not name) adds no jobs to that run at all; a job listed again with the
   same name, start and end (one a "re-run failed jobs" attempt took over) is kept once, at its
-  first attempt. Any other error of a jobs call exits 1 and writes nothing, as for every call.
+  first attempt. A jobs call that gets a 5xx or no answer after the retries keeps the run without
+  `jobs` (below); any other error of a jobs call exits 1 and writes nothing, as for every call.
   Sorted (jobs by start, then end, then name), keys in that order: two fetches of the same data
   differ only in `fetchedAt`.
   Written to a temp file and renamed.
@@ -66,6 +67,18 @@ status: verified
   plus the needed access on 401 and 403), a response without the expected fields (naming call and
   key path), a redirect or a next page on another host, a host that does not answer, a single day
   above 1000 runs. None of them touches an existing snapshot.
+- Server errors and no answer (#576): a GET or GraphQL query that gets a 5xx or no answer (a
+  failed connection, or none within 20 s per try) is tried again after 1 s, then after 2 s, at
+  most 10 retries per fetch (a 2xx or 5xx body the 20 s cut short uses up one, unsent); nothing
+  else is retried (no rate limit, no 401, 403 or 404). A call that still fails after retries says
+  ` after 3 tries`; once the retries are spent such a call fails at its first try. On a run's jobs
+  call the run is kept without `jobs` and the fetch goes on, until a jobs call that started with
+  the retries already spent fails, which also ends the jobs calls; after `<n> API calls` it prints
+  `metrics fetch: GET …/runs/<id>/jobs?filter=all&per_page=100: 502 Server Error after 3 tries; the run is kept without jobs`
+  per such call and last `<k> jobs calls failed: <n> runs without jobs; fetch again for their jobs`
+  (followed by the rate-limit or `--max-calls` line when the jobs calls also stopped), exit 0. On
+  the PR list, a runs listing or an attempt it exits 1 and writes nothing, as before. Every retry
+  counts against `--max-calls`; a retry beyond the budget is not sent and not waited for.
 - A rate limit (429; 403 with no requests left or `retry-after`; GraphQL `RATE_LIMITED`) on the
   PR list, a runs listing or an attempt stops at once, without retry, naming the call, the calls
   made and the reset time, and exits 1. When whole UTC days were complete (only in the per-day
@@ -128,7 +141,13 @@ repo with a GitHub `origin` and that this repository git-ignores the default pat
 `5 API calls`, `--max-calls 5 reached: 1 runs without jobs; fetch again for their jobs`, run 500
 without jobs in the file), `--max-calls 3` in another (exit 1, three requests, the stop before
 `GET …/runs/501/attempts/1` and `nothing written`, no file) and `--max-calls 0` (exit 1, no
-request, the refusal).
+request, the refusal); then a 502 on every try of the jobs of run 500 in a temp git repo (exit 0,
+`8 API calls`, three tries of that call (the CLI waits 1 s and 2 s between them; the driver checks the requests), the line per skipped
+call and `1 jobs calls failed: 1 runs without jobs; fetch again for their jobs` last), followed
+by `metrics summary --ref HEAD --until 2026-11-04 --window 3 --github snapshot.json` there
+(exit 0, `not measured: CI minutes (1 run without job data started in the window or the day before)`),
+and a 403 that is no rate limit on the same call in a fresh directory (exit 1, the call with
+`403 Resource not accessible by integration` and the access line, that call sent once, no file).
 
 ## Gotchas
 
@@ -143,7 +162,13 @@ request, the refusal).
   runs, a same-host redirect (followed and counted), a next page on another host, the rate limits
   and the partial write, `GH_TOKEN` and GitHub Enterprise Server, and `--max-calls`: a stop in
   the jobs calls and the next fetch, before an attempts call, in the per-day listings, at a
-  redirect hop, and the refused values (`0`, `-1`, `1.5`, `abc`, empty, `1e3`).
+  redirect hop, and the refused values (`0`, `-1`, `1.5`, `abc`, empty, `1e3`); and the retries
+  (#576) with an injected wait that returns at once: a 502 answered on the retry, a 502 on every
+  try of a jobs call and of the runs list, a 503 on the PR list, no answer on a jobs call, 401,
+  403 and 404 on a jobs call (one try), the jobs calls ending once the retries are spent, and
+  `--max-calls` across retries; the client alone in `packages/cli/src/github/client.test.ts` (the
+  waits, the cap of 10 retries, the per-try signal, a body its deadline cut short, no retry of a
+  POST, a rate limit or without a wait).
 - The client (`packages/cli/src/github/client.ts`) is shared with `correct fetch` and, through its
   REST `post`, with `gate publish` (#467; feature map `gate-publish`). Since #467 an answer whose
   body ends while it is read is a refusal naming the call
@@ -152,6 +177,10 @@ request, the refusal).
   before the message is cut to 200 characters. The steps around it, the option checks in their
   order, the `--repo` and `--out` defaults and the write through a temp file, are shared with
   `correct fetch` in `packages/cli/src/github/snapshot-fetch.ts` (#110).
+- The wrapper of the daily run, `tools/ci/metrics-fetch.mjs` (protected), knows only the
+  rate-limit lines: a fetch that kept runs without jobs after a 5xx (#576) exits 0 and is a
+  complete fetch to it, without a warning or a job-summary note; the next daily run, restoring the
+  snapshot from the cache, asks again for those jobs.
 - GitHub clears a run's `pull_requests` once the PR's branch is deleted, so runs are matched to
   PRs by `headBranch`/`headSha` against `headRefName`/`headSha`, never by `pull_requests`.
 - The snapshot holds no logins, names or e-mail addresses; it does hold branch names, SHAs and

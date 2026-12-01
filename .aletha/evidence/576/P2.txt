@@ -1,0 +1,155 @@
+## fetch: two GraphQL pages (the second ends before --since), one runs page, one earlier attempt, the jobs of each run, newest first
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 2 runs) of acme/widgets since 2026-11-01: snapshot.json
+reused 0 runs
+6 API calls
+exit 0
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100, GET /repos/acme/widgets/actions/runs/501/attempts/1, GET /repos/acme/widgets/actions/runs/501/jobs?filter=all&per_page=100, GET /repos/acme/widgets/actions/runs/500/jobs?filter=all&per_page=100
+ok
+
+the snapshot equals fixtures/metrics/api/expected-snapshot.json but for fetchedAt; no token, no login
+
+## fetch again into the same file: both runs finished there with jobs, so neither their attempts nor their jobs are asked for
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 2 runs) of acme/widgets since 2026-11-01: snapshot.json
+reused 2 runs
+3 API calls
+exit 0
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100
+ok
+
+the snapshot equals fixtures/metrics/api/expected-snapshot.json but for fetchedAt; no token, no login
+
+## 401: the error and the access it needs; the snapshot stays as it was
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+metrics fetch: POST /graphql: 401 Bad credentials
+metrics fetch: the token needs read access to Pull requests, Actions and Contents (in a workflow: `permissions: { contents: read, pull-requests: read, actions: read }`)
+exit 1
+stub saw: POST /graphql
+ok
+
+401: snapshot.json is byte-identical
+
+## a runs response without workflow_runs names the call and the field
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+metrics fetch: GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100: the response lacks the expected fields:
+  workflow_runs: required
+exit 1
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100
+ok
+
+no workflow_runs: snapshot.json is byte-identical
+
+## a redirect to another host is refused; nothing is sent there
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+metrics fetch: GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100: 302 redirect to another host (http://elsewhere.invalid) refused; the token is only sent to the --api-url host
+exit 1
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100
+ok
+
+redirect: snapshot.json is byte-identical
+
+## a rate limit on a jobs call: the snapshot is written without those jobs; exit 0
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 1 runs) of acme/widgets since 2026-11-01: snapshot.json
+reused 0 runs
+6 API calls
+rate limit reached: 1 runs without jobs; fetch again after 2026-11-23T13:00:00.000Z
+exit 0
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100, GET /repos/acme/widgets/actions/runs/501/attempts/1, GET /repos/acme/widgets/actions/runs/501/jobs?filter=all&per_page=100, GET /repos/acme/widgets/actions/runs/500/jobs?filter=all&per_page=100
+ok
+
+the snapshot holds the jobs of run 501; run 500 has none
+
+## the next fetch reuses run 501 and asks only for the jobs of run 500
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 2 runs) of acme/widgets since 2026-11-01: snapshot.json
+reused 1 runs
+4 API calls
+exit 0
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100, GET /repos/acme/widgets/actions/runs/500/jobs?filter=all&per_page=100
+ok
+
+the snapshot equals fixtures/metrics/api/expected-snapshot.json but for fetchedAt; no token, no login
+
+## --max-calls 5: the sixth call (the jobs of run 500) is not sent; exit 0
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --max-calls 5 --api-url <stub>   (cwd: temp dir)
+fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 1 runs) of acme/widgets since 2026-11-01: snapshot.json
+reused 0 runs
+5 API calls
+--max-calls 5 reached: 1 runs without jobs; fetch again for their jobs
+exit 0
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100, GET /repos/acme/widgets/actions/runs/501/attempts/1, GET /repos/acme/widgets/actions/runs/501/jobs?filter=all&per_page=100
+ok
+
+the snapshot holds the jobs of run 501; run 500 has none
+
+## --max-calls 3: the attempts call is not sent; nothing written; exit 1
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --max-calls 3 --api-url <stub>   (cwd: temp dir)
+metrics fetch: --max-calls 3 reached before GET /repos/acme/widgets/actions/runs/501/attempts/1; not sent
+metrics fetch: nothing written: no part of the range was complete; snapshot.json stays as it was; run it with a higher --max-calls
+exit 1
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100
+ok
+
+--max-calls 3: no snapshot.json written
+
+## --max-calls 0 is refused before any call
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --max-calls 0 --api-url <stub>   (cwd: temp dir)
+metrics fetch: --max-calls must be a whole number from 1 on, got "0"
+exit 1
+stub saw: 
+ok
+
+## a 502 on every try of the jobs of run 500: the run is kept without jobs; exit 0
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 1 runs) of acme/widgets since 2026-11-01: snapshot.json
+reused 0 runs
+8 API calls
+metrics fetch: GET /repos/acme/widgets/actions/runs/500/jobs?filter=all&per_page=100: 502 Server Error after 3 tries; the run is kept without jobs
+1 jobs calls failed: 1 runs without jobs; fetch again for their jobs
+exit 0
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100, GET /repos/acme/widgets/actions/runs/501/attempts/1, GET /repos/acme/widgets/actions/runs/501/jobs?filter=all&per_page=100, GET /repos/acme/widgets/actions/runs/500/jobs?filter=all&per_page=100, GET /repos/acme/widgets/actions/runs/500/jobs?filter=all&per_page=100, GET /repos/acme/widgets/actions/runs/500/jobs?filter=all&per_page=100
+ok
+
+## metrics summary reads that snapshot and names what the run without jobs leaves out
+$ aletha metrics summary --ref HEAD --until 2026-11-04 --window 3 --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-12-01T19:51:16Z; not compared: no GitHub origin remote
+
+2026-11-04: 3 days, 2026-11-02 to 2026-11-04
+  changes 0
+  revert rate - (0 of 0: no changes in the window)
+  unresolved reverts 0
+  evidence share - (0 of 0: no changes in the window)
+  media evidence share - (0 of 0: no changes in the window)
+  flake rate 0.0000 (0 of 1 CI attempts)
+  lead time - (0 of 0 changes: no changes in the window)
+  not measured: CI minutes (1 run without job data started in the window or the day before)
+  not measured: tokens (no data source; see #256)
+exit 0
+ok
+
+## a 403 on the jobs of run 500 fails the fetch as before: one try, exit 1
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+metrics fetch: GET /repos/acme/widgets/actions/runs/500/jobs?filter=all&per_page=100: 403 Resource not accessible by integration
+metrics fetch: the token needs read access to Pull requests, Actions and Contents (in a workflow: `permissions: { contents: read, pull-requests: read, actions: read }`)
+exit 1
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100, GET /repos/acme/widgets/actions/runs/501/attempts/1, GET /repos/acme/widgets/actions/runs/501/jobs?filter=all&per_page=100, GET /repos/acme/widgets/actions/runs/500/jobs?filter=all&per_page=100
+ok
+
+403: the jobs of run 500 were asked once; no snapshot.json written
+
+## defaults: the repository of the origin remote, the snapshot under .aletha/.cache/
+$ GITHUB_TOKEN=<dummy> aletha metrics fetch --since 2026-11-01 --api-url <stub>   (cwd: temp dir)
+fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 2 runs) of acme/widgets since 2026-11-01: .aletha/.cache/metrics/github.json
+reused 0 runs
+6 API calls
+exit 0
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100, GET /repos/acme/widgets/actions/runs/501/attempts/1, GET /repos/acme/widgets/actions/runs/501/jobs?filter=all&per_page=100, GET /repos/acme/widgets/actions/runs/500/jobs?filter=all&per_page=100
+ok
+
+the snapshot equals fixtures/metrics/api/expected-snapshot.json but for fetchedAt; no token, no login
+
+.aletha/.cache/metrics/github.json is git-ignored in this repository
+
+drive metrics-fetch: ok
