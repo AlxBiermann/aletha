@@ -86,12 +86,12 @@
     workflows as GitHub does (`tools/ci/workflow-sim.mjs`, `workflow-expr.mjs`,
     `workflow-yaml.mjs`; no YAML dependency, the `actions-pinned` grammar keeps the files simple):
 
-    | `gate.yml` run          | `gate` | `gate-exec` | `evidence-link`              | `workflow-lint` | `main-red`             |
-    | ----------------------- | ------ | ----------- | ---------------------------- | --------------- | ---------------------- |
-    | pull request            | runs   | runs        | runs (this repository's PRs) | runs            | never                  |
-    | push to `main`          | runs   | skipped     | skipped                      | skipped         | when `gate` fails      |
-    | dispatch on `main`      | runs   | runs        | skipped                      | runs            | when any of them fails |
-    | dispatch on another ref | runs   | runs        | skipped                      | runs            | never                  |
+    | `gate.yml` run          | `gate` | `gate-exec` | `evidence-link`              | `publish`                    | `workflow-lint` | `main-red`             |
+    | ----------------------- | ------ | ----------- | ---------------------------- | ---------------------------- | --------------- | ---------------------- |
+    | pull request            | runs   | runs        | runs (this repository's PRs) | runs (this repository's PRs) | runs            | never                  |
+    | push to `main`          | runs   | skipped     | skipped                      | skipped                      | skipped         | when `gate` fails      |
+    | dispatch on `main`      | runs   | runs        | skipped                      | skipped                      | runs            | when any of them fails |
+    | dispatch on another ref | runs   | runs        | skipped                      | skipped                      | runs            | never                  |
 
     A push to `main` runs only the static `gate`: the ruleset requires a branch that is up to date
     with `main` and merges by squash, so the merge commit's tree is the PR head's, which

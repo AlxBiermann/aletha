@@ -74,19 +74,31 @@ function stepRuns(step, github, { install = "success", failed = false } = {}) {
   return truthy(evaluate(source, context, functions));
 }
 
+/**
+ * The permissions block `value` as an object: a string form (`read-all`, `write-all`) grants every
+ * scope at that level, written here as its `checks` and `contents`.
+ */
+function scopes(value) {
+  if (typeof value !== "string") return value ?? {};
+  const level = value === "read-all" ? "read" : value;
+  return { checks: level, contents: level };
+}
+
 /** Who may write what: only `publish`, and only checks. */
 function permissionProblems(workflow) {
   const problems = [];
-  for (const [key, value] of Object.entries(workflow.permissions ?? {})) {
+  const top = scopes(workflow.permissions);
+  for (const [key, value] of Object.entries(top)) {
     if (value !== "read") problems.push(`the workflow's permissions grant ${key}: ${value}`);
   }
   for (const [id, job] of Object.entries(workflow.jobs)) {
-    const granted = job.permissions ?? workflow.permissions ?? {};
-    if (id !== "publish" && granted.checks !== undefined) {
+    const granted = job.permissions === undefined ? top : scopes(job.permissions);
+    if (id !== "publish" && granted.checks !== undefined && granted.checks !== "read") {
       problems.push(`job ${id} has checks: ${granted.checks}`);
     }
   }
-  const gate = workflow.jobs.gate.permissions ?? workflow.permissions ?? {};
+  const gate =
+    workflow.jobs.gate.permissions === undefined ? top : scopes(workflow.jobs.gate.permissions);
   for (const [key, value] of Object.entries(gate)) {
     if (value !== "read")
       problems.push(`job gate, which reads the pull request, has ${key}: ${value}`);
@@ -98,20 +110,37 @@ function permissionProblems(workflow) {
   return problems;
 }
 
+/** The one checkout `publish` may make: the default branch, into base/, without credentials. */
+const PUBLISH_CHECKOUT_WITH = { ref: DEFAULT_BRANCH, path: "base", "persist-credentials": "false" };
+
+/** What a step of `publish` does that could bring the pull request's code or files in. */
+function stepIntake(step) {
+  const action = String(step.uses ?? "");
+  const problems = [];
+  if (
+    action.startsWith("actions/checkout@") &&
+    JSON.stringify(step.with) !== JSON.stringify(PUBLISH_CHECKOUT_WITH)
+  ) {
+    problems.push(`publish checks out ${JSON.stringify(step.with)}`);
+  }
+  if (step.with?.cache !== undefined) {
+    problems.push(`publish restores a cache in ${JSON.stringify(step.name ?? action)}`);
+  }
+  if (step.run !== undefined && step.name !== PUBLISH_STEP) {
+    problems.push(`publish runs ${JSON.stringify(step.name ?? step.run)}`);
+  }
+  return problems;
+}
+
 /** `publish` never meets the pull request's code, and only its publishing step gets the token. */
 function isolationProblems(job) {
   const problems = [];
   for (const step of job.steps ?? []) {
-    const action = String(step.uses ?? "");
-    if (action.startsWith("actions/checkout@") && step.with?.ref !== DEFAULT_BRANCH) {
-      problems.push(`publish checks out ${String(step.with?.ref)}`);
-    }
-    if (step.run !== undefined && step.name !== PUBLISH_STEP) {
-      problems.push(`publish runs ${JSON.stringify(step.name ?? step.run)}`);
-    }
+    problems.push(...stepIntake(step));
     for (const { path, text } of strings(step)) {
       if (TOKEN.test(text) && !(step.name === PUBLISH_STEP && path === "env.GITHUB_TOKEN")) {
-        problems.push(`publish hands the token to ${JSON.stringify(step.name ?? action)} ${path}`);
+        const name = step.name ?? String(step.uses ?? "");
+        problems.push(`publish hands the token to ${JSON.stringify(name)} ${path}`);
       }
     }
   }
@@ -173,6 +202,9 @@ function resultsStepProblems(job) {
   const name = stepNamed(TEMPLATE.jobs.publish, DOWNLOAD_STEP).with.name;
   if (upload?.with?.name !== name || upload.with.path !== RESULTS_FILE) {
     problems.push(`${UPLOAD_STEP} uploads another name or file than publish downloads`);
+  }
+  if (upload?.["continue-on-error"] !== "true") {
+    problems.push(`${UPLOAD_STEP} can fail the gate job`);
   }
   return problems;
 }
@@ -256,12 +288,39 @@ describe(".github/workflows/gate.yml publishes the three check runs", () => {
       "the workflow's permissions grant checks: write",
     ],
     [
+      "write-all on another job",
+      [
+        "    if: github.event_name != 'push'\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      contents: read\n    steps:",
+        "    if: github.event_name != 'push'\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions: write-all\n    steps:",
+      ],
+      "job workflow-lint has checks: write-all",
+    ],
+    [
       "publish checking out the pull request",
       [
         PUBLISH_CHECKOUT,
         PUBLISH_CHECKOUT.replace(DEFAULT_BRANCH, "${{ github.event.pull_request.head.sha }}"),
       ],
-      "publish checks out ${{ github.event.pull_request.head.sha }}",
+      'publish checks out {"ref":"${{ github.event.pull_request.head.sha }}","path":"base","persist-credentials":"false"}',
+    ],
+    [
+      "publish checking out the pull request's repository",
+      [
+        PUBLISH_CHECKOUT,
+        PUBLISH_CHECKOUT.replace(
+          "          path: base\n",
+          "          path: base\n          repository: ${{ github.event.pull_request.head.repo.full_name }}\n",
+        ),
+      ],
+      'publish checks out {"ref":"${{ github.event.repository.default_branch }}","path":"base","repository":"${{ github.event.pull_request.head.repo.full_name }}","persist-credentials":"false"}',
+    ],
+    [
+      "publish restoring a cache",
+      [
+        "          node-version-file: base/.nvmrc\n      - name: Take",
+        "          node-version-file: base/.nvmrc\n          cache: pnpm\n      - name: Take",
+      ],
+      'publish restores a cache in "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1"',
     ],
     [
       "publish handing the token to the download",
@@ -270,6 +329,14 @@ describe(".github/workflows/gate.yml publishes the three check runs", () => {
         "          path: ${{ runner.temp }}/aletha-gate-results\n          github-token: ${{ github.token }}\n",
       ],
       `publish hands the token to "${DOWNLOAD_STEP}" with.github-token`,
+    ],
+    [
+      "an upload that can turn gate red",
+      [
+        "        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n        continue-on-error: true\n        with:\n          name: aletha-gate-results",
+        "        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n        with:\n          name: aletha-gate-results",
+      ],
+      `${UPLOAD_STEP} can fail the gate job`,
     ],
     [
       "publish on a fork pull request",

@@ -102,9 +102,9 @@ of the workflow a repository installs ([gate-workflow.md](gate-workflow.md)), in
   and only on pull requests of this repository, the step `Check-run results` runs the default
   branch's launcher over the grouped rows (`node base/tools/gate/launch.mjs --phase static --only <grouped rows> --root pr --results "$RUNNER_TEMP/aletha-gate.json"`)
   with `continue-on-error: true`, so it never decides `gate`. The next step uploads the file as
-  the artifact `aletha-gate-results-<attempt>`. This job loads the pull request's protected tool
-  config and binaries, and code run there could write `$GITHUB_ENV` for every later step of the
-  job, so it never gets a write permission.
+  the artifact `aletha-gate-results-<attempt>`, also with `continue-on-error: true`. This job
+  loads the pull request's protected tool config and binaries, and code run there could write
+  `$GITHUB_ENV` for every later step of the job, so it never gets a write permission.
 - **Job `publish`** (`needs: gate`, also after a red `gate`; pull requests of this repository
   only) is the only job with `checks: write`. It checks out only the default branch, installs
   nothing, downloads the artifact into `$RUNNER_TEMP/aletha-gate-results`, and runs the default
@@ -114,14 +114,22 @@ of the workflow a repository installs ([gate-workflow.md](gate-workflow.md)), in
 - **No results file, or a bad one.** The download fails, or `gate publish` refuses the file: the
   job `publish` is red and no check run appears. Nothing is published as `failure` then: a
   verdict without a valid file would be the publisher's guess. A missing check run never counts
-  as green, and `publish` is no required check, so it blocks no merge.
+  as green. `publish` is no required check, so GitHub lets such a pull request merge, but
+  `ticket.mjs ship` waits for every check of the pull request and stops on a red `publish`, as on
+  any red check. Re-run all jobs of the run, not only `publish`: the artifact's name carries the
+  run attempt, so a re-run of `publish` alone finds no file.
 - **A base without groups.** Rows and groups come from the default branch's `.aletha/gate.json`.
   While it has none (the runs of #470's own pull request), each check run is `neutral`, titled
   `no check in group <group>`, its summary saying the gate config has no check in the group: no
   group was judged, which is no green verdict.
-- **Not on a push, a dispatch or a fork.** On a push to `main` the `evidence` row skips (no ticket
-  branch), so `aletha/evidence` would be `failure` on every commit; a fork's token cannot write
-  checks.
+- **A branch that is no ticket branch.** The `evidence` row skips there (nothing to check), and a
+  skipped check makes its group `failure` (fail closed), so `aletha/evidence` is `failure` on
+  every pull request of this repository whose branch does not start with `branchPrefix`, while
+  `gate` is green.
+- **Not on a push, a dispatch or a fork.** On a push to `main` the `evidence` row skips for the
+  same reason, so `aletha/evidence` would be `failure` on every commit; a fork's token cannot
+  write checks.
 - **Published, not required.** The ruleset on `main` requires `gate`, `gate-exec` and
   `workflow-lint` only. Requiring the three names is the owner's change to
-  `.github/ruleset-main.json`, applied with `node tools/setup/github.mjs --apply`.
+  `.github/ruleset-main.json`, applied with `node tools/setup/github.mjs --apply`; requiring
+  `aletha/evidence` blocks every pull request from a branch that is no ticket branch.
