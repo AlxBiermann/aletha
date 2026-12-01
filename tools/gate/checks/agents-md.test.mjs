@@ -149,6 +149,11 @@ describe("configIds", () => {
     ],
     ["an empty id", JSON.stringify({ checks: [{ id: "" }] }), /checks\[0\] has no "id"$/],
     ["null", "null", /no "checks" list$/],
+    [
+      "an empty checks list",
+      JSON.stringify({ checks: [] }),
+      /^\.aletha\/gate\.json: "checks" lists no row$/,
+    ],
   ])("refuses a gate.json with %s, naming the file", (_, text, error) => {
     expect(configIds(text, GATE_CONFIG).error).toMatch(error);
   });
@@ -218,6 +223,22 @@ describe("check", () => {
     expect(judge("`gate:format`", { judged: "{" }).output).toMatch(
       /^\.aletha\/gate\.json: not JSON \(/,
     );
+    expect(judge("`gate:format`", { judged: config() }).output).toBe(
+      '.aletha/gate.json: "checks" lists no row',
+    );
+    const directory = withTree({ [GATE_CONFIG]: config("format") }, (judgeDir) =>
+      withTree(
+        {
+          "AGENTS.md": agentsMd(["| A rule | `gate:format` |"]),
+          [`${GATE_CONFIG}/inside`]: "",
+        },
+        (root) => check(root, judgeDir),
+      ),
+    );
+    expect(directory).toEqual({
+      status: "fail",
+      output: ".aletha/gate.json: cannot read it (EISDIR)",
+    });
     const noJudge = withTree({}, (judgeDir) =>
       withTree({ "AGENTS.md": agentsMd(["| A rule | `gate:format` |"]) }, (root) => ({
         result: check(root, judgeDir),

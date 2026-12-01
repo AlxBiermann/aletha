@@ -126,8 +126,9 @@ function tokenError(token, { checkIds, workflowJobs, pathExists }) {
 
 /**
  * Row ids of a gate config's `text`, read as data: `{ ids }`, or `{ error }` naming `file` when
- * the text is no JSON object with a `checks` list whose entries each carry a non-empty string
- * `id`. Nothing else of the config is judged here (the gate that reads it refuses a bad one).
+ * the text is no JSON object with a non-empty `checks` list whose entries each carry a non-empty
+ * string `id`. Nothing else of the config is judged here (the gate that reads it refuses a bad
+ * one).
  * Pure.
  */
 export function configIds(text, file) {
@@ -139,6 +140,7 @@ export function configIds(text, file) {
   }
   const checks = config?.checks;
   if (!Array.isArray(checks)) return { error: `${file}: no "checks" list` };
+  if (checks.length === 0) return { error: `${file}: "checks" lists no row` };
   const bad = checks.findIndex((row) => typeof row?.id !== "string" || row.id === "");
   if (bad !== -1) return { error: `${file}: checks[${bad}] has no "id"` };
   return { ids: checks.map((row) => row.id) };

@@ -85,8 +85,9 @@
     `eslint.config.ratchet.js` and `.dependency-cruiser.cjs`. `tsc --noEmit`, Prettier,
     dependency-cruiser and the Stage 0 checks otherwise only read PR files. Against Stage 0's
     report the launcher's differs only as listed above ("What the switch from Stage 0 changed"):
-    `evidence` and `review` off a ticket branch (a push, a dispatch) show `✔` where Stage 0
-    printed `–` with a reason.
+    a check Stage 0 skips shows `✔` where Stage 0 printed `–` with a reason (`evidence` and
+    `review` off a ticket branch, on a push or a dispatch; `review` without a changed file, on a
+    Markdown-only PR), with the same verdict.
     The workflow also runs on `edited`, so a PR retargeted to `main` is judged again instead of
     keeping a verdict from a run against another base branch.
   - **`gate-exec`** checks out the PR head, installs it the same way (with the dependency cache),

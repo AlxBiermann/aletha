@@ -18,8 +18,9 @@
   `node_modules`. A check passes only on exit 0 with the bundle's result line naming at least one
   map file (`map lint ok: <n> file(s)`, `map drift ok: <n> map file(s), …`).
   - In CI they run in the job `gate`, inside
-    `node base/tools/gate/run.mjs --phase static --root pr`: the bundle from `base/tools/vendor/`
-    (the default branch's tip), working directory `pr/`. `gate-exec` does not run them.
+    `node base/tools/gate/launch.mjs --phase static --root pr` (#387; before, Stage 0's
+    `base/tools/gate/run.mjs`): the bundle from `base/tools/vendor/` (the default branch's tip),
+    working directory `pr/`. `gate-exec` does not run them.
   - `map drift` needs history and a base ref: `pr/` is checked out with `fetch-depth: 0`, which
     also creates `refs/remotes/origin/main` at the default branch's tip. The drift is
     `git diff refs/remotes/origin/main...HEAD`: from the merge base, so a PR behind `main` is not

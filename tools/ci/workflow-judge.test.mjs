@@ -70,6 +70,35 @@ function commandProblems(job) {
   return problems;
 }
 
+/** Step keys that would run a step elsewhere (in pr/), let it fail without failing, or skip it. */
+const ALWAYS = ["working-directory", "continue-on-error", "if"];
+const FORBIDDEN_KEYS = {
+  [REPO_FILES]: ALWAYS,
+  [STATIC]: ALWAYS,
+  [COVERAGE]: ["working-directory", "continue-on-error"],
+};
+
+/** The gate steps run in the workspace, under bash, every time, and fail the job when red. */
+function stepKeyProblems(workflow) {
+  const job = workflow.jobs.gate;
+  const problems = [];
+  for (const [name, keys] of Object.entries(FORBIDDEN_KEYS)) {
+    const step = stepNamed(job, name) ?? {};
+    for (const key of keys.filter((k) => step[k] !== undefined)) {
+      problems.push(`${name} sets ${key}`);
+    }
+    if (step.shell !== "bash") problems.push(`${name} runs under ${String(step.shell)}, not bash`);
+  }
+  for (const [where, value] of [
+    ["the workflow", workflow.defaults],
+    ["job gate", job.defaults],
+    ["job gate continue-on-error", job["continue-on-error"]],
+  ]) {
+    if (value !== undefined) problems.push(`${where} sets ${JSON.stringify(value)}`);
+  }
+  return problems;
+}
+
 /** No bootstrap and no step that runs the judged tree's tools. */
 function judgeProblems(job) {
   const problems = [];
@@ -82,8 +111,14 @@ function judgeProblems(job) {
 
 /** Everything the judging job's shape must hold; `[]` when it does. */
 function shapeProblems(source) {
-  const job = parseWorkflowYaml(source).jobs.gate;
-  return [...baseProblems(job), ...commandProblems(job), ...judgeProblems(job)];
+  const workflow = parseWorkflowYaml(source);
+  const job = workflow.jobs.gate;
+  return [
+    ...baseProblems(job),
+    ...commandProblems(job),
+    ...stepKeyProblems(workflow),
+    ...judgeProblems(job),
+  ];
 }
 
 /**
@@ -151,6 +186,8 @@ function mutate(source, from, to) {
 
 const STATIC_RUN = `          node ${LAUNCHER} --phase static --root pr 2>&1 | tee "$RUNNER_TEMP/gate.txt"\n`;
 const STATIC_CHECK = `          last=$(tail -n 1 "$RUNNER_TEMP/gate.txt")\n`;
+const STATIC_HEAD = `      - name: ${STATIC}\n        shell: bash\n`;
+const REPO_HEAD = `      - name: ${REPO_FILES}\n        shell: bash\n`;
 
 describe("the judging job of .github/workflows/gate.yml", () => {
   it("judging job: base/ is the default branch's tip with launcher, bundle, config and policy, and both gate steps run its launcher", () => {
@@ -208,6 +245,47 @@ describe("the judging job of .github/workflows/gate.yml", () => {
       "coverage from the judged tree",
       ["node base/tools/ticket.mjs coverage", "node pr/tools/ticket.mjs coverage"],
       `step ${COVERAGE} runs the judged tree's tools`,
+    ],
+    [
+      "a static step in pr/ (it would run pr/base/tools/gate/launch.mjs)",
+      [STATIC_HEAD, `${STATIC_HEAD}        working-directory: pr\n`],
+      `${STATIC} sets working-directory`,
+    ],
+    [
+      "a static step that cannot fail the job",
+      [STATIC_HEAD, `${STATIC_HEAD}        continue-on-error: true\n`],
+      `${STATIC} sets continue-on-error`,
+    ],
+    [
+      "a static step skipped on pull requests",
+      [STATIC_HEAD, `${STATIC_HEAD}        if: github.event_name == 'push'\n`],
+      `${STATIC} sets if`,
+    ],
+    [
+      "a static step under sh",
+      [STATIC_HEAD, STATIC_HEAD.replace("shell: bash", "shell: sh")],
+      `${STATIC} runs under sh, not bash`,
+    ],
+    [
+      "a repo-files step skipped",
+      [REPO_HEAD, `${REPO_HEAD}        if: false\n`],
+      `${REPO_FILES} sets if`,
+    ],
+    [
+      "a coverage step that cannot fail the job",
+      [
+        "      - name: Proof criteria coverage\n",
+        "      - name: Proof criteria coverage\n        continue-on-error: true\n",
+      ],
+      `${COVERAGE} sets continue-on-error`,
+    ],
+    [
+      "every run step of the job in pr/",
+      [
+        "  gate:\n    runs-on: ubuntu-latest\n",
+        "  gate:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: pr\n",
+      ],
+      'job gate sets {"run":{"working-directory":"pr"}}',
     ],
   ])("judging job: catches %s", (_, [from, to], problem) => {
     expect(shapeProblems(mutate(SOURCE, from, to))).toContain(problem);
