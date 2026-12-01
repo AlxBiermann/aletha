@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 576,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The client and metrics fetch tests pass by path, with the new 5xx, no-answer, 401/403/404, wait and --max-calls cases",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/github/client.test.ts packages/cli/src/metrics/fetch.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/576/P1.txt",
+      "sourceHash": "923e4a7f74a5e929f6128fd2c5081de21476df8fa3205ab80b74516dd7fb6ef5",
+      "changeHash": "291ede6a0066375a343a4d96c8b604a939d64a436c6d091059cbf44fc1ad1cf7"
+    },
+    {
+      "id": "P2",
+      "claim": "metrics fetch against the driver's stub answering 502 on every try of run 500's jobs keeps that run without jobs, exits 0 with the runs-without-jobs line last, and metrics summary reads the snapshot and names CI minutes as not measured",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-fetch",
+      "expectExit": 0,
+      "expectOutput": "502 Server Error after 3 tries; the run is kept without jobs\\n1 jobs calls failed: 1 runs without jobs; fetch again for their jobs\\nexit 0[\\s\\S]*not measured: CI minutes \\(1 run without job data",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/576/P2.txt",
+      "sourceHash": "923e4a7f74a5e929f6128fd2c5081de21476df8fa3205ab80b74516dd7fb6ef5",
+      "changeHash": "291ede6a0066375a343a4d96c8b604a939d64a436c6d091059cbf44fc1ad1cf7"
+    },
+    {
+      "id": "P3",
+      "claim": "A 403 that is no rate limit on run 500's jobs call fails metrics fetch with exit 1 after one try, naming the call and the access needed",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-fetch",
+      "expectExit": 0,
+      "expectOutput": "metrics fetch: GET /repos/acme/widgets/actions/runs/500/jobs\\?filter=all&per_page=100: 403 Resource not accessible by integration\\nmetrics fetch: the token needs[^\\n]*\\nexit 1",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/576/P3.txt",
+      "sourceHash": "923e4a7f74a5e929f6128fd2c5081de21476df8fa3205ab80b74516dd7fb6ef5",
+      "changeHash": "291ede6a0066375a343a4d96c8b604a939d64a436c6d091059cbf44fc1ad1cf7"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/576/P4.txt",
+      "sourceHash": "923e4a7f74a5e929f6128fd2c5081de21476df8fa3205ab80b74516dd7fb6ef5",
+      "changeHash": "291ede6a0066375a343a4d96c8b604a939d64a436c6d091059cbf44fc1ad1cf7"
+    }
+  ]
+}
