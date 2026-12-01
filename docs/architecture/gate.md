@@ -53,8 +53,10 @@
   Claude Code reads instead of `AGENTS.md`, paths that differ only by case, and tracked
   `node_modules` paths, from which Node would load packages into the gate's tools.
 - **Rule-table enforcers (`gate:agents-md`).** Each row of the rule table in `AGENTS.md` names at
-  least one enforcer token, and each must resolve: `gate:<id>` to a `CHECKS` id, `ci:<job>` to a
-  job of `.github/workflows/*.yml`, any other token to an existing repo path, and `hook:<name>` to a
+  least one enforcer token, and each must resolve: `gate:<id>` to a row id of the judge's or the
+  judged tree's `.aletha/gate.json` (both read as data, #387; a missing or unreadable one is red),
+  `ci:<job>` to a job of `.github/workflows/*.yml`, any other token to an existing repo path, and
+  `hook:<name>` to a
   hook that is really wired (#107): `tools/hooks/<name>.mjs` exists; `.claude/settings.json` parses,
   does not set `"disableAllHooks": true`, and has an entry `hooks.<Event>[].hooks[]` with
   `"type": "command"` that runs it (a simple command without redirection, pipe, list, substitution,

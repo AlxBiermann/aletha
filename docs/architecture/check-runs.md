@@ -97,8 +97,11 @@ of the workflow a repository installs ([gate-workflow.md](gate-workflow.md)), in
 
 `tools/gate/gate-json.test.mjs` pins this table; every other row has no group.
 
-- **Job `gate`** (the required check, with the workflow's read-only token) keeps its Stage 0
-  static step as its verdict. After it, also when it was red, but only after a successful install
+- **Job `gate`** (the required check, with the workflow's read-only token) keeps its static step
+  as its verdict, which since #387 is the default branch's launcher too
+  (`node base/tools/gate/launch.mjs --phase static --root pr`), so the verdict and the check runs
+  come from one judge: `base/`'s bundle, config and Stage 0 scripts. The grouped rows run twice,
+  once per step. After it, also when it was red, but only after a successful install
   and only on pull requests of this repository, the step `Check-run results` runs the default
   branch's launcher over the grouped rows (`node base/tools/gate/launch.mjs --phase static --only <grouped rows> --root pr --results "$RUNNER_TEMP/aletha-gate.json"`)
   with `continue-on-error: true`, so it never decides `gate`. The next step uploads the file as

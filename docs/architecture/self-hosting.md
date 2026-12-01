@@ -73,19 +73,24 @@
      Before, the stop gate ran all 18 rows, and under load the suite alone outran the budget. Since
      the promote of #571 (#209) a run cut off before any check that finished was red lets the stop
      through with a stderr line naming the checks that did not finish and counts no round. Only
-     the bundle reads `stop`: `gate run` (pnpm gate, pre-push, `gate-exec`) checks that each
-     `skip` id is a row and runs every row anyway; Stage 0's `tools/gate/run.mjs`, also CI's
-     `gate` job with `--phase static --root pr`, runs its own `CHECKS` and does not read the file.
+     the bundle reads `stop`: `gate run` (pnpm gate, pre-push, `gate-exec`, and since #387 CI's
+     `gate` job with `--phase static --root pr`) checks that each `skip` id is a row and runs
+     every row its flags select anyway; Stage 0's `tools/gate/run.mjs` run by hand runs its own
+     `CHECKS` and does not read the file.
   2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). Done in #385 for `pnpm gate`
      (so also `gate-exec`'s `pnpm gate --phase exec --durations`) and `.githooks/pre-push`: both
      run `tools/gate/launch.mjs`, which runs this checkout's bundle over its config with
      `--budget 1200` and fails closed ([One command](one-command.md)); the `format` and `lint`
      rows carry Stage 0's `--fix` commands as `autofix`, so `pnpm gate --fix` keeps working.
      Done in #386 for `ship`'s own gate runs (the launcher, read by its last `gate: ` line) and
-     the proof-command rule (every form of the gate, [`gate-exec` time](gate-exec-time.md)). The
-     judging job still runs
-     Stage 0 with the same checks until #387; then bundle and config come from `base/`
-     (`--phase static --root ../pr`); the rows already run judge code (#381), so
-     `ALETHA_GATE_JUDGE` is `base/` there and no row runs the PR's `tools/`.
+     the proof-command rule (every form of the gate, [`gate-exec` time](gate-exec-time.md)).
+     Done in #387 for CI's judging job `gate`: both its gate steps run
+     `node base/tools/gate/launch.mjs --phase static [--only repo-files] --root pr`, so launcher,
+     bundle, config, policy and the Stage 0 scripts the rows call come from `base/` (the rows run
+     judge code since #381: `ALETHA_GATE_JUDGE` is `base/` and no row runs the PR's `tools/`), and
+     the bootstrap that let a PR's own `tools/` judge is gone (#77). `gate:agents-md` resolves
+     `gate:<id>` against the row ids of both `.aletha/gate.json` files instead of `CHECKS`
+     ([Base judges PR](base-judges-pr.md)). `tools/gate/run.mjs` stays: the rows call it, and the
+     owner's local check of a worktree runs it with `--root` until #404.
   3. Row by row, Stage 0 checks are replaced by product checks or standalone repo scripts, each
      swap owner-merged (#248, #249); `tools/gate/run.mjs` goes when no row names it.
