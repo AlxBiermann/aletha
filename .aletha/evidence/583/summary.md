@@ -19,6 +19,23 @@ none
 - P2 is a self-contained stub in the proof command rather than the `metrics-fetch` driver, because the driver always runs the sources (`BIN` in `drive.mjs` is fixed to `packages/cli/src/bin.ts`). The ticket shows the command indented by two spaces inside a Markdown list; the captured command is the same text without that indentation.
 - The promote guard accepted the bundle without a re-pin and `tools/lib/bundle-callers.test.mjs` passed unchanged (P3: 63 tests).
 
+### Check runs on the first pushed commit (the first real result of #470)
+
+The first `ship` pushed `d3a253c8`; the `gate` workflow (run 46742630892) put these check runs on it. The three `aletha/*` runs come from the `publish` job, whose step "Publish the check runs" printed `published aletha/guardrails: success`, `published aletha/evidence: success` and `published aletha/feature-map: success`. Their rows are the ones `.aletha/gate.json` assigns to each group, judged by the step "Check-run results" of the `gate` job (`node base/tools/gate/launch.mjs --phase static --only lint,boundaries,feature-map,map-drift,ratchet,evidence --root pr`, every row `✔`, `gate: GREEN`); the `evidence` row, judged by the base's launcher with `--root pr`, printed `✔ evidence`.
+
+| Check run | Conclusion | App | Title | Rows in its summary |
+| --- | --- | --- | --- | --- |
+| `aletha/guardrails` | success | github-actions | 3 checks passed | `lint`: passed, `boundaries`: passed, `ratchet`: passed |
+| `aletha/evidence` | success | github-actions | 1 check passed | `evidence`: passed |
+| `aletha/feature-map` | success | github-actions | 2 checks passed | `feature-map`: passed, `map-drift`: passed |
+| `publish` | success | github-actions | none | none |
+| `gate` | success | github-actions | none | none |
+| `gate-exec` | success | github-actions | none | none |
+| `workflow-lint` | success | github-actions | none | none |
+| `evidence-link` | success | github-actions | none | none |
+| `protected-paths` | failure | github-actions | none | none (expected: `tools/vendor/aletha.mjs` is protected) |
+| `main-red` | skipped | github-actions | none | none |
+
 ## Untested until merge
 
 - The proofs on the Linux runner (`gate-exec`); P2 starts a local HTTP stub on 127.0.0.1 and runs the vendored CLI offline with a dummy token.
