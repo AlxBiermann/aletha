@@ -63,13 +63,14 @@ the numbers stay reproducible offline and in proofs.
   query that gets a 5xx or no answer (a connection that fails, or no answer within 20 s per try,
   twice the 10 s after which GitHub ends a request itself) twice, after 1 s and then 2 s, and at
   most 10 times per fetch; after that such a call fails at its first try (its message then has
-  no ` after <n> tries`). A body the 20 s cut short counts as no answer and uses up one retry
-  without being sent again. Nothing
+  no ` after <n> tries`). A 2xx or 5xx body the 20 s cut short counts as no answer and uses up
+  one retry without being sent again; a cut 401, 403 or 404 fails as before. Nothing
   else is retried: not a rate limit (it stops the command, see above), not 401, 403 or 404, not a
   REST POST. The wait is injected (`FetchContext.wait`; tests pass one that returns at once, the
   CLI blocks its thread as the ticket tools' polls do). A jobs call that still fails is skipped:
-  the run stays in the snapshot without `jobs` and the fetch goes on; once the 10 retries are
-  spent, the first such call also ends the jobs calls, the runs not reached keep no jobs. The
+  the run stays in the snapshot without `jobs` and the fetch goes on; a jobs call that started
+  with the 10 retries already spent and fails also ends the jobs calls, the runs not reached keep
+  no jobs. The
   fetch prints, after `<n> API calls`, one line per skipped call
   (`metrics fetch: GET …/runs/<id>/jobs?filter=all&per_page=100: 502 Server Error after 3 tries; the run is kept without jobs`)
   and last `<k> jobs calls failed: <n> runs without jobs; fetch again for their jobs` (before a

@@ -92,10 +92,10 @@ async function tryJobs(
 /**
  * The jobs of each run of `runs` that has finished (every attempt has a conclusion) and has none
  * yet (not reused), newest run first, one listing per run under the runs path `runs` (`withJobs`
- * decides whether it is final). A `TransientFailure` skips that run, which keeps no jobs; once the
- * client has no retries left, it also ends the calls, so a GitHub that keeps failing costs a
- * bounded time. A rate limit stops the calls: the runs not reached keep no jobs and the limit is
- * returned; any other error is thrown.
+ * decides whether it is final). A `TransientFailure` skips that run, which keeps no jobs; one on a
+ * call that started with the client's retries already spent also ends the calls, so a GitHub that
+ * keeps failing costs a bounded time. A rate limit stops the calls: the runs not reached keep no
+ * jobs and the limit is returned; any other error is thrown.
  */
 export async function fetchJobs(
   api: GithubApi,
@@ -108,12 +108,13 @@ export async function fetchJobs(
     .sort((a, b) => b.id - a.id);
   const skipped: TransientFailure[] = [];
   for (const run of todo) {
+    const couldRetry = api.canRetry;
     const failure = await tryJobs(api, runs, run, byId);
     if (failure instanceof RateLimited)
       return { runs: [...byId.values()], limit: failure, skipped };
     if (failure === null) continue;
     skipped.push(failure);
-    if (!api.canRetry) break;
+    if (!couldRetry) break;
   }
   return { runs: [...byId.values()], limit: null, skipped };
 }

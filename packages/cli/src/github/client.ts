@@ -369,16 +369,17 @@ export class GithubApi {
   }
 
   /**
-   * The body of `response`; a connection that ends while it is read is a refusal naming the call,
-   * a `TransientFailure` when the try's own deadline ended it, which uses up one retry unsent (so
-   * the retries bound the time also of bodies that stall).
+   * The body of `response`; a connection that ends while it is read is a refusal naming the call.
+   * When the try's own deadline ended a 2xx or 5xx body, it is a `TransientFailure` instead, which
+   * uses up one retry unsent (so the retries bound the time also of bodies that stall).
    */
   async #body(response: Response, call: string): Promise<string> {
     try {
       return await response.text();
     } catch (error) {
       const line = `${call}: ${String(response.status)} the response ended early: ${reasonOf(error)}`;
-      if (error instanceof Error && error.name === "TimeoutError") {
+      const deadline = error instanceof Error && error.name === "TimeoutError";
+      if (deadline && (response.ok || response.status >= 500)) {
         this.#retries += 1;
         throw new TransientFailure(call, `${this.#options.command}: ${line}`);
       }

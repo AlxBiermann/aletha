@@ -69,11 +69,11 @@ status: verified
   above 1000 runs. None of them touches an existing snapshot.
 - Server errors and no answer (#576): a GET or GraphQL query that gets a 5xx or no answer (a
   failed connection, or none within 20 s per try) is tried again after 1 s, then after 2 s, at
-  most 10 retries per fetch (a body the 20 s cut short uses up one, unsent); nothing else is
-  retried (no rate limit, no 401, 403 or 404). A call that still fails after retries says
+  most 10 retries per fetch (a 2xx or 5xx body the 20 s cut short uses up one, unsent); nothing
+  else is retried (no rate limit, no 401, 403 or 404). A call that still fails after retries says
   ` after 3 tries`; once the retries are spent such a call fails at its first try. On a run's jobs
-  call the run is kept without `jobs` and the fetch goes on, until a failed jobs call finds the
-  retries spent, which also ends the jobs calls; after `<n> API calls` it prints
+  call the run is kept without `jobs` and the fetch goes on, until a jobs call that started with
+  the retries already spent fails, which also ends the jobs calls; after `<n> API calls` it prints
   `metrics fetch: GET …/runs/<id>/jobs?filter=all&per_page=100: 502 Server Error after 3 tries; the run is kept without jobs`
   per such call and last `<k> jobs calls failed: <n> runs without jobs; fetch again for their jobs`
   (followed by the rate-limit or `--max-calls` line when the jobs calls also stopped), exit 0. On

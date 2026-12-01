@@ -555,21 +555,24 @@ describe("metrics fetch: server errors and no answer", () => {
     },
   );
 
-  it("ends the jobs calls at a failed jobs call once the 10 retries are spent: the rest keep no jobs, exit 0", async () => {
-    const tries = new Map<string, number>();
+  it("ends the jobs calls at a failing jobs call that started with the 10 retries spent: the rest keep no jobs, exit 0", async () => {
+    const ids = [601, 602, 603, 604, 605, 606, 607];
     const result = await fetchWith((request) => {
-      const key = `${request.call} ${request.body ?? ""}`;
-      const n = (tries.get(key) ?? 0) + 1;
-      tries.set(key, n);
-      const jobs501 = request.call.endsWith(`${RUNS}/501${JOBS}`);
-      return jobs501 || n <= 2 ? json(failing, 502) : fixtures(request);
+      if (request.call.endsWith(ALL_RUNS)) {
+        const runs = ids.map((id) => apiRun(id, "2026-11-02T09:00:00Z"));
+        return json({ total_count: runs.length, workflow_runs: runs });
+      }
+      return request.call.endsWith(JOBS) ? json(failing, 502) : fixtures(request);
     });
     expect([result.code, result.err]).toEqual([0, []]);
     expect(result.waits).toHaveLength(10);
-    expect(result.calls.filter((call) => call.endsWith(`${RUNS}/500${JOBS}`))).toEqual([]);
-    expect(result.out.slice(-2)).toEqual([
-      `metrics fetch: GET ${RUNS}/501${JOBS}: 502 Server Error after 3 tries; the run is kept without jobs`,
-      "1 jobs calls failed: 2 runs without jobs; fetch again for their jobs",
+    const jobsCalls = result.calls.filter((call) => call.endsWith(JOBS));
+    expect(jobsCalls).toHaveLength(5 * 3 + 1);
+    expect(jobsCalls.at(-1)).toBe(`GET ${RUNS}/602${JOBS}`);
+    expect(result.out.slice(-3)).toEqual([
+      `metrics fetch: GET ${RUNS}/603${JOBS}: 502 Server Error after 3 tries; the run is kept without jobs`,
+      `metrics fetch: GET ${RUNS}/602${JOBS}: 502 Server Error; the run is kept without jobs`,
+      "6 jobs calls failed: 7 runs without jobs; fetch again for their jobs",
     ]);
   });
 

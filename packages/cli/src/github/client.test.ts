@@ -292,8 +292,8 @@ describe("GithubApi retries", () => {
     expect(api.canRetry).toBe(false);
   });
 
-  it("takes a body its try's deadline cut short as no answer: a TransientFailure, not sent again, one retry used up", async () => {
-    const cut = () =>
+  it("takes a 2xx or 5xx body its try's deadline cut short as no answer: a TransientFailure, not sent again, one retry used up; a 403 stays a refusal", async () => {
+    const cut = (status: number) => () =>
       new Response(
         new ReadableStream({
           start(controller) {
@@ -302,8 +302,9 @@ describe("GithubApi retries", () => {
             );
           },
         }),
+        { status },
       );
-    const { seen, fetch } = inTurn(cut);
+    const { seen, fetch } = inTurn(cut(200));
     const { api, waits } = retrying(fetch);
     const error: unknown = await api.get(api.url("/x"), parse).catch((reason: unknown) => reason);
     expect(error).toBeInstanceOf(TransientFailure);
@@ -315,6 +316,19 @@ describe("GithubApi retries", () => {
     expect([seen.length, waits]).toEqual([1, []]);
     for (let k = 1; k < 10; k += 1) await api.get(api.url("/x"), parse).catch(() => undefined);
     expect(api.canRetry).toBe(false);
+    const denied = retrying(inTurn(cut(403)).fetch);
+    const refusal: unknown = await denied.api
+      .get(denied.api.url("/x"), parse)
+      .catch((reason: unknown) => reason);
+    expect(refusal).toBeInstanceOf(GithubFailure);
+    expect(refusal).not.toBeInstanceOf(TransientFailure);
+    expect(refusal).toMatchObject({
+      lines: [
+        "probe fetch: GET /x: 403 the response ended early: The operation was aborted due to timeout",
+        "probe fetch: the token needs read access to Pull requests",
+      ],
+    });
+    expect(denied.api.canRetry).toBe(true);
   });
 
   it("counts every retry against maxCalls and sends none beyond it, without waiting for it", async () => {
