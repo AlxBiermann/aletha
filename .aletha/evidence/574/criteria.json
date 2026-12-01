@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 574,
+  "hash": "092036d38ad8414489e4575c240e192b96c3582d94aac23fcf2dbb203fd1ffde",
+  "criteria": "- [ ] **P1** No lockfile entry is left on a vulnerable `cross-spawn` 7.0.x, neither the package key nor any dependent's resolution: `grep -cE 'cross-spawn(@|: )7\\.0\\.' pnpm-lock.yaml` prints `0` (grep exits 1 when it counts nothing).\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-01",
+  "changes": []
+}
