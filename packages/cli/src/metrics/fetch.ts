@@ -29,7 +29,13 @@ import {
   planSnapshotFetch,
   writeSnapshotFile,
 } from "../github/index.ts";
-import type { FetchFn, GithubCaller, Reply, SnapshotFetchPlan } from "../github/index.ts";
+import type {
+  FetchFn,
+  GithubCaller,
+  Reply,
+  SnapshotFetchPlan,
+  TransientFailure,
+} from "../github/index.ts";
 import { fetchJobs, previousRuns } from "./jobs.ts";
 
 /** GitHub lists at most this many results of one `created` query. */
@@ -52,12 +58,17 @@ export interface FetchOptions {
   readonly maxCalls?: string;
 }
 
-/** What `runFetch` reads besides the options; tests pass a stub `fetch` and a fixed clock. */
+/**
+ * What `runFetch` reads besides the options; tests pass a stub `fetch`, a fixed clock and a `wait`
+ * that returns at once.
+ */
 export interface FetchContext {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly fetch: FetchFn;
   readonly now: () => Date;
+  /** Waits `ms` before the client retries a call that got a 5xx or no answer. */
+  readonly wait: (ms: number) => Promise<void>;
   readonly log: (line: string) => void;
   readonly error: (line: string) => void;
 }
@@ -253,9 +264,29 @@ function jobsStopLine(limit: RateLimited, snapshot: GithubSnapshot): string {
 }
 
 /**
+ * The lines after the counts: each jobs call `skipped` (a 5xx or no answer after the retries),
+ * then how many runs lack jobs, then the stop in the jobs calls, if any, which counts them too.
+ */
+function jobsLines(
+  skipped: readonly TransientFailure[],
+  limit: RateLimited | null,
+  snapshot: GithubSnapshot,
+): string[] {
+  const lines = skipped.map((failure) => `${failure.message}; the run is kept without jobs`);
+  if (skipped.length > 0) {
+    lines.push(
+      `${String(skipped.length)} jobs calls failed: ${String(withoutJobs(snapshot))} runs without jobs; fetch again for their jobs`,
+    );
+  }
+  if (limit !== null) lines.push(jobsStopLine(limit, snapshot));
+  return lines;
+}
+
+/**
  * Fetches everything `plan` names, reusing finished runs of `previous`; on a rate limit or the
  * budget before the jobs, `stopAtRateLimit`. Either during the jobs calls ends them: the snapshot
- * keeps what they got, and the stop is returned with it.
+ * keeps what they got, and the stop is returned with it, as are the runs whose jobs call failed
+ * after the client's retries (kept without jobs). A 5xx or no answer anywhere else fails the fetch.
  */
 async function fetchSnapshot(api: GithubApi, plan: Plan, previous: Progress["previous"]) {
   const progress: Progress = { pulls: null, runs: [], completeFrom: null, previous, reused: 0 };
@@ -275,7 +306,18 @@ async function fetchSnapshot(api: GithubApi, plan: Plan, previous: Progress["pre
   );
   progress.runs = jobs.runs;
   const snapshot = snapshotOf(plan, plan.since, pulls, progress);
-  return { snapshot, reused: progress.reused, limit: jobs.limit };
+  return { snapshot, reused: progress.reused, limit: jobs.limit, skipped: jobs.skipped };
+}
+
+/**
+ * Blocks for `ms` before the client retries, as the ticket tools' polls do (`sleep` in
+ * `tools/lib/sh.mjs`): no GitHub event says when a failed call may work again, the client sends
+ * one request at a time, and a blocked thread keeps the process alive, where the unref'd timer of
+ * an `AbortSignal.timeout` would let it exit.
+ */
+function pause(ms: number): Promise<void> {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  return Promise.resolve();
 }
 
 function defaultContext(): FetchContext {
@@ -284,6 +326,7 @@ function defaultContext(): FetchContext {
     env: process.env,
     fetch: (url, init) => fetch(url, init),
     now: () => new Date(),
+    wait: pause,
     log: (line) => {
       console.log(line);
     },
@@ -313,10 +356,11 @@ export async function runFetch(
       token,
       fetch: context.fetch,
       now,
+      wait: context.wait,
       ...(maxCalls === null ? {} : { maxCalls }),
     });
     const previous = previousRuns(plan.out.path, `${plan.owner}/${plan.name}`);
-    const { snapshot, reused, limit } = await fetchSnapshot(api, plan, previous.runs);
+    const { snapshot, reused, limit, skipped } = await fetchSnapshot(api, plan, previous.runs);
     writeSnapshot(plan.out, snapshot);
     context.log(
       `fetched ${counts(snapshot)} of ${snapshot.repo} since ${snapshot.since}: ${plan.out.shown}`,
@@ -324,7 +368,8 @@ export async function runFetch(
     const note = previous.note === null ? "" : ` (${plan.out.shown} ${previous.note})`;
     context.log(`reused ${String(reused)} runs${note}`);
     context.log(`${String(api.calls)} API calls`);
-    if (limit !== null) context.log(jobsStopLine(limit, snapshot));
+    for (const line of jobsLines(skipped, limit, snapshot))
+      context.log(line.replaceAll(token, "***"));
     return 0;
   } catch (error) {
     if (!(error instanceof MetricsFailure) && !(error instanceof GithubFailure)) throw error;
