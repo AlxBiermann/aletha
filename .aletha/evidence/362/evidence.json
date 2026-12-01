@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 362,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The product's policy reader accepts the policy without the override entry",
+      "command": "node tools/vendor/aletha.mjs policy check",
+      "expectExit": 0,
+      "expectOutput": "^policy ok: \\.aletha/policy\\.json$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/362/P1.txt",
+      "sourceHash": "d8edb83f357ff2aa26d5f4d9eb99cca72b9a7106c4fa8621603fd48ed90fbb8c",
+      "changeHash": "dbd26853f29a9da615ac9832246b2879d5bf2d1e9aad2b95e2bcc5bae5a2ce23"
+    },
+    {
+      "id": "P2",
+      "claim": "Stage 0's policy reader accepts the repository policy without the override entry",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/policy.test.mjs -t 'accepts the repo policy'",
+      "expectExit": 0,
+      "expectOutput": "Tests +1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/362/P2.txt",
+      "sourceHash": "d8edb83f357ff2aa26d5f4d9eb99cca72b9a7106c4fa8621603fd48ed90fbb8c",
+      "changeHash": "dbd26853f29a9da615ac9832246b2879d5bf2d1e9aad2b95e2bcc5bae5a2ce23"
+    },
+    {
+      "id": "P3",
+      "claim": "No overrides key is left in the policy",
+      "command": "grep -c -F '\"overrides\"' .aletha/policy.json",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/362/P3.txt",
+      "sourceHash": "d8edb83f357ff2aa26d5f4d9eb99cca72b9a7106c4fa8621603fd48ed90fbb8c",
+      "changeHash": "dbd26853f29a9da615ac9832246b2879d5bf2d1e9aad2b95e2bcc5bae5a2ce23"
+    },
+    {
+      "id": "P4",
+      "claim": "The index still lists the record and the record names the first green run",
+      "command": "grep -c -F 'Actions out of minutes' docs/architecture.md && grep -c -F 'actions/runs/46715283497' docs/architecture/actions-out-of-minutes.md",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*\\n[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/362/P4.txt",
+      "sourceHash": "d8edb83f357ff2aa26d5f4d9eb99cca72b9a7106c4fa8621603fd48ed90fbb8c",
+      "changeHash": "dbd26853f29a9da615ac9832246b2879d5bf2d1e9aad2b95e2bcc5bae5a2ce23"
+    },
+    {
+      "id": "P5",
+      "claim": "Required checks no longer points at the override",
+      "command": "grep -c -F actions-out-of-minutes.md docs/architecture/security-checks.md",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/362/P5.txt",
+      "sourceHash": "d8edb83f357ff2aa26d5f4d9eb99cca72b9a7106c4fa8621603fd48ed90fbb8c",
+      "changeHash": "dbd26853f29a9da615ac9832246b2879d5bf2d1e9aad2b95e2bcc5bae5a2ce23"
+    },
+    {
+      "id": "P6",
+      "claim": "The commits merged under the override, newest first: 30c50cbc to 1c86dee1",
+      "command": "git log --first-parent '--format=%h %ad %s' --date=short --abbrev=8 '1c86dee^..30c50cb'",
+      "expectExit": 0,
+      "expectOutput": "^30c50cbc 2026-11-29 [\\s\\S]*^1c86dee1 2026-11-24 .*\\(#355\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/362/P6.txt",
+      "sourceHash": "d8edb83f357ff2aa26d5f4d9eb99cca72b9a7106c4fa8621603fd48ed90fbb8c",
+      "changeHash": "dbd26853f29a9da615ac9832246b2879d5bf2d1e9aad2b95e2bcc5bae5a2ce23"
+    },
+    {
+      "id": "P7",
+      "claim": "111 commits were merged under the override",
+      "command": "git rev-list --first-parent --count '1c86dee^..30c50cb'",
+      "expectExit": 0,
+      "expectOutput": "^111$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/362/P7.txt",
+      "sourceHash": "d8edb83f357ff2aa26d5f4d9eb99cca72b9a7106c4fa8621603fd48ed90fbb8c",
+      "changeHash": "dbd26853f29a9da615ac9832246b2879d5bf2d1e9aad2b95e2bcc5bae5a2ce23"
+    }
+  ]
+}
