@@ -8,6 +8,15 @@ export type FetchFn = (url: URL, init: RequestInit) => Promise<Response>;
 const MAX_REDIRECTS = 3;
 /** Characters of an error message from the API that are printed. */
 const MESSAGE_MAX = 200;
+/**
+ * The waits before the retries of a GET or GraphQL query that got a 5xx or no answer, in order:
+ * three tries at most, which outlast a blip of a few seconds, not an outage.
+ */
+const RETRY_WAITS_MS: readonly number[] = [1000, 2000];
+/** Retries of one client in all; beyond them a 5xx or no answer fails at its first try. */
+const MAX_RETRIES = 10;
+/** How long a try of a retried call waits for its answer before it counts as no answer. */
+const TRY_TIMEOUT_MS = 30_000;
 
 /** A refusal of the client or the token lookup: the lines to print, each naming the command. */
 export class GithubFailure extends Error {
@@ -52,6 +61,20 @@ export class CallBudgetSpent extends RateLimited {
   }
 }
 
+/**
+ * A 5xx or no answer, after the tries the client made (`call`: `<METHOD> <path>`): a `GithubFailure`
+ * a caller may skip where it can do without that call.
+ */
+export class TransientFailure extends GithubFailure {
+  readonly call: string;
+
+  constructor(call: string, line: string) {
+    super([line]);
+    this.name = "TransientFailure";
+    this.call = call;
+  }
+}
+
 /** A mapped response and, for a REST list, the URL of its next page. */
 export interface Reply<T> {
   readonly value: T;
@@ -69,8 +92,8 @@ export interface GithubCaller {
 }
 
 /**
- * The client's settings: the caller, the REST base URL, the token, the `fetch` and the clock, and
- * at most how many requests it sends (none: no limit).
+ * The client's settings: the caller, the REST base URL, the token, the `fetch` and the clock, at
+ * most how many requests it sends (none: no limit), and the wait before a retry (none: no retry).
  */
 export interface GithubApiOptions extends GithubCaller {
   readonly base: string;
@@ -78,6 +101,8 @@ export interface GithubApiOptions extends GithubCaller {
   readonly fetch: FetchFn;
   readonly now: () => number;
   readonly maxCalls?: number;
+  /** Waits `ms`; when given, a GET or GraphQL query that gets a 5xx or no answer is retried. */
+  readonly wait?: (ms: number) => Promise<void>;
 }
 
 /** `<method> <path with query>` as printed: never the host or its port. */
@@ -131,14 +156,22 @@ async function discard(response: Response): Promise<void> {
   await response.body?.cancel().catch(() => undefined);
 }
 
+/** ` after <n> tries` for a request sent more than once, else nothing. */
+const afterTries = (tries: number) => (tries > 1 ? ` after ${String(tries)} tries` : "");
+
 /**
  * The GitHub REST and GraphQL calls of one command, one at a time. The token goes only to the
  * origin of `base`: a redirect or a next page on another origin is refused before anything is
- * sent there. Counts every request in `calls`, a followed redirect too; never retries. A request
- * beyond `maxCalls` is not sent: `CallBudgetSpent` is thrown instead.
+ * sent there. Counts every request in `calls`, a followed redirect and a retry too. With `wait`,
+ * a GET or GraphQL query that gets a 5xx or no answer (none within `TRY_TIMEOUT_MS`) is sent
+ * again after each wait of `RETRY_WAITS_MS`, at most `MAX_RETRIES` times per client; a REST POST
+ * and any other answer (a rate limit, 401, 403, 404) are never retried. A 5xx or no answer that is
+ * left is a `TransientFailure`. A request beyond `maxCalls` is not sent: `CallBudgetSpent` is
+ * thrown instead.
  */
 export class GithubApi {
   calls = 0;
+  #retries = 0;
   readonly #options: GithubApiOptions;
   readonly #origin: string;
 
@@ -156,8 +189,9 @@ export class GithubApi {
 
   /** GETs `url` and maps its JSON with `parse`; the `Link` header's next page alongside. */
   async get<T>(url: URL, parse: (json: unknown) => T): Promise<Reply<T>> {
-    const { response, call } = await this.#send("GET", url);
-    const json = await this.#read(response, call);
+    const sent = await this.#send("GET", url, null, true);
+    const { response, call } = sent;
+    const json = await this.#read(sent);
     const link = nextLink(response.headers.get("link"));
     const next =
       link === null ? null : this.#urlIn(link, url, `${call}: the Link header's next page`);
@@ -171,8 +205,9 @@ export class GithubApi {
 
   /** POSTs the GraphQL `query` with `variables` to `url` and maps its JSON with `parse`. */
   async graphql<T>(url: URL, body: Readonly<Record<string, unknown>>, parse: (json: unknown) => T) {
-    const { response, call } = await this.#send("POST", url, JSON.stringify(body));
-    const json = await this.#read(response, call);
+    const sent = await this.#send("POST", url, JSON.stringify(body), true);
+    const { response, call } = sent;
+    const json = await this.#read(sent);
     const problem = graphqlError(json);
     const status = String(response.status);
     if (problem?.rateLimited === true) {
@@ -190,8 +225,9 @@ export class GithubApi {
    * a redirect is refused and nothing is retried, since a POST sent twice creates twice.
    */
   async post<T>(url: URL, body: object, parse: (json: unknown) => T): Promise<T> {
-    const { response, call } = await this.#send("POST", url, JSON.stringify(body));
-    const json = await this.#read(response, call);
+    const sent = await this.#send("POST", url, JSON.stringify(body), false);
+    const json = await this.#read(sent);
+    const { call } = sent;
     return this.#mapped(call, () => parse(json));
   }
 
@@ -218,33 +254,74 @@ export class GithubApi {
     return URL.parse(value, base) ?? this.#refuse(`${what} is not a URL`);
   }
 
-  /** Sends one request, following same-origin redirects of a GET; refuses any other redirect. */
-  async #send(method: "GET" | "POST", start: URL, body?: string) {
+  /**
+   * Sends one request, following same-origin redirects of a GET; refuses any other redirect.
+   * `retry`: a 5xx or no answer is retried as the class says.
+   */
+  async #send(method: "GET" | "POST", start: URL, body: string | null, retry: boolean) {
     let url = start;
     for (let hops = 0; ; hops += 1) {
       const call = callName(method, url);
-      const { maxCalls } = this.#options;
-      if (maxCalls !== undefined && this.calls >= maxCalls)
-        throw new CallBudgetSpent(call, maxCalls);
-      this.calls += 1;
-      const response = await this.#fetch(url, call, {
+      const init: RequestInit = {
         method,
-        headers: this.#headers(body !== undefined),
-        body: body ?? null,
+        headers: this.#headers(body !== null),
+        body,
         redirect: "manual",
-      });
-      if (response.status < 300 || response.status > 399) return { response, call };
+      };
+      const { response, tries } = await this.#tried(url, call, init, retry);
+      if (response.status < 300 || response.status > 399) return { response, call, tries };
       await discard(response);
       url = this.#redirect(response, url, call, method === "GET" && hops < MAX_REDIRECTS);
     }
   }
 
-  /** `fetch`, with a failure to reach the host (DNS, connection, TLS) as a refusal naming the call. */
-  async #fetch(url: URL, call: string, init: RequestInit): Promise<Response> {
+  /** Throws `CallBudgetSpent` when `maxCalls` requests are sent, before the next one (`call`). */
+  #budget(call: string): void {
+    const { maxCalls } = this.#options;
+    if (maxCalls !== undefined && this.calls >= maxCalls) throw new CallBudgetSpent(call, maxCalls);
+  }
+
+  /**
+   * Sends `init` to `url` until it gets an answer that is not retried; how many tries it took. A
+   * retried call gives each try `TRY_TIMEOUT_MS`; a retry `maxCalls` does not cover stops before
+   * its wait.
+   */
+  async #tried(url: URL, call: string, init: RequestInit, retry: boolean) {
+    const retried = retry && this.#options.wait !== undefined;
+    for (let tries = 1; ; tries += 1) {
+      this.#budget(call);
+      this.calls += 1;
+      const deadline = retried ? { signal: AbortSignal.timeout(TRY_TIMEOUT_MS) } : {};
+      const answer = await this.#fetch(url, { ...init, ...deadline });
+      const wait = retried ? this.#retryWait(tries, answer) : null;
+      if (wait === null) return this.#answered(answer, call, tries);
+      if (answer instanceof Response) await discard(answer);
+      this.#budget(call);
+      this.#retries += 1;
+      await this.#options.wait?.(wait);
+    }
+  }
+
+  /** The wait in ms before trying again after `answer` on try `tries`; null: not retried. */
+  #retryWait(tries: number, answer: Response | Error): number | null {
+    const ms = RETRY_WAITS_MS[tries - 1];
+    const transient = !(answer instanceof Response) || answer.status >= 500;
+    return ms !== undefined && transient && this.#retries < MAX_RETRIES ? ms : null;
+  }
+
+  /** The response of `answer`; no answer is a `TransientFailure` naming the call and the tries. */
+  #answered(answer: Response | Error, call: string, tries: number) {
+    if (answer instanceof Response) return { response: answer, tries };
+    const line = `${call}: no response: ${reasonOf(answer)}${afterTries(tries)}`;
+    throw new TransientFailure(call, `${this.#options.command}: ${line}`);
+  }
+
+  /** `fetch`; a failure to reach the host (DNS, connection, TLS) is returned as an `Error`. */
+  async #fetch(url: URL, init: RequestInit): Promise<Response | Error> {
     try {
       return await this.#options.fetch(url, init);
     } catch (error) {
-      return this.#refuse(`${call}: no response: ${reasonOf(error)}`);
+      return error instanceof Error ? error : new Error(String(error));
     }
   }
 
@@ -296,8 +373,12 @@ export class GithubApi {
     }
   }
 
-  /** The JSON of `response`; a rate limit throws `RateLimited`, any other error a `GithubFailure`. */
-  async #read(response: Response, call: string): Promise<unknown> {
+  /**
+   * The JSON of the response `sent` after `tries`; a rate limit throws `RateLimited`, a 5xx a
+   * `TransientFailure`, any other error a `GithubFailure`.
+   */
+  async #read(sent: { response: Response; call: string; tries: number }): Promise<unknown> {
+    const { response, call } = sent;
     const status = String(response.status);
     // Status and headers decide it, so a rate limit is one also when its body never arrives.
     if (isRateLimit(response)) {
@@ -314,6 +395,10 @@ export class GithubApi {
     if (response.ok && json !== undefined) return json;
     if (response.ok) this.#refuse(`${call}: ${status} the response is not JSON`);
     const message = errorMessage(json, this.#options.token) ?? response.statusText;
-    return this.#refuseAnswer(response, `${call}: ${status} ${message}`);
+    const line = `${call}: ${status} ${message}${afterTries(sent.tries)}`;
+    if (response.status >= 500) {
+      throw new TransientFailure(call, `${this.#options.command}: ${line}`);
+    }
+    return this.#refuseAnswer(response, line);
   }
 }

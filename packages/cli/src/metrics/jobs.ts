@@ -1,9 +1,10 @@
 // The jobs side of `aletha metrics fetch`: the earlier snapshot whose finished runs are reused, and
-// one jobs listing per run, which stops at a rate limit and keeps what it has.
+// one jobs listing per run, which stops at a rate limit and keeps what it has, and skips a run
+// whose listing GitHub did not give (a 5xx or no answer after the client's retries).
 import { readFileSync } from "node:fs";
 import { GithubSnapshotError, parseGithubSnapshot, parseJobsPage, withJobs } from "@aletha/core";
 import type { CollectedRun, ListedJob, SnapshotRun } from "@aletha/core";
-import { RateLimited } from "../github/index.ts";
+import { RateLimited, TransientFailure } from "../github/index.ts";
 import type { GithubApi, Reply } from "../github/index.ts";
 
 /** The runs of the snapshot `--out` held before this fetch, and why none when it held some file. */
@@ -62,17 +63,22 @@ async function listJobs(api: GithubApi, runs: string, id: number): Promise<Liste
   return jobs;
 }
 
-/** What the jobs calls leave: every run, with jobs where they were fetched, and the limit hit. */
+/**
+ * What the jobs calls leave: every run, with jobs where they were fetched, the limit hit, and the
+ * failure of each run skipped.
+ */
 export interface JobsResult {
   readonly runs: CollectedRun[];
   readonly limit: RateLimited | null;
+  readonly skipped: readonly TransientFailure[];
 }
 
 /**
  * The jobs of each run of `runs` that has finished (every attempt has a conclusion) and has none
  * yet (not reused), newest run first, one listing per run under the runs path `runs` (`withJobs`
- * decides whether it is final). A rate limit stops the calls: the runs not reached keep no jobs
- * and the limit is returned; any other error is thrown.
+ * decides whether it is final). A `TransientFailure` skips that run, which keeps no jobs. A rate
+ * limit stops the calls: the runs not reached keep no jobs and the limit is returned; any other
+ * error is thrown.
  */
 export async function fetchJobs(
   api: GithubApi,
@@ -83,13 +89,18 @@ export async function fetchJobs(
   const todo = collected
     .filter(({ attempts }) => attempts.every((a) => a.jobs === undefined && a.conclusion !== null))
     .sort((a, b) => b.id - a.id);
+  const skipped: TransientFailure[] = [];
   for (const run of todo) {
     try {
       byId.set(run.id, withJobs(run, await listJobs(api, runs, run.id)));
     } catch (error) {
+      if (error instanceof TransientFailure) {
+        skipped.push(error);
+        continue;
+      }
       if (!(error instanceof RateLimited)) throw error;
-      return { runs: [...byId.values()], limit: error };
+      return { runs: [...byId.values()], limit: error, skipped };
     }
   }
-  return { runs: [...byId.values()], limit: null };
+  return { runs: [...byId.values()], limit: null, skipped };
 }

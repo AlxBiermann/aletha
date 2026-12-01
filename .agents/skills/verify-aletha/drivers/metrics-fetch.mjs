@@ -12,6 +12,7 @@ import {
   FIXTURES,
   OWNER_MARKER,
   ROOT,
+  expectRun,
   git,
   initRepo,
   makeTempDir,
@@ -60,6 +61,9 @@ function answer(mode, method, url, body) {
   }
   if (method === "GET" && url === JOBS(501)) return [200, {}, fixture("run-501-jobs.json")];
   if (method === "GET" && url === JOBS(500)) {
+    if (mode === "jobs-502") return [502, {}, '{"message":"Server Error"}'];
+    if (mode === "jobs-403")
+      return [403, {}, '{"message":"Resource not accessible by integration"}'];
     if (mode !== "jobs-limit") return [200, {}, fixture("run-500-jobs.json")];
     const reset = String(Date.parse(RESET) / 1000);
     const headers = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": reset };
@@ -257,6 +261,7 @@ export default async function drive() {
 
     await driveJobsRateLimit(stub);
     await driveCallBudget(stub);
+    await driveServerErrors(stub);
 
     stub.state.mode = "ok";
     const repo = makeTempDir();
@@ -370,4 +375,62 @@ async function driveCallBudget(stub) {
     out: 'metrics fetch: --max-calls must be a whole number from 1 on, got "0"\n',
   });
   expectRequests(stub, "--max-calls 0", []);
+}
+
+/**
+ * A 502 on every try of the jobs call of run 500 (#576): the client tries it three times, then the
+ * fetch keeps the run without jobs, says so in its last line and exits 0; `metrics summary` reads
+ * that snapshot and names the measure the run leaves out. A 403 there is no such failure: one try,
+ * exit 1, nothing written.
+ */
+async function driveServerErrors(stub) {
+  const dir = makeTempDir();
+  initRepo(dir, [OWNER_MARKER, "snapshot.json"]);
+  git(["commit", "-q", "--allow-empty", "-m", "base"], dir);
+  stub.state.mode = "jobs-502";
+  await expectFetch(stub, {
+    label: "a 502 on every try of the jobs of run 500: the run is kept without jobs; exit 0",
+    cwd: dir,
+    exit: 0,
+    out: `fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 1 runs) of acme/widgets since 2026-11-01: snapshot.json\nreused 0 runs\n8 API calls\nmetrics fetch: GET ${JOBS(500)}: 502 Server Error after 3 tries; the run is kept without jobs\n1 jobs calls failed: 1 runs without jobs; fetch again for their jobs\n`,
+  });
+  const tries = stub.state.requests.slice(-3).map((r) => r.url);
+  if (JSON.stringify(tries) !== JSON.stringify([JOBS(500), JOBS(500), JOBS(500)])) {
+    throw new DriveFailure(
+      `expected three tries of the jobs of run 500, got ${JSON.stringify(tries)}`,
+    );
+  }
+  expectRun({
+    label: "metrics summary reads that snapshot and names what the run without jobs leaves out",
+    args: [
+      "metrics",
+      "summary",
+      "--ref",
+      "HEAD",
+      "--until",
+      "2026-11-04",
+      "--window",
+      "3",
+      "--github",
+      "snapshot.json",
+    ],
+    cwd: dir,
+    exit: 0,
+    includes: ["not measured: CI minutes (1 run without job data"],
+  });
+
+  const fresh = makeTempDir();
+  stub.state.mode = "jobs-403";
+  await expectFetch(stub, {
+    label: "a 403 on the jobs of run 500 fails the fetch as before: one try, exit 1",
+    cwd: fresh,
+    exit: 1,
+    out: `metrics fetch: GET ${JOBS(500)}: 403 Resource not accessible by integration\n${ACCESS}\n`,
+  });
+  const jobsCalls = stub.state.requests.filter((r) => r.url === JOBS(500)).length;
+  if (jobsCalls !== 1)
+    throw new DriveFailure(`403: the jobs of run 500 were asked ${jobsCalls} times`);
+  if (existsSync(join(fresh, "snapshot.json")))
+    throw new DriveFailure("403: a snapshot was written");
+  console.log("403: the jobs of run 500 were asked once; no snapshot.json written\n");
 }

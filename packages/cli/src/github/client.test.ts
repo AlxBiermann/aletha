@@ -1,6 +1,13 @@
 import { GithubResponseError } from "@aletha/core";
 import { describe, expect, it } from "vitest";
-import { CallBudgetSpent, GithubApi, GithubFailure, RateLimited, githubToken } from "./index.ts";
+import {
+  CallBudgetSpent,
+  GithubApi,
+  GithubFailure,
+  RateLimited,
+  TransientFailure,
+  githubToken,
+} from "./index.ts";
 import type { FetchFn, GithubCaller } from "./index.ts";
 
 const CALLER: GithubCaller = {
@@ -148,6 +155,147 @@ describe("GithubApi", () => {
       "probe fetch: GET /x: the response lacks the expected fields:",
       "  workflow_runs: required",
     ]);
+  });
+});
+
+describe("GithubApi retries", () => {
+  /** A client that retries, with a `wait` that records each wait and returns at once. */
+  function retrying(fetch: FetchFn, maxCalls?: number) {
+    const waits: number[] = [];
+    const wait = (ms: number) => {
+      waits.push(ms);
+      return Promise.resolve();
+    };
+    const budget = maxCalls === undefined ? {} : { maxCalls };
+    const api = new GithubApi({
+      ...CALLER,
+      base: BASE,
+      token: "t",
+      fetch,
+      now: () => 0,
+      wait,
+      ...budget,
+    });
+    return { api, waits };
+  }
+
+  /** Answers from `answers` in order, the last one again once they are used up. */
+  function inTurn(...answers: (() => Response)[]) {
+    let at = 0;
+    return stub(() => {
+      const answer = answers[Math.min(at, answers.length - 1)];
+      at += 1;
+      if (answer === undefined) throw new Error("no answer given");
+      return answer();
+    });
+  }
+
+  const bad = (status: number) => () => new Response('{"message":"Server Error"}', { status });
+  const ok = () => new Response('{"ok":true}');
+
+  it("retries a 5xx of a GET and of a GraphQL query after the injected waits", async () => {
+    const { seen, fetch } = inTurn(bad(502), bad(503), ok);
+    const { api, waits } = retrying(fetch);
+    expect((await api.get(api.url("/x"), parse)).value).toEqual({ ok: true });
+    expect([seen.length, api.calls, waits]).toEqual([3, 3, [1000, 2000]]);
+    const graphql = retrying(inTurn(bad(500), ok).fetch);
+    expect(await graphql.api.graphql(new URL(`${BASE}/graphql`), {}, parse)).toEqual({ ok: true });
+    expect(graphql.waits).toEqual([1000]);
+  });
+
+  it("gives up after three tries: a TransientFailure naming the call, the status and the tries", async () => {
+    const { seen, fetch } = inTurn(bad(502));
+    const { api, waits } = retrying(fetch);
+    const error: unknown = await api.get(api.url("/x"), parse).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(TransientFailure);
+    expect(error).toMatchObject({
+      call: "GET /x",
+      lines: ["probe fetch: GET /x: 502 Server Error after 3 tries"],
+    });
+    expect([seen.length, waits]).toEqual([3, [1000, 2000]]);
+  });
+
+  it("retries a request without an answer", async () => {
+    let tries = 0;
+    const fetch: FetchFn = () => {
+      tries += 1;
+      if (tries < 3)
+        return Promise.reject(new TypeError("fetch failed", { cause: new Error("ECONNRESET") }));
+      return Promise.resolve(ok());
+    };
+    const { api, waits } = retrying(fetch);
+    expect((await api.get(api.url("/x"), parse)).value).toEqual({ ok: true });
+    expect([tries, waits]).toEqual([3, [1000, 2000]]);
+    const gone = retrying(() =>
+      Promise.reject(new TypeError("fetch failed", { cause: new Error("ECONNRESET") })),
+    );
+    expect(await failure(gone.api.get(gone.api.url("/x"), parse))).toEqual([
+      "probe fetch: GET /x: no response: ECONNRESET after 3 tries",
+    ]);
+  });
+
+  it.each([401, 403, 404, 422])(
+    "never retries a %i: one try, no wait, not transient",
+    async (status) => {
+      const { seen, fetch } = inTurn(() => new Response('{"message":"no"}', { status }));
+      const { api, waits } = retrying(fetch);
+      const error: unknown = await api.get(api.url("/x"), parse).catch((reason: unknown) => reason);
+      expect(error).toBeInstanceOf(GithubFailure);
+      expect(error).not.toBeInstanceOf(TransientFailure);
+      expect([seen.length, waits]).toEqual([1, []]);
+    },
+  );
+
+  it("gives each try of a retried call its own deadline signal; a POST and a client without a wait get none", async () => {
+    const { seen, fetch } = inTurn(bad(502), ok);
+    const { api } = retrying(fetch);
+    await api.get(api.url("/x"), parse);
+    await api.post(api.url("/y"), {}, parse);
+    const signals = seen.map(({ init }) => init.signal);
+    expect(signals.slice(0, 2).every((signal) => signal instanceof AbortSignal)).toBe(true);
+    expect(signals[0]).not.toBe(signals[1]);
+    expect(signals[2]).toBeUndefined();
+    const plain = stub(ok);
+    const api2 = client(plain.fetch);
+    await api2.get(api2.url("/x"), parse);
+    expect(plain.seen[0]?.init.signal).toBeUndefined();
+  });
+
+  it("never retries a rate limit, a REST POST, or anything without a wait", async () => {
+    const limited = retrying(inTurn(() => new Response("{}", { status: 429 })).fetch);
+    const error: unknown = await limited.api
+      .get(limited.api.url("/x"), parse)
+      .catch((r: unknown) => r);
+    expect([error instanceof RateLimited, limited.api.calls, limited.waits]).toEqual([true, 1, []]);
+    const post = retrying(inTurn(bad(502)).fetch);
+    expect(await failure(post.api.post(post.api.url("/x"), {}, parse))).toEqual([
+      "probe fetch: POST /x: 502 Server Error",
+    ]);
+    expect([post.api.calls, post.waits]).toEqual([1, []]);
+    const plain = client(inTurn(bad(502)).fetch);
+    expect(await failure(plain.get(plain.url("/x"), parse))).toEqual([
+      "probe fetch: GET /x: 502 Server Error",
+    ]);
+    expect(plain.calls).toBe(1);
+  });
+
+  it("makes at most 10 retries per client, then fails at the first try: at most 15 s of waits", async () => {
+    const { seen, fetch } = inTurn(bad(502));
+    const { api, waits } = retrying(fetch);
+    for (let k = 0; k < 6; k += 1) {
+      await expect(api.get(api.url("/x"), parse)).rejects.toBeInstanceOf(TransientFailure);
+    }
+    expect(seen.length).toBe(5 * 3 + 1);
+    expect(waits).toEqual(Array<number[]>(5).fill([1000, 2000]).flat());
+    expect(waits.reduce((sum, ms) => sum + ms, 0)).toBe(15_000);
+  });
+
+  it("counts every retry against maxCalls and sends none beyond it, without waiting for it", async () => {
+    const { seen, fetch } = inTurn(bad(502));
+    const { api, waits } = retrying(fetch, 2);
+    const error: unknown = await api.get(api.url("/x"), parse).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(CallBudgetSpent);
+    expect([seen.length, api.calls, waits]).toEqual([2, 2, [1000]]);
   });
 });
 

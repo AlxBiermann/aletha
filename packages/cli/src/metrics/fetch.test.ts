@@ -106,11 +106,16 @@ async function fetchWith(
   };
   const out: string[] = [];
   const err: string[] = [];
+  const waits: number[] = [];
   const context: FetchContext = {
     cwd: dir,
     env,
     fetch,
     now: () => new Date(NOW),
+    wait: (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    },
     log: (line) => out.push(line),
     error: (line) => err.push(line),
   };
@@ -123,7 +128,8 @@ async function fetchWith(
   };
   const code = await runFetch(all, context);
   const file = join(dir, all.out);
-  return { code, out, err, seen, dir, file, calls: seen.map((s) => `${s.method} ${s.call}`) };
+  const calls = seen.map((s) => `${s.method} ${s.call}`);
+  return { code, out, err, seen, dir, file, calls, waits };
 }
 
 /** The snapshot in `file`, through the schema every reader uses. */
@@ -343,15 +349,16 @@ describe("metrics fetch: where the token may go", () => {
     expect(result.err.join("\n")).toMatch(message);
   });
 
-  it("names the call when the host does not answer", async () => {
+  it("names the call when the host does not answer, after three tries", async () => {
     const result = await fetchWith(() => {
       throw new TypeError("fetch failed", {
         cause: new Error("getaddrinfo ENOTFOUND api.github.com"),
       });
     });
     expect(result.err).toEqual([
-      "metrics fetch: POST /graphql: no response: getaddrinfo ENOTFOUND api.github.com",
+      "metrics fetch: POST /graphql: no response: getaddrinfo ENOTFOUND api.github.com after 3 tries",
     ]);
+    expect([result.calls.length, result.waits]).toEqual([3, [1000, 2000]]);
   });
 });
 
@@ -451,6 +458,132 @@ describe("metrics fetch: rate limits", () => {
     expect(result.out.at(-1)).toBe(
       "rate limit reached: 2 runs without jobs; fetch again after 2026-11-05T12:01:00.000Z",
     );
+  });
+});
+
+describe("metrics fetch: server errors and no answer", () => {
+  const failing = { message: "Server Error" };
+
+  /** `fixtures`, but `bad` answers each call that ends with `path` for its first `times` tries. */
+  function failingAt(path: string, times: number, bad: () => Response): Handler {
+    let tries = 0;
+    return (request) => {
+      if (!request.call.endsWith(path) || tries >= times) return fixtures(request);
+      tries += 1;
+      return bad();
+    };
+  }
+
+  it("retries a 502 after an injected wait: answered on the retry, the snapshot is complete", async () => {
+    const result = await fetchWith(failingAt(`${RUNS}/500${JOBS}`, 1, () => json(failing, 502)));
+    expect([result.code, result.err]).toEqual([0, []]);
+    expect(result.calls.slice(-2)).toEqual([`GET ${RUNS}/500${JOBS}`, `GET ${RUNS}/500${JOBS}`]);
+    expect(result.waits).toEqual([1000]);
+    expect(result.out.slice(1)).toEqual(["reused 0 runs", "7 API calls"]);
+    expect(readFileSync(result.file, "utf8")).toBe(expectedText());
+  });
+
+  it("keeps a run whose jobs call fails on every try without jobs, goes on, exit 0; the next fetch fills it in", async () => {
+    const result = await fetchWith(failingAt(`${RUNS}/501${JOBS}`, 3, () => json(failing, 502)));
+    expect([result.code, result.err]).toEqual([0, []]);
+    expect(result.calls.slice(-4)).toEqual([
+      ...Array<string>(3).fill(`GET ${RUNS}/501${JOBS}`),
+      `GET ${RUNS}/500${JOBS}`,
+    ]);
+    expect(result.waits).toEqual([1000, 2000]);
+    expect(result.out).toEqual([
+      "fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 1 runs) of acme/widgets since 2026-11-01: snapshot.json",
+      "reused 0 runs",
+      "8 API calls",
+      `metrics fetch: GET ${RUNS}/501${JOBS}: 502 Server Error after 3 tries; the run is kept without jobs`,
+      "1 jobs calls failed: 1 runs without jobs; fetch again for their jobs",
+    ]);
+    const lacking = snapshotIn(result.file).runs.filter(
+      (run) => run.attempts[0]?.jobs === undefined,
+    );
+    expect(lacking.map((run) => run.id)).toEqual([501]);
+    const out = result.file;
+    const next = await fetchWith(fixtures, { out });
+    expect(next.calls.slice(3)).toEqual([`GET ${RUNS}/501/attempts/1`, `GET ${RUNS}/501${JOBS}`]);
+    expect(readFileSync(out, "utf8")).toBe(expectedText());
+  });
+
+  it("keeps a run without jobs when its jobs call gets no answer on any try", async () => {
+    const result = await fetchWith(
+      failingAt(`${RUNS}/500${JOBS}`, 3, () => {
+        throw new TypeError("fetch failed", { cause: new Error("other side closed") });
+      }),
+    );
+    expect(result.code).toBe(0);
+    expect(result.out.slice(-2)).toEqual([
+      `metrics fetch: GET ${RUNS}/500${JOBS}: no response: other side closed after 3 tries; the run is kept without jobs`,
+      "1 jobs calls failed: 1 runs without jobs; fetch again for their jobs",
+    ]);
+  });
+
+  it("fails on a 502 on every try of the runs list: exit 1, nothing written", async () => {
+    const result = await fetchWith(failingAt(ALL_RUNS, 3, () => json(failing, 502)));
+    expect(result.code).toBe(1);
+    expect(result.err).toEqual([`metrics fetch: GET ${ALL_RUNS}: 502 Server Error after 3 tries`]);
+    expect(result.calls.slice(2)).toEqual(Array<string>(3).fill(`GET ${ALL_RUNS}`));
+    expect(existsSync(result.file)).toBe(false);
+  });
+
+  it("fails on a 503 on every try of the pull request list: exit 1", async () => {
+    const result = await fetchWith(failingAt("/graphql", 3, () => json(failing, 503)));
+    expect(result.code).toBe(1);
+    expect(result.err).toEqual(["metrics fetch: POST /graphql: 503 Server Error after 3 tries"]);
+    expect(existsSync(result.file)).toBe(false);
+  });
+
+  it.each([401, 403, 404])(
+    "fails on a %i on a jobs call as before: one try, no wait, nothing written",
+    async (status) => {
+      const message = { message: "Resource not accessible by integration" };
+      const result = await fetchWith(
+        failingAt(`${RUNS}/501${JOBS}`, 3, () => json(message, status)),
+      );
+      expect(result.code).toBe(1);
+      expect(result.err[0]).toBe(
+        `metrics fetch: GET ${RUNS}/501${JOBS}: ${String(status)} Resource not accessible by integration`,
+      );
+      expect(result.calls.filter((call) => call.endsWith(JOBS))).toEqual([
+        `GET ${RUNS}/501${JOBS}`,
+      ]);
+      expect(result.waits).toEqual([]);
+      expect(existsSync(result.file)).toBe(false);
+    },
+  );
+
+  it("counts every retry against --max-calls: the budget ends after the retry, the next jobs call unsent", async () => {
+    const result = await fetchWith(
+      failingAt(`${RUNS}/501${JOBS}`, 1, () => json(failing, 502)),
+      {
+        maxCalls: "6",
+      },
+    );
+    expect(result.code).toBe(0);
+    expect(result.calls.slice(-2)).toEqual([`GET ${RUNS}/501${JOBS}`, `GET ${RUNS}/501${JOBS}`]);
+    expect(result.out.slice(-2)).toEqual([
+      "6 API calls",
+      "--max-calls 6 reached: 1 runs without jobs; fetch again for their jobs",
+    ]);
+  });
+
+  it("stops a retry the budget does not cover: the jobs calls end there, unsent", async () => {
+    const result = await fetchWith(
+      failingAt(`${RUNS}/501${JOBS}`, 3, () => json(failing, 502)),
+      {
+        maxCalls: "5",
+      },
+    );
+    expect(result.code).toBe(0);
+    expect(result.calls.at(-1)).toBe(`GET ${RUNS}/501${JOBS}`);
+    expect(result.waits).toEqual([]);
+    expect(result.out.slice(-2)).toEqual([
+      "5 API calls",
+      "--max-calls 5 reached: 2 runs without jobs; fetch again for their jobs",
+    ]);
   });
 });
 
