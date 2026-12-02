@@ -1,0 +1,2 @@
+.agents/skills/ind/SKILL.md: line 4: `license`: a value starting with "["; quote it: this reader takes no YAML syntax that starts with "["
+skills lint: 1 finding(s) in 1 skill(s)

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 594,
+  "reviewer": "omp -p fresh session (no subagent tool in the worker session), rounds at e93a0a2 and 5116a8f",
+  "changedHash": "8afc72b1a459df3865215fb129b119f74ba01af8dd3680222129e5a45fc57e1f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "fixtures/skills/cases/README.md",
+      "line": 28,
+      "summary": "'Both refuse the same forms (#594); what is left is wording, the block scalars … and indented lines' claims more than is true: a side-by-side run of both parsers shows two differences older than this branch that the README does not list. An unindented `- a` item under an empty key passes the product but Stage 0 refuses it, and a key starting with a digit or `-` (`1key: x`) passes Stage 0 but the product refuses it. Change the sentence to say both refuse the same indicator forms, and file a follow-up ticket for the other differences before #593 swaps the `skills` row; otherwise the swap would loosen the gate for unindented list items.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/skills-lint.md",
+      "line": 67,
+      "summary": "The Gotcha 'Both refuse the same forms (#594)' makes the same overclaim: the two parsers still disagree on unindented `- item` lines and on keys starting with a digit or `-`; say the same indicator forms instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/skills-lint.md",
+      "line": 71,
+      "summary": "The reworded Gotcha leaves line 71 at 115 characters, and the README paragraph at fixtures/skills/cases/README.md:30 has a short ragged line, because the text was edited without re-wrapping. Prettier accepts both (prose wrap is preserved), so this is cosmetic: re-wrap both paragraphs to the repo's 100-column width.",
+      "resolution": "wontfix: cosmetic and accepted by Prettier; a re-wrap would only restart the review"
+    }
+  ]
+}
