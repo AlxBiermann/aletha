@@ -1,0 +1,7 @@
+✖ corrections
+
+✖ corrections
+.aletha/corrections.jsonl:23: "date" must be a YYYY-MM-DD date
+fix: line format: see the `correct` skill
+
+gate: RED (corrections)
