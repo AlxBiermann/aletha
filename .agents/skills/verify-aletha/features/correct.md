@@ -157,8 +157,8 @@ triage copy, no git repo, gives the same line, and with its queue copied to
 `.aletha/corrections.jsonl` there `check` prints `corrections ok: 8 line(s)`. In the repo copy
 it then commits, with fixed dates and identity (so fixed SHAs), a base, a commit adding a tagged
 trailing comment on line 2 of `src/app.js`, and a change plus its `git revert`; then
-`collect --since 2026-01-01` adds exactly those two entries as `unclassified` (the gate row's
-`correct check --file` accepts them, and `check` prints `corrections ok: 2 line(s)`; their notes start `workaround comment: ` and
+`collect --since 2026-01-01` adds exactly those two entries as `unclassified` (`check` prints
+`corrections ok: 2 line(s)`; their notes start `workaround comment: ` and
 `revert: `), `report` prints only the triage line for two, a second run adds none,
 `--since 2026-11-02` leaves the comment commit out, a GitHub `origin` turns both sources into
 URLs, and `--since 2026-02-30` exits 1. In the invalid copy

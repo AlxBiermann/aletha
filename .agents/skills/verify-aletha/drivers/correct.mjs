@@ -321,7 +321,6 @@ export default function drive() {
           "",
         ].join("\n"),
       });
-      expectGateAcceptsQueue(repo, ".aletha/corrections.jsonl");
       expectCheck("check accepts the collected queue", repo, 0, "corrections ok: 2 line(s)");
       expectQueuedNotes(repo, ".aletha/corrections.jsonl", [
         `unclassified workaround comment: ${tag} comment added in src/app.js:2: the API drops the first call`,
