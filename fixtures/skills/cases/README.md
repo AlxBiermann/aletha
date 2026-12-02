@@ -25,8 +25,9 @@ more double quotes than single ones.
 
 Cases where Stage 0 and the product disagree today, with the side that is right. The product reads
 the frontmatter with the parser `aletha map lint` and `aletha verify lint` use (a YAML subset);
-Stage 0 has its own line reader. Both refuse the same forms (#594); what is left is wording, the
-block scalars Stage 0 refuses as a `description`, and indented lines Stage 0 does not read. The
+Stage 0 has its own line reader. Both refuse the same YAML indicator forms at a value's start
+(#594); among the cases here what is left is wording, the block scalars Stage 0 refuses as a
+`description`, and indented lines Stage 0 does not read. The
 differences end with the remaining step of #593 (formerly #398): after a promote of the bundle,
 the `skills` row runs the product and Stage 0's reader and these `stage0.txt` files go.
 

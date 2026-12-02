@@ -64,8 +64,11 @@ exact output: the lines of its `expected.txt` and the count line.
 
 - The frontmatter is read by the parser `map lint` and `verify lint` use, a YAML subset, with flow
   lists off (`readFrontmatter(text, { flowLists: false })`); Stage 0 has its own line reader of a
-  smaller subset, which refuses what it does not read (#559). Both refuse the same forms (#594).
-  Where they disagree (a block-scalar description, an indicator in an indented line Stage 0 skips,
+  smaller subset, which refuses what it does not read (#559). Both refuse the same YAML indicator
+  forms at a value's start (#594); they still differ outside the cases, for example on a `- item`
+  line without indent under an empty key (the product reads it, Stage 0 refuses it) and on a key
+  that starts with a digit (Stage 0 reads it, the product refuses it).
+  Where they disagree on a shared case (a block-scalar description, an indicator in an indented line Stage 0 skips,
   the wording of a duplicate key, of an indicator and of the parser's other messages) the cases
   README lists it; `skills-cases.test.ts` pins both. A quoted value is read alike by both, and a
   refused one gets the same line and words from both (`valid/quoted-comment`,
