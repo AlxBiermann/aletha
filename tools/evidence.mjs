@@ -215,7 +215,7 @@ const transcriptOf = (r) => readFileSync(join(ROOT, r.transcript), "utf8");
  */
 function passThrough(sub, result, judge) {
   if (result.missing !== undefined) {
-    throw new Failure(`${BUNDLE_SHOWN} is missing; nothing ran. ${RESTORE}`);
+    throw new Failure(`${BUNDLE_SHOWN} is missing, so nothing ran; ${RESTORE}`);
   }
   process.stdout.write(result.stdout);
   process.stderr.write(result.stderr);

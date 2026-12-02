@@ -516,7 +516,7 @@ describe("run warns of a vacuous --expect-output", () => {
 describe("the hand-over to the vendored CLI fails closed (#402)", () => {
   const NO_RUN = ".aletha/evidence/7/evidence.json holds no run P3";
   it.each([
-    ["is missing", null, `tools/vendor/aletha.mjs is missing; nothing ran. ${RESTORE}`],
+    ["is missing", null, `tools/vendor/aletha.mjs is missing, so nothing ran; ${RESTORE}`],
     ["exits 0 without writing", "process.exit(0);\n", `exited 0 but ${NO_RUN}; ${RESTORE}`],
     ["crashes", 'throw new Error("boom");\n', `exited 1 but ${NO_RUN}; ${RESTORE}`],
   ])("run: a bundle that %s is exit 1 naming the restore, nothing written", (_name, body, end) => {
