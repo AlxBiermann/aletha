@@ -44,21 +44,6 @@ function git(args, root, input, env) {
   return result.stdout;
 }
 
-/**
- * The whole-tree hash, a run's `sourceHash`: sha256 over `path\0oid\n` for every tracked or
- * untracked-but-not-ignored path that holds a file, symlink or submodule, excluding
- * `EVIDENCE_ROOT`, sorted by path. `oid` is `worktreeObjects`'. Still written and format-checked,
- * but no Stage 0 check compares it: a run is current by its `changeHash` (`changeKey` of
- * `tools/lib/change-key.mjs`, #155, #263).
- */
-export function sourceHash(root = ROOT) {
-  const listed = git(["ls-files", "-co", "--exclude-standard", "-z"], root)
-    .split("\0")
-    .filter((path) => path !== "" && !path.startsWith(EVIDENCE_ROOT));
-  const objects = worktreeObjects([...new Set(listed)], root);
-  return hashEntries(objects.filter(({ oid }) => oid !== null));
-}
-
 /** sha256 over `path\0oid\n` lines sorted by path; `entries` is `[{ path, oid }]`. Pure. */
 export function hashEntries(entries) {
   const hash = createHash("sha256");
@@ -142,8 +127,8 @@ function worktreeObject(root, path, how) {
  * file, a plain directory). Paths go to git as arguments, never through `--stdin-paths`, which unquotes
  * `"…"`. `how`: `options`, global git options of the git calls; `write`, store the regular files'
  * blobs in the object database (`-w`), so a later `git diff` can read them; `env` for git. A
- * submodule counts for `sourceHash` and for the change key alike (#430), as in the product's
- * `worktreeSides`.
+ * submodule counts for the change key (#430) as in the product's `worktreeSides`; a run's
+ * `sourceHash` is written by the product alone since #402.
  */
 export function worktreeObjects(paths, root = ROOT, how = { options: [], write: false }) {
   const objects = paths.map((path) => worktreeObject(root, path, how));

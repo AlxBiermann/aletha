@@ -1,13 +1,13 @@
-// The locked write of an evidence bundle (#542). Every writer of `.aletha/evidence/<N>/` (`run`,
-// `rerun`) re-reads the bundle, writes its transcripts and replaces `evidence.json` (a temp file
-// renamed over it) while it holds the exclusive lock `.aletha/.cache/evidence/<N>/lock`, never
-// while a proof command runs; so a run that finished while another proof ran is in the re-read
-// and kept. The product's twin is `packages/cli/src/evidence/lock.ts`, with the same lock path,
-// so a Stage 0 run and a product run serialize too; `tools/` cannot import it, so the two are kept
-// in step by the same case table in `evidence-write.test.mjs` and `lock.test.ts`.
-import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+// The lock of an evidence bundle (#542). Stage 0 writes no bundle since #402: the product's
+// `run` and `rerun` (`packages/cli/src/evidence/lock.ts`) re-read the bundle, write its
+// transcripts and rename a new `evidence.json` over it while they hold the exclusive lock
+// `.aletha/.cache/evidence/<N>/lock`. `tools/evidence.mjs` takes the same lock to read the bundle
+// (`readValid`), before it hands over and when it checks what the product wrote. `tools/` cannot
+// import the product, so the two locks are kept in step by the same case table in
+// `evidence-write.test.mjs` and `lock.test.ts`.
+import { linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { bundleDir, bundlePath, readBundle, sortRuns } from "./evidence-bundle.mjs";
+import { readBundle } from "./evidence-bundle.mjs";
 import { sleep } from "./sh.mjs";
 
 /** How long a writer waits for a lock whose holder is alive before it refuses. */
@@ -126,49 +126,4 @@ export function readValid(root, issue) {
   const { bundle, errors } = readBundle(root, issue);
   if (errors.length) throw invalidBundle(errors);
   return bundle;
-}
-
-/** Writes `text` to the absolute `file` by the temp file `temp` (in the cache folder) and a rename. */
-function replaceFile(file, text, temp) {
-  writeFileSync(temp, text);
-  try {
-    renameSync(temp, file);
-  } catch (error) {
-    rmSync(temp, { force: true });
-    throw error;
-  }
-}
-
-/** Whether the bundle's `runs`, as re-read, still hold `replaces` unchanged under its id. */
-function unchanged(runs, replaces) {
-  return JSON.stringify(runs.find((r) => r.id === replaces.id)) === JSON.stringify(replaces);
-}
-
-/**
- * Under the lock: re-reads the bundle of `issue` (an invalid one is refused), writes the transcript
- * of each of `written` (`{ run, output, replaces? }`) and replaces `evidence.json` with the runs
- * as re-read and each written run put in by `upsert(runs, run)`: a run another writer added since
- * this one's first read stays. A `rerun` rewrite names the stored run it was built from as
- * `replaces`; when another writer changed that run meanwhile, the rewrite is dropped and its id
- * returned. A kill between a new id's transcript and the rename leaves a stray transcript, which
- * every later read refuses by name until it is removed: no recovery, as it needs a kill between
- * two syscalls.
- */
-export function commitRuns(root, issue, { written, upsert }, io = LIVE) {
-  return withBundleLock(
-    root,
-    issue,
-    () => {
-      const stored = readValid(root, issue)?.runs ?? [];
-      const kept = written.filter((w) => w.replaces === undefined || unchanged(stored, w.replaces));
-      mkdirSync(join(root, bundleDir(issue)), { recursive: true });
-      for (const { run, output } of kept) writeFileSync(join(root, run.transcript), output);
-      const runs = kept.reduce((all, { run }) => upsert(all, run), stored);
-      const text = `${JSON.stringify({ schema: 1, issue, runs: sortRuns(runs) }, null, 2)}\n`;
-      const temp = join(root, cacheDir(issue), `evidence.json.${io.pid}.tmp`);
-      replaceFile(join(root, bundlePath(issue)), text, temp);
-      return written.filter((w) => !kept.includes(w)).map((w) => w.run.id);
-    },
-    io,
-  );
 }

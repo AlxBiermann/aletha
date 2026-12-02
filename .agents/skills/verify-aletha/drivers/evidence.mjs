@@ -35,51 +35,47 @@ export const fixtures = [
 
 /**
  * Reads a bundle with the Stage 0 modules; runs in a child process with `ENV`, so an inherited
- * GIT_DIR cannot point Stage 0's git calls at this repo. Prints `{ errors, runs, hash, change }`
- * as JSON: `hash` is Stage 0's `sourceHash`, `change` its change key (`changeKey`).
+ * GIT_DIR cannot point Stage 0's git calls at this repo. Prints `{ errors, runs, change }` as
+ * JSON: `change` is Stage 0's change key (`changeKey`). A run's `sourceHash` is the product's
+ * alone since #402: Stage 0 neither writes nor compares it, its reader checks only its format.
  */
 const STAGE0_READ = `
-const [bundleModule, hashModule, changeModule, dir, issue] = process.argv.slice(1);
+const [bundleModule, changeModule, dir, issue] = process.argv.slice(1);
 const { readBundle } = await import(bundleModule);
-const { sourceHash } = await import(hashModule);
 const { changeKey } = await import(changeModule);
 const { bundle, errors } = readBundle(dir, Number(issue));
 const runs = bundle === null ? null : bundle.runs.map((r) => ({ id: r.id, sourceHash: r.sourceHash, changeHash: r.changeHash, artifacts: r.artifacts }));
-process.stdout.write(JSON.stringify({ errors, runs, hash: sourceHash(dir), change: changeKey(dir) }));
+process.stdout.write(JSON.stringify({ errors, runs, change: changeKey(dir) }));
 `;
 
 /**
  * Throws unless every run's `changeHash` is Stage 0's change key now (with `current: false`: is
- * not, so Stage 0 judges the run stale too) and, with `wholeTree`, its `sourceHash` Stage 0's
- * `sourceHash` (which any merge of `main` changes).
+ * not, so Stage 0 judges the run stale too).
  */
-function expectStage0Keys(read, { wholeTree, current }) {
-  const keys = [["changeHash", read.change, "tools/lib/change-key.mjs"]];
-  if (wholeTree) keys.unshift(["sourceHash", read.hash, "tools/lib/source-hash.mjs"]);
+function expectStage0Keys(read, { current }) {
   const relation = current ? "=" : "≠";
-  for (const [key, value, module] of keys) {
-    const wrong = read.runs.filter((r) => (r[key] === value) !== current).map((r) => r.id);
-    if (wrong.length > 0) {
-      throw new DriveFailure(`${key} of ${wrong} is not ${relation} ${module}'s ${value}`);
-    }
-    console.log(`${module}: ${value} ${relation} ${key} of every run`);
+  const wrong = read.runs
+    .filter((r) => (r.changeHash === read.change) !== current)
+    .map((r) => r.id);
+  if (wrong.length > 0) {
+    throw new DriveFailure(
+      `changeHash of ${wrong} is not ${relation} tools/lib/change-key.mjs's ${read.change}`,
+    );
   }
+  console.log(`tools/lib/change-key.mjs: ${read.change} ${relation} changeHash of every run`);
 }
 
 /**
  * Asserts that the Stage 0 reader (`tools/lib/evidence-bundle.mjs`) accepts the bundle the CLI
- * wrote for `issue` in `dir` and that every run's keys are Stage 0's (`expectStage0Keys`; after a
- * merge of `main`, `wholeTree: false` compares only `changeHash`, and `current: false` expects
- * Stage 0's change key to differ from it).
+ * wrote for `issue` in `dir` and that every run's `changeHash` is Stage 0's change key
+ * (`expectStage0Keys`; `current: false` expects Stage 0's change key to differ from it).
  * Returns what Stage 0 read: `{ errors, runs: [{ id, sourceHash, changeHash, artifacts }], … }`.
  */
-function expectStage0Accepts(dir, issue, { wholeTree = true, current = true } = {}) {
+function expectStage0Accepts(dir, issue, { current = true } = {}) {
   console.log(`## Stage 0 reads the bundle the CLI wrote`);
-  const modules = [
-    "tools/lib/evidence-bundle.mjs",
-    "tools/lib/source-hash.mjs",
-    "tools/lib/change-key.mjs",
-  ].map((path) => pathToFileURL(join(ROOT, path)).href);
+  const modules = ["tools/lib/evidence-bundle.mjs", "tools/lib/change-key.mjs"].map(
+    (path) => pathToFileURL(join(ROOT, path)).href,
+  );
   const result = spawnSync(
     process.execPath,
     ["--input-type=module", "-e", STAGE0_READ, ...modules, dir, String(issue)],
@@ -96,7 +92,7 @@ function expectStage0Accepts(dir, issue, { wholeTree = true, current = true } = 
     throw new DriveFailure(`Stage 0 rejects the bundle: ${read.errors.join("; ") || "missing"}`);
   }
   console.log(`tools/lib/evidence-bundle.mjs: ${read.runs.length} run(s) valid`);
-  expectStage0Keys(read, { wholeTree, current });
+  expectStage0Keys(read, { current });
   console.log("ok\n");
   return read;
 }
@@ -272,7 +268,7 @@ function driveEvidenceMerges(repo, branch) {
     exit: 0,
     includes: ["✔ P1", "✔ P2", "✔ P3"],
   });
-  expectStage0Accepts(repo, 1, { wholeTree: false });
+  expectStage0Accepts(repo, 1);
   expectRerunKeeps(repo);
   mainEditsNote(repo, branch, 12);
   expectRun({
@@ -287,7 +283,7 @@ function driveEvidenceMerges(repo, branch) {
       "3 run(s) stale",
     ],
   });
-  expectStage0Accepts(repo, 1, { wholeTree: false, current: false });
+  expectStage0Accepts(repo, 1, { current: false });
 }
 
 /**
@@ -377,7 +373,7 @@ function driveEvidenceOverlap(repo) {
   console.log(`.aletha/.cache/evidence/1: ${left.length === 0 ? "empty" : left.join(", ")}`);
   if (left.length > 0) throw new DriveFailure("the lock or a temp file was left behind");
   console.log("ok\n");
-  expectStage0Accepts(repo, 1, { wholeTree: false });
+  expectStage0Accepts(repo, 1);
 }
 
 /**
@@ -447,7 +443,7 @@ function expectArtifacts(dir, id, expected, who) {
 /**
  * Makes `repo` a git repo for the media proof: the fixture script at `media/demo.mjs`, an
  * unchanged copy of this repo's `tools/` (Stage 0 works on the repo it sits in) and
- * `.aletha/.cache/` both git-ignored, so neither writer's `sourceHash` sees them, `origin/main`
+ * `.aletha/.cache/` both git-ignored, so the product's `sourceHash` does not see them, `origin/main`
  * at the base commit for Stage 0's `changeHash`, and branch `<prefix>1-probe` checked out.
  */
 function prepareMediaRepo(repo, prefix) {

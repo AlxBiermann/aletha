@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-11-28
+last_verified: 2026-12-02
 status: verified
 ---
 
@@ -19,9 +19,10 @@ status: verified
   comes from `.aletha/policy.json` at the repo root, read through `parsePolicy` and matched
   literally; messages name the pattern (`not on a ticket branch (bot/<N>-…)`). The bundle is
   `.aletha/evidence/<N>/evidence.json` with one `P<n>.txt` transcript per run; the format is the
-  one `tools/evidence.mjs` writes, plus optional per-run `artifacts` (`screenshot`, `video`,
-  `trace` with a relative `path` and an optional `chapter`). A run's `changeHash` (64 lowercase
-  hex characters) is the **change key** of the branch, byte for byte the one Stage 0's
+  one Stage 0's reader (`tools/lib/evidence-bundle.mjs`) reads, plus optional per-run `artifacts`
+  (`screenshot`, `video`, `trace` with a relative `path` and an optional `chapter`). A run's
+  `changeHash` (64 lowercase hex characters) is the **change key** of the branch, byte for byte
+  the one Stage 0's
   `changeKey` (`tools/lib/change-key.mjs`, #263) computes on the same checkout (#192): every file
   the branch changes against its merge base with `refs/remotes/origin/main` (committed or not,
   untracked included, `.aletha/evidence/` excluded), a text file by its hunks with 3 lines of
@@ -163,9 +164,9 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs evidence`. It copies
 policy files. In the first copy, with `origin/main` at its base commit and on branch
 `bot/1-probe`, it captures a passing run, an expected failure (`--expect-exit 1`), an output
 assertion that fails and then passes under the same id; checks that the Stage 0 reader
-`tools/lib/evidence-bundle.mjs` accepts the bundle, that every `sourceHash` equals
-`tools/lib/source-hash.mjs` and every `changeHash` Stage 0's change key (`changeKey` of
-`tools/lib/change-key.mjs`); asserts `rerun --check` and `summary`; commits a change to
+`tools/lib/evidence-bundle.mjs` accepts the bundle and that every `changeHash` is Stage 0's change
+key (`changeKey` of `tools/lib/change-key.mjs`; `sourceHash` is the CLI's alone since #402, and
+the readers check only its format); asserts `rerun --check` and `summary`; commits a change to
 `src/app.js` and asserts that `rerun --check` reports every run stale and that `rerun` makes it
 current again, each line naming `the branch's change differs` (Stage 0 computes the same keys).
 Then the branch edits line 15 of `src/notes.txt`, `rerun` captures it and the evidence is
@@ -217,8 +218,9 @@ refused naming P3 and the path, and the page is gone.
   ran. The fixture media are synthetic (the WebM header is not playable); that a real recording
   plays is the `drive-web` feature's proof. Stage 0 runs on the repository it sits in (its
   `ROOT`), so a drive that runs `node tools/evidence.mjs` against a temp repo needs a copy of
-  `tools/` there, git-ignored so that `sourceHash` stays the same for both writers, and an
-  `origin/main` ref for Stage 0's `changeHash`.
+  `tools/` there (its `run`, `rerun` and `summary` run that copy's `tools/vendor/aletha.mjs`,
+  #402), git-ignored so that it is no change of the branch, and an `origin/main` ref for the
+  `changeHash`.
 - A temp repo for the CLI needs a valid `.aletha/policy.json`; without it every subcommand is
   refused, `rerun --check` included. Valid includes the code-owner keys: `codeOwner` without
   `agentPaths` (or the reverse) is refused, by Stage 0's validator too since #128, and so is an
@@ -242,13 +244,15 @@ refused naming P3 and the path, and the page is gone.
   that is no ticket branch, or, run by hand, an `ALETHA_GATE_JUDGE` naming a directory whose
   policy has another prefix (`gate run` sets its own over an inherited one). A job that judges
   someone else's branch sets these itself.
-- That both `rerun`s keep and rewrite the same runs is pinned by the cases in
+- `node tools/evidence.mjs` hands `run`, `rerun` and `summary` to this CLI (the vendored bundle of
+  its checkout, #402) after this repository's own rules, and checks what it wrote. That its
+  `rerun` and this one keep and rewrite the same runs is pinned by the cases in
   `packages/cli/src/evidence/rerun-cases.test.ts`: each builds a git history and a record, runs
-  Stage 0 in one copy and the product in another, and compares lines, exit codes, which files of
-  the record folder each writes (a file counts as written when its bytes or its mtime changed),
-  and the bytes of `evidence.json` and of every transcript whose proof prints the same on each
-  run; `rewrite.test.ts` pins the rule against Stage 0's `rewriteReason` imported by URL. A change
-  to either side's rule gets its case there.
+  `tools/evidence.mjs` (its vendored CLI a shim that starts this checkout's `bin.ts`) in one copy
+  and the product in another, and compares lines, exit codes, which files of the record folder
+  each writes (a file counts as written when its bytes or its mtime changed), and the bytes of
+  `evidence.json` and of every transcript whose proof prints the same on each run; `--check` there
+  is Stage 0's own. A change to the rule (`rewrite.test.ts`) gets its case there.
 - A temp repo for `run` and `rerun` needs `refs/remotes/origin/main` (`git update-ref`), or they
   are refused. That both writers compute the same `changeHash` is pinned by the cases in
   `packages/cli/src/evidence/change-key.test.ts` (Stage 0's module imported by URL: changed line,

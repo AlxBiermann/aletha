@@ -1,18 +1,10 @@
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { rewriteReason } from "./rewrite.ts";
 import type { RewriteInput } from "./rewrite.ts";
 
-// The product's rule against Stage 0's `rewriteReason` (`tools/evidence.mjs`) on the same inputs:
-// both take the branch's change key now as `current` and compute no other key (#269).
-
-const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-
-// Imported by URL: tools/ is untyped Stage 0 ESM (and never imports packages/).
-const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/evidence.mjs")).href)) as {
-  rewriteReason: (input: RewriteInput) => string | null;
-};
+// The rule `rerun` keeps or rewrites a run by. Stage 0's copy is gone: `node tools/evidence.mjs
+// rerun` runs this one through the vendored CLI (#402). It takes the branch's change key now as
+// `current` and computes no other key (#269).
 
 const KEY = "a".repeat(64);
 const OTHER = "b".repeat(64);
@@ -107,14 +99,12 @@ const CASES: [string, RewriteInput, string | null][] = [
 ];
 
 describe("rewrite reason", () => {
-  it.each(CASES)("rewrite reason: %s, the same as Stage 0's", (_name, given, expected) => {
+  it.each(CASES)("rewrite reason: %s", (_name, given, expected) => {
     expect(rewriteReason(given)).toBe(expected);
-    expect(stage0.rewriteReason(given)).toBe(expected);
   });
 
-  it("rewrite reason for a run holding the content key of #155: the same from both", () => {
+  it("rewrite reason for a run holding the content key of #155", () => {
     const given = input({ stored: { changeHash: CONTENT, exitCode: 0 } });
     expect(rewriteReason(given)).toBe("the branch's change differs");
-    expect(stage0.rewriteReason(given)).toBe("the branch's change differs");
   });
 });

@@ -1,16 +1,8 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { EvidenceFailure, commitRuns, readValid, withBundleLock } from "./evidence-write.mjs";
+import { EvidenceFailure, withBundleLock } from "./evidence-write.mjs";
 
 const ISSUE = 7;
 const LOCK = ".aletha/.cache/evidence/7/lock";
@@ -106,28 +98,6 @@ function fakeIo(root, { alive = true, endsAfter = null, goneOnCheck = false } = 
   return io;
 }
 
-function run(id, claim = `claim ${id}`) {
-  return {
-    id,
-    claim,
-    command: "true",
-    expectExit: 0,
-    exitCode: 0,
-    transcript: `.aletha/evidence/7/${id}.txt`,
-    sourceHash: "a".repeat(64),
-  };
-}
-
-const upsert = (runs, entry) => [...runs.filter((r) => r.id !== entry.id), entry];
-
-/** Commits `written` (`{ run, replaces? }`) as one writer; returns the ids of dropped rewrites. */
-function commit(root, written) {
-  const withOutput = written.map((w) => ({ ...w, output: `${w.run.id} ${w.run.claim}\n` }));
-  return commitRuns(root, ISSUE, { written: withOutput, upsert }, fakeIo(root));
-}
-
-const claims = (root) => readValid(root, ISSUE).runs.map((r) => `${r.id}:${r.claim}`);
-
 describe("withBundleLock", () => {
   for (const c of LOCK_CASES) {
     it(c.name, () => {
@@ -164,47 +134,6 @@ describe("withBundleLock", () => {
       throw new Error("boom");
     };
     expect(() => withBundleLock(root, ISSUE, boom, fakeIo(root))).toThrow("boom");
-    expect(existsSync(join(root, LOCK))).toBe(false);
-  });
-});
-
-describe("commitRuns", () => {
-  it("renames the bundle into place and leaves no temp file or lock", () => {
-    const root = tempRoot();
-    expect(commit(root, [{ run: run("P1") }])).toEqual([]);
-    expect(claims(root)).toEqual(["P1:claim P1"]);
-    expect(readFileSync(join(root, ".aletha/evidence/7/P1.txt"), "utf8")).toBe("P1 claim P1\n");
-    expect(readdirSync(join(root, CACHE))).toEqual([]);
-  });
-
-  it("keeps a run another writer committed while a rerun's proofs ran", () => {
-    const root = tempRoot();
-    commit(root, [{ run: run("P1") }, { run: run("P2") }]);
-    const [p1] = readValid(root, ISSUE).runs;
-    commit(root, [{ run: run("P3") }]);
-    expect(commit(root, [{ run: { ...p1, claim: "rewritten" }, replaces: p1 }])).toEqual([]);
-    expect(claims(root)).toEqual(["P1:rewritten", "P2:claim P2", "P3:claim P3"]);
-  });
-
-  it("drops a rerun's rewrite of a run another writer replaced while the proofs ran", () => {
-    const root = tempRoot();
-    commit(root, [{ run: run("P1") }]);
-    const [p1] = readValid(root, ISSUE).runs;
-    commit(root, [{ run: run("P1", "captured meanwhile") }]);
-    expect(commit(root, [{ run: { ...p1, claim: "rewritten" }, replaces: p1 }])).toEqual(["P1"]);
-    expect(claims(root)).toEqual(["P1:captured meanwhile"]);
-    const transcript = readFileSync(join(root, ".aletha/evidence/7/P1.txt"), "utf8");
-    expect(transcript).toBe("P1 captured meanwhile\n");
-  });
-
-  it("refuses a bundle a stray transcript made invalid, and writes nothing", () => {
-    const root = tempRoot();
-    commit(root, [{ run: run("P1") }]);
-    writeFileSync(join(root, ".aletha/evidence/7/P2.txt"), "stray\n");
-    const before = readFileSync(join(root, ".aletha/evidence/7/evidence.json"), "utf8");
-    expect(() => commit(root, [{ run: run("P3") }])).toThrow(/P2\.txt: unexpected file/);
-    expect(readFileSync(join(root, ".aletha/evidence/7/evidence.json"), "utf8")).toBe(before);
-    expect(existsSync(join(root, ".aletha/evidence/7/P3.txt"))).toBe(false);
     expect(existsSync(join(root, LOCK))).toBe(false);
   });
 });

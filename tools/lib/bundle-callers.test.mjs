@@ -15,11 +15,16 @@ import { ROOT } from "./sh.mjs";
 /**
  * The subcommands the gate runs through the vendored CLI: its Stage 0 checks and launchers, the
  * built-ins `gate run` runs for a `use` row, and `gate publish` in the job `publish` of
- * .github/workflows/gate.yml (#470), which reads only a results file. Never `verify`.
+ * .github/workflows/gate.yml (#470), which reads only a results file; and the proof commands
+ * `tools/evidence.mjs` hands over (#402), which run the proofs a record names and judge nothing.
+ * Never `verify`.
  */
 const ALLOWED = [
   "correct check",
   "evidence check",
+  "evidence rerun",
+  "evidence run",
+  "evidence summary",
   "gate codeowners",
   "gate publish",
   "gate run",
@@ -375,6 +380,9 @@ describe("callers of the vendored CLI", () => {
         .filter(({ expr }) => !expr.startsWith("use "))
         .map(({ file, subcommand }) => `${file}: ${subcommand}`),
     ).toEqual([
+      "tools/evidence.mjs: evidence run",
+      "tools/evidence.mjs: evidence rerun",
+      "tools/evidence.mjs: evidence summary",
       "tools/gate/checks/ratchet.mjs: ratchet check",
       "tools/gate/checks/ratchet.mjs: ratchet update",
       "tools/gate/launch.mjs: gate run",
@@ -392,6 +400,7 @@ describe("callers of the vendored CLI", () => {
     const matching = (pattern) => modules().filter((path) => pattern.test(read(path)));
     // promote.mjs builds it; the others name it in messages and call runBundle.
     expect(matching(/\bBUNDLE\b|vendor\/aletha\.mjs/)).toEqual([
+      "tools/evidence.mjs",
       "tools/gate/checks/ratchet.mjs",
       "tools/gate/launch.mjs",
       "tools/hooks/stop.mjs",

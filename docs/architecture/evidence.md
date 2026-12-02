@@ -13,8 +13,10 @@
   (the wording of the product's messages, #119); the tests
   of both tools read the pattern from `gate.yml` and pin their lines to it.
   The product's `aletha evidence rerun --check` prints the same count line after its runs, and its
-  stale summary after that. CI installs with `--ignore-scripts`, so no lifecycle script from an
-  unprotected `package.json` runs.
+  stale summary after that; CI does not run it: `tools/evidence.mjs rerun --check` stays Stage 0's
+  (#402), so a stale record whose runs pass ends on the count line there, and only the `evidence`
+  gate check judges staleness (#403 decides whether `gate-exec` does too). CI installs with
+  `--ignore-scripts`, so no lifecycle script from an unprotected `package.json` runs.
 - **Evidence re-runs in CI.** Both jobs check out the PR head commit, not the merge ref.
   `gate-exec` runs `node tools/evidence.mjs rerun --check` (exit code and output, no hash);
   `gate` runs `ticket.mjs coverage --root pr` from the base's tools. **When a proof is current.**
@@ -63,8 +65,8 @@
   a red run there opens a `main-red` issue; a conflict or an edit within 3 lines of a hunk still
   asks for a re-review. A bypass merge does not enforce "up to date": after one the owner runs
   `gh workflow run gate --ref main`, the tests and workflow lint on the merged tree.
-  `sourceHash` (the whole tree) is still written and format-checked but
-  compared by no Stage 0 check; `packages/core/src/evidence.ts` requires it and accepts an
+  `sourceHash` (the whole tree) is still written by the product and format-checked by both
+  readers, but compared by no check; `packages/core/src/evidence.ts` requires it and accepts an
   optional `changeHash`. **The product's key (#192):** `aletha evidence run` and `rerun` write the
   change key as `changeHash`, byte for byte the string Stage 0's `changeKey` computes on the same
   checkout: the hashing is pure in `packages/core/src/change-key.ts` (sha256 handed in), the git
@@ -75,14 +77,27 @@
   trial merge included). `aletha evidence rerun --check` judges a run stale when its
   `changeHash` is missing or not the change key now; neither the product nor Stage 0 computes
   any other key (#269), so a record that still holds the content key of #155 is stale in both.
-  Stage 0's `rerun` keeps a run byte-identical while its `changeHash` is the change key now, its
-  exit code and its `--expect-output` verdict match, and rewrites a run without `changeHash` or
-  with another key once. The product's `rerun` follows the same rule (`rewriteReason` in
-  `packages/cli/src/evidence/rewrite.ts`, #399; a run holding another key is rewritten as
-  `the branch's change differs` by both), prints the same `(transcript kept)` and
-  `(transcript rewritten: <reason>)` lines, and has `--refresh`; the cases in
-  `packages/cli/src/evidence/rerun-cases.test.ts` run both `rerun`s on the same records and
-  compare lines, exit codes and the files they write.
+  **The command hands over (#402).** `tools/evidence.mjs` stays the command agents, `ship` and
+  CI type. Its own rules run first: the argument parsing with the repeated-flag usage error, the
+  proof-command rule and the `--expect-output` warning on `run`, the stored-run refusal on
+  `rerun`, the missing-record refusal on `rerun` and `summary`. Then `run`, `rerun` (with
+  `--refresh`) and `summary` are the product's, run from the checkout's own
+  `tools/vendor/aletha.mjs` (`runBundle`), stdout, stderr and exit code passed through;
+  `rerun --check` is Stage 0's own. Measured on 2026-12-02, both wrote the same record bytes and
+  printed the same lines for the same proofs. The hand-over fails closed: a missing bundle, or an
+  outcome
+  the record does not hold (read back with Stage 0's reader: after `run`, the run under its id
+  with the given claim, command and expectations, keyed to the change key now, its verdict the
+  exit code's; after `rerun`, every run keyed to the change key now and a failing one exactly on
+  exit 1; after `summary`, a row per run), is exit 1 ending in
+  `restore it: git checkout origin/main -- tools/vendor/aletha.mjs`; the product's own refusal
+  (exit 1, stderr only, `evidence <sub>: …`) passes as it is. The product's `rerun` keeps a run
+  byte-identical while its `changeHash` is the change key now, its exit code and its
+  `--expect-output` verdict match, and rewrites a run without `changeHash` or with another key
+  once (`rewriteReason` in `packages/cli/src/evidence/rewrite.ts`, #399), printing
+  `(transcript kept)` or `(transcript rewritten: <reason>)`; the cases in
+  `packages/cli/src/evidence/rerun-cases.test.ts` run `tools/evidence.mjs rerun` and the
+  product's on the same records and compare lines, exit codes and the files they write.
   **Transition (#263, ended by #269):** until #269 a recorded key was also current when it equalled
   the content key of #155 (path and blob id of every file the branch changes), and new records got
   the change key only once origin/main had `tools/lib/change-key.mjs`, so #263's own PR met the
@@ -96,8 +111,9 @@
   bundle of the branch's issue). A branch started earlier fails the `evidence` check, locally and
   in CI once its next push is judged by the new tools, until its next `ship`, which merges `main`
   and rewrites every run without `changeHash`. Every proof command, local or
-  in CI, runs in one normalised environment (`proofEnv` in `tools/evidence.mjs`, the product's in
-  `packages/cli/src/evidence/proof.ts`, both pinned to `fixtures/evidence/proof-env-cases.json`):
+  in CI, runs in one normalised environment (the product's `proofEnv` in
+  `packages/cli/src/evidence/proof.ts`, and for `rerun --check` the one in `tools/evidence.mjs`,
+  both pinned to `fixtures/evidence/proof-env-cases.json`):
   the caller's environment plus `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1`, `ALETHA_EVIDENCE_RUN=1`,
   `ALETHA_APP_CONFIG=/dev/null/aletha-agent-app.json` (a path that cannot exist, so no proof
   mints an App token, not even from the default config under `HOME`) and
@@ -110,13 +126,15 @@
   without ANSI codes. `evidence.mjs run` takes `--expect-exit` and `--expect-output` at most once
   each and refuses a repeat with a usage error (#91): several output patterns are joined into one
   regex with `[\s\S]*`. The bundle layout and its validation live only in
-  `tools/lib/evidence-bundle.mjs`; the evidence tool, the gate check and `ticket.mjs coverage` all
-  read bundles through it. `GITHUB_HEAD_REF` names the branch only when `GITHUB_ACTIONS=true`.
+  `tools/lib/evidence-bundle.mjs`; the evidence tool (also to check what the product wrote), the
+  gate check and `ticket.mjs coverage` all read bundles through it. `GITHUB_HEAD_REF` names the
+  branch only when `GITHUB_ACTIONS=true`.
 - **Concurrent runs (#542).** Two `run` calls on the same ticket may overlap: each proof runs
-  without a lock, and every write of the bundle (`run`, `rerun`, and in the product `artifacts`)
-  happens under the exclusive lock `.aletha/.cache/evidence/<N>/lock`, the same file for Stage 0
-  (`tools/lib/evidence-write.mjs`) and the product (`packages/cli/src/evidence/lock.ts`), so the
-  two serialize too. The lock is a file holding the writer's pid, taken by `link` (exclusive),
+  without a lock, and every write of the bundle (`run`, `rerun`, `artifacts`, all the product's
+  since #402) happens under the exclusive lock `.aletha/.cache/evidence/<N>/lock`
+  (`packages/cli/src/evidence/lock.ts`); `tools/evidence.mjs` takes the same lock to read
+  (`tools/lib/evidence-write.mjs`, kept in step by one case table). The lock is a file holding
+  the writer's pid, taken by `link` (exclusive),
   removed in `finally`. Under it a writer re-reads the bundle, upserts its own runs by id (`rerun`
   only the runs it rewrote, so a `run` that landed while its proofs ran stays; a rewrite of a run
   that another `run` replaced meanwhile is dropped with the line
