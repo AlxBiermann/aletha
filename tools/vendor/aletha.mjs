@@ -13312,15 +13312,23 @@ const DOUBLE_QUOTED = /^"((?:[^"\\]|\\.)*)"(\s+#.*)?$/;
 const QUOTE_UNCLOSED = "a quoted value must end with its closing quote, or a ` # comment` after it";
 const BAD_ESCAPE = "a double-quoted value may hold no control character and only the escapes JSON knows";
 const FLOW_COMMENT = "a ` # comment` inside a flow list hides its closing `]`";
+const INDICATOR = /^(?:[[\]{},&*!%@`|>]|[-?:](?:\s|$))/;
+/** A plain value without its ` # comment`, or `{ error }` when it starts with an indicator. */
+function parsePlain(value) {
+	if (!INDICATOR.test(value)) return { value: value.replace(/\s+#.*$/, "") };
+	const indicator = value[0] ?? "";
+	return { error: `a value starting with "${indicator}"; quote it: this reader takes no YAML syntax that starts with "${indicator}"` };
+}
 /**
 * A scalar as written: a plain value without its ` # comment`, a single-quoted value (`''` is a
 * quote) or a double-quoted value (the escapes JSON knows), either quoted one followed by nothing
-* or, outside a flow list, by a ` # comment`. Anything else that starts with a quote is `{ error }`.
+* or, outside a flow list, by a ` # comment`. A quoted value with anything else after it, and a
+* plain value that starts with a YAML indicator, is `{ error }`.
 */
 function parseScalar(raw, inFlow) {
 	const value = raw.trim();
 	const quote = value[0];
-	if (quote !== "'" && quote !== "\"") return { value: value.replace(/\s+#.*$/, "") };
+	if (quote !== "'" && quote !== "\"") return parsePlain(value);
 	const match = (quote === "'" ? SINGLE_QUOTED : DOUBLE_QUOTED).exec(value);
 	if (match === null) return { error: QUOTE_UNCLOSED };
 	if (inFlow && match[2] !== void 0) return { error: FLOW_COMMENT };
@@ -13466,25 +13474,27 @@ function readBlockScalar(fm, style, block) {
 	else if (!isSkipped(line)) fm.findings.push(unsupported(index, line));
 	return style === ">" ? text.filter((line) => line !== "").join(" ") : text.join("\n").trim();
 }
+/** A `[a, b]` value on `key`'s line as a flow list, or null when it is none or flow lists are off. */
+function readFlowList(fm, key, value) {
+	if (!fm.flowLists || !value.startsWith("[") || !value.endsWith("]")) return null;
+	const inner = value.slice(1, -1).trim();
+	if (inner === "") return [];
+	const line = fm.keyLines.get(key) ?? 1;
+	return inner.split(",").map((item) => readScalar(fm, {
+		key,
+		line,
+		inFlow: true
+	}, item));
+}
 /** Reads the value of `key`: `value` as written on its line, `block` the lines below it. */
 function readValue(fm, key, value, block) {
 	const style = BLOCK_SCALAR.exec(value)?.[1];
 	if (style !== void 0) return readBlockScalar(fm, style, block);
 	if (value === "") return readBlock(fm, key, block);
 	for (const { index, line } of block) if (!isSkipped(line)) fm.findings.push(unsupported(index, line));
-	const line = fm.keyLines.get(key) ?? 1;
-	if (value.startsWith("[") && value.endsWith("]")) {
-		const inner = value.slice(1, -1).trim();
-		if (inner === "") return [];
-		return inner.split(",").map((item) => readScalar(fm, {
-			key,
-			line,
-			inFlow: true
-		}, item));
-	}
-	return readScalar(fm, {
+	return readFlowList(fm, key, value) ?? readScalar(fm, {
 		key,
-		line
+		line: fm.keyLines.get(key) ?? 1
 	}, value);
 }
 /** The index of the closing `---` line, or the finding that the frontmatter is missing or open. */
@@ -13503,16 +13513,18 @@ function frontmatterClose(lines) {
 	};
 }
 /**
-* Parses the frontmatter subset feature maps and skills use: scalars, block lists, flow lists,
-* `>` and `|` block scalars, and one level of nested `key: value` maps.
+* Parses the frontmatter subset feature maps and skills use: scalars, block lists, flow lists
+* (unless `flowLists` is false), `>` and `|` block scalars, and one level of nested `key: value`
+* maps.
 */
-function parseFrontmatter(lines) {
+function parseFrontmatter(lines, flowLists = true) {
 	const result = {
 		data: null,
 		keyLines: /* @__PURE__ */ new Map(),
 		itemLines: /* @__PURE__ */ new Map(),
 		bodyStart: 0,
-		findings: []
+		findings: [],
+		flowLists
 	};
 	const close = frontmatterClose(lines);
 	if (typeof close !== "number") {
@@ -13577,8 +13589,8 @@ function splitLines(text) {
 * Reads the frontmatter of a Markdown file with the parser every Markdown contract here uses (a
 * YAML subset), without a schema: what `map lint`, `verify lint` and `skills lint` all read.
 */
-function readFrontmatter(text) {
-	const fm = parseFrontmatter(splitLines(text));
+function readFrontmatter(text, options = {}) {
+	const fm = parseFrontmatter(splitLines(text), options.flowLists);
 	return {
 		fields: fm.data,
 		keyLines: fm.keyLines,
@@ -13969,10 +13981,11 @@ function skillFrontmatterRules(fields, folder) {
 /**
 * Lints one skill's `SKILL.md`. Findings come in Stage 0's order: the frontmatter the parser
 * rejects (by line), then `name`, `description`, and the body's length. Without a readable
-* frontmatter block (missing or not closed) only that finding is reported.
+* frontmatter block (missing or not closed) only that finding is reported. A `SKILL.md` has no
+* flow lists: `[a, b]` is refused by its `[`, as Stage 0 does.
 */
 function lintSkill$1({ folder, text }) {
-	const frontmatter = readFrontmatter(text);
+	const frontmatter = readFrontmatter(text, { flowLists: false });
 	const findings = frontmatter.findings.map(({ line, message }) => ({
 		line,
 		message
