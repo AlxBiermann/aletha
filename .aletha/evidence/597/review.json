@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 597,
+  "reviewer": "omp -p fresh session (no subagent tool in the worker session), round at 41925687",
+  "changedHash": "f81dd74237266eb3351ec8260b49e62c5b1f9303b6b7d3d8eb2c5e3302e501e2",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/597/summary.md",
+      "line": 17,
+      "summary": "The summary says P5's 19 refusing runs are 'all of them invalid case folders', but only 14 are (fixtures/skills/cases/invalid/*); the other 5 are `map lint` and `verify lint` of packages/cli/src/verify-skill/template/verify-app, `verify lint .agents/skills/verify-aletha`, `skills lint fixtures/verify-skill` and `skills lint packages/cli/src/verify-skill/template`, which both bundles refuse the same way, so reword it to say 14 invalid case folders plus 5 template or fixture runs that both bundles refuse identically.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/597/summary.md",
+      "line": 18,
+      "summary": "The risk note on PR #595 leaves out that #595 changes the JSDoc of `packages/cli/src/correct/check.ts`, and rolldown keeps function JSDoc in the bundle, so whichever of the two PRs merges second leaves `pnpm promote --check` out of date (P1 goes stale if #595 merges first); add a line saying the bundle needs another promote after #595 lands.",
+      "resolution": "fixed"
+    }
+  ]
+}
