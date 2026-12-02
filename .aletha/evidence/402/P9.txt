@@ -3,7 +3,7 @@
 
 
  Test Files  4 passed (4)
-      Tests  107 passed (107)
-   Start at  21:32:40
-   Duration  101.10s (tests 99%)
+      Tests  109 passed (109)
+   Start at  22:41:05
+   Duration  48.15s (tests 100%)
 
