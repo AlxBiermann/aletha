@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "issue": 394,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A CLAUDE.md is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'touch CLAUDE.md && pnpm gate --only repo-files'",
+      "expectExit": 1,
+      "expectOutput": "^CLAUDE\\.md: agent instructions file read instead of AGENTS\\.md$[\\s\\S]*^gate: RED \\(repo-files\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/394/P1.txt",
+      "sourceHash": "0c4c4eb56430f63e5ded80c37e25eaf99cb23d4e403b3b0bb7e994f09bbcc465",
+      "changeHash": "a485c6dd7beeb98cfc05b9d45fe10e86f0b2ed21f20244c23cf75be75e2bc5da"
+    },
+    {
+      "id": "P2",
+      "claim": "A token is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node -e \"require(\\\"fs\\\").writeFileSync(\\\"leak.txt\\\", \\\"ghp_\\\" + \\\"a1B2\\\".repeat(9) + \\\"\\\\n\\\")\" && pnpm gate --only secrets'",
+      "expectExit": 1,
+      "expectOutput": "^leak\\.txt:1: GitHub token \\(ghp_…\\)$[\\s\\S]*^gate: RED \\(secrets\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/394/P2.txt",
+      "sourceHash": "0c4c4eb56430f63e5ded80c37e25eaf99cb23d4e403b3b0bb7e994f09bbcc465",
+      "changeHash": "a485c6dd7beeb98cfc05b9d45fe10e86f0b2ed21f20244c23cf75be75e2bc5da"
+    },
+    {
+      "id": "P3",
+      "claim": "An action by tag is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'sed -i.bak -E \"s#actions/checkout@[0-9a-f]{40}#actions/checkout@v7#\" .github/workflows/gate.yml && rm .github/workflows/gate.yml.bak && pnpm gate --only actions-pinned'",
+      "expectExit": 1,
+      "expectOutput": "is not pinned to a commit SHA[\\s\\S]*^gate: RED \\(actions-pinned\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/394/P3.txt",
+      "sourceHash": "0c4c4eb56430f63e5ded80c37e25eaf99cb23d4e403b3b0bb7e994f09bbcc465",
+      "changeHash": "a485c6dd7beeb98cfc05b9d45fe10e86f0b2ed21f20244c23cf75be75e2bc5da"
+    },
+    {
+      "id": "P4",
+      "claim": "CI layout, secrets: a token in pr/'s evidence transcript is red although pr/'s own scripts always pass",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q pr HEAD && for s in dead-code repo-files secrets actions-pinned; do printf \"process.exit(0)\\n\" > pr/tools/gate/checks/$s.mjs; done && mkdir -p pr/.aletha/evidence/0 && node -e \"require(\\\"fs\\\").writeFileSync(process.argv[1], \\\"ok\\\\n\\\" + \\\"ghp_\\\" + \\\"a1B2\\\".repeat(9) + \\\"\\\\n\\\")\" pr/.aletha/evidence/0/P1.txt && node base/tools/gate/launch.mjs --phase static --only secrets --root pr'",
+      "expectExit": 1,
+      "expectOutput": "^\\.aletha/evidence/0/P1\\.txt:2: GitHub token \\(ghp_…\\)$[\\s\\S]*^gate: RED \\(secrets\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/394/P4.txt",
+      "sourceHash": "0c4c4eb56430f63e5ded80c37e25eaf99cb23d4e403b3b0bb7e994f09bbcc465",
+      "changeHash": "a485c6dd7beeb98cfc05b9d45fe10e86f0b2ed21f20244c23cf75be75e2bc5da"
+    },
+    {
+      "id": "P5",
+      "claim": "CI layout, repo-files before the install: nothing installed, pr/'s own scripts always pass, a CLAUDE.md is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q pr HEAD && for s in dead-code repo-files secrets actions-pinned; do printf \"process.exit(0)\\n\" > pr/tools/gate/checks/$s.mjs; done && touch pr/CLAUDE.md && test ! -e base/node_modules && test ! -e pr/node_modules && node base/tools/gate/launch.mjs --phase static --only repo-files --root pr'",
+      "expectExit": 1,
+      "expectOutput": "^CLAUDE\\.md: agent instructions file read instead of AGENTS\\.md$[\\s\\S]*^gate: RED \\(repo-files\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/394/P5.txt",
+      "sourceHash": "0c4c4eb56430f63e5ded80c37e25eaf99cb23d4e403b3b0bb7e994f09bbcc465",
+      "changeHash": "a485c6dd7beeb98cfc05b9d45fe10e86f0b2ed21f20244c23cf75be75e2bc5da"
+    },
+    {
+      "id": "P6",
+      "claim": "CI layout, actions-pinned: an action by tag in pr/ is red although pr/'s own scripts always pass",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q pr HEAD && for s in dead-code repo-files secrets actions-pinned; do printf \"process.exit(0)\\n\" > pr/tools/gate/checks/$s.mjs; done && sed -i.bak -E \"s#actions/checkout@[0-9a-f]{40}#actions/checkout@v7#\" pr/.github/workflows/gate.yml && rm pr/.github/workflows/gate.yml.bak && node base/tools/gate/launch.mjs --phase static --only actions-pinned --root pr'",
+      "expectExit": 1,
+      "expectOutput": "^\\.github/workflows/gate\\.yml:[0-9]+: actions/checkout@v7 is not pinned to a commit SHA; pin <owner>/<repo>@<40-hex commit sha> # <tag>$[\\s\\S]*^gate: RED \\(actions-pinned\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/394/P6.txt",
+      "sourceHash": "0c4c4eb56430f63e5ded80c37e25eaf99cb23d4e403b3b0bb7e994f09bbcc465",
+      "changeHash": "a485c6dd7beeb98cfc05b9d45fe10e86f0b2ed21f20244c23cf75be75e2bc5da"
+    },
+    {
+      "id": "P7",
+      "claim": "CI layout, dead-code: an unused export in pr/ is red although pr/'s own scripts always pass",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q pr HEAD && for s in dead-code repo-files secrets actions-pinned; do printf \"process.exit(0)\\n\" > pr/tools/gate/checks/$s.mjs; done && ln -s \"$PWD/node_modules\" pr/node_modules && printf \"export const probeUnused = 1;\\n\" >> pr/tools/lib/sh.mjs && node base/tools/gate/launch.mjs --phase static --only dead-code --root pr'",
+      "expectExit": 1,
+      "expectOutput": "^tools/lib/sh\\.mjs:[0-9]+: export probeUnused is unused: delete it, or use it$[\\s\\S]*^gate: RED \\(dead-code\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/394/P7.txt",
+      "sourceHash": "0c4c4eb56430f63e5ded80c37e25eaf99cb23d4e403b3b0bb7e994f09bbcc465",
+      "changeHash": "a485c6dd7beeb98cfc05b9d45fe10e86f0b2ed21f20244c23cf75be75e2bc5da"
+    },
+    {
+      "id": "P8",
+      "claim": "CI layout, a clean pr/ with nothing installed passes repo-files, secrets and actions-pinned",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q pr HEAD && test ! -e base/node_modules && test ! -e pr/node_modules && node base/tools/gate/launch.mjs --phase static --only repo-files,secrets,actions-pinned --root pr'",
+      "expectExit": 0,
+      "expectOutput": "^✔ repo-files\\n✔ secrets\\n✔ actions-pinned\\n\\ngate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/394/P8.txt",
+      "sourceHash": "0c4c4eb56430f63e5ded80c37e25eaf99cb23d4e403b3b0bb7e994f09bbcc465",
+      "changeHash": "a485c6dd7beeb98cfc05b9d45fe10e86f0b2ed21f20244c23cf75be75e2bc5da"
+    },
+    {
+      "id": "P9",
+      "claim": "None of the four rows starts Stage 0's runner",
+      "command": "grep -nE 'run\\.mjs\\\\\" --row (dead-code|repo-files|secrets|actions-pinned) ' .aletha/gate.json",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/394/P9.txt",
+      "sourceHash": "0c4c4eb56430f63e5ded80c37e25eaf99cb23d4e403b3b0bb7e994f09bbcc465",
+      "changeHash": "a485c6dd7beeb98cfc05b9d45fe10e86f0b2ed21f20244c23cf75be75e2bc5da"
+    },
+    {
+      "id": "P10",
+      "claim": "The standalone scripts, the four checks, the rows and Stage 0's runner are tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/tool.test.mjs tools/gate/checks/dead-code.test.mjs tools/gate/checks/repo-files.test.mjs tools/gate/checks/secrets.test.mjs tools/gate/checks/actions-pinned.test.mjs tools/gate/gate-json.test.mjs tools/gate/run.test.mjs tools/gate/run-report.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/394/P10.txt",
+      "sourceHash": "0c4c4eb56430f63e5ded80c37e25eaf99cb23d4e403b3b0bb7e994f09bbcc465",
+      "changeHash": "a485c6dd7beeb98cfc05b9d45fe10e86f0b2ed21f20244c23cf75be75e2bc5da"
+    },
+    {
+      "id": "P11",
+      "claim": "The feature gate-run drives",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-run: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/394/P11.txt",
+      "sourceHash": "0c4c4eb56430f63e5ded80c37e25eaf99cb23d4e403b3b0bb7e994f09bbcc465",
+      "changeHash": "a485c6dd7beeb98cfc05b9d45fe10e86f0b2ed21f20244c23cf75be75e2bc5da"
+    }
+  ]
+}

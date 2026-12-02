@@ -1,0 +1,9 @@
+$ node tools/gate/launch.mjs --only repo-files
+✖ repo-files
+
+✖ repo-files
+CLAUDE.md: agent instructions file read instead of AGENTS.md
+fix: agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one. Delete or untrack node_modules paths
+
+gate: RED (repo-files)
+[ELIFECYCLE] Command failed with exit code 1.

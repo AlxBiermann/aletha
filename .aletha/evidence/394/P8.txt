@@ -1,0 +1,5 @@
+✔ repo-files
+✔ secrets
+✔ actions-pinned
+
+gate: GREEN
