@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "issue": 402,
+  "reviewer": "omp completion (slow tier), 4 rounds",
+  "changedHash": "b8a6872f25aa1bc23cc835bc695500d43ff60d5f83615527294dc0f20716f7f0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/evidence.mjs",
+      "line": 305,
+      "summary": "`rerunProblem` turns a missing record into `[]` and never compares the record with the runs `loadRuns` read before the hand-over, so a bundle that exits 0 after deleting `evidence.json`, dropping runs or changing a run's claim, command or expectations passes the fail-closed check; pass `stored` in, then require a non-null record that still holds every stored id with its given keys, and add a rejecting test for each case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/evidence.mjs",
+      "line": 222,
+      "summary": "A refusal is recognised only when stdout is empty, but the product's `rerun` prints its per-run lines before it takes the lock, so a late refusal (the #542 lock refusal after 10 s, an invalid re-read) is reported as a broken bundle and the last line tells the agent to `git checkout origin/main -- tools/vendor/aletha.mjs`; recognise the refusal by its stderr line (`evidence rerun: …`, no stack trace) whatever stdout holds, and test a held lock through `node tools/evidence.mjs rerun`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/evidence.mjs",
+      "line": 310,
+      "summary": "Under the concurrent writes #542 supports, the check fires falsely: if a `run` replaces a run while `rerun`'s proofs run, the product drops its rewrite (its exit code reflects its own re-execution), and a failing run captured meanwhile is also judged, so 'some run fails exactly when exit 1' fails with a 'restore the bundle' message; judge only the runs that are unchanged since `stored` (or the ids the product reported), and add a test that overlaps a `run`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.mjs",
+      "line": 225,
+      "summary": "A crashing bundle (stack trace, exit 1) passes as a valid outcome whenever the record already agrees with exit 1 (a current failing run of the same proof on `run`, a failing run on `rerun`), so the stack trace passes through without the restore hint; treat exit 1 with empty stdout that is not the product's own refusal as a crash.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.mjs",
+      "line": 240,
+      "summary": "`capturedProblem` accepts an earlier run: a bundle that exits 0 without writing passes when P<n> already holds the same claim, command and expectations, is current and passes, so 'the record holds what it reports' is not checked for re-captures; compare the run and its transcript (bytes or mtime) before and after the hand-over.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.mjs",
+      "line": 261,
+      "summary": "When the bundle leaves an invalid record, `readValid` inside the judge throws a plain `Failure` without `RESTORE`, and a missing transcript makes `transcriptOf` throw an uncaught ENOENT with a stack trace; wrap errors raised in `judge` into the bundle failure that names `git checkout origin/main -- tools/vendor/aletha.mjs`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.mjs",
+      "line": 258,
+      "summary": "Raw `argv` is forwarded while `GIVEN` compares Stage 0's trimmed claim and `shellJoin(...).trim()` command with what the product stores, so a claim with surrounding spaces, a quoted multi-argument command, or a claim the product's commander reads as an option (`-x`, `--help`) can fail falsely with 'restore the bundle'; forward the normalised entry or refuse such claims in `parseRunArgs`, and pin each case in a test.",
+      "resolution": "wontfix: not reproduced; in a with-copy `run P1 --help -- true`, a claim with surrounding spaces, a quoted multi-argument command and the claim `-x` all capture and pass, because the product trims and joins as Stage 0 does"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.test.mjs",
+      "line": null,
+      "summary": "The new fail-closed decision logic (`passThrough`, `capturedProblem`, `rerunProblem`, `summaryProblem`) is unexported and impure, and it is tested only end to end for a missing bundle, exit 0 and a crash on `run`, plus exit 0 on `rerun` and `summary`; there is no rejecting case for exit 2 or a signal ('no verdict'), 'is not this proof', 'not keyed', a verdict mismatch, or a deleted record on `rerun`, so extract pure judges and table-test them (checklist 9).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 18,
+      "summary": "The comment says the handed-over commands 'run the proofs a record names and judge nothing', but `evidence run` runs a proof given on the command line and writes the record; reword it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/evidence.md",
+      "line": 88,
+      "summary": "The new 'hands over' paragraph has a broken wrap ('or an\\n  outcome\\n  the record'); reflow it like the surrounding lines.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 121,
+      "summary": "The overlap false alarm remains: the product's exit code also counts its re-execution of runs that `answeredRuns` skips (rewrite dropped, or replaced by a concurrent `run`), so `rerun` exiting 1 because a replaced run's old proof failed, while every judged run passes, ends in 'every run in the record passes; restore it: …'; when any stored run was skipped, accept exit 1 and require only that a failing judged run means exit 1, and test it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 97,
+      "summary": "The new parse of the product's stdout (`^(P\\d+): rewrite dropped;`) and the skipping of replaced runs, the fix for round 1's concurrency finding, have no test, so nothing ties the regex to the line the product actually prints; add an end-to-end case that overlaps a `run` with `rerun` (or a shim that prints the product's dropped line and replaces a run) and assert exit and output.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 48,
+      "summary": "The catch-all in `outcomeProblem` labels every error the judge raises as a broken bundle, including `withBundleLock` contention from a concurrent writer (#542), a `git` failure inside `changeKey()` and a Stage 0 programming error, so each tells the agent to `git checkout origin/main -- tools/vendor/aletha.mjs`; catch only record-read failures (the reader's `EvidenceFailure`, a transcript's ENOENT) and let the rest surface as they are.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/402/summary.md",
+      "line": null,
+      "summary": "The summary does not match the diff: 'Fails closed' still names only a missing bundle or an exit-code mismatch (not other exit codes, exit 1 with no stdout, a transcript not written anew, lost runs, a gone record, or the refusal after stdout lines), and neither 'Changes' nor the scope-growth risk mentions the new `tools/lib/evidence-handover.mjs` that was added after `start`; update both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/evidence.md",
+      "line": 97,
+      "summary": "The reflow left a short line ('exit code and its') before '`--expect-output` verdict match'; join it with its neighbours.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 52,
+      "summary": "The narrowed catch has no test. Nothing shows that a record the bundle leaves invalid still ends in the restore line, or that an error such as a held lock or a failing `git` is now thrown as it is rather than blamed on the bundle. Add one case for each branch, for example a shim bundle that writes an invalid `evidence.json` and one that leaves the lock held.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 16,
+      "summary": "`INVALID` copies the opening words of `readValid`'s message in `tools/lib/evidence-write.mjs`, so a change of that wording would silently drop the restore hint for an invalid record (ticket item 5). Export the prefix from `evidence-write.mjs`, or have `readValid` throw a distinguishable error, and test the two together.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/402/summary.md",
+      "line": null,
+      "summary": "The summary is narrower than the code: the Risks bullet says exit 1 is accepted when the product reports a dropped rewrite, but `rerunProblem` also accepts it when another writer replaced a stored run. Name both cases.",
+      "resolution": "fixed"
+    }
+  ]
+}
