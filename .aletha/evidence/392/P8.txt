@@ -4,6 +4,6 @@
 
  Test Files  4 passed (4)
       Tests  95 passed (95)
-   Start at  09:24:06
-   Duration  38.05s (tests 94%, transform 4%, import 2%)
+   Start at  09:36:01
+   Duration  22.46s (tests 97%, transform 2%, import 2%)
 
