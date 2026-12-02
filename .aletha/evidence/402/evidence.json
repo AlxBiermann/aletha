@@ -10,8 +10,8 @@
       "expectOutput": "^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/402/P1.txt",
-      "sourceHash": "8269e07018a74ca979e2e3d2b28626762081c3beebc272736068744c6b2db6aa",
-      "changeHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "sourceHash": "9e868d971c6a81353668565372ae9c3a9ba28e05d9d2fef067b996851f5441a3",
+      "changeHash": "caeeefa4366458112acd9d19f0347e30eb4653fa0c0a4c431eeb3b51678d3893"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^gate: RED \\(evidence\\)$",
       "exitCode": 1,
       "transcript": ".aletha/evidence/402/P2.txt",
-      "sourceHash": "8269e07018a74ca979e2e3d2b28626762081c3beebc272736068744c6b2db6aa",
-      "changeHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "sourceHash": "9e868d971c6a81353668565372ae9c3a9ba28e05d9d2fef067b996851f5441a3",
+      "changeHash": "caeeefa4366458112acd9d19f0347e30eb4653fa0c0a4c431eeb3b51678d3893"
     },
     {
       "id": "P3",
@@ -32,8 +32,29 @@
       "expectOutput": "^evidence run: refused, nothing captured: .pnpm gate. runs the test suite on this checkout",
       "exitCode": 1,
       "transcript": ".aletha/evidence/402/P3.txt",
-      "sourceHash": "8269e07018a74ca979e2e3d2b28626762081c3beebc272736068744c6b2db6aa",
-      "changeHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "sourceHash": "9e868d971c6a81353668565372ae9c3a9ba28e05d9d2fef067b996851f5441a3",
+      "changeHash": "caeeefa4366458112acd9d19f0347e30eb4653fa0c0a4c431eeb3b51678d3893"
+    },
+    {
+      "id": "P4",
+      "claim": "The product wrote the run",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node tools/evidence.mjs run P1 \"true\" -- true && node tools/vendor/aletha.mjs evidence rerun --check'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/402/P4.txt",
+      "sourceHash": "9e868d971c6a81353668565372ae9c3a9ba28e05d9d2fef067b996851f5441a3",
+      "changeHash": "caeeefa4366458112acd9d19f0347e30eb4653fa0c0a4c431eeb3b51678d3893"
+    },
+    {
+      "id": "P5",
+      "claim": "A missing bundle fails closed",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'rm tools/vendor/aletha.mjs && node tools/evidence.mjs run P1 \"true\" -- true'",
+      "expectExit": 1,
+      "expectOutput": "git checkout origin/main -- tools/vendor/aletha\\.mjs",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/402/P5.txt",
+      "sourceHash": "9e868d971c6a81353668565372ae9c3a9ba28e05d9d2fef067b996851f5441a3",
+      "changeHash": "caeeefa4366458112acd9d19f0347e30eb4653fa0c0a4c431eeb3b51678d3893"
     },
     {
       "id": "P6",
@@ -43,8 +64,19 @@
       "expectOutput": "^1$[\\s\\S]*^evidence: 1 proofs pass, 0 fail\\s*(?![\\s\\S])",
       "exitCode": 0,
       "transcript": ".aletha/evidence/402/P6.txt",
-      "sourceHash": "8269e07018a74ca979e2e3d2b28626762081c3beebc272736068744c6b2db6aa",
-      "changeHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "sourceHash": "9e868d971c6a81353668565372ae9c3a9ba28e05d9d2fef067b996851f5441a3",
+      "changeHash": "caeeefa4366458112acd9d19f0347e30eb4653fa0c0a4c431eeb3b51678d3893"
+    },
+    {
+      "id": "P7",
+      "claim": "A bundle that exits 0 without writing the run fails closed",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'echo \"process.exit(0);\" > tools/vendor/aletha.mjs && node tools/evidence.mjs run P1 \"true\" -- true'",
+      "expectExit": 1,
+      "expectOutput": "^evidence run: tools/vendor/aletha\\.mjs exited 0 but[\\s\\S]*git checkout origin/main -- tools/vendor/aletha\\.mjs",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/402/P7.txt",
+      "sourceHash": "9e868d971c6a81353668565372ae9c3a9ba28e05d9d2fef067b996851f5441a3",
+      "changeHash": "caeeefa4366458112acd9d19f0347e30eb4653fa0c0a4c431eeb3b51678d3893"
     },
     {
       "id": "P8",
@@ -54,8 +86,19 @@
       "expectOutput": "^evidence run: --expect-output given twice; join the patterns into one regex",
       "exitCode": 1,
       "transcript": ".aletha/evidence/402/P8.txt",
-      "sourceHash": "8269e07018a74ca979e2e3d2b28626762081c3beebc272736068744c6b2db6aa",
-      "changeHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "sourceHash": "9e868d971c6a81353668565372ae9c3a9ba28e05d9d2fef067b996851f5441a3",
+      "changeHash": "caeeefa4366458112acd9d19f0347e30eb4653fa0c0a4c431eeb3b51678d3893"
+    },
+    {
+      "id": "P9",
+      "claim": "The tests of the hand-over, the rerun cases and the callers pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/evidence.test.mjs tools/lib/bundle-callers.test.mjs packages/cli/src/evidence/rerun-cases.test.ts packages/cli/src/evidence/rewrite.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/402/P9.txt",
+      "sourceHash": "9e868d971c6a81353668565372ae9c3a9ba28e05d9d2fef067b996851f5441a3",
+      "changeHash": "caeeefa4366458112acd9d19f0347e30eb4653fa0c0a4c431eeb3b51678d3893"
     }
   ]
 }
