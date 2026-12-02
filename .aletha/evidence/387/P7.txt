@@ -1,0 +1,11 @@
+pr/ rows: format,typecheck,test,boundaries,dead-code,repo-files,secrets,actions-pinned,codeowners,skills,agents-md,corrections,feature-map,map-drift,ratchet,evidence,review
+✖ lint
+
+✖ lint
+<ws>/pr/tools/probe-387.mjs
+  1:1  error  'undefinedName387' is not defined  no-undef
+
+✖ 1 problem (1 error, 0 warnings)
+fix: follow the rule message; exceptions only via a ticket that changes eslint.config.js
+
+gate: RED (lint)

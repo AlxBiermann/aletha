@@ -1,16 +1,23 @@
 # Base judges PR
 
-- **Base judges PR.** In `gate`, a PR that changes a static check is judged by the default
-  branch's version of that check: land a check change before content that relies on it. One
-  exception: `agents-md` also accepts `gate:<id>` tokens for ids declared in the `CHECKS` block of
-  the judged tree's `tools/gate/run.mjs`, read as text and never imported, so a new check and its
-  `AGENTS.md` row ship in the same PR. **Bootstrap:** a judging commit from before the phase split
-  has no `--phase`/`--root`; only then the `gate` job lets the PR's own `tools/` judge (static
-  phase only, with a warning annotation). That happens only in runs that start before #64 is on
-  the default branch; #64 changes `tools/` and so waits for a human merge. Stage 1 starts the same
-  way: the PR that adds `feature-map` and `map-drift` (#6) is judged by a `main` without them, so
-  in CI only its own proofs exercise them (in `gate-exec`); `gate` runs them from the PR after it.
-  The same holds for `ratchet` and its re-promoted bundle (#54).
+- **Base judges PR.** In `gate`, a PR is judged by the default branch's gate: its launcher,
+  bundle, `.aletha/gate.json`, policy and the Stage 0 scripts the rows call
+  ([One command](one-command.md), #387). A PR that changes a static check, drops, weakens or adds
+  a row of its own `.aletha/gate.json`, or changes its own launcher or bundle, is judged by the
+  default branch's version: land a check change before content that relies on it, and a new row
+  judges PRs once it is on the default branch. One exception: `agents-md` accepts `gate:<id>`
+  tokens for the row ids of the judge's `.aletha/gate.json` and of the judged tree's, both read
+  as data and never executed, so a new row and its `AGENTS.md` line ship in the same PR (a missing
+  or unreadable config, or one without row ids, is red, naming the file). Before #387 the
+  vocabulary was Stage 0's `CHECKS` plus the `CHECKS` block of the judged tree's
+  `tools/gate/run.mjs`; now a Stage 0 check can leave `CHECKS` once its row is a product check
+  (#248). **Bootstrap** (gone since #387, which did #77): a judging commit from before the phase
+  split (#64) had no `--phase`/`--root`, and the `gate` job then let the PR's own `tools/` judge;
+  now `base/` always judges, and a `base/` without `tools/gate/launch.mjs` fails the job. Stage 1
+  started the same way: the PR that added `feature-map` and `map-drift` (#6) was judged by a
+  `main` without them, so in CI only its own proofs exercised them (in `gate-exec`); `gate` ran
+  them from the PR after it. The same held for `ratchet` and its re-promoted bundle (#54), and
+  holds for every new row.
 - **Still exposed.**
   - `gate-exec` executes the PR's test files, `vitest.config.ts` and every proof command. A test
     can print `gate: GREEN` and exit 0. Its verdict guards against honest mistakes, not against a

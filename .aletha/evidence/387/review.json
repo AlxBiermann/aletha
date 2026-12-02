@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 387,
+  "reviewer": "omp task Ticket387.Review387",
+  "changedHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/ci/workflow-judge.test.mjs",
+      "line": 59,
+      "summary": "The test checks only the gate steps' `run` lines (`commandProblems`, and `runStep` ignores step-level keys), so a `working-directory: pr` (which runs the PR's `pr/base/tools/gate/launch.mjs`), a `continue-on-error: true` or an `if:` on either gate step passes all 11 tests (reproduced with with-copy); fix: require those steps to have no `working-directory`, `continue-on-error` or `if`, and add a mutation case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/agents-md.mjs",
+      "line": 141,
+      "summary": "`configIds` accepts `{\"checks\": []}` as `{ids: []}`, but the summary and base-judges-pr.md say a config \"without row ids is red\"; fix: reject an empty `checks` list with a test, or change the wording to \"without a checks list\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/promote.md",
+      "line": 21,
+      "summary": "It still says CI's job `gate` runs `node base/tools/gate/run.mjs --phase static --root pr`, which is false after this change; fix: say the bundle runs inside `node base/tools/gate/launch.mjs --phase static --root pr`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/387/summary.md",
+      "line": 10,
+      "summary": "\"It pins the job's shape\" claims more than the test checks: step-level `working-directory`, `continue-on-error` and `if` of the gate steps are not pinned; fix: pin them, or narrow the sentence to the run lines, the sparse list and the base ref.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/agents-md.test.mjs",
+      "line": 213,
+      "summary": "The test name says \"unreadable\", but only missing (ENOENT) and invalid JSON are tested; fix: add a config that exists but cannot be read (for example a directory, EISDIR) or drop \"unreadable\" from the name.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/one-command.md",
+      "line": 87,
+      "summary": "The restatement of \"What the switch from Stage 0 changed\" names only `evidence`/`review` off a ticket branch and leaves out `review` without a changed file, which the summary saw on #582 (a PR); fix: list both or just refer to the list above.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/agents-md.mjs",
+      "line": 13,
+      "summary": "The new exported `GATE_CONFIG = \".aletha/gate.json\"` repeats constants already in `tools/lib/proof-command.mjs` and `tools/gate/gate-json.test.mjs`; fix: use one shared constant.",
+      "resolution": "wontfix: proof-command.mjs keeps its constant private; sharing it would couple the agents-md check to the proof-command rule for one literal"
+    },
+    {
+      "severity": "major",
+      "file": "tools/ci/workflow-judge.test.mjs",
+      "line": 82,
+      "summary": "stepKeyProblems leaves `env` unpinned on the gate steps, the job and the workflow, so adding `env: NODE_OPTIONS: --import ./pr/tools/x.mjs` to \"Gate, static phase\" makes base/'s launcher and bundle load PR code; in a with-copy run with that mutation, workflow-judge, workflows and check-runs-workflow tests still passed (75/75). Fix: allow no `env` on either gate step, only `GH_TOKEN` on coverage, and no `env` on job `gate` or the workflow, with a mutation case for each (at least NODE_OPTIONS on the static step).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/workflow-judge.test.mjs",
+      "line": 107,
+      "summary": "envProblems pins `env:` keys only, so an earlier step that writes `NODE_OPTIONS=…` to `$GITHUB_ENV` (or a `pr/` path to `$GITHUB_PATH`) still passes and reaches base/'s launcher; optional hardening: refuse any step of job `gate` whose text names GITHUB_ENV or GITHUB_PATH, with one mutation case.",
+      "resolution": "wontfix: before the gate steps job gate runs only SHA-pinned checkout and setup actions and no PR code, and a new step writing $GITHUB_ENV is a protected gate.yml change the owner reviews; noted under Risks and deviations"
+    }
+  ]
+}

@@ -1,15 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHECKS } from "../run.mjs";
-import {
-  GATE_RUNNER,
-  check,
-  declaredCheckIds,
-  lintAgentsMd,
-  workflowJobIds,
-} from "./agents-md.mjs";
+import { ROOT } from "../../lib/sh.mjs";
+import { GATE_CONFIG, check, configIds, lintAgentsMd, workflowJobIds } from "./agents-md.mjs";
 
 const context = {
   checkIds: ["format", "lint", "evidence"],
@@ -139,50 +133,125 @@ describe("workflowJobIds", () => {
   });
 });
 
-describe("declaredCheckIds", () => {
-  it("reads exactly the CHECKS ids from the gate runner's source", () => {
-    const source = readFileSync(join(import.meta.dirname, "..", "..", "..", GATE_RUNNER), "utf8");
-    expect(declaredCheckIds(source)).toEqual(CHECKS.map((c) => c.id));
+describe("configIds", () => {
+  it("reads the row ids of a gate.json in file order", () => {
+    const text = JSON.stringify({ schema: 1, checks: [{ id: "format" }, { id: "fresh-row" }] });
+    expect(configIds(text, GATE_CONFIG)).toEqual({ ids: ["format", "fresh-row"] });
   });
 
-  it("reads only entry lines inside the CHECKS block", () => {
-    const source = [
-      'const OTHER = [\n  { id: "before" },\n];',
-      "export const CHECKS = [",
-      '  { id: "one", phase: "static" },',
-      "  {",
-      '    id: "two-words",',
-      "  },",
-      '  // id: "commented"',
-      '  { other: 1, id: "inline" },',
-      '    id: "Upper",',
-      "];",
-      'const AFTER = [\n  { id: "after" },\n];',
-    ].join("\n");
-    expect(declaredCheckIds(source)).toEqual(["one", "two-words"]);
-  });
-
-  it("declares nothing without a CHECKS block", () => {
-    expect(declaredCheckIds('const X = [\n  { id: "loose" },\n];\n')).toEqual([]);
+  it.each([
+    ["no JSON", "{ checks: [", /^\.aletha\/gate\.json: not JSON \(/],
+    ["no checks list", JSON.stringify({ schema: 1 }), /^\.aletha\/gate\.json: no "checks" list$/],
+    [
+      "a row without an id",
+      JSON.stringify({ checks: [{ id: "format" }, { run: "true" }] }),
+      /^\.aletha\/gate\.json: checks\[1\] has no "id"$/,
+    ],
+    ["an empty id", JSON.stringify({ checks: [{ id: "" }] }), /checks\[0\] has no "id"$/],
+    ["null", "null", /no "checks" list$/],
+    [
+      "an empty checks list",
+      JSON.stringify({ checks: [] }),
+      /^\.aletha\/gate\.json: "checks" lists no row$/,
+    ],
+  ])("refuses a gate.json with %s, naming the file", (_, text, error) => {
+    expect(configIds(text, GATE_CONFIG).error).toMatch(error);
   });
 });
 
-describe("check", () => {
-  it("accepts gate ids declared by the judged tree's runner, read as text", () => {
-    const root = mkdtempSync(join(tmpdir(), "agents-md-"));
-    try {
-      writeFileSync(join(root, "AGENTS.md"), agentsMd(["| New check | `gate:fresh` |"]));
-      expect(check(["format"], root)).toMatchObject({ status: "fail" });
-      expect(check(["format"], root).output).toContain('unknown gate check "gate:fresh"');
-      mkdirSync(join(root, "tools", "gate"), { recursive: true });
-      // Importing this file would exit; the check must only read it.
-      writeFileSync(
-        join(root, GATE_RUNNER),
-        'process.exit(3);\nexport const CHECKS = [\n  { id: "fresh", phase: "static" },\n];\n',
-      );
-      expect(check(["format"], root)).toEqual({ status: "pass", output: "AGENTS.md ok" });
-    } finally {
-      rmSync(root, { recursive: true, force: true });
+/** A temp directory with `files` (path → content); `run` gets it and it is removed after. */
+function withTree(files, run) {
+  const dir = mkdtempSync(join(tmpdir(), "agents-md-"));
+  try {
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), content);
     }
+    return run(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const config = (...ids) => JSON.stringify({ schema: 1, checks: ids.map((id) => ({ id })) });
+
+/** `check` of a judged tree whose rule table names `tokens`, judged by a judge with `judgeIds`. */
+function judge(tokens, { judgeIds = ["format"], judged = config("format") } = {}) {
+  const table = { "AGENTS.md": agentsMd([`| A rule | ${tokens} |`]) };
+  const own = judged === null ? table : { ...table, [GATE_CONFIG]: judged };
+  return withTree({ [GATE_CONFIG]: config(...judgeIds) }, (judgeDir) =>
+    withTree(own, (root) => check(root, judgeDir)),
+  );
+}
+
+describe("check", () => {
+  it("accepts a gate:<id> that only the judged tree's gate.json declares, read as data", () => {
+    expect(judge("`gate:format` `gate:fresh`", { judged: config("format", "fresh") })).toEqual({
+      status: "pass",
+      output: "AGENTS.md ok",
+    });
+  });
+
+  it("accepts a gate:<id> that only the judge's gate.json declares", () => {
+    expect(judge("`gate:review`", { judgeIds: ["format", "review"] })).toEqual({
+      status: "pass",
+      output: "AGENTS.md ok",
+    });
+  });
+
+  it("refuses a gate:<id> that neither gate.json declares, also one only the judged tree's tools/gate/run.mjs declares", () => {
+    const result = withTree({ [GATE_CONFIG]: config("format") }, (judgeDir) =>
+      withTree(
+        {
+          "AGENTS.md": agentsMd(["| A rule | `gate:fresh` |"]),
+          [GATE_CONFIG]: config("format"),
+          "tools/gate/run.mjs":
+            'export const CHECKS = [\n  { id: "fresh", phase: "static" },\n];\n',
+        },
+        (root) => check(root, judgeDir),
+      ),
+    );
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain('unknown gate check "gate:fresh"; known: gate:format');
+  });
+
+  it("is red on a missing, unreadable or id-less gate.json, naming the file", () => {
+    expect(judge("`gate:format`", { judged: null })).toEqual({
+      status: "fail",
+      output: ".aletha/gate.json: cannot read it (ENOENT)",
+    });
+    expect(judge("`gate:format`", { judged: "{" }).output).toMatch(
+      /^\.aletha\/gate\.json: not JSON \(/,
+    );
+    expect(judge("`gate:format`", { judged: config() }).output).toBe(
+      '.aletha/gate.json: "checks" lists no row',
+    );
+    const directory = withTree({ [GATE_CONFIG]: config("format") }, (judgeDir) =>
+      withTree(
+        {
+          "AGENTS.md": agentsMd(["| A rule | `gate:format` |"]),
+          [`${GATE_CONFIG}/inside`]: "",
+        },
+        (root) => check(root, judgeDir),
+      ),
+    );
+    expect(directory).toEqual({
+      status: "fail",
+      output: ".aletha/gate.json: cannot read it (EISDIR)",
+    });
+    const noJudge = withTree({}, (judgeDir) =>
+      withTree({ "AGENTS.md": agentsMd(["| A rule | `gate:format` |"]) }, (root) => ({
+        result: check(root, judgeDir),
+        file: join(judgeDir, GATE_CONFIG),
+      })),
+    );
+    expect(noJudge.result.status).toBe("fail");
+    expect(noJudge.result.output).toContain(
+      `the judge's .aletha/gate.json (${noJudge.file}): cannot read it (ENOENT)`,
+    );
+  });
+
+  it("judges this repository by its own gate.json when judge and judged tree are one", () => {
+    expect(check(ROOT, ROOT)).toEqual({ status: "pass", output: "AGENTS.md ok" });
   });
 });

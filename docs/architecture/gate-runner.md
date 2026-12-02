@@ -20,8 +20,11 @@
   directory: a judging job runs it from the judge's checkout (`working-directory: base`, then
   `node tools/vendor/aletha.mjs gate run --phase static --root ../pr`). Run from the workspace,
   it finds no `.aletha/gate.json`, and with `--config base/.aletha/gate.json` the checks'
-  `ALETHA_GATE_JUDGE` would be the workspace, not `base/`. Feature map `gate-run`; CI switches to
-  it in #247.
+  `ALETHA_GATE_JUDGE` would be the workspace, not `base/`. Feature map `gate-run`. This repo's
+  CI runs it through the judge's launcher since #387
+  (`node base/tools/gate/launch.mjs --phase static --root pr`): the launcher starts the bundle
+  with its own checkout, `base/`, as working directory and passes `--root` on as an absolute path
+  ([One command](one-command.md)).
 - **Check times in the report.** `aletha gate run --durations` ends each check's line with its
   seconds as Stage 0's `pnpm gate --durations` does (`✔ test (149.2 s)`; a skipped check and one
   the budget left unrun show `(0.0 s)`), so `gate-exec`'s log keeps its per-check times when

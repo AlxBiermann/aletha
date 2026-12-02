@@ -24,12 +24,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The required check. It judges the PR head (pr/) with the default branch's Stage 0 gate (base/)
-  # and runs only the static phase: no PR test file, no proof command, no PR script. What it does
-  # load from pr/ is protected: the tool packages pnpm-lock.yaml pins, eslint.config.js,
-  # .dependency-cruiser.cjs, and pnpm's version from package.json. On a push and a dispatch it
-  # judges the commit with its own tools/ (base/ and pr/ are the same commit); on a push it is the
-  # only job that runs.
+  # The required check. It judges the PR head (pr/) with the default branch's gate (base/): its
+  # launcher, vendored bundle, .aletha/gate.json, policy and the Stage 0 scripts the rows call
+  # (#387), never the PR's own; a PR that drops a row from its .aletha/gate.json or changes its
+  # launcher or bundle is judged by the default branch's. It runs only the static phase: no PR test
+  # file, no proof command, no PR script. What it does load from pr/ is protected: the tool
+  # packages pnpm-lock.yaml pins, eslint.config.js, .dependency-cruiser.cjs, and pnpm's version
+  # from package.json. On a push and a dispatch it judges the commit with its own tools/ (base/ and
+  # pr/ are the same commit); on a push it is the only job that runs.
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -64,32 +66,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: base/.nvmrc
-      # Bootstrap: a judging commit from before the phase split (#64) has no `--phase`/`--root` in
-      # its gate, so it cannot judge another tree. Only then the PR's own Stage 0 gate judges, still
-      # static phase only; this happens only in runs that start before #64 is on the default
-      # branch. #64 changes tools/ (protected), so it waits for a human merge; a PR that does not
-      # change tools/ has pre-split tools in pr/ too and fails on the unknown flags.
-      - name: Choose the judging gate
-        id: judge
-        shell: bash
-        run: |
-          if grep -q '^export const PHASES' base/tools/gate/run.mjs; then
-            echo "dir=base" >> "$GITHUB_OUTPUT"
-            echo "judge: base/tools at $(git -C base rev-parse HEAD)"
-          else
-            echo "dir=pr" >> "$GITHUB_OUTPUT"
-            echo "::warning::base $(git -C base rev-parse HEAD) predates the phase split; the PR's own tools/ judge it (bootstrap)"
-          fi
-          echo "judged: pr/ at $(git -C pr rev-parse HEAD)"
       # Before anything is installed into pr/: a tracked node_modules path would put PR code into
-      # the tools below (Node resolves packages from it, and no protected path matches it).
+      # the tools below (Node resolves packages from it, and no protected path matches it). No
+      # bootstrap (#77): a base/ without tools/gate/launch.mjs fails here.
       - name: Repo files, before install
         shell: bash
-        env:
-          JUDGE: ${{ steps.judge.outputs.dir }}
         run: |
           set -o pipefail
-          node "$JUDGE/tools/gate/run.mjs" --phase static --only repo-files --root pr 2>&1 | tee "$RUNNER_TEMP/repo-files.txt"
+          echo "judge: base/ at $(git -C base rev-parse HEAD); judged: pr/ at $(git -C pr rev-parse HEAD)"
+          node base/tools/gate/launch.mjs --phase static --only repo-files --root pr 2>&1 | tee "$RUNNER_TEMP/repo-files.txt"
           last=$(tail -n 1 "$RUNNER_TEMP/repo-files.txt")
           if [ "$last" != "gate: GREEN" ]; then
             echo "::error::the repo-files check exited 0 but its last line is not 'gate: GREEN' (got: '$last')"
@@ -102,14 +87,12 @@ jobs:
         working-directory: pr
         run: pnpm install --frozen-lockfile --ignore-scripts
       # Fail closed: a gate that exits 0 without printing its verdict (for example an entry point
-      # that never ran) is red.
+      # that never ran) is red; the launcher already exits 1 then, and this is the second guard.
       - name: Gate, static phase
         shell: bash
-        env:
-          JUDGE: ${{ steps.judge.outputs.dir }}
         run: |
           set -o pipefail
-          node "$JUDGE/tools/gate/run.mjs" --phase static --root pr 2>&1 | tee "$RUNNER_TEMP/gate.txt"
+          node base/tools/gate/launch.mjs --phase static --root pr 2>&1 | tee "$RUNNER_TEMP/gate.txt"
           last=$(tail -n 1 "$RUNNER_TEMP/gate.txt")
           if [ "$last" != "gate: GREEN" ]; then
             echo "::error::the static gate exited 0 but its last line is not 'gate: GREEN' (got: '$last')"
@@ -123,10 +106,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          JUDGE: ${{ steps.judge.outputs.dir }}
         run: |
           set -o pipefail
-          node "$JUDGE/tools/ticket.mjs" coverage --root pr 2>&1 | tee "$RUNNER_TEMP/coverage.txt"
+          node base/tools/ticket.mjs coverage --root pr 2>&1 | tee "$RUNNER_TEMP/coverage.txt"
           last=$(tail -n 1 "$RUNNER_TEMP/coverage.txt")
           line='^coverage: (proof criteria are .+|not on a ticket branch \(.+\), nothing to check)$'
           if ! [[ "$last" =~ $line ]]; then
@@ -134,12 +116,13 @@ jobs:
             exit 1
           fi
       # The results of the check runs aletha/guardrails, aletha/evidence and aletha/feature-map
-      # (#470): the default branch's launcher runs the rows its .aletha/gate.json groups and writes
-      # the results file that the job `publish` turns into check runs. Neither step is the `gate`
-      # verdict (the static step above is): both `continue-on-error`, and without a file the
-      # download in `publish` fails and nothing is published. After a red static step too, when
-      # the red check runs matter, but only after the install. Pull requests of this repository
-      # only, like `publish`. No token: the upload action uses the runner's runtime token.
+      # (#470): the default branch's launcher, the judge of the static step above, runs the rows its
+      # .aletha/gate.json groups and writes the results file that the job `publish` turns into check
+      # runs. Neither step is the `gate` verdict (the static step above is): both
+      # `continue-on-error`, and without a file the download in `publish` fails and nothing is
+      # published. After a red static step too, when the red check runs matter, but only after the
+      # install. Pull requests of this repository only, like `publish`. No token: the upload action
+      # uses the runner's runtime token.
       - name: Check-run results
         if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository && github.event_name == 'pull_request' }}
         continue-on-error: true

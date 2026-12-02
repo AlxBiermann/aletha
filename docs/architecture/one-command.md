@@ -53,27 +53,43 @@
   prints nothing, since the harness that ended it reads no verdict (omp's `spawnSync` timeout of
   180 s closes its pipes). Ctrl-C during `git push` reaches the launcher's group only, so the
   bundle gets it once.
-  The judging job `gate` still runs Stage 0 (`node base/tools/gate/run.mjs`) with the same checks
-  until #387. CI splits it into two jobs of `.github/workflows/gate.yml`:
+  Since #387 the judging job `gate` runs the same launcher, the default branch's. CI splits the
+  checks into two jobs of `.github/workflows/gate.yml`:
   - **`gate`**, a required status check on `main`, checks out the PR head into `pr/` and the
-    default branch's current tip (`tools/`, `.nvmrc` and `.aletha/policy.json`, sparse) into
-    `base/`. Not `pull_request.base.sha`, which stays at the commit the PR was opened or last
-    pushed against, and not the PR's target branch, which any pushed branch can be. It runs
-    `node base/tools/gate/run.mjs --phase static --only repo-files --root pr` before anything is
-    installed, installs `pr/` with `--frozen-lockfile --ignore-scripts` and without a dependency
-    cache (a cache entry from a PR-scope run is restored first and is PR-controlled), then runs
-    `node base/tools/gate/run.mjs --phase static --root pr` and
+    default branch's current tip (`tools/`, `.nvmrc`, `.aletha/policy.json` and
+    `.aletha/gate.json`, sparse) into `base/`. Not `pull_request.base.sha`, which stays at the
+    commit the PR was opened or last pushed against, and not the PR's target branch, which any
+    pushed branch can be. It runs
+    `node base/tools/gate/launch.mjs --phase static --only repo-files --root pr` before anything
+    is installed, installs `pr/` with `--frozen-lockfile --ignore-scripts` and without a
+    dependency cache (a cache entry from a PR-scope run is restored first and is PR-controlled),
+    then runs `node base/tools/gate/launch.mjs --phase static --root pr` and
     `node base/tools/ticket.mjs coverage --root pr` (read-only token; the issue's repo comes from
-    the base's policy). It executes the base's Stage 0 code (dependency-free, so `base/` needs no
-    install), the tool packages from `pr/node_modules` (pinned by the protected `pnpm-lock.yaml`
-    and root `package.json`, so they differ from `main` only in a human-merged PR; the
-    `repo-files` step keeps committed `node_modules` entries out, since dependency-cruiser loads
-    its optional transpilers from there at startup), pnpm in the version the protected root
-    `package.json` names, and the PR's protected config that loads code: `eslint.config.js`,
+    the base's policy). The judge is all `base/`'s: the launcher, the bundle
+    `tools/vendor/aletha.mjs` it runs, the `.aletha/gate.json` whose static rows it selects, the
+    policy, and the Stage 0 scripts each row calls
+    (`node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`, with
+    `ALETHA_GATE_JUDGE` set to `base/`). A PR that
+    drops or weakens a row of its own `.aletha/gate.json`, or changes its own launcher, bundle or
+    `tools/`, is still judged by the default branch's ([Base judges PR](base-judges-pr.md)). There
+    is no bootstrap any more (#77): a `base/` without `tools/gate/launch.mjs` fails the first
+    step. Both gate steps pipe the launcher's output through `tee` and are green only on exit 0
+    with `gate: GREEN` as the last line, a second guard behind the launcher's own (it exits 1 when
+    the bundle exits 0 without that line, and appends a line naming the cause). The job executes
+    the base's launcher, bundle and Stage 0 code (dependency-free, so `base/` needs no install),
+    the tool packages from `pr/node_modules` (pinned by the protected `pnpm-lock.yaml` and root
+    `package.json`, so they differ from `main` only in a human-merged PR; the `repo-files` step
+    keeps committed `node_modules` entries out, since dependency-cruiser loads its optional
+    transpilers from there at startup), pnpm in the version the protected root `package.json`
+    names, and the PR's protected config that loads code: `eslint.config.js`,
     `eslint.config.ratchet.js` and `.dependency-cruiser.cjs`. `tsc --noEmit`, Prettier,
-    dependency-cruiser and the Stage 0 checks otherwise only read PR files. The workflow also runs
-    on `edited`, so a PR retargeted to `main` is judged again instead of keeping a verdict from a
-    run against another base branch.
+    dependency-cruiser and the Stage 0 checks otherwise only read PR files. Against Stage 0's
+    report the launcher's differs only as listed above ("What the switch from Stage 0 changed"):
+    a check Stage 0 skips shows `✔` where Stage 0 printed `–` with a reason (`evidence` and
+    `review` off a ticket branch, on a push or a dispatch; `review` without a changed file, on a
+    Markdown-only PR), with the same verdict.
+    The workflow also runs on `edited`, so a PR retargeted to `main` is judged again instead of
+    keeping a verdict from a run against another base branch.
   - **`gate-exec`** checks out the PR head, installs it the same way (with the dependency cache),
     runs `pnpm gate --phase exec --durations` and `node tools/evidence.mjs rerun --check`, on pull
     requests and dispatched runs only (#357: not on a push to `main`, see [Which event runs which

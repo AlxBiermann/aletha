@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 387,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The judging job runs base/'s launcher in both gate steps, has no bootstrap step, checks out gate.json into base/, and each gate step fails closed (mutations caught)",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/workflow-judge.test.mjs -t 'judging job'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/387/P1.txt",
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
+    },
+    {
+      "id": "P2",
+      "claim": "The bootstrap step and its JUDGE output are gone from gate.yml",
+      "command": "grep -nE 'JUDGE|Choose the judging gate' .github/workflows/gate.yml",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/387/P2.txt",
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
+    },
+    {
+      "id": "P3",
+      "claim": "In CI's base/ and pr/ layout, base/'s launcher judges pr/ green on the static rows that need no install",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkdir ws && git worktree add -q ws/pr HEAD && git worktree add -q --no-checkout ws/base HEAD && git -C ws/base sparse-checkout set --no-cone /tools/ /.nvmrc /.aletha/policy.json /.aletha/gate.json && git -C ws/base checkout -q && cd ws && node base/tools/gate/launch.mjs --phase static --only repo-files,secrets,actions-pinned,codeowners,skills,agents-md,corrections,feature-map,map-drift --root pr'",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/387/P3.txt",
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
+    },
+    {
+      "id": "P4",
+      "claim": "In that layout an unknown enforcer token in the judged AGENTS.md is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkdir ws && git worktree add -q ws/pr HEAD && git worktree add -q --no-checkout ws/base HEAD && git -C ws/base sparse-checkout set --no-cone /tools/ /.nvmrc /.aletha/policy.json /.aletha/gate.json && git -C ws/base checkout -q && sed -i.bak \"s/\\`gate:skills\\`/\\`gate:nope\\`/\" ws/pr/AGENTS.md && cd ws && node base/tools/gate/launch.mjs --phase static --only repo-files,secrets,actions-pinned,codeowners,skills,agents-md,corrections,feature-map,map-drift --root pr'",
+      "expectExit": 1,
+      "expectOutput": "unknown gate check \"gate:nope\"",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/387/P4.txt",
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
+    },
+    {
+      "id": "P5",
+      "claim": "agents-md reads gate:<id> ids from the judge's and the judged tree's gate.json; neither declaring it, or a missing config, is red",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/agents-md.test.mjs -t gate.json",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/387/P5.txt",
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green on this branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/387/P6.txt",
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
+    },
+    {
+      "id": "P7",
+      "claim": "A judged tree that drops the lint row from its own gate.json still gets lint judged by base/'s rows",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'set -o pipefail && mkdir ws && git worktree add -q ws/pr HEAD && git worktree add -q --no-checkout ws/base HEAD && git -C ws/base sparse-checkout set --no-cone /tools/ /.nvmrc /.aletha/policy.json /.aletha/gate.json && git -C ws/base checkout -q && (cd ws/pr && pnpm install --frozen-lockfile --offline --ignore-scripts > /dev/null) && node -e \"const fs = require(\\\"node:fs\\\"); const f = \\\"ws/pr/.aletha/gate.json\\\"; const c = JSON.parse(fs.readFileSync(f, \\\"utf8\\\")); c.checks = c.checks.filter((r) => r.id !== \\\"lint\\\"); fs.writeFileSync(f, JSON.stringify(c, null, 2)); console.log(\\\"pr/ rows: \\\" + c.checks.map((r) => r.id).join(\\\",\\\"))\" && echo \"undefinedName387;\" > ws/pr/tools/probe-387.mjs && cd ws && node base/tools/gate/launch.mjs --phase static --only lint --root pr 2>&1 | sed -e \"s#$(pwd -P)#<ws>#g\" -e \"s#$PWD#<ws>#g\"'",
+      "expectExit": 1,
+      "expectOutput": "^✖ lint$[\\s\\S]*'undefinedName387' is not defined",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/387/P7.txt",
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
+    },
+    {
+      "id": "P8",
+      "claim": "A judged tree whose own bundle, launcher and Stage 0 runner print gate: GREEN unconditionally is still judged by base/",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkdir ws && git worktree add -q ws/pr HEAD && git worktree add -q --no-checkout ws/base HEAD && git -C ws/base sparse-checkout set --no-cone /tools/ /.nvmrc /.aletha/policy.json /.aletha/gate.json && git -C ws/base checkout -q && for f in tools/vendor/aletha.mjs tools/gate/launch.mjs tools/gate/run.mjs; do echo \"console.log(\\\"gate: GREEN\\\");\" > \"ws/pr/$f\"; done && echo \"pr/ launcher alone says:\" && (cd ws/pr && node tools/gate/launch.mjs --phase static --root .) && sed -i.bak \"s/\\`gate:skills\\`/\\`gate:nope\\`/\" ws/pr/AGENTS.md && cd ws && node base/tools/gate/launch.mjs --phase static --only skills,agents-md --root pr'",
+      "expectExit": 1,
+      "expectOutput": "^✖ agents-md$[\\s\\S]*unknown gate check \"gate:nope\"[\\s\\S]*^gate: RED \\(agents-md\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/387/P8.txt",
+      "sourceHash": "423ef719f2fa90b4d4b5d04958907116bb92ec44aae0b6b159261c334321c861",
+      "changeHash": "e5e591e938f7e01753b7f30fb20081d40422f78286827445339038f347f77980"
+    }
+  ]
+}
