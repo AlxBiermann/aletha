@@ -132,8 +132,11 @@ function commandWords(words) {
 const GATE_CONFIG = ".aletha/gate.json";
 /** The script that takes the gate's flags directly: the launcher (#385). */
 const GATE_SCRIPT = /^(\.\/)?tools\/gate\/launch\.mjs$/;
-/** The `test` row's script (#393): the whole suite of the tree its `--root` names. */
-const TEST_SCRIPT = /^(\.\/)?tools\/gate\/checks\/test\.mjs$/;
+/**
+ * The `test` row's script (#393), wherever it lives (`base/…`, `$ALETHA_GATE_JUDGE/…`): it runs
+ * the whole suite of the tree its `--root` names, so only `--root` decides.
+ */
+const TEST_SCRIPT = /(^|\/)tools\/gate\/checks\/test\.mjs$/;
 /** Scripts of the product CLI, whose `gate run` runs this checkout's `.aletha/gate.json`. */
 const CLI_SCRIPT = /^(\.\/)?(tools\/vendor\/aletha\.mjs|packages\/cli\/src\/bin\.ts)$/;
 /** The product CLI's bin, by name or path (`node_modules/.bin/aletha`). */
@@ -169,7 +172,8 @@ function nodeGateArgs(rest) {
   const at = skipOptions(rest, 0, NODE_VALUES);
   const script = rest[at] ?? "";
   if (GATE_SCRIPT.test(script)) return rest.slice(at + 1);
-  if (TEST_SCRIPT.test(script)) return ["--only", TEST_CHECK.id, ...rest.slice(at + 1)];
+  if (TEST_SCRIPT.test(posix.normalize(script)))
+    return ["--only", TEST_CHECK.id, ...rest.slice(at + 1)];
   return CLI_SCRIPT.test(script) ? cliGateArgs(rest.slice(at + 1)) : null;
 }
 

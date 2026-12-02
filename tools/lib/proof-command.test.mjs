@@ -137,6 +137,11 @@ const PRODUCT_REFUSED = [
   ["npx aletha gate run --only lint,test", 0, "pnpm gate --only lint"],
   ["pnpm exec node tools/gate/checks/test.mjs --root .", 0, BY_PATH],
   ["npx node ./tools/gate/checks/test.mjs --root=.", 0, BY_PATH],
+  // The test row's script of another checkout still runs this checkout's suite with `--root .`.
+  ["node base/tools/gate/checks/test.mjs --root .", 0, BY_PATH],
+  ["node /tmp/base/tools/gate/checks/test.mjs --root ./", 0, BY_PATH],
+  [`node "$base/tools/gate/checks/test.mjs" --root .`, 0, BY_PATH],
+  ["node tools/gate/checks/./test.mjs --root .", 0, BY_PATH],
   // Environment prefixes, wrappers, compound commands and redirections, as for `pnpm gate`.
   ["CI=1 NO_COLOR=1 node tools/gate/launch.mjs --only test,lint", 0, "pnpm gate --only lint"],
   ["ALETHA_GATE_JUDGE=. timeout 900 node tools/vendor/aletha.mjs gate run", 0, STATIC_GATE],
@@ -186,7 +191,9 @@ const PRODUCT_ACCEPTED = [
   ["node tools/gate/run.mjs --row lint", 0],
   ["node tools/gate/run.mjs --row test --root pr", 0],
   ["node tools/gate/checks/test.mjs --root pr", 0],
-  ["node base/tools/gate/checks/test.mjs --root .", 0],
+  ["node base/tools/gate/checks/test.mjs --root pr", 0],
+  ["node /tmp/base/tools/gate/checks/test.mjs --root=/tmp/copy", 0],
+  ["node tools/gate/checks/test.mjs.bak --root .", 0],
   ["node tools/gate/checks/typecheck.mjs --root .", 0],
   ["node tools/vendor/aletha.mjs gate run", 1],
   ["node tools/gate/launch.mjs --only test", 1],
