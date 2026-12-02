@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 393,
+  "reviewer": "omp fresh print session (omp -p --no-extensions --no-session, read-only tools): review at 35a66897 (changes-requested, 3 findings), re-review of 35a66897..6aacd830 (approve, 1 finding), re-review of 6aacd830..15374271 (approve, 0 findings)",
+  "changedHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 136,
+      "summary": "`TEST_SCRIPT` only matches `tools/gate/checks/test.mjs` at the start of the path, but that script runs the suite of whatever tree `--root` names, wherever the script itself lives. As a result, `node base/tools/gate/checks/test.mjs --root .`, `node /tmp/base/tools/gate/checks/test.mjs --root .`, `node \"$base/tools/gate/checks/test.mjs\" --root .` and `node tools/gate/checks/./test.mjs --root .` all run this checkout's whole suite, and `proofRefusal` accepts every one of them (checked with node). Fix: match any normalised path that ends in `tools/gate/checks/test.mjs` and decide on `--root` alone.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/proof-command.test.mjs",
+      "line": 189,
+      "summary": "The test pins `node base/tools/gate/checks/test.mjs --root .` as accepted, but that command runs the whole suite on this checkout. Move it to `PRODUCT_REFUSED` (expect `BY_PATH`), add an absolute-path variant next to it, and keep only forms whose `--root` names another tree (for example `--root pr`) in the accepted list.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/gate-exec-time.md",
+      "line": 40,
+      "summary": "This doc still says the proof rule refuses Stage 0's `node tools/gate/run.mjs`, and that `--row <id>` selects that one check. Since #393 the rule ignores Stage 0's runner and refuses `node tools/gate/checks/test.mjs` on this checkout instead. Update the sentence to match the rule in `tools/lib/proof-command.mjs`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 134,
+      "summary": "This predates the diff (#385) and is the same gap as the fixed TEST_SCRIPT one. GATE_SCRIPT and CLI_SCRIPT still match only paths that start with `tools/`, so `node base/tools/gate/launch.mjs --only test --root .` is accepted (proofRefusal returns null) even though it runs this checkout's whole suite. Fix: normalise the path and match `(^|/)` as TEST_SCRIPT now does, in a follow-up ticket.",
+      "resolution": "wontfix: predates this ticket (#385) and needs its own rule (another checkout's launcher without --root judges that checkout, so matching by suffix alone would refuse it wrongly); outside Scope, written under Risks and deviations in summary.md"
+    }
+  ]
+}

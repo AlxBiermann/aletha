@@ -1,13 +1,15 @@
 // Stage 0 gate:
-// `node tools/gate/run.mjs [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations]`.
+// `node tools/gate/run.mjs [--only a,b] [--phase static|exec] [--root <dir>] [--durations]`.
 // Without flags it runs every check. Since #385 `pnpm gate` and pre-push, and since #387 the
 // required CI job `gate` (.github/workflows/gate.yml), run the product (`tools/gate/launch.mjs`),
 // whose `.aletha/gate.json` rows run this file's checks one by one (`--row`, below).
 // `--row <id> [--root <dir>]` runs one check for a row of `.aletha/gate.json` and prints only
 // that check's own output, so the product runner's report of the row is Stage 0's (#381).
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { availableParallelism } from "node:os";
-import { join, resolve } from "node:path";
+// `format`, `lint`, `typecheck`, `test` and `boundaries` left in #393: their rows run the judged
+// tree's tool or the judge's scripts `checks/typecheck.mjs` and `checks/test.mjs`; so did this
+// runner's `--fix`, which the rows' `autofix` replaced in #385.
+import { existsSync, statSync } from "node:fs";
+import { resolve } from "node:path";
 import * as actionsPinned from "./checks/actions-pinned.mjs";
 import * as agentsMd from "./checks/agents-md.mjs";
 import * as codeowners from "./checks/codeowners.mjs";
@@ -18,112 +20,26 @@ import * as ratchet from "./checks/ratchet.mjs";
 import * as repoFiles from "./checks/repo-files.mjs";
 import * as secrets from "./checks/secrets.mjs";
 import * as skills from "./checks/skills.mjs";
-import * as testWorkers from "./checks/test-workers.mjs";
-import { ROOT, run } from "../lib/sh.mjs";
+import { ROOT } from "../lib/sh.mjs";
 import { REVIEW_HINT, reviewCheck } from "../review.mjs";
 
 /**
  * `static` checks read the judged tree as data; the only code of it they may load is protected
- * config (`eslint.config.js`, `eslint.config.ratchet.js`, `.dependency-cruiser.cjs`). `exec`
- * checks run the judged tree's code (tests, `vitest.config.ts`). A new check that executes
- * anything else from the tree is `exec`.
+ * config. `exec` checks run the judged tree's code. Every check left here is `static`; the one
+ * `exec` row, `test`, runs `checks/test.mjs` since #393.
  */
 export const PHASES = ["static", "exec"];
 
 const USAGE =
-  "usage: node tools/gate/run.mjs [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations] | --row <id> [--root <dir>]";
-const ROW_ALONE = "--row takes one check id and no --only, --phase, --fix or --durations";
+  "usage: node tools/gate/run.mjs [--only a,b] [--phase static|exec] [--root <dir>] [--durations] | --row <id> [--root <dir>]";
+const ROW_ALONE = "--row takes one check id and no --only, --phase or --durations";
 // `--durations` appends each check's seconds to its line; without it the report is the one the
 // product runner's parity test compares byte for byte (packages/cli/src/gate/run.test.ts).
-const SWITCHES = ["--fix", "--durations"];
+const SWITCHES = ["--durations"];
 const MAX_OUTPUT_LINES = 40;
-const TOOL_ENV = { NO_COLOR: "1", FORCE_COLOR: "0" };
-// Every tool gets its config path: a tool that searches for its own config would also pick up an
-// unprotected nested one (`packages/x/eslint.config.js`, `packages/x/.prettierrc`, `.editorconfig`).
-// The paths are relative to the judged tree, which is the tool's working directory.
-const PRETTIER_CONFIG = [
-  "--config",
-  ".prettierrc.json",
-  "--ignore-path",
-  ".prettierignore",
-  "--no-editorconfig",
-];
-const ESLINT_CONFIG = ["--config", "eslint.config.js"];
-
-/** Runs `<root>/node_modules/.bin/<name>` in `root`; a missing binary is a red check. */
-function tool(name, args, root) {
-  const bin = join(root, "node_modules", ".bin", name);
-  if (!existsSync(bin)) {
-    return { status: "fail", output: `${bin} not found; run \`pnpm install\` in ${root}` };
-  }
-  const result = run(bin, args, { cwd: root, env: TOOL_ENV });
-  return { status: result.code === 0 ? "pass" : "fail", output: result.out };
-}
-
-function packageTsconfigs(root) {
-  const packagesDir = join(root, "packages");
-  if (!existsSync(packagesDir)) return [];
-  return readdirSync(packagesDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => `packages/${entry.name}/tsconfig.json`)
-    .filter((file) => existsSync(join(root, file)))
-    .sort();
-}
-
-function typecheck(root) {
-  const configs = packageTsconfigs(root);
-  if (configs.length === 0) return { status: "skip", reason: "no packages/*/tsconfig.json" };
-  const results = configs.map((config) => ({
-    config,
-    ...tool("tsc", ["--noEmit", "-p", config], root),
-  }));
-  const failed = results.filter((result) => result.status === "fail");
-  return failed.length === 0
-    ? { status: "pass" }
-    : { status: "fail", output: failed.map((r) => `${r.config}:\n${r.output}`).join("\n") };
-}
-
-function boundaries(root) {
-  const roots = ["packages", "tools"].filter((dir) => existsSync(join(root, dir)));
-  if (roots.length === 0) return { status: "skip", reason: "neither packages/ nor tools/ exists" };
-  return tool("depcruise", ["--config", ".dependency-cruiser.cjs", ...roots], root);
-}
-
-/** vitest with the worker cap of `checks/test-workers.mjs`; a bad override is red before it runs. */
-function testSuite(root, env) {
-  const vitest = testWorkers.vitestArgs(env, availableParallelism());
-  return vitest.error
-    ? { status: "fail", output: vitest.error }
-    : tool("vitest", vitest.args, root);
-}
 
 /** Ordered registry. `run({ root, env })` judges the tree at `root`. */
 export const CHECKS = [
-  {
-    id: "format",
-    phase: "static",
-    fix: "pnpm gate --fix",
-    run: ({ root }) => tool("prettier", [...PRETTIER_CONFIG, "--check", "."], root),
-  },
-  {
-    id: "lint",
-    phase: "static",
-    fix: "follow the rule message; exceptions only via a ticket that changes eslint.config.js",
-    run: ({ root }) => tool("eslint", [...ESLINT_CONFIG, ".", "--max-warnings", "0"], root),
-  },
-  { id: "typecheck", phase: "static", fix: null, run: ({ root }) => typecheck(root) },
-  {
-    id: "test",
-    phase: "exec",
-    fix: null,
-    run: ({ root, env }) => testSuite(root, env),
-  },
-  {
-    id: "boundaries",
-    phase: "static",
-    fix: "keep the dependency direction described in docs/architecture/packages.md",
-    run: ({ root }) => boundaries(root),
-  },
   {
     id: "dead-code",
     phase: "static",
@@ -265,15 +181,15 @@ const VALUE_FLAGS = {
 /** `--row` with a second `--row` or anything that selects or changes the run. Pure. */
 function rowConflict(options, rows) {
   const others = options.only !== null || options.phase !== null;
-  return rows > 1 || (rows === 1 && (others || options.fix || options.durations));
+  return rows > 1 || (rows === 1 && (others || options.durations));
 }
 
 /**
- * Parses the gate's arguments: `{ only, phase, row, root, fix, durations }` or `{ error }`.
+ * Parses the gate's arguments: `{ only, phase, row, root, durations }` or `{ error }`.
  * `--root` is resolved against `cwd` and must be a directory; `--row` stands alone.
  */
 export function parseArgs(argv, cwd = process.cwd()) {
-  const options = { only: null, phase: null, row: null, root: ROOT, fix: false, durations: false };
+  const options = { only: null, phase: null, row: null, root: ROOT, durations: false };
   let rows = 0;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -296,15 +212,18 @@ export function parseArgs(argv, cwd = process.cwd()) {
 
 /**
  * The checks `--only` and `--phase` select, in registry order: `{ checks }`, or `{ error }` when
- * the two exclude each other. Pure.
+ * the selection is empty, naming each `--only` id (else each check) with its phase, in the
+ * product's words. Pure.
  */
 export function selectChecks({ only = null, phase = null } = {}) {
   const checks = CHECKS.filter(
     (c) => (only === null || only.includes(c.id)) && (phase === null || c.phase === phase),
   );
   if (checks.length > 0) return { checks };
-  const phases = (only ?? []).map((id) => `${id} is ${CHECKS.find((c) => c.id === id)?.phase}`);
-  return { error: `--phase ${phase} with --only selects no check (${phases.join(", ")})` };
+  const named = only ?? CHECKS.map((c) => c.id);
+  const phases = named.map((id) => `${id} is ${CHECKS.find((c) => c.id === id)?.phase}`);
+  const withOnly = only === null ? "" : " with --only";
+  return { error: `--phase ${phase}${withOnly} selects no check (${phases.join(", ")})` };
 }
 
 /** Runs one check; a check that throws is red. `seconds`: its wall time by `clock` (ms). */
@@ -333,18 +252,12 @@ function statusLine({ check, result, seconds }, durations) {
  */
 export function runGate({
   checks = CHECKS,
-  fix = false,
   root = ROOT,
   env = process.env,
   durations = false,
   clock = () => performance.now(),
 } = {}) {
   const lines = [];
-  if (fix) {
-    // Missing binaries surface again as red format/lint checks below.
-    tool("prettier", [...PRETTIER_CONFIG, "--write", "."], root);
-    tool("eslint", [...ESLINT_CONFIG, ".", "--fix"], root);
-  }
   const results = checks.map((check) => runCheck(check, { root, env, clock }));
   for (const entry of results) lines.push(statusLine(entry, durations));
   const red = results.filter(({ result }) => result.status === "fail");

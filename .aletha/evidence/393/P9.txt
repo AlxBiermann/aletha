@@ -1,0 +1,33 @@
+✖ test
+
+✖ test
+RUN  v5.1.0 <judged tree>
+
+x
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  11:06:53
+   Duration  190ms (transform 42%, import 27%, tests 19%, worker 12%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/probe.test.mjs > probe fails
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ tools/probe.test.mjs:2:37
+      1| import { it, expect } from "vitest";
+      2| it("probe fails", () => { expect(1).toBe(2); });
+       |                                     ^
+      3|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+gate: RED (test)

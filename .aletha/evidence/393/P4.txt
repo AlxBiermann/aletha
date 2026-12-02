@@ -1,0 +1,9 @@
+$ node tools/gate/launch.mjs --only typecheck
+✖ typecheck
+
+✖ typecheck
+packages/core/tsconfig.json:
+packages/core/src/probe.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.
+
+gate: RED (typecheck)
+[ELIFECYCLE] Command failed with exit code 1.

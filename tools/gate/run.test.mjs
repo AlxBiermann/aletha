@@ -14,28 +14,35 @@ describe("phase", () => {
     for (const check of CHECKS) expect(PHASES, check.id).toContain(check.phase);
   });
 
-  it("test is the exec phase", () => {
-    expect(CHECKS.find((c) => c.id === "test")?.phase).toBe("exec");
+  it("no check is exec since #393: the test row runs tools/gate/checks/test.mjs", () => {
+    expect(CHECKS.filter((c) => c.phase === "exec")).toEqual([]);
   });
 
-  it("--phase static selects every check except test, in registry order", () => {
+  it("--phase static selects every check, in registry order", () => {
     const { checks, error } = selectChecks(parseArgs(["--phase", "static"]));
     expect(error).toBeUndefined();
-    expect(ids(checks)).toEqual(ids(CHECKS).filter((id) => id !== "test"));
+    expect(ids(checks)).toEqual(ids(CHECKS));
   });
 
-  it("--phase exec --only test selects test", () => {
-    const { checks, error } = selectChecks(parseArgs(["--phase", "exec", "--only", "test"]));
-    expect(error).toBeUndefined();
-    expect(ids(checks)).toEqual(["test"]);
-  });
-
-  it("--phase static --only test selects nothing and is rejected", () => {
-    const options = parseArgs(["--phase=static", "--only=test"]);
+  it("--phase exec selects nothing and is rejected, with and without --only", () => {
+    const every = CHECKS.map((c) => `${c.id} is static`).join(", ");
+    expect(selectChecks(parseArgs(["--phase", "exec"]))).toEqual({
+      error: `--phase exec selects no check (${every})`,
+    });
+    const options = parseArgs(["--phase=exec", "--only=corrections,review"]);
     expect(options.error).toBeUndefined();
-    const { checks, error } = selectChecks(options);
-    expect(checks).toBeUndefined();
-    expect(error).toMatch(/selects no check \(test is exec\)/);
+    expect(selectChecks(options)).toEqual({
+      error: "--phase exec with --only selects no check (corrections is static, review is static)",
+    });
+  });
+
+  it("the five swapped checks and --fix are no longer Stage 0's", () => {
+    for (const id of ["format", "lint", "typecheck", "test", "boundaries"]) {
+      expect(parseArgs(["--only", id]).error).toMatch(
+        new RegExp(`^unknown check id\\(s\\): ${id};`),
+      );
+    }
+    expect(parseArgs(["--fix"]).error).toMatch(/^unknown argument "--fix"; usage: /);
   });
 
   it("an unknown or missing phase is rejected with the valid ones", () => {
@@ -50,7 +57,6 @@ describe("phase", () => {
       phase: null,
       row: null,
       root: ROOT,
-      fix: false,
       durations: false,
     });
     expect(ids(selectChecks(options).checks)).toEqual(ids(CHECKS));
@@ -126,12 +132,11 @@ describe("check durations", () => {
   });
 
   it("check durations: --durations sets the option, which is off by default", () => {
-    expect(parseArgs(["--phase", "exec", "--durations"])).toMatchObject({
-      phase: "exec",
+    expect(parseArgs(["--phase", "static", "--durations"])).toMatchObject({
+      phase: "static",
       durations: true,
-      fix: false,
     });
-    expect(parseArgs(["--fix"])).toMatchObject({ fix: true, durations: false });
+    expect(parseArgs([])).toMatchObject({ durations: false });
     expect(parseArgs(["--durations=1"]).error).toMatch(/unknown argument "--durations=1"/);
   });
 
@@ -160,23 +165,8 @@ describe("the required gate job in .github/workflows/gate.yml", () => {
   });
 });
 
-describe("test worker cap: the test check", () => {
-  it("is red on a bad ALETHA_TEST_WORKERS before vitest starts", () => {
-    const empty = mkdtempSync(join(tmpdir(), "gate-workers-"));
-    try {
-      const test = CHECKS.find((c) => c.id === "test");
-      // `empty` has no node_modules: had vitest been looked up, the output would say so.
-      const result = test.run({ root: empty, env: { ALETHA_TEST_WORKERS: "zero" } });
-      expect(result.status).toBe("fail");
-      expect(result.output).toMatch(/^ALETHA_TEST_WORKERS="zero" is not a positive whole number/);
-    } finally {
-      rmSync(empty, { recursive: true, force: true });
-    }
-  });
-});
-
 describe("--row: one check for a row of .aletha/gate.json", () => {
-  const ROW_ALONE = "--row takes one check id and no --only, --phase, --fix or --durations";
+  const ROW_ALONE = "--row takes one check id and no --only, --phase or --durations";
   let dir;
   afterEach(() => {
     if (dir) rmSync(dir, { recursive: true, force: true });
@@ -219,26 +209,24 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
 
   it("selects the one check, with --root, and nothing else", () => {
     dir = mkdtempSync(join(tmpdir(), "gate-row-"));
-    expect(parseArgs(["--row", "lint", "--root", dir])).toEqual({
+    expect(parseArgs(["--row", "secrets", "--root", dir])).toEqual({
       only: null,
       phase: null,
-      row: "lint",
+      row: "secrets",
       root: dir,
-      fix: false,
       durations: false,
     });
     expect(parseArgs(["--row=corrections"]).row).toBe("corrections");
   });
 
-  it("refuses --only, --phase, --fix, --durations, a second id and a second --row", () => {
+  it("refuses --only, --phase, --durations, a second id and a second --row", () => {
     for (const argv of [
-      ["--row", "corrections", "--only", "lint"],
-      ["--only", "lint", "--row", "corrections"],
+      ["--row", "corrections", "--only", "secrets"],
+      ["--only", "secrets", "--row", "corrections"],
       ["--row", "corrections", "--phase", "static"],
-      ["--row", "corrections", "--fix"],
       ["--durations", "--row", "corrections"],
-      ["--row", "corrections,lint"],
-      ["--row", "corrections", "--row", "lint"],
+      ["--row", "corrections,secrets"],
+      ["--row", "corrections", "--row", "secrets"],
     ]) {
       expect(parseArgs(argv), argv.join(" ")).toEqual({ error: ROW_ALONE });
     }
@@ -296,12 +284,7 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
     expect(result.stdout).not.toMatch(/^(✔|✖|–|fix:|gate:)/m);
   });
 
-  it("the command exits 0 and prints nothing on a pass, only the reason on a skip", () => {
-    const root = queue("");
-    expect(row("corrections", root)).toMatchObject({ status: 0, stdout: "", stderr: "" });
-    const typecheck = CHECKS.find((c) => c.id === "typecheck");
-    const { output: reason } = runRow(typecheck, { root });
-    expect(reason).not.toBe("");
-    expect(row("typecheck", root)).toMatchObject({ status: 0, stdout: `${reason}\n`, stderr: "" });
+  it("the command exits 0 and prints nothing on a pass", () => {
+    expect(row("corrections", queue(""))).toMatchObject({ status: 0, stdout: "", stderr: "" });
   });
 });

@@ -1,0 +1,57 @@
+// What the gate's two script rows share (#393), `typecheck.mjs` and `test.mjs`: their argument
+// `--root <dir>` (the judged tree, `$ALETHA_GATE_ROOT`), the judged tree's own tool binary
+// (`<root>/node_modules/.bin/<name>`, pinned by its protected lockfile) run in that tree with
+// colour off, and the row's output: only a red check's output or a skip's reason, never a status,
+// `fix:` or `gate:` line, which the product runner prints for the row (as Stage 0's `--row` did).
+import { existsSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { run } from "../../lib/sh.mjs";
+
+const TOOL_ENV = { NO_COLOR: "1", FORCE_COLOR: "0" };
+/** Exit code of a script called with arguments it does not take. */
+const USAGE_EXIT = 2;
+
+/**
+ * The judged tree of a script's arguments, exactly `--root <dir>`, resolved against `cwd`:
+ * `{ root }`, or `{ error }` naming the usage (`script`) or the path that is no directory.
+ */
+function rootArg(argv, script, cwd = process.cwd()) {
+  const usage = `usage: node tools/gate/checks/${script} --root <dir>`;
+  if (argv.length !== 2 || argv[0] !== "--root" || argv[1] === "") return { error: usage };
+  const root = resolve(cwd, argv[1]);
+  if (!existsSync(root) || !statSync(root).isDirectory()) {
+    return { error: `--root ${argv[1]}: ${root} is not a directory; ${usage}` };
+  }
+  return { root };
+}
+
+/**
+ * Runs `<root>/node_modules/.bin/<name>` with `args` in `root`: `{ green, output }`, red with its
+ * stdout then its stderr, green without (Stage 0's `--row` printed nothing for a pass); a missing
+ * binary is red and says how to get it.
+ */
+export function runTool(name, args, root) {
+  const bin = join(root, "node_modules", ".bin", name);
+  if (!existsSync(bin)) {
+    return { green: false, output: `${bin} not found; run \`pnpm install\` in ${root}` };
+  }
+  const result = run(bin, args, { cwd: root, env: TOOL_ENV });
+  return result.code === 0 ? { green: true, output: "" } : { green: false, output: result.out };
+}
+
+/** Prints a row's `output` (when there is one) and sets the exit code: 0 green, 1 red. */
+function finish({ green, output }) {
+  if (output !== "") console.log(output);
+  process.exitCode = green ? 0 : 1;
+}
+
+/** Runs `check(root)` for the script's arguments; a usage error exits 2. */
+export function main(script, check) {
+  const { root, error } = rootArg(process.argv.slice(2), script);
+  if (error !== undefined) {
+    console.error(error);
+    process.exitCode = USAGE_EXIT;
+    return;
+  }
+  finish(check(root));
+}

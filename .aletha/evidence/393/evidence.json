@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "issue": 393,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "None of the five rows starts Stage 0's runner",
+      "command": "grep -nE 'run\\.mjs\\\\\" --row (format|lint|typecheck|test|boundaries) ' .aletha/gate.json",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/393/P1.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    },
+    {
+      "id": "P2",
+      "claim": "Bad formatting is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"export  const x=1\\n\" >> packages/core/src/index.ts && pnpm gate --only format'",
+      "expectExit": 1,
+      "expectOutput": "^\\[warn\\] packages/core/src/index\\.ts$[\\s\\S]*^gate: RED \\(format\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/393/P2.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    },
+    {
+      "id": "P3",
+      "claim": "A lint error is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"export const x: any = 1;\\n\" > packages/core/src/probe.ts && out=$(pnpm gate --only lint 2>&1); code=$?; printf \"%s\\n\" \"$out\" | sed -e \"s#$(pwd -P)#<copy>#g\" -e \"s#$(pwd)#<copy>#g\"; exit $code'",
+      "expectExit": 1,
+      "expectOutput": "Unexpected any\\. Specify a different type +@typescript-eslint/no-explicit-any[\\s\\S]*^gate: RED \\(lint\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/393/P3.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    },
+    {
+      "id": "P4",
+      "claim": "A type error is red and names its config",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"export const n: number = \\\"x\\\";\\n\" > packages/core/src/probe.ts && pnpm gate --only typecheck'",
+      "expectExit": 1,
+      "expectOutput": "^packages/core/tsconfig\\.json:[\\s\\S]*TS2322[\\s\\S]*^gate: RED \\(typecheck\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/393/P4.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    },
+    {
+      "id": "P5",
+      "claim": "A forbidden import is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"import \\\"../../cli/src/index.ts\\\";\\n\" > packages/core/src/probe.ts && pnpm gate --only boundaries'",
+      "expectExit": 1,
+      "expectOutput": "^error core-no-siblings: packages/core/src/probe\\.ts → packages/cli/src/index\\.ts$[\\s\\S]*^gate: RED \\(boundaries\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/393/P5.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    },
+    {
+      "id": "P6",
+      "claim": "test stays in the exec phase",
+      "command": "pnpm gate --phase static --only test",
+      "expectExit": 1,
+      "expectOutput": "--phase static with --only selects no check \\(test is exec\\)",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/393/P6.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    },
+    {
+      "id": "P7",
+      "claim": "The scripts and the rows are tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/typecheck.test.mjs tools/gate/checks/test-workers.test.mjs tools/gate/gate-json.test.mjs tools/gate/run.test.mjs tools/lib/proof-command.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/393/P7.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    },
+    {
+      "id": "P8",
+      "claim": "A bad worker override is red before vitest starts",
+      "command": "ALETHA_TEST_WORKERS=zero pnpm gate --only test",
+      "expectExit": 1,
+      "expectOutput": "^ALETHA_TEST_WORKERS=\"zero\" is not a positive whole number of vitest workers[\\s\\S]*^gate: RED \\(test\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/393/P8.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    },
+    {
+      "id": "P9",
+      "claim": "CI layout, test: the judge's script judges, never the judged tree's",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'base=$(mktemp -d) && git worktree add -q \"$base/judge\" HEAD && printf \"process.exit(0)\\n\" > tools/gate/checks/test.mjs && printf \"import { it, expect } from \\\"vitest\\\";\\nit(\\\"probe fails\\\", () => { expect(1).toBe(2); });\\n\" > tools/probe.test.mjs && printf \"export default { test: { include: [\\\"tools/probe.test.mjs\\\"] } };\\n\" > vitest.config.ts && out=$(node \"$base/judge/tools/gate/launch.mjs\" --phase exec --only test --root . 2>&1); code=$?; rm -rf \"$base\"; printf \"%s\\n\" \"$out\" | sed -e \"s#$(pwd -P)#<judged tree>#g\" -e \"s#$(pwd)#<judged tree>#g\"; exit $code'",
+      "expectExit": 1,
+      "expectOutput": "^✖ test$[\\s\\S]*probe fails[\\s\\S]*^gate: RED \\(test\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/393/P9.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    },
+    {
+      "id": "P10",
+      "claim": "CI layout, typecheck: the judge's script judges, never the judged tree's",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'base=$(mktemp -d) && git worktree add -q \"$base/judge\" HEAD && printf \"process.exit(0)\\n\" > tools/gate/checks/typecheck.mjs && printf \"export const n: number = \\\"x\\\";\\n\" > packages/core/src/probe.ts && out=$(node \"$base/judge/tools/gate/launch.mjs\" --phase static --only typecheck --root . 2>&1); code=$?; rm -rf \"$base\"; printf \"%s\\n\" \"$out\" | sed -e \"s#$(pwd -P)#<judged tree>#g\" -e \"s#$(pwd)#<judged tree>#g\"; exit $code'",
+      "expectExit": 1,
+      "expectOutput": "^packages/core/tsconfig\\.json:[\\s\\S]*TS2322[\\s\\S]*^gate: RED \\(typecheck\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/393/P10.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    },
+    {
+      "id": "P11",
+      "claim": "pnpm gate --fix still formats and fixes",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'printf \"export  const x=1\\n\" >> packages/core/src/index.ts && printf \"export const xs: Array<string> = [];\\n\" > packages/core/src/probe.ts && pnpm gate --fix --only format,lint && printf \"after the fix: %s | %s\\n\" \"$(tail -n 1 packages/core/src/index.ts)\" \"$(cat packages/core/src/probe.ts)\"'",
+      "expectExit": 0,
+      "expectOutput": "^✔ format\\n✔ lint\\n\\ngate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/393/P11.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    },
+    {
+      "id": "P12",
+      "claim": "The product still selects phases like Stage 0's runner",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts -t \"selects a phase like Stage 0\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/393/P12.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    },
+    {
+      "id": "P13",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/393/P13.txt",
+      "sourceHash": "193081164020205aaafa1d61514cac56e05f0c6adb1a990cbf23b6161689e43a",
+      "changeHash": "eaef67ac20eb8630ec7ab998443a840672c23d0d0241c13d1c470cf0db853177"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+$ node tools/gate/launch.mjs --only format
+✖ format
+
+✖ format
+Checking formatting...
+[warn] packages/core/src/index.ts
+[warn] Code style issues found in the above file. Run Prettier with --write to fix.
+fix: pnpm gate --fix; node_modules/.bin/prettier not found (exit 127): run pnpm install
+
+gate: RED (format)
+[ELIFECYCLE] Command failed with exit code 1.

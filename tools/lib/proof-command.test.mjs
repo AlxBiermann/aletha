@@ -1,11 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHECKS, parseArgs, selectChecks } from "../gate/run.mjs";
+import { CHECKS } from "../gate/run.mjs";
 import {
   STATIC_GATE,
   TEST_CHECK,
-  gateSelection,
   proofRefusal,
   simpleCommands,
   storedRunRefusals,
@@ -19,8 +18,8 @@ const BY_PATH = "pnpm exec vitest run --config vitest.config.ts <path>";
 const REFUSED = [
   ["pnpm gate", 0, STATIC_GATE],
   ["pnpm run gate", 0, STATIC_GATE],
-  ["node tools/gate/run.mjs", 0, STATIC_GATE],
-  ["node ./tools/gate/run.mjs --durations", 0, STATIC_GATE],
+  ["node tools/gate/checks/test.mjs --root .", 0, BY_PATH],
+  ["node ./tools/gate/checks/test.mjs", 0, BY_PATH],
   ["pnpm gate --only lint,test", 0, "pnpm gate --only lint"],
   ["pnpm gate --only=test", 0, BY_PATH],
   ["pnpm gate --only test", 0, BY_PATH],
@@ -60,7 +59,7 @@ const REFUSED = [
   // Launcher options and wrappers before the command name.
   ["pnpm -s gate", 0, STATIC_GATE],
   ["pnpm --silent run gate", 0, STATIC_GATE],
-  ["node --no-warnings tools/gate/run.mjs", 0, STATIC_GATE],
+  ["node --no-warnings tools/gate/checks/test.mjs --root=./", 0, BY_PATH],
   ["timeout 900 pnpm gate", 0, STATIC_GATE],
   ["timeout -s KILL 900 pnpm gate", 0, STATIC_GATE],
   ["nice -n 5 pnpm gate", 0, STATIC_GATE],
@@ -80,6 +79,7 @@ const ACCEPTED = [
   ["pnpm gate --only skills", 0],
   ["pnpm gate --only lint,test --phase static", 0],
   ["pnpm gate --root /tmp/copy", 0],
+  ["node tools/gate/run.mjs", 0],
   ["node tools/gate/run.mjs --phase static --root=pr", 0],
   [`${WITH_COPY} --git -- 'pnpm gate'`, 0],
   [`${WITH_COPY} -- pnpm gate --only test`, 0],
@@ -135,8 +135,13 @@ const PRODUCT_REFUSED = [
   ["pnpm -s exec aletha gate run --only test", 0, BY_PATH],
   ["pnpm aletha gate run", 0, STATIC_GATE],
   ["npx aletha gate run --only lint,test", 0, "pnpm gate --only lint"],
-  ["node tools/gate/run.mjs --row test", 0, BY_PATH],
-  ["node tools/gate/run.mjs --row=test", 0, BY_PATH],
+  ["pnpm exec node tools/gate/checks/test.mjs --root .", 0, BY_PATH],
+  ["npx node ./tools/gate/checks/test.mjs --root=.", 0, BY_PATH],
+  // The test row's script of another checkout still runs this checkout's suite with `--root .`.
+  ["node base/tools/gate/checks/test.mjs --root .", 0, BY_PATH],
+  ["node /tmp/base/tools/gate/checks/test.mjs --root ./", 0, BY_PATH],
+  [`node "$base/tools/gate/checks/test.mjs" --root .`, 0, BY_PATH],
+  ["node tools/gate/checks/./test.mjs --root .", 0, BY_PATH],
   // Environment prefixes, wrappers, compound commands and redirections, as for `pnpm gate`.
   ["CI=1 NO_COLOR=1 node tools/gate/launch.mjs --only test,lint", 0, "pnpm gate --only lint"],
   ["ALETHA_GATE_JUDGE=. timeout 900 node tools/vendor/aletha.mjs gate run", 0, STATIC_GATE],
@@ -185,6 +190,11 @@ const PRODUCT_ACCEPTED = [
   ["node base/tools/gate/launch.mjs --phase exec", 0],
   ["node tools/gate/run.mjs --row lint", 0],
   ["node tools/gate/run.mjs --row test --root pr", 0],
+  ["node tools/gate/checks/test.mjs --root pr", 0],
+  ["node base/tools/gate/checks/test.mjs --root pr", 0],
+  ["node /tmp/base/tools/gate/checks/test.mjs --root=/tmp/copy", 0],
+  ["node tools/gate/checks/test.mjs.bak --root .", 0],
+  ["node tools/gate/checks/typecheck.mjs --root .", 0],
   ["node tools/vendor/aletha.mjs gate run", 1],
   ["node tools/gate/launch.mjs --only test", 1],
   ["echo node tools/gate/launch.mjs", 0],
@@ -304,47 +314,28 @@ describe("simpleCommands", () => {
 });
 
 describe("the rule matches the gate it guards", () => {
-  it("test is the only check of the exec phase", () => {
-    const exec = CHECKS.filter((c) => c.phase === TEST_CHECK.phase).map((c) => c.id);
-    expect(exec).toEqual([TEST_CHECK.id]);
-  });
+  const rows = JSON.parse(readFileSync(join(ROOT, ".aletha", "gate.json"), "utf8")).checks;
+  // The product's `checkPhase`: a built-in (`use`) is static, a `run` row its phase, else exec.
+  const phaseOf = (row) => ("use" in row ? "static" : (row.phase ?? "exec"));
 
   it("test is the only exec row of the product gate's config (a run row without phase is exec)", () => {
-    const { checks } = JSON.parse(readFileSync(join(ROOT, ".aletha", "gate.json"), "utf8"));
-    // The product's `checkPhase`: a built-in (`use`) is static, a `run` row its phase, else exec.
-    const phase = (c) => ("use" in c ? "static" : (c.phase ?? "exec"));
-    const exec = checks.filter((c) => phase(c) === TEST_CHECK.phase).map((c) => c.id);
+    const exec = rows.filter((row) => phaseOf(row) === TEST_CHECK.phase).map((row) => row.id);
     expect(exec).toEqual([TEST_CHECK.id]);
   });
 
-  it("refuses Stage 0's row flag exactly for the test row (product gate rows)", () => {
-    for (const { id } of CHECKS) {
-      expect(gateSelection(["--row", id]).only).toEqual([id]);
-      const refused = proofRefusal(`node tools/gate/run.mjs --row ${id}`) !== null;
-      expect(refused).toBe(id === TEST_CHECK.id);
-    }
+  it("refuses the test row's command on this checkout, and on another tree not", () => {
+    const { run } = rows.find((row) => row.id === TEST_CHECK.id);
+    const on = (root) =>
+      run.replace('"$ALETHA_GATE_JUDGE/', '"./').replace('"$ALETHA_GATE_ROOT"', root);
+    expect(on(".")).toBe('node "./tools/gate/checks/test.mjs" --root .');
+    expect(proofRefusal(on("."))).toContain(BY_PATH);
+    expect(proofRefusal(on("pr"))).toBeNull();
   });
 
-  const ARGVS = [
-    [],
-    ["--only", "lint,test"],
-    ["--only=format", "--only", "test"],
-    ["--only", "lint"],
-    ["--phase", "static"],
-    ["--phase=exec"],
-    ["--only", "lint,test", "--phase", "static"],
-    ["--phase", "exec", "--only", "test", "--", "--durations"],
-  ];
-
-  it.each(ARGVS.map((argv) => [argv.join(" ") || "(none)", argv]))(
-    "selects test exactly when the gate would: %s",
-    (_, args) => {
-      const selected = selectChecks(parseArgs(args)).checks ?? [];
-      const { only, phase } = gateSelection(args);
-      const rule =
-        (phase === null || phase === TEST_CHECK.phase) &&
-        (only === null || only.includes(TEST_CHECK.id));
-      expect(rule).toBe(selected.some((c) => c.id === TEST_CHECK.id));
-    },
-  );
+  it("Stage 0's runner has no exec check since #393, so none of its forms is refused", () => {
+    expect(CHECKS.filter((check) => check.phase === TEST_CHECK.phase)).toEqual([]);
+    for (const { id } of CHECKS)
+      expect(proofRefusal(`node tools/gate/run.mjs --row ${id}`)).toBeNull();
+    expect(proofRefusal("node tools/gate/run.mjs --durations")).toBeNull();
+  });
 });

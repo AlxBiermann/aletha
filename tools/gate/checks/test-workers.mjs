@@ -1,8 +1,8 @@
-// The `test` check's vitest arguments (#200). Several worktrees run the gate on one machine at
-// once; vitest alone starts cores - 1 workers per run, so four gates start four times the cores
-// and tests that spawn `git` or `node` time out. Outside CI the check caps the workers at half the
-// cores (at least 2); `ALETHA_TEST_WORKERS` overrides that everywhere. Pure; the caller passes
-// the environment and the core count (`os.availableParallelism()`).
+// The `test` row's vitest arguments (#200; `test.mjs` since #393). Several worktrees run the gate
+// on one machine at once; vitest alone starts cores - 1 workers per run, so four gates start four
+// times the cores and tests that spawn `git` or `node` time out. Outside CI the check caps the
+// workers at half the cores (at least 2); `ALETHA_TEST_WORKERS` overrides that everywhere. Pure;
+// the caller passes the environment and the core count (`os.availableParallelism()`).
 
 /** The one override: a positive whole number of vitest workers, used in and outside CI. */
 export const WORKERS_ENV = "ALETHA_TEST_WORKERS";

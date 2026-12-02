@@ -146,7 +146,9 @@ status: verified
   with no check is refused before anything runs: with `--only` in Stage 0's words, each `--only`
   id as given (in that order, a repeated id as often as given) with its phase
   (`--phase static with --only selects no check (executes is exec, undeclared is exec)`), without
-  it each check of the file (`--phase exec selects no check (feature-map is static)`), so a judging
+  it each check of the file (`--phase exec selects no check (feature-map is static)`); both are
+  Stage 0's words, also without `--only` since #393 (its unit test compares the two refusals with
+  and without `--only` on Stage 0's own registry, which has no exec check since then), so a judging
   job that ran nothing cannot pass. An unknown value (also an empty one) is refused before the
   config is read: `unknown phase "later"; valid: static, exec`. `--changed` then decides per
   selected check; the budget starts with the first selected check and covers only the selection;

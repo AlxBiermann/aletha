@@ -5,15 +5,15 @@ import { CHECKS, parseArgs, runGate } from "./run.mjs";
 import { ROOT } from "../lib/sh.mjs";
 
 const VALID = CHECKS.map((c) => c.id).join(", ");
-const DEFAULTS = { phase: null, row: null, root: ROOT, fix: false, durations: false };
+const DEFAULTS = { phase: null, row: null, root: ROOT, durations: false };
 
 describe("gate runner: arguments", () => {
   it.each([
-    ["--only a,b", ["--only", "lint,test"], ["lint", "test"]],
-    ["--only=a,b", ["--only=lint,test"], ["lint", "test"]],
-    ["ids with spaces and empty entries", ["--only", " lint , ,test,"], ["lint", "test"]],
-    ["a second --only replaces the first", ["--only", "lint", "--only=test"], ["test"]],
-    ["-- before the flags", ["--", "--only", "lint"], ["lint"]],
+    ["--only a,b", ["--only", "secrets,review"], ["secrets", "review"]],
+    ["--only=a,b", ["--only=secrets,review"], ["secrets", "review"]],
+    ["ids with spaces and empty entries", ["--only", " secrets , ,review,"], ["secrets", "review"]],
+    ["a second --only replaces the first", ["--only", "secrets", "--only=review"], ["review"]],
+    ["-- before the flags", ["--", "--only", "secrets"], ["secrets"]],
   ])("%s selects those ids", (_, argv, only) => {
     expect(parseArgs(argv)).toEqual({ ...DEFAULTS, only });
   });
@@ -21,7 +21,7 @@ describe("gate runner: arguments", () => {
   it.each([
     [
       "an unknown id",
-      ["--only", "lint,nope,zap"],
+      ["--only", "secrets,nope,zap"],
       `unknown check id(s): nope, zap; valid: ${VALID}`,
     ],
     ["--only= without ids", ["--only="], `unknown check id(s): (none given); valid: ${VALID}`],
@@ -32,9 +32,9 @@ describe("gate runner: arguments", () => {
 
   it.each([
     ["an unknown flag", ["--bogus"], "--bogus"],
-    ["a flag that only starts like --only", ["--onlyx", "lint"], "--onlyx"],
-    ["a positional word", ["lint"], "lint"],
-    ["an unknown flag after a valid one", ["--fix", "--bogus=1"], "--bogus=1"],
+    ["a flag that only starts like --only", ["--onlyx", "secrets"], "--onlyx"],
+    ["a positional word", ["secrets"], "secrets"],
+    ["an unknown flag after a valid one", ["--durations", "--bogus=1"], "--bogus=1"],
   ])("refuses %s with the usage", (_, argv, arg) => {
     const { error } = parseArgs(argv);
     expect(error).toMatch(/; usage: node tools\/gate\/run\.mjs \[--only a,b\] /);
