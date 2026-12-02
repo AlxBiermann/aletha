@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -604,6 +605,37 @@ console.log("✔ P1");
       expect(gone.status).toBe(1);
       expect(lastLine(gone.stderr)).toBe(
         `evidence rerun: tools/vendor/aletha.mjs exited 0 but .aletha/evidence/7/evidence.json is gone; ${RESTORE}`,
+      );
+    } finally {
+      scratch.cleanup();
+    }
+  });
+
+  it("rerun: exit 1 passes when the product names a run whose rewrite it dropped, and only then", () => {
+    const scratch = scratchBundle();
+    try {
+      // The product's own `run`, and a `rerun` that prints its dropped-rewrite line (#542) or not.
+      const vendor = join(scratch.repo, "tools/vendor");
+      renameSync(join(vendor, "aletha.mjs"), join(vendor, "aletha-product.mjs"));
+      const DROPPED = "P1: rewrite dropped; a run of P1 was captured while rerun ran, and it stays";
+      const fake = `if (process.argv[3] === "rerun") {
+  console.log(process.env.PROBE_DROP ? ${JSON.stringify(DROPPED)} : "✖ P1");
+  process.exit(1);
+}
+await import("./aletha-product.mjs");
+`;
+      writeFileSync(join(vendor, "aletha.mjs"), fake);
+      const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
+      expect(scratch.evidence(asserted).status).toBe(0);
+      expect(scratch.evidence(["run", "P2", "exit only", "--", VOLATILE]).status).toBe(0);
+      const dropped = scratch.evidence(["rerun"], { PROBE_DROP: "1" });
+      expect(dropped.status).toBe(1);
+      expect(dropped.stdout).toBe(`${DROPPED}\n`);
+      expect(dropped.stderr).toBe("");
+      const unexplained = scratch.evidence(["rerun"]);
+      expect(unexplained.status).toBe(1);
+      expect(lastLine(unexplained.stderr)).toBe(
+        `evidence rerun: tools/vendor/aletha.mjs exited 1 but every run in the record passes; ${RESTORE}`,
       );
     } finally {
       scratch.cleanup();

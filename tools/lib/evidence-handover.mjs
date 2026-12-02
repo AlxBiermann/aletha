@@ -12,6 +12,8 @@ import { ROOT } from "./sh.mjs";
 /** The vendored CLI of this checkout as messages name it, and the command that restores it. */
 const BUNDLE_SHOWN = "tools/vendor/aletha.mjs";
 const RESTORE = `restore it: git checkout origin/main -- ${BUNDLE_SHOWN}`;
+/** How `readValid` of `evidence-write.mjs` starts its refusal of an invalid record. */
+const INVALID = "the evidence bundle is invalid";
 
 /** The keys a run holds as given to `run`, besides the ones the capture computes. */
 const GIVEN = ["claim", "command", "expectExit", "expectOutput"];
@@ -38,7 +40,9 @@ export function mtimeOf(path) {
 /**
  * Why the outcome of the bundle is no verdict to trust, or null: an exit code other than 0 and 1
  * (a signal, a crash of the runtime), exit 1 with nothing on stdout (a stack trace is no
- * refusal), or what `judge(result)` finds wrong in the record; a record it cannot read is wrong.
+ * refusal), or what `judge(result)` finds wrong in the record. A record the bundle left invalid,
+ * or a transcript it did not write, is wrong too; any other error (the lock held by another
+ * writer, git failing) is no fault of the bundle and is thrown as it is.
  */
 function outcomeProblem(result, judge) {
   if (result.code !== 0 && result.code !== 1) return "gave no verdict";
@@ -46,7 +50,9 @@ function outcomeProblem(result, judge) {
   try {
     return judge(result);
   } catch (error) {
-    return `its record cannot be read: ${error.message}`;
+    const unreadable = error.code === "ENOENT" || error.message.startsWith(INVALID);
+    if (unreadable) return `its record cannot be read: ${error.message}`;
+    throw error;
   }
 }
 
@@ -107,7 +113,9 @@ function answeredRuns(stored, record, stdout) {
 /**
  * What is wrong with the record after the product's `rerun` of `stored` exited `code`, or null:
  * it still holds every stored run, each the product answers for is keyed to the branch's change
- * now (`rerun` rewrites each that is not), and one of them fails exactly when the exit code is 1.
+ * now (`rerun` rewrites each that is not), a failing one means exit 1, and exit 1 means a failing
+ * one unless the product re-ran runs it does not answer for (a dropped rewrite, another writer's
+ * run), whose own verdict may be the failure.
  */
 export function rerunProblem(issue, stored, { code, stdout }) {
   const record = recordNow(issue);
@@ -118,8 +126,9 @@ export function rerunProblem(issue, stored, { code, stdout }) {
   const stale = own.filter((r) => r.changeHash !== current).map((r) => r.id);
   if (stale.length) return `the runs ${stale.join(", ")} are not keyed to the branch's change now`;
   const failing = own.some((r) => runFailure(r, transcriptOf(r)) !== null);
-  if (failing === (code === 1)) return null;
-  return failing ? "a run in the record fails" : "every run in the record passes";
+  if (failing && code === 0) return "a run in the record fails";
+  const skipped = own.length < stored.length;
+  return !failing && code === 1 && !skipped ? "every run in the record passes" : null;
 }
 
 /** What is wrong with the product's `summary` of `runs` exiting `code` with `stdout`, or null. */

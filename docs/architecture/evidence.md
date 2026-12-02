@@ -94,10 +94,9 @@
   `restore it: git checkout origin/main -- tools/vendor/aletha.mjs`; the product's own refusal
   (exit 1, stderr starting `evidence <sub>: `, also after lines on stdout) passes as it is. The
   product's `rerun` keeps a run byte-identical while its `changeHash` is the change key now, its
-  exit code and its
-  `--expect-output` verdict match, and rewrites a run without `changeHash` or with another key
-  once (`rewriteReason` in `packages/cli/src/evidence/rewrite.ts`, #399), printing
-  `(transcript kept)` or `(transcript rewritten: <reason>)`; the cases in
+  exit code and its `--expect-output` verdict match, and rewrites a run without `changeHash` or
+  with another key once (`rewriteReason` in `packages/cli/src/evidence/rewrite.ts`, #399),
+  printing `(transcript kept)` or `(transcript rewritten: <reason>)`; the cases in
   `packages/cli/src/evidence/rerun-cases.test.ts` run `tools/evidence.mjs rerun` and the
   product's on the same records and compare lines, exit codes and the files they write.
   **Transition (#263, ended by #269):** until #269 a recorded key was also current when it equalled
