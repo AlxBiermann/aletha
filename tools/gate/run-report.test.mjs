@@ -9,11 +9,11 @@ const DEFAULTS = { phase: null, row: null, root: ROOT, durations: false };
 
 describe("gate runner: arguments", () => {
   it.each([
-    ["--only a,b", ["--only", "secrets,review"], ["secrets", "review"]],
-    ["--only=a,b", ["--only=secrets,review"], ["secrets", "review"]],
-    ["ids with spaces and empty entries", ["--only", " secrets , ,review,"], ["secrets", "review"]],
-    ["a second --only replaces the first", ["--only", "secrets", "--only=review"], ["review"]],
-    ["-- before the flags", ["--", "--only", "secrets"], ["secrets"]],
+    ["--only a,b", ["--only", "skills,review"], ["skills", "review"]],
+    ["--only=a,b", ["--only=skills,review"], ["skills", "review"]],
+    ["ids with spaces and empty entries", ["--only", " skills , ,review,"], ["skills", "review"]],
+    ["a second --only replaces the first", ["--only", "skills", "--only=review"], ["review"]],
+    ["-- before the flags", ["--", "--only", "skills"], ["skills"]],
   ])("%s selects those ids", (_, argv, only) => {
     expect(parseArgs(argv)).toEqual({ ...DEFAULTS, only });
   });
@@ -21,7 +21,7 @@ describe("gate runner: arguments", () => {
   it.each([
     [
       "an unknown id",
-      ["--only", "secrets,nope,zap"],
+      ["--only", "skills,nope,zap"],
       `unknown check id(s): nope, zap; valid: ${VALID}`,
     ],
     ["--only= without ids", ["--only="], `unknown check id(s): (none given); valid: ${VALID}`],

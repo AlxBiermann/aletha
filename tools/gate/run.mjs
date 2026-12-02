@@ -7,18 +7,16 @@
 // that check's own output, so the product runner's report of the row is Stage 0's (#381).
 // `format`, `lint`, `typecheck`, `test` and `boundaries` left in #393: their rows run the judged
 // tree's tool or the judge's scripts `checks/typecheck.mjs` and `checks/test.mjs`; so did this
-// runner's `--fix`, which the rows' `autofix` replaced in #385.
+// runner's `--fix`, which the rows' `autofix` replaced in #385. `dead-code`, `repo-files`,
+// `secrets` and `actions-pinned` left in #394: their rows run the judge's `checks/<id>.mjs` on its
+// own, through `checks/tool.mjs`.
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import * as actionsPinned from "./checks/actions-pinned.mjs";
 import * as agentsMd from "./checks/agents-md.mjs";
 import * as codeowners from "./checks/codeowners.mjs";
 import * as corrections from "./checks/corrections.mjs";
-import * as deadCode from "./checks/dead-code.mjs";
 import * as evidence from "./checks/evidence.mjs";
 import * as ratchet from "./checks/ratchet.mjs";
-import * as repoFiles from "./checks/repo-files.mjs";
-import * as secrets from "./checks/secrets.mjs";
 import * as skills from "./checks/skills.mjs";
 import { rowResult } from "./checks/tool.mjs";
 import { ROOT } from "../lib/sh.mjs";
@@ -41,30 +39,6 @@ const MAX_OUTPUT_LINES = 40;
 
 /** Ordered registry. `run({ root, env })` judges the tree at `root`. */
 export const CHECKS = [
-  {
-    id: "dead-code",
-    phase: "static",
-    fix: `delete the unused export or file, or use it; a file that runs on its own (a bin, a script a command runs, a test helper) is an entry in ${deadCode.DATA_FILE} with its reason (protected, human-merged)`,
-    run: ({ root }) => deadCode.check(root),
-  },
-  {
-    id: "repo-files",
-    phase: "static",
-    fix: "agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one. Delete or untrack node_modules paths",
-    run: ({ root }) => repoFiles.check(root),
-  },
-  {
-    id: "secrets",
-    phase: "static",
-    fix: "remove the secret (and revoke it if real); tests and proofs build secret-shaped strings at run time",
-    run: ({ root }) => secrets.check(root),
-  },
-  {
-    id: "actions-pinned",
-    phase: "static",
-    fix: "pin each action by commit SHA with its tag in a trailing comment; the SHA: gh api repos/<owner>/<repo>/commits/<tag> --jq .sha",
-    run: ({ root }) => actionsPinned.check(root),
-  },
   // Stage 0 renderer, byte for byte the product's (fixtures/codeowners/ pins both).
   {
     id: "codeowners",

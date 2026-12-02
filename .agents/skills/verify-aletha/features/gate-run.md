@@ -125,7 +125,8 @@ status: verified
   `ALETHA_GATE_JUDGE`, the absolute path of the caller's working directory; without `--root` both
   are that directory. They are set over any value of the same name the gate inherited, so a check
   can run judge code against the judged tree
-  (`node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --only secrets --root "$ALETHA_GATE_ROOT"`).
+  (`node "$ALETHA_GATE_JUDGE/tools/gate/checks/secrets.mjs" --root "$ALETHA_GATE_ROOT"`, this
+  repo's `secrets` row since #394).
 - Runs every selected check in file order with `/bin/sh -c` in the judged tree (the working
   directory without `--root`), stderr interleaved into stdout, with `NO_COLOR=1`, `FORCE_COLOR=0`
   and the two variables above added to the inherited environment. A check is green on exit 0 (a
@@ -427,7 +428,8 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   `fail` results whose output is the reason line. For phases it turns Stage 0's own `CHECKS`
   (ids and phases) into a config and compares, for both phases with and without `--only`, the
   product's report with Stage 0's for the checks Stage 0's `selectChecks` picks, and both
-  runners' refusals of an empty selection and of an unknown phase. For `--root` it resolves a
+  runners' refusals of an empty selection and of an unknown phase; its `--only` cases name checks
+  still in Stage 0's registry (`skills` since #394, when `secrets` left it). For `--root` it resolves a
   relative root with Stage 0's `parseArgs` from the judge's directory and compares the product's
   report of checks that print files only the root holds with Stage 0's report of checks reading
   them from the root they are handed. The refusal of a root that is not a directory differs on

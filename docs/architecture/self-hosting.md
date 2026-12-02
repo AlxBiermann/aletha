@@ -116,6 +116,18 @@
      where Stage 0 printed `… not found; run pnpm install in <root>`. Before the swap old and new
      rows were run side by side, clean and with one planted defect each, locally and in CI's
      layout (`summary.md` of #393).
+     Done in #394 for `dead-code`, `repo-files`, `secrets` and `actions-pinned`, which stay this
+     repository's scripts for good: each row is
+     `node "$ALETHA_GATE_JUDGE/tools/gate/checks/<id>.mjs" --root "$ALETHA_GATE_ROOT"`, the
+     module that held the Stage 0 check, now run on its own through `tools/gate/checks/tool.mjs`
+     (the shared helper of #393's two scripts, which also maps a Stage 0 result to the row's
+     output for `run.mjs --row`); `phase` and `fix` stayed, and the four are `script` entries of
+     `tools/gate/checks/dead-code.json`. CI's step `Repo files, before install` runs the same
+     `repo-files` script of `base/`, which needs nothing installed. Before the swap old and new
+     rows gave the same report and exit code, clean, with one planted defect per rule and on a
+     tree of hostile names and contents, locally and in CI's layout with a `pr/` whose own scripts
+     always pass; only a check that throws differs, in the stack frames under the same error line
+     (`summary.md` of #394).
      `tools/gate/gate-json.test.mjs` lists the swapped rows (`SWAPPED`, each whole and in its
      former place) and holds every other row to `CHECKS`: a swapped id back as a Stage 0 row or
      in `CHECKS`, a swapped row with another built-in, command, phase, fix or autofix, a key of

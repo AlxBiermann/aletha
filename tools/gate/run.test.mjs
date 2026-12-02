@@ -209,10 +209,10 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
 
   it("selects the one check, with --root, and nothing else", () => {
     dir = mkdtempSync(join(tmpdir(), "gate-row-"));
-    expect(parseArgs(["--row", "secrets", "--root", dir])).toEqual({
+    expect(parseArgs(["--row", "skills", "--root", dir])).toEqual({
       only: null,
       phase: null,
-      row: "secrets",
+      row: "skills",
       root: dir,
       durations: false,
     });
@@ -221,12 +221,12 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
 
   it("refuses --only, --phase, --durations, a second id and a second --row", () => {
     for (const argv of [
-      ["--row", "corrections", "--only", "secrets"],
-      ["--only", "secrets", "--row", "corrections"],
+      ["--row", "corrections", "--only", "skills"],
+      ["--only", "skills", "--row", "corrections"],
       ["--row", "corrections", "--phase", "static"],
       ["--durations", "--row", "corrections"],
-      ["--row", "corrections,secrets"],
-      ["--row", "corrections", "--row", "secrets"],
+      ["--row", "corrections,skills"],
+      ["--row", "corrections", "--row", "skills"],
     ]) {
       expect(parseArgs(argv), argv.join(" ")).toEqual({ error: ROW_ALONE });
     }

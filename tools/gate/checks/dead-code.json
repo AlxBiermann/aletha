@@ -38,9 +38,19 @@
       "reason": "node tools/evidence.mjs: proofs (work-ticket skill), ship and CI"
     },
     {
+      "glob": "tools/gate/checks/actions-pinned.mjs",
+      "kind": "script",
+      "reason": "the actions-pinned row of .aletha/gate.json (the judge's copy, #394)"
+    },
+    {
       "glob": "tools/gate/checks/codeowners.mjs",
       "kind": "script",
       "reason": "node tools/gate/checks/codeowners.mjs --write regenerates .github/CODEOWNERS"
+    },
+    {
+      "glob": "tools/gate/checks/dead-code.mjs",
+      "kind": "script",
+      "reason": "the dead-code row of .aletha/gate.json (the judge's copy, #394)"
     },
     {
       "glob": "tools/gate/checks/protected-paths.mjs",
@@ -51,6 +61,16 @@
       "glob": "tools/gate/checks/ratchet.mjs",
       "kind": "script",
       "reason": "node tools/gate/checks/ratchet.mjs update lowers the baseline"
+    },
+    {
+      "glob": "tools/gate/checks/repo-files.mjs",
+      "kind": "script",
+      "reason": "the repo-files row of .aletha/gate.json (the judge's copy, #394), also CI's step before the install"
+    },
+    {
+      "glob": "tools/gate/checks/secrets.mjs",
+      "kind": "script",
+      "reason": "the secrets row of .aletha/gate.json (the judge's copy, #394)"
     },
     {
       "glob": "tools/gate/checks/test.mjs",
