@@ -8,15 +8,18 @@
   pulls in (so the lockfile gains no package and no install script), run through its binary with
   every option on the command line: no bundler config file is read, and the tsconfig is named
   (`packages/cli/tsconfig.json`, which extends `tsconfig.base.json`; both protected) instead of
-  discovered. Gate checks backed by the product call only the bundle of the checkout that holds the
-  running `tools/gate/run.mjs`: never the `packages/` sources of the tree under test, never the
-  judged tree's bundle; the runner is `tools/lib/bundle.mjs`. Today these are `feature-map`
-  (`aletha map lint`) and `map-drift` (`aletha map drift --base refs/remotes/origin/main`), in
-  `tools/gate/checks/feature-map.mjs`, and `ratchet` ([Ratchet](ratchet.md)). The first two are phase `static`:
-  the only code that runs is the judge's bundle and `git`, with the judged tree as working
-  directory, reading its map files and history as data; they need nothing from its
-  `node_modules`. A check passes only on exit 0 with the bundle's result line naming at least one
-  map file (`map lint ok: <n> file(s)`, `map drift ok: <n> map file(s), …`).
+  discovered. Gate checks backed by the product call only the bundle of the judging checkout:
+  never the `packages/` sources of the tree under test, never the judged tree's bundle. Today this
+  is `ratchet` ([Ratchet](ratchet.md)), whose Stage 0 check runs the bundle through
+  `tools/lib/bundle.mjs`, and the rows `feature-map` (`aletha map lint`) and `map-drift`
+  (`aletha map drift --base refs/remotes/origin/main`): since #392 they are the product's built-ins
+  `aletha/map-lint` and `aletha/map-drift`, which the CLI that runs the gate runs itself, here the
+  judging checkout's vendored bundle (before, Stage 0's `tools/gate/checks/feature-map.mjs` ran the
+  same commands through `tools/lib/bundle.mjs`). Both are phase `static`: the only code that runs
+  is the judge's bundle and `git`, with the judged tree as working directory, reading its map files
+  and history as data; they need nothing from its `node_modules`. A check passes only on exit 0
+  with the bundle's result line naming at least one map file (`map lint ok: <n> file(s)`,
+  `map drift ok: <n> map file(s), …`).
   - In CI they run in the job `gate`, inside
     `node base/tools/gate/launch.mjs --phase static --root pr` (#387; before, Stage 0's
     `base/tools/gate/run.mjs`): the bundle from `base/tools/vendor/` (the default branch's tip),
@@ -92,13 +95,13 @@
   including a forged module comment.
   - The second safeguard is that no gate path runs `verify`. `tools/lib/bundle-callers.test.mjs`
     reads every way this repository reaches the vendored CLI, and it parses no JavaScript. In
-    `tools/` and `.omp/` it finds every `runBundle`/`bundleCheck` call in the raw text. A call's
+    `tools/` and `.omp/` it finds every `runBundle` call in the raw text. A call's
     subcommand is read only from an array literal of plain elements written in the call
     (strings, names, spread names, starting with two strings), or from a pinned call. There are
     pins for `ratchet check` in `tools/gate/checks/ratchet.mjs` (function `judge`), `gate run` in
     `tools/gate/launch.mjs` (helper `bundleArgs`), `hook stop` in `tools/hooks/stop.mjs`
     (function `launch`, and the module's head through the `BUNDLE_ARGS` lines), and the runner
-    itself (`runBundle` and `bundleCheck` in `tools/lib/bundle.mjs`). A pin holds the sha256 of
+    itself (`runBundle` in `tools/lib/bundle.mjs`, through its spawn of the bundle). A pin holds the sha256 of
     each function the arguments pass through, or of the module's head, and how often a name
     occurs. The call must occur once, inside its function. Any change there fails until someone
     looks at it and updates the pin. Any other argument is unreadable and fails.
@@ -111,11 +114,11 @@
       whole table is pinned by its sha256, and so is how often `BUILTINS` occurs in the module.
       Any change to the table therefore fails this test, which is protected, so the change waits
       for a human.
-    - Each subcommand must be on an allow-list: `gate run`, `hook stop`, `map lint`,
-      `map drift`, `ratchet check`, `ratchet update`, and the built-ins `correct check`,
+    - Each subcommand must be on an allow-list: `gate run`, `hook stop`, `ratchet check`,
+      `ratchet update`, and the built-ins `map lint`, `map drift`, `correct check`,
       `skills lint`, `gate codeowners` and `evidence check` (it reads the record and asks git;
       it runs no proof). `verify` fails with the reason that judged-tree code
-      would run inside the judge. So does any use of the two runner functions other than a named
+      would run inside the judge. So does any use of the runner function other than a named
       import and a direct call.
     - The test pins the modules that name the bundle file, and the modules that start Node
       through `process.execPath`, `process.argv0`, `fork` or a `node` command. A module that newly

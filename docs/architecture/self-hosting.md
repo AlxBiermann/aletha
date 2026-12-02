@@ -4,7 +4,8 @@
   steps, and every step keeps the rule that the judging job never runs the judged tree's code.
   `.aletha/gate.json` (#245) is the product config that mirrors Stage 0: one `run` row per entry
   of `CHECKS`, same id, order and phase, whose command only names the check and whose `fix` is
-  Stage 0's, so nothing about a check's behaviour lives in two places. Since #381 the command is
+  Stage 0's, so nothing about a check's behaviour lives in two places; a row swapped to a product
+  built-in (step 3 below) names only the built-in. Since #381 the command is
   `node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`: the
   judge's Stage 0 runner (the directory `aletha gate run` runs from, whose config is in use)
   judges the judged tree, so under `--root` no row runs the judged tree's `tools/` (before, a tree
@@ -91,6 +92,18 @@
      the bootstrap that let a PR's own `tools/` judge is gone (#77). `gate:agents-md` resolves
      `gate:<id>` against the row ids of both `.aletha/gate.json` files instead of `CHECKS`
      ([Base judges PR](base-judges-pr.md)). `tools/gate/run.mjs` stays: the rows call it, and the
-     owner's local check of a worktree runs it with `--root` until #404.
+     owner's local check of a worktree runs it with `--root` until #404; since #392 that check
+     misses the swapped rows (step 3), which `node tools/gate/launch.mjs --root <dir>` runs.
   3. Row by row, Stage 0 checks are replaced by product checks or standalone repo scripts, each
-     swap owner-merged (#248, #249); `tools/gate/run.mjs` goes when no row names it.
+     swap owner-merged (#248, #249); `tools/gate/run.mjs` goes when no row names it. Done in #392
+     for `feature-map` and `map-drift`: their rows are
+     `{ "id": "feature-map", "use": "aletha/map-lint", "group": "feature-map" }` and
+     `{ "id": "map-drift", "use": "aletha/map-drift", "group": "feature-map" }`, so the CLI that
+     runs the gate (the judge's vendored bundle) runs `map lint` and `map drift` in the judged tree
+     itself, with the fix texts of the former Stage 0 checks as its defaults; both left `CHECKS`,
+     and `tools/gate/checks/feature-map.mjs` is gone. Before the swap both forms gave the same
+     report and exit code, clean and red, also with `--root` in CI's layout. A swap judges only
+     the PRs after its own: CI's `gate` judges a PR with the default branch's config (#387).
+     `tools/gate/gate-json.test.mjs` lists the swapped rows (`SWAPPED`, each in its former place)
+     and holds every other row to `CHECKS`: a swapped id back as a Stage 0 row or in `CHECKS`, a
+     swapped row with another built-in, a key of its own or out of its place is red.

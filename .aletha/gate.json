@@ -84,17 +84,13 @@
     },
     {
       "id": "feature-map",
-      "phase": "static",
-      "group": "feature-map",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row feature-map --root \"$ALETHA_GATE_ROOT\"",
-      "fix": "repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-aletha/features/README.md"
+      "use": "aletha/map-lint",
+      "group": "feature-map"
     },
     {
       "id": "map-drift",
-      "phase": "static",
-      "group": "feature-map",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row map-drift --root \"$ALETHA_GATE_ROOT\"",
-      "fix": "update each named map file, drive the feature again (verify-aletha skill), set last_verified; commit the map with the change"
+      "use": "aletha/map-drift",
+      "group": "feature-map"
     },
     {
       "id": "ratchet",

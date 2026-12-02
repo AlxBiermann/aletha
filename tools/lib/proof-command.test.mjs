@@ -309,9 +309,11 @@ describe("the rule matches the gate it guards", () => {
     expect(exec).toEqual([TEST_CHECK.id]);
   });
 
-  it("test is the only exec row of the product gate's config (a row without phase is exec)", () => {
+  it("test is the only exec row of the product gate's config (a run row without phase is exec)", () => {
     const { checks } = JSON.parse(readFileSync(join(ROOT, ".aletha", "gate.json"), "utf8"));
-    const exec = checks.filter((c) => (c.phase ?? "exec") === TEST_CHECK.phase).map((c) => c.id);
+    // The product's `checkPhase`: a built-in (`use`) is static, a `run` row its phase, else exec.
+    const phase = (c) => ("use" in c ? "static" : (c.phase ?? "exec"));
+    const exec = checks.filter((c) => phase(c) === TEST_CHECK.phase).map((c) => c.id);
     expect(exec).toEqual([TEST_CHECK.id]);
   });
 

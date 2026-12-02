@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "issue": 392,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Both rows are built-ins",
+      "command": "grep -cE '\"use\": \"aletha/map-(lint|drift)\"' .aletha/gate.json",
+      "expectExit": 0,
+      "expectOutput": "^2$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/392/P1.txt",
+      "sourceHash": "d76a5133639651b05e7eec9c7fc644bb8a2d1843544dffe53cb289f545069325",
+      "changeHash": "79a2eb6a0cdcd9719376d49c2775ccd557e12aa1ebc0f62a50efaeb3f1fecb86"
+    },
+    {
+      "id": "P2",
+      "claim": "A map without a section is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'f=.agents/skills/verify-aletha/features/map-lint.md && awk \"/^## Gotchas/{exit} {print}\" \"$f\" > x && mv x \"$f\" && pnpm gate --only feature-map'",
+      "expectExit": 1,
+      "expectOutput": "features/map-lint\\.md:[0-9]+ missing section \"## Gotchas\"[\\s\\S]*^gate: RED \\(feature-map\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/392/P2.txt",
+      "sourceHash": "d76a5133639651b05e7eec9c7fc644bb8a2d1843544dffe53cb289f545069325",
+      "changeHash": "79a2eb6a0cdcd9719376d49c2775ccd557e12aa1ebc0f62a50efaeb3f1fecb86"
+    },
+    {
+      "id": "P3",
+      "claim": "A covered file changed without its map is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"// changed\\n\" >> packages/core/src/feature-map.ts && git commit -qam drift && pnpm gate --only map-drift'",
+      "expectExit": 1,
+      "expectOutput": "map-lint\\.md: covered files changed since refs/remotes/origin/main, the map did not[\\s\\S]*^gate: RED \\(map-drift\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/392/P3.txt",
+      "sourceHash": "d76a5133639651b05e7eec9c7fc644bb8a2d1843544dffe53cb289f545069325",
+      "changeHash": "79a2eb6a0cdcd9719376d49c2775ccd557e12aa1ebc0f62a50efaeb3f1fecb86"
+    },
+    {
+      "id": "P4",
+      "claim": "CI layout, feature-map: the judge's bundle judges pr/, never pr/'s own bundle",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q pr HEAD && printf \"process.exit(0)\\n\" > pr/tools/vendor/aletha.mjs && f=pr/.agents/skills/verify-aletha/features/map-lint.md && awk \"/^## Gotchas/{exit} {print}\" \"$f\" > x && mv x \"$f\" && node tools/gate/launch.mjs --phase static --only feature-map,map-drift --root pr'",
+      "expectExit": 1,
+      "expectOutput": "^✖ feature-map\\n✔ map-drift\\n[\\s\\S]*features/map-lint\\.md:[0-9]+ missing section \"## Gotchas\"[\\s\\S]*^gate: RED \\(feature-map\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/392/P4.txt",
+      "sourceHash": "d76a5133639651b05e7eec9c7fc644bb8a2d1843544dffe53cb289f545069325",
+      "changeHash": "79a2eb6a0cdcd9719376d49c2775ccd557e12aa1ebc0f62a50efaeb3f1fecb86"
+    },
+    {
+      "id": "P5",
+      "claim": "CI layout, map-drift: pr/'s history is judged",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q pr HEAD && printf \"// changed\\n\" >> pr/packages/core/src/feature-map.ts && git -C pr commit -qam drift && node tools/gate/launch.mjs --phase static --only feature-map,map-drift --root pr'",
+      "expectExit": 1,
+      "expectOutput": "^✔ feature-map\\n✖ map-drift\\n[\\s\\S]*map-lint\\.md: covered files changed since refs/remotes/origin/main, the map did not[\\s\\S]*^gate: RED \\(map-drift\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/392/P5.txt",
+      "sourceHash": "d76a5133639651b05e7eec9c7fc644bb8a2d1843544dffe53cb289f545069325",
+      "changeHash": "79a2eb6a0cdcd9719376d49c2775ccd557e12aa1ebc0f62a50efaeb3f1fecb86"
+    },
+    {
+      "id": "P6",
+      "claim": "CI layout, clean pr/ is green",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q pr HEAD && node tools/gate/launch.mjs --phase static --only feature-map,map-drift --root pr'",
+      "expectExit": 0,
+      "expectOutput": "^✔ feature-map\\n✔ map-drift\\n\\ngate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/392/P6.txt",
+      "sourceHash": "d76a5133639651b05e7eec9c7fc644bb8a2d1843544dffe53cb289f545069325",
+      "changeHash": "79a2eb6a0cdcd9719376d49c2775ccd557e12aa1ebc0f62a50efaeb3f1fecb86"
+    },
+    {
+      "id": "P7",
+      "claim": "Stage 0's wrapper is gone",
+      "command": "test ! -e tools/gate/checks/feature-map.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/392/P7.txt",
+      "sourceHash": "d76a5133639651b05e7eec9c7fc644bb8a2d1843544dffe53cb289f545069325",
+      "changeHash": "79a2eb6a0cdcd9719376d49c2775ccd557e12aa1ebc0f62a50efaeb3f1fecb86"
+    },
+    {
+      "id": "P8",
+      "claim": "The twin test, Stage 0's runner, the bundle callers and the built-in tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/gate-json.test.mjs tools/gate/run.test.mjs tools/lib/bundle-callers.test.mjs packages/cli/src/gate/run-builtin.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/392/P8.txt",
+      "sourceHash": "d76a5133639651b05e7eec9c7fc644bb8a2d1843544dffe53cb289f545069325",
+      "changeHash": "79a2eb6a0cdcd9719376d49c2775ccd557e12aa1ebc0f62a50efaeb3f1fecb86"
+    },
+    {
+      "id": "P9",
+      "claim": "The feature gate-run drives",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-run: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/392/P9.txt",
+      "sourceHash": "d76a5133639651b05e7eec9c7fc644bb8a2d1843544dffe53cb289f545069325",
+      "changeHash": "79a2eb6a0cdcd9719376d49c2775ccd557e12aa1ebc0f62a50efaeb3f1fecb86"
+    },
+    {
+      "id": "P10",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/392/P10.txt",
+      "sourceHash": "d76a5133639651b05e7eec9c7fc644bb8a2d1843544dffe53cb289f545069325",
+      "changeHash": "79a2eb6a0cdcd9719376d49c2775ccd557e12aa1ebc0f62a50efaeb3f1fecb86"
+    }
+  ]
+}

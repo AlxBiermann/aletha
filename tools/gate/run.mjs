@@ -14,7 +14,6 @@ import * as codeowners from "./checks/codeowners.mjs";
 import * as corrections from "./checks/corrections.mjs";
 import * as deadCode from "./checks/dead-code.mjs";
 import * as evidence from "./checks/evidence.mjs";
-import * as featureMap from "./checks/feature-map.mjs";
 import * as ratchet from "./checks/ratchet.mjs";
 import * as repoFiles from "./checks/repo-files.mjs";
 import * as secrets from "./checks/secrets.mjs";
@@ -174,20 +173,10 @@ export const CHECKS = [
     fix: "line format: see the `correct` skill",
     run: ({ root }) => corrections.check(root),
   },
-  // Stage 1: the promoted bundle of this checkout judges the tree at `root` (checks/feature-map.mjs).
-  {
-    id: "feature-map",
-    phase: "static",
-    fix: "repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-aletha/features/README.md",
-    run: ({ root }) => featureMap.lint(root),
-  },
-  {
-    id: "map-drift",
-    phase: "static",
-    fix: "update each named map file, drive the feature again (verify-aletha skill), set last_verified; commit the map with the change",
-    run: ({ root }) => featureMap.drift(root),
-  },
-  // Stage 1 too: thresholds of eslint.config.ratchet.js, baseline only shrinks (checks/ratchet.mjs).
+  // `feature-map` and `map-drift` are no Stage 0 checks since #392: the rows of .aletha/gate.json
+  // run the built-ins `aletha/map-lint` and `aletha/map-drift` of the CLI that runs the gate.
+  // Stage 1: the promoted bundle of this checkout judges the tree at `root` against the
+  // thresholds of eslint.config.ratchet.js; the baseline only shrinks (checks/ratchet.mjs).
   {
     id: "ratchet",
     phase: "static",

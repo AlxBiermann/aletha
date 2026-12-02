@@ -1,0 +1,10 @@
+$ node tools/gate/launch.mjs --only feature-map
+✖ feature-map
+
+✖ feature-map
+.agents/skills/verify-aletha/features/map-lint.md:39 missing section "## Gotchas"
+map lint: 1 finding(s) in 37 file(s)
+fix: repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-aletha/features/README.md
+
+gate: RED (feature-map)
+[ELIFECYCLE] Command failed with exit code 1.

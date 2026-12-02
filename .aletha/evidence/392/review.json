@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 392,
+  "reviewer": "omp fresh print session (omp -p --no-extensions, read-only tools): review at ba805145 (approve, 7 findings), re-review of ba805145..93d9916a (approve, 0 findings)",
+  "changedHash": "79a2eb6a0cdcd9719376d49c2775ccd557e12aa1ebc0f62a50efaeb3f1fecb86",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/promote.md",
+      "line": 98,
+      "summary": "The in-scope promote.md still says bundle-callers.test.mjs finds every `runBundle`/`bundleCheck` call and pins `runBundle` and `bundleCheck` (line 104), but `bundleCheck` is deleted and the runner pin now holds `runBundle`'s spawn line; rewrite both sentences to match the test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/gate-config.test.ts",
+      "line": 490,
+      "summary": "Deleting tools/gate/checks/feature-map.test.mjs dropped the only real rejecting case for map drift passing with zero maps (`map drift ok: 0 map file(s)` must be red); only the protected BUILTINS hash pins the `[1-9]` regex now, so add `expect(driftPlan.expect.line.test(\"map drift ok: 0 map file(s), 0 changed file(s)\")).toBe(false)` next to the map-lint case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/392/summary.md",
+      "line": 3,
+      "summary": "The summary says the old and new rows were byte for byte the same in six runs (clean, placeholder, drift; locally and in CI's layout), but no proof or transcript records the Stage 0 side; say these were uncaptured runs before the swap, or cite the deleted run-builtin parity test as the recorded comparison.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/392/summary.md",
+      "line": 17,
+      "summary": "`judge: base/ at <sha>; judged: pr/ at <sha>` is the first line of the step `Repo files, before install`, not the job's first line; name that step.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 387,
+      "summary": "The test title still says \"reach runBundle and bundleCheck only by name\" after `bundleCheck` was removed; drop `bundleCheck` from it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/one-command.md",
+      "line": 36,
+      "summary": "one-command.md still says every row of .aletha/gate.json is `node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row <id> …`, which is wrong now that `feature-map` and `map-drift` are `use` rows; add that exception.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run-exec.ts",
+      "line": 72,
+      "summary": "This comment and gate-config.ts:93 still point to Stage 0's `bundleCheck`, which this diff deletes; reword them as history (the former `bundleCheck`) or drop the reference, as the summary already notes for gate-config.ts:106.",
+      "resolution": "wontfix: gate-config.ts:93 is fixed; the run-exec.ts comment is part of the vendored bundle, so changing it would make `pnpm promote --check` report the bundle stale until the next promote; written under Risks in summary.md"
+    }
+  ]
+}

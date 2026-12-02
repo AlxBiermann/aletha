@@ -492,6 +492,9 @@ describe("planCheck: built-in checks", () => {
       "aletha map lint exited 0 without its result line (^map lint ok: [1-9]\\d* file\\(s\\)$)",
     );
     expect(driftPlan.expect.line.test("map drift ok: 3 map file(s), 0 changed file(s)")).toBe(true);
+    expect(driftPlan.expect.line.test("map drift ok: 0 map file(s), 0 changed file(s)")).toBe(
+      false,
+    );
     expect(driftPlan.expect.missing).toMatch(/^aletha map drift exited 0 without its result/);
   });
 

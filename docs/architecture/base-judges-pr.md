@@ -11,7 +11,7 @@
   or unreadable config, or one without row ids, is red, naming the file). Before #387 the
   vocabulary was Stage 0's `CHECKS` plus the `CHECKS` block of the judged tree's
   `tools/gate/run.mjs`; now a Stage 0 check can leave `CHECKS` once its row is a product check
-  (#248). **Bootstrap** (gone since #387, which did #77): a judging commit from before the phase
+  (#248), as `feature-map` and `map-drift` did first (#392). **Bootstrap** (gone since #387, which did #77): a judging commit from before the phase
   split (#64) had no `--phase`/`--root`, and the `gate` job then let the PR's own `tools/` judge;
   now `base/` always judges, and a `base/` without `tools/gate/launch.mjs` fails the job. Stage 1
   started the same way: the PR that added `feature-map` and `map-drift` (#6) was judged by a
