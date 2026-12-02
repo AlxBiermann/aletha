@@ -30,9 +30,6 @@
     "tools/gate/checks/agents-md.mjs": {
       "complexity": 1
     },
-    "tools/gate/checks/corrections.mjs": {
-      "complexity": 1
-    },
     "tools/gate/checks/protected-paths.mjs": {
       "max-depth": 1
     },
@@ -98,9 +95,6 @@
     },
     "tools/gate/checks/agents-md.mjs": {
       "complexity": [17]
-    },
-    "tools/gate/checks/corrections.mjs": {
-      "complexity": [15]
     },
     "tools/gate/checks/protected-paths.mjs": {
       "max-depth": [4]

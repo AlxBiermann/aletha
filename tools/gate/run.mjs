@@ -11,11 +11,12 @@
 // `secrets` and `actions-pinned` left in #394: their rows run the judge's `checks/<id>.mjs` on its
 // own, through `checks/tool.mjs`. `agents-md`, `ratchet` and `review` left in #395 the same way:
 // their rows run the judge's `checks/agents-md.mjs`, `checks/ratchet.mjs check` and
-// `../review.mjs check`, each with `--root`.
+// `../review.mjs check`, each with `--root`. `codeowners` and `corrections` left in #593: their
+// rows name the built-ins `aletha/codeowners` and `aletha/corrections`; `checks/codeowners.mjs`
+// keeps only the renderer behind `--write`. `skills` stays until the product's frontmatter reader
+// refuses what this one refuses (#594).
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import * as codeowners from "./checks/codeowners.mjs";
-import * as corrections from "./checks/corrections.mjs";
 import * as evidence from "./checks/evidence.mjs";
 import * as skills from "./checks/skills.mjs";
 import { rowResult } from "./checks/tool.mjs";
@@ -38,27 +39,15 @@ const MAX_OUTPUT_LINES = 40;
 
 /** Ordered registry. `run({ root, env })` judges the tree at `root`. */
 export const CHECKS = [
-  // Stage 0 renderer, byte for byte the product's (fixtures/codeowners/ pins both).
-  {
-    id: "codeowners",
-    phase: "static",
-    fix: `regenerate it: node tools/gate/checks/codeowners.mjs --write, and commit ${codeowners.CODEOWNERS_FILE}; a policy without codeOwner and agentPaths predates them: git merge origin/main`,
-    run: ({ root }) => codeowners.check(root),
-  },
   {
     id: "skills",
     phase: "static",
     fix: "correct the SKILL.md frontmatter",
     run: ({ root }) => skills.check(root),
   },
-  {
-    id: "corrections",
-    phase: "static",
-    fix: "line format: see the `correct` skill",
-    run: ({ root }) => corrections.check(root),
-  },
-  // `feature-map` and `map-drift` are no Stage 0 checks since #392: the rows of .aletha/gate.json
-  // run the built-ins `aletha/map-lint` and `aletha/map-drift` of the CLI that runs the gate.
+  // `feature-map` and `map-drift` are no Stage 0 checks since #392, `codeowners` and
+  // `corrections` since #593: their rows of .aletha/gate.json run built-ins of the CLI that runs
+  // the gate.
   {
     id: "evidence",
     phase: "static",

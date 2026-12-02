@@ -563,40 +563,31 @@ describe("built-ins corrections, skills and codeowners through runGate", SPAWNS,
   });
 });
 
-describe("built-ins corrections, skills and codeowners judge like Stage 0's checks", SPAWNS, () => {
-  // Stage 0's order: codeowners, skills, corrections.
-  const ids = ["codeowners", "skills", "corrections"];
-  const stage0Checks = ids.map((id) => {
-    const check = stage0.CHECKS.find((candidate) => candidate.id === id);
-    if (check === undefined) throw new Error(`Stage 0 has no check ${id}`);
-    return check;
-  });
-  const checks = ids.map((id) => ({ id, use: `aletha/${id}` }));
+// Since #593 the rows `codeowners` and `corrections` run their built-ins and Stage 0's checks are
+// gone; `skills` stays a Stage 0 row until the product's frontmatter reader refuses what Stage 0's
+// refuses (#594), so its built-in is still compared with it here.
+describe("built-in skills judges like Stage 0's check", SPAWNS, () => {
+  const found = stage0.CHECKS.find((candidate) => candidate.id === "skills");
+  if (found === undefined) throw new Error("Stage 0 has no check skills");
+  const stage0Check: Stage0Check = found;
+  const checks = [{ id: "skills", use: "aletha/skills" }];
 
   async function both(dir: string) {
     const product = await runGate("gate.json", { cwd: dir, env: ENV, cliEntry: BIN });
-    return { product, stage0: stage0.runGate({ checks: stage0Checks, root: dir, env: ENV }) };
+    return { product, stage0: stage0.runGate({ checks: [stage0Check], root: dir, env: ENV }) };
   }
 
   it("green: byte for byte", async () => {
     const result = await both(selfHostTree("stage0-green", checks));
-    expect(result.product).toEqual({
-      report: "✔ codeowners\n✔ skills\n✔ corrections\n\ngate: GREEN",
-      green: true,
-    });
+    expect(result.product).toEqual({ report: "✔ skills\n\ngate: GREEN", green: true });
     expect(result.product).toEqual(result.stage0);
   });
 
-  it("red: the same report but codeowners' prefix and fix", async () => {
+  it("red: byte for byte", async () => {
     const dir = selfHostTree("stage0-red", checks);
     breakTree(dir);
     const result = await both(dir);
     expect(result.product.green).toBe(false);
-    const stage0Fix = stage0Checks[0]?.fix ?? "";
-    expect(
-      result.product.report
-        .replace("\ncodeowners: .github/CODEOWNERS differs", "\n.github/CODEOWNERS differs")
-        .replace(CODEOWNERS_FIX, `fix: ${stage0Fix}`),
-    ).toBe(result.stage0.report);
+    expect(result.product).toEqual(result.stage0);
   });
 });
