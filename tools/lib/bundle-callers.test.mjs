@@ -384,7 +384,7 @@ describe("callers of the vendored CLI", () => {
     expect([...problems(sites), ...extra]).toEqual([]);
   });
 
-  it("reach runBundle and bundleCheck only by name and by direct calls", () => {
+  it("reach runBundle only by name and by direct calls", () => {
     expect(modules().flatMap((path) => referenceProblems(path, read(path)))).toEqual([]);
   });
 

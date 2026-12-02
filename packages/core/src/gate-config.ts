@@ -90,7 +90,7 @@ export function checkPhase(check: GateCheck): GatePhase {
 interface Builtin {
   /** The arguments after the CLI entry; `base` is the drift base the run resolved. */
   readonly args: (check: BuiltinCheck, base: string) => readonly string[];
-  /** Printed on success; exit 0 without it is red (fail closed, Stage 0's `bundleCheck`). */
+  /** Printed on success; exit 0 without it is red (fail closed, as the former `bundleCheck`). */
   readonly resultLine: RegExp;
   /** The fix of Stage 0's check for the same command, used when the check has none. */
   readonly fix: string;

@@ -95,13 +95,13 @@
   including a forged module comment.
   - The second safeguard is that no gate path runs `verify`. `tools/lib/bundle-callers.test.mjs`
     reads every way this repository reaches the vendored CLI, and it parses no JavaScript. In
-    `tools/` and `.omp/` it finds every `runBundle`/`bundleCheck` call in the raw text. A call's
+    `tools/` and `.omp/` it finds every `runBundle` call in the raw text. A call's
     subcommand is read only from an array literal of plain elements written in the call
     (strings, names, spread names, starting with two strings), or from a pinned call. There are
     pins for `ratchet check` in `tools/gate/checks/ratchet.mjs` (function `judge`), `gate run` in
     `tools/gate/launch.mjs` (helper `bundleArgs`), `hook stop` in `tools/hooks/stop.mjs`
     (function `launch`, and the module's head through the `BUNDLE_ARGS` lines), and the runner
-    itself (`runBundle` and `bundleCheck` in `tools/lib/bundle.mjs`). A pin holds the sha256 of
+    itself (`runBundle` in `tools/lib/bundle.mjs`, through its spawn of the bundle). A pin holds the sha256 of
     each function the arguments pass through, or of the module's head, and how often a name
     occurs. The call must occur once, inside its function. Any change there fails until someone
     looks at it and updates the pin. Any other argument is unreadable and fails.
@@ -114,11 +114,11 @@
       whole table is pinned by its sha256, and so is how often `BUILTINS` occurs in the module.
       Any change to the table therefore fails this test, which is protected, so the change waits
       for a human.
-    - Each subcommand must be on an allow-list: `gate run`, `hook stop`, `map lint`,
-      `map drift`, `ratchet check`, `ratchet update`, and the built-ins `correct check`,
+    - Each subcommand must be on an allow-list: `gate run`, `hook stop`, `ratchet check`,
+      `ratchet update`, and the built-ins `map lint`, `map drift`, `correct check`,
       `skills lint`, `gate codeowners` and `evidence check` (it reads the record and asks git;
       it runs no proof). `verify` fails with the reason that judged-tree code
-      would run inside the judge. So does any use of the two runner functions other than a named
+      would run inside the judge. So does any use of the runner function other than a named
       import and a direct call.
     - The test pins the modules that name the bundle file, and the modules that start Node
       through `process.execPath`, `process.argv0`, `fork` or a `node` command. A module that newly
