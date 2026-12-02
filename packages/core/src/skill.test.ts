@@ -125,4 +125,11 @@ describe("lintSkill", () => {
     );
     expect(lines(text)).toEqual([]);
   });
+
+  it("refuses a flow list as Stage 0 does, at its line (#594)", () => {
+    const text = skillText(["name: work-ticket", `description: ${DESCRIPTION}`, "license: [a, b]"]);
+    expect(lines(text)).toEqual([
+      'work-ticket/SKILL.md: line 4: `license`: a value starting with "["; quote it: this reader takes no YAML syntax that starts with "["',
+    ]);
+  });
 });

@@ -25,12 +25,16 @@ more double quotes than single ones.
 
 Cases where Stage 0 and the product disagree today, with the side that is right. The product reads
 the frontmatter with the parser `aletha map lint` and `aletha verify lint` use (a YAML subset);
-Stage 0 has its own line reader. The differences end when #398 makes the `skills` row run the
-product, or earlier when the named ticket fixes Stage 0.
+Stage 0 has its own line reader. Both refuse the same YAML indicator forms at a value's start
+(#594); among the cases here what is left is wording, the block scalars Stage 0 refuses as a
+`description`, and indented lines Stage 0 does not read. The
+differences end with the remaining step of #593 (formerly #398): after a promote of the bundle,
+the `skills` row runs the product and Stage 0's reader and these `stage0.txt` files go.
 
 - `valid/description-folded` right in the product: a folded (`>`) block scalar is a valid YAML
-  string; the product reads the folded text and checks its length and "Use when" on it. Stage 0's
-  reader skips indented lines, so it refuses every block scalar (#398).
+  string; the product reads the folded text and checks its length and "Use when" on it. Stage 0
+  reads the `>` header and skips the indented text, then refuses the `description` as not a
+  single-line value and without "Use when" (#398).
 - `valid/description-literal` right in the product: a literal (`|`) block scalar is a valid YAML
   string too; its line breaks stay in the text, whose length and "Use when" the product checks.
   Stage 0 refuses it as above (#398).
@@ -40,3 +44,9 @@ product, or earlier when the named ticket fixes Stage 0.
   message with its line (#398).
 - `invalid/frontmatter--broken-yaml` wording only: both refuse line 3; the product prints the
   shared parser's message (#398).
+- `invalid/frontmatter--indicator` wording only: both refuse each value that starts with a YAML
+  indicator at its line; Stage 0 names its own subset after the semicolon, the product says to
+  quote the value (#594).
+- `invalid/frontmatter--indicator-nested` right in the product: the product's reader reads the
+  nested value and the list item, and refuses each as it starts with an indicator; Stage 0 skips
+  the indented lines below an empty key and accepts the case (#594).

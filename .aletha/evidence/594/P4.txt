@@ -1,0 +1,1 @@
+map lint ok: 1 file(s)
