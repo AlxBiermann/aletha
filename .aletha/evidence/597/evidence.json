@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 597,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "pnpm promote --check finds the committed CLI bundle equal to a fresh build",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "^promote: tools/vendor/aletha\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/597/P1.txt",
+      "sourceHash": "a5fa87bb14923b28d95d22bb80f687d8ad024c550a575e693624039d18d299e9",
+      "changeHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058"
+    },
+    {
+      "id": "P2",
+      "claim": "the vendored skills lint refuses license: [a, b] at line 4 with its key and indicator",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p q/.agents/skills/ind && printf -- \"---\\nname: ind\\ndescription: Does work. Use when asked.\\nlicense: [a, b]\\n---\\n\\n# I\\n\" > q/.agents/skills/ind/SKILL.md && node tools/vendor/aletha.mjs skills lint --root q'",
+      "expectExit": 1,
+      "expectOutput": "^\\.agents/skills/ind/SKILL\\.md: line 4: .license.: a value starting with \"\\[\"",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/597/P2.txt",
+      "sourceHash": "a5fa87bb14923b28d95d22bb80f687d8ad024c550a575e693624039d18d299e9",
+      "changeHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058"
+    },
+    {
+      "id": "P3",
+      "claim": "in CI's layout the new bundle as judge finds main's tree green on every use row of the judge's gate.json",
+      "command": "R=\"$PWD\" node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q -b agent/998-main pr HEAD && git -C \"$R\" show 779b5ae0:tools/vendor/aletha.mjs > pr/tools/vendor/aletha.mjs && rm -rf pr/.aletha/evidence/597 && git -C pr add -A && git -C pr commit -q --allow-empty -m main && rows=$(node -p \"require(\\\"./base/.aletha/gate.json\\\").checks.filter((c) => c.use).map((c) => c.id).join()\") && sha=$(node -p \"require(\\\"crypto\\\").createHash(\\\"sha256\\\").update(require(\\\"fs\\\").readFileSync(\\\"base/tools/vendor/aletha.mjs\\\")).digest(\\\"hex\\\")\") && echo \"judge bundle sha256 $sha; use rows: $rows\" && node base/tools/gate/launch.mjs --phase static --only \"$rows\" --root pr'",
+      "expectExit": 0,
+      "expectOutput": "^judge bundle sha256 (?!d4ae13ef)[0-9a-f]{64}; use rows: ([a-z-]+,)*map-drift(,[a-z-]+)*\\n(✔ [a-z-]+\\n)+\\ngate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/597/P3.txt",
+      "sourceHash": "a5fa87bb14923b28d95d22bb80f687d8ad024c550a575e693624039d18d299e9",
+      "changeHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058"
+    },
+    {
+      "id": "P4",
+      "claim": "the promote guard and the bundle-callers test accept the bundle",
+      "command": "CI=true env -u GH_TOKEN -u GITHUB_TOKEN pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs tools/promote.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/597/P4.txt",
+      "sourceHash": "a5fa87bb14923b28d95d22bb80f687d8ad024c550a575e693624039d18d299e9",
+      "changeHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058"
+    },
+    {
+      "id": "P5",
+      "claim": "map lint, verify lint and skills lint over the repository print the same with the new bundle as with main's; only #594's indicator cases differ: accepted before, refused now",
+      "command": "R=\"$PWD\" node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git -C \"$R\" show 779b5ae0:tools/vendor/aletha.mjs > old.mjs && r() { echo \"\\$ $*\"; node \"$CLI\" \"$@\" 2>&1; echo \"exit $?\"; }; all() { r map lint; for d in $(git ls-files \"*features/*.md\" | xargs -n1 dirname | sort -u); do r map lint \"$d\"; done; for d in $(git ls-files \"*SKILL.md\" | xargs -n1 dirname | sort); do if [ -d \"$d/features\" ]; then r verify lint \"$d\"; fi; done; r skills lint; for d in $(git ls-files \"*SKILL.md\" | grep -v -e frontmatter--indicator | xargs -n1 dirname | xargs -n1 dirname | sort -u); do r skills lint \"$d\"; done; }; cases() { for d in $(git ls-files \"*frontmatter--indicator*/SKILL.md\" | cut -d/ -f1-5 | sort -u); do r skills lint \"$d\"; done; }; a=$(CLI=old.mjs; all); b=$(CLI=tools/vendor/aletha.mjs; all); if [ \"$a\" = \"$b\" ]; then echo \"identical: $(grep -c \"^[$] \" <<<\"$a\") runs, $(grep -c \"^exit 1$\" <<<\"$a\") refusing\"; else diff <(echo \"$a\") <(echo \"$b\"); exit 1; fi; c=$(CLI=old.mjs; cases); d=$(CLI=tools/vendor/aletha.mjs; cases); echo \"#594 cases, old bundle: $(grep -c \"^[$] \" <<<\"$c\") runs, $(grep -c \"^exit 0$\" <<<\"$c\") accepting, $(grep -c \"a value starting with\" <<<\"$c\") indicator findings\"; echo \"#594 cases, new bundle: $(grep -c \"^[$] \" <<<\"$d\") runs, $(grep -c \"^exit 1$\" <<<\"$d\") refusing, $(grep -c \"a value starting with\" <<<\"$d\") indicator findings\"'",
+      "expectExit": 0,
+      "expectOutput": "^identical: [1-9][0-9]+ runs, [1-9][0-9]* refusing\\n#594 cases, old bundle: 2 runs, 2 accepting, 0 indicator findings\\n#594 cases, new bundle: 2 runs, 2 refusing, 21 indicator findings$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/597/P5.txt",
+      "sourceHash": "a5fa87bb14923b28d95d22bb80f687d8ad024c550a575e693624039d18d299e9",
+      "changeHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058"
+    },
+    {
+      "id": "P6",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/597/P6.txt",
+      "sourceHash": "a5fa87bb14923b28d95d22bb80f687d8ad024c550a575e693624039d18d299e9",
+      "changeHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058"
+    }
+  ]
+}
