@@ -117,7 +117,7 @@ describe("built-in checks through aletha gate run", SPAWNS, () => {
     });
   });
 
-  it("a red built-in map lint shows what the standalone command prints, with Stage 0's fix", () => {
+  it("a red built-in map lint shows what the standalone command prints, with its default fix", () => {
     const dir = demoRepo("lint-red", [MAP_LINT]);
     appendFileSync(join(dir, MAP), "\nTODO\n");
     const standalone = aletha(dir, "map", "lint");
@@ -252,32 +252,6 @@ describe("built-in checks through runGate", SPAWNS, () => {
     } finally {
       process.argv = argv;
     }
-  });
-});
-
-describe("built-in checks render like Stage 0's feature-map and map-drift", SPAWNS, () => {
-  const stage0Checks = stage0.CHECKS.filter(({ id }) => id === "feature-map" || id === "map-drift");
-
-  /** Both gates on `dir`: the product with the CLI from sources, Stage 0 with the vendored bundle. */
-  async function both(dir: string) {
-    const product = await runGate("gate.json", { cwd: dir, env: ENV, cliEntry: BIN });
-    return { product, stage0: stage0.runGate({ checks: stage0Checks, root: dir, env: ENV }) };
-  }
-
-  it("green: byte for byte", async () => {
-    const result = await both(demoRepo("parity-green"));
-    expect(result.product.green).toBe(true);
-    expect(result.product).toEqual(result.stage0);
-  });
-
-  it("red map lint and red map drift: byte for byte", async () => {
-    const dir = demoRepo("parity-red");
-    appendFileSync(join(dir, COVERED), "// changed\n");
-    git(dir, "commit", "-qam", "covered only");
-    appendFileSync(join(dir, MAP), "\nTODO\n");
-    const result = await both(dir);
-    expect(result.product.report).toMatch(/^✖ feature-map\n✖ map-drift\n/);
-    expect(result.product).toEqual(result.stage0);
   });
 });
 

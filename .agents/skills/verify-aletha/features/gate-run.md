@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
   - "packages/cli/src/process/**"
-last_verified: 2026-11-28
+last_verified: 2026-12-02
 status: verified
 ---
 
@@ -72,7 +72,7 @@ status: verified
   with the command's result line (`^map lint ok: [1-9]\d* file\(s\)$`,
   `^map drift ok: [1-9]\d* map file\(s\), `); exit 0 without it is red with
   `aletha map lint exited 0 without its result line (<pattern>)` (or `map drift`). Without its
-  own `fix` it shows the fix text of Stage 0's `feature-map` or `map-drift` check. Under
+  own `fix` it shows its default fix, the text of Stage 0's former `feature-map` or `map-drift` check. Under
   `--changed` a built-in runs in full and is never skipped.
 - `aletha/evidence` (#400) runs `evidence check` the same way (running CLI, own process group,
   budget, fail closed; static, no options). Result line `^evidence ok: `; exit 0 without it is red
@@ -441,12 +441,12 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
 - Commands are shell text: a `node -e` script in a fixture is wrapped in double quotes, so it must
   not contain `$`, `"` or a backtick. Fixture commands use `node -e` so they behave the same on
   macOS and Linux.
-- Adopting repos list `.aletha/gate.json` in `protectedPaths`; this repo keeps Stage 0's
-  `tools/gate/run.mjs` until #25 and has no `.aletha/gate.json`.
-- Stage 0's `feature-map` and `map-drift` (`tools/gate/checks/feature-map.mjs`) run the same
-  commands through the vendored bundle; `run-builtin.test.ts` renders both gates on the same repo,
-  green and red, and compares the reports byte for byte. Once #25 makes this repo run
-  `aletha gate run` from the bundle, the running CLI is that bundle.
+- Adopting repos list `.aletha/gate.json` in `protectedPaths`; this repo does too.
+- This repo's rows `feature-map` and `map-drift` are the built-ins since #392; Stage 0's wrapper
+  (`tools/gate/checks/feature-map.mjs`) ran the same commands through the vendored bundle and is
+  gone. Before the swap both gates gave the same report and exit code on this repo, clean, with a
+  placeholder in a map, and with a covered file changed alone, also under `--root` in CI's layout.
+  In this repo the running CLI is the vendored bundle of the judging checkout.
 - A built-in is a child process, not an in-process call: only a child can be killed at the
   budget's deadline, and the command's `console` output and `process.exitCode` stay its own.
 - `aletha/codeowners` reads the judged tree's `.aletha/policy.json`, not the judge's, as Stage

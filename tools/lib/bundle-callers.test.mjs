@@ -78,13 +78,12 @@ const PINNED = [
   },
   {
     file: RUNNER,
-    call: "runBundle(args, root, toolsRoot)",
+    call: "runner(process.execPath, [bundle, ",
     subcommand: null,
     functions: {
       runBundle: "7bd996429ed37d7bd38a0c2835146a23bbecec00841faadca5527a305551f2fc",
-      bundleCheck: "64a83d915b06b6b949024756e9dc370746656d10d76a0dd2f78af828204f59f5",
     },
-    within: "bundleCheck",
+    within: "runBundle",
     head: null,
     words: {},
   },
@@ -124,7 +123,7 @@ const subcommandOf = (args) =>
     .filter((word) => !word.startsWith("-"))
     .join(" ");
 
-const CALL = /(?<!function\s+)\b(?:runBundle|bundleCheck)\s*\(/g;
+const CALL = /(?<!function\s+)\brunBundle\s*\(/g;
 const STRING = `(?:"([^"\\n]*)"|'([^'\\n]*)')`;
 const ELEMENT = `(?:"[^"\\n]*"|'[^'\\n]*'|(?:\\.\\.\\.)?[A-Za-z_$][\\w$]*)`;
 // An array literal of plain elements (strings, names, spread names) that is the whole argument:
@@ -134,7 +133,7 @@ const LITERAL = new RegExp(
 );
 
 /**
- * Every `runBundle(…)` and `bundleCheck(…)` call in the module `text` of `file`: its subcommand
+ * Every `runBundle(…)` call in the module `text` of `file`: its subcommand
  * from a plain array literal or from its pin; "" when it has neither.
  */
 function jsSites(file, text, pins = PINNED) {
@@ -214,7 +213,7 @@ function pinProblems(file, text, pins = PINNED) {
 }
 
 /**
- * One message per use of `runBundle`/`bundleCheck` in the module `file` other than a named import
+ * One message per use of `runBundle` in the module `file` other than a named import
  * from `bundle.mjs` and a direct call, and per namespace or dynamic import of `bundle.mjs`.
  */
 function referenceProblems(file, text) {
@@ -223,7 +222,7 @@ function referenceProblems(file, text) {
     imports.find(
       (m) => index > m.index && index < m.index + m[0].length && /bundle\.mjs["']$/.test(m[0]),
     );
-  const found = [...text.matchAll(/\b(runBundle|bundleCheck)\b/g)]
+  const found = [...text.matchAll(/\b(runBundle)\b/g)]
     .filter((m) => {
       const rest = text.slice(m.index + m[0].length);
       return named(m.index) ? !/^\s*[,}]/.test(rest) : !/^\s*\(/.test(rest);
@@ -239,7 +238,7 @@ function referenceProblems(file, text) {
     ...found,
     ...whole.map(
       (m) =>
-        `${file}:${String(lineAt(text, m.index))}: imports bundle.mjs whole; import runBundle or bundleCheck by name`,
+        `${file}:${String(lineAt(text, m.index))}: imports bundle.mjs whole; import runBundle by name`,
     ),
   ];
 }
@@ -376,8 +375,6 @@ describe("callers of the vendored CLI", () => {
         .filter(({ expr }) => !expr.startsWith("use "))
         .map(({ file, subcommand }) => `${file}: ${subcommand}`),
     ).toEqual([
-      "tools/gate/checks/feature-map.mjs: map lint",
-      "tools/gate/checks/feature-map.mjs: map drift",
       "tools/gate/checks/ratchet.mjs: ratchet check",
       "tools/gate/checks/ratchet.mjs: ratchet update",
       "tools/gate/launch.mjs: gate run",
@@ -439,17 +436,15 @@ describe("problems", () => {
     `${where}: cannot tell which subcommand this call of the vendored CLI runs (\`${expr}\`); pass an array literal that starts with the subcommand as strings, or pin the call verbatim in tools/lib/bundle-callers.test.mjs`;
   const sitesOf = (lines) => problems(jsSites("tools/x.mjs", lines.join("\n")));
 
-  it("refuses a literal verify call, with either runner and any spacing", () => {
+  it("refuses a literal verify call, with any spacing", () => {
     expect(
       sitesOf([
         'export const a = () => runBundle(["verify", "doctor"], root);',
-        "export const b = () => bundleCheck(['verify', 'drive', app], /ok/, root);",
-        'export const c = () => runBundle (\n  ["verify", "list", ...rest],\n  root,\n);',
+        'export const b = () => runBundle (\n  ["verify", "list", ...rest],\n  root,\n);',
       ]),
     ).toEqual([
       verifyMessage("tools/x.mjs:1", "verify doctor"),
-      verifyMessage("tools/x.mjs:2", "verify drive"),
-      verifyMessage("tools/x.mjs:3", "verify list"),
+      verifyMessage("tools/x.mjs:2", "verify list"),
     ]);
   });
 
@@ -529,12 +524,6 @@ describe("problems", () => {
     expect(changed("[bundle, ...args]", '[bundle, "verify", ...args]')).toMatch(
       / \(function runBundle is now [0-9a-f]{64}\); /,
     );
-    expect(
-      changed(
-        "  const result = runBundle(args, root, toolsRoot);",
-        '  args &&= ["verify", ...args];\n  const result = runBundle(args, root, toolsRoot);',
-      ),
-    ).toMatch(/ \(function bundleCheck is now [0-9a-f]{64}\); /);
   });
 
   it("refuses verify in a gate row, a workflow step and through the aletha bin", () => {
@@ -600,16 +589,16 @@ describe("problems", () => {
     const text = [
       'import { BASE_REF, runBundle as rb } from "../lib/bundle.mjs";',
       'import * as b from "../lib/bundle.mjs";',
-      "const run = bundleCheck;",
+      "const run = runBundle;",
       'const m = await import("../lib/bundle.mjs");',
       'import {\n  BASE_REF,\n  runBundle,\n} from "../lib/bundle.mjs";',
       'runBundle(["gate", "run"]);',
     ].join("\n");
     expect(referenceProblems("tools/x.mjs", text)).toEqual([
       "tools/x.mjs:1: uses runBundle other than as a named import or a direct call; call it directly so this test can read its subcommand",
-      "tools/x.mjs:3: uses bundleCheck other than as a named import or a direct call; call it directly so this test can read its subcommand",
-      "tools/x.mjs:2: imports bundle.mjs whole; import runBundle or bundleCheck by name",
-      "tools/x.mjs:4: imports bundle.mjs whole; import runBundle or bundleCheck by name",
+      "tools/x.mjs:3: uses runBundle other than as a named import or a direct call; call it directly so this test can read its subcommand",
+      "tools/x.mjs:2: imports bundle.mjs whole; import runBundle by name",
+      "tools/x.mjs:4: imports bundle.mjs whole; import runBundle by name",
     ]);
   });
 

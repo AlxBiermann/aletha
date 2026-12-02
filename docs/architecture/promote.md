@@ -8,15 +8,18 @@
   pulls in (so the lockfile gains no package and no install script), run through its binary with
   every option on the command line: no bundler config file is read, and the tsconfig is named
   (`packages/cli/tsconfig.json`, which extends `tsconfig.base.json`; both protected) instead of
-  discovered. Gate checks backed by the product call only the bundle of the checkout that holds the
-  running `tools/gate/run.mjs`: never the `packages/` sources of the tree under test, never the
-  judged tree's bundle; the runner is `tools/lib/bundle.mjs`. Today these are `feature-map`
-  (`aletha map lint`) and `map-drift` (`aletha map drift --base refs/remotes/origin/main`), in
-  `tools/gate/checks/feature-map.mjs`, and `ratchet` ([Ratchet](ratchet.md)). The first two are phase `static`:
-  the only code that runs is the judge's bundle and `git`, with the judged tree as working
-  directory, reading its map files and history as data; they need nothing from its
-  `node_modules`. A check passes only on exit 0 with the bundle's result line naming at least one
-  map file (`map lint ok: <n> file(s)`, `map drift ok: <n> map file(s), …`).
+  discovered. Gate checks backed by the product call only the bundle of the judging checkout:
+  never the `packages/` sources of the tree under test, never the judged tree's bundle. Today this
+  is `ratchet` ([Ratchet](ratchet.md)), whose Stage 0 check runs the bundle through
+  `tools/lib/bundle.mjs`, and the rows `feature-map` (`aletha map lint`) and `map-drift`
+  (`aletha map drift --base refs/remotes/origin/main`): since #392 they are the product's built-ins
+  `aletha/map-lint` and `aletha/map-drift`, which the CLI that runs the gate runs itself, here the
+  judging checkout's vendored bundle (before, Stage 0's `tools/gate/checks/feature-map.mjs` ran the
+  same commands through `tools/lib/bundle.mjs`). Both are phase `static`: the only code that runs
+  is the judge's bundle and `git`, with the judged tree as working directory, reading its map files
+  and history as data; they need nothing from its `node_modules`. A check passes only on exit 0
+  with the bundle's result line naming at least one map file (`map lint ok: <n> file(s)`,
+  `map drift ok: <n> map file(s), …`).
   - In CI they run in the job `gate`, inside
     `node base/tools/gate/launch.mjs --phase static --root pr` (#387; before, Stage 0's
     `base/tools/gate/run.mjs`): the bundle from `base/tools/vendor/` (the default branch's tip),

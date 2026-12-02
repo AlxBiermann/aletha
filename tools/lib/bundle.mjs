@@ -10,7 +10,7 @@ import { ROOT, run, runForwarding } from "./sh.mjs";
 import { BUNDLE } from "../promote.mjs";
 
 /**
- * The branch a judged tree is compared against (`map drift`, `ratchet check --base`), as in
+ * The branch a judged tree is compared against (`ratchet check --base`), as in
  * `review` and `ship`, spelled as a full ref: a tag named `origin/main` would win over the short
  * name.
  */
@@ -35,17 +35,4 @@ export function runBundle(args, root = ROOT, toolsRoot = ROOT, options = {}) {
     input: options.input,
     timeout: options.timeout,
   });
-}
-
-/**
- * A gate check result from the bundle: green only on exit 0 with a result line matching `ok` on
- * stdout, so a bundle that exits 0 without judging stays red.
- */
-export function bundleCheck(args, ok, root = ROOT, toolsRoot = ROOT) {
-  const result = runBundle(args, root, toolsRoot);
-  if (result.missing) return { status: "fail", output: result.missing };
-  if (result.code === 0 && ok.test(result.stdout)) return { status: "pass" };
-  const note =
-    result.code === 0 ? `\n${BUNDLE} exited 0 without its result line (${ok.source})` : "";
-  return { status: "fail", output: `${result.out}${note}` };
 }

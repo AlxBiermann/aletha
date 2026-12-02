@@ -7,7 +7,7 @@ until they run the bundle, a Stage 0 script under `tools/` validates the file.
 | File                                               | Owning module                   | Schema                               | Stage 0 check                                                                   |
 | -------------------------------------------------- | ------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------- |
 | `.agents/skills/verify-<app>/`                     | Verify (`cli/src/verify-skill`) | `core/src/verify-skill.ts`           | none (`aletha verify lint`; contract in `verify-skill.md`)                      |
-| `.agents/skills/verify-<app>/features/*.md`        | Verify (`cli/src/map`)          | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift`                                   |
+| `.agents/skills/verify-<app>/features/*.md`        | Verify (`cli/src/map`)          | `core/src/feature-map.ts`            | `gate:feature-map`, `gate:map-drift`: built-ins `aletha/map-*` (#392)           |
 | `.agents/skills/verify-<app>/features/*.run.json`  | Verify (`cli/src/verify-skill`) | `core/src/verify-skill-record.ts`    | none (`aletha verify lint`; written by `verify drive --record`)                 |
 | `.github/CODEOWNERS`                               | Gates (`cli/src/gate`)          | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                                               |
 | `.github/repo-settings.json`                       | Gates (`cli/src/gate`)          | none yet (Stage 0 only)              | `tools/setup/github.mjs`                                                        |

@@ -2,7 +2,8 @@
 // Stage 0's `CHECKS`, one row per check that only names it, so a gate run over the config can never
 // lose a check `pnpm gate` has or run it in the other phase. Since #381 a row runs the judge's
 // Stage 0 runner against the judged tree (`rowCommand`): never `tools/` of its working directory,
-// which under `aletha gate run --root` is the judged tree.
+// which under `aletha gate run --root` is the judged tree. A check swapped to a product built-in
+// (#248) leaves `CHECKS`; its row only names the built-in (`SWAPPED`).
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -48,6 +49,20 @@ const GROUPS = {
   "map-drift": "feature-map",
 };
 /**
+ * The rows swapped from Stage 0 to a built-in of the CLI that runs the gate (#248), each in the
+ * place of its former check, directly after the row `after`: no Stage 0 check has its id, and the
+ * row names only the built-in and its group. Its fix is the built-in's default, the text of the
+ * former Stage 0 check. Since #392: `feature-map` and `map-drift`.
+ */
+const SWAPPED = [
+  {
+    after: "corrections",
+    row: { id: "feature-map", use: "aletha/map-lint", group: "feature-map" },
+  },
+  { after: "feature-map", row: { id: "map-drift", use: "aletha/map-drift", group: "feature-map" } },
+];
+const SWAPPED_IDS = SWAPPED.map(({ row }) => row.id);
+/**
  * The commands Stage 0's `pnpm gate --fix` (`runGate` in `run.mjs`) runs in the judged tree before
  * the checks, as a shell command each: the `autofix` of the `format` and `lint` rows, which
  * `aletha gate run --fix` runs instead (#385). No other row carries one. The test "the autofix
@@ -69,6 +84,13 @@ const rowCommand = (id) =>
 
 const show = (value) => (value === undefined ? "(none)" : String(value));
 
+/** The problem of `row`'s group against the check-run table, if any. Pure. */
+function groupProblems(row) {
+  const expected = Object.hasOwn(GROUPS, row.id) ? GROUPS[row.id] : undefined;
+  if (row.group === expected) return [];
+  return [`row ${row.id}: group ${show(row.group)}, the check-run table has ${show(expected)}`];
+}
+
 /** The row that mirrors Stage 0 check `check`, with its group from `GROUPS`. Pure. */
 function mirrorRow(check) {
   const row = {
@@ -81,17 +103,22 @@ function mirrorRow(check) {
   return Object.hasOwn(AUTOFIX, check.id) ? { ...withFix, autofix: AUTOFIX[check.id] } : withFix;
 }
 
+/** The rows of a config for `checks`: their mirrors with the `SWAPPED` rows in place. Pure. */
+function expectedRows(checks) {
+  const rows = checks.filter((check) => !SWAPPED_IDS.includes(check.id)).map(mirrorRow);
+  for (const { after, row } of SWAPPED) {
+    rows.splice(rows.findIndex((other) => other.id === after) + 1, 0, row);
+  }
+  return rows;
+}
+
 /** Problems of one row against the Stage 0 check of its id and the group table. Pure. */
 function rowProblems(row, check) {
   const expected = mirrorRow(check);
   const unexpected = Object.keys(row).filter((key) => !ROW_KEYS.includes(key));
   return [
     ...unexpected.map((key) => `row ${check.id}: unexpected key ${key}`),
-    ...(row.group === expected.group
-      ? []
-      : [
-          `row ${check.id}: group ${show(row.group)}, the check-run table has ${show(expected.group)}`,
-        ]),
+    ...groupProblems(row),
     ...["phase", "run", "fix", "autofix"]
       .filter((key) => row[key] !== expected[key])
       .map(
@@ -100,17 +127,33 @@ function rowProblems(row, check) {
   ];
 }
 
-/** Problems of the row list against `checks`: missing, extra, duplicate or reordered ids. Pure. */
+/** Problems of a swapped row against its `SWAPPED` row `expected`: keys, built-in, group. Pure. */
+function swappedProblems(row, expected) {
+  const unexpected = Object.keys(row).filter((key) => !Object.hasOwn(expected, key));
+  const use =
+    row.use === expected.use
+      ? []
+      : [`row ${row.id}: use ${show(row.use)}, expected ${expected.use}`];
+  return [
+    ...unexpected.map((key) => `row ${row.id}: unexpected key ${key}, swapped to ${expected.use}`),
+    ...use,
+    ...groupProblems(row),
+  ];
+}
+
+/** Problems of the row list against the expected ids: missing, extra, duplicate or reordered. Pure. */
 function idProblems(rowIds, ids) {
+  const missing = (id) =>
+    SWAPPED_IDS.includes(id) ? `no row for built-in ${id}` : `no row for Stage 0 check ${id}`;
   const problems = [
-    ...ids.filter((id) => !rowIds.includes(id)).map((id) => `no row for Stage 0 check ${id}`),
+    ...ids.filter((id) => !rowIds.includes(id)).map(missing),
     ...rowIds
       .filter((id) => !ids.includes(id))
       .map((id) => `row ${id}: no Stage 0 check of that id`),
     ...rowIds.filter((id, i) => rowIds.indexOf(id) !== i).map((id) => `row ${id}: listed twice`),
   ];
   if (problems.length === 0 && rowIds.join() !== ids.join()) {
-    problems.push(`rows in order ${rowIds.join(", ")}, Stage 0 has ${ids.join(", ")}`);
+    problems.push(`rows in order ${rowIds.join(", ")}, expected ${ids.join(", ")}`);
   }
   return problems;
 }
@@ -132,34 +175,35 @@ function frameProblems(config) {
   return problems;
 }
 
-/** Every way `config` differs from a mirror of `checks`; empty when it mirrors them. Pure. */
+/** Every way `config` differs from `mirror(checks)`; empty when it is that mirror. Pure. */
 function gateJsonProblems(config, checks) {
   const rows = Array.isArray(config.checks) ? config.checks : [];
-  const ids = checks.map((check) => check.id);
-  const rowProblemsById = rows
-    .filter((row) => ids.includes(row.id))
-    .flatMap((row) =>
-      rowProblems(
-        row,
-        checks.find((check) => check.id === row.id),
-      ),
-    );
+  const back = SWAPPED.filter(({ row }) => checks.some((check) => check.id === row.id)).map(
+    ({ row }) => `Stage 0 check ${row.id}: swapped to ${row.use}; remove it from CHECKS`,
+  );
+  const problemsOf = (row) => {
+    const swapped = SWAPPED.find((entry) => entry.row.id === row.id);
+    if (swapped) return swappedProblems(row, swapped.row);
+    const check = checks.find((candidate) => candidate.id === row.id);
+    return check === undefined ? [] : rowProblems(row, check);
+  };
   return [
     ...frameProblems(config),
+    ...back,
     ...idProblems(
       rows.map((row) => row.id),
-      ids,
+      expectedRows(checks).map((row) => row.id),
     ),
-    ...rowProblemsById,
+    ...rows.flatMap(problemsOf),
   ];
 }
 
-/** A config that mirrors `checks`, as the rejecting cases start from. Pure. */
+/** A config that mirrors `checks` with the `SWAPPED` rows, as the rejecting cases start from. Pure. */
 function mirror(checks) {
   return {
     schema: 1,
     budgetSeconds: BUDGET_SECONDS,
-    checks: checks.map(mirrorRow),
+    checks: expectedRows(checks),
     stop: { ...STOP },
   };
 }
@@ -188,9 +232,10 @@ describe(`${CONFIG_FILE} mirrors Stage 0's CHECKS`, () => {
 
   it("the grouped rows are the six of the check-run table, each static and in its group", () => {
     const config = JSON.parse(readFileSync(join(ROOT, CONFIG_FILE), "utf8"));
+    // A built-in (`use`) has no phase key: the product runs it in the static phase.
     const grouped = config.checks
       .filter((row) => row.group !== undefined)
-      .map((row) => [row.id, row.phase, row.group]);
+      .map((row) => [row.id, "use" in row ? "static" : row.phase, row.group]);
     expect(grouped).toEqual([
       ["lint", "static", "guardrails"],
       ["boundaries", "static", "guardrails"],
@@ -249,12 +294,12 @@ describe("rejecting cases", () => {
 
   it("a reordered row", () => {
     const config = mirror(CHECKS);
+    const ids = config.checks.map((row) => row.id);
     const [first, second, ...rest] = config.checks;
     config.checks = [second, first, ...rest];
-    const ids = CHECKS.map((check) => check.id);
-    const swapped = [ids[1], ids[0], ...ids.slice(2)];
+    const reordered = [ids[1], ids[0], ...ids.slice(2)];
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      `rows in order ${swapped.join(", ")}, Stage 0 has ${ids.join(", ")}`,
+      `rows in order ${reordered.join(", ")}, expected ${ids.join(", ")}`,
     ]);
   });
 
@@ -426,6 +471,51 @@ describe("rejecting cases", () => {
     );
     expect(gateJsonProblems(config, CHECKS)).toEqual([
       "row evidence: group (none), the check-run table has evidence",
+    ]);
+  });
+
+  it("a swapped check back as a Stage 0 row", () => {
+    const stage0 = mirrorRow({ id: "feature-map", phase: "static", fix: "repair it" });
+    const config = withRow("feature-map", () => stage0);
+    expect(gateJsonProblems(config, CHECKS)).toEqual([
+      "row feature-map: unexpected key phase, swapped to aletha/map-lint",
+      "row feature-map: unexpected key run, swapped to aletha/map-lint",
+      "row feature-map: unexpected key fix, swapped to aletha/map-lint",
+      "row feature-map: use (none), expected aletha/map-lint",
+    ]);
+  });
+
+  it("a swapped row that names another built-in, or carries a fix of its own", () => {
+    const other = withRow("map-drift", (row) => ({ ...row, use: "aletha/map-lint" }));
+    expect(gateJsonProblems(other, CHECKS)).toEqual([
+      "row map-drift: use aletha/map-lint, expected aletha/map-drift",
+    ]);
+    const fixed = withRow("feature-map", (row) => ({ ...row, fix: "ignore it" }));
+    expect(gateJsonProblems(fixed, CHECKS)).toEqual([
+      "row feature-map: unexpected key fix, swapped to aletha/map-lint",
+    ]);
+  });
+
+  it("a swapped check back in CHECKS", () => {
+    const back = [...CHECKS, { id: "map-drift", phase: "static", fix: "update the map" }];
+    expect(gateJsonProblems(mirror(CHECKS), back)).toEqual([
+      "Stage 0 check map-drift: swapped to aletha/map-drift; remove it from CHECKS",
+    ]);
+  });
+
+  it("a swapped row removed from the config, or out of its place", () => {
+    const removed = mirror(CHECKS);
+    removed.checks = removed.checks.filter((row) => row.id !== "feature-map");
+    expect(gateJsonProblems(removed, CHECKS)).toEqual(["no row for built-in feature-map"]);
+    const moved = mirror(CHECKS);
+    const ids = moved.checks.map((row) => row.id);
+    moved.checks = [
+      ...moved.checks.filter((row) => row.id !== "map-drift"),
+      moved.checks[ids.indexOf("map-drift")],
+    ];
+    const order = [...ids.filter((id) => id !== "map-drift"), "map-drift"];
+    expect(gateJsonProblems(moved, CHECKS)).toEqual([
+      `rows in order ${order.join(", ")}, expected ${ids.join(", ")}`,
     ]);
   });
 });

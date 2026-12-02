@@ -3,8 +3,11 @@
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
   owns the ordered `CHECKS` registry: `format`, `lint`, `typecheck`, `test`, `boundaries`,
   `dead-code`, `repo-files`, `secrets`, `actions-pinned`, `codeowners`, `skills`, `agents-md`,
-  `corrections`, `feature-map`, `map-drift`, `ratchet`, `evidence`, `review`. Every check runs;
-  each failure prints its tool output and a `fix:` line.
+  `corrections`, `ratchet`, `evidence`, `review`. Every check runs; each failure prints its tool
+  output and a `fix:` line. `feature-map` and `map-drift` left it in #392: their rows of
+  `.aletha/gate.json` are the product's built-ins `aletha/map-lint` and `aletha/map-drift`
+  ([Self-hosting](self-hosting.md)), so `node tools/gate/run.mjs` alone no longer runs them; the
+  launcher (`pnpm gate`, `node tools/gate/launch.mjs`) runs every row.
 - **Dead code (`gate:dead-code`, #114).** An unused file or an unused export in `packages/` or
   `tools/` is red, one line each with file, symbol and fix. The check
   (`tools/gate/checks/dead-code.mjs`) parses every module with the TypeScript parser of the judged
