@@ -1,6 +1,6 @@
 ## Summary
 
-The ticket asked that `node tools/evidence.mjs` keep this repository's proof rules and hand the rest to the vendored product. It still does: same command, same arguments, same lines and exit codes. Its own rules run first, then `run`, `rerun`, `rerun --refresh` and `summary` run `tools/vendor/aletha.mjs` from the same checkout. `rerun --check`, the step `gate-exec` runs, stays as on `main`: the product's version also fails stale records and names `aletha evidence rerun`; #403 decides that. A measurement on 2026-12-02 found the same record bytes and output from both tools.
+The ticket asked that `node tools/evidence.mjs` keep this repository's proof rules and hand the rest to the vendored product. It still is the command agents type, with the same arguments; on the paths `main` handles it prints the same lines and exit codes and writes the same records, and the few deliberate differences are under Risks. Its own rules run first, then `run`, `rerun`, `rerun --refresh` and `summary` run `tools/vendor/aletha.mjs` from the same checkout. `rerun --check`, the step `gate-exec` runs, stays as on `main`: the product's version also fails stale records and names `aletha evidence rerun`; #403 decides that. A measurement on 2026-12-02 found the same record bytes and output from both tools.
 
 ## Changes
 

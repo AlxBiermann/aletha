@@ -27,21 +27,25 @@ export function recordNow(issue) {
   return withBundleLock(ROOT, issue, () => readValid(ROOT, issue));
 }
 
+/** Whether `error` is a refusal of the lock of `withBundleLock` (held, or left by a dead pid). */
+const lockRefusal = (error) =>
+  error instanceof Failure &&
+  !(error instanceof InvalidBundle) &&
+  /^\.aletha\/\.cache\/evidence\/\d+\/lock (is held by|names)/.test(error.message);
+
 /**
  * `recordNow` after the bundle wrote: a lock this cannot take (held over 10 s by another writer,
  * or left by a dead pid between the bundle's write and this read) is no fault of the bundle, and
- * the capture may well be written, so the refusal says that instead of the lock's `nothing
- * written`.
+ * the capture may well be written, so the refusal says that, with the lock's own next step,
+ * instead of the lock's `nothing written`.
  */
 export function readBack(issue) {
   try {
     return recordNow(issue);
   } catch (error) {
-    if (!(error instanceof Failure) || error instanceof InvalidBundle) throw error;
-    const lock = `.aletha/.cache/evidence/${issue}/lock`;
-    const reason = error.message.split(";")[0];
+    if (!lockRefusal(error)) throw error;
     throw new Failure(
-      `${BUNDLE_SHOWN} finished and may have written ${bundlePath(issue)}, but reading it back could not take the lock ${lock} (${reason}); check it with git status --short ${bundlePath(issue)}, then run again`,
+      `${BUNDLE_SHOWN} finished and may have written ${bundlePath(issue)}, but reading it back could not take its lock: ${error.message.replace("; nothing written", "")}`,
     );
   }
 }
@@ -117,9 +121,18 @@ export function capturedProblem({ issue, entry, before }, stored, code) {
   return passed === (code === 0) ? null : `${where} ${passed ? "passes" : "fails"}`;
 }
 
-/** What `rerun` needs from before the hand-over: the change key and each transcript's mtime. */
+/** `git status` of the working tree outside `.aletha/evidence/`, one line per untracked file. */
+function treeStatus() {
+  const out = run("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: ROOT }).stdout;
+  return out
+    .split("\n")
+    .filter((line) => line !== "" && !line.slice(3).startsWith(".aletha/evidence/"));
+}
+
+/** What `rerun` needs from before the hand-over: the change key, the tree, each transcript's mtime. */
 export function rerunBefore(stored) {
-  return { key: changeKey(), mtimes: new Map(stored.map((r) => [r.id, mtimeOf(r.transcript)])) };
+  const mtimes = new Map(stored.map((r) => [r.id, mtimeOf(r.transcript)]));
+  return { key: changeKey(), status: treeStatus(), mtimes };
 }
 
 /** Ids of the product's `rerun` lines on `stdout` that end in `(transcript kept)`. */
@@ -129,29 +142,36 @@ function keptIds(stdout) {
 
 /**
  * The runs of `stored` the product's `rerun` answers for, as re-read, without those another
- * writer touched while its proofs ran (#542): one whose rewrite it dropped (it names it on
- * stdout), one it reports as kept whose transcript was written anyway, one with another claim,
- * command or expectation. `lost`: ids gone from the record.
+ * writer replaced while its proofs ran (#542): one whose rewrite it dropped (it names it on
+ * stdout), one it reports as kept whose transcript was written anyway and whose record entry
+ * changed too (a bundle that rewrote a transcript itself leaves the entry as stored, and is
+ * judged), one with another claim, command or expectation. `lost`: ids gone from the record.
  */
 function answeredRuns(stored, record, stdout, mtimes) {
   const dropped = new Set([...stdout.matchAll(/^(P\d+): rewrite dropped;/gm)].map((m) => m[1]));
   const kept = keptIds(stdout);
-  const touched = (r) => kept.has(r.id) && mtimeOf(r.transcript) !== mtimes.get(r.id);
-  const pairs = stored
-    .filter((r) => !dropped.has(r.id) && !touched(r))
-    .map((r) => [r, record.runs.find((now) => now.id === r.id)]);
+  const entry = (r) => record.runs.find((now) => now.id === r.id);
+  const replaced = (r) =>
+    kept.has(r.id) &&
+    mtimeOf(r.transcript) !== mtimes.get(r.id) &&
+    JSON.stringify(entry(r)) !== JSON.stringify(r);
+  const pairs = stored.filter((r) => !dropped.has(r.id) && !replaced(r)).map((r) => [r, entry(r)]);
   return {
     lost: pairs.filter(([, now]) => now === undefined).map(([r]) => r.id),
     own: pairs.filter(([r, now]) => now !== undefined && sameProof(r, now)).map(([, now]) => now),
   };
 }
 
-/** The refusal when the change key moved while `rerun`'s proofs ran: a proof changed the tree. */
-function treeMoved() {
-  const status = run("git", ["status", "--short"], { cwd: ROOT }).stdout.split("\n");
-  const shown = status.filter(Boolean).slice(0, 5).join(", ");
+/**
+ * The refusal when the change key moved while `rerun`'s proofs ran: names the `git status` lines
+ * that are new since `before` (or all, when a file already listed changed again).
+ */
+function treeMoved(before) {
+  const now = treeStatus();
+  const changed = now.filter((line) => !before.includes(line));
+  const shown = (changed.length ? changed : now).slice(0, 5).join(", ");
   return new Failure(
-    `the working tree changed while the proofs ran (git status --short: ${shown || "nothing"}), so the runs are not keyed to the branch's change now; a proof must leave the branch as it found it: fix it, then run again`,
+    `the working tree changed while the proofs ran (git status: ${shown}), so the runs are not keyed to the branch's change now; a proof must leave the branch as it found it: fix it, then run again`,
   );
 }
 
@@ -168,7 +188,7 @@ export function rerunProblem(issue, { stored, before }, { code, stdout }) {
   const { lost, own } = answeredRuns(stored, record, stdout, before.mtimes);
   if (lost.length) return `${bundlePath(issue)} lost ${lost.join(", ")}`;
   const current = changeKey();
-  if (current !== before.key) throw treeMoved();
+  if (current !== before.key) throw treeMoved(before.status);
   const stale = own.filter((r) => r.changeHash !== current).map((r) => r.id);
   if (stale.length) return `the runs ${stale.join(", ")} are not keyed to the branch's change now`;
   const failing = own.some((r) => runFailure(r, transcriptOf(r)) !== null);
