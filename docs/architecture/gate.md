@@ -1,7 +1,7 @@
 # Gate: Stage 0, phases, config paths and rule-table enforcers
 
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
-  owns the ordered `CHECKS` registry: `codeowners`, `skills`, `corrections`, `evidence`. Every
+  owns the ordered `CHECKS` registry: `skills`, `evidence`. Every
   check runs; each failure prints its tool output and a
   `fix:` line. `feature-map` and `map-drift` left it in #392: their rows of `.aletha/gate.json`
   are the product's built-ins `aletha/map-lint` and `aletha/map-drift`
@@ -21,8 +21,12 @@
   ([Independent review](review.md)); `ratchet.mjs update` and `review.mjs hash|check` without
   `--root` stay as agents run them by hand. The scripts share `tools/gate/checks/tool.mjs` (the
   `--root <dir>` argument after an optional subcommand, a usage error exits 2, the row's output
-  and exit code). So `node tools/gate/run.mjs` alone no longer runs those fourteen; the launcher
-  (`pnpm gate`, `node tools/gate/launch.mjs`) runs every row.
+  and exit code). `codeowners` and `corrections` left it in #593: their rows are the built-ins
+  `aletha/codeowners` and `aletha/corrections` with the former checks' fix texts, and
+  `tools/gate/checks/codeowners.mjs` keeps only `--write`; `skills` stays until the product's
+  frontmatter reader refuses what Stage 0's does (#594). So `node tools/gate/run.mjs` alone no
+  longer runs those sixteen; the launcher (`pnpm gate`, `node tools/gate/launch.mjs`) runs every
+  row.
 - **Dead code (`gate:dead-code`, #114).** An unused file or an unused export in `packages/` or
   `tools/` is red, one line each with file, symbol and fix. The check
   (`tools/gate/checks/dead-code.mjs`) parses every module with the TypeScript parser of the judged

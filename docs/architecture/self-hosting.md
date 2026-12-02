@@ -137,7 +137,22 @@
      judge's bundles, `review` the judged tree's git and record with the judge's policy).
      `phase`, `group` and `fix` stayed. Old and new rows gave the same report and exit code on
      the same cases, locally and in CI's layout with git worktrees (`summary.md` of #395).
-     `CHECKS` keeps `codeowners`, `skills`, `corrections` and `evidence`.
+     Done in #593 for `codeowners` and `corrections`: the rows are
+     `{ "id": "codeowners", "use": "aletha/codeowners", "fix": … }` and
+     `{ "id": "corrections", "use": "aletha/corrections", "fix": … }` with the former checks' fix
+     texts (the built-ins' defaults would name `aletha`, not this repository's
+     `node tools/gate/checks/codeowners.mjs --write`); `tools/gate/checks/corrections.mjs` is gone
+     and `codeowners.mjs` keeps only its renderer behind `--write`, pinned to the product's by
+     `fixtures/codeowners/`. Old and new rows gave the same verdict and exit code side by side,
+     locally and in CI's layout, but for wording (`codeowners: ` before `codeowners`' lines, other
+     read and policy errors) and for a file name that is not valid UTF-8, which only Stage 0's
+     `codeowners` refused and which `dead-code`, `repo-files`, `secrets` and `actions-pinned`
+     still refuse (`summary.md` of #593). In CI's layout the built-in renders `pr/`'s own policy,
+     as Stage 0 did: a PR that changes the policy and regenerates `CODEOWNERS` is consistent here,
+     and `protected-paths` judges it with `base/`'s policy. `skills` was meant to go with them
+     (#398) and stays: the built-in accepts a frontmatter value that starts with a YAML
+     indicator, which Stage 0's reader refuses (#594, then a promote). `CHECKS` keeps `skills`
+     and `evidence`.
      `tools/gate/gate-json.test.mjs` lists the swapped rows (`SWAPPED`, each whole and in its
      former place) and holds every other row to `CHECKS`: a swapped id back as a Stage 0 row or
      in `CHECKS`, a swapped row with another built-in, command, phase, fix or autofix, a key of

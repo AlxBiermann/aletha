@@ -99,10 +99,12 @@ status: verified
   (`skills lint: <n> finding(s) in <m> skill(s)`) and without `gate codeowners`' own `  fix:` line
   (the built-in's `omit` pattern; the report's `✖`, `fix:` and `gate:` lines say them); every
   other line, refusals included, stays. On a hand-edited `CODEOWNERS`, bad queue lines and a
-  misnamed skill their reports equal Stage 0's `corrections`, `skills` and `codeowners` checks,
+  misnamed skill their reports equalled Stage 0's `corrections`, `skills` and `codeowners` checks,
   green and red, but for `codeowners`' `codeowners: ` prefix and its fix; on the error paths (a
-  missing `CODEOWNERS`, a missing, invalid or unrenderable policy) only the verdict matches and
-  the wording differs, and `skills` differs in the cases below. Since #141
+  missing `CODEOWNERS`, a missing, invalid or unrenderable policy) only the verdict matched and
+  the wording differed. Stage 0's `codeowners` and `corrections` checks are gone since #593; the
+  test still compares `aletha/skills` with Stage 0's `skills`, byte for byte, until #594, and
+  `skills` differs in the cases below. Since #141
   `gate codeowners --check` lists the files of the tree it runs in with git, so `aletha/codeowners`
   is red in a judged tree that is no git work tree
   (`codeowners: cannot list the tree's files (…); run it in the repository`).
@@ -428,9 +430,8 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   `fail` results whose output is the reason line. For phases it turns Stage 0's own `CHECKS`
   (ids and phases) into a config and compares, for both phases with and without `--only`, the
   product's report with Stage 0's for the checks Stage 0's `selectChecks` picks, and both
-  runners' refusals of an empty selection and of an unknown phase; its `--only` cases name checks
-  still in Stage 0's registry (`skills` since #394, when `secrets` left it; `evidence` and
-  `codeowners` since #395, when `review` left it). For `--root` it resolves a
+  runners' refusals of an empty selection and of an unknown phase; its `--only` cases name the two
+  checks left in Stage 0's registry since #593, `skills` and `evidence`. For `--root` it resolves a
   relative root with Stage 0's `parseArgs` from the judge's directory and compares the product's
   report of checks that print files only the root holds with Stage 0's report of checks reading
   them from the root they are handed. The refusal of a root that is not a directory differs on
@@ -451,11 +452,19 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   (`tools/gate/checks/feature-map.mjs`) ran the same commands through the vendored bundle and is
   gone. Before the swap both gates gave the same report and exit code on this repo, clean, with a
   placeholder in a map, and with a covered file changed alone, also under `--root` in CI's layout.
-  In this repo the running CLI is the vendored bundle of the judging checkout.
+  In this repo the running CLI is the vendored bundle of the judging checkout. Since #593 the rows
+  `codeowners` and `corrections` are the built-ins `aletha/codeowners` and `aletha/corrections`
+  with Stage 0's fix texts as their own `fix`; side by side, locally and in CI's layout, the old
+  and new rows gave the same verdict and exit code on 25 cases but one, the wording differing
+  only on `codeowners`' lines (the `codeowners: ` prefix, its read and policy errors) and on a
+  queue that is a directory. The one: a file name that is not valid UTF-8, which Stage 0's
+  `codeowners` refused and the built-in accepts; `dead-code`, `repo-files`, `secrets` and
+  `actions-pinned` still refuse it. `skills` stays Stage 0's row until #594: the built-in accepts
+  a frontmatter value that starts with a YAML indicator, which Stage 0 refuses.
 - A built-in is a child process, not an in-process call: only a child can be killed at the
   budget's deadline, and the command's `console` output and `process.exitCode` stay its own.
 - `aletha/codeowners` reads the judged tree's `.aletha/policy.json`, not the judge's, as Stage
-  0's `loadPolicy(root)` does: the check asks whether `CODEOWNERS` matches the policy in the same
+  0's `loadPolicy(root)` did: the check asks whether `CODEOWNERS` matches the policy in the same
   tree. Who may merge a policy change is decided by the base branch's policy in
   `protected-paths` and by GitHub reading `CODEOWNERS` from the base branch, so this is no hole.
 - `aletha/skills` runs `skills lint --root .` without a directory, so a missing `.agents/skills`

@@ -11,17 +11,16 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkQueueFile } from "./check.ts";
 
-// `aletha correct check` must give Stage 0's verdict and words on every shared case of
-// `fixtures/corrections/cases.json`: the gate check `corrections` still runs Stage 0, and #397
-// swaps it for this command. Both run each case on a queue file `.aletha/corrections.jsonl`.
+// `aletha correct check` on every shared case of `fixtures/corrections/cases.json`, each run on a
+// queue file `.aletha/corrections.jsonl`: the verdict, the keys and lines each case names, and
+// Stage 0's words (`REFUSALS`), which the command kept when #593 swapped the gate row
+// `corrections` to it and deleted Stage 0's check.
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const QUEUE = ".aletha/corrections.jsonl";
-const STAGE0 = join(REPO_ROOT, "tools/gate/checks/corrections.mjs");
 
 interface LineCase {
   name: string;
@@ -39,11 +38,6 @@ interface FileCase {
 const cases = JSON.parse(
   readFileSync(join(REPO_ROOT, "fixtures/corrections/cases.json"), "utf8"),
 ) as { lines: LineCase[]; files: FileCase[]; missing: { name: string; output: string[] } };
-
-// Imported by URL: tools/ is untyped Stage 0 ESM (and never imports packages/).
-const stage0 = (await import(pathToFileURL(STAGE0).href)) as {
-  check: (root: string) => { status: "pass" | "fail"; output: string };
-};
 
 const temps: string[] = [];
 afterEach(() => {
@@ -71,23 +65,19 @@ interface Verdict {
   lines: string[];
 }
 
-/** Stage 0's and the command's verdict on the queue `content`, and the command's result line. */
+/** The command's verdict on the queue `content`, and its result line. */
 function verdicts(content: string | null) {
   const dir = tempDir();
-  const file = writeQueue(dir, content);
-  const old = stage0.check(dir);
-  const product = checkQueueFile(file, QUEUE);
-  const stage0Verdict: Verdict =
-    old.status === "pass" ? { ok: true, lines: [] } : { ok: false, lines: old.output.split("\n") };
-  const productVerdict: Verdict = product.ok
+  const product = checkQueueFile(writeQueue(dir, content), QUEUE);
+  const verdict: Verdict = product.ok
     ? { ok: true, lines: [] }
     : { ok: false, lines: [...product.problems] };
-  return { stage0: stage0Verdict, product: productVerdict, line: product.ok ? product.line : null };
+  return { product: verdict, line: product.ok ? product.line : null };
 }
 
 const lineText = (c: LineCase) => c.line ?? JSON.stringify(c.entry);
 
-/** The queue lines of `content` as both validators count them. */
+/** The queue lines of `content` as the command counts them. */
 function queueLines(content: string): number {
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   if (lines.at(-1) === "") lines.pop();
@@ -95,18 +85,17 @@ function queueLines(content: string): number {
 }
 
 describe("correct check: the shared cases", () => {
-  it.each(cases.lines)("correct check gives Stage 0's verdict and lines: line $name", (c) => {
+  it.each(cases.lines)("correct check names the keys of the line: $name", (c) => {
     const v = verdicts(`${lineText(c)}\n`);
-    expect(v.product).toEqual(v.stage0);
     expect(v.product.ok).toBe(c.keys.length === 0);
     if (v.product.ok) expect(v.line).toBe("corrections ok: 1 line(s)");
-    else expect(v.product.lines).toHaveLength(c.keys.length);
     for (const line of v.product.lines) expect(line.startsWith(`${QUEUE}:1: `)).toBe(true);
+    const keys = v.product.lines.map((line) => /^[^:]+:1: "([^"]+)" /.exec(line)?.[1] ?? "(line)");
+    expect(keys).toEqual(c.keys);
   });
 
-  it.each(cases.files)("correct check gives Stage 0's verdict and lines: file $name", (c) => {
+  it.each(cases.files)("correct check names the invalid lines of the file: $name", (c) => {
     const v = verdicts(c.content);
-    expect(v.product).toEqual(v.stage0);
     expect(v.product.ok).toBe(c.invalidLines.length === 0);
     if (v.product.ok)
       expect(v.line).toBe(`corrections ok: ${String(queueLines(c.content))} line(s)`);
@@ -114,15 +103,12 @@ describe("correct check: the shared cases", () => {
     expect([...new Set(named)]).toEqual(c.invalidLines);
   });
 
-  it("correct check gives Stage 0's verdict and line: missing file", () => {
-    const v = verdicts(null);
-    expect(v.product).toEqual(v.stage0);
-    expect(v.product).toEqual({ ok: false, lines: cases.missing.output });
+  it("correct check refuses a missing file in Stage 0's words", () => {
+    expect(verdicts(null).product).toEqual({ ok: false, lines: cases.missing.output });
   });
 
-  it("correct check and Stage 0 accept this repo's queue, counting every line", () => {
+  it("correct check accepts this repo's queue, counting every line", () => {
     const queue = readFileSync(join(REPO_ROOT, QUEUE), "utf8");
-    expect(stage0.check(REPO_ROOT).status).toBe("pass");
     expect(checkQueueFile(join(REPO_ROOT, QUEUE), QUEUE)).toEqual({
       ok: true,
       line: `corrections ok: ${String(queueLines(queue))} line(s)`,
@@ -130,7 +116,10 @@ describe("correct check: the shared cases", () => {
   });
 });
 
-/** Every refusal Stage 0's check has: a whole-queue one, then one per queue line. */
+/**
+ * Every refusal Stage 0's check had, in its words (#397 pinned the command to them; the check is
+ * gone since #593): a whole-queue one, then one per queue line.
+ */
 const AT_LINE = String.raw`^\.aletha/corrections\.jsonl:\d+: `;
 const REFUSALS: readonly RegExp[] = [
   /^\.aletha\/corrections\.jsonl is missing; create it empty$/,
@@ -148,20 +137,11 @@ const REFUSALS: readonly RegExp[] = [
 ];
 
 describe("correct check: every refusal is a shared case", () => {
-  it("correct check: Stage 0 has exactly these refusals", () => {
-    // Stage 0 refuses a line with `errors.push(`, a whole file with a `status: "fail"` return of
-    // `check` (one of which returns the line errors): a new refusal of either kind needs a case.
-    const source = readFileSync(STAGE0, "utf8");
-    const lineRefusals = source.match(/errors\.push\(/g)?.length ?? 0;
-    const fails = source.match(/status: "fail"/g)?.length ?? 0;
-    expect(lineRefusals + fails - 1).toBe(REFUSALS.length);
-  });
-
-  it("correct check: the cases make Stage 0 print each refusal, and nothing else", () => {
+  it("correct check: the cases make it print each refusal, and nothing else", () => {
     const printed = [
-      ...cases.lines.map((c) => verdicts(`${lineText(c)}\n`).stage0.lines),
-      ...cases.files.map((c) => verdicts(c.content).stage0.lines),
-      verdicts(null).stage0.lines,
+      ...cases.lines.map((c) => verdicts(`${lineText(c)}\n`).product.lines),
+      ...cases.files.map((c) => verdicts(c.content).product.lines),
+      verdicts(null).product.lines,
     ].flat();
     for (const line of printed) {
       expect(

@@ -29,11 +29,10 @@ describe("phase", () => {
     expect(selectChecks(parseArgs(["--phase", "exec"]))).toEqual({
       error: `--phase exec selects no check (${every})`,
     });
-    const options = parseArgs(["--phase=exec", "--only=corrections,evidence"]);
+    const options = parseArgs(["--phase=exec", "--only=skills,evidence"]);
     expect(options.error).toBeUndefined();
     expect(selectChecks(options)).toEqual({
-      error:
-        "--phase exec with --only selects no check (corrections is static, evidence is static)",
+      error: "--phase exec with --only selects no check (skills is static, evidence is static)",
     });
   });
 
@@ -174,15 +173,14 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
     dir = undefined;
   });
 
-  /** A tree whose correction queue is `content`. */
-  function queue(content) {
+  /** A tree whose skills directory holds the folders `names`, none with a `SKILL.md`. */
+  function skills(...names) {
     dir = mkdtempSync(join(tmpdir(), "gate-row-"));
-    mkdirSync(join(dir, ".aletha"));
-    writeFileSync(join(dir, ".aletha", "corrections.jsonl"), content);
+    for (const name of names) mkdirSync(join(dir, ".agents", "skills", name), { recursive: true });
     return dir;
   }
-  /** Two lines that are not JSON: the check's output has two lines. */
-  const brokenQueue = () => queue("not json\nnor this\n");
+  /** Two skill folders without `SKILL.md`: the check's output has two lines. */
+  const brokenSkills = () => skills("a", "b");
 
   /** `node tools/gate/run.mjs --row <id> --root <root>` as a row runs it. */
   const row = (id, root) =>
@@ -217,17 +215,17 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
       root: dir,
       durations: false,
     });
-    expect(parseArgs(["--row=corrections"]).row).toBe("corrections");
+    expect(parseArgs(["--row=evidence"]).row).toBe("evidence");
   });
 
   it("refuses --only, --phase, --durations, a second id and a second --row", () => {
     for (const argv of [
-      ["--row", "corrections", "--only", "skills"],
-      ["--only", "skills", "--row", "corrections"],
-      ["--row", "corrections", "--phase", "static"],
-      ["--durations", "--row", "corrections"],
-      ["--row", "corrections,skills"],
-      ["--row", "corrections", "--row", "skills"],
+      ["--row", "evidence", "--only", "skills"],
+      ["--only", "skills", "--row", "evidence"],
+      ["--row", "evidence", "--phase", "static"],
+      ["--durations", "--row", "evidence"],
+      ["--row", "evidence,skills"],
+      ["--row", "evidence", "--row", "skills"],
     ]) {
       expect(parseArgs(argv), argv.join(" ")).toEqual({ error: ROW_ALONE });
     }
@@ -266,26 +264,26 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
     expect(runGate({ checks: [multiline], root: ROOT }).report).toBe(
       productReport("x", runRow(multiline).output, "fix x"),
     );
-    const root = brokenQueue();
-    const check = CHECKS.find((c) => c.id === "corrections");
+    const root = brokenSkills();
+    const check = CHECKS.find((c) => c.id === "skills");
     const { output, green } = runRow(check, { root });
     expect(green).toBe(false);
     expect(output.split("\n")).toHaveLength(2);
     expect(runGate({ checks: [check], root }).report).toBe(
-      productReport("corrections", output, check.fix),
+      productReport("skills", output, check.fix),
     );
   });
 
   it("the command judges --root and prints no status, fix or gate line", () => {
-    const result = row("corrections", brokenQueue());
+    const result = row("skills", brokenSkills());
     expect(result.status).toBe(1);
     expect(result.stderr).toBe("");
-    expect(result.stdout).toMatch(/^\.aletha\/corrections\.jsonl:1: invalid JSON \(/);
-    expect(result.stdout).toMatch(/^\.aletha\/corrections\.jsonl:2: invalid JSON \(/m);
-    expect(result.stdout).not.toMatch(/^(✔|✖|–|fix:|gate:)/m);
+    expect(result.stdout).toBe(
+      ".agents/skills/a: missing SKILL.md\n.agents/skills/b: missing SKILL.md\n",
+    );
   });
 
   it("the command exits 0 and prints nothing on a pass", () => {
-    expect(row("corrections", queue(""))).toMatchObject({ status: 0, stdout: "", stderr: "" });
+    expect(row("skills", skills())).toMatchObject({ status: 0, stdout: "", stderr: "" });
   });
 });

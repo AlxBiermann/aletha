@@ -13,9 +13,9 @@
   (CODEOWNERS matches case-sensitively, and no rendering can list every casing). Since #141
   `gate:codeowners` refuses a tree that holds such a file, one line per file naming the protected
   pattern and the fix (rename it to the pattern's case or move it out of `agentPaths`), so the
-  required check `gate` is red and the PR is not mergeable; `aletha gate codeowners --check`
-  applies the same rule over `git ls-files -co --exclude-standard`
-  (`fixtures/codeowners/unowned.json` pins the lines of both). Case is ignored as
+  required check `gate` is red and the PR is not mergeable; `aletha gate codeowners --check`, the
+  command of the row since #593, applies the rule over `git ls-files -co --exclude-standard`
+  (`fixtures/codeowners/unowned.json` pins its lines). Case is ignored as
   `humanMergeFiles` ignores it and, when that finds no pattern, after writing as their letters
   the twelve non-ASCII characters that a Unicode case mapping turns into ASCII letters only (the
   long s, the Kelvin sign, both sharp s, the dotless i, the ligatures U+FB00 to U+FB06): APFS

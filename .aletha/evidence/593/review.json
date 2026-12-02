@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 593,
+  "reviewer": "omp fresh print session (omp -p --no-extensions --no-session, tools read, grep, find, glob, bash): round 1 at 631ebee9 (approve, 3 nits), round 2 at 6670f73e (approve, no findings)",
+  "changedHash": "fef924d3d643081f45033837fc80ee76734989ff93c76864f4b8fb200a888aa5",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/codeowners.test.ts",
+      "line": 196,
+      "summary": "The comment says Stage 0's `unownedProtectedLines` in tools/gate/checks/codeowners.test.mjs also runs these cases, but this diff deletes both; reword it to say the product's `--check` is now the only consumer of fixtures/codeowners/unowned.json (the file is outside the ticket's Scope, so it can go in a follow-up).",
+      "resolution": "wontfix: outside the ticket's Scope; written under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction.ts",
+      "line": 38,
+      "summary": "The comment still calls the deleted tools/gate/checks/corrections.mjs the source of the rules and messages; point it at fixtures/corrections/cases.json and `aletha correct check` instead (outside Scope, and summary.md already notes it).",
+      "resolution": "wontfix: outside the ticket's Scope; written under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/correct.mjs",
+      "line": 324,
+      "summary": "`expectGateAcceptsQueue(repo, …)` runs `correct check --file .aletha/corrections.jsonl` with the same verdict and output that `expectCheck(\"check accepts the collected queue\", …)` asserts on the next line; drop one of the two, or keep the second only for the case without `--file`.",
+      "resolution": "fixed"
+    }
+  ]
+}

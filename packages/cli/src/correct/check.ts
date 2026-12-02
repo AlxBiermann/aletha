@@ -18,8 +18,8 @@ function stage0Problem(
 }
 
 /**
- * Judges the queue file at `path`, named `shown` in every line, with the rules and messages of the
- * Stage 0 check `gate:corrections` (`tools/gate/checks/corrections.mjs`): green with
+ * Judges the queue file at `path`, named `shown` in every line, with the rules and messages of
+ * Stage 0's former check `gate:corrections` (the gate row runs this command since #593): green with
  * `corrections ok: <n> line(s)` (an empty file is `0`), else one problem per line and key in file
  * order. A missing file is red with Stage 0's `<shown> is missing; create it empty`. Only reads.
  */
