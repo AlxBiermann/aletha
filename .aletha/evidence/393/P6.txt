@@ -1,0 +1,3 @@
+$ node tools/gate/launch.mjs --phase static --only test
+--phase static with --only selects no check (test is exec)
+[ELIFECYCLE] Command failed with exit code 1.

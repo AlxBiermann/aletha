@@ -1,0 +1,11 @@
+$ node tools/gate/launch.mjs --only boundaries
+✖ boundaries
+
+✖ boundaries
+error core-no-siblings: packages/core/src/probe.ts → packages/cli/src/index.ts
+
+x 1 dependency violations (1 errors, 0 warnings). 479 modules, 2322 dependencies cruised.
+fix: keep the dependency direction described in docs/architecture/packages.md; node_modules/.bin/depcruise not found (exit 127): run pnpm install
+
+gate: RED (boundaries)
+[ELIFECYCLE] Command failed with exit code 1.

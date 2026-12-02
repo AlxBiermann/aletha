@@ -1,0 +1,6 @@
+$ node tools/gate/launch.mjs --fix --only format,lint
+✔ format
+✔ lint
+
+gate: GREEN
+after the fix: export const x = 1; | export const xs: string[] = [];
