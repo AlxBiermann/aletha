@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/correction*"
   - "packages/core/src/review*"
   - "packages/cli/src/correct/**"
-last_verified: 2026-11-28
+last_verified: 2026-12-02
 status: verified
 ---
 
@@ -15,8 +15,8 @@ status: verified
   (relative to the working directory). A missing queue counts as empty for `add`, `collect` and
   `report`; `add` and `collect` create it and its directory. One JSON object per line:
   `{"date":"YYYY-MM-DD","class":"kebab-case","source":"…","note":"…","rule":null}`.
-- `add`, `collect` and `report` first validate the whole queue with the same rules as the Stage 0
-  check `gate:corrections`: a real `YYYY-MM-DD` date, a kebab-case class, a non-blank source and
+- `add`, `collect` and `report` first validate the whole queue with the same rules as Stage 0's
+  former check `gate:corrections`: a real `YYYY-MM-DD` date, a kebab-case class, a non-blank source and
   note, and a `rule` key that is `null` or a string; no empty line; no line identical to an
   earlier one (`duplicate of line <n>; delete one of them`, what a union merge of two branches
   that added the same line leaves); CRLF and a missing final newline are fine; unknown keys are
@@ -28,13 +28,15 @@ status: verified
   the whole line) on stderr, in file order, and exit 1; else `corrections ok: <n> line(s)` on
   stdout (`0 line(s)` for an empty file) and exit 0. Without `--file` its queue is the one at the
   git repository root and, where git finds no repository, the one in the working directory (a
-  judged tree need not be a repository; Stage 0 needs no git either); a git that cannot run is
-  `correct: cannot run git: <reason>`, exit 1. Unlike the other commands it refuses a missing
-  queue with Stage 0's `<file> is missing; create it empty`; a queue it cannot read as a file (a
-  directory) is `correct check: cannot read <file>: <reason>`. Every refusal Stage 0 has is a case
-  of `fixtures/corrections/cases.json` (the absent queue is its `missing` case);
-  `packages/cli/src/correct/check.test.ts` runs every case through Stage 0's `check` and the
-  command and requires the same verdict and the same lines.
+  judged tree need not be a repository; Stage 0's check needed no git either); a git that cannot
+  run is `correct: cannot run git: <reason>`, exit 1. Unlike the other commands it refuses a
+  missing queue with Stage 0's `<file> is missing; create it empty`; a queue it cannot read as a
+  file (a directory) is `correct check: cannot read <file>: <reason>`. Every refusal Stage 0's
+  check had is a case of `fixtures/corrections/cases.json` (the absent queue is its `missing`
+  case); `packages/cli/src/correct/check.test.ts` runs every case through the command and requires
+  the keys and lines each case names, and every printed line in Stage 0's words (`REFUSALS`), each
+  of them printed by some case. Since #593 the gate row `corrections` runs this command (built-in
+  `aletha/corrections`) and Stage 0's check is gone.
 - `correct add --class <c> --source <s> --note <n>` appends one entry with today's local date and
   `rule: null`, keys in the order the `correct` skill shows; a queue without a final newline gets
   one first. An invalid value exits 1 with `correct add: invalid entry; nothing written` and one
@@ -146,8 +148,8 @@ directories, makes all but the triage copy git repos, and asserts: `report` prin
 exactly `missing-evidence 2` and `check` prints `corrections ok: 5 line(s)`; `add` appends a
 `flaky-test` line with today's date; the same `add` again exits 1 with
 `correct add: line 6 of .aletha/corrections.jsonl is already this entry; nothing written` and
-leaves the queue unchanged (left out when local midnight passed between the two); Stage 0's
-`lintCorrections` accepts the queue, after which `report` prints both classes; on the triage
+leaves the queue unchanged (left out when local midnight passed between the two);
+`correct check --file .aletha/corrections.jsonl`, the gate row's command, accepts the queue, after which `report` prints both classes; on the triage
 queue `report` prints exactly `missing-evidence 2`
 and `triage: 3 entries are unclassified; …`. In the repo copy, before any queue exists, `check`
 exits 1 with `.aletha/corrections.jsonl is missing; create it empty` and creates nothing; the
@@ -155,8 +157,8 @@ triage copy, no git repo, gives the same line, and with its queue copied to
 `.aletha/corrections.jsonl` there `check` prints `corrections ok: 8 line(s)`. In the repo copy
 it then commits, with fixed dates and identity (so fixed SHAs), a base, a commit adding a tagged
 trailing comment on line 2 of `src/app.js`, and a change plus its `git revert`; then
-`collect --since 2026-01-01` adds exactly those two entries as `unclassified` (Stage 0 accepts
-them, `check` prints `corrections ok: 2 line(s)`; their notes start `workaround comment: ` and
+`collect --since 2026-01-01` adds exactly those two entries as `unclassified` (the gate row's
+`correct check --file` accepts them, and `check` prints `corrections ok: 2 line(s)`; their notes start `workaround comment: ` and
 `revert: `), `report` prints only the triage line for two, a second run adds none,
 `--since 2026-11-02` leaves the comment commit out, a GitHub `origin` turns both sources into
 URLs, and `--since 2026-02-30` exits 1. In the invalid copy
@@ -165,7 +167,7 @@ exactly `.aletha/corrections.jsonl:2: "class" must be kebab-case (a-z, 0-9, -)`,
 stays byte-identical. In the reviews copy it commits, in one commit, the #173 record, a record of #9
 whose `major` finding has no resolution and a proof transcript of #173 with a tagged comment;
 `collect` prints the skip line for #9 and adds exactly `<sha>:.aletha/evidence/173/review.json#finding-1`
-and `#finding-2` (Stage 0 accepts the queue; the notes are asserted), nothing from the
+and `#finding-2` (the gate row's `correct check --file` accepts the queue; the notes are asserted), nothing from the
 transcript; a second run, and one after a later commit edits both records, add nothing and print
 the same skip line. In the copy of `fixtures/corrections/github/` (a snapshot of `acme/widgets`
 since 2026-11-01 and a policy with `branchPrefix` `agent/`), made a repo with an `acme/widgets`
@@ -183,7 +185,7 @@ record).
 - `check` speaks Stage 0's format (`<file>:<line>: "<key>" <message>`), the other commands their
   own (`<file>:<line>: <key>: <message>` under `correct: <file> is invalid; nothing written`): a
   script that reads problem lines must know which command printed them. `check` is the command
-  #390 wraps as the gate built-in `aletha/corrections`.
+  #390 wraps as the gate built-in `aletha/corrections`, this repo's row `corrections` since #593.
 - Idempotence is by `source` string, with one exception: a review-finding source compares with
   its evidence root read as the current one (#448), so the same finding committed under a former
   root (`<sha>:.aletha/evidence/<N>/review.json#finding-<i>` after #449) and a queue line that

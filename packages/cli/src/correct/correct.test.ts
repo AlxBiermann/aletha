@@ -15,8 +15,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { EVIDENCE_ROOT, WORKAROUND_TAGS, newCorrections } from "@aletha/core";
+import {
+  CorrectionError,
+  EVIDENCE_ROOT,
+  WORKAROUND_TAGS,
+  newCorrections,
+  parseCorrectionQueue,
+} from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { collectFromHistory } from "./correct.ts";
 
@@ -25,10 +30,19 @@ const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const QUEUE = ".aletha/corrections.jsonl";
 const [HACK, WORKAROUND, XXX, FIXME] = WORKAROUND_TAGS;
 
-// Imported by URL: tools/ is untyped Stage 0 ESM (and never imports packages/).
-const stage0 = (await import(
-  pathToFileURL(join(REPO_ROOT, "tools/gate/checks/corrections.mjs")).href
-)) as { lintCorrections: (content: string) => string[] };
+/**
+ * The problems the gate row `corrections` (`aletha correct check`, #593) finds in the queue text
+ * `queue`: one message per issue, none when the queue passes.
+ */
+function queueProblems(queue: string): string[] {
+  try {
+    parseCorrectionQueue(queue);
+    return [];
+  } catch (error) {
+    if (!(error instanceof CorrectionError)) throw error;
+    return error.issues.map(({ line, message }) => `${String(line)}: ${message}`);
+  }
+}
 
 const temps: string[] = [];
 afterEach(() => {
@@ -144,7 +158,7 @@ function add(cwd: string, ...args: string[]) {
 const SOURCE = "https://github.com/AlxBiermann/aletha/issues/1";
 
 describe("aletha correct add", () => {
-  it("P1: appends a line Stage 0 accepts, after the existing ones, with today's date and rule null", () => {
+  it("P1: appends a line the gate accepts, after the existing ones, with today's date and rule null", () => {
     const dir = tempDir();
     const existing = entry("missing-evidence", "https://github.com/o/r/pull/1");
     // No final newline: add must not glue its line onto the last one.
@@ -165,7 +179,7 @@ describe("aletha correct add", () => {
     });
     const queue = read(join(dir, "queue.jsonl"));
     expect(queue).toBe(`${existing}\n${added}\n`);
-    expect(stage0.lintCorrections(queue)).toEqual([]);
+    expect(queueProblems(queue)).toEqual([]);
   });
 
   it("P1: creates a missing queue and its directory", () => {
@@ -188,7 +202,7 @@ describe("aletha correct add", () => {
     expect(ok.code).toBe(0);
     const queue = read(join(dir, "a/b/q.jsonl"));
     expect(lines(queue)).toHaveLength(1);
-    expect(stage0.lintCorrections(queue)).toEqual([]);
+    expect(queueProblems(queue)).toEqual([]);
   });
 
   it("P1: without --file writes .aletha/corrections.jsonl at the repo root, also from a subdirectory", () => {
@@ -222,7 +236,7 @@ describe("aletha correct add", () => {
       "unclassified",
       "dismissed",
     ]);
-    expect(stage0.lintCorrections(queue)).toEqual([]);
+    expect(queueProblems(queue)).toEqual([]);
   });
 
   it("P1: writes through a symlinked queue to its target, keeping the target's mode, no temp file left", () => {
@@ -311,7 +325,7 @@ describe("aletha correct collect: reverts", () => {
       },
     ]);
     expect(queue).not.toContain(oldRevert);
-    expect(stage0.lintCorrections(queue)).toEqual([]);
+    expect(queueProblems(queue)).toEqual([]);
 
     const second = aletha(repo, "collect", "--since", "2026-01-01");
     expect(second.code).toBe(0);
@@ -655,7 +669,7 @@ describe("aletha correct collect: review record", () => {
         rule: null,
       },
     ]);
-    expect(stage0.lintCorrections(queue)).toEqual([]);
+    expect(queueProblems(queue)).toEqual([]);
     const second = aletha(repo, "collect", "--since", "2026-01-01");
     expect(second.stdout).toBe(
       `${skipped}\ncorrect collect: 0 entries added to ${QUEUE} (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01\n`,
@@ -992,7 +1006,7 @@ describe("aletha correct collect --github", () => {
         rule: null,
       },
     ]);
-    expect(stage0.lintCorrections(queue)).toEqual([]);
+    expect(queueProblems(queue)).toEqual([]);
     expect(readdirSync(join(repo, ".aletha")).sort()).toEqual(["corrections.jsonl", "policy.json"]);
 
     const second = aletha(repo, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);

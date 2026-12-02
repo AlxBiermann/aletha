@@ -60,8 +60,7 @@
     },
     {
       "id": "codeowners",
-      "phase": "static",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row codeowners --root \"$ALETHA_GATE_ROOT\"",
+      "use": "aletha/codeowners",
       "fix": "regenerate it: node tools/gate/checks/codeowners.mjs --write, and commit .github/CODEOWNERS; a policy without codeOwner and agentPaths predates them: git merge origin/main"
     },
     {
@@ -78,8 +77,7 @@
     },
     {
       "id": "corrections",
-      "phase": "static",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row corrections --root \"$ALETHA_GATE_ROOT\"",
+      "use": "aletha/corrections",
       "fix": "line format: see the `correct` skill"
     },
     {

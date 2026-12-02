@@ -69,16 +69,17 @@
   the lines its `omit` pattern matches (`skills lint`'s count line, `gate codeowners`' own
   `  fix:` line), which the report's `✖`, `fix:` and `gate:` lines already say. The default
   `fix` is Stage 0's text for `corrections` and `skills`, and for `codeowners` the product's
-  regeneration command; a row may set its own. Against Stage 0 (`run-builtin.test.ts`): on a
+  regeneration command; a row may set its own. Against Stage 0, side by side before #593: on a
   hand-edited `CODEOWNERS`, bad queue lines and a misnamed skill the same report, green and red,
-  but for `codeowners`' `codeowners: ` prefix and fix line; on the error paths (a missing
-  `CODEOWNERS`, a missing, invalid or unrenderable policy) the same verdict in other words;
-  `codeowners` still reads a symlinked `CODEOWNERS` through the link, which Stage 0 refuses
-  (#139); and `skills` differs in the six cases of `fixtures/skills/cases/README.md` (more
-  lenient on folded and literal block-scalar descriptions, stricter on a ` #` comment after a
-  plain value and on a duplicate key, other wording for a missing frontmatter and broken YAML),
-  none of which this repository's five skills use. The rows switch to them in #396, #397 and
-  #398, after the promote (#391).
+  but for `codeowners`' `codeowners: ` prefix and fix line; on the error paths (a missing,
+  symlinked or directory `CODEOWNERS`, a missing, invalid or unrenderable policy) the same verdict
+  in other words; a file name that is not valid UTF-8 only Stage 0's `codeowners` refused (the
+  rows `dead-code`, `repo-files`, `secrets` and `actions-pinned` refuse it too); and `skills`
+  differs in the cases of `fixtures/skills/cases/README.md` (more lenient on folded and literal
+  block-scalar descriptions, other wording for a missing frontmatter, broken YAML and a duplicate
+  key) and on a value that starts with a YAML indicator, which only Stage 0 refuses (#594). This
+  repository's rows `codeowners` and `corrections` run the built-ins since #593, with Stage 0's
+  fix texts as their own `fix`; `skills` waits for #594 and a promote.
 - **The built-in for the group `evidence` (#400).** `aletha/evidence` runs `evidence check`, one
   more `BUILTINS` entry started the same way (the running CLI's own entry, static, fail closed on
   the result line `^evidence ok: `). It is what Stage 0's gate check `evidence`

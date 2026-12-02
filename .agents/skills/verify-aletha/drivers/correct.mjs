@@ -1,17 +1,14 @@
 // Driver of features/correct.md: `aletha correct add|check|collect|report`. Contract: ../SKILL.md.
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import {
   DriveFailure,
   OWNER_MARKER,
-  ROOT,
   commitAt,
   expectExact,
   expectRun,
   gitAt,
   initRepo,
-  node,
   withFixtures,
 } from "../scripts/drive.mjs";
 
@@ -25,28 +22,19 @@ export const fixtures = [
   "corrections/github/.aletha/policy.json",
 ];
 
-/** Lints a queue file with Stage 0's `lintCorrections`; prints the errors as JSON. */
-const STAGE0_LINT_QUEUE = `
-const [module, file] = process.argv.slice(1);
-const { lintCorrections } = await import(module);
-const { readFileSync } = await import("node:fs");
-process.stdout.write(JSON.stringify(lintCorrections(readFileSync(file, "utf8"))));
-`;
-
-/** Asserts that the Stage 0 check `tools/gate/checks/corrections.mjs` accepts the queue at `file`. */
-function expectStage0AcceptsQueue(dir, file) {
-  console.log(`## Stage 0 accepts the queue the CLI wrote`);
-  const module = pathToFileURL(join(ROOT, "tools/gate/checks/corrections.mjs")).href;
-  const result = node(["--input-type=module", "-e", STAGE0_LINT_QUEUE, module, file], dir);
-  let errors;
-  try {
-    errors = JSON.parse(result.stdout);
-  } catch {
-    throw new DriveFailure(`Stage 0 lint failed (exit ${result.code}): ${result.stderr.trim()}`);
-  }
-  if (errors.length > 0) throw new DriveFailure(`Stage 0 rejects ${file}: ${errors.join("; ")}`);
+/**
+ * Asserts that `correct check`, the command of the gate row `corrections` (built-in
+ * `aletha/corrections`, #593), accepts the queue at `file` of `dir`, counting every line.
+ */
+function expectGateAcceptsQueue(dir, file) {
   const lines = readFileSync(join(dir, file), "utf8").split("\n").length - 1;
-  console.log(`tools/gate/checks/corrections.mjs: ${file} ok (${lines} lines)\nok\n`);
+  expectExact({
+    label: "the gate row corrections accepts the queue the CLI wrote",
+    args: ["correct", "check", "--file", file],
+    cwd: dir,
+    exit: 0,
+    out: `corrections ok: ${lines} line(s)\n`,
+  });
 }
 
 /** The line `report` ends with while `count` entries are unclassified. */
@@ -105,7 +93,7 @@ function driveReviewRecords(reviews, tag) {
       "",
     ].join("\n"),
   });
-  expectStage0AcceptsQueue(reviews, ".aletha/corrections.jsonl");
+  expectGateAcceptsQueue(reviews, ".aletha/corrections.jsonl");
   expectQueuedNotes(reviews, ".aletha/corrections.jsonl", [
     "unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:121: The budget can be overrun. `executeCheck` resolves only on `close`, so a process that leaves the check's group (setsid, or `spawn(..., {…",
     "unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:81: Killing the gate leaves the running check behind. Each check runs in its own process group (`detached: true`), so Ctrl-C, or a hook runne…",
@@ -166,7 +154,7 @@ function driveGithubSnapshot(github) {
       "",
     ].join("\n"),
   });
-  expectStage0AcceptsQueue(github, ".aletha/corrections.jsonl");
+  expectGateAcceptsQueue(github, ".aletha/corrections.jsonl");
   expectQueuedNotes(github, ".aletha/corrections.jsonl", [
     `unclassified closed agent PR: #7 (${branchPrefix}7-retry-the-login) closed without merge`,
     "unclassified changes requested: on agent PR #8",
@@ -284,7 +272,7 @@ export default function drive() {
         throw new DriveFailure(`add wrote ${last}, expected ${expected.join(" or ")}`);
       }
       expectRepeatedAddRefused(queue, flaky, last, localToday());
-      expectStage0AcceptsQueue(queue, ".aletha/corrections.jsonl");
+      expectGateAcceptsQueue(queue, ".aletha/corrections.jsonl");
       expectExact({
         label: "report now lists both classes, by name at equal counts",
         args: ["correct", "report"],
@@ -333,7 +321,7 @@ export default function drive() {
           "",
         ].join("\n"),
       });
-      expectStage0AcceptsQueue(repo, ".aletha/corrections.jsonl");
+      expectGateAcceptsQueue(repo, ".aletha/corrections.jsonl");
       expectCheck("check accepts the collected queue", repo, 0, "corrections ok: 2 line(s)");
       expectQueuedNotes(repo, ".aletha/corrections.jsonl", [
         `unclassified workaround comment: ${tag} comment added in src/app.js:2: the API drops the first call`,

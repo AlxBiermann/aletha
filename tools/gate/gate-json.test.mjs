@@ -78,7 +78,9 @@ const judgeCommand = (path) => `node "$ALETHA_GATE_JUDGE/${path}" check --root "
  * `format`, `lint` and `boundaries` run the judged tree's tool, `typecheck` and `test` a script of
  * the judge. `pnpm gate --fix` runs the `autofix` of `format` and `lint`, Stage 0's former `--fix`.
  * Since #394 `dead-code`, `repo-files`, `secrets` and `actions-pinned` run a script of the judge
- * with the former checks' fix texts, and since #395 `agents-md`, `ratchet` and `review` too.
+ * with the former checks' fix texts, and since #395 `agents-md`, `ratchet` and `review` too. Since
+ * #593 `codeowners` and `corrections` name built-ins with the former checks' fix texts, which
+ * replace the built-ins' defaults (`codeowners` keeps naming this repository's `--write`).
  */
 const SWAPPED = [
   {
@@ -151,12 +153,28 @@ const SWAPPED = [
     },
   },
   {
+    after: "actions-pinned",
+    row: {
+      id: "codeowners",
+      use: "aletha/codeowners",
+      fix: "regenerate it: node tools/gate/checks/codeowners.mjs --write, and commit .github/CODEOWNERS; a policy without codeOwner and agentPaths predates them: git merge origin/main",
+    },
+  },
+  {
     after: "skills",
     row: {
       id: "agents-md",
       phase: "static",
       run: judgeScript("agents-md"),
       fix: "add the enforcer or delete the rule",
+    },
+  },
+  {
+    after: "agents-md",
+    row: {
+      id: "corrections",
+      use: "aletha/corrections",
+      fix: "line format: see the `correct` skill",
     },
   },
   {
@@ -427,9 +445,9 @@ describe("rejecting cases", () => {
   });
 
   it("a row without its phase, which the product would read as exec", () => {
-    const config = withRow("codeowners", (row) => without(row, "phase"));
+    const config = withRow("skills", (row) => without(row, "phase"));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      "row codeowners: phase (none), Stage 0 has static",
+      "row skills: phase (none), Stage 0 has static",
     ]);
   });
 
@@ -470,11 +488,11 @@ describe("rejecting cases", () => {
       `row skills: fix ignore it, Stage 0 has ${CHECKS.find((check) => check.id === "skills").fix}`,
     ]);
     const unfixed = CHECKS.map((check) =>
-      check.id === "corrections" ? { ...check, fix: null } : check,
+      check.id === "evidence" ? { ...check, fix: null } : check,
     );
-    const corrections = CHECKS.find((check) => check.id === "corrections").fix;
+    const evidence = CHECKS.find((check) => check.id === "evidence").fix;
     expect(gateJsonProblems(mirror(CHECKS), unfixed)).toEqual([
-      `row corrections: fix ${corrections}, Stage 0 has (none)`,
+      `row evidence: fix ${evidence}, Stage 0 has (none)`,
     ]);
     const dropped = withRow("skills", (row) => without(row, "fix"));
     expect(gateJsonProblems(dropped, CHECKS)).toEqual([
@@ -609,6 +627,15 @@ describe("rejecting cases", () => {
         `row ${id}: run ${rowCommand(id)}, expected ${run}`,
       ]);
     }
+    for (const id of ["codeowners", "corrections"]) {
+      const { fix, use } = SWAPPED.find(({ row }) => row.id === id).row;
+      const back = withRow(id, () => mirrorRow({ id, phase: "static", fix }));
+      expect(gateJsonProblems(back, CHECKS)).toEqual([
+        `row ${id}: unexpected key phase, swapped to ${use}`,
+        `row ${id}: unexpected key run, swapped to ${use}`,
+        `row ${id}: use (none), expected ${use}`,
+      ]);
+    }
   });
 
   it("a swapped row that names another built-in, or carries a fix of its own", () => {
@@ -616,9 +643,27 @@ describe("rejecting cases", () => {
     expect(gateJsonProblems(other, CHECKS)).toEqual([
       "row map-drift: use aletha/map-lint, expected aletha/map-drift",
     ]);
+    const corrections = withRow("corrections", (row) => ({ ...row, use: "aletha/codeowners" }));
+    expect(gateJsonProblems(corrections, CHECKS)).toEqual([
+      "row corrections: use aletha/codeowners, expected aletha/corrections",
+    ]);
     const fixed = withRow("feature-map", (row) => ({ ...row, fix: "ignore it" }));
     expect(gateJsonProblems(fixed, CHECKS)).toEqual([
       "row feature-map: unexpected key fix, swapped to aletha/map-lint",
+    ]);
+  });
+
+  it("a built-in row with another fix than the former check's, or without it", () => {
+    const fixOf = (id) => SWAPPED.find(({ row }) => row.id === id).row.fix;
+    const other = withRow("codeowners", (row) => ({ ...row, fix: "ignore it" }));
+    expect(gateJsonProblems(other, CHECKS)).toEqual([
+      `row codeowners: fix ignore it, expected ${fixOf("codeowners")}`,
+    ]);
+    // Without its fix the row would print the built-in's default, which names `aletha`, not
+    // this repository's `--write`.
+    const dropped = withRow("corrections", (row) => without(row, "fix"));
+    expect(gateJsonProblems(dropped, CHECKS)).toEqual([
+      `row corrections: fix (none), expected ${fixOf("corrections")}`,
     ]);
   });
 
@@ -714,11 +759,15 @@ describe("rejecting cases", () => {
       { id: "repo-files", phase: "static", fix: "delete CLAUDE.md" },
       { id: "review", phase: "static", fix: "review it" },
       { id: "agents-md", phase: "static", fix: "add the enforcer" },
+      { id: "codeowners", phase: "static", fix: "regenerate it" },
+      { id: "corrections", phase: "static", fix: "line format" },
     ];
     expect(gateJsonProblems(mirror(CHECKS), back)).toEqual([
       "Stage 0 check test: swapped to its own command; remove it from CHECKS",
       "Stage 0 check repo-files: swapped to its own command; remove it from CHECKS",
+      "Stage 0 check codeowners: swapped to aletha/codeowners; remove it from CHECKS",
       "Stage 0 check agents-md: swapped to its own command; remove it from CHECKS",
+      "Stage 0 check corrections: swapped to aletha/corrections; remove it from CHECKS",
       "Stage 0 check map-drift: swapped to aletha/map-drift; remove it from CHECKS",
       "Stage 0 check review: swapped to its own command; remove it from CHECKS",
     ]);
@@ -731,6 +780,9 @@ describe("rejecting cases", () => {
     const secretsless = mirror(CHECKS);
     secretsless.checks = secretsless.checks.filter((row) => row.id !== "secrets");
     expect(gateJsonProblems(secretsless, CHECKS)).toEqual(["no row for swapped check secrets"]);
+    const uncorrected = mirror(CHECKS);
+    uncorrected.checks = uncorrected.checks.filter((row) => row.id !== "corrections");
+    expect(gateJsonProblems(uncorrected, CHECKS)).toEqual(["no row for swapped check corrections"]);
     const moved = mirror(CHECKS);
     const ids = moved.checks.map((row) => row.id);
     moved.checks = [

@@ -80,10 +80,11 @@
     outside the allowlist of either policy that has one, so a branch can narrow but never widen it
     for its own files), and the gate check `codeowners` (phase `static`), which requires
     `.github/CODEOWNERS` to equal the rendering of the judged tree's policy and names the first
-    differing line; `node tools/gate/checks/codeowners.mjs --write` regenerates it. That check
-    renders with a Stage 0 copy of `renderCodeowners` in `tools/gate/checks/codeowners.mjs`, not
-    through the bundle: the merge decision it must agree with is Stage 0 code already (the
-    workflow and `ship`), the judge then loads no PR code and needs no re-promote, and the shared
-    fixtures hold both renderers to the same bytes. GitHub reads CODEOWNERS from the PR's base
+    differing line; `node tools/gate/checks/codeowners.mjs --write` regenerates it. Until #593
+    that check rendered with the Stage 0 copy of `renderCodeowners` in
+    `tools/gate/checks/codeowners.mjs`; since then the row is the built-in `aletha/codeowners`
+    (`aletha gate codeowners --check` of the judge's vendored bundle, which reads the judged tree
+    as data and loads none of its code), and the Stage 0 copy stays only behind `--write`. The
+    shared fixtures hold both renderers to the same bytes. GitHub reads CODEOWNERS from the PR's base
     branch, so a PR cannot exempt itself by editing it. The file decides merges through the `main`
     ruleset's code-owner review ([Code-owner enforcement](code-owner-enforcement.md)).

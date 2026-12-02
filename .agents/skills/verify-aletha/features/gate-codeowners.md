@@ -6,7 +6,7 @@ covers:
   - "packages/cli/src/gate/codeowners*"
   - "packages/cli/src/gate/agent-paths-cases.test.ts"
   - "packages/cli/src/gate/index.ts"
-last_verified: 2026-11-25
+last_verified: 2026-12-02
 status: verified
 ---
 
@@ -39,7 +39,7 @@ status: verified
   the read error, exit 1.
 - `--check` accepts only a regular file (#139, folded into #141): a symlink or a directory at
   `<file>` exits 1 with `codeowners: <file> must be a regular file, not a symlink or directory`
-  (`lstat`, as Stage 0's check does). GitHub reads a symlink's blob, which is its target path, not
+  (`lstat`, as Stage 0's check did). GitHub reads a symlink's blob, which is its target path, not
   the file it points to.
 - `--check` refuses a tree with a case variant of a protected name inside `agentPaths` (#141).
   After the comparison passed it lists the files of the working directory with
@@ -63,15 +63,14 @@ status: verified
   `codeowners: --check lists a work tree from its top level; the working directory is <path> below it`.
   Printing the rendering (no `--check`) lists nothing and needs no git.
 - `fixtures/codeowners/unowned.json` holds the shared cases of that rule: a policy, path lists
-  and the expected lines. Stage 0's `unownedProtectedLines` (`tools/gate/checks/codeowners.mjs`,
-  run by the gate check `codeowners` over the committable paths) and this command (over a git
-  index built from the lists) give the same lines.
-- `fixtures/codeowners/` pins the exact text Stage 0 produces too: `policy.json` and its expected
-  `CODEOWNERS`, and `refused.json` with the refusals and their exact issue lines. Since #128 the
-  Stage 0 renderer `tools/gate/checks/codeowners.mjs` renders this repo's `.github/CODEOWNERS`
-  (`--write`), and the gate check `codeowners` requires the committed file to equal it; the product
-  tests compare both renderers on this repo's policy, so `--check .github/CODEOWNERS` passes
-  wherever the gate does.
+  and the expected lines; this command (over a git index built from the lists) prints them. Stage
+  0's `unownedProtectedLines` printed the same until #593 removed Stage 0's check.
+- `fixtures/codeowners/` pins the exact text Stage 0's renderer produces too: `policy.json` and
+  its expected `CODEOWNERS`, and `refused.json` with the refusals and their exact issue lines.
+  Since #128 `node tools/gate/checks/codeowners.mjs --write` renders this repo's
+  `.github/CODEOWNERS`, and the product tests compare both renderers on this repo's policy. Since
+  #593 this repo's gate row `codeowners` is this command's built-in `aletha/codeowners`
+  (`--check .github/CODEOWNERS` in the judged tree, with the row's own fix naming `--write`).
 
 ## How to get to it (user POV)
 
