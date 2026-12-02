@@ -1,0 +1,14 @@
+$ node tools/gate/launch.mjs --only actions-pinned
+✖ actions-pinned
+
+✖ actions-pinned
+.github/workflows/gate.yml:40: actions/checkout@v7 is not pinned to a commit SHA; pin <owner>/<repo>@<40-hex commit sha> # <tag>
+.github/workflows/gate.yml:50: actions/checkout@v7 is not pinned to a commit SHA; pin <owner>/<repo>@<40-hex commit sha> # <tag>
+.github/workflows/gate.yml:158: actions/checkout@v7 is not pinned to a commit SHA; pin <owner>/<repo>@<40-hex commit sha> # <tag>
+.github/workflows/gate.yml:266: actions/checkout@v7 is not pinned to a commit SHA; pin <owner>/<repo>@<40-hex commit sha> # <tag>
+.github/workflows/gate.yml:331: actions/checkout@v7 is not pinned to a commit SHA; pin <owner>/<repo>@<40-hex commit sha> # <tag>
+.github/workflows/gate.yml:365: actions/checkout@v7 is not pinned to a commit SHA; pin <owner>/<repo>@<40-hex commit sha> # <tag>
+fix: pin each action by commit SHA with its tag in a trailing comment; the SHA: gh api repos/<owner>/<repo>/commits/<tag> --jq .sha
+
+gate: RED (actions-pinned)
+[ELIFECYCLE] Command failed with exit code 1.

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 394,
+  "reviewer": "omp fresh print session (omp -p --no-extensions --no-session, tools read, grep, find, glob, bash): review at f646efa0 (approve, 2 nits)",
+  "changedHash": "a485c6dd7beeb98cfc05b9d45fe10e86f0b2ed21f20244c23cf75be75e2bc5da",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/394/summary.md",
+      "line": null,
+      "summary": "The summary says `tools/gate/run-report.test.mjs` names `skills` where it named `secrets`, but its refusal cases at lines 35-36 still pass `secrets` (`[\"--onlyx\", \"secrets\"]`, `[\"secrets\"]`); those cases only test the refusal and still pass, so either reword the summary bullet or change the two words to `skills`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/tool.mjs",
+      "line": 58,
+      "summary": "`checkRow` repeats the throw-to-red mapping that `runCheck` in `tools/gate/run.mjs` (line 205) already does for `runRow`, so the stack-as-output rule now lives in two places; have one call the other, or name the duplication in a comment so the two cannot drift apart.",
+      "resolution": "wontfix: the scripts must not import Stage 0's runner (it loads every remaining check and goes in #404), and `runCheck` also times the check; the try/catch is three lines that disappear with run.mjs"
+    }
+  ]
+}

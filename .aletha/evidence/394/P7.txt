@@ -1,0 +1,11 @@
+✖ dead-code
+
+✖ dead-code
+tools/gate/checks/dead-code-graph.mjs: unused file, no entry point reaches it: delete it, or import it
+tools/gate/checks/dead-code-parse.mjs: unused file, no entry point reaches it: delete it, or import it
+tools/gate/checks/tool.mjs:57: export checkRow is unused: delete it, or use it
+tools/lib/git.mjs:36: export deletedPaths is unused: delete it, or use it
+tools/lib/sh.mjs:180: export probeUnused is unused: delete it, or use it
+fix: delete the unused export or file, or use it; a file that runs on its own (a bin, a script a command runs, a test helper) is an entry in tools/gate/checks/dead-code.json with its reason (protected, human-merged)
+
+gate: RED (dead-code)

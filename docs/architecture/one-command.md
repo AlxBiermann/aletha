@@ -39,7 +39,9 @@
   without `--root` is the checkout's own runner on the checkout; `feature-map` and `map-drift`
   are the built-ins `aletha/map-lint` and `aletha/map-drift` since #392, and since #393
   `format`, `lint` and `boundaries` run the tree's tool and `typecheck` and `test` the judge's
-  scripts `tools/gate/checks/typecheck.mjs` and `tools/gate/checks/test.mjs`;
+  scripts `tools/gate/checks/typecheck.mjs` and `tools/gate/checks/test.mjs`, since #394
+  `dead-code`, `repo-files`, `secrets` and `actions-pinned` the judge's
+  `tools/gate/checks/<id>.mjs`;
   [Self-hosting](self-hosting.md)) one check after another within the config's `budgetSeconds`
   of 150, leaving out the checks the config's `stop.skip` names: here `test` (#561), so the stop
   gate runs the 17 `static` rows, the same checks as CI's `gate`, and the suite runs in pre-push
@@ -73,14 +75,16 @@
     `tools/vendor/aletha.mjs` it runs, the `.aletha/gate.json` whose static rows it selects, the
     policy, and the scripts each row calls with `ALETHA_GATE_JUDGE` set to `base/`
     (`node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`, and
-    `tools/gate/checks/typecheck.mjs` for `typecheck`). A PR that
+    `node "$ALETHA_GATE_JUDGE/tools/gate/checks/<id>.mjs" --root "$ALETHA_GATE_ROOT"` for
+    `typecheck`, `dead-code`, `repo-files`, `secrets` and `actions-pinned`; the `repo-files`
+    step runs that script of `base/`, which needs nothing installed in `base/` or `pr/`). A PR that
     drops or weakens a row of its own `.aletha/gate.json`, or changes its own launcher, bundle or
     `tools/`, is still judged by the default branch's ([Base judges PR](base-judges-pr.md)). There
     is no bootstrap any more (#77): a `base/` without `tools/gate/launch.mjs` fails the first
     step. Both gate steps pipe the launcher's output through `tee` and are green only on exit 0
     with `gate: GREEN` as the last line, a second guard behind the launcher's own (it exits 1 when
     the bundle exits 0 without that line, and appends a line naming the cause). The job executes
-    the base's launcher, bundle and Stage 0 code (dependency-free, so `base/` needs no install),
+    the base's launcher, bundle, Stage 0 code and scripts (dependency-free, so `base/` needs no install),
     the tool packages from `pr/node_modules` (pinned by the protected `pnpm-lock.yaml` and root
     `package.json`, so they differ from `main` only in a human-merged PR; the `repo-files` step
     keeps committed `node_modules` entries out, since dependency-cruiser loads its optional

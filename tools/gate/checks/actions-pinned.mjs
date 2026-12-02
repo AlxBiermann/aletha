@@ -14,8 +14,13 @@
 // ASCII spaces; before a comment (` #`) only printable ASCII is allowed. NUL, U+FFFD, a lone CR,
 // U+0085, U+2028, U+2029 and a BOM after the start are refused anywhere: YAML parsers differ on
 // which of them end a line.
+//
+// The `actions-pinned` row of `.aletha/gate.json` runs this file of the judge
+// (`$ALETHA_GATE_JUDGE`, #394), Stage 0's check before.
+// Usage: node tools/gate/checks/actions-pinned.mjs --root <dir>
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
+import { checkRow, main } from "./tool.mjs";
 import { committablePaths, deletedPaths } from "../../lib/git.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 
@@ -211,3 +216,5 @@ export function check(root = ROOT) {
     ? { status: "pass", output: `${files.length} workflow and action files ok` }
     : { status: "fail", output: problems.join("\n") };
 }
+
+if (import.meta.main) main("actions-pinned.mjs", checkRow(check));

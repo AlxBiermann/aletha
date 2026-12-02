@@ -37,25 +37,25 @@
     {
       "id": "dead-code",
       "phase": "static",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row dead-code --root \"$ALETHA_GATE_ROOT\"",
+      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/checks/dead-code.mjs\" --root \"$ALETHA_GATE_ROOT\"",
       "fix": "delete the unused export or file, or use it; a file that runs on its own (a bin, a script a command runs, a test helper) is an entry in tools/gate/checks/dead-code.json with its reason (protected, human-merged)"
     },
     {
       "id": "repo-files",
       "phase": "static",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row repo-files --root \"$ALETHA_GATE_ROOT\"",
+      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/checks/repo-files.mjs\" --root \"$ALETHA_GATE_ROOT\"",
       "fix": "agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one. Delete or untrack node_modules paths"
     },
     {
       "id": "secrets",
       "phase": "static",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row secrets --root \"$ALETHA_GATE_ROOT\"",
+      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/checks/secrets.mjs\" --root \"$ALETHA_GATE_ROOT\"",
       "fix": "remove the secret (and revoke it if real); tests and proofs build secret-shaped strings at run time"
     },
     {
       "id": "actions-pinned",
       "phase": "static",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row actions-pinned --root \"$ALETHA_GATE_ROOT\"",
+      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/checks/actions-pinned.mjs\" --root \"$ALETHA_GATE_ROOT\"",
       "fix": "pin each action by commit SHA with its tag in a trailing comment; the SHA: gh api repos/<owner>/<repo>/commits/<tag> --jq .sha"
     },
     {

@@ -30,6 +30,17 @@
     Separators are ASCII spaces; before a comment (` #`) only printable ASCII is allowed; NUL,
     U+FFFD, a lone CR, U+0085, U+2028, U+2029 and a BOM after the start are refused anywhere,
     since YAML parsers disagree on them. Each finding names the construct and how to rewrite it.
+  - Both, and `gate:repo-files` (no `CLAUDE.md`, no paths that differ only by case, no tracked
+    `node_modules`), are this repository's scripts for good (#248). Since #394 their rows of
+    `.aletha/gate.json` run the judge's script on its own,
+    `node "$ALETHA_GATE_JUDGE/tools/gate/checks/<id>.mjs" --root "$ALETHA_GATE_ROOT"`, instead of
+    Stage 0's runner, so CI's job `gate` judges a PR with the default branch's script, never the
+    PR's copy. Each prints its findings and exits 1, or exits 0 printing nothing (a skip: its
+    reason), through `tools/gate/checks/tool.mjs`; a check that throws is red with its error. None
+    of them needs `node_modules` in the judge or the judged tree, so the job runs `repo-files`
+    before it installs `pr/`. File names and contents are data: names come from
+    `git ls-files -z`, nothing of the tree runs; `secrets` skips symlinks, `actions-pinned` reads a
+    workflow that is a symlink through the link, as Stage 0 did.
   - Job `workflow-lint` runs zizmor (version and wheel hash pinned in the workflow; Python with
     `-I`, so no file of the PR checkout is importable) on the PR head's `.github/` with `--offline`
     (no token, no API lookups) and `--no-config` (a PR could add a config file). Exceptions are

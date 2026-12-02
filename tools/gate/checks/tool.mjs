@@ -1,8 +1,10 @@
-// What the gate's two script rows share (#393), `typecheck.mjs` and `test.mjs`: their argument
-// `--root <dir>` (the judged tree, `$ALETHA_GATE_ROOT`), the judged tree's own tool binary
-// (`<root>/node_modules/.bin/<name>`, pinned by its protected lockfile) run in that tree with
-// colour off, and the row's output: only a red check's output or a skip's reason, never a status,
-// `fix:` or `gate:` line, which the product runner prints for the row (as Stage 0's `--row` did).
+// What the gate's script rows share: `typecheck.mjs` and `test.mjs` (#393), and since #394 the
+// former Stage 0 checks `dead-code.mjs`, `repo-files.mjs`, `secrets.mjs` and `actions-pinned.mjs`,
+// each run on its own. Their argument `--root <dir>` (the judged tree, `$ALETHA_GATE_ROOT`), the
+// judged tree's own tool binary (`<root>/node_modules/.bin/<name>`, pinned by its protected
+// lockfile) run in that tree with colour off, a Stage 0 check's result as a row's, and the row's
+// output: only a red check's output or a skip's reason, never a status, `fix:` or `gate:` line,
+// which the product runner prints for the row (as Stage 0's `--row` did).
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { run } from "../../lib/sh.mjs";
@@ -37,6 +39,29 @@ export function runTool(name, args, root) {
   }
   const result = run(bin, args, { cwd: root, env: TOOL_ENV });
   return result.code === 0 ? { green: true, output: "" } : { green: false, output: result.out };
+}
+
+/**
+ * A Stage 0 check's result `{ status, output, reason }` as a row's `{ green, output }`: a red
+ * check's output, a skip's reason, nothing for a pass (Stage 0's `--row` printed nothing). Pure.
+ */
+export function rowResult(result) {
+  if (result.status === "fail") return { green: false, output: result.output ?? "" };
+  return { green: true, output: result.status === "skip" ? result.reason : "" };
+}
+
+/**
+ * The row of a former Stage 0 check `check(root)`: its result as `rowResult` maps it; a check
+ * that throws is red with the error's stack, as Stage 0's runner reported it.
+ */
+export function checkRow(check) {
+  return (root) => {
+    try {
+      return rowResult(check(root));
+    } catch (error) {
+      return { green: false, output: error.stack ?? String(error) };
+    }
+  };
 }
 
 /** Prints a row's `output` (when there is one) and sets the exit code: 0 green, 1 red. */

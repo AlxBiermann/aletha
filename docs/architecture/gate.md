@@ -1,19 +1,23 @@
 # Gate: Stage 0, phases, config paths and rule-table enforcers
 
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
-  owns the ordered `CHECKS` registry: `dead-code`, `repo-files`, `secrets`, `actions-pinned`,
-  `codeowners`, `skills`, `agents-md`, `corrections`, `ratchet`, `evidence`, `review`. Every check
-  runs; each failure prints its tool output and a `fix:` line. `feature-map` and `map-drift` left
-  it in #392: their rows of `.aletha/gate.json` are the product's built-ins `aletha/map-lint` and
-  `aletha/map-drift` ([Self-hosting](self-hosting.md)). `format`, `lint`, `typecheck`, `test` and
-  `boundaries` left it in #393, and its `--fix` with them: the rows `format`, `lint` and
-  `boundaries` run the judged tree's `node_modules/.bin/prettier`, `eslint` and `depcruise`
-  themselves, `typecheck` and `test` run the judge's scripts `tools/gate/checks/typecheck.mjs`
-  (one `tsc --noEmit -p` per `packages/*/tsconfig.json`, each red config's output after
-  `<config>:`) and `tools/gate/checks/test.mjs` (vitest with the worker cap of
-  `tools/gate/checks/test-workers.mjs`; a bad `ALETHA_TEST_WORKERS` is red before vitest starts).
-  So `node tools/gate/run.mjs` alone no longer runs those seven; the launcher (`pnpm gate`,
-  `node tools/gate/launch.mjs`) runs every row.
+  owns the ordered `CHECKS` registry: `codeowners`, `skills`, `agents-md`, `corrections`,
+  `ratchet`, `evidence`, `review`. Every check runs; each failure prints its tool output and a
+  `fix:` line. `feature-map` and `map-drift` left it in #392: their rows of `.aletha/gate.json`
+  are the product's built-ins `aletha/map-lint` and `aletha/map-drift`
+  ([Self-hosting](self-hosting.md)). `format`, `lint`, `typecheck`, `test` and `boundaries` left
+  it in #393, and its `--fix` with them: the rows `format`, `lint` and `boundaries` run the judged
+  tree's `node_modules/.bin/prettier`, `eslint` and `depcruise` themselves, `typecheck` and `test`
+  run the judge's scripts `tools/gate/checks/typecheck.mjs` (one `tsc --noEmit -p` per
+  `packages/*/tsconfig.json`, each red config's output after `<config>:`) and
+  `tools/gate/checks/test.mjs` (vitest with the worker cap of `tools/gate/checks/test-workers.mjs`;
+  a bad `ALETHA_TEST_WORKERS` is red before vitest starts). `dead-code`, `repo-files`, `secrets`
+  and `actions-pinned` left it in #394: their rows run the judge's
+  `tools/gate/checks/<id>.mjs --root "$ALETHA_GATE_ROOT"` on its own, which calls the same
+  `check(root)` and prints what `--row` printed ([Security checks](security-checks.md)). The
+  scripts share `tools/gate/checks/tool.mjs` (the `--root <dir>` argument, a usage error exits 2,
+  the row's output and exit code). So `node tools/gate/run.mjs` alone no longer runs those eleven;
+  the launcher (`pnpm gate`, `node tools/gate/launch.mjs`) runs every row.
 - **Dead code (`gate:dead-code`, #114).** An unused file or an unused export in `packages/` or
   `tools/` is red, one line each with file, symbol and fix. The check
   (`tools/gate/checks/dead-code.mjs`) parses every module with the TypeScript parser of the judged
@@ -39,7 +43,9 @@
   helper scripts and drivers, the omp hook, root configs). A glob of the file that matches no file
   is red too. A false positive is fixed in that file, never by a comment in the code. About 0.4 to
   1 s on this repo; `--changed` never skips it (its row has no `files`: a change anywhere can make
-  an export unused). As #248 decided, it stays this repository's script for good.
+  an export unused). As #248 decided, it stays this repository's script for good; since #394 its
+  row runs `tools/gate/checks/dead-code.mjs` of the judge on its own (it needs the judged tree's
+  install for TypeScript, like `typecheck`).
 - **Phases.** Every check declares `phase: "static"` (reads the judged tree as data; the only code
   of it that may load is protected config) or `"exec"` (runs the tree's code). Today the `test`
   row is the only `exec` one (every check left in Stage 0 is static); a new check that executes
