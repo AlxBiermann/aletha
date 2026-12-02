@@ -1,0 +1,7 @@
+judge bundle sha256 c94b3fdf8c6447eeaa880b12c834abcaca65919bdcb376f9cfd134e0c0de2941; use rows: codeowners,corrections,feature-map,map-drift
+✔ codeowners
+✔ corrections
+✔ feature-map
+✔ map-drift
+
+gate: GREEN
