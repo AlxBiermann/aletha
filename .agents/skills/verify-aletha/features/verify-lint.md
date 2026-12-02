@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/verify-skill/record*"
   - "packages/cli/src/verify-skill/skill-dir*"
   - "fixtures/verify-skill/verify-ok/**"
-last_verified: 2026-11-28
+last_verified: 2026-12-02
 status: verified
 ---
 
@@ -88,6 +88,9 @@ next to a draft map is ignored.
   nesting is an unsupported frontmatter line, and text after ` #` in a plain scalar is a comment.
   A quoted scalar keeps a `#` inside its quotes and may be followed by a ` # comment` only; other
   text after its closing quote, or an escape JSON does not know, is a finding at its line (#567).
+  So is a value that starts with a YAML indicator (#594); flow lists stay readable here, as in
+  `map lint`. The skill's own `SKILL.md` under `.agents/skills/` is also judged by `skills lint`,
+  which refuses a flow list there as Stage 0 does.
 - The drive asserts exact line numbers in `fixtures/verify-skill/verify-ok/`, which the map
   covers: a fixture edit means driving again and adjusting the driver's expected lines.
 - The `name` and `description` messages come from `packages/core/src/skill.ts`

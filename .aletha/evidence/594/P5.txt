@@ -1,0 +1,449 @@
+## valid feature map of a verify skill is accepted, README.md skipped
+$ aletha map lint   (cwd: temp copy)
+map lint ok: 1 file(s)
+exit 0
+ok
+
+## missing section is named with the file
+$ aletha map lint .   (cwd: temp copy)
+no-gotchas.md:21 missing section "## Gotchas"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+## placeholder is named with its line
+$ aletha map lint .   (cwd: temp copy)
+todo.md:13 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+## invalid status is named by its key
+$ aletha map lint .   (cwd: temp copy)
+bad-status.md:5 status: Invalid option: expected one of "verified"|"draft"|"stale"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+drive map-lint: ok
+## covered file changed without its map drifts: map and path named
+$ aletha map drift --base main   (cwd: temp copy)
+.agents/skills/verify-demo/features/greet.md: covered files changed since main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+exit 1
+ok
+
+## covered file changed together with its map is accepted
+$ aletha map drift --base main   (cwd: temp copy)
+map drift ok: 1 map file(s), 2 changed file(s) since main
+exit 0
+ok
+
+## change outside every covers is accepted
+$ aletha map drift --base main   (cwd: temp copy)
+map drift ok: 1 map file(s), 1 changed file(s) since main
+exit 0
+ok
+
+drive map-drift: ok
+## the fixture skill keeps the contract
+$ aletha verify lint verify-ok/   (cwd: temp copy)
+verify lint ok: verify-ok (1 feature(s), 0 verified)
+exit 0
+ok
+
+## a path that is no folder is refused with one line
+$ aletha verify lint nope   (cwd: temp copy)
+verify lint: cannot read nope: no such folder
+exit 1
+ok
+
+## a folder without SKILL.md is refused with one line
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify lint: cannot read verify-ok: no SKILL.md, so it is no skill folder
+exit 1
+ok
+
+## SKILL.md: a name that differs from the folder
+$ aletha verify lint verify-renamed   (cwd: temp copy)
+verify-renamed/SKILL.md:2 `name` "verify-ok" must equal the folder name "verify-renamed"
+verify lint: 1 finding(s) in verify-renamed
+exit 1
+ok
+
+## structure: a symlink out of the skill folder is refused, not followed
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/features/README.md: symlink to ../../README.md points out of the skill folder and is not followed; put the file itself here
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## required files: app.mjs is missing
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/app.mjs: missing; it exports doctor(ctx) and launch(ctx)
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## required files: features/README.md is missing
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/features/README.md: missing; it holds the feature-map format and "Adding a feature", no list
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## required files: no feature map
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/features/: no feature map; add features/<id>.md and its driver drivers/<id>.mjs
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## SKILL.md: a description without Use when
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/SKILL.md:3 `description` must say when to use the skill ("Use when …")
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## SKILL.md: a missing section
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/SKILL.md:34 missing section "## Cleanup"
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## SKILL.md: a placeholder
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/SKILL.md:39 placeholder "<command>"
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## feature map: the map lint's finding, at its line
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/features/counter.md:23 missing section "## Gotchas"
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## pairs: a map without a driver
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/features/counter.md: no driver drivers/counter.mjs; add the driver or remove the map
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## pairs: a driver without a map, and a file that is no driver
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/drivers/extra.mjs: no feature map features/extra.md; add the map (format in features/README.md) or remove the driver
+verify-ok/drivers/notes.txt: not a driver; drivers/ holds one <id>.mjs per feature map and nothing else
+verify lint: 2 finding(s) in verify-ok
+exit 1
+ok
+
+## README: a table line and a line naming a map file list the features
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/features/README.md:29 lists the features; the folder is the list (keep the format and "Adding a feature")
+verify-ok/features/README.md:31 lists the features; the folder is the list (keep the format and "Adding a feature")
+verify lint: 2 finding(s) in verify-ok
+exit 1
+ok
+
+## modules: one outside app.mjs and drivers/, also as a dotfile in drivers/
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/drivers/.shared.mjs: a module that is neither app.mjs nor a driver: no run record binds it, so an edit would not make a recorded run stale; move it into app.mjs or a driver
+verify-ok/lib/helpers.mjs: a module that is neither app.mjs nor a driver: no run record binds it, so an edit would not make a recorded run stale; move it into app.mjs or a driver
+verify lint: 2 finding(s) in verify-ok
+exit 1
+ok
+
+## protected names: scripts/, AGENTS.md, package.json, tsconfig.json
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/drivers/tsconfig.json: not a driver; drivers/ holds one <id>.mjs per feature map and nothing else
+verify-ok/AGENTS.md: not allowed in a generated skill (a protected name, so its PR would wait for a human); instructions belong in SKILL.md
+verify-ok/drivers/tsconfig.json: not allowed in a generated skill (a protected name, so its PR would wait for a human); the skill is plain .mjs under the repo's own config
+verify-ok/package.json: not allowed in a generated skill (a protected name, so its PR would wait for a human); the skill runs with the repo's own dependencies
+verify-ok/scripts/: not allowed in a generated skill (a protected name, so its PR would wait for a human); helpers belong in app.mjs or a driver
+verify lint: 5 finding(s) in verify-ok
+exit 1
+ok
+
+## several problems: one line each, grouped in report order, then the count
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/app.mjs: missing; it exports doctor(ctx) and launch(ctx)
+verify-ok/SKILL.md:39 placeholder "TBD"
+verify-ok/features/counter.md: no driver drivers/counter.mjs; add the driver or remove the map
+verify-ok/package.json: not allowed in a generated skill (a protected name, so its PR would wait for a human); the skill runs with the repo's own dependencies
+verify lint: 4 finding(s) in verify-ok
+exit 1
+ok
+
+## records: a draft is refused where a verified skill is required
+$ aletha verify lint verify-ok --require-verified   (cwd: temp copy)
+verify lint: verify-ok is a draft: no feature has a recorded passing run; run aletha verify drive <feature> --record (features: counter)
+exit 1
+ok
+
+## records: a hand-set status verified without a record
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/features/counter.md:5 status verified without a recorded passing run of these files (no record features/counter.run.json); run aletha verify drive counter --record
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## records: a passing drive with --record writes the record and marks the map verified
+$ aletha verify drive counter --record --skill verify-ok --root app   (cwd: temp copy)
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+## the app is up
+$ /Users/alexanderbiermann/.local/share/fnm/node-versions/v24.14.1/installation/bin/node -e process.exit(0)
+exit 0
+## stop node
+$ node serve.mjs
+killed by SIGTERM
+## close the browser session
+$ aletha drive web close --session verify-ok-counter-44c91036
+| closed: session verify-ok-counter-44c91036 was not open
+exit 0
+recorded features/counter.run.json: features/counter.md is verified, last_verified 2026-12-02
+verify drive counter: ok
+exit 0
+ok
+
+## records: the recorded skill is verified
+$ aletha verify lint verify-ok --require-verified   (cwd: temp copy)
+verify lint ok: verify-ok (1 feature(s), 1 verified)
+exit 0
+ok
+
+## records: a driver changed after the run
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/features/counter.md:5 status verified without a recorded passing run of these files (changed since the recorded run: drivers/counter.mjs); run aletha verify drive counter --record
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## records: a record for another feature
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/features/counter.md:5 status verified without a recorded passing run of these files (the record is for feature "other"); run aletha verify drive counter --record
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## records: a record with a failing verdict
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/features/counter.md:5 status verified without a recorded passing run of these files (features/counter.run.json is not a valid record: verdict: must be "ok": only a passing run is recorded); run aletha verify drive counter --record
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## records: a record that is no JSON
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/features/counter.md:5 status verified without a recorded passing run of these files (features/counter.run.json is not valid JSON); run aletha verify drive counter --record
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## records: a record without its map
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify-ok/features/gone.run.json: a run record without its feature map features/gone.md; remove the record or restore the map
+verify lint: 1 finding(s) in verify-ok
+exit 1
+ok
+
+## records: a record next to a draft map is ignored
+$ aletha verify lint verify-ok   (cwd: temp copy)
+verify lint ok: verify-ok (1 feature(s), 0 verified)
+exit 0
+ok
+
+drive verify-lint: ok
+## the repository's skills pass, each once (skills lint)
+$ aletha skills lint   (cwd: temp copy)
+skills ok: 2 skill(s)
+exit 0
+ok
+
+## the repository's skills pass, each once (skills lint .claude/skills)
+$ aletha skills lint .claude/skills   (cwd: temp copy)
+skills ok: 2 skill(s)
+exit 0
+ok
+
+## a name that differs from its folder and a link out of the repository are refused
+$ aletha skills lint .claude/skills   (cwd: temp copy)
+.agents/skills/correct/SKILL.md: `name` "corrected" must equal the folder name "correct"
+.agents/skills/outside: symlink to ../../.. points out of the repository; put the skill itself here
+skills lint: 2 finding(s) in 3 skill(s)
+exit 1
+ok
+
+## without --root, a run in a subfolder lints the git root's skills
+$ aletha skills lint   (cwd: temp copy)
+skills ok: 2 skill(s)
+exit 0
+ok
+
+## with --root, the named folder's skills are linted, paths relative to it
+$ aletha skills lint --root .   (cwd: temp copy)
+.agents/skills/correct/SKILL.md: `name` "corrected" must equal the folder name "correct"
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## with --root, a directory out of the named folder is refused
+$ aletha skills lint .. --root .   (cwd: temp copy)
+skills lint: .. leads out of the repository; lint the skills where they live
+exit 1
+ok
+
+## a --root that is no folder is refused
+$ aletha skills lint --root nope   (cwd: temp copy)
+skills lint: cannot read --root nope: no such folder
+exit 1
+ok
+
+## shared case invalid/body--length is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+long-body/SKILL.md: body has 599 lines, at most 500 allowed; move detail into references/
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/description--comment is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+commented/SKILL.md: `description` must say when to use the skill ("Use when …")
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/description--length is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+long-description/SKILL.md: `description` has 1126 characters, at most 1024 allowed
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/description--missing is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+no-description/SKILL.md: frontmatter needs a single-line `description` (1-1024 characters)
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/description--use-when is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+no-use-when/SKILL.md: `description` must say when to use the skill ("Use when …")
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--after-quote is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+after-quote/SKILL.md: line 3: `description`: a quoted value must end with its closing quote, or a ` # comment` after it
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--broken-yaml is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+broken-yaml/SKILL.md: line 3: unsupported frontmatter line: this line is no key and value
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--duplicate-key is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+duplicate/SKILL.md: line 4: description: duplicate key
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--escape is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+escape/SKILL.md: line 3: `description`: a double-quoted value may hold no control character and only the escapes JSON knows
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--indicator is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+alias/SKILL.md: line 4: `license`: a value starting with "*"; quote it: this reader takes no YAML syntax that starts with "*"
+anchor/SKILL.md: line 3: `description`: a value starting with "&"; quote it: this reader takes no YAML syntax that starts with "&"
+at-sign/SKILL.md: line 4: `license`: a value starting with "@"; quote it: this reader takes no YAML syntax that starts with "@"
+backtick/SKILL.md: line 4: `license`: a value starting with "`"; quote it: this reader takes no YAML syntax that starts with "`"
+close-brace/SKILL.md: line 4: `license`: a value starting with "}"; quote it: this reader takes no YAML syntax that starts with "}"
+close-bracket/SKILL.md: line 4: `license`: a value starting with "]"; quote it: this reader takes no YAML syntax that starts with "]"
+colon-end/SKILL.md: line 4: `license`: a value starting with ":"; quote it: this reader takes no YAML syntax that starts with ":"
+colon-space/SKILL.md: line 4: `license`: a value starting with ":"; quote it: this reader takes no YAML syntax that starts with ":"
+comma/SKILL.md: line 4: `license`: a value starting with ","; quote it: this reader takes no YAML syntax that starts with ","
+dash-end/SKILL.md: line 4: `license`: a value starting with "-"; quote it: this reader takes no YAML syntax that starts with "-"
+dash-space/SKILL.md: line 4: `license`: a value starting with "-"; quote it: this reader takes no YAML syntax that starts with "-"
+directive/SKILL.md: line 4: `license`: a value starting with "%"; quote it: this reader takes no YAML syntax that starts with "%"
+folded-text/SKILL.md: line 4: `license`: a value starting with ">"; quote it: this reader takes no YAML syntax that starts with ">"
+literal-text/SKILL.md: line 4: `license`: a value starting with "|"; quote it: this reader takes no YAML syntax that starts with "|"
+open-brace/SKILL.md: line 4: `license`: a value starting with "{"; quote it: this reader takes no YAML syntax that starts with "{"
+open-bracket/SKILL.md: line 4: `license`: a value starting with "["; quote it: this reader takes no YAML syntax that starts with "["
+question-end/SKILL.md: line 4: `license`: a value starting with "?"; quote it: this reader takes no YAML syntax that starts with "?"
+question-space/SKILL.md: line 4: `license`: a value starting with "?"; quote it: this reader takes no YAML syntax that starts with "?"
+tag/SKILL.md: line 4: `license`: a value starting with "!"; quote it: this reader takes no YAML syntax that starts with "!"
+skills lint: 19 finding(s) in 19 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--indicator-nested is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+nested/SKILL.md: line 5: `metadata`: a value starting with "&"; quote it: this reader takes no YAML syntax that starts with "&"
+nested/SKILL.md: line 7: `tags`: a value starting with "*"; quote it: this reader takes no YAML syntax that starts with "*"
+skills lint: 2 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--missing is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+no-frontmatter/SKILL.md: line 1: missing frontmatter: the file must start with a `---` line
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/name--folder is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+correct/SKILL.md: `name` "corrected" must equal the folder name "correct"
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/name--length is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/SKILL.md: `name` has 65 characters, at most 64 allowed
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/name--missing is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+no-name/SKILL.md: frontmatter needs `name` (equal to the folder name "no-name")
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/name--pattern is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+Work_Ticket/SKILL.md: `name` "Work_Ticket" must be lowercase kebab-case (a-z, 0-9, -)
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/skill-md--missing is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+no-skill-file: missing SKILL.md
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+drive skills-lint: ok

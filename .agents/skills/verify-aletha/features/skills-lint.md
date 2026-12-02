@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/skill*"
   - "packages/cli/src/skills/**"
   - "fixtures/skills/**"
-last_verified: 2026-11-28
+last_verified: 2026-12-02
 status: verified
 ---
 
@@ -27,7 +27,8 @@ status: verified
   folder name, and a `description` of 1 to 1024 characters that says "Use when"; the body has at
   most 500 lines. A frontmatter the parser rejects (missing, not closed, an unsupported line, a
   duplicate key, a quoted value with text after its closing quote or an escape JSON does not
-  know) is reported with its line; a quoted value may be followed by a ` # comment` (#567).
+  know, a value starting with a YAML indicator, a flow list `[a, b]` among them (#594)) is
+  reported with its line; a quoted value may be followed by a ` # comment` (#567).
 - Prints one `<file>: <message>` line per finding, skill folders by name and each folder's findings
   in rule order, then a count, and exits 1; prints `skills ok: N skill(s)` and exits 0 otherwise.
   It writes nothing.
@@ -61,14 +62,19 @@ exact output: the lines of its `expected.txt` and the count line.
 
 ## Gotchas
 
-- The frontmatter is read by the parser `map lint` and `verify lint` use, a YAML subset; Stage 0
-  has its own line reader of a smaller subset, which refuses what it does not read (#559). Where
-  they disagree (a block-scalar description, the wording of a duplicate key and of the parser's
-  other messages) the cases README lists it; `skills-cases.test.ts` pins both. A quoted value is
-  read alike by both, and a refused one gets the same line and words from both
-  (`valid/quoted-comment`, `invalid/frontmatter--after-quote`, `invalid/frontmatter--escape`);
-  but Stage 0 stops there, while the product keeps the refused text as written and checks the
-  rules on it too, so a refused `name` adds the kebab-case and folder-name findings.
+- The frontmatter is read by the parser `map lint` and `verify lint` use, a YAML subset, with flow
+  lists off (`readFrontmatter(text, { flowLists: false })`); Stage 0 has its own line reader of a
+  smaller subset, which refuses what it does not read (#559). Both refuse the same YAML indicator
+  forms at a value's start (#594); they still differ outside the cases, for example on a `- item`
+  line without indent under an empty key (the product reads it, Stage 0 refuses it) and on a key
+  that starts with a digit (Stage 0 reads it, the product refuses it).
+  Where they disagree on a shared case (a block-scalar description, an indicator in an indented line Stage 0 skips,
+  the wording of a duplicate key, of an indicator and of the parser's other messages) the cases
+  README lists it; `skills-cases.test.ts` pins both. A quoted value is read alike by both, and a
+  refused one gets the same line and words from both (`valid/quoted-comment`,
+  `invalid/frontmatter--after-quote`, `invalid/frontmatter--escape`); but Stage 0 stops there,
+  while the product keeps the refused text as written and checks the rules on it too, so a
+  refused `name` adds the kebab-case and folder-name findings.
 - An empty `.agents/skills` passes with `skills ok: 0 skill(s)`, as Stage 0's `0 skills ok` does;
   the swap of the gate row (#398) keeps that verdict.
 - The body may hold placeholders and any sections: unlike a feature map, a skill's body is free.

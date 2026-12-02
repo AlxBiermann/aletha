@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 594,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "license: [a, b] in a SKILL.md is refused by skills lint at line 4 with its key and indicator",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p q/.agents/skills/ind && printf -- \"---\\nname: ind\\ndescription: Does work. Use when asked.\\nlicense: [a, b]\\n---\\n\\n# I\\n\" > q/.agents/skills/ind/SKILL.md && node packages/cli/src/bin.ts skills lint --root q'",
+      "expectExit": 1,
+      "expectOutput": "^\\.agents/skills/ind/SKILL\\.md: line 4: .license.: a value starting with \"\\[\"",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/594/P1.txt",
+      "sourceHash": "64f8248cac284d867a0a993b36962d21bdb6cd876516aa9c7e7042019cf0224f",
+      "changeHash": "8afc72b1a459df3865215fb129b119f74ba01af8dd3680222129e5a45fc57e1f"
+    },
+    {
+      "id": "P2",
+      "claim": "the shared indicator cases run through both readers, and the reader's tests pass",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/cli/src/skills/skills-cases.test.ts tools/gate/checks/skills.test.mjs packages/core/src/feature-map.test.ts packages/core/src/skill.test.ts packages/core/src/verify-skill.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/594/P2.txt",
+      "sourceHash": "64f8248cac284d867a0a993b36962d21bdb6cd876516aa9c7e7042019cf0224f",
+      "changeHash": "8afc72b1a459df3865215fb129b119f74ba01af8dd3680222129e5a45fc57e1f"
+    },
+    {
+      "id": "P3",
+      "claim": "every map, verify skill and skills directory on main lints as with the vendored bundle; only the new case folders differ",
+      "command": "r() { echo \"\\$ $*\"; node \"$CLI\" \"$@\" 2>&1; echo \"exit $?\"; }; all() { r map lint; for d in $(git ls-files \"*features/*.md\" | xargs -n1 dirname | sort -u); do r map lint \"$d\"; done; for d in $(git ls-files \"*SKILL.md\" | xargs -n1 dirname | sort); do if [ -d \"$d/features\" ]; then r verify lint \"$d\"; fi; done; r skills lint; for d in $(git ls-files \"*SKILL.md\" | grep -v -e quoted-comment -e frontmatter--after-quote -e frontmatter--escape -e frontmatter--indicator | xargs -n1 dirname | xargs -n1 dirname | sort -u); do r skills lint \"$d\"; done; }; a=$(CLI=tools/vendor/aletha.mjs; all); b=$(CLI=packages/cli/src/bin.ts; all); if [ \"$a\" = \"$b\" ]; then echo \"identical: $(grep -c \"^[$] \" <<<\"$a\") runs, $(grep -c \"^exit 1$\" <<<\"$a\") refusing\"; else diff <(echo \"$a\") <(echo \"$b\"); exit 1; fi",
+      "expectExit": 0,
+      "expectOutput": "^identical: [1-9][0-9]+ runs, [1-9][0-9]* refusing$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/594/P3.txt",
+      "sourceHash": "64f8248cac284d867a0a993b36962d21bdb6cd876516aa9c7e7042019cf0224f",
+      "changeHash": "8afc72b1a459df3865215fb129b119f74ba01af8dd3680222129e5a45fc57e1f"
+    },
+    {
+      "id": "P4",
+      "claim": "map lint still reads a flow list covers: [\"src/**\", lib/*] and accepts the map",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p m/features && printf -- \"---\\ncovers: [\\\"src/**\\\", lib/*]\\nlast_verified: 2026-12-02\\nstatus: verified\\n---\\n\\n# F\\n\\n## Sub-features\\n\\n- a\\n\\n## How to get to it (user POV)\\n\\n- b\\n\\n## Driving it with the CLI\\n\\n- c\\n\\n## Gotchas\\n\\n- d\\n\" > m/features/f.md && node packages/cli/src/bin.ts map lint m/features'",
+      "expectExit": 0,
+      "expectOutput": "^map lint ok: 1 file\\(s\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/594/P4.txt",
+      "sourceHash": "64f8248cac284d867a0a993b36962d21bdb6cd876516aa9c7e7042019cf0224f",
+      "changeHash": "8afc72b1a459df3865215fb129b119f74ba01af8dd3680222129e5a45fc57e1f"
+    },
+    {
+      "id": "P5",
+      "claim": "map-lint, map-drift, verify-lint and skills-lint drive green",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs map-lint && node .agents/skills/verify-aletha/scripts/drive.mjs map-drift && node .agents/skills/verify-aletha/scripts/drive.mjs verify-lint && node .agents/skills/verify-aletha/scripts/drive.mjs skills-lint",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/594/P5.txt",
+      "sourceHash": "64f8248cac284d867a0a993b36962d21bdb6cd876516aa9c7e7042019cf0224f",
+      "changeHash": "8afc72b1a459df3865215fb129b119f74ba01af8dd3680222129e5a45fc57e1f"
+    },
+    {
+      "id": "P6",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/594/P6.txt",
+      "sourceHash": "64f8248cac284d867a0a993b36962d21bdb6cd876516aa9c7e7042019cf0224f",
+      "changeHash": "8afc72b1a459df3865215fb129b119f74ba01af8dd3680222129e5a45fc57e1f"
+    }
+  ]
+}

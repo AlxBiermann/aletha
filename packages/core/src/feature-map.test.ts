@@ -262,6 +262,38 @@ describe("readFrontmatter: quoted scalars", () => {
   });
 });
 
+describe("readFrontmatter: a value starting with a YAML indicator (#594)", () => {
+  const indicator = (c: string) =>
+    `a value starting with "${c}"; quote it: this reader takes no YAML syntax that starts with "${c}"`;
+  const read = (lines: string[], flowLists = true) =>
+    readFrontmatter(["---", ...lines, "---"].join("\n"), { flowLists });
+
+  it.each([
+    ["an anchor", ["name: &a x"], 2, "name", "&"],
+    ["an unclosed flow list", ["covers: [a, b"], 2, "covers", "["],
+    ["a block indicator", ["name: - x"], 2, "name", "-"],
+    ["text after a block-scalar indicator", ["name: > x"], 2, "name", ">"],
+    ["a list item", ["covers:", "  - *.ts"], 3, "covers", "*"],
+    ["a nested value", ["meta:", "  owner: !tag x"], 3, "meta", "!"],
+    ["a flow list item", ["covers: [a, {b}]"], 2, "covers", "{"],
+  ])("refuses %s at its line", (_label, lines, line, key, c) => {
+    expect(read(lines).findings).toEqual([{ line, key, message: `\`${key}\`: ${indicator(c)}` }]);
+  });
+
+  it("reads plain values with an indicator inside, `-` before a word, and block scalars", () => {
+    const parsed = read(["name: a-b: c [d]", "id: -1", "note: |-", "  text"]);
+    expect(parsed.findings).toEqual([]);
+    expect(parsed.fields).toEqual({ name: "a-b: c [d]", id: "-1", note: "text" });
+  });
+
+  it("reads a flow list unless flow lists are off, then refuses its `[`", () => {
+    expect(read(["covers: [a, b]"]).fields).toEqual({ covers: ["a", "b"] });
+    expect(read(["license: [a, b]"], false).findings).toEqual([
+      { line: 2, key: "license", message: `\`license\`: ${indicator("[")}` },
+    ]);
+  });
+});
+
 describe("readFeatureMapCovers", () => {
   it("returns the covers globs, quoted or not, regardless of other keys", () => {
     const fm = replaceLine(FRONTMATTER, "status: verified", ["status: nope"]);
