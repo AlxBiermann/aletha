@@ -21,6 +21,9 @@ export class EvidenceFailure extends Error {}
 /** The refusal of a bundle that fails validation, told apart from the lock's refusals. */
 export class InvalidBundle extends EvidenceFailure {}
 
+/** The refusal to take a bundle's lock: held by a live writer too long, or left by a dead one. */
+export class LockRefused extends EvidenceFailure {}
+
 /** Repo-relative folder of an issue's lock and temp files: ignored by git, never copied. */
 function cacheDir(issue) {
   return `.aletha/.cache/evidence/${issue}/`;
@@ -75,7 +78,7 @@ function holderOf(file) {
 
 function staleLock(shown, pid) {
   const names = pid === null ? "names no pid" : `names pid ${pid}, which is not running`;
-  return new EvidenceFailure(
+  return new LockRefused(
     `${shown} ${names}: a process ended while it held the lock; nothing written. Remove it, then run again: rm ${shown}`,
   );
 }
@@ -99,7 +102,7 @@ function acquire(root, issue, io) {
       continue;
     }
     if (io.now() >= deadline) {
-      throw new EvidenceFailure(
+      throw new LockRefused(
         `${shown} is held by pid ${pid} for more than ${LOCK_WAIT_MS / 1000} s; nothing written. Run again when that process has ended; if pid ${pid} is no evidence run, remove the lock: rm ${shown}`,
       );
     }

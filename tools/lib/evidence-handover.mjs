@@ -9,6 +9,7 @@ import { bundlePath, runFailure } from "./evidence-bundle.mjs";
 import {
   EvidenceFailure as Failure,
   InvalidBundle,
+  LockRefused,
   readValid,
   withBundleLock,
 } from "./evidence-write.mjs";
@@ -27,12 +28,6 @@ export function recordNow(issue) {
   return withBundleLock(ROOT, issue, () => readValid(ROOT, issue));
 }
 
-/** Whether `error` is a refusal of the lock of `withBundleLock` (held, or left by a dead pid). */
-const lockRefusal = (error) =>
-  error instanceof Failure &&
-  !(error instanceof InvalidBundle) &&
-  /^\.aletha\/\.cache\/evidence\/\d+\/lock (is held by|names)/.test(error.message);
-
 /**
  * `recordNow` after the bundle wrote: a lock this cannot take (held over 10 s by another writer,
  * or left by a dead pid between the bundle's write and this read) is no fault of the bundle, and
@@ -43,7 +38,7 @@ export function readBack(issue) {
   try {
     return recordNow(issue);
   } catch (error) {
-    if (!lockRefusal(error)) throw error;
+    if (!(error instanceof LockRefused)) throw error;
     throw new Failure(
       `${BUNDLE_SHOWN} finished and may have written ${bundlePath(issue)}, but reading it back could not take its lock: ${error.message.replace("; nothing written", "")}`,
     );
@@ -153,6 +148,7 @@ function answeredRuns(stored, record, stdout, mtimes) {
   const entry = (r) => record.runs.find((now) => now.id === r.id);
   const replaced = (r) =>
     kept.has(r.id) &&
+    entry(r) !== undefined &&
     mtimeOf(r.transcript) !== mtimes.get(r.id) &&
     JSON.stringify(entry(r)) !== JSON.stringify(r);
   const pairs = stored.filter((r) => !dropped.has(r.id) && !replaced(r)).map((r) => [r, entry(r)]);
@@ -164,14 +160,17 @@ function answeredRuns(stored, record, stdout, mtimes) {
 
 /**
  * The refusal when the change key moved while `rerun`'s proofs ran: names the `git status` lines
- * that are new since `before` (or all, when a file already listed changed again).
+ * new since `before` and those gone from it (or all, when a file already listed changed again).
  */
 function treeMoved(before) {
   const now = treeStatus();
-  const changed = now.filter((line) => !before.includes(line));
+  const changed = [
+    ...now.filter((line) => !before.includes(line)),
+    ...before.filter((line) => !now.includes(line)).map((line) => `gone: ${line}`),
+  ];
   const shown = (changed.length ? changed : now).slice(0, 5).join(", ");
   return new Failure(
-    `the working tree changed while the proofs ran (git status: ${shown}), so the runs are not keyed to the branch's change now; a proof must leave the branch as it found it: fix it, then run again`,
+    `the working tree changed while the proofs ran (git status: ${shown || "a committed file"}), so the runs are not keyed to the branch's change now; a proof must leave the branch as it found it: fix it, then run again`,
   );
 }
 

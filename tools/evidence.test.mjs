@@ -682,13 +682,16 @@ await import("./aletha-product.mjs");
       renameSync(join(vendor, "aletha.mjs"), join(vendor, "aletha-product.mjs"));
       const p1 = join(scratch.repo, transcriptPath(7, "P1"));
       const record = join(scratch.repo, bundlePath(7));
-      const fake = `import { readFileSync, writeFileSync } from "node:fs";
+      const fake = `import { readFileSync, rmSync, writeFileSync } from "node:fs";
 if (process.argv[3] === "rerun") {
   const fails = process.env.PROBE_LANDS === "failing";
   writeFileSync(${JSON.stringify(p1)}, fails ? "nope\\n" : "Duration 9 ms\\nok\\n");
   if (process.env.PROBE_ENTRY) {
     const bundle = JSON.parse(readFileSync(${JSON.stringify(record)}, "utf8"));
-    bundle.runs[0].sourceHash = "f".repeat(64);
+    if (process.env.PROBE_ENTRY === "delete") {
+      bundle.runs.shift();
+      rmSync(${JSON.stringify(p1)});
+    } else bundle.runs[0].sourceHash = "f".repeat(64);
     writeFileSync(${JSON.stringify(record)}, JSON.stringify(bundle, null, 2) + "\\n");
   }
   const mark = fails ? "✔" : "✖";
@@ -722,6 +725,14 @@ await import("./aletha-product.mjs");
         PROBE_ENTRY: "1",
       });
       expect([passingLands.status, passingLands.stderr]).toEqual([1, ""]);
+      capture();
+      const lostKept = scratch.evidence(["rerun"], {
+        PROBE_LANDS: "failing",
+        PROBE_ENTRY: "delete",
+      });
+      expect(lastLine(lostKept.stderr)).toBe(
+        `evidence rerun: tools/vendor/aletha.mjs exited 0 but .aletha/evidence/7/evidence.json lost P1; ${RESTORE}`,
+      );
     } finally {
       scratch.cleanup();
     }
@@ -738,6 +749,13 @@ await import("./aletha-product.mjs");
         /^evidence rerun: the working tree changed while the proofs ran \(git status: \?\? moved-\d+\.txt\), so the runs are not keyed to the branch's change now; /,
       );
       expect(rerun.stderr).not.toContain(RESTORE);
+      writeFileSync(join(scratch.repo, "gone.txt"), "x\n");
+      const removes = ["run", "P4", "removes a file", "--", "rm -f gone.txt"];
+      expect(scratch.evidence(removes).status).toBe(0);
+      writeFileSync(join(scratch.repo, "gone.txt"), "x\n");
+      const again = scratch.evidence(["rerun"]);
+      expect(again.status).toBe(1);
+      expect(lastLine(again.stderr)).toContain("gone: ?? gone.txt");
     } finally {
       scratch.cleanup();
     }
