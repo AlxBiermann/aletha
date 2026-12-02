@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 597,
-  "reviewer": "omp -p fresh session (no subagent tool in the worker session), round at 41925687",
-  "changedHash": "f81dd74237266eb3351ec8260b49e62c5b1f9303b6b7d3d8eb2c5e3302e501e2",
+  "reviewer": "omp -p fresh session (no subagent tool in the worker session), rounds at 41925687 and 032d82cc (after merging main with #595 and promoting again: no new findings)",
+  "changedHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058",
   "verdict": "approve",
   "findings": [
     {

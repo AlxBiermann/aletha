@@ -10,8 +10,8 @@
       "expectOutput": "^promote: tools/vendor/aletha\\.mjs is up to date",
       "exitCode": 0,
       "transcript": ".aletha/evidence/597/P1.txt",
-      "sourceHash": "cb7829fa81afc8bda7a95218af0ef78e345aed0b6e60662bd0bf7d150fad9a90",
-      "changeHash": "f81dd74237266eb3351ec8260b49e62c5b1f9303b6b7d3d8eb2c5e3302e501e2"
+      "sourceHash": "a5fa87bb14923b28d95d22bb80f687d8ad024c550a575e693624039d18d299e9",
+      "changeHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^\\.agents/skills/ind/SKILL\\.md: line 4: .license.: a value starting with \"\\[\"",
       "exitCode": 1,
       "transcript": ".aletha/evidence/597/P2.txt",
-      "sourceHash": "cb7829fa81afc8bda7a95218af0ef78e345aed0b6e60662bd0bf7d150fad9a90",
-      "changeHash": "f81dd74237266eb3351ec8260b49e62c5b1f9303b6b7d3d8eb2c5e3302e501e2"
+      "sourceHash": "a5fa87bb14923b28d95d22bb80f687d8ad024c550a575e693624039d18d299e9",
+      "changeHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^judge bundle sha256 (?!d4ae13ef)[0-9a-f]{64}; use rows: ([a-z-]+,)*map-drift(,[a-z-]+)*\\n(✔ [a-z-]+\\n)+\\ngate: GREEN$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/597/P3.txt",
-      "sourceHash": "cb7829fa81afc8bda7a95218af0ef78e345aed0b6e60662bd0bf7d150fad9a90",
-      "changeHash": "f81dd74237266eb3351ec8260b49e62c5b1f9303b6b7d3d8eb2c5e3302e501e2"
+      "sourceHash": "a5fa87bb14923b28d95d22bb80f687d8ad024c550a575e693624039d18d299e9",
+      "changeHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/597/P4.txt",
-      "sourceHash": "cb7829fa81afc8bda7a95218af0ef78e345aed0b6e60662bd0bf7d150fad9a90",
-      "changeHash": "f81dd74237266eb3351ec8260b49e62c5b1f9303b6b7d3d8eb2c5e3302e501e2"
+      "sourceHash": "a5fa87bb14923b28d95d22bb80f687d8ad024c550a575e693624039d18d299e9",
+      "changeHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "^identical: [1-9][0-9]+ runs, [1-9][0-9]* refusing\\n#594 cases, old bundle: 2 runs, 2 accepting, 0 indicator findings\\n#594 cases, new bundle: 2 runs, 2 refusing, 21 indicator findings$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/597/P5.txt",
-      "sourceHash": "cb7829fa81afc8bda7a95218af0ef78e345aed0b6e60662bd0bf7d150fad9a90",
-      "changeHash": "f81dd74237266eb3351ec8260b49e62c5b1f9303b6b7d3d8eb2c5e3302e501e2"
+      "sourceHash": "a5fa87bb14923b28d95d22bb80f687d8ad024c550a575e693624039d18d299e9",
+      "changeHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058"
     },
     {
       "id": "P6",
@@ -64,8 +64,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/597/P6.txt",
-      "sourceHash": "cb7829fa81afc8bda7a95218af0ef78e345aed0b6e60662bd0bf7d150fad9a90",
-      "changeHash": "f81dd74237266eb3351ec8260b49e62c5b1f9303b6b7d3d8eb2c5e3302e501e2"
+      "sourceHash": "a5fa87bb14923b28d95d22bb80f687d8ad024c550a575e693624039d18d299e9",
+      "changeHash": "e903f0fbbf02c122b7505db4c764e6eb39ac7d11d03a509c90b9c08867c35058"
     }
   ]
 }
