@@ -1,0 +1,2 @@
+nested/SKILL.md: line 5: `metadata`: a value starting with "&"; quote it: this reader takes no YAML syntax that starts with "&"
+nested/SKILL.md: line 7: `tags`: a value starting with "*"; quote it: this reader takes no YAML syntax that starts with "*"

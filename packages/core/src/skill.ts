@@ -111,10 +111,11 @@ export function skillFrontmatterRules(
 /**
  * Lints one skill's `SKILL.md`. Findings come in Stage 0's order: the frontmatter the parser
  * rejects (by line), then `name`, `description`, and the body's length. Without a readable
- * frontmatter block (missing or not closed) only that finding is reported.
+ * frontmatter block (missing or not closed) only that finding is reported. A `SKILL.md` has no
+ * flow lists: `[a, b]` is refused by its `[`, as Stage 0 does.
  */
 export function lintSkill({ folder, text }: SkillInput): SkillFinding[] {
-  const frontmatter = readFrontmatter(text);
+  const frontmatter = readFrontmatter(text, { flowLists: false });
   const findings = frontmatter.findings.map(({ line, message }) => ({ line, message }));
   if (frontmatter.fields === null) return findings;
   const rules = skillFrontmatterRules(frontmatter.fields, folder).map(({ message }) => message);

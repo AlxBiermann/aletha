@@ -102,6 +102,8 @@ interface Frontmatter {
   /** Index of the first body line. */
   bodyStart: number;
   findings: FeatureMapFinding[];
+  /** Whether a `[…]` value is read as a flow list; otherwise it is a scalar, refused by `[`. */
+  flowLists: boolean;
 }
 
 /** Where a scalar stands: its top-level key, the 1-based line for a finding, inside `[…]` or not. */
@@ -219,6 +221,15 @@ function readBlockScalar(fm: Frontmatter, style: string, block: readonly BlockLi
   return style === ">" ? text.filter((line) => line !== "").join(" ") : text.join("\n").trim();
 }
 
+/** A `[a, b]` value on `key`'s line as a flow list, or null when it is none or flow lists are off. */
+function readFlowList(fm: Frontmatter, key: string, value: string): string[] | null {
+  if (!fm.flowLists || !value.startsWith("[") || !value.endsWith("]")) return null;
+  const inner = value.slice(1, -1).trim();
+  if (inner === "") return [];
+  const line = fm.keyLines.get(key) ?? 1;
+  return inner.split(",").map((item) => readScalar(fm, { key, line, inFlow: true }, item));
+}
+
 /** Reads the value of `key`: `value` as written on its line, `block` the lines below it. */
 function readValue(
   fm: Frontmatter,
@@ -232,13 +243,9 @@ function readValue(
   for (const { index, line } of block) {
     if (!isSkipped(line)) fm.findings.push(unsupported(index, line));
   }
-  const line = fm.keyLines.get(key) ?? 1;
-  if (value.startsWith("[") && value.endsWith("]")) {
-    const inner = value.slice(1, -1).trim();
-    if (inner === "") return [];
-    return inner.split(",").map((item) => readScalar(fm, { key, line, inFlow: true }, item));
-  }
-  return readScalar(fm, { key, line }, value);
+  return (
+    readFlowList(fm, key, value) ?? readScalar(fm, { key, line: fm.keyLines.get(key) ?? 1 }, value)
+  );
 }
 
 /** The index of the closing `---` line, or the finding that the frontmatter is missing or open. */
@@ -256,16 +263,18 @@ function frontmatterClose(lines: readonly string[]): number | FeatureMapFinding 
 }
 
 /**
- * Parses the frontmatter subset feature maps and skills use: scalars, block lists, flow lists,
- * `>` and `|` block scalars, and one level of nested `key: value` maps.
+ * Parses the frontmatter subset feature maps and skills use: scalars, block lists, flow lists
+ * (unless `flowLists` is false), `>` and `|` block scalars, and one level of nested `key: value`
+ * maps.
  */
-function parseFrontmatter(lines: readonly string[]): Frontmatter {
+function parseFrontmatter(lines: readonly string[], flowLists = true): Frontmatter {
   const result: Frontmatter = {
     data: null,
     keyLines: new Map(),
     itemLines: new Map(),
     bodyStart: 0,
     findings: [],
+    flowLists,
   };
   const close = frontmatterClose(lines);
   if (typeof close !== "number") {
@@ -320,12 +329,17 @@ function splitLines(text: string): string[] {
   return lines;
 }
 
+/** How `readFrontmatter` reads: `flowLists: false` refuses `[a, b]` as Stage 0's skills check does. */
+export interface FrontmatterOptions {
+  flowLists?: boolean;
+}
+
 /**
  * Reads the frontmatter of a Markdown file with the parser every Markdown contract here uses (a
  * YAML subset), without a schema: what `map lint`, `verify lint` and `skills lint` all read.
  */
-export function readFrontmatter(text: string): FrontmatterRead {
-  const fm = parseFrontmatter(splitLines(text));
+export function readFrontmatter(text: string, options: FrontmatterOptions = {}): FrontmatterRead {
+  const fm = parseFrontmatter(splitLines(text), options.flowLists);
   return {
     fields: fm.data,
     keyLines: fm.keyLines,

@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/feature-map*"
   - "packages/cli/src/map/**"
-last_verified: 2026-11-28
+last_verified: 2026-12-02
 status: verified
 ---
 
@@ -49,8 +49,13 @@ and the key `status` for the others.
   text after the closing quote, a missing closing quote, or an escape JSON does not know is a
   finding at the value's line (a flow list's: the key's line, once), in Stage 0's words: "a quoted
   value must end with its closing quote, or a ` # comment` after it", "a double-quoted value may
-  hold no control character and only the escapes JSON knows". The scalar reader lives in
-  `packages/core/src/feature-map-scalar.ts`.
+  hold no control character and only the escapes JSON knows". A plain value, list item, nested
+  value or flow item that starts with a YAML indicator Stage 0 refuses (`[` where no flow list is
+  read, `]`, `{`, `}`, `,`, `&`, `*`, `!`, `%`, `@`, `` ` ``, `|` or `>` other than a block-scalar
+  header, and `-`, `?`, `:` before a space or the end) is a finding at its line (#594):
+  `` `<key>`: a value starting with "<c>"; quote it: … ``. Flow lists stay on for maps;
+  `readFrontmatter(text, { flowLists: false })` turns them off, which only `skills lint` does.
+  The scalar reader lives in `packages/core/src/feature-map-scalar.ts`.
 - Status text after the key comes from zod and may change with a zod upgrade; assert on the key.
 - `map lint` and `map drift` share `packages/cli/src/map/` and `packages/core/src/feature-map.ts`,
   so a change to either drifts both map files: drive both features and update both maps.
