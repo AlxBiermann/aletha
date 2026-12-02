@@ -1,0 +1,5 @@
+judge bundle sha256 92a7790ab5a66ad9bf879a33efd15c69b987552af6754ae15051e9a4f47ef10b; use rows: feature-map,map-drift
+✔ feature-map
+✔ map-drift
+
+gate: GREEN

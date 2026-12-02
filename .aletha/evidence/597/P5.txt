@@ -1,0 +1,3 @@
+identical: 43 runs, 19 refusing
+#594 cases, old bundle: 2 runs, 2 accepting, 0 indicator findings
+#594 cases, new bundle: 2 runs, 2 refusing, 21 indicator findings
