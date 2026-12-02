@@ -53,7 +53,7 @@ and the key `status` for the others.
   value or flow item that starts with a YAML indicator Stage 0 refuses (`[` where no flow list is
   read, `]`, `{`, `}`, `,`, `&`, `*`, `!`, `%`, `@`, `` ` ``, `|` or `>` other than a block-scalar
   header, and `-`, `?`, `:` before a space or the end) is a finding at its line (#594):
-  `` `<key>`: a value starting with "<c>"; quote it: … ``. Flow lists stay on for maps;
+  `a value starting with "*"; quote it: …` after the key, for example. Flow lists stay on for maps;
   `readFrontmatter(text, { flowLists: false })` turns them off, which only `skills lint` does.
   The scalar reader lives in `packages/core/src/feature-map-scalar.ts`.
 - Status text after the key comes from zod and may change with a zod upgrade; assert on the key.
