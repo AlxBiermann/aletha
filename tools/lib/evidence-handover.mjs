@@ -6,14 +6,17 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { changeKey } from "./change-key.mjs";
 import { bundlePath, runFailure } from "./evidence-bundle.mjs";
-import { EvidenceFailure as Failure, readValid, withBundleLock } from "./evidence-write.mjs";
+import {
+  EvidenceFailure as Failure,
+  InvalidBundle,
+  readValid,
+  withBundleLock,
+} from "./evidence-write.mjs";
 import { ROOT } from "./sh.mjs";
 
 /** The vendored CLI of this checkout as messages name it, and the command that restores it. */
 const BUNDLE_SHOWN = "tools/vendor/aletha.mjs";
 const RESTORE = `restore it: git checkout origin/main -- ${BUNDLE_SHOWN}`;
-/** How `readValid` of `evidence-write.mjs` starts its refusal of an invalid record. */
-const INVALID = "the evidence bundle is invalid";
 
 /** The keys a run holds as given to `run`, besides the ones the capture computes. */
 const GIVEN = ["claim", "command", "expectExit", "expectOutput"];
@@ -50,7 +53,7 @@ function outcomeProblem(result, judge) {
   try {
     return judge(result);
   } catch (error) {
-    const unreadable = error.code === "ENOENT" || error.message.startsWith(INVALID);
+    const unreadable = error.code === "ENOENT" || error instanceof InvalidBundle;
     if (unreadable) return `its record cannot be read: ${error.message}`;
     throw error;
   }

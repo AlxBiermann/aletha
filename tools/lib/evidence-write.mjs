@@ -18,6 +18,9 @@ const POLL_MS = 50;
 /** A refusal with its reason and next step; the command prints it and exits 1. */
 export class EvidenceFailure extends Error {}
 
+/** The refusal of a bundle that fails validation, told apart from the lock's refusals. */
+export class InvalidBundle extends EvidenceFailure {}
+
 /** Repo-relative folder of an issue's lock and temp files: ignored by git, never copied. */
 function cacheDir(issue) {
   return `.aletha/.cache/evidence/${issue}/`;
@@ -116,7 +119,7 @@ export function withBundleLock(root, issue, action, io = LIVE) {
 
 /** The refusal for an invalid bundle, naming every problem. */
 function invalidBundle(errors) {
-  return new EvidenceFailure(
+  return new InvalidBundle(
     `the evidence bundle is invalid:\n${errors.map((e) => `  ${e}`).join("\n")}\nfix or remove the named entries, then capture again`,
   );
 }

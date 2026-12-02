@@ -611,6 +611,36 @@ console.log("✔ P1");
     }
   });
 
+  it("rerun: a record the bundle leaves invalid names the restore; a held lock is no fault of the bundle", () => {
+    const scratch = scratchBundle();
+    try {
+      const bundle = join(scratch.repo, "tools/vendor/aletha.mjs");
+      const record = join(scratch.repo, bundlePath(7));
+      writeFileSync(
+        bundle,
+        `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(record)}, "{");\nconsole.log("✔ P1");\n`,
+      );
+      const invalid = scratch.evidence(["rerun"]);
+      expect(invalid.status).toBe(1);
+      expect(invalid.stderr).toContain(
+        "evidence rerun: tools/vendor/aletha.mjs exited 0 but its record cannot be read: the evidence bundle is invalid:",
+      );
+      expect(lastLine(invalid.stderr).endsWith(RESTORE)).toBe(true);
+      scratch.git("checkout", "--", ".aletha");
+      const lock = join(scratch.repo, ".aletha/.cache/evidence/7/lock");
+      const hold = `import { mkdirSync, writeFileSync } from "node:fs";\nmkdirSync(${JSON.stringify(join(lock, ".."))}, { recursive: true });\nwriteFileSync(${JSON.stringify(lock)}, "${process.pid}\\n");\nconsole.log("✔ P1");\n`;
+      writeFileSync(bundle, hold);
+      const held = scratch.evidence(["rerun"]);
+      expect(held.status).toBe(1);
+      expect(lastLine(held.stderr)).toMatch(
+        /^evidence rerun: \.aletha\/\.cache\/evidence\/7\/lock is held by pid \d+ for more than 10 s; /,
+      );
+      expect(held.stderr).not.toContain(RESTORE);
+    } finally {
+      scratch.cleanup();
+    }
+  }, 30_000);
+
   it("rerun: exit 1 passes when the product names a run whose rewrite it dropped, and only then", () => {
     const scratch = scratchBundle();
     try {
