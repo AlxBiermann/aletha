@@ -10,7 +10,7 @@
   (`packages/cli/tsconfig.json`, which extends `tsconfig.base.json`; both protected) instead of
   discovered. Gate checks backed by the product call only the bundle of the judging checkout:
   never the `packages/` sources of the tree under test, never the judged tree's bundle. Today this
-  is `ratchet` ([Ratchet](ratchet.md)), whose Stage 0 check runs the bundle through
+  is `ratchet` ([Ratchet](ratchet.md)), whose script `tools/gate/checks/ratchet.mjs` runs the bundle through
   `tools/lib/bundle.mjs`, and the rows `feature-map` (`aletha map lint`) and `map-drift`
   (`aletha map drift --base refs/remotes/origin/main`): since #392 they are the product's built-ins
   `aletha/map-lint` and `aletha/map-drift`, which the CLI that runs the gate runs itself, here the

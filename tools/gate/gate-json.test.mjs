@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CHECKS } from "./run.mjs";
 import { ROOT } from "../lib/sh.mjs";
+import { REVIEW_HINT } from "../review.mjs";
 
 const CONFIG_FILE = ".aletha/gate.json";
 // Pinned here: the values of Stage 0's stop hook, whose logic #246 replaced with the product's.
@@ -179,7 +180,8 @@ const SWAPPED = [
       id: "review",
       phase: "static",
       run: judgeCommand("tools/review.mjs"),
-      fix: "have a second agent review the diff and record review.json: follow the review-pr skill (.agents/skills/review-pr/SKILL.md)",
+      // The hint the check's own messages end in (`tools/review.mjs`), as Stage 0 built it.
+      fix: `have a second agent review the diff and record review.json: ${REVIEW_HINT}`,
     },
   },
 ];
