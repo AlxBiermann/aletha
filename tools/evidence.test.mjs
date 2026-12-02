@@ -633,7 +633,7 @@ console.log("✔ P1");
       const held = scratch.evidence(["rerun"]);
       expect(held.status).toBe(1);
       expect(lastLine(held.stderr)).toMatch(
-        /^evidence rerun: \.aletha\/\.cache\/evidence\/7\/lock is held by pid \d+ for more than 10 s; /,
+        /^evidence rerun: tools\/vendor\/aletha\.mjs finished and may have written \.aletha\/evidence\/7\/evidence\.json, but reading it back could not take the lock \.aletha\/\.cache\/evidence\/7\/lock \(\.aletha\/\.cache\/evidence\/7\/lock is held by pid \d+ for more than 10 s\); /,
       );
       expect(held.stderr).not.toContain(RESTORE);
     } finally {
@@ -672,16 +672,64 @@ await import("./aletha-product.mjs");
     }
   });
 
-  it("passes a refusal that follows lines on stdout through unchanged, as a lock refusal of rerun", () => {
+  it("rerun: a same-proof run that lands while the proofs run is not judged, in either direction", () => {
+    const scratch = scratchBundle();
+    try {
+      // The product's own `run`; its `rerun` reports P1 and P2 kept while another `run` of P1
+      // lands (a new transcript, failing or passing), as #542 allows: written here, by event.
+      const vendor = join(scratch.repo, "tools/vendor");
+      renameSync(join(vendor, "aletha.mjs"), join(vendor, "aletha-product.mjs"));
+      const p1 = join(scratch.repo, transcriptPath(7, "P1"));
+      const fake = `import { writeFileSync } from "node:fs";
+if (process.argv[3] === "rerun") {
+  const fails = process.env.PROBE_LANDS === "failing";
+  writeFileSync(${JSON.stringify(p1)}, fails ? "nope\\n" : "Duration 9 ms\\nok\\n");
+  const mark = fails ? "✔" : "✖";
+  console.log(mark + " P1 exit 0, output matches /^ok$/ → .aletha/evidence/7/P1.txt (transcript kept)");
+  console.log("✔ P2 exit 0 → .aletha/evidence/7/P2.txt (transcript kept)");
+  process.exit(fails ? 0 : 1);
+}
+await import("./aletha-product.mjs");
+`;
+      writeFileSync(join(vendor, "aletha.mjs"), fake);
+      const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
+      expect(scratch.evidence(asserted).status).toBe(0);
+      expect(scratch.evidence(["run", "P2", "exit only", "--", VOLATILE]).status).toBe(0);
+      const failingLands = scratch.evidence(["rerun"], { PROBE_LANDS: "failing" });
+      expect([failingLands.status, failingLands.stderr]).toEqual([0, ""]);
+      const passingLands = scratch.evidence(["rerun"], { PROBE_LANDS: "passing" });
+      expect([passingLands.status, passingLands.stderr]).toEqual([1, ""]);
+    } finally {
+      scratch.cleanup();
+    }
+  });
+
+  it("rerun: a proof that changes the tree is refused as that, not blamed on the bundle", () => {
+    const scratch = scratchBundle();
+    try {
+      const moves = ["run", "P3", "moves the tree", "--", "date +%s >> moved.txt"];
+      expect(scratch.evidence(moves).status).toBe(0);
+      const rerun = scratch.evidence(["rerun"]);
+      expect(rerun.status).toBe(1);
+      expect(lastLine(rerun.stderr)).toMatch(
+        /^evidence rerun: the working tree changed while the proofs ran \(git status --short: .*\?\? moved\.txt.*\), so the runs are not keyed to the branch's change now; /,
+      );
+      expect(rerun.stderr).not.toContain(RESTORE);
+    } finally {
+      scratch.cleanup();
+    }
+  });
+
+  it("passes a refusal after other lines on stdout and stderr through unchanged, as a lock refusal of rerun", () => {
     const scratch = scratchBundle();
     try {
       const late =
-        'console.log("✔ P1");\nconsole.error("evidence rerun: lock held");\nprocess.exit(1);\n';
+        'console.log("✔ P1");\nconsole.error("Debugger listening");\nconsole.error("evidence rerun: lock held");\nprocess.exit(1);\n';
       writeFileSync(join(scratch.repo, "tools/vendor/aletha.mjs"), late);
       const rerun = scratch.evidence(["rerun"]);
       expect(rerun.status).toBe(1);
       expect(rerun.stdout).toBe("✔ P1\n");
-      expect(rerun.stderr).toBe("evidence rerun: lock held\n");
+      expect(rerun.stderr).toBe("Debugger listening\nevidence rerun: lock held\n");
     } finally {
       scratch.cleanup();
     }

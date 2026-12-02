@@ -12,7 +12,7 @@ import {
   readValid,
   withBundleLock,
 } from "./evidence-write.mjs";
-import { ROOT } from "./sh.mjs";
+import { ROOT, run } from "./sh.mjs";
 
 /** The vendored CLI of this checkout as messages name it, and the command that restores it. */
 const BUNDLE_SHOWN = "tools/vendor/aletha.mjs";
@@ -25,6 +25,25 @@ const sameProof = (a, b) => GIVEN.every((key) => a[key] === b[key]);
 /** The bundle's record of `issue` as it is now (read under the lock), or null without one. */
 export function recordNow(issue) {
   return withBundleLock(ROOT, issue, () => readValid(ROOT, issue));
+}
+
+/**
+ * `recordNow` after the bundle wrote: a lock this cannot take (held over 10 s by another writer,
+ * or left by a dead pid between the bundle's write and this read) is no fault of the bundle, and
+ * the capture may well be written, so the refusal says that instead of the lock's `nothing
+ * written`.
+ */
+export function readBack(issue) {
+  try {
+    return recordNow(issue);
+  } catch (error) {
+    if (!(error instanceof Failure) || error instanceof InvalidBundle) throw error;
+    const lock = `.aletha/.cache/evidence/${issue}/lock`;
+    const reason = error.message.split(";")[0];
+    throw new Failure(
+      `${BUNDLE_SHOWN} finished and may have written ${bundlePath(issue)}, but reading it back could not take the lock ${lock} (${reason}); check it with git status --short ${bundlePath(issue)}, then run again`,
+    );
+  }
 }
 
 /** The transcript text of run `r`. */
@@ -62,10 +81,10 @@ function outcomeProblem(result, judge) {
 /**
  * Passes `result`, what the vendored `aletha evidence <sub>` returned (`{ missing }` or
  * `{ code, stdout, stderr }`, as `tools/lib/bundle.mjs` gives it), through and returns its exit
- * code. The product's own refusal (exit 1, stderr starting `evidence <sub>: `, also after lines
- * on stdout, as a lock refusal of `rerun` comes after its runs) passes as it is; any other outcome
- * must be one `outcomeProblem` accepts, else this throws a Failure naming the bundle and the
- * command that restores it.
+ * code. The product's own refusal (exit 1 and a stderr line starting `evidence <sub>: `, also
+ * after other lines on stdout or stderr: a lock refusal of `rerun` comes after its runs, a
+ * debugger prints first) passes as it is; any other outcome must be one `outcomeProblem`
+ * accepts, else this throws a Failure naming the bundle and the command that restores it.
  */
 export function passThrough(sub, result, judge) {
   if (result.missing !== undefined) {
@@ -73,7 +92,8 @@ export function passThrough(sub, result, judge) {
   }
   process.stdout.write(result.stdout);
   process.stderr.write(result.stderr);
-  if (result.code === 1 && result.stderr.startsWith(`evidence ${sub}: `)) return 1;
+  const refusal = result.stderr.split("\n").some((line) => line.startsWith(`evidence ${sub}: `));
+  if (result.code === 1 && refusal) return 1;
   const problem = outcomeProblem(result, judge);
   if (problem !== null) {
     throw new Failure(`${BUNDLE_SHOWN} exited ${result.code} but ${problem}; ${RESTORE}`);
@@ -97,15 +117,28 @@ export function capturedProblem({ issue, entry, before }, stored, code) {
   return passed === (code === 0) ? null : `${where} ${passed ? "passes" : "fails"}`;
 }
 
+/** What `rerun` needs from before the hand-over: the change key and each transcript's mtime. */
+export function rerunBefore(stored) {
+  return { key: changeKey(), mtimes: new Map(stored.map((r) => [r.id, mtimeOf(r.transcript)])) };
+}
+
+/** Ids of the product's `rerun` lines on `stdout` that end in `(transcript kept)`. */
+function keptIds(stdout) {
+  return new Set([...stdout.matchAll(/^[✔✖] (P\d+) .*\(transcript kept\)$/gmu)].map((m) => m[1]));
+}
+
 /**
- * The runs of `stored` the product's `rerun` answers for, as re-read: without those whose rewrite
- * it dropped (it names them on stdout) and those another writer replaced meanwhile (another claim,
- * command or expectation; #542 lets a `run` land while `rerun`'s proofs run). `lost`: ids gone.
+ * The runs of `stored` the product's `rerun` answers for, as re-read, without those another
+ * writer touched while its proofs ran (#542): one whose rewrite it dropped (it names it on
+ * stdout), one it reports as kept whose transcript was written anyway, one with another claim,
+ * command or expectation. `lost`: ids gone from the record.
  */
-function answeredRuns(stored, record, stdout) {
+function answeredRuns(stored, record, stdout, mtimes) {
   const dropped = new Set([...stdout.matchAll(/^(P\d+): rewrite dropped;/gm)].map((m) => m[1]));
+  const kept = keptIds(stdout);
+  const touched = (r) => kept.has(r.id) && mtimeOf(r.transcript) !== mtimes.get(r.id);
   const pairs = stored
-    .filter((r) => !dropped.has(r.id))
+    .filter((r) => !dropped.has(r.id) && !touched(r))
     .map((r) => [r, record.runs.find((now) => now.id === r.id)]);
   return {
     lost: pairs.filter(([, now]) => now === undefined).map(([r]) => r.id),
@@ -113,19 +146,29 @@ function answeredRuns(stored, record, stdout) {
   };
 }
 
+/** The refusal when the change key moved while `rerun`'s proofs ran: a proof changed the tree. */
+function treeMoved() {
+  const status = run("git", ["status", "--short"], { cwd: ROOT }).stdout.split("\n");
+  const shown = status.filter(Boolean).slice(0, 5).join(", ");
+  return new Failure(
+    `the working tree changed while the proofs ran (git status --short: ${shown || "nothing"}), so the runs are not keyed to the branch's change now; a proof must leave the branch as it found it: fix it, then run again`,
+  );
+}
+
 /**
  * What is wrong with the record after the product's `rerun` of `stored` exited `code`, or null:
  * it still holds every stored run, each the product answers for is keyed to the branch's change
  * now (`rerun` rewrites each that is not), a failing one means exit 1, and exit 1 means a failing
- * one unless the product re-ran runs it does not answer for (a dropped rewrite, another writer's
- * run), whose own verdict may be the failure.
+ * one unless the product re-ran runs it does not answer for, whose own verdict may be the
+ * failure. A change key that moved since `before` (a proof changed the tree) is refused as that.
  */
-export function rerunProblem(issue, stored, { code, stdout }) {
-  const record = recordNow(issue);
+export function rerunProblem(issue, { stored, before }, { code, stdout }) {
+  const record = readBack(issue);
   if (record === null) return `${bundlePath(issue)} is gone`;
-  const { lost, own } = answeredRuns(stored, record, stdout);
+  const { lost, own } = answeredRuns(stored, record, stdout, before.mtimes);
   if (lost.length) return `${bundlePath(issue)} lost ${lost.join(", ")}`;
   const current = changeKey();
+  if (current !== before.key) throw treeMoved();
   const stale = own.filter((r) => r.changeHash !== current).map((r) => r.id);
   if (stale.length) return `the runs ${stale.join(", ")} are not keyed to the branch's change now`;
   const failing = own.some((r) => runFailure(r, transcriptOf(r)) !== null);

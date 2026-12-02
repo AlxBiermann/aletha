@@ -17,7 +17,9 @@ import {
   capturedProblem,
   mtimeOf,
   passThrough,
+  readBack,
   recordNow,
+  rerunBefore,
   rerunProblem,
   summaryProblem,
   transcriptOf,
@@ -217,7 +219,7 @@ function cmdRun(argv) {
   const result = runBundle(["evidence", "run", ...argv]);
   let stored;
   const code = passThrough("run", result, ({ code: c }) => {
-    stored = recordNow(issue)?.runs.find((r) => r.id === entry.id);
+    stored = readBack(issue)?.runs.find((r) => r.id === entry.id);
     return capturedProblem(capture, stored, c);
   });
   if (stored !== undefined) warnVacuous(stored, transcriptOf(stored));
@@ -279,8 +281,11 @@ function cmdRerun(argv) {
   const refused = storedRunRefusals(bundlePath(issue), stored);
   if (refused.length) throw new Failure(`refused, nothing re-run:\n${refused.join("\n")}`);
   if (check) return rerunCheck(stored);
+  const before = rerunBefore(stored);
   const result = runBundle(["evidence", "rerun", ...argv]);
-  return passThrough("rerun", result, (outcome) => rerunProblem(issue, stored, outcome));
+  return passThrough("rerun", result, (outcome) =>
+    rerunProblem(issue, { stored, before }, outcome),
+  );
 }
 
 /** `summary` is the product's: Markdown for a PR body, read by `ship`. */
