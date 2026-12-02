@@ -53,6 +53,16 @@
       "reason": "node tools/gate/checks/ratchet.mjs update lowers the baseline"
     },
     {
+      "glob": "tools/gate/checks/test.mjs",
+      "kind": "script",
+      "reason": "the test row of .aletha/gate.json (the judge's copy, #393)"
+    },
+    {
+      "glob": "tools/gate/checks/typecheck.mjs",
+      "kind": "script",
+      "reason": "the typecheck row of .aletha/gate.json (the judge's copy, #393)"
+    },
+    {
       "glob": "tools/gate/launch.mjs",
       "kind": "script",
       "reason": "pnpm gate (package.json) and .githooks/pre-push"

@@ -1,8 +1,9 @@
 // The rule for proof commands (#226): a proof never runs the test suite on this checkout. The exec
 // gate runs it once per tree (`gate-exec` in CI, the pre-push hook's gate in `ship`); a proof that
 // runs it again doubles the slowest step (docs/architecture/gate-exec-time.md). Since #386 every
-// way into this checkout's gate counts: `pnpm gate`, the launcher, Stage 0's runner and the
-// product CLI's `gate run` (`gateArgs`).
+// way into this checkout's gate counts: `pnpm gate`, the launcher and the product CLI's `gate run`
+// (`gateArgs`); since #393 also the `test` row's script, `tools/gate/checks/test.mjs`, and no
+// longer Stage 0's runner, which has no `test` check any more.
 // `tools/evidence.mjs run` refuses such a command before it executes. Since #229 the rule also
 // holds for a stored bundle (`storedRunRefusals`): the gate's `evidence` check refuses its runs as
 // data, and `rerun` (also `rerun --check` in `gate-exec`) refuses before executing any of them. Both
@@ -129,8 +130,10 @@ function commandWords(words) {
 
 /** The product gate's config; a `--config` naming another file runs another gate. */
 const GATE_CONFIG = ".aletha/gate.json";
-/** Scripts that take the gate's flags directly: Stage 0's runner and the launcher (#385). */
-const GATE_SCRIPT = /^(\.\/)?tools\/gate\/(run|launch)\.mjs$/;
+/** The script that takes the gate's flags directly: the launcher (#385). */
+const GATE_SCRIPT = /^(\.\/)?tools\/gate\/launch\.mjs$/;
+/** The `test` row's script (#393): the whole suite of the tree its `--root` names. */
+const TEST_SCRIPT = /^(\.\/)?tools\/gate\/checks\/test\.mjs$/;
 /** Scripts of the product CLI, whose `gate run` runs this checkout's `.aletha/gate.json`. */
 const CLI_SCRIPT = /^(\.\/)?(tools\/vendor\/aletha\.mjs|packages\/cli\/src\/bin\.ts)$/;
 /** The product CLI's bin, by name or path (`node_modules/.bin/aletha`). */
@@ -158,11 +161,15 @@ function cliGateArgs(args) {
   return args[sub] === "run" ? args.slice(sub + 1) : null;
 }
 
-/** The gate arguments of `node <options> <script> …`, or null for another script. */
+/**
+ * The gate arguments of `node <options> <script> …`, or null for another script. The `test` row's
+ * script reads as the gate with `--only test` and its own arguments (`--root`).
+ */
 function nodeGateArgs(rest) {
   const at = skipOptions(rest, 0, NODE_VALUES);
   const script = rest[at] ?? "";
   if (GATE_SCRIPT.test(script)) return rest.slice(at + 1);
+  if (TEST_SCRIPT.test(script)) return ["--only", TEST_CHECK.id, ...rest.slice(at + 1)];
   return CLI_SCRIPT.test(script) ? cliGateArgs(rest.slice(at + 1)) : null;
 }
 
@@ -187,9 +194,9 @@ function pnpmGateArgs(rest) {
 
 /**
  * The arguments of a run of this checkout's gate, or null for anything else: `pnpm gate` (the
- * launcher), `node tools/gate/launch.mjs`, Stage 0's `node tools/gate/run.mjs`, and the product
- * CLI's `gate run` (the vendored bundle, the sources, or the `aletha` bin), each also through
- * `pnpm exec` or `npx`.
+ * launcher), `node tools/gate/launch.mjs`, the `test` row's `node tools/gate/checks/test.mjs`, and
+ * the product CLI's `gate run` (the vendored bundle, the sources, or the `aletha` bin), each also
+ * through `pnpm exec` or `npx`.
  */
 function gateArgs(words) {
   const [name, ...rest] = words;
@@ -206,8 +213,6 @@ const checkIds = (value) =>
 /** The flags that select checks or name the tree or config the gate runs on. */
 const GATE_FLAGS = {
   "--only": (selection, value) => ({ ...selection, only: checkIds(value) }),
-  // Stage 0's row flag (`--row <id>`) runs that one check.
-  "--row": (selection, value) => ({ ...selection, only: checkIds(value) }),
   "--phase": (selection, value) => ({ ...selection, phase: value ?? "" }),
   "--root": (selection, value) => ({ ...selection, root: value ?? "" }),
   "--config": (selection, value) => ({ ...selection, config: value ?? "" }),
@@ -217,7 +222,7 @@ const GATE_FLAGS = {
 const plainPath = (path) => posix.normalize(path).replace(/(.)\/+$/, "$1");
 
 /**
- * The gate's selection as both runners parse it: the last `--only`, `--row`, `--phase`, `--root`
+ * The gate's selection as the launcher and the CLI parse it: the last `--only`, `--phase`, `--root`
  * and `--config` win; `elsewhere` when `--root` names another tree than the working directory or
  * `--config` another gate than `.aletha/gate.json`.
  */
@@ -305,7 +310,7 @@ function shellText(words) {
 /**
  * The simple command of `command` that runs the test suite on this checkout, as text, with the
  * replacements the rule names, or null: this checkout's gate (`gateArgs`) with the `test` check
- * selected (no `--phase` and no `--only` or `--row`, `--phase exec`, or an `--only` list with
+ * selected (no `--phase` and no `--only`, `--phase exec`, or an `--only` list with
  * `test` and no `--phase static`; `--root` is another tree, `--config` another gate), or vitest
  * without a file filter. A proof expecting a non-zero exit is a rejecting case and never
  * refused. Pure.

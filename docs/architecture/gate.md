@@ -1,13 +1,19 @@
 # Gate: Stage 0, phases, config paths and rule-table enforcers
 
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
-  owns the ordered `CHECKS` registry: `format`, `lint`, `typecheck`, `test`, `boundaries`,
-  `dead-code`, `repo-files`, `secrets`, `actions-pinned`, `codeowners`, `skills`, `agents-md`,
-  `corrections`, `ratchet`, `evidence`, `review`. Every check runs; each failure prints its tool
-  output and a `fix:` line. `feature-map` and `map-drift` left it in #392: their rows of
-  `.aletha/gate.json` are the product's built-ins `aletha/map-lint` and `aletha/map-drift`
-  ([Self-hosting](self-hosting.md)), so `node tools/gate/run.mjs` alone no longer runs them; the
-  launcher (`pnpm gate`, `node tools/gate/launch.mjs`) runs every row.
+  owns the ordered `CHECKS` registry: `dead-code`, `repo-files`, `secrets`, `actions-pinned`,
+  `codeowners`, `skills`, `agents-md`, `corrections`, `ratchet`, `evidence`, `review`. Every check
+  runs; each failure prints its tool output and a `fix:` line. `feature-map` and `map-drift` left
+  it in #392: their rows of `.aletha/gate.json` are the product's built-ins `aletha/map-lint` and
+  `aletha/map-drift` ([Self-hosting](self-hosting.md)). `format`, `lint`, `typecheck`, `test` and
+  `boundaries` left it in #393, and its `--fix` with them: the rows `format`, `lint` and
+  `boundaries` run the judged tree's `node_modules/.bin/prettier`, `eslint` and `depcruise`
+  themselves, `typecheck` and `test` run the judge's scripts `tools/gate/checks/typecheck.mjs`
+  (one `tsc --noEmit -p` per `packages/*/tsconfig.json`, each red config's output after
+  `<config>:`) and `tools/gate/checks/test.mjs` (vitest with the worker cap of
+  `tools/gate/checks/test-workers.mjs`; a bad `ALETHA_TEST_WORKERS` is red before vitest starts).
+  So `node tools/gate/run.mjs` alone no longer runs those seven; the launcher (`pnpm gate`,
+  `node tools/gate/launch.mjs`) runs every row.
 - **Dead code (`gate:dead-code`, #114).** An unused file or an unused export in `packages/` or
   `tools/` is red, one line each with file, symbol and fix. The check
   (`tools/gate/checks/dead-code.mjs`) parses every module with the TypeScript parser of the judged
@@ -35,8 +41,9 @@
   1 s on this repo; `--changed` never skips it (its row has no `files`: a change anywhere can make
   an export unused). As #248 decided, it stays this repository's script for good.
 - **Phases.** Every check declares `phase: "static"` (reads the judged tree as data; the only code
-  of it that may load is protected config) or `"exec"` (runs the tree's code). Today `test` is the
-  only `exec` check; a new check that executes repo code other than protected config is `exec`.
+  of it that may load is protected config) or `"exec"` (runs the tree's code). Today the `test`
+  row is the only `exec` one (every check left in Stage 0 is static); a new check that executes
+  repo code other than protected config is `exec`.
   `--phase static|exec` selects a phase and intersects with `--only` (an empty selection is
   rejected). `--root <dir>` judges another tree: every check, tool binary
   (`<dir>/node_modules/.bin`), config path and git command uses `<dir>` instead of the checkout the
@@ -48,9 +55,11 @@
   empty selection is refused, with or without `--only`); without it every check runs, as in the
   stop hook. Feature map `gate-run`; this repo's stop hooks run it without `--phase` (#246),
   `pnpm gate`, pre-push and CI switch in #247.
-- **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
+- **Explicit config paths.** Gate tools never search for their own config: the rows pass
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
-  Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
+  dependency-cruiser on their command line, `checks/test.mjs` passes `--config` to Vitest and
+  `checks/typecheck.mjs` `-p` to `tsc` (`run.mjs` did all of it before #393). A config a tool
+  discovers on its own
   (a nested `eslint.config.js`, a `.prettierrc` in a package) is outside `protectedPaths` and could
   switch a check off from an unprotected file. `gate:repo-files` rejects a `CLAUDE.md`, which
   Claude Code reads instead of `AGENTS.md`, paths that differ only by case, and tracked

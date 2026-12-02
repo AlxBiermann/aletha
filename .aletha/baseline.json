@@ -109,7 +109,7 @@
       "complexity": [13]
     },
     "tools/gate/run.mjs": {
-      "complexity": [13]
+      "complexity": [11]
     },
     "tools/hooks/command-guard.mjs": {
       "complexity": [20, 15, 13, 12],

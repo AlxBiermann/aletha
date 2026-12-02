@@ -5,34 +5,34 @@
     {
       "id": "format",
       "phase": "static",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row format --root \"$ALETHA_GATE_ROOT\"",
-      "fix": "pnpm gate --fix",
+      "run": "node_modules/.bin/prettier --config .prettierrc.json --ignore-path .prettierignore --no-editorconfig --check .",
+      "fix": "pnpm gate --fix; node_modules/.bin/prettier not found (exit 127): run pnpm install",
       "autofix": "node_modules/.bin/prettier --config .prettierrc.json --ignore-path .prettierignore --no-editorconfig --write ."
     },
     {
       "id": "lint",
       "phase": "static",
       "group": "guardrails",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row lint --root \"$ALETHA_GATE_ROOT\"",
-      "fix": "follow the rule message; exceptions only via a ticket that changes eslint.config.js",
+      "run": "node_modules/.bin/eslint --config eslint.config.js . --max-warnings 0",
+      "fix": "follow the rule message; exceptions only via a ticket that changes eslint.config.js; node_modules/.bin/eslint not found (exit 127): run pnpm install",
       "autofix": "node_modules/.bin/eslint --config eslint.config.js . --fix"
     },
     {
       "id": "typecheck",
       "phase": "static",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row typecheck --root \"$ALETHA_GATE_ROOT\""
+      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/checks/typecheck.mjs\" --root \"$ALETHA_GATE_ROOT\""
     },
     {
       "id": "test",
       "phase": "exec",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row test --root \"$ALETHA_GATE_ROOT\""
+      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/checks/test.mjs\" --root \"$ALETHA_GATE_ROOT\""
     },
     {
       "id": "boundaries",
       "phase": "static",
       "group": "guardrails",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row boundaries --root \"$ALETHA_GATE_ROOT\"",
-      "fix": "keep the dependency direction described in docs/architecture/packages.md"
+      "run": "node_modules/.bin/depcruise --config .dependency-cruiser.cjs packages tools",
+      "fix": "keep the dependency direction described in docs/architecture/packages.md; node_modules/.bin/depcruise not found (exit 127): run pnpm install"
     },
     {
       "id": "dead-code",

@@ -22,7 +22,8 @@
   (`evidence` and `review` off a ticket branch, `evidence` inside an evidence run, `review`
   without a changed file) shows as `✔ <id>`, with the same verdict; `--fix` runs the `autofix`
   of the selected rows only (`format`: Prettier `--write`, `lint`: ESLint `--fix`, Stage 0's
-  commands, held to `runGate` by `tools/gate/gate-json.test.mjs`) where Stage 0 ran both fixers
+  former commands, pinned in `tools/gate/gate-json.test.mjs`; Stage 0's own `--fix` went in #393)
+  where Stage 0 ran both fixers
   whatever `--only` selected, says so on stderr when the selection has none, and is refused with
   `--root` (a judge never writes the tree it judges); an unknown flag, a value flag without its
   value and a `--root` that is no directory are refused in the product's words
@@ -35,8 +36,10 @@
   `gate run --changed` over `.aletha/gate.json` (no row sets `files`, so `--changed` drops no
   row; each Stage 0 row is
   `node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`, which
-  without `--root` is the checkout's own runner on the checkout, and `feature-map` and `map-drift`
-  are the built-ins `aletha/map-lint` and `aletha/map-drift` since #392;
+  without `--root` is the checkout's own runner on the checkout; `feature-map` and `map-drift`
+  are the built-ins `aletha/map-lint` and `aletha/map-drift` since #392, and since #393
+  `format`, `lint` and `boundaries` run the tree's tool and `typecheck` and `test` the judge's
+  scripts `tools/gate/checks/typecheck.mjs` and `tools/gate/checks/test.mjs`;
   [Self-hosting](self-hosting.md)) one check after another within the config's `budgetSeconds`
   of 150, leaving out the checks the config's `stop.skip` names: here `test` (#561), so the stop
   gate runs the 17 `static` rows, the same checks as CI's `gate`, and the suite runs in pre-push
@@ -68,9 +71,9 @@
     `node base/tools/ticket.mjs coverage --root pr` (read-only token; the issue's repo comes from
     the base's policy). The judge is all `base/`'s: the launcher, the bundle
     `tools/vendor/aletha.mjs` it runs, the `.aletha/gate.json` whose static rows it selects, the
-    policy, and the Stage 0 scripts each row calls
-    (`node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`, with
-    `ALETHA_GATE_JUDGE` set to `base/`). A PR that
+    policy, and the scripts each row calls with `ALETHA_GATE_JUDGE` set to `base/`
+    (`node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`, and
+    `tools/gate/checks/typecheck.mjs` for `typecheck`). A PR that
     drops or weakens a row of its own `.aletha/gate.json`, or changes its own launcher, bundle or
     `tools/`, is still judged by the default branch's ([Base judges PR](base-judges-pr.md)). There
     is no bootstrap any more (#77): a `base/` without `tools/gate/launch.mjs` fails the first
@@ -83,7 +86,12 @@
     keeps committed `node_modules` entries out, since dependency-cruiser loads its optional
     transpilers from there at startup), pnpm in the version the protected root `package.json`
     names, and the PR's protected config that loads code: `eslint.config.js`,
-    `eslint.config.ratchet.js` and `.dependency-cruiser.cjs`. `tsc --noEmit`, Prettier,
+    `eslint.config.ratchet.js` and `.dependency-cruiser.cjs`. The rows `format`, `lint` and
+    `boundaries` run `pr/node_modules/.bin/prettier`, `eslint` and `depcruise` themselves, in
+    `pr/`, with `pr/`'s config named on the command line (#393), as Stage 0 ran them before; a PR
+    that changes that config is judged with it and, the config being protected, waits for the
+    owner's merge (`protectedPaths` in `.aletha/policy.json`, `.github/CODEOWNERS`, the
+    `protected-paths` check). `tsc --noEmit`, Prettier,
     dependency-cruiser and the Stage 0 checks otherwise only read PR files. Against Stage 0's
     report the launcher's differs only as listed above ("What the switch from Stage 0 changed"):
     a check Stage 0 skips shows `✔` where Stage 0 printed `–` with a reason (`evidence` and

@@ -1467,6 +1467,7 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
 
   it("selects a phase like Stage 0, with and without --only, and refuses in its words", async () => {
     // Stage 0's own registry as a product config: the same ids and phases, every check green.
+    // Since #393 every Stage 0 check is static, so an exec selection is only ever refused.
     const checks = stage0.CHECKS.map(({ id, phase }) => ({ id, phase, run: "exit 0" }));
     const file = config("parity-phase", checks);
     const pass = ({ id }: Stage0Check): Stage0Check => ({
@@ -1476,9 +1477,7 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
     });
     const selections: { phase: Phase; only?: string[] }[] = [
       { phase: "static" },
-      { phase: "exec" },
-      { phase: "exec", only: ["evidence", "test", "format"] },
-      { phase: "static", only: ["test", "review", "lint"] },
+      { phase: "static", only: ["review", "corrections", "secrets"] },
     ];
     for (const { phase, only } of selections) {
       const selected = stage0.selectChecks({ only: only ?? null, phase });
@@ -1488,15 +1487,22 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
         stage0.runGate({ checks: (selected.checks ?? []).map(pass), root: SCRATCH }),
       );
     }
-    const refusals = {
-      "lint,format": "(lint is static, format is static)",
-      "format,format": "(format is static, format is static)",
-    };
-    for (const [ids, listed] of Object.entries(refusals)) {
-      const only = ids.split(",");
-      const refusal = stage0.selectChecks({ only, phase: "exec" }).error;
-      expect(refusal).toBe(`--phase exec with --only selects no check ${listed}`);
-      expect(await refusalOf(file, { phase: "exec", only })).toBe(refusal);
+    const every = stage0.CHECKS.map(({ id }) => `${id} is static`).join(", ");
+    const refusals: [string[] | undefined, string][] = [
+      [
+        ["evidence", "review"],
+        " with --only selects no check (evidence is static, review is static)",
+      ],
+      [
+        ["secrets", "secrets"],
+        " with --only selects no check (secrets is static, secrets is static)",
+      ],
+      [undefined, ` selects no check (${every})`],
+    ];
+    for (const [only, words] of refusals) {
+      const refusal = stage0.selectChecks({ only: only ?? null, phase: "exec" }).error;
+      expect(refusal).toBe(`--phase exec${words}`);
+      expect(await refusalOf(file, { phase: "exec", ...(only ? { only } : {}) })).toBe(refusal);
     }
     expect(gateRun(["--config", file, "--phase", "later"]).stderr).toBe(
       `${String(stage0.parseArgs(["--phase", "later"]).error)}\n`,

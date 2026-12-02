@@ -4,8 +4,8 @@
   steps, and every step keeps the rule that the judging job never runs the judged tree's code.
   `.aletha/gate.json` (#245) is the product config that mirrors Stage 0: one `run` row per entry
   of `CHECKS`, same id, order and phase, whose command only names the check and whose `fix` is
-  Stage 0's, so nothing about a check's behaviour lives in two places; a row swapped to a product
-  built-in (step 3 below) names only the built-in. Since #381 the command is
+  Stage 0's, so nothing about a check's behaviour lives in two places; a row swapped out of
+  Stage 0 (step 3 below) is pinned whole instead. Since #381 the command is
   `node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`: the
   judge's Stage 0 runner (the directory `aletha gate run` runs from, whose config is in use)
   judges the judged tree, so under `--root` no row runs the judged tree's `tools/` (before, a tree
@@ -13,7 +13,7 @@
   queue line); without `--root` both are the working directory, so the stop hook judges and loads
   what it did before. `--row` runs exactly one check and prints only its own output (a red
   check's output, a skip's reason), no status, `fix:` or `gate:` line; it refuses `--only`,
-  `--phase`, `--fix`, `--durations` and a second id. `budgetSeconds` 150 is the limit Stage 0's
+  `--phase`, `--durations` and a second id (and `--fix`, which went in #393). `budgetSeconds` 150 is the limit Stage 0's
   stop hook gave the whole gate, `stop.next` is that hook's next step with `{issue}`, and
   `stop.handoff` (#379) is the hand-over step that ends the last red round's reason: stop fixing
   and run
@@ -26,14 +26,14 @@
   cannot hide, and one `gate: RED (<ids>)` line, the last. Before #381 each red row nested
   Stage 0's whole report: 5 extra lines and a second `gate: RED` line per red check, which a
   reader of the first such line (`ship`'s catch-up reads Stage 0's report that way) would take
-  for the gate's. One visible difference: a check Stage 0 skips (`typecheck` without packages,
-  `evidence` off a ticket branch) exits 0, so the product lists it as `✔`; the verdict is the
+  for the gate's. One visible difference: a check Stage 0 skips (`evidence` off a ticket branch)
+  exits 0, so the product lists it as `✔`; the verdict is the
   same. `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a check without its row, a
   row without its check, another order, phase, command (the old `--only` form, `tools/` relative
   to the working directory, the judge's runner without `--root`) or fix is red, as is an
-  `autofix` other than the commands Stage 0's `runGate` runs under `--fix` (Prettier `--write` on
-  `format`, ESLint `--fix` on `lint`, measured by running `runGate` on a tree whose tools log
-  their arguments) or one on any other row (#385), and so is a budget or next step other than
+  `autofix` on a row that is not `format` or `lint`, or other than the pinned one there (#385:
+  the commands Stage 0's `--fix` ran, Prettier `--write` and ESLint `--fix` with the check's own
+  config), and so is a budget or next step other than
   Stage 0's stop hook's (pinned in the test as they were before #246), and a `stop` other than
   exactly `{ next, handoff, skip }` in that order with both pinned texts and `skip` `["test"]`
   (a missing or changed hand-over, a `stop.rounds` of its own, a missing, empty or other `skip`
@@ -82,7 +82,8 @@
      (so also `gate-exec`'s `pnpm gate --phase exec --durations`) and `.githooks/pre-push`: both
      run `tools/gate/launch.mjs`, which runs this checkout's bundle over its config with
      `--budget 1200` and fails closed ([One command](one-command.md)); the `format` and `lint`
-     rows carry Stage 0's `--fix` commands as `autofix`, so `pnpm gate --fix` keeps working.
+     rows carry Stage 0's `--fix` commands as `autofix`, so `pnpm gate --fix` keeps working (and
+     since #393 Stage 0's own `--fix` is gone).
      Done in #386 for `ship`'s own gate runs (the launcher, read by its last `gate: ` line) and
      the proof-command rule (every form of the gate, [`gate-exec` time](gate-exec-time.md)).
      Done in #387 for CI's judging job `gate`: both its gate steps run
@@ -104,6 +105,18 @@
      and `tools/gate/checks/feature-map.mjs` is gone. Before the swap both forms gave the same
      report and exit code, clean and red, also with `--root` in CI's layout. A swap judges only
      the PRs after its own: CI's `gate` judges a PR with the default branch's config (#387).
-     `tools/gate/gate-json.test.mjs` lists the swapped rows (`SWAPPED`, each in its former place)
-     and holds every other row to `CHECKS`: a swapped id back as a Stage 0 row or in `CHECKS`, a
-     swapped row with another built-in, a key of its own or out of its place is red.
+     Done in #393 for the checks that are plain tool runs, which stay this repository's commands
+     for good: `format`, `lint` and `boundaries` run the judged tree's
+     `node_modules/.bin/prettier`, `eslint` and `depcruise` with their config named, as Stage 0
+     did; `typecheck` and `test` run the judge's scripts
+     `node "$ALETHA_GATE_JUDGE/tools/gate/checks/typecheck.mjs" --root "$ALETHA_GATE_ROOT"` and
+     `… checks/test.mjs …` (the `exec` row, still in `stop.skip`), so a PR that rewrites either
+     script is judged by the default branch's; `phase`, `fix` and `autofix` stayed, and the three
+     tool rows' fixes now say that a missing binary reads as the shell's `not found` (exit 127),
+     where Stage 0 printed `… not found; run pnpm install in <root>`. Before the swap old and new
+     rows were run side by side, clean and with one planted defect each, locally and in CI's
+     layout (`summary.md` of #393).
+     `tools/gate/gate-json.test.mjs` lists the swapped rows (`SWAPPED`, each whole and in its
+     former place) and holds every other row to `CHECKS`: a swapped id back as a Stage 0 row or
+     in `CHECKS`, a swapped row with another built-in, command, phase, fix or autofix, a key of
+     its own or out of its place is red.
