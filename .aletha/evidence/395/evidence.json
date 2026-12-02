@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "issue": 395,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A new violation is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"export function later(f: () => void): void {\\n  setTimeout(f, 1);\\n}\\n\" > packages/core/src/probe.ts && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "aletha/no-imperative-timers[\\s\\S]*^gate: RED \\(ratchet\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/395/P1.txt",
+      "sourceHash": "ee9fb504271fd1a39c822554fca7f4034b9a73a58c30c5e46fe530815e96dcfc",
+      "changeHash": "757da5c011eee1023a692416430090bc7ddcd33395997de9d96aa1de7abe2c10"
+    },
+    {
+      "id": "P2",
+      "claim": "An unknown enforcer is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'sed -i.bak \"s/\\`gate:skills\\`/\\`gate:nope\\`/\" AGENTS.md && rm AGENTS.md.bak && pnpm gate --only agents-md'",
+      "expectExit": 1,
+      "expectOutput": "unknown gate check \"gate:nope\"[\\s\\S]*^gate: RED \\(agents-md\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/395/P2.txt",
+      "sourceHash": "ee9fb504271fd1a39c822554fca7f4034b9a73a58c30c5e46fe530815e96dcfc",
+      "changeHash": "757da5c011eee1023a692416430090bc7ddcd33395997de9d96aa1de7abe2c10"
+    },
+    {
+      "id": "P3",
+      "claim": "A code change without a review record is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"// x\\n\" >> packages/core/src/index.ts && git commit -qam x && pnpm gate --only review'",
+      "expectExit": 1,
+      "expectOutput": "review\\.json is missing[\\s\\S]*^gate: RED \\(review\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/395/P3.txt",
+      "sourceHash": "ee9fb504271fd1a39c822554fca7f4034b9a73a58c30c5e46fe530815e96dcfc",
+      "changeHash": "757da5c011eee1023a692416430090bc7ddcd33395997de9d96aa1de7abe2c10"
+    },
+    {
+      "id": "P4",
+      "claim": "CI layout, review: a code change in pr/ without a record is red although pr/'s own scripts always pass",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q -b agent/999-pr pr HEAD && for s in tools/gate/checks/ratchet.mjs tools/gate/checks/agents-md.mjs tools/review.mjs; do printf \"process.exit(0)\\n\" > pr/$s; done && printf \"// x\\n\" >> pr/packages/core/src/index.ts && git -C pr commit -qam x && node base/tools/gate/launch.mjs --phase static --only review --root pr'",
+      "expectExit": 1,
+      "expectOutput": "^\\.aletha/evidence/999/review\\.json is missing[\\s\\S]*^gate: RED \\(review\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/395/P4.txt",
+      "sourceHash": "ee9fb504271fd1a39c822554fca7f4034b9a73a58c30c5e46fe530815e96dcfc",
+      "changeHash": "757da5c011eee1023a692416430090bc7ddcd33395997de9d96aa1de7abe2c10"
+    },
+    {
+      "id": "P5",
+      "claim": "CI layout, ratchet: a new timer in pr/ is red although pr/'s own scripts always pass",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q -b agent/999-pr pr HEAD && for s in tools/gate/checks/ratchet.mjs tools/gate/checks/agents-md.mjs tools/review.mjs; do printf \"process.exit(0)\\n\" > pr/$s; done && ln -s \"$PWD/node_modules\" pr/node_modules && printf \"export function later(f: () => void): void {\\n  setTimeout(f, 1);\\n}\\n\" > pr/packages/core/src/probe.ts && node base/tools/gate/launch.mjs --phase static --only ratchet --root pr'",
+      "expectExit": 1,
+      "expectOutput": "aletha/no-imperative-timers[\\s\\S]*^gate: RED \\(ratchet\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/395/P5.txt",
+      "sourceHash": "ee9fb504271fd1a39c822554fca7f4034b9a73a58c30c5e46fe530815e96dcfc",
+      "changeHash": "757da5c011eee1023a692416430090bc7ddcd33395997de9d96aa1de7abe2c10"
+    },
+    {
+      "id": "P6",
+      "claim": "CI layout, agents-md: an unknown enforcer in pr/AGENTS.md is red, nothing installed",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q -b agent/999-pr pr HEAD && for s in tools/gate/checks/ratchet.mjs tools/gate/checks/agents-md.mjs tools/review.mjs; do printf \"process.exit(0)\\n\" > pr/$s; done && sed -i.bak \"s/\\`gate:skills\\`/\\`gate:nope\\`/\" pr/AGENTS.md && rm pr/AGENTS.md.bak && node base/tools/gate/launch.mjs --phase static --only agents-md --root pr'",
+      "expectExit": 1,
+      "expectOutput": "unknown gate check \"gate:nope\"[\\s\\S]*^gate: RED \\(agents-md\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/395/P6.txt",
+      "sourceHash": "ee9fb504271fd1a39c822554fca7f4034b9a73a58c30c5e46fe530815e96dcfc",
+      "changeHash": "757da5c011eee1023a692416430090bc7ddcd33395997de9d96aa1de7abe2c10"
+    },
+    {
+      "id": "P7",
+      "claim": "CI layout, a clean pr/ passes agents-md, ratchet and review",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q -b agent/999-pr pr HEAD && ln -s \"$PWD/node_modules\" pr/node_modules && node base/tools/gate/launch.mjs --phase static --only agents-md,ratchet,review --root pr'",
+      "expectExit": 0,
+      "expectOutput": "^✔ agents-md\\n✔ ratchet\\n✔ review\\n\\ngate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/395/P7.txt",
+      "sourceHash": "ee9fb504271fd1a39c822554fca7f4034b9a73a58c30c5e46fe530815e96dcfc",
+      "changeHash": "757da5c011eee1023a692416430090bc7ddcd33395997de9d96aa1de7abe2c10"
+    },
+    {
+      "id": "P8",
+      "claim": "None of the three rows starts Stage 0's runner",
+      "command": "grep -nE 'run\\.mjs\\\\\" --row (ratchet|agents-md|review) ' .aletha/gate.json",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/395/P8.txt",
+      "sourceHash": "ee9fb504271fd1a39c822554fca7f4034b9a73a58c30c5e46fe530815e96dcfc",
+      "changeHash": "757da5c011eee1023a692416430090bc7ddcd33395997de9d96aa1de7abe2c10"
+    },
+    {
+      "id": "P9",
+      "claim": "The scripts, the rows, Stage 0's runner and the bundle callers are tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/tool.test.mjs tools/gate/checks/ratchet.test.mjs tools/gate/checks/agents-md.test.mjs tools/review.test.mjs tools/gate/gate-json.test.mjs tools/gate/run.test.mjs tools/gate/run-report.test.mjs tools/lib/bundle-callers.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/395/P9.txt",
+      "sourceHash": "ee9fb504271fd1a39c822554fca7f4034b9a73a58c30c5e46fe530815e96dcfc",
+      "changeHash": "757da5c011eee1023a692416430090bc7ddcd33395997de9d96aa1de7abe2c10"
+    },
+    {
+      "id": "P10",
+      "claim": "The feature gate-run drives",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-run: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/395/P10.txt",
+      "sourceHash": "ee9fb504271fd1a39c822554fca7f4034b9a73a58c30c5e46fe530815e96dcfc",
+      "changeHash": "757da5c011eee1023a692416430090bc7ddcd33395997de9d96aa1de7abe2c10"
+    },
+    {
+      "id": "P11",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/395/P11.txt",
+      "sourceHash": "ee9fb504271fd1a39c822554fca7f4034b9a73a58c30c5e46fe530815e96dcfc",
+      "changeHash": "757da5c011eee1023a692416430090bc7ddcd33395997de9d96aa1de7abe2c10"
+    }
+  ]
+}

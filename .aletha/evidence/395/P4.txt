@@ -1,0 +1,7 @@
+✖ review
+
+✖ review
+.aletha/evidence/999/review.json is missing; have a second agent review the diff and record it: follow the review-pr skill (.agents/skills/review-pr/SKILL.md)
+fix: have a second agent review the diff and record review.json: follow the review-pr skill (.agents/skills/review-pr/SKILL.md)
+
+gate: RED (review)
