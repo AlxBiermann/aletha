@@ -9,10 +9,14 @@ const DEFAULTS = { phase: null, row: null, root: ROOT, durations: false };
 
 describe("gate runner: arguments", () => {
   it.each([
-    ["--only a,b", ["--only", "skills,review"], ["skills", "review"]],
-    ["--only=a,b", ["--only=skills,review"], ["skills", "review"]],
-    ["ids with spaces and empty entries", ["--only", " skills , ,review,"], ["skills", "review"]],
-    ["a second --only replaces the first", ["--only", "skills", "--only=review"], ["review"]],
+    ["--only a,b", ["--only", "skills,evidence"], ["skills", "evidence"]],
+    ["--only=a,b", ["--only=skills,evidence"], ["skills", "evidence"]],
+    [
+      "ids with spaces and empty entries",
+      ["--only", " skills , ,evidence,"],
+      ["skills", "evidence"],
+    ],
+    ["a second --only replaces the first", ["--only", "skills", "--only=evidence"], ["evidence"]],
     ["-- before the flags", ["--", "--only", "skills"], ["skills"]],
   ])("%s selects those ids", (_, argv, only) => {
     expect(parseArgs(argv)).toEqual({ ...DEFAULTS, only });

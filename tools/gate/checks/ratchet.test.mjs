@@ -12,7 +12,6 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CHECKS } from "../run.mjs";
 import { BASE_REF } from "../../lib/bundle.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { BUNDLE, PLUGIN_BUNDLE } from "../../promote.mjs";
@@ -28,7 +27,6 @@ const COMPLEX = [
   "}",
   "",
 ].join("\n");
-const ratchetCheck = CHECKS.find((c) => c.id === "ratchet");
 
 let dirs = [];
 afterEach(() => {
@@ -78,14 +76,6 @@ function judged({ files = { "tools/a.mjs": SIMPLE }, baseline = EMPTY } = {}) {
 const baselineWith = (counts) => `${JSON.stringify({ schema: 1, counts })}\n`;
 
 describe("ratchet (Stage 1, promoted bundle)", () => {
-  it("is a static check whose fix names the message's own fix, the update command and the config", () => {
-    expect(ratchetCheck.phase).toBe("static");
-    expect(ratchetCheck.fix).toContain("split the function or file");
-    expect(ratchetCheck.fix).toContain("the `Fix:` text under its count");
-    expect(ratchetCheck.fix).toContain("node tools/gate/checks/ratchet.mjs update");
-    expect(ratchetCheck.fix).toContain("human-merged change to eslint.config.ratchet.js");
-  });
-
   it("is green on a tree within its baseline that equals the base's", () => {
     expect(check(judged())).toEqual({ status: "pass" });
   });

@@ -65,13 +65,19 @@ const PRETTIER =
 const ESLINT = "node_modules/.bin/eslint --config eslint.config.js .";
 const notFound = (bin) => `node_modules/.bin/${bin} not found (exit 127): run pnpm install`;
 /**
+ * A script of the judge with a subcommand before `--root` (#395): `tools/gate/checks/ratchet.mjs
+ * check`, `tools/review.mjs check`, whose other subcommands (`update`, `hash`, `check` without
+ * `--root`) agents run by hand.
+ */
+const judgeCommand = (path) => `node "$ALETHA_GATE_JUDGE/${path}" check --root "$ALETHA_GATE_ROOT"`;
+/**
  * The rows swapped out of Stage 0 (#248), each whole, in the place of its former check: directly
  * after the row `after` (null: first). No Stage 0 check has its id. Since #392 `feature-map` and
  * `map-drift` name built-ins, whose default fixes are the former checks' texts; since #393
  * `format`, `lint` and `boundaries` run the judged tree's tool, `typecheck` and `test` a script of
  * the judge. `pnpm gate --fix` runs the `autofix` of `format` and `lint`, Stage 0's former `--fix`.
  * Since #394 `dead-code`, `repo-files`, `secrets` and `actions-pinned` run a script of the judge
- * with the former checks' fix texts.
+ * with the former checks' fix texts, and since #395 `agents-md`, `ratchet` and `review` too.
  */
 const SWAPPED = [
   {
@@ -144,10 +150,38 @@ const SWAPPED = [
     },
   },
   {
+    after: "skills",
+    row: {
+      id: "agents-md",
+      phase: "static",
+      run: judgeScript("agents-md"),
+      fix: "add the enforcer or delete the rule",
+    },
+  },
+  {
     after: "corrections",
     row: { id: "feature-map", use: "aletha/map-lint", group: "feature-map" },
   },
   { after: "feature-map", row: { id: "map-drift", use: "aletha/map-drift", group: "feature-map" } },
+  {
+    after: "map-drift",
+    row: {
+      id: "ratchet",
+      phase: "static",
+      group: "guardrails",
+      run: judgeCommand("tools/gate/checks/ratchet.mjs"),
+      fix: "fix each offender as its message says: a threshold rule (a count or a measured value above the allowed one): split the function or file; a plugin rule (aletha/…): the `Fix:` text under its count; the baseline only shrinks: after fixing, lower it with `node tools/gate/checks/ratchet.mjs update` and commit it; a count above origin/main's that this branch did not raise, or no baseline in the tree: `git merge origin/main`; a new rule enters the baseline only through a human-merged change to eslint.config.ratchet.js, and raising the baseline is an owner decision",
+    },
+  },
+  {
+    after: "evidence",
+    row: {
+      id: "review",
+      phase: "static",
+      run: judgeCommand("tools/review.mjs"),
+      fix: "have a second agent review the diff and record review.json: follow the review-pr skill (.agents/skills/review-pr/SKILL.md)",
+    },
+  },
 ];
 const SWAPPED_IDS = SWAPPED.map(({ row }) => row.id);
 
@@ -342,8 +376,8 @@ describe(`${CONFIG_FILE} mirrors Stage 0's CHECKS`, () => {
 describe("rejecting cases", () => {
   it("a Stage 0 check without its row: removed from the config", () => {
     const config = mirror(CHECKS);
-    config.checks = config.checks.filter((row) => row.id !== "agents-md");
-    expect(gateJsonProblems(config, CHECKS)).toEqual(["no row for Stage 0 check agents-md"]);
+    config.checks = config.checks.filter((row) => row.id !== "skills");
+    expect(gateJsonProblems(config, CHECKS)).toEqual(["no row for Stage 0 check skills"]);
   });
 
   it("a Stage 0 check without its row: added to CHECKS", () => {
@@ -375,18 +409,18 @@ describe("rejecting cases", () => {
   });
 
   it("a row in the other phase", () => {
-    const config = withRow("agents-md", (row) => ({ ...row, phase: "exec" }));
+    const config = withRow("skills", (row) => ({ ...row, phase: "exec" }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      "row agents-md: phase exec, Stage 0 has static",
+      "row skills: phase exec, Stage 0 has static",
     ]);
   });
 
   it("a Stage 0 check that changes phase", () => {
     const changed = CHECKS.map((check) =>
-      check.id === "agents-md" ? { ...check, phase: "exec" } : check,
+      check.id === "skills" ? { ...check, phase: "exec" } : check,
     );
     expect(gateJsonProblems(mirror(CHECKS), changed)).toEqual([
-      "row agents-md: phase static, Stage 0 has exec",
+      "row skills: phase static, Stage 0 has exec",
     ]);
   });
 
@@ -398,40 +432,40 @@ describe("rejecting cases", () => {
   });
 
   it("a row whose command does more than name its check", () => {
-    const config = withRow("agents-md", (row) => ({ ...row, run: "true" }));
+    const config = withRow("skills", (row) => ({ ...row, run: "true" }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      `row agents-md: run true, Stage 0 has ${rowCommand("agents-md")}`,
+      `row skills: run true, Stage 0 has ${rowCommand("skills")}`,
     ]);
   });
 
   it("a row in the old form, which nests Stage 0's report and runs the judged tree's tools/", () => {
-    const old = "node tools/gate/run.mjs --only agents-md";
-    const config = withRow("agents-md", (row) => ({ ...row, run: old }));
+    const old = "node tools/gate/run.mjs --only skills";
+    const config = withRow("skills", (row) => ({ ...row, run: old }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      `row agents-md: run ${old}, Stage 0 has ${rowCommand("agents-md")}`,
+      `row skills: run ${old}, Stage 0 has ${rowCommand("skills")}`,
     ]);
   });
 
   it("a row that runs tools/ relative to its working directory, the judged tree under --root", () => {
-    const relative = 'node tools/gate/run.mjs --row agents-md --root "$ALETHA_GATE_ROOT"';
-    const config = withRow("agents-md", (row) => ({ ...row, run: relative }));
+    const relative = 'node tools/gate/run.mjs --row skills --root "$ALETHA_GATE_ROOT"';
+    const config = withRow("skills", (row) => ({ ...row, run: relative }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      `row agents-md: run ${relative}, Stage 0 has ${rowCommand("agents-md")}`,
+      `row skills: run ${relative}, Stage 0 has ${rowCommand("skills")}`,
     ]);
   });
 
   it("a row that runs the judge's runner without --root, which judges the judge's own tree", () => {
-    const own = 'node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row agents-md';
-    const config = withRow("agents-md", (row) => ({ ...row, run: own }));
+    const own = 'node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row skills';
+    const config = withRow("skills", (row) => ({ ...row, run: own }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      `row agents-md: run ${own}, Stage 0 has ${rowCommand("agents-md")}`,
+      `row skills: run ${own}, Stage 0 has ${rowCommand("skills")}`,
     ]);
   });
 
   it("a fix that differs from Stage 0's, or one Stage 0 does not have", () => {
-    const changed = withRow("agents-md", (row) => ({ ...row, fix: "ignore it" }));
+    const changed = withRow("skills", (row) => ({ ...row, fix: "ignore it" }));
     expect(gateJsonProblems(changed, CHECKS)).toEqual([
-      `row agents-md: fix ignore it, Stage 0 has ${CHECKS.find((check) => check.id === "agents-md").fix}`,
+      `row skills: fix ignore it, Stage 0 has ${CHECKS.find((check) => check.id === "skills").fix}`,
     ]);
     const unfixed = CHECKS.map((check) =>
       check.id === "corrections" ? { ...check, fix: null } : check,
@@ -447,8 +481,8 @@ describe("rejecting cases", () => {
   });
 
   it("a row that narrows its check with files", () => {
-    const config = withRow("agents-md", (row) => ({ ...row, files: ["packages/**"] }));
-    expect(gateJsonProblems(config, CHECKS)).toEqual(["row agents-md: unexpected key files"]);
+    const config = withRow("skills", (row) => ({ ...row, files: ["packages/**"] }));
+    expect(gateJsonProblems(config, CHECKS)).toEqual(["row skills: unexpected key files"]);
   });
 
   it("another budget, another next step, or another top-level key", () => {
@@ -521,16 +555,16 @@ describe("rejecting cases", () => {
     expect(gateJsonProblems(swapped, CHECKS)).toEqual([
       "row typecheck: unexpected key autofix, swapped to its own command",
     ]);
-    const stage0 = withRow("agents-md", (row) => ({ ...row, autofix: "true" }));
+    const stage0 = withRow("skills", (row) => ({ ...row, autofix: "true" }));
     expect(gateJsonProblems(stage0, CHECKS)).toEqual([
-      "row agents-md: autofix true, Stage 0 has (none)",
+      "row skills: autofix true, Stage 0 has (none)",
     ]);
   });
 
   it("a grouped row outside the check-run table", () => {
-    const config = withRow("agents-md", (row) => ({ ...row, group: "guardrails" }));
+    const config = withRow("skills", (row) => ({ ...row, group: "guardrails" }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      "row agents-md: group guardrails, the check-run table has (none)",
+      "row skills: group guardrails, the check-run table has (none)",
     ]);
   });
 
@@ -565,11 +599,12 @@ describe("rejecting cases", () => {
     expect(gateJsonProblems(test, CHECKS)).toEqual([
       `row test: run ${rowCommand("test")}, expected ${judgeScript("test")}`,
     ]);
-    for (const id of ["dead-code", "repo-files", "secrets", "actions-pinned"]) {
-      const { fix } = SWAPPED.find(({ row }) => row.id === id).row;
+    const scripts = ["dead-code", "repo-files", "secrets", "actions-pinned"];
+    for (const id of [...scripts, "agents-md", "ratchet", "review"]) {
+      const { fix, run } = SWAPPED.find(({ row }) => row.id === id).row;
       const back = withRow(id, () => mirrorRow({ id, phase: "static", fix }));
       expect(gateJsonProblems(back, CHECKS)).toEqual([
-        `row ${id}: run ${rowCommand(id)}, expected ${judgeScript(id)}`,
+        `row ${id}: run ${rowCommand(id)}, expected ${run}`,
       ]);
     }
   });
@@ -605,6 +640,35 @@ describe("rejecting cases", () => {
     const secrets = withRow("secrets", (row) => ({ ...row, run: bareSecrets }));
     expect(gateJsonProblems(secrets, CHECKS)).toEqual([
       `row secrets: run ${bareSecrets}, expected ${judgeScript("secrets")}`,
+    ]);
+    const judgedReview = 'node tools/review.mjs check --root "$ALETHA_GATE_ROOT"';
+    const review = withRow("review", (row) => ({ ...row, run: judgedReview }));
+    expect(gateJsonProblems(review, CHECKS)).toEqual([
+      `row review: run ${judgedReview}, expected ${judgeCommand("tools/review.mjs")}`,
+    ]);
+    const bareAgentsMd = 'node "$ALETHA_GATE_JUDGE/tools/gate/checks/agents-md.mjs"';
+    const agentsMd = withRow("agents-md", (row) => ({ ...row, run: bareAgentsMd }));
+    expect(gateJsonProblems(agentsMd, CHECKS)).toEqual([
+      `row agents-md: run ${bareAgentsMd}, expected ${judgeScript("agents-md")}`,
+    ]);
+  });
+
+  it("a subcommand row without its subcommand, or with the one agents run by hand", () => {
+    const ratchet = judgeCommand("tools/gate/checks/ratchet.mjs");
+    for (const run of [
+      'node "$ALETHA_GATE_JUDGE/tools/gate/checks/ratchet.mjs" --root "$ALETHA_GATE_ROOT"',
+      'node "$ALETHA_GATE_JUDGE/tools/gate/checks/ratchet.mjs" update',
+    ]) {
+      const config = withRow("ratchet", (row) => ({ ...row, run }));
+      expect(gateJsonProblems(config, CHECKS)).toEqual([
+        `row ratchet: run ${run}, expected ${ratchet}`,
+      ]);
+    }
+    const review = judgeCommand("tools/review.mjs");
+    const byHand = 'node "$ALETHA_GATE_JUDGE/tools/review.mjs" check';
+    const config = withRow("review", (row) => ({ ...row, run: byHand }));
+    expect(gateJsonProblems(config, CHECKS)).toEqual([
+      `row review: run ${byHand}, expected ${review}`,
     ]);
   });
 
@@ -646,11 +710,15 @@ describe("rejecting cases", () => {
       { id: "map-drift", phase: "static", fix: "update the map" },
       { id: "test", phase: "exec", fix: null },
       { id: "repo-files", phase: "static", fix: "delete CLAUDE.md" },
+      { id: "review", phase: "static", fix: "review it" },
+      { id: "agents-md", phase: "static", fix: "add the enforcer" },
     ];
     expect(gateJsonProblems(mirror(CHECKS), back)).toEqual([
       "Stage 0 check test: swapped to its own command; remove it from CHECKS",
       "Stage 0 check repo-files: swapped to its own command; remove it from CHECKS",
+      "Stage 0 check agents-md: swapped to its own command; remove it from CHECKS",
       "Stage 0 check map-drift: swapped to aletha/map-drift; remove it from CHECKS",
+      "Stage 0 check review: swapped to its own command; remove it from CHECKS",
     ]);
   });
 

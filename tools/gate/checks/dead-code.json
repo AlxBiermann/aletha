@@ -43,6 +43,11 @@
       "reason": "the actions-pinned row of .aletha/gate.json (the judge's copy, #394)"
     },
     {
+      "glob": "tools/gate/checks/agents-md.mjs",
+      "kind": "script",
+      "reason": "the agents-md row of .aletha/gate.json (the judge's copy, #395)"
+    },
+    {
       "glob": "tools/gate/checks/codeowners.mjs",
       "kind": "script",
       "reason": "node tools/gate/checks/codeowners.mjs --write regenerates .github/CODEOWNERS"
@@ -60,7 +65,7 @@
     {
       "glob": "tools/gate/checks/ratchet.mjs",
       "kind": "script",
-      "reason": "node tools/gate/checks/ratchet.mjs update lowers the baseline"
+      "reason": "the ratchet row of .aletha/gate.json (check --root, the judge's copy, #395); node tools/gate/checks/ratchet.mjs update lowers the baseline"
     },
     {
       "glob": "tools/gate/checks/repo-files.mjs",
@@ -120,7 +125,7 @@
     {
       "glob": "tools/review.mjs",
       "kind": "script",
-      "reason": "node tools/review.mjs: the review-pr skill"
+      "reason": "node tools/review.mjs: the review-pr skill; check --root: the review row of .aletha/gate.json (the judge's copy, #395)"
     },
     {
       "glob": "tools/setup/github.mjs",

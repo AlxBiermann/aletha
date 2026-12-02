@@ -2,7 +2,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHECKS } from "../../gate/run.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { GATE_LAUNCHER, gateVerdict, launchGate } from "./ship-evidence.mjs";
 import { LOCAL_CHECKS } from "./ship-merge.mjs";
@@ -113,10 +112,9 @@ describe("local checks are tied to the gate's rows", () => {
     expect(classified).toEqual(rows.map((row) => row.id).sort());
   });
 
-  it("each local check is a static row of the config and a check of Stage 0", () => {
+  it("each local check is a static row of the config", () => {
     for (const id of LOCAL_CHECKS) {
       expect(rows.find((row) => row.id === id)?.phase).toBe("static");
-      expect(CHECKS.find((check) => check.id === id)?.phase).toBe("static");
     }
   });
 });

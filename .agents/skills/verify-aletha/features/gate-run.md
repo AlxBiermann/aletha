@@ -429,7 +429,8 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   (ids and phases) into a config and compares, for both phases with and without `--only`, the
   product's report with Stage 0's for the checks Stage 0's `selectChecks` picks, and both
   runners' refusals of an empty selection and of an unknown phase; its `--only` cases name checks
-  still in Stage 0's registry (`skills` since #394, when `secrets` left it). For `--root` it resolves a
+  still in Stage 0's registry (`skills` since #394, when `secrets` left it; `evidence` and
+  `codeowners` since #395, when `review` left it). For `--root` it resolves a
   relative root with Stage 0's `parseArgs` from the judge's directory and compares the product's
   report of checks that print files only the root holds with Stage 0's report of checks reading
   them from the root they are handed. The refusal of a root that is not a directory differs on
