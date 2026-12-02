@@ -2,9 +2,12 @@
 // minus ignored), evidence transcripts included: a proof run can print a token into a transcript
 // that is then committed. Findings name file, line and family and show only the family's prefix,
 // so the report itself never carries the secret. There is no allowlist: tests and proofs build
-// secret-shaped strings at run time.
+// secret-shaped strings at run time. The `secrets` row of `.aletha/gate.json` runs this file of
+// the judge (`$ALETHA_GATE_JUDGE`, #394), Stage 0's check before.
+// Usage: node tools/gate/checks/secrets.mjs --root <dir>
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { checkRow, main } from "./tool.mjs";
 import { committablePaths, deletedPaths } from "../../lib/git.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 
@@ -115,3 +118,5 @@ export function check(root = ROOT) {
   }
   return { status: "pass", output: `${scanned} files scanned` };
 }
+
+if (import.meta.main) main("secrets.mjs", checkRow(check));

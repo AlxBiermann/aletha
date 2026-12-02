@@ -20,6 +20,7 @@ import * as ratchet from "./checks/ratchet.mjs";
 import * as repoFiles from "./checks/repo-files.mjs";
 import * as secrets from "./checks/secrets.mjs";
 import * as skills from "./checks/skills.mjs";
+import { rowResult } from "./checks/tool.mjs";
 import { ROOT } from "../lib/sh.mjs";
 import { REVIEW_HINT, reviewCheck } from "../review.mjs";
 
@@ -278,8 +279,8 @@ export function runGate({
  */
 export function runRow(check, { root = ROOT, env = process.env } = {}) {
   const { result } = runCheck(check, { root, env, clock: () => 0 });
-  if (result.status === "fail") return { output: result.output ?? "", green: false };
-  return { output: result.status === "skip" ? result.reason : "", green: true };
+  const { green, output } = rowResult(result);
+  return { output, green };
 }
 
 /** Runs the gate, or with `--row` one check; returns the exit code. */

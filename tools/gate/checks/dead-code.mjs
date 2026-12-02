@@ -1,15 +1,18 @@
-// Stage 0 check `dead-code` (#114): unused files and unused exports in `packages/` and `tools/`.
+// Gate check `dead-code` (#114): unused files and unused exports in `packages/` and `tools/`.
 // Each module of the judged tree is read with the TypeScript parser of the judged tree's
 // `node_modules` (syntax only: no program, no type checker, nothing of the tree runs; the same
 // trust as the `tsc` the `typecheck` check runs), and the import graph is built here
 // (dead-code-parse.mjs, dead-code-graph.mjs). What runs on its own, so nothing has to import it,
 // is data: `DATA_FILE`, protected, one glob, kind and reason per entry. Phase `static`.
-// A false positive is fixed in that data, never by a comment in the code.
+// A false positive is fixed in that data, never by a comment in the code. The `dead-code` row of
+// `.aletha/gate.json` runs this file of the judge (`$ALETHA_GATE_JUDGE`, #394), Stage 0's check
+// before. Usage: node tools/gate/checks/dead-code.mjs --root <dir>
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, posix } from "node:path";
 import { KINDS, deadCodeFindings, isAnalysed, kindOf } from "./dead-code-graph.mjs";
 import { moduleFacts } from "./dead-code-parse.mjs";
+import { checkRow, main } from "./tool.mjs";
 import { committablePaths } from "../../lib/git.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 
@@ -117,3 +120,5 @@ export function check(root = ROOT) {
     ? { status: "pass", output: "no unused file or export" }
     : { status: "fail", output: findings.join("\n") };
 }
+
+if (import.meta.main) main("dead-code.mjs", checkRow(check));

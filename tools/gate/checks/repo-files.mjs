@@ -4,7 +4,11 @@
 // packages from any `node_modules` directory, so a committed one (no `protectedPaths` pattern
 // matches it, and `pnpm install` leaves unknown entries in place) would put PR code into the gate's
 // tools, for example a transpiler dependency-cruiser loads at startup.
+// The `repo-files` row of `.aletha/gate.json` runs this file of the judge (`$ALETHA_GATE_JUDGE`,
+// #394), Stage 0's check before; it needs no `node_modules`, so CI's judging job runs it before
+// it installs the judged tree. Usage: node tools/gate/checks/repo-files.mjs --root <dir>
 import { posix } from "node:path";
+import { checkRow, main } from "./tool.mjs";
 import { committablePaths } from "../../lib/git.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 
@@ -40,3 +44,5 @@ export function check(root = ROOT) {
     ? { status: "pass", output: `${paths.length} paths ok` }
     : { status: "fail", output: problems.join("\n") };
 }
+
+if (import.meta.main) main("repo-files.mjs", checkRow(check));
