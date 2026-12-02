@@ -16,8 +16,8 @@ import { ROOT } from "./sh.mjs";
  * The subcommands the gate runs through the vendored CLI: its Stage 0 checks and launchers, the
  * built-ins `gate run` runs for a `use` row, and `gate publish` in the job `publish` of
  * .github/workflows/gate.yml (#470), which reads only a results file; and the proof commands
- * `tools/evidence.mjs` hands over (#402), which run the proofs a record names and judge nothing.
- * Never `verify`.
+ * `tools/evidence.mjs` hands over (#402), which run the proof commands an agent gives or a record
+ * holds and write the record, but judge no tree. Never `verify`.
  */
 const ALLOWED = [
   "correct check",
@@ -400,11 +400,11 @@ describe("callers of the vendored CLI", () => {
     const matching = (pattern) => modules().filter((path) => pattern.test(read(path)));
     // promote.mjs builds it; the others name it in messages and call runBundle.
     expect(matching(/\bBUNDLE\b|vendor\/aletha\.mjs/)).toEqual([
-      "tools/evidence.mjs",
       "tools/gate/checks/ratchet.mjs",
       "tools/gate/launch.mjs",
       "tools/hooks/stop.mjs",
       "tools/lib/bundle.mjs",
+      "tools/lib/evidence-handover.mjs",
       "tools/promote.mjs",
     ]);
     // Each runs a named script (the stop hook, tools/evidence.mjs, the gate launcher, a command

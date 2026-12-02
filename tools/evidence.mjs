@@ -2,15 +2,27 @@
 // argument parsing with its repeated-flag usage error (#91), the proof-command rule (#226) and the
 // `--expect-output` warning (#280) on `run`, the stored-run refusal (#229) on `rerun`. Then `run`,
 // `rerun` (with `--refresh`) and `summary` are the vendored product's (`aletha evidence`, #402),
-// whose output and exit code pass through; this module checks the record it leaves and fails
-// closed when the bundle is missing or its outcome does not match the record. `rerun --check`
-// stays here: the product's also judges staleness, which `gate-exec` does not (#403 decides).
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+// whose output and exit code pass through; `tools/lib/evidence-handover.mjs` checks the record it
+// leaves and fails closed. `rerun --check` stays here: the product's also judges staleness, which
+// `gate-exec` does not (#403 decides).
 import { runBundle } from "./lib/bundle.mjs";
-import { changeKey } from "./lib/change-key.mjs";
-import { bundlePath, isProofId, patternError, runFailure } from "./lib/evidence-bundle.mjs";
-import { EvidenceFailure as Failure, readValid, withBundleLock } from "./lib/evidence-write.mjs";
+import {
+  bundlePath,
+  isProofId,
+  patternError,
+  runFailure,
+  transcriptPath,
+} from "./lib/evidence-bundle.mjs";
+import {
+  capturedProblem,
+  mtimeOf,
+  passThrough,
+  recordNow,
+  rerunProblem,
+  summaryProblem,
+  transcriptOf,
+} from "./lib/evidence-handover.mjs";
+import { EvidenceFailure as Failure } from "./lib/evidence-write.mjs";
 import { vacuousMatches, vacuousWarnings } from "./lib/expect-output.mjs";
 import { CONFIG_ENV as APP_CONFIG_ENV } from "./identity/app-token.mjs";
 import { TOKEN_VAR } from "./identity/session-check.mjs";
@@ -25,10 +37,6 @@ const USAGE = `usage:
   node tools/evidence.mjs summary`;
 
 const TAIL_LINES = 40;
-
-/** The vendored CLI of this checkout as messages name it, and the command that restores it. */
-const BUNDLE_SHOWN = "tools/vendor/aletha.mjs";
-const RESTORE = `restore it: git checkout origin/main -- ${BUNDLE_SHOWN}`;
 
 /** One argument is a shell script as written; several are quoted where needed and joined. */
 export function shellJoin(args) {
@@ -199,67 +207,18 @@ function warnVacuous({ id, expectOutput, expectExit }, output) {
   for (const line of vacuousWarnings(id, expectOutput, findings)) console.log(line);
 }
 
-/** The bundle's record of `issue` as it is now (read under the lock), or null without one. */
-function recordNow(issue) {
-  return withBundleLock(ROOT, issue, () => readValid(ROOT, issue));
-}
-
-const transcriptOf = (r) => readFileSync(join(ROOT, r.transcript), "utf8");
-
-/**
- * Passes the result of `aletha evidence <sub>` through and returns its exit code. The product's
- * own refusal (exit 1, nothing on stdout, stderr starting `evidence <sub>: `) passes as it is;
- * any other outcome must be what `judge(code)` finds in the record, else this is a Failure that
- * names the bundle and how to restore it: a bundle that exits 0 (or 1) without having written
- * what it reports, crashes (a stack trace is no refusal), or ends by a signal fails closed.
- */
-function passThrough(sub, result, judge) {
-  if (result.missing !== undefined) {
-    throw new Failure(`${BUNDLE_SHOWN} is missing, so nothing ran; ${RESTORE}`);
-  }
-  process.stdout.write(result.stdout);
-  process.stderr.write(result.stderr);
-  const refused =
-    result.code === 1 && result.stdout === "" && result.stderr.startsWith(`evidence ${sub}: `);
-  if (refused) return 1;
-  const problem = result.code === 0 || result.code === 1 ? judge(result.code) : "no verdict";
-  if (problem !== null) {
-    throw new Failure(`${BUNDLE_SHOWN} exited ${result.code} but ${problem}; ${RESTORE}`);
-  }
-  return result.code;
-}
-
-/** The keys a captured run must hold as given, besides the ones the capture computes. */
-const GIVEN = ["claim", "command", "expectExit", "expectOutput"];
-
-/**
- * What is wrong with the record after the product's `run` of `entry` exited `code`, or null:
- * `stored`, the run under its id as re-read, has the given claim, command and expectations, is
- * keyed to the branch's change now, and its verdict against its transcript is the exit code's.
- */
-function capturedProblem(issue, stored, entry, code) {
-  if (stored === undefined) return `${bundlePath(issue)} holds no run ${entry.id}`;
-  if (GIVEN.some((key) => stored[key] !== entry[key])) {
-    return `the run ${entry.id} in ${bundlePath(issue)} is not this proof`;
-  }
-  if (stored.changeHash !== changeKey()) {
-    return `the run ${entry.id} is not keyed to the branch's change now`;
-  }
-  const passed = runFailure(stored, transcriptOf(stored)) === null;
-  return passed === (code === 0) ? null : `the run ${entry.id} ${passed ? "passes" : "fails"}`;
-}
-
 function cmdRun(argv) {
   const entry = parseRunArgs(argv);
   const refusal = proofRefusal(entry.command, entry.expectExit);
   if (refusal !== null) throw new Failure(`refused, nothing captured: ${refusal}`);
   const { issue, prefix } = currentTicket();
   if (issue === null) throw noBranch(prefix);
+  const capture = { issue, entry, before: mtimeOf(transcriptPath(issue, entry.id)) };
   const result = runBundle(["evidence", "run", ...argv]);
   let stored;
-  const code = passThrough("run", result, (c) => {
+  const code = passThrough("run", result, ({ code: c }) => {
     stored = recordNow(issue)?.runs.find((r) => r.id === entry.id);
-    return capturedProblem(issue, stored, entry, c);
+    return capturedProblem(capture, stored, c);
   });
   if (stored !== undefined) warnVacuous(stored, transcriptOf(stored));
   return code;
@@ -297,21 +256,6 @@ function rerunCheck(stored) {
 }
 
 /**
- * What is wrong with the record after the product's `rerun` exited `code`, or null: every run is
- * keyed to the branch's change now (`rerun` rewrites each that is not), and some run fails
- * against its transcript exactly when the exit code is 1.
- */
-function rerunProblem(issue, code) {
-  const runs = recordNow(issue)?.runs ?? [];
-  const current = changeKey();
-  const stale = runs.filter((r) => r.changeHash !== current).map((r) => r.id);
-  if (stale.length) return `the runs ${stale.join(", ")} are not keyed to the branch's change now`;
-  const failing = runs.some((r) => runFailure(r, transcriptOf(r)) !== null);
-  if (failing === (code === 1)) return null;
-  return failing ? "a run in the record fails" : "every run in the record passes";
-}
-
-/**
  * `rerun [--refresh]` is the product's (`rewriteReason` in `packages/cli/src/evidence/rewrite.ts`):
  * it re-executes every proof and rewrites a run only for a reason. A bundle with a run that runs
  * the test suite (`storedRunRefusals`, #229) is refused first; `--check` is `rerunCheck`.
@@ -336,13 +280,7 @@ function cmdRerun(argv) {
   if (refused.length) throw new Failure(`refused, nothing re-run:\n${refused.join("\n")}`);
   if (check) return rerunCheck(stored);
   const result = runBundle(["evidence", "rerun", ...argv]);
-  return passThrough("rerun", result, (code) => rerunProblem(issue, code));
-}
-
-/** What is wrong with the product's `summary` printed as `stdout`: a table row per stored run. */
-function summaryProblem(runs, stdout) {
-  const missing = runs.filter((r) => !stdout.includes(`\n| ${r.id} | `)).map((r) => r.id);
-  return missing.length ? `its summary has no row for ${missing.join(", ")}` : null;
+  return passThrough("rerun", result, (outcome) => rerunProblem(issue, stored, outcome));
 }
 
 /** `summary` is the product's: Markdown for a PR body, read by `ship`. */
@@ -352,9 +290,7 @@ function cmdSummary(argv) {
   if (issue === null) throw noBranch(prefix);
   const runs = loadRuns(issue);
   const result = runBundle(["evidence", "summary"]);
-  return passThrough("summary", result, (code) =>
-    code === 0 ? summaryProblem(runs, result.stdout) : "a summary cannot fail",
-  );
+  return passThrough("summary", result, (outcome) => summaryProblem(runs, outcome));
 }
 
 const COMMANDS = { run: cmdRun, rerun: cmdRerun, summary: cmdSummary };

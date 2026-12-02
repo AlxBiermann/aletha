@@ -84,15 +84,17 @@
   `--refresh`) and `summary` are the product's, run from the checkout's own
   `tools/vendor/aletha.mjs` (`runBundle`), stdout, stderr and exit code passed through;
   `rerun --check` is Stage 0's own. Measured on 2026-12-02, both wrote the same record bytes and
-  printed the same lines for the same proofs. The hand-over fails closed: a missing bundle, or an
-  outcome
-  the record does not hold (read back with Stage 0's reader: after `run`, the run under its id
-  with the given claim, command and expectations, keyed to the change key now, its verdict the
-  exit code's; after `rerun`, every run keyed to the change key now and a failing one exactly on
-  exit 1; after `summary`, a row per run), is exit 1 ending in
+  printed the same lines for the same proofs. The hand-over (`tools/lib/evidence-handover.mjs`)
+  fails closed: a missing bundle, an exit code other than 0 and 1, exit 1 with nothing on stdout
+  (a crash), or an outcome the record does not hold (read back with Stage 0's reader: after
+  `run`, the run under its id with the given claim, command and expectations, its transcript
+  written anew, keyed to the change key now, its verdict the exit code's; after `rerun`, every
+  stored run still there, each it answers for keyed to the change key now and a failing one
+  exactly on exit 1; after `summary`, a row per run) is exit 1 ending in
   `restore it: git checkout origin/main -- tools/vendor/aletha.mjs`; the product's own refusal
-  (exit 1, stderr only, `evidence <sub>: …`) passes as it is. The product's `rerun` keeps a run
-  byte-identical while its `changeHash` is the change key now, its exit code and its
+  (exit 1, stderr starting `evidence <sub>: `, also after lines on stdout) passes as it is. The
+  product's `rerun` keeps a run byte-identical while its `changeHash` is the change key now, its
+  exit code and its
   `--expect-output` verdict match, and rewrites a run without `changeHash` or with another key
   once (`rewriteReason` in `packages/cli/src/evidence/rewrite.ts`, #399), printing
   `(transcript kept)` or `(transcript rewritten: <reason>)`; the cases in

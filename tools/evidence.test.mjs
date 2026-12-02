@@ -518,7 +518,12 @@ describe("the hand-over to the vendored CLI fails closed (#402)", () => {
   it.each([
     ["is missing", null, `tools/vendor/aletha.mjs is missing, so nothing ran; ${RESTORE}`],
     ["exits 0 without writing", "process.exit(0);\n", `exited 0 but ${NO_RUN}; ${RESTORE}`],
-    ["crashes", 'throw new Error("boom");\n', `exited 1 but ${NO_RUN}; ${RESTORE}`],
+    ["crashes", 'throw new Error("boom");\n', `exited 1 but printed no verdict; ${RESTORE}`],
+    [
+      "exits 2",
+      'console.log("✔ P3");\nprocess.exit(2);\n',
+      `exited 2 but gave no verdict; ${RESTORE}`,
+    ],
   ])("run: a bundle that %s is exit 1 naming the restore, nothing written", (_name, body, end) => {
     const scratch = scratchBundle();
     try {
@@ -551,6 +556,70 @@ describe("the hand-over to the vendored CLI fails closed (#402)", () => {
       expect(summary.stderr).toBe(
         `evidence summary: tools/vendor/aletha.mjs exited 0 but its summary has no row for P1, P2; ${RESTORE}\n`,
       );
+    } finally {
+      scratch.cleanup();
+    }
+  });
+
+  it("run: a bundle that exits 0 while an earlier run of the same proof stands is exit 1", () => {
+    const scratch = scratchBundle();
+    try {
+      writeFileSync(join(scratch.repo, "tools/vendor/aletha.mjs"), 'console.log("✔ P1");\n');
+      const again = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
+      const result = scratch.evidence(again);
+      expect(result.status).toBe(1);
+      expect(lastLine(result.stderr)).toBe(
+        `evidence run: tools/vendor/aletha.mjs exited 0 but it did not write .aletha/evidence/7/P1.txt; ${RESTORE}`,
+      );
+    } finally {
+      scratch.cleanup();
+    }
+  });
+
+  it("rerun: a bundle that removes the record or a run is exit 1", () => {
+    const scratch = scratchBundle();
+    try {
+      const bundle = join(scratch.repo, "tools/vendor/aletha.mjs");
+      const record = join(scratch.repo, bundlePath(7));
+      const dropP2 = `import { readFileSync, rmSync, writeFileSync } from "node:fs";
+const file = ${JSON.stringify(record)};
+const record = JSON.parse(readFileSync(file, "utf8"));
+record.runs = record.runs.filter((r) => r.id !== "P2");
+writeFileSync(file, JSON.stringify(record, null, 2) + "\\n");
+rmSync(${JSON.stringify(join(scratch.repo, transcriptPath(7, "P2")))});
+console.log("✔ P1");
+`;
+      writeFileSync(bundle, dropP2);
+      const lost = scratch.evidence(["rerun"]);
+      expect(lost.status).toBe(1);
+      expect(lastLine(lost.stderr)).toBe(
+        `evidence rerun: tools/vendor/aletha.mjs exited 0 but .aletha/evidence/7/evidence.json lost P2; ${RESTORE}`,
+      );
+      scratch.git("checkout", "--", ".aletha");
+      writeFileSync(
+        bundle,
+        `import { rmSync } from "node:fs";\nrmSync(${JSON.stringify(record)});\n`,
+      );
+      const gone = scratch.evidence(["rerun"]);
+      expect(gone.status).toBe(1);
+      expect(lastLine(gone.stderr)).toBe(
+        `evidence rerun: tools/vendor/aletha.mjs exited 0 but .aletha/evidence/7/evidence.json is gone; ${RESTORE}`,
+      );
+    } finally {
+      scratch.cleanup();
+    }
+  });
+
+  it("passes a refusal that follows lines on stdout through unchanged, as a lock refusal of rerun", () => {
+    const scratch = scratchBundle();
+    try {
+      const late =
+        'console.log("✔ P1");\nconsole.error("evidence rerun: lock held");\nprocess.exit(1);\n';
+      writeFileSync(join(scratch.repo, "tools/vendor/aletha.mjs"), late);
+      const rerun = scratch.evidence(["rerun"]);
+      expect(rerun.status).toBe(1);
+      expect(rerun.stdout).toBe("✔ P1\n");
+      expect(rerun.stderr).toBe("evidence rerun: lock held\n");
     } finally {
       scratch.cleanup();
     }
