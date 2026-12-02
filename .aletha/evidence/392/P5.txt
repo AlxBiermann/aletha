@@ -1,0 +1,17 @@
+✔ feature-map
+✖ map-drift
+
+✖ map-drift
+.agents/skills/verify-aletha/features/map-drift.md: covered files changed since refs/remotes/origin/main, the map did not
+  packages/core/src/feature-map.ts
+  fix: update the map, drive the feature again, set `last_verified`
+.agents/skills/verify-aletha/features/map-lint.md: covered files changed since refs/remotes/origin/main, the map did not
+  packages/core/src/feature-map.ts
+  fix: update the map, drive the feature again, set `last_verified`
+.agents/skills/verify-aletha/features/verify-lint.md: covered files changed since refs/remotes/origin/main, the map did not
+  packages/core/src/feature-map.ts
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 3 of 37 map file(s) drifted
+fix: update each named map file, drive the feature again (verify-aletha skill), set last_verified; commit the map with the change
+
+gate: RED (map-drift)
