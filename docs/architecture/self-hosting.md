@@ -128,6 +128,16 @@
      tree of hostile names and contents, locally and in CI's layout with a `pr/` whose own scripts
      always pass; only a check that throws differs, in the stack frames under the same error line
      (`summary.md` of #394).
+     Done in #395 for `agents-md`, `ratchet` and `review`, which stay this repository's scripts
+     for good: the rows run the judge's `tools/gate/checks/agents-md.mjs --root …`,
+     `tools/gate/checks/ratchet.mjs check --root …` and `tools/review.mjs check --root …` through
+     the same `tool.mjs`, which takes the arguments after a subcommand; each reads what its
+     Stage 0 check read (`agents-md` the row ids of both `.aletha/gate.json` files and the judged
+     tree's harness files, `ratchet` the judged tree's ESLint, config and baseline with the
+     judge's bundles, `review` the judged tree's git and record with the judge's policy).
+     `phase`, `group` and `fix` stayed. Old and new rows gave the same report and exit code on
+     the same cases, locally and in CI's layout with git worktrees (`summary.md` of #395).
+     `CHECKS` keeps `codeowners`, `skills`, `corrections` and `evidence`.
      `tools/gate/gate-json.test.mjs` lists the swapped rows (`SWAPPED`, each whole and in its
      former place) and holds every other row to `CHECKS`: a swapped id back as a Stage 0 row or
      in `CHECKS`, a swapped row with another built-in, command, phase, fix or autofix, a key of

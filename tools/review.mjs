@@ -4,11 +4,17 @@
 //
 //   node tools/review.mjs hash    print the key a new review record holds (`changedHash`)
 //   node tools/review.mjs check   validate review.json for the current <branchPrefix><N>-… branch
+//   node tools/review.mjs check --root <dir>
+//                                 the `review` row of .aletha/gate.json (#395, before Stage 0's
+//                                 `run.mjs --row review`): `reviewCheck` of the tree at <dir>,
+//                                 with this checkout's policy, through tools/gate/checks/tool.mjs
+//                                 (findings and exit 1; nothing, a skip's reason, exit 0)
 //
 // The check proves that a review took place on the current diff and that its blocker and major
 // findings were answered. It does not prove that the review was good.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { checkRow, main as rowMain } from "./gate/checks/tool.mjs";
 import { CONTEXT_LINES, changeKey } from "./lib/change-key.mjs";
 import { EVIDENCE_ROOT, readBundle, reviewPath } from "./lib/evidence-bundle.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
@@ -282,11 +288,17 @@ function main(argv) {
 }
 
 if (import.meta.main) {
-  try {
-    process.exitCode = main(process.argv.slice(2));
-  } catch (error) {
-    // Git failures (no origin/main, not a repository) end in the error and the next step.
-    console.error(`review: ${error.message}\nnext: ${GIT_NEXT}`);
-    process.exitCode = 1;
+  const argv = process.argv.slice(2);
+  if (argv[0] === "check" && argv[1] === "--root") {
+    const row = checkRow((root) => reviewCheck(process.env, root));
+    rowMain("review.mjs check", row, { argv: argv.slice(1), dir: "tools" });
+  } else {
+    try {
+      process.exitCode = main(argv);
+    } catch (error) {
+      // Git failures (no origin/main, not a repository) end in the error and the next step.
+      console.error(`review: ${error.message}\nnext: ${GIT_NEXT}`);
+      process.exitCode = 1;
+    }
   }
 }

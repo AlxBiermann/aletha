@@ -9,18 +9,17 @@
 // tree's tool or the judge's scripts `checks/typecheck.mjs` and `checks/test.mjs`; so did this
 // runner's `--fix`, which the rows' `autofix` replaced in #385. `dead-code`, `repo-files`,
 // `secrets` and `actions-pinned` left in #394: their rows run the judge's `checks/<id>.mjs` on its
-// own, through `checks/tool.mjs`.
+// own, through `checks/tool.mjs`. `agents-md`, `ratchet` and `review` left in #395 the same way:
+// their rows run the judge's `checks/agents-md.mjs`, `checks/ratchet.mjs check` and
+// `../review.mjs check`, each with `--root`.
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import * as agentsMd from "./checks/agents-md.mjs";
 import * as codeowners from "./checks/codeowners.mjs";
 import * as corrections from "./checks/corrections.mjs";
 import * as evidence from "./checks/evidence.mjs";
-import * as ratchet from "./checks/ratchet.mjs";
 import * as skills from "./checks/skills.mjs";
 import { rowResult } from "./checks/tool.mjs";
 import { ROOT } from "../lib/sh.mjs";
-import { REVIEW_HINT, reviewCheck } from "../review.mjs";
 
 /**
  * `static` checks read the judged tree as data; the only code of it they may load is protected
@@ -53,12 +52,6 @@ export const CHECKS = [
     run: ({ root }) => skills.check(root),
   },
   {
-    id: "agents-md",
-    phase: "static",
-    fix: "add the enforcer or delete the rule",
-    run: ({ root }) => agentsMd.check(root),
-  },
-  {
     id: "corrections",
     phase: "static",
     fix: "line format: see the `correct` skill",
@@ -66,25 +59,11 @@ export const CHECKS = [
   },
   // `feature-map` and `map-drift` are no Stage 0 checks since #392: the rows of .aletha/gate.json
   // run the built-ins `aletha/map-lint` and `aletha/map-drift` of the CLI that runs the gate.
-  // Stage 1: the promoted bundle of this checkout judges the tree at `root` against the
-  // thresholds of eslint.config.ratchet.js; the baseline only shrinks (checks/ratchet.mjs).
-  {
-    id: "ratchet",
-    phase: "static",
-    fix: "fix each offender as its message says: a threshold rule (a count or a measured value above the allowed one): split the function or file; a plugin rule (aletha/…): the `Fix:` text under its count; the baseline only shrinks: after fixing, lower it with `node tools/gate/checks/ratchet.mjs update` and commit it; a count above origin/main's that this branch did not raise, or no baseline in the tree: `git merge origin/main`; a new rule enters the baseline only through a human-merged change to eslint.config.ratchet.js, and raising the baseline is an owner decision",
-    run: ({ root }) => ratchet.check(root),
-  },
   {
     id: "evidence",
     phase: "static",
     fix: 'node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun; summary.md: write or fix it as the work-ticket skill says ("Summary for the owner")',
     run: ({ root, env }) => evidence.check(root, env),
-  },
-  {
-    id: "review",
-    phase: "static",
-    fix: `have a second agent review the diff and record review.json: ${REVIEW_HINT}`,
-    run: ({ root, env }) => reviewCheck(env, root),
   },
 ];
 

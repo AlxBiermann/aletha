@@ -1,0 +1,9 @@
+$ node tools/gate/launch.mjs --only agents-md
+✖ agents-md
+
+✖ agents-md
+AGENTS.md:65: unknown gate check "gate:nope"; known: gate:format, gate:lint, gate:typecheck, gate:test, gate:boundaries, gate:dead-code, gate:repo-files, gate:secrets, gate:actions-pinned, gate:codeowners, gate:skills, gate:agents-md, gate:corrections, gate:feature-map, gate:map-drift, gate:ratchet, gate:evidence, gate:review
+fix: add the enforcer or delete the rule
+
+gate: RED (agents-md)
+[ELIFECYCLE] Command failed with exit code 1.

@@ -1,8 +1,8 @@
 # Gate: Stage 0, phases, config paths and rule-table enforcers
 
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
-  owns the ordered `CHECKS` registry: `codeowners`, `skills`, `agents-md`, `corrections`,
-  `ratchet`, `evidence`, `review`. Every check runs; each failure prints its tool output and a
+  owns the ordered `CHECKS` registry: `codeowners`, `skills`, `corrections`, `evidence`. Every
+  check runs; each failure prints its tool output and a
   `fix:` line. `feature-map` and `map-drift` left it in #392: their rows of `.aletha/gate.json`
   are the product's built-ins `aletha/map-lint` and `aletha/map-drift`
   ([Self-hosting](self-hosting.md)). `format`, `lint`, `typecheck`, `test` and `boundaries` left
@@ -14,10 +14,15 @@
   a bad `ALETHA_TEST_WORKERS` is red before vitest starts). `dead-code`, `repo-files`, `secrets`
   and `actions-pinned` left it in #394: their rows run the judge's
   `tools/gate/checks/<id>.mjs --root "$ALETHA_GATE_ROOT"` on its own, which calls the same
-  `check(root)` and prints what `--row` printed ([Security checks](security-checks.md)). The
-  scripts share `tools/gate/checks/tool.mjs` (the `--root <dir>` argument, a usage error exits 2,
-  the row's output and exit code). So `node tools/gate/run.mjs` alone no longer runs those eleven;
-  the launcher (`pnpm gate`, `node tools/gate/launch.mjs`) runs every row.
+  `check(root)` and prints what `--row` printed ([Security checks](security-checks.md)).
+  `agents-md`, `ratchet` and `review` left it in #395 the same way: their rows run the judge's
+  `tools/gate/checks/agents-md.mjs --root …`, `tools/gate/checks/ratchet.mjs check --root …`
+  ([Ratchet](ratchet.md)) and `tools/review.mjs check --root …`
+  ([Independent review](review.md)); `ratchet.mjs update` and `review.mjs hash|check` without
+  `--root` stay as agents run them by hand. The scripts share `tools/gate/checks/tool.mjs` (the
+  `--root <dir>` argument after an optional subcommand, a usage error exits 2, the row's output
+  and exit code). So `node tools/gate/run.mjs` alone no longer runs those fourteen; the launcher
+  (`pnpm gate`, `node tools/gate/launch.mjs`) runs every row.
 - **Dead code (`gate:dead-code`, #114).** An unused file or an unused export in `packages/` or
   `tools/` is red, one line each with file, symbol and fix. The check
   (`tools/gate/checks/dead-code.mjs`) parses every module with the TypeScript parser of the judged

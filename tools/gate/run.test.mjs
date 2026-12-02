@@ -29,10 +29,11 @@ describe("phase", () => {
     expect(selectChecks(parseArgs(["--phase", "exec"]))).toEqual({
       error: `--phase exec selects no check (${every})`,
     });
-    const options = parseArgs(["--phase=exec", "--only=corrections,review"]);
+    const options = parseArgs(["--phase=exec", "--only=corrections,evidence"]);
     expect(options.error).toBeUndefined();
     expect(selectChecks(options)).toEqual({
-      error: "--phase exec with --only selects no check (corrections is static, review is static)",
+      error:
+        "--phase exec with --only selects no check (corrections is static, evidence is static)",
     });
   });
 

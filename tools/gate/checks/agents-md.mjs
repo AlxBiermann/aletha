@@ -1,7 +1,13 @@
+// Check `agents-md`: every row of the rule table in `AGENTS.md` names a real enforcer, and the
+// file stays under its line limit. `node tools/gate/checks/agents-md.mjs --root <dir>` is the
+// `agents-md` row of `.aletha/gate.json` (#395, before Stage 0's `run.mjs --row agents-md`):
+// `check(<dir>)` with the gate config of the checkout this script runs from as the judge's,
+// through `tool.mjs` (findings and exit 1, nothing and exit 0, a usage error exit 2).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { ROOT } from "../../lib/sh.mjs";
 import { HARNESS_FILES, hookErrors } from "./agents-md-hooks.mjs";
+import { checkRow, main } from "./tool.mjs";
 
 const AGENTS_FILE = "AGENTS.md";
 const RULES_HEADING = "## Rules and what enforces them";
@@ -221,3 +227,5 @@ export function check(root = ROOT, judge = ROOT) {
     ? { status: "pass", output: `${AGENTS_FILE} ok` }
     : { status: "fail", output: errors.join("\n") };
 }
+
+if (import.meta.main) main("agents-md.mjs", checkRow(check));

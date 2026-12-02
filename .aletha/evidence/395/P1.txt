@@ -1,0 +1,12 @@
+$ node tools/gate/launch.mjs --only ratchet
+✖ ratchet
+
+✖ ratchet
+packages/core/src/probe.ts: aletha/no-imperative-timers 1 > 0 allowed
+  packages/core/src/probe.ts:2:3 `setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+fix: fix each offender as its message says: a threshold rule (a count or a measured value above the allowed one): split the function or file; a plugin rule (aletha/…): the `Fix:` text under its count; the baseline only shrinks: after fixing, lower it with `node tools/gate/checks/ratchet.mjs update` and commit it; a count above origin/main's that this branch did not raise, or no baseline in the tree: `git merge origin/main`; a new rule enters the baseline only through a human-merged change to eslint.config.ratchet.js, and raising the baseline is an owner decision
+
+gate: RED (ratchet)
+[ELIFECYCLE] Command failed with exit code 1.

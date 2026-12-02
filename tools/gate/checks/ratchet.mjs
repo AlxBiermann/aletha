@@ -15,6 +15,11 @@
 // `--admit-new-rules`: there the counts of a rule the baselines have never seen may enter. Phase
 // `static`: the only code of the judged tree it loads is the protected config; the baseline is data.
 //
+// `node tools/gate/checks/ratchet.mjs check --root <dir>` is the `ratchet` row of
+// `.aletha/gate.json` (#395, before Stage 0's `run.mjs --row ratchet`): `check(<dir>)` with the
+// bundles of the checkout this script runs from, through `tool.mjs` (findings and exit 1, nothing
+// and exit 0, a usage error exit 2).
+//
 // `node tools/gate/checks/ratchet.mjs update [--init]` runs the same ESLint call and the bundle's
 // `ratchet update`: it lowers the baseline's counts and, in schema 2, its measured values after
 // violations were fixed (`--init` creates it with both); on a branch whose config differs from the
@@ -22,6 +27,7 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { checkRow, main as rowMain } from "./tool.mjs";
 import { BASE_REF, runBundle } from "../../lib/bundle.mjs";
 import { ROOT, run } from "../../lib/sh.mjs";
 import { BUNDLE, PLUGIN_BUNDLE } from "../../promote.mjs";
@@ -150,4 +156,8 @@ export function main(argv, root = ROOT) {
   return result.status === "pass" ? 0 : 1;
 }
 
-if (import.meta.main) process.exitCode = main(process.argv.slice(2));
+if (import.meta.main) {
+  const [command, ...rest] = process.argv.slice(2);
+  if (command === "check") rowMain("ratchet.mjs check", checkRow(check), { argv: rest });
+  else process.exitCode = main(process.argv.slice(2));
+}

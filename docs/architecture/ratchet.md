@@ -17,6 +17,13 @@
   lowered with `node tools/gate/checks/ratchet.mjs update` (same ESLint call, bundle's
   `ratchet update`): otherwise a fix would leave room for the next violation. Phase `static`:
   the only code of the judged tree it loads is the protected config, the baseline is data.
+  The row is `node "$ALETHA_GATE_JUDGE/tools/gate/checks/ratchet.mjs" check --root "$ALETHA_GATE_ROOT"`
+  (#395; before, Stage 0's `run.mjs --row ratchet`, which read the same): the judged tree's
+  ESLint binary, `eslint.config.ratchet.js` and baseline, the judge's plugin and CLI bundles
+  (in CI `base/`, the default branch's tip), the baseline compared with the judged tree's
+  `refs/remotes/origin/main`. So a PR that weakens its own `eslint.config.ratchet.js` is judged
+  with the weakened config; what holds it is the protected path `**/eslint.config.*`
+  (`.aletha/policy.json`, `.github/CODEOWNERS`): such a PR merges only by the owner.
   Green only on exit 0 with `ratchet ok:` (without counts below the baseline) followed by
   `ratchet base ok:` or `ratchet base: no baseline at`. The product also holds the measured
   value of every violation of the five threshold rules (#116): a schema 2 baseline has, next to

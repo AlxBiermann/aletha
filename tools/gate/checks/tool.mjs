@@ -1,6 +1,7 @@
 // What the gate's script rows share: `typecheck.mjs` and `test.mjs` (#393), and since #394 the
 // former Stage 0 checks `dead-code.mjs`, `repo-files.mjs`, `secrets.mjs` and `actions-pinned.mjs`,
-// each run on its own. Their argument `--root <dir>` (the judged tree, `$ALETHA_GATE_ROOT`), the
+// since #395 `agents-md.mjs`, `ratchet.mjs check` and `tools/review.mjs check`, each run on its
+// own. Their argument `--root <dir>` (the judged tree, `$ALETHA_GATE_ROOT`), the
 // judged tree's own tool binary (`<root>/node_modules/.bin/<name>`, pinned by its protected
 // lockfile) run in that tree with colour off, a Stage 0 check's result as a row's, and the row's
 // output: only a red check's output or a skip's reason, never a status, `fix:` or `gate:` line,
@@ -12,13 +13,16 @@ import { run } from "../../lib/sh.mjs";
 const TOOL_ENV = { NO_COLOR: "1", FORCE_COLOR: "0" };
 /** Exit code of a script called with arguments it does not take. */
 const USAGE_EXIT = 2;
+/** Where the scripts live, relative to the repo root; `main`'s default `dir`. */
+const CHECKS_DIR = "tools/gate/checks";
 
 /**
  * The judged tree of a script's arguments, exactly `--root <dir>`, resolved against `cwd`:
- * `{ root }`, or `{ error }` naming the usage (`script`) or the path that is no directory.
+ * `{ root }`, or `{ error }` naming the usage (`command`, the words after `node`) or the path that
+ * is no directory.
  */
-function rootArg(argv, script, cwd = process.cwd()) {
-  const usage = `usage: node tools/gate/checks/${script} --root <dir>`;
+function rootArg(argv, command, cwd = process.cwd()) {
+  const usage = `usage: node ${command} --root <dir>`;
   if (argv.length !== 2 || argv[0] !== "--root" || argv[1] === "") return { error: usage };
   const root = resolve(cwd, argv[1]);
   if (!existsSync(root) || !statSync(root).isDirectory()) {
@@ -70,9 +74,13 @@ function finish({ green, output }) {
   process.exitCode = green ? 0 : 1;
 }
 
-/** Runs `check(root)` for the script's arguments; a usage error exits 2. */
-export function main(script, check) {
-  const { root, error } = rootArg(process.argv.slice(2), script);
+/**
+ * Runs `check(root)` for the script's arguments `argv` (default: the process's; a script with a
+ * subcommand passes those after it); a usage error exits 2. The usage names `<dir>/<script>`:
+ * `script` is the file under `dir` with its subcommand, if any (`ratchet.mjs check`).
+ */
+export function main(script, check, { argv = process.argv.slice(2), dir = CHECKS_DIR } = {}) {
+  const { root, error } = rootArg(argv, `${dir}/${script}`);
   if (error !== undefined) {
     console.error(error);
     process.exitCode = USAGE_EXIT;

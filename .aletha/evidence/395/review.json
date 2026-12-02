@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 395,
+  "reviewer": "omp fresh print session (omp -p --no-extensions --no-session, tools read, grep, find, glob, bash): round 1 at 4466d9c4 (approve, 4 nits), round 2 at 0039b3a3 (approve, no findings)",
+  "changedHash": "757da5c011eee1023a692416430090bc7ddcd33395997de9d96aa1de7abe2c10",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/gate/gate-json.test.mjs",
+      "line": 182,
+      "summary": "The review row's fix text is now a literal in SWAPPED and .aletha/gate.json, where Stage 0 built it from REVIEW_HINT (tools/review.mjs), so a change to REVIEW_HINT would quietly split the fix line from the check's own hint; build the SWAPPED fix from the imported REVIEW_HINT.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/ratchet.mjs",
+      "line": 50,
+      "summary": "The hand-run USAGE still names only `update [--init]`, so `ratchet.mjs nope` does not mention the new `check --root <dir>` form; add it to the usage line (tool.test.mjs pins the current text).",
+      "resolution": "wontfix: the ticket keeps `ratchet.mjs update [--init]` without --root as it was, its usage included; the row form has its own usage, and summary.md says so"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/395/summary.md",
+      "line": null,
+      "summary": "Risks says only `review.mjs check --root` without a directory changed its CLI behaviour, but `ratchet.mjs check …` also went from the `update [--init]` usage with exit 1 to the row usage with exit 2; name it next to the review case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/promote.md",
+      "line": 14,
+      "summary": "The doc still says `ratchet` 'whose Stage 0 check runs the bundle', which is stale now that the row runs `tools/gate/checks/ratchet.mjs check --root`; reword it, or file it with the merge-queue.md staleness the summary already notes.",
+      "resolution": "fixed"
+    }
+  ]
+}
