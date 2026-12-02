@@ -9,7 +9,7 @@ Ticket #394 asked for the next row swap of the self-hosting plan: the gate rows 
 - `tools/gate/run.mjs`: the four left `CHECKS`; its `--row` uses the same `rowResult`. `tools/gate/checks/dead-code.json` lists the four scripts as `script` entries.
 - `tools/gate/gate-json.test.mjs` pins the four rows whole; red: one back as a Stage 0 row or in `CHECKS`, the judged tree's script, the judge's without `--root`, another fix or phase, a missing row. Its Stage 0 cases now use `agents-md` and `codeowners`.
 - `tools/gate/checks/tool.test.mjs` (new) runs the four scripts as the rows do: findings only, the judge's script and not the tree's copy, silent pass, skip reason, a thrown error, the usage refusals.
-- `tools/gate/run.test.mjs`, `tools/gate/run-report.test.mjs` and `packages/cli/src/gate/run.test.ts` name `skills` where they named `secrets`; the feature map `gate-run` says so and was driven again.
+- `tools/gate/run.test.mjs`, `tools/gate/run-report.test.mjs` and `packages/cli/src/gate/run.test.ts` name `skills` where they need a check of Stage 0's registry and named `secrets`; the feature map `gate-run` says so and was driven again.
 - Docs: `docs/architecture/security-checks.md`, `gate.md`, `one-command.md`, `self-hosting.md` (step 3).
 
 ## After merge
