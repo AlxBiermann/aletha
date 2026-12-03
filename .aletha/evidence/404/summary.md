@@ -28,6 +28,7 @@ none
 - **`ROW_KEYS` is gone.** Every row is now pinned whole, so a key outside a pinned row is reported against that row, and an unpinned row is refused outright.
 - **Historical docs stay as they are.** `actions-out-of-minutes.md`, `level-signals.md` and `promote.md` mention the runner only in the past tense or in a measurement at a fixed commit, so I left them unchanged.
 - **The vendored bundle still has the old comments.** `tools/vendor/aletha.mjs` keeps the old wording of the changed comments until the next promote. `pnpm promote --check` reports that, but no gate runs it.
+- **One comment stays as it was.** The `aletha/evidence` entry in `packages/core/src/gate-config.ts:144` still reads "Stage 0's `evidence` check". It sits inside the `BUILTINS` table, which `tools/lib/bundle-callers.test.mjs` pins by sha256 as a guard that no built-in runs `verify`. Rewording it turned that test red in the pre-push suite, and a comment is no reason to re-pin a security guard.
 
 ## Untested until merge
 
