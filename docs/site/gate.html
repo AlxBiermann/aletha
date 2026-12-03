@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The gate: Aletha docs</title>
+    <meta
+      name="description"
+      content="The 18 checks of .aletha/gate.json, their two phases, the stop hook with its three rounds, and the same gate before every push and in CI, where the default branch judges the pull request."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html" aria-current="page">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#checks">The 18 checks</a></li>
+          <li><a href="#phases">Two phases</a></li>
+          <li><a href="#stop-hook">The stop hook</a></li>
+          <li><a href="#everywhere">Same gate, four places</a></li>
+          <li><a href="#base-judges">The default branch judges</a></li>
+          <li><a href="#commands">Commands</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>The gate</h1>
+          <p class="doc__lead">
+            The gate is a list of deterministic checks in <code>.aletha/gate.json</code>. The same
+            list runs when an agent tries to stop, before every push and in CI, and a red check
+            stops the change at each of those points. No check asks a model.
+          </p>
+          <p class="doc__note">
+            Each row has an <code>id</code>, a <code>phase</code>, the command it runs or a built-in
+            it uses, and a <code>fix</code> line that is printed when it is red. The gate ends on
+            one line: <code>gate: GREEN</code> or <code>gate: RED (&lt;ids&gt;)</code>.
+          </p>
+        </header>
+
+        <section class="dsec" id="checks" aria-labelledby="checks-title">
+          <h2 id="checks-title">The 18 checks</h2>
+          <p>In the order they run in this repository's <code>.aletha/gate.json</code>.</p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Check</th>
+                  <th scope="col">What it checks</th>
+                  <th scope="col">Why</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Check"><code>format</code></td>
+                  <td data-label="What it checks">
+                    Prettier, with its config named on the command line.
+                  </td>
+                  <td data-label="Why">A diff shows changes, not whitespace.</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>lint</code></td>
+                  <td data-label="What it checks">
+                    ESLint with no warning allowed; no inline suppressions.
+                  </td>
+                  <td data-label="Why">
+                    An exception is a config change, which is a protected path.
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>typecheck</code></td>
+                  <td data-label="What it checks">
+                    <code>tsc --noEmit</code> for each package's <code>tsconfig.json</code>.
+                  </td>
+                  <td data-label="Why">Types catch a class of mistakes before any test runs.</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>test</code></td>
+                  <td data-label="What it checks">
+                    The whole Vitest suite. The only <code>exec</code> check.
+                  </td>
+                  <td data-label="Why">
+                    It runs the tree's code, so it runs once, in its own phase.
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>boundaries</code></td>
+                  <td data-label="What it checks">
+                    dependency-cruiser: <code>core</code> stays pure; packages import each other
+                    only through their entry.
+                  </td>
+                  <td data-label="Why">Structure holds without anyone remembering it.</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>dead-code</code></td>
+                  <td data-label="What it checks">
+                    No unused file or export in <code>packages/</code> or <code>tools/</code>.
+                  </td>
+                  <td data-label="Why">Agents copy what they find, unused code included.</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>repo-files</code></td>
+                  <td data-label="What it checks">
+                    No <code>CLAUDE.md</code>, no paths that differ only by case, no tracked
+                    <code>node_modules</code>.
+                  </td>
+                  <td data-label="Why">
+                    Claude Code would read <code>CLAUDE.md</code> instead of <code>AGENTS.md</code>;
+                    Node would load tracked packages into the gate's tools.
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>secrets</code></td>
+                  <td data-label="What it checks">
+                    No secrets in files git would commit, evidence transcripts included.
+                  </td>
+                  <td data-label="Why">A pushed secret is leaked, even after a revert.</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>actions-pinned</code></td>
+                  <td data-label="What it checks">Workflows pin every action by commit SHA.</td>
+                  <td data-label="Why">A moved tag cannot change what CI runs.</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>codeowners</code></td>
+                  <td data-label="What it checks">
+                    <code>.github/CODEOWNERS</code> is the file the policy implies (built-in
+                    <code>aletha/codeowners</code>).
+                  </td>
+                  <td data-label="Why">
+                    Protected paths in the policy and in GitHub cannot drift apart.
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>skills</code></td>
+                  <td data-label="What it checks">
+                    Each <code>SKILL.md</code> has valid Agent Skills frontmatter.
+                  </td>
+                  <td data-label="Why">A harness skips a skill it cannot read, without a word.</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>agents-md</code></td>
+                  <td data-label="What it checks">
+                    Each rule in <code>AGENTS.md</code> names an enforcer that exists; the file
+                    stays under 120 lines.
+                  </td>
+                  <td data-label="Why">A rule without an enforcer is a defect.</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>corrections</code></td>
+                  <td data-label="What it checks">
+                    Each line of <code>.aletha/corrections.jsonl</code> is well formed and names its
+                    source (built-in <code>aletha/corrections</code>).
+                  </td>
+                  <td data-label="Why">
+                    A correction without a source cannot be traced or counted.
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>feature-map</code></td>
+                  <td data-label="What it checks">
+                    Feature maps follow their format (built-in <code>aletha/map-lint</code>).
+                  </td>
+                  <td data-label="Why">The verify skill reads them as data.</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>map-drift</code></td>
+                  <td data-label="What it checks">
+                    A feature map changes with the files it covers (built-in
+                    <code>aletha/map-drift</code>).
+                  </td>
+                  <td data-label="Why">A map that falls behind the code proves an old version.</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>ratchet</code></td>
+                  <td data-label="What it checks">
+                    No new violation of size, complexity or preset rules per file;
+                    <code>.aletha/baseline.json</code> only shrinks.
+                  </td>
+                  <td data-label="Why">
+                    Old violations stay allowed, so the rules can apply today.
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>evidence</code></td>
+                  <td data-label="What it checks">
+                    Every proof criterion has a captured, current proof; the frozen criteria and
+                    <code>summary.md</code> are valid.
+                  </td>
+                  <td data-label="Why">
+                    Done means proven. See <a href="evidence.html">Evidence</a>.
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>review</code></td>
+                  <td data-label="What it checks">
+                    A second agent's review is recorded for the current change, in
+                    <code>review.json</code>.
+                  </td>
+                  <td data-label="Why">
+                    The author does not grade its own work. See
+                    <a href="review.html">Independent review</a>.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Several rows still run scripts under <code>tools/</code> in this repository; they move
+            into the CLI step by step. The rows that use <code>aletha/…</code> are the CLI's
+            built-ins already.
+          </p>
+        </section>
+
+        <section class="dsec" id="phases" aria-labelledby="phases-title">
+          <h2 id="phases-title">Two phases</h2>
+          <dl class="terms">
+            <dt><code>static</code></dt>
+            <dd>
+              Reads the judged tree as data and starts pinned tools; the only code of the tree that
+              may load is protected config. 17 of the 18 checks.
+            </dd>
+            <dt><code>exec</code></dt>
+            <dd>
+              Runs the tree's own code. Today only <code>test</code>. A check without a phase counts
+              as <code>exec</code>.
+            </dd>
+          </dl>
+          <p>
+            <code>aletha gate run --phase static</code> or <code>--phase exec</code> picks one;
+            without it every check runs.
+          </p>
+          <h3>Why</h3>
+          <p>
+            A job that judges a pull request must not run that pull request's code. A check nobody
+            classified counts as <code>exec</code>, so it never runs in the judging job by accident.
+          </p>
+        </section>
+
+        <section class="dsec" id="stop-hook" aria-labelledby="stop-hook-title">
+          <h2 id="stop-hook-title">The stop hook</h2>
+          <p>
+            When an agent tries to end its session, the harness calls
+            <code>aletha hook stop --harness &lt;name&gt;</code>. On a ticket branch it runs the
+            gate over the changed files (<code>gate run --changed</code>) and lets the session end
+            only on green. On any other branch it lets the session end.
+          </p>
+          <ul class="rests">
+            <li>
+              It leaves out the checks <code>stop.skip</code> names; this repository skips
+              <code>test</code>, which runs before every push and in CI.
+            </li>
+            <li>
+              The whole run has <code>budgetSeconds</code>, 150 here. When the budget cuts the run
+              off before any finished check was red, the session may end and no round is counted.
+            </li>
+            <li>A red report lists each red check, its output and its <code>fix:</code> line.</li>
+          </ul>
+          <pre class="term-block"><code><span class="out">✖ evidence</span>
+<span class="out">…the check's output…</span>
+<span class="out">fix: node tools/evidence.mjs run &lt;P-id&gt; "&lt;claim&gt;" -- &lt;command&gt;, …</span>
+<span class="out">gate: RED (evidence)</span></code></pre>
+          <h3>Three red rounds, then a hand-over</h3>
+          <p>A red ticket branch gets <code>stop.rounds</code> blocks in a row, 3 by default:</p>
+          <ol class="olist">
+            <li>The first red stop is blocked; the report ends with <code>stop.next</code>.</li>
+            <li>The second is blocked the same way.</li>
+            <li>
+              The third ends with <code>stop.handoff</code>: stop fixing and run
+              <code
+                >ticket.mjs block &lt;N&gt; "&lt;what each round tried; what is still red; what you
+                need decided&gt;"</code
+              >.
+            </li>
+            <li>The stop after that goes through.</li>
+          </ol>
+          <p>
+            <code>block</code> comments the question on the issue, labels it
+            <code>needs-human</code> and sets it back to Backlog, so every hand-over ends in a
+            question the owner can answer.
+          </p>
+          <h3>Per harness</h3>
+          <p>
+            <code>aletha init --harness</code> writes the file that tells each harness to call the
+            hook, with a timeout of 180 seconds.
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Harness</th>
+                  <th scope="col">File</th>
+                  <th scope="col">Entry</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Harness">Claude Code</td>
+                  <td data-label="File"><code>.claude/settings.json</code></td>
+                  <td data-label="Entry">a command handler in <code>hooks.Stop</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Harness">Cursor</td>
+                  <td data-label="File"><code>.cursor/hooks.json</code></td>
+                  <td data-label="Entry">a command in <code>hooks.stop</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Harness">Codex</td>
+                  <td data-label="File"><code>.codex/hooks.json</code></td>
+                  <td data-label="Entry">a command handler in <code>hooks.Stop</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Harness">omp</td>
+                  <td data-label="File"><code>.omp/hooks/pre/aletha.ts</code></td>
+                  <td data-label="Entry">a <code>session_stop</code> handler</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            This repository runs the hook in Claude Code and omp. No test runs a live Cursor or
+            Codex session; those two files rest on the harnesses' documentation.
+          </p>
+          <h3>Why</h3>
+          <p>
+            An agent that reports success on a broken tree is the most common failure. Three rounds
+            bound the repair loop, so a stuck agent asks instead of looping.
+          </p>
+        </section>
+
+        <section class="dsec" id="everywhere" aria-labelledby="everywhere-title">
+          <h2 id="everywhere-title">Same gate, four places</h2>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Where</th>
+                  <th scope="col">What runs</th>
+                  <th scope="col">What it stops</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Where">Stop hook</td>
+                  <td data-label="What runs">the static checks on the changed files</td>
+                  <td data-label="What it stops">a session ending on a red tree</td>
+                </tr>
+                <tr>
+                  <td data-label="Where">Pre-push hook</td>
+                  <td data-label="What runs">
+                    <code>pnpm gate</code>, all 18 checks (<code>.githooks/pre-push</code>)
+                  </td>
+                  <td data-label="What it stops">
+                    a push on a red gate, and any push to <code>main</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Where">CI job <code>gate</code></td>
+                  <td data-label="What runs">
+                    the default branch's gate, <code>--phase static</code>, over the pull request's
+                    tree; the criteria coverage
+                  </td>
+                  <td data-label="What it stops">a merge; required check</td>
+                </tr>
+                <tr>
+                  <td data-label="Where">CI job <code>gate-exec</code></td>
+                  <td data-label="What runs">
+                    <code>pnpm gate --phase exec</code> and every proof again, without a token
+                  </td>
+                  <td data-label="What it stops">a merge; required check</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Both CI jobs fail closed: a run that exits 0 without <code>gate: GREEN</code> as its
+            last line is red. On pull requests, <code>gate</code> also publishes the check runs
+            <code>aletha/guardrails</code>, <code>aletha/evidence</code> and
+            <code>aletha/feature-map</code>.
+          </p>
+          <h3>Why</h3>
+          <p>
+            One list everywhere means a green stop predicts a green CI, and no place is the lenient
+            one.
+          </p>
+        </section>
+
+        <section class="dsec" id="base-judges" aria-labelledby="base-judges-title">
+          <h2 id="base-judges-title">The default branch judges</h2>
+          <p>
+            In the <code>gate</code> job, the pull request's head is checked out into
+            <code>pr/</code> and the default branch into <code>base/</code>. The launcher, the gate
+            config, the policy and the check scripts all come from <code>base/</code>; the pull
+            request is only the tree <code>--root pr</code> points at. Dependencies install with
+            <code>--ignore-scripts</code>.
+          </p>
+          <p>
+            So a pull request that drops, weakens or adds a check is judged by the old one. A new
+            check judges pull requests once it is on the default branch.
+          </p>
+          <div class="callout">
+            <p>
+              <code>gate-exec</code> does run the pull request's tests and proofs, so a deliberate
+              pull request could fake its verdict. That is why it holds no token and decides nothing
+              about protection; <a href="protected-paths.html">protected paths</a> do.
+            </p>
+          </div>
+          <h3>Why</h3>
+          <p>A pull request cannot loosen the gate that judges it.</p>
+        </section>
+
+        <section class="dsec" id="commands" aria-labelledby="commands-title">
+          <h2 id="commands-title">Commands</h2>
+          <h3><code>aletha gate run</code></h3>
+          <p>Runs the checks of the gate config in file order and exits 1 when one is red.</p>
+          <pre class="term-block"><code><span class="prompt">$</span> aletha gate run --phase static
+<span class="prompt">$</span> aletha gate run --only lint,typecheck
+<span class="prompt">$</span> aletha gate run --fix</code></pre>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Option</th>
+                  <th scope="col">Effect</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Option"><code>--config &lt;path&gt;</code></td>
+                  <td data-label="Effect">
+                    the gate config; default <code>.aletha/gate.json</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Option"><code>--root &lt;dir&gt;</code></td>
+                  <td data-label="Effect">
+                    judge the tree at a directory; the config never comes from it
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Option"><code>--only &lt;ids&gt;</code></td>
+                  <td data-label="Effect">run only these checks, comma-separated</td>
+                </tr>
+                <tr>
+                  <td data-label="Option"><code>--phase &lt;phase&gt;</code></td>
+                  <td data-label="Effect">
+                    run only <code>static</code> or only <code>exec</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Option"><code>--changed</code></td>
+                  <td data-label="Effect">
+                    run checks on the changed files only; skip those with none
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Option"><code>--base &lt;ref&gt;</code></td>
+                  <td data-label="Effect">
+                    what <code>--changed</code> measures from; default
+                    <code>refs/remotes/origin/main</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Option"><code>--budget &lt;seconds&gt;</code></td>
+                  <td data-label="Effect">
+                    time for the whole run; default <code>budgetSeconds</code> or 120
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Option"><code>--durations</code></td>
+                  <td data-label="Effect">end each check's line with its seconds</td>
+                </tr>
+                <tr>
+                  <td data-label="Option"><code>--fix</code></td>
+                  <td data-label="Effect">
+                    run each check's autofix first; refused with <code>--root</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Option"><code>--results &lt;file&gt;</code></td>
+                  <td data-label="Effect">
+                    also write the result as JSON, with a verdict per check group
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>The other <code>aletha gate</code> commands</h3>
+          <dl class="terms">
+            <dt><code>protected-paths</code></dt>
+            <dd>
+              Fails when a listed file matches <code>protectedPaths</code> or lies outside
+              <code>agentPaths</code>.
+            </dd>
+            <dt><code>codeowners</code></dt>
+            <dd>Prints the CODEOWNERS file the policy implies; <code>--check</code> compares.</dd>
+            <dt><code>workflow</code></dt>
+            <dd>
+              Prints the pull-request workflow that judges with the default branch's gate;
+              <code>--cli</code> is required.
+            </dd>
+            <dt><code>publish</code></dt>
+            <dd>Creates the three check runs on a commit from a <code>--results</code> file.</dd>
+          </dl>
+          <h3><code>aletha hook stop</code></h3>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> aletha hook stop --harness claude</code></pre>
+          <p>
+            <code>--harness</code> is one of <code>claude</code>, <code>omp</code>,
+            <code>cursor</code>, <code>codex</code> and sets the JSON format of the verdict.
+            <code>--config</code> and <code>--base</code> work as for <code>gate run</code>. It
+            always exits 0 and prints the verdict on stdout.
+          </p>
+          <p class="doc__aside">
+            In this repository <code>pnpm gate</code> starts the launcher
+            <code>tools/gate/launch.mjs</code>, and the stop hooks run
+            <code>aletha hook stop</code> from the vendored bundle
+            <code>tools/vendor/aletha.mjs</code>. No package is published yet; see
+            <a href="install.html">Install</a>.
+          </p>
+          <h3>Next</h3>
+          <p class="next">
+            <a href="evidence.html">Evidence</a>, which turns the <code>evidence</code> check green.
+          </p>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="tickets.html"><span>Previous</span> Tickets and proof criteria</a>
+          <a href="evidence.html"><span>Next</span> Evidence</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

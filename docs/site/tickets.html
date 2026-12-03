@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tickets and proof criteria: Aletha docs</title>
+    <meta
+      name="description"
+      content="What an Aletha ticket holds, how its proof criteria are written and frozen, when a ticket may start, how parallel work stays apart, and how a large ticket is groomed."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html" aria-current="page">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#holds">What a ticket holds</a></li>
+          <li><a href="#criteria">Writing proof criteria</a></li>
+          <li><a href="#frozen">Frozen when work starts</a></li>
+          <li><a href="#ready">When a ticket may start</a></li>
+          <li><a href="#worktrees">Parallel work in worktrees</a></li>
+          <li><a href="#grooming">Grooming</a></li>
+          <li><a href="#commands">Commands</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>Tickets and proof criteria</h1>
+          <p class="doc__lead">
+            Every change starts as a ticket that says what done means before any code exists: a
+            goal, the files it may change, and proof criteria that a command can check. This page
+            covers what a ticket holds, how its criteria are written and frozen, and which tickets
+            may start.
+          </p>
+          <p class="doc__note">
+            Tickets are GitHub issues, read through the tracker named in
+            <code>.aletha/policy.json</code>. In this repository
+            <code>tools/ticket.mjs</code> drives them; the <code>aletha</code> CLI has no ticket
+            command yet.
+          </p>
+        </header>
+
+        <section class="dsec" id="holds" aria-labelledby="holds-title">
+          <h2 id="holds-title">What a ticket holds</h2>
+          <p>
+            A ticket is an issue body with fixed sections, in the order of the template
+            <code>.github/ISSUE_TEMPLATE/ticket.md</code>. <code>ticket.mjs lint</code> checks them,
+            and <code>new --status Ready</code> refuses a ticket that breaks them.
+          </p>
+          <dl class="terms">
+            <dt>Goal</dt>
+            <dd>What exists or behaves differently when the ticket is done, in a few sentences.</dd>
+            <dt>Proof criteria</dt>
+            <dd>
+              Checkboxes <code>P1</code>, <code>P2</code>, …, each an observable behavior that one
+              command's exit code proves.
+            </dd>
+            <dt>Scope</dt>
+            <dd>
+              The paths the ticket may change, one backticked glob per bullet with an optional note.
+              Anything else is a follow-up ticket. <code>none</code> is not allowed.
+            </dd>
+            <dt>PRD</dt>
+            <dd>
+              The requirement ids from <code>docs/prd.md</code> it serves, or
+              <code>process</code> or <code>architecture</code>.
+            </dd>
+            <dt>Blocked by</dt>
+            <dd>
+              Exactly <code>none</code>, or one line of issue refs such as <code>#12, #13</code>.
+            </dd>
+            <dt>Related</dt>
+            <dd>
+              Optional. Lines that name a <code>pattern</code> to copy, work that
+              <code>touches</code> the same files, or the ticket this one is a
+              <code>follow-up-of</code>.
+            </dd>
+            <dt>Playbook</dt>
+            <dd>
+              One of <code>feature</code>, <code>bugfix</code> or <code>chore</code>: the steps the
+              agent opens next.
+            </dd>
+          </dl>
+          <p>A filed ticket, shortened; the lines marked … are cut here:</p>
+          <pre class="term-block"><code>## Goal
+
+`README.md` tells a first-time reader what Aletha is and why, …
+
+## Proof criteria
+
+- [ ] **P1** `README.md` has the sections Why, How it works, …
+- [ ] **P2** every relative link in `README.md` names a file that exists
+- [ ] **P5** `pnpm gate --phase static` exits 0
+
+## Scope
+
+- `README.md`
+
+## PRD
+
+process
+
+## Blocked by
+
+none
+
+## Playbook
+
+chore</code></pre>
+          <h3>Why</h3>
+          <p>
+            The agent that does the work does not decide when it is finished. Fixed sections let a
+            tool read the scope, the blockers and the criteria instead of guessing from prose.
+          </p>
+        </section>
+
+        <section class="dsec" id="criteria" aria-labelledby="criteria-title">
+          <h2 id="criteria-title">Writing proof criteria</h2>
+          <p>
+            A criterion is a behavior someone could watch, written so that one command proves it.
+            The rules come from the ticket template and the <code>groom-ticket</code> skill:
+          </p>
+          <ul class="rests">
+            <li>One command per criterion; its exit code is the verdict.</li>
+            <li>
+              At least one rejecting case per validator or gate, proven with
+              <code>--expect-exit 1</code>.
+            </li>
+            <li>
+              Tests are proven by path, with the pass count as the proof:
+              <code
+                >pnpm exec vitest run --config vitest.config.ts &lt;path&gt; -t "&lt;name&gt;"</code
+              >.
+            </li>
+            <li>
+              No criterion runs the whole test suite. The exec gate runs it once; see
+              <a href="evidence.html">Evidence</a>.
+            </li>
+            <li>The last criterion is <code>pnpm gate --phase static</code> exits 0.</li>
+          </ul>
+          <h3>Why</h3>
+          <p>
+            A criterion that needs judgment to check is a claim. One a command checks can run again,
+            on the agent's machine and in CI, and give the same answer.
+          </p>
+        </section>
+
+        <section class="dsec" id="frozen" aria-labelledby="frozen-title">
+          <h2 id="frozen-title">Frozen when work starts</h2>
+          <p>
+            <code>ticket.mjs start</code> writes the <code>## Proof criteria</code> section to
+            <code>.aletha/evidence/&lt;N&gt;/criteria.json</code> and commits it. The file holds the
+            text with boxes unticked, its sha256 <code>hash</code>, <code>frozenAt</code> and a list
+            of <code>changes</code>. <code>start</code> never overwrites it.
+          </p>
+          <p>
+            Before shipping, <code>coverage</code> compares the live issue with that hash. A changed
+            criterion passes only when it is changed in the open: edit the issue, then ship with
+            <code>ticket.mjs ship --criteria-changed "&lt;what and why&gt;"</code>. The reason is
+            appended to <code>changes</code>, and the PR body shows the frozen hash, each reason and
+            the lines removed and added. Ticking boxes is no change.
+          </p>
+          <div class="callout">
+            <p>
+              The agent can still rewrite <code>criteria.json</code> by hand in a commit. The aim is
+              that a change shows in the pull request, not that it is impossible.
+            </p>
+          </div>
+          <h3>Why</h3>
+          <p>
+            An agent that may move the target after it sees its results will move it. Freezing makes
+            every change to "done" visible to the person who merges.
+          </p>
+        </section>
+
+        <section class="dsec" id="ready" aria-labelledby="ready-title">
+          <h2 id="ready-title">When a ticket may start</h2>
+          <p>
+            <code>start</code> takes a ticket only when every rule below holds, and names the cause
+            and the next step when one does not. <code>next</code> picks the first ticket that
+            passes them.
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Rule</th>
+                  <th scope="col">What it means</th>
+                  <th scope="col">Why</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Rule">Status Ready</td>
+                  <td data-label="What it means">
+                    A groomed ticket on the board. <code>start</code> also resumes one already In
+                    progress.
+                  </td>
+                  <td data-label="Why">Only tickets someone tightened get worked.</td>
+                </tr>
+                <tr>
+                  <td data-label="Rule">Closed blockers</td>
+                  <td data-label="What it means">
+                    Every issue under <code>## Blocked by</code> is closed.
+                  </td>
+                  <td data-label="Why">Work does not build on code that is not merged.</td>
+                </tr>
+                <tr>
+                  <td data-label="Rule">No Scope overlap</td>
+                  <td data-label="What it means">
+                    No glob of its Scope matches a path that a ticket In progress or In review also
+                    lists. Two <code>shared:</code> lines may overlap.
+                  </td>
+                  <td data-label="Why">
+                    Two branches on the same files end in a conflict or a stale review.
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Rule">WIP limit</td>
+                  <td data-label="What it means">
+                    At most <code>wip.maxInProgress</code> tickets In progress repo-wide; this
+                    repository sets 5.
+                  </td>
+                  <td data-label="Why">
+                    What runs at once is bounded by what the machine and the owner can carry.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            A Scope that is still prose counts as overlapping everything: such a ticket starts only
+            while nothing else is in flight. The one override for an overlap is
+            <code>start &lt;N&gt; --allow-overlap "&lt;reason&gt;"</code>, which posts the reason on
+            the issue. The work-ticket skill leaves that flag to the owner.
+          </p>
+        </section>
+
+        <section class="dsec" id="worktrees" aria-labelledby="worktrees-title">
+          <h2 id="worktrees-title">Parallel work in worktrees</h2>
+          <p>
+            A ticket worked next to others gets its own linked git worktree, so two sessions never
+            share a working tree and the main checkout stays clean on <code>main</code>.
+          </p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> node tools/ticket.mjs start 163 --worktree
+<span class="out">worktree: ~/Develop/aletha-worktrees/163</span>
+<span class="out">next: cd ~/Develop/aletha-worktrees/163 &amp;&amp; node tools/identity/agent-session.mjs -- omp</span></code></pre>
+          <p>
+            The ticket number and paths above are an example. <code>start --worktree</code> adds the
+            worktree at <code>origin/main</code>, installs its dependencies and runs
+            <code>start</code> inside it. Each worktree has its own <code>node_modules</code> and
+            its own stop-hook state. After <code>ship</code> prints <code>merged:</code> there, it
+            removes the worktree and the local branch.
+          </p>
+          <h3>Why</h3>
+          <p>
+            Agents in one directory overwrite each other's files and gate each other's half-done
+            work. A worktree per ticket keeps each gate's verdict about one change.
+          </p>
+        </section>
+
+        <section class="dsec" id="grooming" aria-labelledby="grooming-title">
+          <h2 id="grooming-title">Grooming</h2>
+          <p>
+            A requirement ticket labeled <code>needs-grooming</code> is too large for one pull
+            request. When nothing is Ready, <code>next</code> names one, and the agent runs the
+            <code>groom-ticket</code> skill on it:
+          </p>
+          <ol class="olist">
+            <li>
+              Read the ticket, its requirement rows in <code>docs/prd.md</code> and the architecture
+              sections it touches.
+            </li>
+            <li>
+              Slice it into tickets of one behavior each, size M at most, ordered by dependency.
+              Promotion into the gate (<code>tools/</code>, human-merged) is a ticket of its own.
+            </li>
+            <li>
+              Write each as a file in the template's form, with proof criteria and a Scope that
+              lists every path the pull request will change.
+            </li>
+            <li>Create them with <code>ticket.mjs new &lt;file&gt; --status Ready</code>.</li>
+            <li>
+              On the parent, list the new tickets and replace <code>needs-grooming</code> with
+              <code>tracker</code>.
+            </li>
+            <li>Close each <code>tracker</code> ticket once all its tickets are closed.</li>
+          </ol>
+          <p>
+            A decision only the owner can make, such as naming or a scope cut, goes to
+            <code>ticket.mjs block</code> on the parent instead of a guess.
+          </p>
+          <h3>Why</h3>
+          <p>
+            Small tickets give small diffs: a reviewer can read them, and a revert takes back one
+            behavior.
+          </p>
+        </section>
+
+        <section class="dsec" id="commands" aria-labelledby="commands-title">
+          <h2 id="commands-title">Commands</h2>
+          <p>
+            In this repository; the product CLI does not cover tickets yet (<a href="cli.html"
+              >CLI</a
+            >).
+          </p>
+          <dl class="terms">
+            <dt><code>node tools/ticket.mjs new &lt;file.md&gt;</code></dt>
+            <dd>
+              Files a ticket; <code>--status Ready</code> lints it first. Also takes
+              <code>--priority</code>, <code>--size</code>, <code>--milestone</code>,
+              <code>--label</code>.
+            </dd>
+            <dt><code>node tools/ticket.mjs lint &lt;N&gt;</code></dt>
+            <dd>Checks an issue's sections.</dd>
+            <dt><code>node tools/ticket.mjs next</code></dt>
+            <dd>Names the ticket to start, or the one to groom.</dd>
+            <dt><code>node tools/ticket.mjs start &lt;N&gt;</code></dt>
+            <dd>
+              Applies the rules above, freezes the criteria and checks out the branch
+              <code>agent/&lt;N&gt;-…</code>. Takes <code>--worktree</code> and
+              <code>--allow-overlap</code>.
+            </dd>
+            <dt><code>node tools/ticket.mjs coverage</code></dt>
+            <dd>Checks that every criterion has a proof and the criteria match the freeze.</dd>
+            <dt><code>node tools/ticket.mjs ship</code></dt>
+            <dd>
+              Re-runs the proofs, opens the pull request with its evidence and waits for CI and the
+              merge.
+            </dd>
+            <dt><code>node tools/ticket.mjs block &lt;N&gt; "&lt;question&gt;"</code></dt>
+            <dd>
+              Parks the ticket for a human decision: comments the question, labels it
+              <code>needs-human</code>, sets it back to Backlog.
+            </dd>
+          </dl>
+          <h3>Next</h3>
+          <p class="next">
+            <a href="gate.html">The gate</a>, which keeps a session on the ticket's branch from
+            ending while a check is red.
+          </p>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="docs.html"><span>Previous</span> How it works</a>
+          <a href="gate.html"><span>Next</span> The gate</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

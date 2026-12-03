@@ -207,6 +207,11 @@
       "why": "the owner's product spec inside docs/"
     },
     {
+      "file": "docs/site/index.html",
+      "needs": "docs/site/**",
+      "why": "the public website inside docs/, published on merge"
+    },
+    {
       "file": "docs/plans/hub.md",
       "needs": null,
       "why": "a new file below docs/"

@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What Aletha is: Aletha docs</title>
+    <meta
+      name="description"
+      content="What Aletha is and is not, the problem it answers, the order it enforces, its principles and what runs today."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html" aria-current="page">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#is-and-is-not">What it is and is not</a></li>
+          <li><a href="#problem">The problem it answers</a></li>
+          <li><a href="#order">The order it enforces</a></li>
+          <li><a href="#principles">Principles</a></li>
+          <li><a href="#modules">What runs today</a></li>
+          <li><a href="#read-next">Where to read next</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>What Aletha is</h1>
+          <p class="doc__lead">
+            Aletha is the trust layer between a coding harness and the merge button. It turns a
+            repository into a place where coding agents prove their work: deterministic gates decide
+            what merges, a change is done only when a re-runnable proof says so, and more autonomy
+            is unlocked by measured numbers, not by a setting.
+          </p>
+          <p class="doc__note">
+            Pre-release: no package is published yet, and the CLI runs from a checkout. See
+            <a href="install.html">Install (pre-release)</a>.
+          </p>
+        </header>
+
+        <section class="dsec" id="is-and-is-not" aria-labelledby="is-and-is-not-title">
+          <h2 id="is-and-is-not-title">What it is and is not</h2>
+          <p>
+            Aletha is a command-line tool, <code>aletha</code>, plus skills that your harness runs.
+            It brings no coding agent of its own; it judges the work of the one you already use.
+          </p>
+          <dl class="terms">
+            <dt>No model</dt>
+            <dd>
+              Everything checkable is CLI code: schemas, lint, drift, the ratchet, the gate,
+              metrics. The same tree gives the same verdict every time.
+            </dd>
+            <dt>No agent of its own</dt>
+            <dd>
+              Work that needs judgment, such as forming a correction class or writing a verify
+              skill, is a skill your harness runs. The CLI validates its result.
+            </dd>
+            <dt>Your harness</dt>
+            <dd>
+              Claude Code, Cursor, Codex and omp. <code>aletha init</code> wires a stop hook into
+              each one it finds, and <code>aletha hook stop --harness &lt;name&gt;</code> answers in
+              that harness's format.
+            </dd>
+            <dt>Files in the repository</dt>
+            <dd>
+              Everything Aletha decides on is a file you can read, diff and review:
+              <code>.aletha/policy.json</code>, <code>.aletha/gate.json</code>,
+              <code>.aletha/baseline.json</code>, <code>.aletha/corrections.jsonl</code>,
+              <code>.aletha/evidence/&lt;ticket&gt;/</code> and the feature maps of the verify
+              skills.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="dsec" id="problem" aria-labelledby="problem-title">
+          <h2 id="problem-title">The problem it answers</h2>
+          <p>
+            Agents write code faster than a team can check it. Without verification, more agents
+            mean more to review, not more that is merged.
+          </p>
+          <ul class="rests">
+            <li>
+              <strong>Review is the bottleneck.</strong> People read diffs instead of seeing the
+              result.
+            </li>
+            <li>
+              <strong>Agents copy what they find.</strong> One workaround in the codebase becomes
+              the template for the next ten.
+            </li>
+            <li>
+              <strong>Corrections land as prose.</strong> Rules written into
+              <code>AGENTS.md</code> are followed unreliably, and nothing enforces them.
+            </li>
+            <li>
+              <strong>Parallelism comes before trust.</strong> Many agents on a loop that produces
+              slop produce more slop.
+            </li>
+          </ul>
+        </section>
+
+        <section class="dsec" id="order" aria-labelledby="order-title">
+          <h2 id="order-title">The order it enforces</h2>
+          <p>
+            Verification and guardrails come first, parallelism and auto-merge second. Autonomy is
+            earned per repository, level by level, and each level rests on measured numbers.
+          </p>
+          <dl class="terms">
+            <dt>Level 0, Verified</dt>
+            <dd>
+              The verify skill ran end to end, and the first pull request with evidence merged.
+            </dd>
+            <dt>Level 1, Guarded</dt>
+            <dd>
+              Lint presets run in baseline mode; the stop gate and required checks are active.
+            </dd>
+            <dt>Level 2, Proven</dt>
+            <dd>
+              Evidence share of at least 90 %, at least one correction class enforced as a check,
+              and a flake rate under 2 %.
+            </dd>
+            <dt>Level 3, Parallel</dt>
+            <dd>
+              A revert rate of at most 2 % over 30 days unlocks auto-merge on a path allowlist and
+              parallel agents.
+            </dd>
+            <dt>Level 4, Factory</dt>
+            <dd>Unlocks signal automations and release fuzzing, which are not built yet.</dd>
+          </dl>
+          <p>
+            A new repository starts with auto-merge off, so a human merges every pull request until
+            level 3. Protected paths stay with humans at every level.
+          </p>
+          <p class="callout">
+            The order follows Lauren Tan's talk
+            <a href="https://ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine"
+              >All Code Is Slop (Except Mine)</a
+            >. <a href="levels.html">Maturity levels</a> has the full table and the demotion rule.
+          </p>
+        </section>
+
+        <section class="dsec" id="principles" aria-labelledby="principles-title">
+          <h2 id="principles-title">Principles</h2>
+          <p>
+            Five principles of the architecture decide how the product is built. Each says what the
+            gate may rely on.
+          </p>
+          <dl class="terms">
+            <dt>Deterministic CLI, judgment in skills</dt>
+            <dd>
+              The CLI checks; the harness thinks. A skill's output is accepted only after the CLI
+              has validated it.
+            </dd>
+            <dt>Repository files are the contracts</dt>
+            <dd>
+              Policy, gate config, baseline, corrections, evidence, feature maps and the rule table
+              in <code>AGENTS.md</code> are files. Changing a contract is a reviewed change like any
+              other.
+            </dd>
+            <dt>The gate bootstraps like a compiler</dt>
+            <dd>
+              The gate never runs from the working-tree code it checks. A pull request is judged by
+              the gate of the default branch, so it cannot loosen its own judge.
+            </dd>
+            <dt>One command everywhere</dt>
+            <dd>
+              The stop hook, a local <code>aletha gate run</code> and CI run the same checks from
+              <code>.aletha/gate.json</code>, one row per check. A check that is green locally is
+              the same check in CI.
+            </dd>
+            <dt>Three packages</dt>
+            <dd>
+              <code>@aletha/core</code> holds pure logic, <code>@aletha/cli</code> the commands,
+              <code>@aletha/eslint-plugin</code> the guardrail presets. A fourth comes only with a
+              second consumer. All three are private today.
+            </dd>
+          </dl>
+          <p class="callout">
+            This repository runs Aletha on itself with a few deliberate differences: it auto-merges
+            from day 1 under an override recorded in <code>.aletha/policy.json</code>, agents act as
+            their own GitHub App, and some checks still run as scripts under <code>tools/</code>.
+          </p>
+        </section>
+
+        <section class="dsec" id="modules" aria-labelledby="modules-title">
+          <h2 id="modules-title">What runs today</h2>
+          <p>
+            The MVP covers levels 0 to 2. The first five modules below run from the sources in the
+            repository; the sixth is not built.
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Module</th>
+                  <th scope="col">What it does</th>
+                  <th scope="col">Commands and packages</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Module">Verify</td>
+                  <td data-label="What it does">
+                    A generated <code>verify-&lt;app&gt;</code> skill launches the app, drives real
+                    user paths in a browser and collects evidence. A feature map says what each path
+                    covers and goes red when code changes without it.
+                  </td>
+                  <td data-label="Commands and packages">
+                    <code>aletha verify</code>, <code>aletha drive</code>, <code>aletha map</code>,
+                    <code>aletha evidence</code>, <code>aletha skills</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Module">Guardrails</td>
+                  <td data-label="What it does">
+                    Lint presets for React, Electron, Node and tests whose messages name the fix; a
+                    baseline of existing violations that may only shrink.
+                  </td>
+                  <td data-label="Commands and packages">
+                    <code>@aletha/eslint-plugin</code>, <code>aletha ratchet</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Module">Loop</td>
+                  <td data-label="What it does">
+                    The correction queue: record mistakes, collect them from history and GitHub
+                    reviews, find classes, prove a proposed check.
+                  </td>
+                  <td data-label="Commands and packages"><code>aletha correct</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Module">Gates</td>
+                  <td data-label="What it does">
+                    Sets a repository up, runs the checks of <code>.aletha/gate.json</code>, stop
+                    hooks for four harnesses, the pull-request workflow, protected paths.
+                  </td>
+                  <td data-label="Commands and packages">
+                    <code>aletha init</code>, <code>aletha gate</code>, <code>aletha hook</code>,
+                    <code>aletha policy</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Module">Cockpit</td>
+                  <td data-label="What it does">
+                    Levels and metrics on the command line: revert rate, evidence share, flake rate,
+                    lead time, CI minutes.
+                  </td>
+                  <td data-label="Commands and packages">
+                    <code>aletha level</code>, <code>aletha metrics</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Module">Factory</td>
+                  <td data-label="What it does">
+                    Not built. Auto-revert, signal automations and release fuzzing come after the
+                    MVP.
+                  </td>
+                  <td data-label="Commands and packages">None yet</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Switching auto-merge off by itself when the demotion rule holds is not built either:
+            <code>aletha level</code> reports when the rule holds.
+          </p>
+        </section>
+
+        <section class="dsec" id="read-next" aria-labelledby="read-next-title">
+          <h2 id="read-next-title">Where to read next</h2>
+          <ul class="rests">
+            <li>
+              <a href="install.html">Install (pre-release)</a>: run the CLI from a checkout, and
+              what that does not cover yet.
+            </li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a
+              >: what <code>init</code> finds, writes and leaves to you.
+            </li>
+            <li>
+              <a href="docs.html">How it works</a>: the seven steps from ticket to main, each with
+              its reason.
+            </li>
+            <li><a href="glossary.html">Glossary</a>: the words these pages use, defined once.</li>
+          </ul>
+        </section>
+
+        <nav class="pager pager--next" aria-label="Next page">
+          <a href="install.html"><span>Next</span> Install (pre-release)</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

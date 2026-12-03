@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 601,
+  "hash": "5ca531efee859ba430adc9e5f7e2258ecb183a9b68300698deeebcc6f8be575c",
+  "criteria": "- [ ] **P1** `README.md` has the sections Why, How it works, Maturity levels, What runs today, Local usage, Repository layout, Develop and Where to look next\n- [ ] **P2** every relative link in `README.md` names a file that exists\n- [ ] **P3** every `aletha <command>` that `README.md` names is a command of the CLI's `--help`\n- [ ] **P4** `README.md` still holds the launcher of \"Local usage\" (`ALETHA_HOME`, `packages/cli/src/bin.ts`)\n- [ ] **P5** `pnpm gate --phase static` exits 0",
+  "frozenAt": "2026-12-03",
+  "changes": []
+}

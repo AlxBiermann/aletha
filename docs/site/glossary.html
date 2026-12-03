@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Glossary: Aletha docs</title>
+    <meta
+      name="description"
+      content="The terms the Aletha docs use, each defined in a sentence or two, with the page that explains it."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html" aria-current="page">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#a-f">A to F</a></li>
+          <li><a href="#g-p">G to P</a></li>
+          <li><a href="#r-v">R to V</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>Glossary</h1>
+          <p class="doc__lead">
+            The terms these docs use, each in a sentence or two, with the page that explains it.
+            Only terms the Aletha repository itself defines are here.
+          </p>
+        </header>
+
+        <section class="dsec" id="a-f" aria-labelledby="a-f-title">
+          <h2 id="a-f-title">A to F</h2>
+          <dl class="terms">
+            <dt><code>agentPaths</code></dt>
+            <dd>
+              The paths in <code>.aletha/policy.json</code> agents may change on their own. A pull
+              request with a file outside them waits for a human merge. See
+              <a href="protected-paths.html">Protected paths</a>.
+            </dd>
+
+            <dt>Auto-merge</dt>
+            <dd>
+              A green pull request that stays inside <code>agentPaths</code> merges without a
+              person. The levels unlock it at level 3; <code>autoMerge</code> in the policy turns it
+              on. See <a href="levels.html">Maturity levels</a>.
+            </dd>
+
+            <dt>Baseline</dt>
+            <dd>
+              <code>.aletha/baseline.json</code>: the lint violations that existed when it was
+              taken, counted per file and rule. It may only shrink. See
+              <a href="repository-files.html#contracts">Repository files</a>.
+            </dd>
+
+            <dt>Branch prefix</dt>
+            <dd>
+              <code>branchPrefix</code> in the policy, <code>agent/</code> by default. A branch
+              named prefix, ticket number and a slug is a ticket branch. See
+              <a href="tickets.html">Tickets and proof criteria</a>.
+            </dd>
+
+            <dt>Built-in check</dt>
+            <dd>
+              A gate check the CLI carries itself, named with <code>use</code> instead of a shell
+              command: <code>aletha/corrections</code>, <code>aletha/skills</code>,
+              <code>aletha/codeowners</code>, <code>aletha/map-lint</code>,
+              <code>aletha/map-drift</code>. See <a href="gate.html">The gate</a>.
+            </dd>
+
+            <dt>Change key</dt>
+            <dd>
+              A hash of the branch's own change against its merge base, with three lines of context.
+              A proof or review recorded under an older key is stale. See
+              <a href="evidence.html">Evidence</a>.
+            </dd>
+
+            <dt>Check run</dt>
+            <dd>
+              A result GitHub shows on a commit. <code>aletha gate publish</code> creates
+              <code>aletha/guardrails</code>, <code>aletha/evidence</code> and
+              <code>aletha/feature-map</code>. See <a href="gate.html">The gate</a>.
+            </dd>
+
+            <dt>Code owner</dt>
+            <dd>
+              <code>codeOwner</code> in the policy: the person who reviews and merges pull requests
+              that touch protected paths. <code>.github/CODEOWNERS</code> is generated from it. See
+              <a href="protected-paths.html">Protected paths</a>.
+            </dd>
+
+            <dt>Correction</dt>
+            <dd>
+              One recorded mistake: a revert, a workaround comment, a review finding, or an entry
+              added by hand, with its source. See <a href="corrections.html">Corrections</a>.
+            </dd>
+
+            <dt>Correction class</dt>
+            <dd>
+              A kebab-case name for one kind of mistake. A class seen at least twice gets a check,
+              and its entries' <code>rule</code> names that check. See
+              <a href="corrections.html">Corrections</a>.
+            </dd>
+
+            <dt>Correction queue</dt>
+            <dd>
+              <code>.aletha/corrections.jsonl</code>, one JSON line per correction. New signals
+              enter it as <code>unclassified</code>. See <a href="corrections.html">Corrections</a>.
+            </dd>
+
+            <dt>Demotion rule</dt>
+            <dd>
+              Back to level 2 when the revert rate over 30 days exceeds 2 % or the flake rate rises
+              above 2 %. <code>aletha level</code> reports it; switching auto-merge off by itself is
+              not built yet. See <a href="levels.html">Maturity levels</a>.
+            </dd>
+
+            <dt>Evidence</dt>
+            <dd>
+              The recorded proofs of one ticket in <code>.aletha/evidence/&lt;N&gt;/</code>: one run
+              per proof criterion, with its transcript. See <a href="evidence.html">Evidence</a>.
+            </dd>
+
+            <dt>Evidence share</dt>
+            <dd>
+              The share of merged changes in the window that added or changed a valid evidence
+              bundle. Level 2 needs at least 90 %. See <a href="levels.html">Maturity levels</a>.
+            </dd>
+
+            <dt>Feature map</dt>
+            <dd>
+              A Markdown file of the verify skill whose <code>covers</code> globs name the code one
+              user path covers. A change to that code without its map turns the gate red. See
+              <a href="repository-files.html#feature-maps">Repository files</a>.
+            </dd>
+
+            <dt>Flake rate</dt>
+            <dd>
+              CI runs that turn green on a re-run without a code change, divided by all runs. It
+              needs a GitHub snapshot; level 2 needs it below 2 %. See
+              <a href="levels.html">Maturity levels</a>.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="dsec" id="g-p" aria-labelledby="g-p-title">
+          <h2 id="g-p-title">G to P</h2>
+          <dl class="terms">
+            <dt>Gate</dt>
+            <dd>
+              The deterministic checks of <code>.aletha/gate.json</code> that decide whether a
+              change merges. The same checks run in the stop hook, before a push and in CI. See
+              <a href="gate.html">The gate</a>.
+            </dd>
+
+            <dt>Gate check</dt>
+            <dd>
+              One row of the gate, with an id such as <code>lint</code> or <code>evidence</code>: a
+              shell command or a built-in, and a fix text that says what to do when it is red. See
+              <a href="gate.html">The gate</a>.
+            </dd>
+
+            <dt>Harness</dt>
+            <dd>
+              The coding tool an agent runs in. Aletha wires four: Claude Code, Cursor, Codex and
+              omp. See <a href="what-is.html">What Aletha is</a>.
+            </dd>
+
+            <dt>Level signal</dt>
+            <dd>
+              A number <code>aletha level</code> reads from the repository's files at the judged
+              commit, such as the stop-hook files. It shows that the files are there, not that a
+              setting is on. See <a href="levels.html">Maturity levels</a>.
+            </dd>
+
+            <dt>Maturity level</dt>
+            <dd>
+              One of five steps, 0 Verified to 4 Factory, each with measured criteria. A level is
+              reached when it and every level below it are met. See
+              <a href="levels.html">Maturity levels</a>.
+            </dd>
+
+            <dt>Merged change</dt>
+            <dd>
+              A first-parent commit of <code>main</code>, so one squash-merged pull request is one
+              change. The rates of the levels count these. See
+              <a href="levels.html">Maturity levels</a>.
+            </dd>
+
+            <dt>Phase</dt>
+            <dd>
+              <code>static</code> or <code>exec</code> on a gate check. Static checks read the tree
+              and start pinned tools; exec checks run the change's own code, such as its tests. See
+              <a href="gate.html">The gate</a>.
+            </dd>
+
+            <dt>Preset</dt>
+            <dd>
+              A set of lint rules of <code>@aletha/eslint-plugin</code> for one kind of code: React,
+              Electron, Node or tests. Their messages name the fix. See
+              <a href="gate.html">The gate</a>.
+            </dd>
+
+            <dt>Proof criterion</dt>
+            <dd>
+              A line of a ticket, <code>P1</code>, <code>P2</code>, …, whose command's exit code
+              proves one claim. The criteria are frozen when work starts. See
+              <a href="tickets.html">Tickets and proof criteria</a>.
+            </dd>
+
+            <dt>Proof run</dt>
+            <dd>
+              One recorded execution of a proof criterion's command, taken with
+              <code>aletha evidence run</code>: command, exit code, transcript, change key. See
+              <a href="evidence.html">Evidence</a>.
+            </dd>
+
+            <dt>Proposal</dt>
+            <dd>
+              <code>.aletha/proposals/&lt;class&gt;.json</code>: the check proposed for a correction
+              class. <code>aletha correct propose</code> accepts it only when the check fails at the
+              old mistake and passes on the working tree. See
+              <a href="corrections.html">Corrections</a>.
+            </dd>
+
+            <dt>Protected path</dt>
+            <dd>
+              A path in <code>protectedPaths</code> of the policy: gates, hooks, workflows, lint
+              config, the policy and agent instructions. A pull request that touches one waits for
+              the code owner. See <a href="protected-paths.html">Protected paths</a>.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="dsec" id="r-v" aria-labelledby="r-v-title">
+          <h2 id="r-v-title">R to V</h2>
+          <dl class="terms">
+            <dt>Ratchet</dt>
+            <dd>
+              The gate check that compares lint counts with the baseline: an existing violation may
+              stay, a new one is red, and the baseline only goes down. See
+              <a href="gate.html">The gate</a>.
+            </dd>
+
+            <dt>Required checks</dt>
+            <dd>
+              The checks the branch ruleset demands before a merge. In the Aletha repository they
+              are the CI jobs <code>gate</code>, which judges with main's gate, and
+              <code>gate-exec</code>, which runs the tests and proofs. See
+              <a href="docs.html">How it works</a>.
+            </dd>
+
+            <dt>Review record</dt>
+            <dd>
+              <code>review.json</code> in the evidence folder: the second agent's verdict and
+              findings, every blocker and major one fixed, ticketed or refused with a reason. See
+              <a href="review.html">Independent review</a>.
+            </dd>
+
+            <dt>Revert rate</dt>
+            <dd>
+              The share of merged changes in the window that a later revert undid. Level 3 needs at
+              most 2 % over 30 days. See <a href="levels.html">Maturity levels</a>.
+            </dd>
+
+            <dt>Stage 0</dt>
+            <dd>
+              The hand-written scripts under <code>tools/</code> that run the Aletha repository's
+              own gate while their work moves into the CLI. Other repositories do not get them. See
+              <a href="repository-files.html#this-repo">Repository files</a>.
+            </dd>
+
+            <dt>Stop gate</dt>
+            <dd>
+              The stop hook of the harness runs <code>aletha hook stop</code>: a session on a ticket
+              branch cannot end on a red static check. After three red rounds the agent hands over
+              to a human. See <a href="docs.html">How it works</a>.
+            </dd>
+
+            <dt>Ticket</dt>
+            <dd>
+              A GitHub issue with a goal, the files it may change and its proof criteria. Only a
+              Ready ticket whose blockers are closed starts. See
+              <a href="tickets.html">Tickets and proof criteria</a>.
+            </dd>
+
+            <dt>Ticket branch</dt>
+            <dd>
+              The branch an agent works a ticket on, named branch prefix, number and slug. The stop
+              gate and the evidence apply only there. See
+              <a href="tickets.html">Tickets and proof criteria</a>.
+            </dd>
+
+            <dt>Transcript</dt>
+            <dd>
+              <code>P&lt;n&gt;.txt</code>: what a proof run printed, kept beside
+              <code>evidence.json</code> and checked for secrets. See
+              <a href="evidence.html">Evidence</a>.
+            </dd>
+
+            <dt>Verify skill</dt>
+            <dd>
+              <code>verify-&lt;app&gt;</code>, a skill generated for one repository that launches
+              the app, drives its user paths in a browser and collects evidence. The verdict is the
+              CLI's. See <a href="cli.html#verify">CLI</a>.
+            </dd>
+          </dl>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="repository-files.html"><span>Previous</span> Repository files</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

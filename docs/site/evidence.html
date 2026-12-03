@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Evidence: Aletha docs</title>
+    <meta
+      name="description"
+      content="How a proof is captured with aletha evidence run, what it records and where, when it is current, how CI runs it again on a clean checkout, and how the pull request summary is built."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html" aria-current="page">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#run">Capture a proof</a></li>
+          <li><a href="#record">What a proof records</a></li>
+          <li><a href="#current">When a proof is current</a></li>
+          <li><a href="#ci">Run again in CI</a></li>
+          <li><a href="#no-suite">No proof runs the suite</a></li>
+          <li><a href="#compound">Compound commands</a></li>
+          <li><a href="#subcommands">Other subcommands</a></li>
+          <li><a href="#summary">The pull request summary</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>Evidence</h1>
+          <p class="doc__lead">
+            A proof is a recorded run of the command a proof criterion names: the command, its exit
+            code and its transcript, stored in the repository. The gate's
+            <code>evidence</code> check stays red until every criterion has a current proof, and CI
+            runs each one again.
+          </p>
+        </header>
+
+        <section class="dsec" id="run" aria-labelledby="run-title">
+          <h2 id="run-title">Capture a proof</h2>
+          <p>On the ticket's branch, for each criterion:</p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> aletha evidence run P1 "every link names a file" \
+    --expect-output 'links ok: [1-9][0-9]*' \
+    -- node check-links.mjs</code></pre>
+          <p>
+            The claim, the regex and the command above are examples. The ticket number comes from
+            the branch name after <code>branchPrefix</code>, such as <code>agent/412-…</code>.
+          </p>
+          <dl class="terms">
+            <dt><code>&lt;P-id&gt;</code></dt>
+            <dd>The criterion this run proves: <code>P1</code>, <code>P2</code>, …</dd>
+            <dt><code>"&lt;claim&gt;"</code></dt>
+            <dd>What the run shows, in a sentence.</dd>
+            <dt><code>--expect-exit &lt;n&gt;</code></dt>
+            <dd>The exit code that passes; 0 by default. Prove a rejection with 1.</dd>
+            <dt><code>--expect-output &lt;regex&gt;</code></dt>
+            <dd>
+              A pattern the transcript must match, colour stripped. It must match a value the
+              command measured, such as a count or a check id with its verdict; a line the command
+              always prints proves nothing.
+            </dd>
+            <dt><code>-- &lt;command…&gt;</code></dt>
+            <dd>The proof command, everything after <code>--</code>.</dd>
+          </dl>
+          <p>
+            Each flag is taken at most once; a repeat is refused. Several output patterns are joined
+            into one regex with <code>[\s\S]*</code>.
+          </p>
+          <h3>Why</h3>
+          <p>
+            A proof nobody can re-run is a claim. Recording the exact command turns "it works" into
+            something anyone can check.
+          </p>
+        </section>
+
+        <section class="dsec" id="record" aria-labelledby="record-title">
+          <h2 id="record-title">What a proof records</h2>
+          <p>
+            Each run is one entry in <code>.aletha/evidence/&lt;N&gt;/evidence.json</code>, with its
+            transcript beside it as <code>P1.txt</code>, <code>P2.txt</code>, …
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Field</th>
+                  <th scope="col">Holds</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Field"><code>id</code>, <code>claim</code></td>
+                  <td data-label="Holds">the criterion and the sentence it proves</td>
+                </tr>
+                <tr>
+                  <td data-label="Field"><code>command</code></td>
+                  <td data-label="Holds">the command exactly as it ran</td>
+                </tr>
+                <tr>
+                  <td data-label="Field"><code>expectExit</code>, <code>exitCode</code></td>
+                  <td data-label="Holds">the exit code that passes and the one it got</td>
+                </tr>
+                <tr>
+                  <td data-label="Field"><code>expectOutput</code></td>
+                  <td data-label="Holds">the regex the transcript had to match, when given</td>
+                </tr>
+                <tr>
+                  <td data-label="Field"><code>transcript</code></td>
+                  <td data-label="Holds">the path of the run's output</td>
+                </tr>
+                <tr>
+                  <td data-label="Field"><code>changeHash</code></td>
+                  <td data-label="Holds">the change key of the branch when it ran</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The same folder holds the rest of the ticket's record:</p>
+          <ul class="rests">
+            <li><code>criteria.json</code>: the proof criteria frozen at start</li>
+            <li><code>summary.md</code>: the agent's summary for the owner</li>
+            <li><code>review.json</code>: the independent review's record</li>
+          </ul>
+          <p>
+            Every proof runs in one fixed environment: colour off, <code>CI=1</code>, and no GitHub
+            token or credential, so it must not need the network. A proof that writes files runs in
+            a scratch copy (<code>with-copy.mjs</code> of the <code>verify-aletha</code> skill in
+            this repository).
+          </p>
+          <h3>Why</h3>
+          <p>
+            Files in the repository travel with the pull request and stay after the merge. The fixed
+            environment makes a run on a laptop and a run in CI comparable.
+          </p>
+        </section>
+
+        <section class="dsec" id="current" aria-labelledby="current-title">
+          <h2 id="current-title">When a proof is current</h2>
+          <p>
+            The change key covers every file the branch changes against its merge base with
+            <code>origin/main</code>: each hunk with three lines of context, added and deleted files
+            whole. A proof is current while its <code>changeHash</code> equals the key now.
+          </p>
+          <ul class="rests">
+            <li>
+              Stale after an edit on the branch, a change in the set of its files, a conflict
+              resolved by hand, or a <code>main</code> change inside or within three lines of a
+              hunk.
+            </li>
+            <li>
+              Current when <code>main</code> moves anywhere else, so updating the branch keeps the
+              gate green.
+            </li>
+          </ul>
+          <h3>Why</h3>
+          <p>
+            Three lines of context are what a reviewer sees in the diff. A change inside that view
+            asks for new proof; one outside it does not cost a re-run.
+          </p>
+        </section>
+
+        <section class="dsec" id="ci" aria-labelledby="ci-title">
+          <h2 id="ci-title">Run again in CI</h2>
+          <p>
+            The CI job <code>gate-exec</code> checks out the pull request's head without stored
+            credentials and runs every stored proof again with <code>evidence rerun --check</code>.
+            It passes only on its result line with every proof passing:
+          </p>
+          <pre
+            class="term-block"
+          ><code><span class="out">evidence: 5 proofs pass, 0 fail</span></code></pre>
+          <p>
+            The count is an example. The <code>gate</code> job never runs a proof: its
+            <code>evidence</code> check reads the bundle, the transcripts and the commands as data,
+            and the criteria coverage compares the proof ids with the frozen criteria.
+          </p>
+          <p>
+            When a proof registered screenshots, videos or traces, <code>gate-exec</code> builds one
+            HTML page of them with <code>evidence page</code>, uploads it, and links it in a comment
+            on the pull request.
+          </p>
+          <h3>Why</h3>
+          <p>
+            A clean runner has none of the agent's local state. If a proof passes only on the
+            agent's machine, the merge stops there.
+          </p>
+        </section>
+
+        <section class="dsec" id="no-suite" aria-labelledby="no-suite-title">
+          <h2 id="no-suite-title">No proof runs the suite</h2>
+          <p>
+            <code>evidence run</code> refuses, before it runs anything, a proof that runs the test
+            suite on the checkout: <code>pnpm gate</code> without <code>--phase static</code>, an
+            <code>--only</code> list with <code>test</code>, or Vitest without a file filter. The
+            refusal names the replacement, and <code>rerun</code> refuses a stored run of that kind.
+          </p>
+          <ul class="rests">
+            <li>
+              Prove a ticket's tests by path:
+              <code
+                >pnpm exec vitest run --config vitest.config.ts &lt;path&gt; -t "&lt;name&gt;"</code
+              >
+              with <code>--expect-output 'Tests +[1-9][0-9]* passed'</code>.
+            </li>
+            <li>
+              Prove the whole gate as <code>pnpm gate --phase static</code>, captured last, after
+              the review.
+            </li>
+          </ul>
+          <h3>Why</h3>
+          <p>
+            The exec gate already runs the suite once, in <code>gate-exec</code> and before each
+            push. Before this rule, a whole-gate proof ran it a second time and took 43 to 49 % of
+            <code>gate-exec</code>'s time, as measured on ten pull requests in this repository.
+          </p>
+        </section>
+
+        <section class="dsec" id="compound" aria-labelledby="compound-title">
+          <h2 id="compound-title">Compound commands</h2>
+          <p>
+            Several words after <code>--</code> are quoted and joined; a single argument is run by
+            bash as written. A command with <code>&amp;&amp;</code>, <code>|</code>,
+            <code>$</code> or quotes goes in as one argument. When it holds single quotes, pass it
+            through a quoted heredoc, so its quotes and <code>$</code> survive:
+          </p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> node tools/evidence.mjs run P2 "&lt;claim&gt;" \
+    --expect-output '&lt;regex&gt;' -- "$(cat &lt;&lt;'EOF'
+out=$(…); echo "$out" | grep -c '…'
+EOF
+)"</code></pre>
+          <p>
+            This is the form of this repository's <code>work-ticket</code> skill, with
+            <code>tools/evidence.mjs</code> in place of <code>aletha evidence</code>. The skill also
+            says to use <code>grep</code>, not <code>rg</code>, in proofs.
+          </p>
+        </section>
+
+        <section class="dsec" id="subcommands" aria-labelledby="subcommands-title">
+          <h2 id="subcommands-title">Other subcommands</h2>
+          <dl class="terms">
+            <dt><code>aletha evidence check</code></dt>
+            <dd>Judges the stored runs as data, without running a proof or writing.</dd>
+            <dt><code>aletha evidence rerun</code></dt>
+            <dd>
+              Runs every stored proof again; rewrites a run only when its change key, exit code or
+              output verdict changed. <code>--check</code> writes nothing and also fails on stale
+              runs; <code>--refresh</code> rewrites every run.
+            </dd>
+            <dt><code>aletha evidence summary</code></dt>
+            <dd>Prints the bundle as Markdown for a pull request body.</dd>
+            <dt><code>aletha evidence artifacts [P-id]</code></dt>
+            <dd>
+              Records the screenshots, videos and traces a transcript names in
+              <code>artifact:</code> lines as the run's artifacts.
+            </dd>
+            <dt><code>aletha evidence page</code></dt>
+            <dd>
+              Writes one self-contained HTML page of the registered media to
+              <code>.aletha/.cache/evidence/&lt;N&gt;/evidence-&lt;N&gt;.html</code>.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="dsec" id="summary" aria-labelledby="summary-title">
+          <h2 id="summary-title">The pull request summary</h2>
+          <p>
+            When a branch changes more than Markdown, the agent writes
+            <code>.aletha/evidence/&lt;N&gt;/summary.md</code> before the review, in plain words,
+            with these sections in this order:
+          </p>
+          <dl class="terms">
+            <dt><code>## Summary</code></dt>
+            <dd>
+              Two to five sentences: what was asked, what changes for a user of the repository.
+            </dd>
+            <dt><code>## Changes</code></dt>
+            <dd>One to eight bullets, one behavior each.</dd>
+            <dt><code>## After merge</code></dt>
+            <dd>Steps only the owner can do, each with its exact command, or <code>none</code>.</dd>
+            <dt><code>## Risks and deviations</code></dt>
+            <dd>What differs from the ticket, or <code>none</code>.</dd>
+            <dt><code>## Untested until merge</code></dt>
+            <dd>What no proof could reach, or <code>none</code>.</dd>
+          </dl>
+          <p>
+            The <code>evidence</code> check lints the file. <code>ship</code> puts it at the top of
+            the pull request, adds the section <code>## What you need to do</code>, which is
+            generated from the merge plan and never written by the agent, and folds the evidence and
+            the review below. To change the body, change the file and ship again.
+          </p>
+          <h3>Why</h3>
+          <p>
+            The owner reads only this to decide and merge. The to-dos come from the merge plan, not
+            from what the agent remembers to write.
+          </p>
+          <p class="doc__aside">
+            In this repository proofs are captured with <code>node tools/evidence.mjs</code>, the
+            script that <code>aletha evidence</code> replaces; both write the same change key, and
+            <code>tools/ticket.mjs ship</code> builds the pull request body.
+          </p>
+          <h3>Next</h3>
+          <p class="next">
+            <a href="review.html">Independent review</a>, the second agent that reads the diff
+            before it ships.
+          </p>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="gate.html"><span>Previous</span> The gate</a>
+          <a href="review.html"><span>Next</span> Independent review</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

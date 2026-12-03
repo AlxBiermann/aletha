@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Maturity levels: Aletha docs</title>
+    <meta
+      name="description"
+      content="Autonomy is earned per repository: the levels 0 to 4, their criteria and what they unlock, how each number is measured by aletha level and aletha metrics, promotion, the demotion rule and overrides."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html" aria-current="page">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#levels">The five levels</a></li>
+          <li><a href="#criteria">How each criterion is measured</a></li>
+          <li><a href="#numbers">Where the numbers come from</a></li>
+          <li><a href="#signals">Repository signals</a></li>
+          <li><a href="#reading">Reading aletha level</a></li>
+          <li><a href="#promotion">Promotion</a></li>
+          <li><a href="#demotion">Demotion</a></li>
+          <li><a href="#override">Override</a></li>
+          <li><a href="#humans">What stays with humans</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>Maturity levels</h1>
+          <p class="doc__lead">
+            Autonomy is earned per repository, by measured numbers, not by a setting. Each level has
+            criteria that a command checks against the repository's history and files. The highest
+            level met together with every level below it is the one the repository reaches.
+          </p>
+        </header>
+
+        <section class="dsec" id="levels" aria-labelledby="levels-title">
+          <h2 id="levels-title">The five levels</h2>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Level</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Criteria</th>
+                  <th scope="col">Unlocks</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Level">0</td>
+                  <td data-label="Name">Verified</td>
+                  <td data-label="Criteria">
+                    the verify skill ran end to end; first PR with evidence merged
+                  </td>
+                  <td data-label="Unlocks">–</td>
+                </tr>
+                <tr>
+                  <td data-label="Level">1</td>
+                  <td data-label="Name">Guarded</td>
+                  <td data-label="Criteria">
+                    presets in baseline mode; stop gate and required checks active
+                  </td>
+                  <td data-label="Unlocks">–</td>
+                </tr>
+                <tr>
+                  <td data-label="Level">2</td>
+                  <td data-label="Name">Proven</td>
+                  <td data-label="Criteria">
+                    evidence share ≥&nbsp;90&nbsp;%; ≥&nbsp;1 correction class enforced as a check;
+                    flake rate &lt;&nbsp;2&nbsp;%
+                  </td>
+                  <td data-label="Unlocks">–</td>
+                </tr>
+                <tr>
+                  <td data-label="Level">3</td>
+                  <td data-label="Name">Parallel</td>
+                  <td data-label="Criteria">revert rate ≤&nbsp;2&nbsp;% over 30 days</td>
+                  <td data-label="Unlocks">auto-merge on a path allowlist, parallel agents</td>
+                </tr>
+                <tr>
+                  <td data-label="Level">4</td>
+                  <td data-label="Name">Factory</td>
+                  <td data-label="Criteria">–</td>
+                  <td data-label="Unlocks">signal automations, release fuzzing</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            The owner confirmed these levels and thresholds on 2026-11-25. Level 4 has no criteria,
+            and a level without criteria is never met: no repository reaches it yet. The MVP covers
+            levels 0 to 2; what level 4 unlocks is not built.
+          </p>
+        </section>
+
+        <section class="dsec" id="criteria" aria-labelledby="criteria-title">
+          <h2 id="criteria-title">How each criterion is measured</h2>
+          <p>
+            Every value is counted over a window of 30 days. A rate needs a sample of at least 20: a
+            revert rate of 0 % over three changes meets nothing.
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Level</th>
+                  <th scope="col">Criterion</th>
+                  <th scope="col">Met when</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Level">0</td>
+                  <td data-label="Criterion">the verify skill ran end to end</td>
+                  <td data-label="Met when">signal <code>verified-features</code> ≥&nbsp;1</td>
+                </tr>
+                <tr>
+                  <td data-label="Level">0</td>
+                  <td data-label="Criterion">first PR with evidence merged</td>
+                  <td data-label="Met when"><code>evidence_changes</code> ≥&nbsp;1</td>
+                </tr>
+                <tr>
+                  <td data-label="Level">1</td>
+                  <td data-label="Criterion">presets in baseline mode</td>
+                  <td data-label="Met when">signal <code>ratchet-baseline</code> ≥&nbsp;1</td>
+                </tr>
+                <tr>
+                  <td data-label="Level">1</td>
+                  <td data-label="Criterion">stop gate active</td>
+                  <td data-label="Met when">signal <code>stop-hooks</code> ≥&nbsp;1</td>
+                </tr>
+                <tr>
+                  <td data-label="Level">1</td>
+                  <td data-label="Criterion">required checks active</td>
+                  <td data-label="Met when">signal <code>gate-workflows</code> ≥&nbsp;1</td>
+                </tr>
+                <tr>
+                  <td data-label="Level">2</td>
+                  <td data-label="Criterion">evidence share ≥&nbsp;90&nbsp;%</td>
+                  <td data-label="Met when">
+                    <code>evidence_share</code> ≥&nbsp;0.9, sample <code>changes</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Level">2</td>
+                  <td data-label="Criterion">≥&nbsp;1 correction class enforced as a check</td>
+                  <td data-label="Met when">signal <code>enforced-classes</code> ≥&nbsp;1</td>
+                </tr>
+                <tr>
+                  <td data-label="Level">2</td>
+                  <td data-label="Criterion">flake rate &lt;&nbsp;2&nbsp;%</td>
+                  <td data-label="Met when">
+                    <code>flake_rate</code> &lt;&nbsp;0.02, sample <code>ci_runs</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Level">3</td>
+                  <td data-label="Criterion">revert rate ≤&nbsp;2&nbsp;% over 30 days</td>
+                  <td data-label="Met when">
+                    <code>revert_rate</code> ≤&nbsp;0.02, sample <code>changes</code>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Each criterion reads as <code>met</code>, <code>open</code> or
+            <code>not measured</code>. A rate whose sample is too small is open; a column that is
+            empty, such as the flake rate without a GitHub snapshot, is not measured and never met.
+          </p>
+        </section>
+
+        <section class="dsec" id="numbers" aria-labelledby="numbers-title">
+          <h2 id="numbers-title">Where the numbers come from</h2>
+          <p>
+            The numbers come from git history, read offline. Only the flake rate, lead time and CI
+            minutes need a snapshot from GitHub.
+          </p>
+          <dl class="terms">
+            <dt>Merged change</dt>
+            <dd>
+              Every first-parent commit of <code>main</code> except the root. A squash merge is one
+              change.
+            </dd>
+            <dt>Revert rate</dt>
+            <dd>
+              Changes that stand reverted at the end of the day, over all changes in the window. A
+              revert of the revert re-lands the change.
+            </dd>
+            <dt>Evidence share</dt>
+            <dd>
+              Changes that add or modify a valid <code>evidence.json</code> in which every run's
+              exit code is the expected one, over all changes.
+            </dd>
+            <dt>Flake rate</dt>
+            <dd>
+              CI attempts that turned green right after a red attempt on the same commit, over all
+              counted attempts.
+            </dd>
+          </dl>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Command</th>
+                  <th scope="col">Prints</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Command"><code>aletha metrics changes</code></td>
+                  <td data-label="Prints">
+                    one row per merged change: PR, revert, evidence status
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Command"><code>aletha metrics summary</code></td>
+                  <td data-label="Prints">
+                    one row per day: revert rate, evidence shares and, with
+                    <code>--github</code>, flake rate
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Command"><code>aletha metrics fetch</code></td>
+                  <td data-label="Prints">
+                    writes the GitHub snapshot of merged PRs and Actions runs; the only metrics
+                    command that goes online
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Command"><code>aletha level</code></td>
+                  <td data-label="Prints">
+                    the levels judged for one day, from the same row as
+                    <code>metrics summary</code> and the files of the judged commit
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="dsec" id="signals" aria-labelledby="signals-title">
+          <h2 id="signals-title">Repository signals</h2>
+          <p>
+            Five criteria cannot be read from history. They are read from the files of the judged
+            commit, in the exact form Aletha's own planners write. A <code>met</code> signal means
+            "the files are there", never "the setting is on".
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Signal</th>
+                  <th scope="col">Counts</th>
+                  <th scope="col">Does not show</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Signal"><code>verified-features</code></td>
+                  <td data-label="Counts">
+                    feature maps marked verified and backed by a run record
+                  </td>
+                  <td data-label="Does not show">that the feature still passes</td>
+                </tr>
+                <tr>
+                  <td data-label="Signal"><code>ratchet-baseline</code></td>
+                  <td data-label="Counts">
+                    a valid baseline, a ratchet lint config and a gate row that runs it
+                  </td>
+                  <td data-label="Does not show">which rules the lint config applies</td>
+                </tr>
+                <tr>
+                  <td data-label="Signal"><code>stop-hooks</code></td>
+                  <td data-label="Counts">
+                    harnesses whose hook file runs <code>aletha hook stop</code>
+                  </td>
+                  <td data-label="Does not show">that a harness loads the hook</td>
+                </tr>
+                <tr>
+                  <td data-label="Signal"><code>gate-workflows</code></td>
+                  <td data-label="Counts">
+                    workflows that judge pull requests with the gate and publish the results
+                  </td>
+                  <td data-label="Does not show">that a ruleset requires those checks</td>
+                </tr>
+                <tr>
+                  <td data-label="Signal"><code>enforced-classes</code></td>
+                  <td data-label="Counts">
+                    correction classes with a <code>gate:</code>, <code>ci:</code> or
+                    <code>hook:</code> rule
+                  </td>
+                  <td data-label="Does not show">that the named check exists or runs</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            The command prints each signal's limit under the levels, so a met signal is not read as
+            more than it is.
+          </p>
+        </section>
+
+        <section class="dsec" id="reading" aria-labelledby="reading-title">
+          <h2 id="reading-title">Reading <code>aletha level</code></h2>
+          <p>
+            Run on this repository's <code>main</code> on 2026-12-03, shortened (<code>…</code>
+            marks cut text):
+          </p>
+          <pre class="term-block"><code><span class="prompt">$</span> aletha level
+<span class="out">2026-12-03: 30 days, 2026-11-04 to 2026-12-03, 245 changes
+level 0 Verified: 1 of 2 criteria met
+  [open] the verify skill ran end to end: verified-features 0 (needs &gt;= 1): …
+  [met] first PR with evidence merged: evidence_changes 244 (needs &gt;= 1)
+level 1 Guarded: 0 of 3 criteria met
+  [open] presets in baseline mode: ratchet-baseline 0 (needs &gt;= 1): …
+  [open] stop gate active: stop-hooks 0 (needs &gt;= 1): …
+  [open] required checks active: gate-workflows 0 (needs &gt;= 1): …
+level 2 Proven: 2 of 3 criteria met
+  [met] evidence share ≥ 90 %: evidence_share 0.9959 (needs &gt;= 0.9)
+  [met] ≥ 1 correction class enforced as a check: enforced-classes 5 (needs &gt;= 1): …
+  [not measured] flake rate &lt; 2 %: flake_rate is empty (needs &lt; 0.02)
+level 3 Parallel: 1 of 1 criteria met; unlocks auto-merge on a path allowlist, parallel agents
+  [met] revert rate ≤ 2 % over 30 days: revert_rate 0.0000 (needs &lt;= 0.02)
+level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
+reached: none (level 0 is open)
+demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)</span></code></pre>
+          <p>
+            Level 3's one criterion is met, but levels 0 and 1 are open, so nothing is reached. Four
+            signals are 0 because this repository still runs its gate, hooks and workflow through
+            scripts under <code>tools/</code>, not the product's own forms. No signal is loosened to
+            change that.
+          </p>
+          <ul class="rests">
+            <li>
+              <code>--ref</code>, <code>--until</code>, <code>--window</code>: which history, which
+              day, how many days.
+            </li>
+            <li>
+              <code>--min-sample</code> can raise the sample, never lower it below the table's 20.
+            </li>
+            <li><code>--github &lt;file&gt;</code>: a snapshot that fills the flake rate.</li>
+          </ul>
+          <p>
+            The command exits 0 whenever it printed the levels: it shows and decides nothing, and
+            changes no setting.
+          </p>
+        </section>
+
+        <section class="dsec" id="promotion" aria-labelledby="promotion-title">
+          <h2 id="promotion-title">Promotion</h2>
+          <p>
+            Aletha proposes a promotion once every criterion holds over the stated period, and the
+            tech lead confirms it. A person, not the numbers alone, decides that a repository earns
+            more autonomy. Today <code>aletha level</code> reports the reached level; it records no
+            promotion and turns nothing on.
+          </p>
+        </section>
+
+        <section class="dsec" id="demotion" aria-labelledby="demotion-title">
+          <h2 id="demotion-title">Demotion</h2>
+          <p>
+            Back to level 2 when the revert rate over 30 days exceeds 2&nbsp;% or the flake rate
+            rises above 2&nbsp;%. One trigger is enough, and a triggered rule caps the reached level
+            at 2.
+          </p>
+          <ul class="rests">
+            <li>
+              A trigger whose sample is below 20 does not hold: one revert among three changes
+              demotes nobody.
+            </li>
+            <li>
+              A flake rate of exactly 2 % leaves the level 2 criterion open without triggering the
+              rule.
+            </li>
+          </ul>
+          <p>
+            Autonomy earned by numbers is withdrawn by numbers when they get worse. The rule says
+            auto-merge switches off immediately.
+          </p>
+          <p class="callout">
+            Not built yet: <code>aletha level</code> reports when the demotion rule holds, but
+            switching auto-merge off by itself is not built.
+          </p>
+        </section>
+
+        <section class="dsec" id="override" aria-labelledby="override-title">
+          <h2 id="override-title">Override</h2>
+          <p>
+            Admins only, recorded, and it expires after 14 days. In
+            <code>.aletha/policy.json</code> an override is an entry of <code>overrides</code>:
+          </p>
+          <dl class="terms">
+            <dt><code>rule</code></dt>
+            <dd>what it overrides</dd>
+            <dt><code>grantedBy</code>, <code>grantedAt</code></dt>
+            <dd>who granted it and when</dd>
+            <dt><code>until</code></dt>
+            <dd>after <code>grantedAt</code> and at most 14 days later; required</dd>
+            <dt><code>reason</code></dt>
+            <dd>why</dd>
+            <dt><code>see</code></dt>
+            <dd>where the procedure that replaces the rule is written</dd>
+          </dl>
+          <p>
+            No check turns red once <code>until</code> has passed, because a verdict that depends on
+            the date would turn the same commit red with the calendar. A ticket removes the entry.
+          </p>
+          <p class="callout">
+            This repository differs: <code>autoMerge.override</code> in its policy, an owner's
+            decision at bootstrap, turns auto-merge on for PRs without protected paths from day one.
+            It predates the <code>overrides</code> list and does not expire.
+          </p>
+        </section>
+
+        <section class="dsec" id="humans" aria-labelledby="humans-title">
+          <h2 id="humans-title">What stays with humans</h2>
+          <p>
+            The level applies per repository. At every level, a PR that touches a protected path
+            waits for the code owner: a higher level widens what merges by itself, never who may
+            change the gates.
+          </p>
+          <h3>Rests on</h3>
+          <ul class="rests">
+            <li><code>aletha level</code> and <code>aletha metrics</code></li>
+            <li>
+              the level table in <code>packages/core/src/level-table.ts</code>, and
+              <code>overrides</code> in <code>.aletha/policy.json</code>
+            </li>
+          </ul>
+          <h3>Next</h3>
+          <p class="next"><a href="cli.html">CLI</a>, every command with its options.</p>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="corrections.html"><span>Previous</span> Corrections</a>
+          <a href="cli.html"><span>Next</span> CLI</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

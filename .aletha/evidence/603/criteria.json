@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 603,
+  "hash": "007593d9e933c6efe3d3eb5d7989ffec4328b5c1513bf0542b469101f2fc30a3",
+  "criteria": "- [ ] **P1** `docs/site` holds `index.html` and the 14 docs pages, and every relative link and `#fragment` between its pages resolves\n- [ ] **P2** every page of `docs/site` loads in Chromium without console errors and without sideways scrolling at 390 and 1440 px wide\n- [ ] **P3** `tools/setup/github.test.mjs` tests named \"pages\" pass: Pages off is a difference that `--apply` creates with a POST, another `build_type` is updated with a PUT, a matching site writes nothing, and a read error other than 404 fails\n- [ ] **P4** `node tools/setup/github.mjs --offline-check` rejects a settings file whose `pages.build_type` is not `\"workflow\"`, naming the key\n- [ ] **P5** `node tools/setup/github.mjs --offline-check` accepts the committed `.github/repo-settings.json`\n- [ ] **P6** `pnpm gate --phase static` exits 0",
+  "frozenAt": "2026-12-03",
+  "changes": []
+}

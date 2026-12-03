@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 603,
+  "reviewer": "omp task Reviewer603",
+  "changedHash": "07afe159643ae57a299156fa473c0a17a5dc199afcc0607805aa83f3fc9738ef",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/policy.json",
+      "line": 44,
+      "summary": "docs/site/** is covered by the agent path docs/**, so agent-written pages and scripts of a private repo auto-merge and are published publicly by pages.yml with no human review; protect docs/site/** (or require a reviewer on the github-pages environment) instead of only naming the risk in the summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/setup/github.mjs",
+      "line": 364,
+      "summary": "planWrites runs the Pages write before the ruleset write, so a failing Pages POST (e.g. a plan without Pages for private repos) stops --apply before it restores a drifted ruleset; plan the Pages write last.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/site/styles.css",
+      "line": 733,
+      "summary": "At 360 px the landing page's .trail__steps (section #process) overflow and the page scrolls sideways by 20 px (scrollWidth 380 > 360); let the trail fit down to 360 px, a common phone width, rather than only disclosing it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/603/evidence.json",
+      "line": null,
+      "summary": "P1 and P2 assert only the passing case (no broken link or overflowing page is shown to fail) and P2 depends on a fixed 300 ms wait; add a rejecting case to each, for example via with-copy with an injected bad href and an oversized element.",
+      "resolution": "wontfix: P1 and P2 check one static artefact once and are not validators the product ships; the shipped validator's rejecting cases are P4 and the tests, and load plus 300 ms comes after layout on these static pages"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/603/summary.md",
+      "line": 32,
+      "summary": "Risks omits that every Pages deploy of a private repo uses Actions minutes and that each auto-merged docs/site change starts one, which matters after November's minutes outage; add it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/site/index.html",
+      "line": 654,
+      "summary": "The site hard-codes the 18 gate check ids and the CLI command names with nothing checking them against .aletha/gate.json or the CLI's --help, so the public site goes stale silently; add a drift check or file a ticket for one.",
+      "resolution": "wontfix: outside this ticket's Scope; written under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.test.mjs",
+      "line": null,
+      "summary": "No test covers a Pages read that answers without build_type or with non-JSON (readPages' requireFields/parseAnswer paths); add one rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/protected-paths/agent-paths.json",
+      "line": 204,
+      "summary": "The new protected pattern docs/site/** has no shared case, unlike docs/prd.md (also protected inside docs/**), so nothing pins that a site file needs a human merge; add a case like { file: \"docs/site/index.html\", needs: \"docs/site/**\" } (this widens Scope by that one fixture file).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/603/summary.md",
+      "line": null,
+      "summary": "'On GitHub Free step 1 fails … and writes nothing' holds only while Pages is the only difference, because Pages is now written last after any other differing items; say 'writes nothing else today' or name that condition.",
+      "resolution": "fixed"
+    }
+  ]
+}

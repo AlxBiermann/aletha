@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 601,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "README has its eight sections",
+      "command": "n=0; for s in \"Why\" \"How it works\" \"Maturity levels\" \"What runs today\" \"Local usage\" \"Repository layout\" \"Develop\" \"Where to look next\"; do grep -qx \"## $s\" README.md || { echo \"missing: $s\"; exit 1; }; n=$((n+1)); done; echo \"sections ok: $n\"",
+      "expectExit": 0,
+      "expectOutput": "sections ok: 8",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/601/P1.txt",
+      "sourceHash": "7ed8dd822a9393179ecc3c464e2b1a7eac7f9b48171ac6424d57e84f94e16a43",
+      "changeHash": "4b51629bfe01e3a5f1a8f88109878d323284ea5551cfc37f3d44afe754abe8bb"
+    },
+    {
+      "id": "P2",
+      "claim": "every relative README link names an existing file",
+      "command": "node --input-type=module -e \"import fs from 'node:fs'; const t = fs.readFileSync('README.md', 'utf8'); const links = [...t.matchAll(/\\]\\(([^)#\\s]+)(#[^)]*)?\\)/g)].map((m) => m[1]).filter((l) => !/^https?:/.test(l)); const missing = links.filter((l) => !fs.existsSync(l)); if (missing.length) { console.log('missing: ' + missing.join(', ')); process.exit(1); } console.log('links ok: ' + links.length);\"",
+      "expectExit": 0,
+      "expectOutput": "links ok: [1-9][0-9]*",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/601/P2.txt",
+      "sourceHash": "7ed8dd822a9393179ecc3c464e2b1a7eac7f9b48171ac6424d57e84f94e16a43",
+      "changeHash": "4b51629bfe01e3a5f1a8f88109878d323284ea5551cfc37f3d44afe754abe8bb"
+    },
+    {
+      "id": "P3",
+      "claim": "every aletha command the README names is in the CLI's help",
+      "command": "help=$(node packages/cli/src/bin.ts --help); n=0; for c in $(grep -o '`aletha [a-z][a-z-]*' README.md | awk '{print $2}' | sort -u); do echo \"$help\" | grep -q \"^  $c \" || { echo \"no such command: aletha $c\"; exit 1; }; n=$((n+1)); done; echo \"commands ok: $n\"",
+      "expectExit": 0,
+      "expectOutput": "commands ok: [1-9][0-9]*",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/601/P3.txt",
+      "sourceHash": "7ed8dd822a9393179ecc3c464e2b1a7eac7f9b48171ac6424d57e84f94e16a43",
+      "changeHash": "4b51629bfe01e3a5f1a8f88109878d323284ea5551cfc37f3d44afe754abe8bb"
+    },
+    {
+      "id": "P4",
+      "claim": "Local usage keeps its launcher",
+      "command": "echo \"launcher lines: $(grep -cF -e 'ALETHA_HOME=\"${ALETHA_HOME:-/path/to/aletha}\"' -e 'BIN=\"$ALETHA_HOME/packages/cli/src/bin.ts\"' README.md)\"",
+      "expectExit": 0,
+      "expectOutput": "launcher lines: 2",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/601/P4.txt",
+      "sourceHash": "7ed8dd822a9393179ecc3c464e2b1a7eac7f9b48171ac6424d57e84f94e16a43",
+      "changeHash": "4b51629bfe01e3a5f1a8f88109878d323284ea5551cfc37f3d44afe754abe8bb"
+    },
+    {
+      "id": "P5",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/601/P5.txt",
+      "sourceHash": "7ed8dd822a9393179ecc3c464e2b1a7eac7f9b48171ac6424d57e84f94e16a43",
+      "changeHash": "4b51629bfe01e3a5f1a8f88109878d323284ea5551cfc37f3d44afe754abe8bb"
+    }
+  ]
+}

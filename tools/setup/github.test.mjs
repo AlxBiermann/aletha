@@ -39,18 +39,21 @@ function reply(json) {
 }
 
 const failure = { code: 1, stdout: "", out: "gh: Server Error (HTTP 500)" };
+const notFound = { code: 1, stdout: "", out: "gh: Not Found (HTTP 404)" };
 
 /**
  * A stand-in for `gh api` over a repository held in memory: reads answer from the state, writes
- * change it as GitHub would. `hideBypass` drops `bypass_actors` from ruleset reads (an App token),
- * `failOn` fails one call ("PUT repos/…"), `notJson` answers one call with HTML, `answer` maps a
- * call to a JSON answer, `ignoreWrites` accepts writes without changing anything, and
- * `failReadAfterWrite` fails every read once something was written.
+ * change it as GitHub would. `pages: null` is a repository with Pages off (reads answer 404),
+ * `hideBypass` drops `bypass_actors` from ruleset reads (an App token), `failOn` fails one call
+ * ("PUT repos/…"), `notJson` answers one call with HTML, `answer` maps a call to a JSON answer,
+ * `ignoreWrites` accepts writes without changing anything, and `failReadAfterWrite` fails every
+ * read once something was written.
  */
 function fakeGitHub(options = {}) {
   const state = {
     repository: { ...SETTINGS.repository, permissions: ADMIN, ...options.repository },
     actions: { ...SETTINGS.actions, ...options.actions },
+    pages: Object.hasOwn(options, "pages") ? options.pages : { ...SETTINGS.pages },
     rulesets: options.rulesets ?? [mainRuleset()],
   };
   const calls = [];
@@ -69,6 +72,7 @@ function fakeGitHub(options = {}) {
     if (options.ignoreWrites) return reply();
     if (method === "PATCH") Object.assign(state.repository, body);
     else if (endpoint.endsWith("/actions/permissions/workflow")) state.actions = body;
+    else if (endpoint.endsWith("/pages")) state.pages = { ...state.pages, ...body };
     else if (method === "POST") state.rulesets.push({ id: 1, ...body });
     else {
       const id = Number(endpoint.split("/").pop());
@@ -76,11 +80,13 @@ function fakeGitHub(options = {}) {
         ruleset.id === id ? { id, ...body } : ruleset,
       );
     }
+    if (endpoint.endsWith("/pages")) return reply(method === "POST" ? state.pages : undefined);
     return reply(method === "PUT" && endpoint.includes("actions") ? undefined : {});
   };
   const read = (endpoint) => {
     if (endpoint === `repos/${REPO}`) return reply(state.repository);
     if (endpoint.endsWith("/actions/permissions/workflow")) return reply(state.actions);
+    if (endpoint.endsWith("/pages")) return state.pages === null ? notFound : reply(state.pages);
     if (endpoint.endsWith("/rules/branches/main")) return reply(branchRules());
     if (endpoint.endsWith("/rulesets")) {
       return reply(
@@ -140,6 +146,7 @@ describe("parseRepoSettings", () => {
     ],
     [{ extra: {} }, /"extra" is not a known key/],
     [{ schema: 2 }, /"schema" must be one of 1, got 2/],
+    [{ pages: { build_type: "legacy" } }, /"pages\.build_type" must be one of "workflow"/],
   ])("rejects %j naming the key", (change, message) => {
     const json = structuredClone(SETTINGS);
     for (const [key, value] of Object.entries(change)) {
@@ -444,6 +451,61 @@ describe("--apply", () => {
       "repository.allow_auto_merge: live false, expected true",
       "setup: 1 difference(s)",
     ]);
+  });
+
+  it("creates the pages site with a POST when Pages is off", () => {
+    const fake = fakeGitHub({ pages: null });
+    expect(runSetup(fake)).toEqual({
+      code: 1,
+      lines: ['pages: live off, expected "workflow"', "setup: 1 difference(s)"],
+    });
+    const result = runSetup(fake, ["--apply"]);
+    expect(result.code).toBe(0);
+    expect(result.lines.slice(-3)).toEqual([
+      `setup: applied pages (POST repos/${REPO}/pages)`,
+      "setup: read again:",
+      "setup: in sync",
+    ]);
+    expect(fake.writes()).toEqual([
+      { method: "POST", endpoint: `repos/${REPO}/pages`, body: { build_type: "workflow" } },
+    ]);
+  });
+
+  it("updates a pages site that builds from a branch with a PUT", () => {
+    const fake = fakeGitHub({ pages: { build_type: "legacy", source: { branch: "main" } } });
+    expect(runSetup(fake).lines).toEqual([
+      'pages.build_type: live "legacy", expected "workflow"',
+      "setup: 1 difference(s)",
+    ]);
+    expect(runSetup(fake, ["--apply"]).code).toBe(0);
+    expect(fake.writes()).toEqual([
+      { method: "PUT", endpoint: `repos/${REPO}/pages`, body: { build_type: "workflow" } },
+    ]);
+  });
+
+  it("writes nothing for a pages site that already builds from a workflow", () => {
+    const fake = fakeGitHub({
+      pages: { build_type: "workflow", html_url: "https://example.test/" },
+    });
+    expect(runSetup(fake, ["--apply"])).toEqual({ code: 0, lines: ["setup: in sync"] });
+    expect(fake.writes()).toEqual([]);
+  });
+
+  it("fails naming the call when the pages read fails with anything but 404", () => {
+    const fake = fakeGitHub({ failOn: `GET repos/${REPO}/pages` });
+    expect(runSetup(fake, ["--apply"])).toEqual({
+      code: 1,
+      lines: [`setup: GET repos/${REPO}/pages failed: gh: Server Error (HTTP 500)`],
+    });
+    expect(fake.writes()).toEqual([]);
+  });
+
+  it("fails naming the call when a pages answer has no build_type", () => {
+    const fake = fakeGitHub({ answer: { [`GET repos/${REPO}/pages`]: { html_url: "x" } } });
+    expect(runSetup(fake)).toEqual({
+      code: 1,
+      lines: [`setup: GET repos/${REPO}/pages has no field build_type`],
+    });
   });
 });
 
