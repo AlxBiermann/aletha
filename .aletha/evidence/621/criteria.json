@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 621,
+  "hash": "afa5f09a4f3cd4dc2781c9f11a21340a374a462dc61c7d438a610ae299a8f287",
+  "criteria": "- [ ] **P1** The parser and the plan are unit-tested (refused `edit` without `{files}`, on a built-in, empty; files matched by globs; outside, missing and directory paths dropped; quoting; the cap): `pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-config.test.ts -t \"edit\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The driver runs `gate run --edited` in a fixture with two rows, one with `edit`, and asserts the whole report for a clean file, a file that fails the row, and a path outside the tree: `node .agents/skills/verify-aletha/scripts/drive.mjs gate-run` exits 0 and its output matches `gate run --edited[\\s\\S]*drive gate-run: ok`.\n- [ ] **P3** `--edited` with `--changed` is refused: `node packages/cli/src/bin.ts gate run --edited README.md --changed` exits 1 (`--expect-exit 1`) and its output matches `--edited and --changed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-03",
+  "changes": []
+}
