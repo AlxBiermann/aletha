@@ -42,7 +42,7 @@
   scripts `tools/gate/checks/typecheck.mjs` and `tools/gate/checks/test.mjs`, since #394
   `dead-code`, `repo-files`, `secrets` and `actions-pinned` the judge's
   `tools/gate/checks/<id>.mjs`, since #593 `codeowners` and `corrections` the built-ins
-  `aletha/codeowners` and `aletha/corrections`;
+  `aletha/codeowners` and `aletha/corrections`, since #599 `skills` the built-in `aletha/skills`;
   [Self-hosting](self-hosting.md)) one check after another within the config's `budgetSeconds`
   of 150, leaving out the checks the config's `stop.skip` names: here `test` (#561), so the stop
   gate runs the 17 `static` rows, the same checks as CI's `gate`, and the suite runs in pre-push

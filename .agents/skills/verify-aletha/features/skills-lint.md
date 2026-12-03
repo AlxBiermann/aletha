@@ -22,7 +22,7 @@ status: verified
   `gate run --root` the judged folder's skills are linted, also when it is a plain folder inside
   another repository. A `--root` that is no folder is refused
   (`cannot read --root <dir>: no such folder`). Without `--root` nothing changes.
-- Rules, in Stage 0's words (`tools/gate/checks/skills.mjs`): a folder holds `SKILL.md`; its
+- Rules, in the words of Stage 0's former check (the gate row since #599): a folder holds `SKILL.md`; its
   frontmatter has a `name` that is lowercase kebab-case, at most 64 characters and equal to the
   folder name, and a `description` of 1 to 1024 characters that says "Use when"; the body has at
   most 500 lines. A frontmatter the parser rejects (missing, not closed, an unsupported line, a
@@ -65,20 +65,15 @@ exact output: the lines of its `expected.txt` and the count line.
 ## Gotchas
 
 - The frontmatter is read by the parser `map lint` and `verify lint` use, a YAML subset, with flow
-  lists off (`readFrontmatter(text, { flowLists: false })`); Stage 0 has its own line reader of a
-  smaller subset, which refuses what it does not read (#559). Both refuse the same YAML indicator
-  forms at a value's start (#594); they still differ outside the cases, for example on a `- item`
-  line without indent under an empty key (the product reads it, Stage 0 refuses it) and on a key
-  that starts with a digit (Stage 0 reads it, the product refuses it).
-  Where they disagree on a shared case (a block-scalar description, an indicator in an indented line Stage 0 skips,
-  the wording of a duplicate key, of an indicator and of the parser's other messages) the cases
-  README lists it; `skills-cases.test.ts` pins both. A quoted value is read alike by both, and a
-  refused one gets the same line and words from both (`valid/quoted-comment`,
-  `invalid/frontmatter--after-quote`, `invalid/frontmatter--escape`); but Stage 0 stops there,
-  while the product keeps the refused text as written and checks the rules on it too, so a
-  refused `name` adds the kebab-case and folder-name findings.
-- An empty `.agents/skills` passes with `skills ok: 0 skill(s)`, as Stage 0's `0 skills ok` does;
-  the swap of the gate row (#398) keeps that verdict.
+  lists off (`readFrontmatter(text, { flowLists: false })`). Stage 0's own line reader of a
+  smaller subset judged the gate row until #599; the product refuses what it refused at a
+  value's start (#594) and a description that is only a comment (#606), and reads what it could
+  not: block-scalar descriptions, indented lines, a `- item` line without indent under an empty
+  key. The cases README lists the former differences on the shared cases. A refused quoted
+  value keeps its text as written and the rules apply to it too, so a refused `name` adds the
+  kebab-case and folder-name findings.
+- An empty `.agents/skills` passes with `skills ok: 0 skill(s)`, as Stage 0's `0 skills ok` did;
+  the swap of the gate row (#599) keeps that verdict.
 - The body may hold placeholders and any sections: unlike a feature map, a skill's body is free.
 - `verify lint` checks a `verify-<app>` skill's `name` and `description` with the same rules and
   words (`skillFrontmatterRules` in `packages/core/src/skill.ts`), at the key's line: a change to
