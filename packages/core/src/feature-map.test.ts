@@ -242,6 +242,8 @@ describe("readFrontmatter: quoted scalars", () => {
       "covers",
       FLOW_COMMENT,
     ],
+    ["a plain comment after a flow item", ["covers: [a # c, b]"], 2, "covers", FLOW_COMMENT],
+    ["a flow item that is only a comment", ["covers: [a, # c]"], 2, "covers", FLOW_COMMENT],
     [
       "a list item with text after its quote",
       ["covers:", '  - "a" b'],
