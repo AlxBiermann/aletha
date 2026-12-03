@@ -1,0 +1,191 @@
+## the repository's skills pass, each once (skills lint)
+$ aletha skills lint   (cwd: temp copy)
+skills ok: 2 skill(s)
+exit 0
+ok
+
+## the repository's skills pass, each once (skills lint .claude/skills)
+$ aletha skills lint .claude/skills   (cwd: temp copy)
+skills ok: 2 skill(s)
+exit 0
+ok
+
+## a name that differs from its folder and a link out of the repository are refused
+$ aletha skills lint .claude/skills   (cwd: temp copy)
+.agents/skills/correct/SKILL.md: `name` "corrected" must equal the folder name "correct"
+.agents/skills/outside: symlink to ../../.. points out of the repository; put the skill itself here
+skills lint: 2 finding(s) in 3 skill(s)
+exit 1
+ok
+
+## without --root, a run in a subfolder lints the git root's skills
+$ aletha skills lint   (cwd: temp copy)
+skills ok: 2 skill(s)
+exit 0
+ok
+
+## with --root, the named folder's skills are linted, paths relative to it
+$ aletha skills lint --root .   (cwd: temp copy)
+.agents/skills/correct/SKILL.md: `name` "corrected" must equal the folder name "correct"
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## with --root, a directory out of the named folder is refused
+$ aletha skills lint .. --root .   (cwd: temp copy)
+skills lint: .. leads out of the repository; lint the skills where they live
+exit 1
+ok
+
+## a --root that is no folder is refused
+$ aletha skills lint --root nope   (cwd: temp copy)
+skills lint: cannot read --root nope: no such folder
+exit 1
+ok
+
+## shared case invalid/body--length is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+long-body/SKILL.md: body has 599 lines, at most 500 allowed; move detail into references/
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/description--comment is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+commented/SKILL.md: `description` must say when to use the skill ("Use when …")
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/description--comment-only is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+comment-only/SKILL.md: frontmatter needs a single-line `description` (1-1024 characters)
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/description--length is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+long-description/SKILL.md: `description` has 1126 characters, at most 1024 allowed
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/description--missing is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+no-description/SKILL.md: frontmatter needs a single-line `description` (1-1024 characters)
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/description--use-when is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+no-use-when/SKILL.md: `description` must say when to use the skill ("Use when …")
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--after-quote is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+after-quote/SKILL.md: line 3: `description`: a quoted value must end with its closing quote, or a ` # comment` after it
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--broken-yaml is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+broken-yaml/SKILL.md: line 3: unsupported frontmatter line: this line is no key and value
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--duplicate-key is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+duplicate/SKILL.md: line 4: description: duplicate key
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--escape is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+escape/SKILL.md: line 3: `description`: a double-quoted value may hold no control character and only the escapes JSON knows
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--indicator is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+alias/SKILL.md: line 4: `license`: a value starting with "*"; quote it: this reader takes no YAML syntax that starts with "*"
+anchor/SKILL.md: line 3: `description`: a value starting with "&"; quote it: this reader takes no YAML syntax that starts with "&"
+at-sign/SKILL.md: line 4: `license`: a value starting with "@"; quote it: this reader takes no YAML syntax that starts with "@"
+backtick/SKILL.md: line 4: `license`: a value starting with "`"; quote it: this reader takes no YAML syntax that starts with "`"
+close-brace/SKILL.md: line 4: `license`: a value starting with "}"; quote it: this reader takes no YAML syntax that starts with "}"
+close-bracket/SKILL.md: line 4: `license`: a value starting with "]"; quote it: this reader takes no YAML syntax that starts with "]"
+colon-end/SKILL.md: line 4: `license`: a value starting with ":"; quote it: this reader takes no YAML syntax that starts with ":"
+colon-space/SKILL.md: line 4: `license`: a value starting with ":"; quote it: this reader takes no YAML syntax that starts with ":"
+comma/SKILL.md: line 4: `license`: a value starting with ","; quote it: this reader takes no YAML syntax that starts with ","
+dash-end/SKILL.md: line 4: `license`: a value starting with "-"; quote it: this reader takes no YAML syntax that starts with "-"
+dash-space/SKILL.md: line 4: `license`: a value starting with "-"; quote it: this reader takes no YAML syntax that starts with "-"
+directive/SKILL.md: line 4: `license`: a value starting with "%"; quote it: this reader takes no YAML syntax that starts with "%"
+folded-text/SKILL.md: line 4: `license`: a value starting with ">"; quote it: this reader takes no YAML syntax that starts with ">"
+literal-text/SKILL.md: line 4: `license`: a value starting with "|"; quote it: this reader takes no YAML syntax that starts with "|"
+open-brace/SKILL.md: line 4: `license`: a value starting with "{"; quote it: this reader takes no YAML syntax that starts with "{"
+open-bracket/SKILL.md: line 4: `license`: a value starting with "["; quote it: this reader takes no YAML syntax that starts with "["
+question-end/SKILL.md: line 4: `license`: a value starting with "?"; quote it: this reader takes no YAML syntax that starts with "?"
+question-space/SKILL.md: line 4: `license`: a value starting with "?"; quote it: this reader takes no YAML syntax that starts with "?"
+tag/SKILL.md: line 4: `license`: a value starting with "!"; quote it: this reader takes no YAML syntax that starts with "!"
+skills lint: 19 finding(s) in 19 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--indicator-nested is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+nested/SKILL.md: line 5: `metadata`: a value starting with "&"; quote it: this reader takes no YAML syntax that starts with "&"
+nested/SKILL.md: line 7: `tags`: a value starting with "*"; quote it: this reader takes no YAML syntax that starts with "*"
+skills lint: 2 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/frontmatter--missing is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+no-frontmatter/SKILL.md: line 1: missing frontmatter: the file must start with a `---` line
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/name--folder is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+correct/SKILL.md: `name` "corrected" must equal the folder name "correct"
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/name--length is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/SKILL.md: `name` has 65 characters, at most 64 allowed
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/name--missing is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+no-name/SKILL.md: frontmatter needs `name` (equal to the folder name "no-name")
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/name--pattern is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+Work_Ticket/SKILL.md: `name` "Work_Ticket" must be lowercase kebab-case (a-z, 0-9, -)
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+## shared case invalid/skill-md--missing is refused as pinned
+$ aletha skills lint .   (cwd: temp copy)
+no-skill-file: missing SKILL.md
+skills lint: 1 finding(s) in 1 skill(s)
+exit 1
+ok
+
+drive skills-lint: ok
