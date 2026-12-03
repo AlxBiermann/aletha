@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 611,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the driver asserts findings and the read line in the whole text and CSV",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-hotspots",
+      "expectExit": 0,
+      "expectOutput": "src/hot\\.js changes=\\d+ bytes=\\d+ violations=2 findings=2[\\s\\S]*review records: 2 of 3 read",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/611/P1.txt",
+      "sourceHash": "d33dd291e0b41bacbc3bbd8d090c72247cf4c1572dfcdfeee62e38a2e8361a30",
+      "changeHash": "f482abadfaafa7c6951a08f0bcefd29ceefd1633da695440777d63df0a595c83"
+    },
+    {
+      "id": "P2",
+      "claim": "no review record, severities outside MUST_RESOLVE and findings without a row are unit-tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-hotspots.test.ts packages/cli/src/metrics/hotspots.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/611/P2.txt",
+      "sourceHash": "d33dd291e0b41bacbc3bbd8d090c72247cf4c1572dfcdfeee62e38a2e8361a30",
+      "changeHash": "f482abadfaafa7c6951a08f0bcefd29ceefd1633da695440777d63df0a595c83"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/611/P3.txt",
+      "sourceHash": "d33dd291e0b41bacbc3bbd8d090c72247cf4c1572dfcdfeee62e38a2e8361a30",
+      "changeHash": "f482abadfaafa7c6951a08f0bcefd29ceefd1633da695440777d63df0a595c83"
+    }
+  ]
+}
