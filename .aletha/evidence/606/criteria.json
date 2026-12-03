@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 606,
+  "hash": "09b3a7f4306371f16402889d1371f96263feb19b7eddd319ab53901bc7de2888",
+  "criteria": "- [ ] **P1** The product refuses a description that is only a comment: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p q/.agents/skills/cmt && printf -- \"---\\nname: cmt\\ndescription: # Use when asked.\\n---\\n\\n# C\\n\" > q/.agents/skills/cmt/SKILL.md && node packages/cli/src/bin.ts skills lint --root q'`; exit 1, output matches `^\\.agents/skills/cmt/SKILL\\.md: frontmatter needs a single-line .description. \\(1-1024 characters\\)$`.\n- [ ] **P2** The shared case and reader tests pass by path: `NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/cli/src/skills/skills-cases.test.ts packages/core/src/feature-map.test.ts packages/core/src/skill.test.ts`; output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The `skills-lint` feature drives green: `node .agents/skills/verify-aletha/scripts/drive.mjs skills-lint`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-03",
+  "changes": []
+}
