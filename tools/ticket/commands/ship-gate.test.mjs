@@ -112,7 +112,9 @@ describe("local checks are tied to the gate's rows", () => {
     expect(classified).toEqual(rows.map((row) => row.id).sort());
   });
 
-  it("each local check is a static row of the config: a built-in (`use`) runs in the static phase", () => {
+  // A row without `phase` is a built-in (`use`): the product runs every built-in in the static
+  // phase (`BUILTINS` in packages/core/src/gate-config.ts, docs/architecture/gate-runner.md).
+  it("each local check is a static row of the config", () => {
     for (const id of LOCAL_CHECKS) {
       const row = rows.find((candidate) => candidate.id === id);
       expect(row?.phase ?? (row?.use === undefined ? undefined : "static")).toBe("static");

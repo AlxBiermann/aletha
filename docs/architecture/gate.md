@@ -29,8 +29,8 @@
   built-in `aletha/evidence` (the bundle is present, valid, every run passed and is current), and
   this repository's own rules over the record run as the row `proof-rules`
   (`tools/gate/checks/proof-rules.mjs`: the frozen `criteria.json`, no stored run of the test
-  suite, `summary.md`). So `node tools/gate/run.mjs` alone runs nothing; the launcher
-  (`pnpm gate`, `node tools/gate/launch.mjs`) runs every row.
+  suite, `summary.md`). So `node tools/gate/run.mjs` refuses every selection, as no check is left
+  in it; the launcher (`pnpm gate`, `node tools/gate/launch.mjs`) runs every row.
 - **Dead code (`gate:dead-code`, #114).** An unused file or an unused export in `packages/` or
   `tools/` is red, one line each with file, symbol and fix. The check
   (`tools/gate/checks/dead-code.mjs`) parses every module with the TypeScript parser of the judged

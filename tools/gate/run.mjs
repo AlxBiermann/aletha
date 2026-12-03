@@ -1,10 +1,10 @@
 // Stage 0 gate:
 // `node tools/gate/run.mjs [--only a,b] [--phase static|exec] [--root <dir>] [--durations]`.
-// Without flags it runs every check. Since #385 `pnpm gate` and pre-push, and since #387 the
-// required CI job `gate` (.github/workflows/gate.yml), run the product (`tools/gate/launch.mjs`),
-// whose `.aletha/gate.json` rows run this file's checks one by one (`--row`, below).
-// `--row <id> [--root <dir>]` runs one check for a row of `.aletha/gate.json` and prints only
-// that check's own output, so the product runner's report of the row is Stage 0's (#381).
+// Since #385 `pnpm gate` and pre-push, and since #387 the required CI job `gate`
+// (.github/workflows/gate.yml), run the product (`tools/gate/launch.mjs`), whose
+// `.aletha/gate.json` rows ran this file's checks one by one (`--row`, below) until each left the
+// registry. Since #403 it is empty: no row runs this file, every selection is refused, and #404
+// deletes it. `--row <id> [--root <dir>]` printed only that check's own output (#381).
 // `format`, `lint`, `typecheck`, `test` and `boundaries` left in #393: their rows run the judged
 // tree's tool or the judge's scripts `checks/typecheck.mjs` and `checks/test.mjs`; so did this
 // runner's `--fix`, which the rows' `autofix` replaced in #385. `dead-code`, `repo-files`,
@@ -25,7 +25,7 @@ import { ROOT } from "../lib/sh.mjs";
 
 /**
  * `static` checks read the judged tree as data; the only code of it they may load is protected
- * config. `exec` checks run the judged tree's code. Every check left here is `static`; the one
+ * config. `exec` checks run the judged tree's code. No check is left here since #403; the one
  * `exec` row, `test`, runs `checks/test.mjs` since #393.
  */
 export const PHASES = ["static", "exec"];

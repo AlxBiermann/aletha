@@ -239,7 +239,7 @@ refused naming P3 and the path, and the page is gone.
   valid cases and on failed and stale runs, which it held to Stage 0's `checkRuns` until #403.
 - `evidence check` needs `refs/remotes/origin/main` like `run` (the change key), and an invalid
   policy is refused; neither is a pass.
-- A caller can force `evidence check` green, the first three as Stage 0's check: any non-empty
+- A caller can force `evidence check` green, the first three as the row `proof-rules` (and Stage 0's former check): any non-empty
   `ALETHA_EVIDENCE_RUN`, a detached `HEAD`, `GITHUB_ACTIONS=true` with a `GITHUB_HEAD_REF`
   that is no ticket branch, or, run by hand, an `ALETHA_GATE_JUDGE` naming a directory whose
   policy has another prefix (`gate run` sets its own over an inherited one). A job that judges

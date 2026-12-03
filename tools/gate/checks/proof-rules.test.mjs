@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { EVIDENCE_RUN_ENV } from "../../evidence.mjs";
 import { POLICY_FILE, loadPolicy } from "../../lib/policy.mjs";
-import { ROOT } from "../../lib/sh.mjs";
+import { ROOT, run } from "../../lib/sh.mjs";
 import { SUMMARY_HINT } from "../../ticket/summary.mjs";
 import { check } from "./proof-rules.mjs";
 
@@ -243,5 +243,55 @@ describe("check: summary.md", () => {
       status: "pass",
       output: OK,
     });
+  });
+});
+
+describe("proof-rules.mjs as the row runs it", () => {
+  // Nothing of the caller may name another branch, repository or proof run.
+  const ENV = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !/^(GIT_|GITHUB_|ALETHA_)/.test(key)),
+  );
+  /** `node <this checkout>/tools/gate/checks/proof-rules.mjs <args…>`, the judge's copy. */
+  const script = (args) =>
+    run(process.execPath, [join(ROOT, "tools/gate/checks/proof-rules.mjs"), ...args], {
+      cwd: tmpdir(),
+      env: ENV,
+      replaceEnv: true,
+    });
+  /** The judged tree's own copy of the script, which always passes: never run by the row. */
+  const plantPassingCopy = () => {
+    mkdirSync(join(root, "tools/gate/checks"), { recursive: true });
+    writeFileSync(join(root, "tools/gate/checks/proof-rules.mjs"), "process.exit(0);\n");
+  };
+
+  it("a red tree: its findings only, exit 1, judged by this script and not the tree's copy", () => {
+    ticketRepo({ summary: null });
+    plantPassingCopy();
+    expect(script(["--root", root])).toMatchObject({
+      code: 1,
+      stdout: `${SUMMARY_NEEDED}\n`,
+      stderr: "",
+    });
+  });
+
+  it("a green tree prints nothing; off a ticket branch it prints only the skip's reason", () => {
+    expect(script(["--root", ticketRepo()])).toMatchObject({ code: 0, stdout: "", stderr: "" });
+    git("switch", "-q", "main");
+    expect(script(["--root", root])).toMatchObject({
+      code: 0,
+      stdout: `branch "main" is not ${PREFIX}<N>-…\n`,
+      stderr: "",
+    });
+  });
+
+  it("refuses any arguments but --root <dir> with its usage and exit 2", () => {
+    const usage = "usage: node tools/gate/checks/proof-rules.mjs --root <dir>";
+    for (const args of [[], ["--root"], ["--root", ROOT, "--only", "x"], [ROOT]]) {
+      expect(script(args), args.join(" ")).toMatchObject({
+        code: 2,
+        stdout: "",
+        stderr: `${usage}\n`,
+      });
+    }
   });
 });

@@ -221,7 +221,7 @@ const SWAPPED = [
       id: "proof-rules",
       phase: "static",
       run: judgeScript("proof-rules"),
-      fix: 'summary.md: write or fix it as the work-ticket skill says ("Summary for the owner")',
+      fix: 'a refused proof: capture it again as its line says; criteria.json: only node tools/ticket.mjs start and ship --criteria-changed write it; summary.md: write or fix it as the work-ticket skill says ("Summary for the owner")',
     },
   },
   {

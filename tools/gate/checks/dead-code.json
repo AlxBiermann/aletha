@@ -100,7 +100,7 @@
     {
       "glob": "tools/gate/run.mjs",
       "kind": "script",
-      "reason": "the rows of .aletha/gate.json and the gate job of .github/workflows/gate.yml"
+      "reason": "Stage 0's runner, empty since #403 and run by no row; its tests and the product's parity tests import it until #404 deletes it"
     },
     {
       "glob": "tools/hooks/command-guard.mjs",
