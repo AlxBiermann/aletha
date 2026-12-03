@@ -1,0 +1,7 @@
+✖ evidence
+
+✖ evidence
+.aletha/evidence/998/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>
+fix: node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun
+
+gate: RED (evidence)

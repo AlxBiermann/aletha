@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "issue": 403,
+  "reviewer": "omp task Review403",
+  "changedHash": "e486e0f205ee70ef89c0f9222ce0dc1abad18090733344f11b6d6d2480d01df7",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/403/criteria.json",
+      "line": null,
+      "summary": "P5 cannot fail on the regression it claims to catch: the stub `process.exit(0)` prints no `evidence ok:` line (the built-in is red without it) and the PR tree has no bundle for #998, so a built-in that ran the judged tree's tools/vendor/aletha.mjs would still print `gate: RED (evidence)`; make the stub print `evidence ok: stub` so that path would turn green, and record the change with `ship --criteria-changed`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/gate.json",
+      "line": 109,
+      "summary": "The `proof-rules` fix line names only summary.md, but the row is also red for a stored test-suite run and a tampered criteria.json (P3's transcript shows a summary.md fix under a suite-run failure); name all three causes, e.g. `re-capture a suite-running proof as its line says; restore criteria.json (only start or ship --criteria-changed change it); summary.md: …`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/tool.test.mjs",
+      "line": 118,
+      "summary": "No test spawns the new `proof-rules.mjs` as its row does (usage refusal with exit 2, a red tree printing findings only with exit 1, a skip printing only its reason, the judge's copy judging rather than the tree's); the deleted `run.mjs --row evidence` CLI tests covered this path, so add `proof-rules` to these script tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/dead-code.json",
+      "line": 103,
+      "summary": "The entry reason for tools/gate/run.mjs still says 'the rows of .aletha/gate.json and the gate job of .github/workflows/gate.yml', but since this change no row and no workflow runs it; reword it, e.g. 'Stage 0's empty runner, imported by its parity tests until #404 deletes it'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/run.mjs",
+      "line": 5,
+      "summary": "The header still says the gate.json rows run this file's checks one by one (`--row`), and the phase comment says 'Every check left here is static', although the registry is empty; update both comments.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate.md",
+      "line": 32,
+      "summary": "'`node tools/gate/run.mjs` alone runs nothing' is inaccurate: it exits 1 with `--phase null selects no check ()`; say it refuses because no check is left.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/evidence.md",
+      "line": 242,
+      "summary": "'the first three as Stage 0's check' refers in the present tense to a check this change deleted; say the row `proof-rules` shares those three greens.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence.ts",
+      "line": 338,
+      "summary": "The doc comment of `evidenceRunProblems` still points at Stage 0's `checkRuns` in the deleted `tools/gate/checks/evidence.mjs`; describe it as the former check's rules (until #403), or name `proof-rules.mjs` for the rule it leaves out.",
+      "resolution": "wontfix: the JSDoc is kept in tools/vendor/aletha.mjs, so changing it makes pnpm promote --check red; named in summary.md, it goes with the next promote"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/commands/ship-gate.test.mjs",
+      "line": 119,
+      "summary": "The local-checks test assumes every `use` row is static; that holds for today's built-ins but is not read from anywhere, so a comment naming that source, or a check that the row has no `phase` key, would keep the assumption visible.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/403/summary.md",
+      "line": null,
+      "summary": "The diff decides a question an earlier doc deferred to #403 (docs/architecture/evidence.md: `gate-exec` does not judge staleness; only the row `evidence` does), but the summary never mentions it; add it under 'Risks and deviations' so the owner sees the decision.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/403/summary.md",
+      "line": 7,
+      "summary": "The ticket's Goal item 1 gives the `evidence` row without `group`, and the diff rightly keeps `\"group\": \"evidence\"` (the published check run depends on it); say in 'Risks and deviations' that this is a deliberate departure from the ticket text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/403/summary.md",
+      "line": 41,
+      "summary": "The bullet 'The old `fix` text differs' is unclear: the fix text kept its command; what changed is that the built-in's problem line now names `aletha evidence run` while the `fix:` line names `node tools/evidence.mjs`, and running `aletha evidence run` directly skips this repository's capture-time rules; say that.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/403/summary.md",
+      "line": 40,
+      "summary": "The no-group bullet explains why `proof-rules` is not in the published check run `aletha/evidence` but not whether it should join later (that needs the gate.yml `--only` list changed with it); name a follow-up issue or say none is planned.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/403/summary.md",
+      "line": 7,
+      "summary": "The Changes bullet still says the `proof-rules` row has 'the `summary.md` half of the old fix text', but its fix now names a refused proof, `criteria.json` and `summary.md` (as the Risks bullet says); reword it to match.",
+      "resolution": "fixed"
+    }
+  ]
+}
