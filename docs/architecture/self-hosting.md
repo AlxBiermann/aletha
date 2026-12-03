@@ -2,7 +2,7 @@
 
 - **Self-hosting (#25).** This repo moves its own gate from Stage 0 to the product runner in
   steps, and every step keeps the rule that the judging job never runs the judged tree's code.
-  `.aletha/gate.json` (#245) is the product config that mirrors Stage 0: one `run` row per entry
+  `.aletha/gate.json` (#245) was first the product config that mirrors Stage 0 (since #404 every row is pinned whole and the runner is gone, step 3): one `run` row per entry
   of `CHECKS`, same id, order and phase, whose command only names the check and whose `fix` is
   Stage 0's, so nothing about a check's behaviour lives in two places; a row swapped out of
   Stage 0 (step 3 below) is pinned whole instead. Since #381 the command is
@@ -28,7 +28,7 @@
   reader of the first such line (`ship`'s catch-up reads Stage 0's report that way) would take
   for the gate's. One visible difference: a check Stage 0 skips (`evidence` off a ticket branch)
   exits 0, so the product lists it as `✔`; the verdict is the
-  same. `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a check without its row, a
+  same. Until #404 `tools/gate/gate-json.test.mjs` held the file to `CHECKS`: a check without its row, a
   row without its check, another order, phase, command (the old `--only` form, `tools/` relative
   to the working directory, the judge's runner without `--root`) or fix is red, as is an
   `autofix` on a row that is not `format` or `lint`, or other than the pinned one there (#385:
@@ -92,11 +92,11 @@
      judge code since #381: `ALETHA_GATE_JUDGE` is `base/` and no row runs the PR's `tools/`), and
      the bootstrap that let a PR's own `tools/` judge is gone (#77). `gate:agents-md` resolves
      `gate:<id>` against the row ids of both `.aletha/gate.json` files instead of `CHECKS`
-     ([Base judges PR](base-judges-pr.md)). `tools/gate/run.mjs` stays: the rows call it, and the
-     owner's local check of a worktree runs it with `--root` until #404; since #392 that check
-     misses the swapped rows (step 3), which `node tools/gate/launch.mjs --root <dir>` runs.
+     ([Base judges PR](base-judges-pr.md)). `tools/gate/run.mjs` stayed while rows called it and
+     the owner's local check of a worktree ran it with `--root`; that check runs
+     `node tools/gate/launch.mjs --root <dir>` since #392, and #404 deleted the runner.
   3. Row by row, Stage 0 checks are replaced by product checks or standalone repo scripts, each
-     swap owner-merged (#248, #249); `tools/gate/run.mjs` goes when no row names it. Done in #392
+     swap owner-merged (#248, #249); `tools/gate/run.mjs` went when no row named it (#404). Done in #392
      for `feature-map` and `map-drift`: their rows are
      `{ "id": "feature-map", "use": "aletha/map-lint", "group": "feature-map" }` and
      `{ "id": "map-drift", "use": "aletha/map-drift", "group": "feature-map" }`, so the CLI that
@@ -167,9 +167,9 @@
      rule over stored runs, `summary.md`) run as the new row `proof-rules` right after it, the
      judge's `tools/gate/checks/proof-rules.mjs` (the former `checks/evidence.mjs` without the
      rules the built-in has). Each rejecting case of the former check is red in one of the two
-     rows (`summary.md` of #403). `CHECKS` is empty; #404 deletes the runner.
-     `tools/gate/gate-json.test.mjs` lists the swapped rows (`SWAPPED`, each whole and in its
-     former place) and holds every other row to `CHECKS` (a probe check stands in for a Stage 0
-     row in its rejecting cases): a swapped id back as a Stage 0 row or
-     in `CHECKS`, a swapped row with another built-in, command, phase, fix or autofix, a key of
-     its own or out of its place is red.
+     rows (`summary.md` of #403). With `CHECKS` empty, #404 deleted the runner and its tests:
+     `tools/gate/gate-json.test.mjs` pins every row whole and in its place (`PINNED`) and holds
+     each to the form that keeps judging safe: a `run` row runs code the judge has
+     (`"$ALETHA_GATE_JUDGE/…"` with `--root "$ALETHA_GATE_ROOT"`) or a `node_modules/.bin` tool
+     with its `--config`, and every row has a `phase` or is a built-in. A row this test does not
+     pin, a pinned row that changes, or one out of form or out of its place is red.

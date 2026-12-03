@@ -1,9 +1,10 @@
 # Gate: Stage 0, phases, config paths and rule-table enforcers
 
-- **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
-  owns the ordered `CHECKS` registry, empty since #403 (#404 deletes the runner). Every
-  check runs; each failure prints its tool output and a
-  `fix:` line. `feature-map` and `map-drift` left it in #392: their rows of `.aletha/gate.json`
+- **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only): standalone checks
+  and helpers, no runner of its own. Its runner `tools/gate/run.mjs` and its `CHECKS` registry went
+  in #404, once no row named it; every row of `.aletha/gate.json` runs through the product
+  (`pnpm gate`, `node tools/gate/launch.mjs`). How the checks left the registry: `feature-map` and
+  `map-drift` in #392: their rows of `.aletha/gate.json`
   are the product's built-ins `aletha/map-lint` and `aletha/map-drift`
   ([Self-hosting](self-hosting.md)). `format`, `lint`, `typecheck`, `test` and `boundaries` left
   it in #393, and its `--fix` with them: the rows `format`, `lint` and `boundaries` run the judged
@@ -29,8 +30,7 @@
   built-in `aletha/evidence` (the bundle is present, valid, every run passed and is current), and
   this repository's own rules over the record run as the row `proof-rules`
   (`tools/gate/checks/proof-rules.mjs`: the frozen `criteria.json`, no stored run of the test
-  suite, `summary.md`). So `node tools/gate/run.mjs` refuses every selection, as no check is left
-  in it; the launcher (`pnpm gate`, `node tools/gate/launch.mjs`) runs every row.
+  suite, `summary.md`). With that the registry was empty, and #404 deleted the runner.
 - **Dead code (`gate:dead-code`, #114).** An unused file or an unused export in `packages/` or
   `tools/` is red, one line each with file, symbol and fix. The check
   (`tools/gate/checks/dead-code.mjs`) parses every module with the TypeScript parser of the judged

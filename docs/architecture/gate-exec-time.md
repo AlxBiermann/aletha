@@ -21,10 +21,10 @@
   the largest avoidable cost (#206). It took 12 to 31 s (median 19) longer than the exec gate step
   of the same run, roughly the static checks it adds. Other proofs are cheap unless they drive a
   browser (`drive web`, up to 116 s in one run). The exec gate prints each check's seconds
-  (`✔ test (149.2 s)`, flag `--durations` of `tools/gate/run.mjs`), and the evidence re-run prints
+  (`✔ test (149.2 s)`, flag `--durations` of `aletha gate run`), and the evidence re-run prints
   one line per proof, whose log timestamps give each proof's time: the next measurement is a log
-  read. Without `--durations` the report stays the one the product runner's parity test compares
-  byte for byte.
+  read. Without `--durations` the report stays the one the product runner's report tests pin
+  byte for byte (the layout of Stage 0's former runner).
 
   Since #226 the suite runs once per `gate-exec` run (the exec gate) and once per `ship` (the
   pre-push gate, or `ship`'s own run of `node tools/gate/launch.mjs` when the hook will not run):

@@ -8,12 +8,13 @@
    `.aletha/evidence/<issue>/evidence.json`, `.aletha/baseline.json`, the feature map under
    `.agents/skills/verify-<app>/features/`, and the rule table in `AGENTS.md`.
 3. **The gate bootstraps like a compiler.** Stage 0 is dependency-free Node scripts under `tools/`
-   (protected). Stage 1 is the product CLI bundled into one file, `tools/vendor/aletha.mjs`, and
-   the ESLint plugin bundled into `tools/vendor/eslint-plugin.mjs`, updated only by a human-merged
-   promote PR. The gate never runs from the working-tree code it checks.
-4. **One command everywhere.** `pnpm gate` runs every check in pre-push and locally; the stop
-   hooks run the same checks through the product runner over `.aletha/gate.json`, one row per
-   check. CI runs the same checks split by phase, so the required job `gate` executes no PR code
+   (protected): standalone checks and helpers, no runner of its own since #404. Stage 1 is the
+   product CLI bundled into one file, `tools/vendor/aletha.mjs`, and the ESLint plugin bundled into
+   `tools/vendor/eslint-plugin.mjs`, updated only by a human-merged promote PR. The gate never runs
+   from the working-tree code it checks.
+4. **One command everywhere.** `pnpm gate` runs every row of `.aletha/gate.json` through the
+   product runner (the launcher `tools/gate/launch.mjs`) in pre-push and locally; the stop hooks
+   run the same rows. CI runs them split by phase, so the required job `gate` executes no PR code
    beyond protected config; `gate-exec`, also required, runs the PR's tests and proofs without a
    token (see [One command and the CI jobs](one-command.md)).
 5. **Three packages in the MVP**, more only with a second consumer: `@aletha/core` (pure, depends

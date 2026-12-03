@@ -18,11 +18,13 @@ This repo runs Aletha on itself, with five deliberate differences; a sixth, temp
   the merged tree; a red run opens a `main-red` issue). A
   team keeps `bypass_actors: []`. Until the owner's token is out of the sessions' reach (#132), an
   agent that bypasses the launcher on purpose can still use it ([Still exposed](base-judges-pr.md)).
-- **Stage 0 tools.** The gate and evidence tooling are hand-written scripts in `tools/`, not the
-  product CLI. Superseded step by step by the ticket "Self-host: replace Stage 0 scripts with
-  promoted CLI" (#25), which removes `tools/gate` and `tools/evidence.mjs` in human-merged PRs.
-  The stop hooks already run the product's `aletha hook stop` from the vendored bundle (#246);
-  `tools/hooks/stop.mjs` stays only as their entry.
+- **Stage 0 tools.** The evidence tooling and the gate's standalone checks are hand-written
+  scripts in `tools/`, not the product CLI. Superseded step by step by the ticket "Self-host:
+  replace Stage 0 scripts with promoted CLI" (#25) in human-merged PRs. Since #404 Stage 0 has no
+  gate runner: every row of `.aletha/gate.json` is a product built-in, the judged tree's tool or a
+  script of the judge, run by the vendored bundle through `tools/gate/launch.mjs`. The stop hooks
+  run the product's `aletha hook stop` from the vendored bundle (#246); `tools/hooks/stop.mjs`
+  stays only as their entry.
 - **Protected instruction surface.** On the owner's decision of 2026-11-18 (#55), the files that
   instruct every later agent session and the lockfile that decides what the gate's tools are need a
   human merge: `AGENTS.md`, `.agents/skills/*/SKILL.md`, every `**/scripts/**` folder (skill
