@@ -39,7 +39,8 @@ apply the setting and run the workflow once (see After merge).
   visible to everyone unless the account is on GitHub Enterprise Cloud. Everything in `docs/site/`
   is written for that (no secrets, it says the repository is private and pre-release).
 - Pages for a private repository needs a paid plan (GitHub Pro, Team or Enterprise). On GitHub Free
-  step 1 fails with GitHub's error for `POST repos/AlxBiermann/aletha/pages` and writes nothing.
+  the first After-merge step fails with GitHub's error for `POST repos/AlxBiermann/aletha/pages`;
+  Pages is the only difference today, so nothing else is written either.
 - "View on GitHub" on the site points at the private repository, so visitors without access get a
   404 there.
 - The pages load one stylesheet from Google Fonts, a request to a third party for every visitor.
