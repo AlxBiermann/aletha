@@ -368,9 +368,9 @@ describe("ratchet-baseline", () => {
     expect(ratchet(ready, ["eslint.config.ratchet.ts"]).value).toBe(0);
   });
 
-  it("rejects a gate config whose ratchet row runs another command (this repository's row)", () => {
+  it("rejects a gate config whose ratchet row runs another command (the script without its check)", () => {
     const run =
-      'node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row ratchet --root "$ALETHA_GATE_ROOT"';
+      'node "$ALETHA_GATE_JUDGE/tools/gate/checks/ratchet.mjs" --root "$ALETHA_GATE_ROOT"';
     expect(ratchet({ ...ready, [GATE_PATH]: gateWith({ run }) })).toEqual({
       value: 0,
       detail: '.aletha/gate.json: no check whose run holds "ratchet check"',

@@ -61,9 +61,9 @@ function statusLine(result: TimedResult, durations: boolean): string {
 }
 
 /**
- * The gate report in Stage 0's layout (`tools/gate/run.mjs`): one line per check (`✔`, `✖`, or
- * `– id (reason)` for a skip), with `durations` each followed by ` (<seconds> s)` as Stage 0's
- * `--durations` prints it, then each red check's output and `fix:` line, then `gate: GREEN` or
+ * The gate report in the layout of Stage 0's former runner (removed in #404): one line per check
+ * (`✔`, `✖`, or `– id (reason)` for a skip), with `durations` each followed by ` (<seconds> s)`,
+ * then each red check's output and `fix:` line, then `gate: GREEN` or
  * `gate: RED (<ids>)`, naming the red checks only.
  */
 export function renderReport(results: readonly TimedResult[], durations = false): string {

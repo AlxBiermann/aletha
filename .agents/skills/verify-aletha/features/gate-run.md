@@ -135,7 +135,7 @@ status: verified
   built-in also needs its result line); every check runs, also after a red one.
 - `--only a,b` runs only the named checks, still in file order; ids are trimmed and empty entries
   dropped.
-- Phases, Stage 0's split (`tools/gate/run.mjs`, `docs/architecture/gate.md`, "Phases"): a `run`
+- Phases, Stage 0's split (its runner is gone since #404; `docs/architecture/gate.md`, "Phases"): a `run`
   check may say `"phase": "static"` (it reads the tree as data and runs none of its code) or
   `"exec"` (it runs the tree's code, like tests). Any other value is refused at `checks.<i>.phase`
   (`must be one of static, exec`). A check without `phase` counts as `exec`: fail safe, because
@@ -186,7 +186,7 @@ status: verified
   check kills it too (#215), and one caught as a check ends is not dropped between two checks but
   ends the gate, killing the next check's group, with no report. Checks run on the CLI's one
   process-group runner (`packages/cli/src/process`), shared with `correct propose` and `verify`.
-- Report on stdout, Stage 0's layout (`tools/gate/run.mjs`): one line per check (`✔ id`, `✖ id`,
+- Report on stdout, the layout of Stage 0's former runner: one line per check (`✔ id`, `✖ id`,
   or `– id (reason)` for a skip); then for each red check a blank line, `✖ id`, its output with
   ANSI codes stripped, CRLF normalised and trimmed, capped at 40 lines plus
   `… <n> more lines (run the check alone to see all)`, `(no output)` when empty, then the runner's
@@ -422,9 +422,9 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   clock), the refusal with `--root`, and that a hanging fix's background child is gone afterwards.
 - This repo's `.aletha/gate.json` carries no `autofix` yet: its `format` and `lint` rows get
   theirs (Stage 0's `prettier --write .` and `eslint . --fix`) where `pnpm gate` switches to the
-  product (#385, tracker #247). The drift guard `tools/gate/gate-json.test.mjs` allows only the
-  row keys in its `ROW_KEYS` (`id`, `phase`, `run`, `fix`): that ticket adds `autofix` there with
-  the rows.
+  product (#385, tracker #247). The drift guard `tools/gate/gate-json.test.mjs` allowed only the
+  row keys in its `ROW_KEYS` (`id`, `phase`, `run`, `fix`) until that ticket added `autofix`;
+  since #404 it pins every row whole instead (`PINNED`).
 - Stage 0 has no `--changed`, budget or unrun checks. The parity test in `run.test.ts` compares a
   skipped check with a Stage 0 `skip` result and a timed-out and an unrun check with Stage 0
   `fail` results whose output is the reason line. Its phase selection was compared with Stage 0's

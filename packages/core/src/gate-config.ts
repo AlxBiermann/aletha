@@ -36,7 +36,7 @@ const glob = z
   );
 
 /**
- * The phases of a check, in Stage 0's order (`PHASES` in `tools/gate/run.mjs`). `static`: reads
+ * The phases of a check, in the order of Stage 0's former runner (removed in #404). `static`: reads
  * the judged tree as data and runs none of its code. `exec`: runs the judged tree's code (tests).
  * A CI job that judges a PR runs only the `static` phase; `aletha gate run --phase` selects one.
  */
@@ -92,7 +92,7 @@ interface Builtin {
   readonly args: (check: BuiltinCheck, base: string) => readonly string[];
   /** Printed on success; exit 0 without it is red (fail closed, as the former `bundleCheck`). */
   readonly resultLine: RegExp;
-  /** The fix of Stage 0's check for the same command, used when the check has none. */
+  /** The fix of Stage 0's former check for the same command, used when the check has none. */
   readonly fix: string;
   /**
    * Lines the command prints for a reader of it alone (its own count or fix line) that a red
@@ -102,14 +102,14 @@ interface Builtin {
 }
 
 /**
- * The built-in checks by `use` name: the commands, result lines and fix texts of Stage 0's
- * `feature-map`, `map-drift`, `corrections` and `skills` checks (`tools/gate/run.mjs`,
- * `tools/gate/checks/`); `codeowners` fixes with the product's own regeneration command. Each
+ * The built-in checks by `use` name: the commands, result lines and fix texts of Stage 0's former
+ * `feature-map`, `map-drift`, `corrections`, `skills` and `evidence` checks (Stage 0's runner and
+ * its checks are gone since #404); `codeowners` fixes with the product's own regeneration command. Each
  * reads the tree it runs in (the judged tree): `correct check` gets that tree's queue as `--file`
  * rather than the one at the git root around it, `skills lint` gets that tree as `--root`, so a
  * judged plain folder inside another repository has its own skills linted (#559), and
- * `gate codeowners` reads that tree's `CODEOWNERS` and `.aletha/policy.json`, as Stage 0's
- * `codeowners` check does.
+ * `gate codeowners` reads that tree's `CODEOWNERS` and `.aletha/policy.json`, as Stage 0's former
+ * `codeowners` check did.
  */
 const BUILTINS = {
   "aletha/map-lint": {
@@ -140,7 +140,7 @@ const BUILTINS = {
     omit: /^ {2}fix: aletha gate codeowners /,
   },
   // Judges the bundle of the ticket branch checked out around the tree it runs in, as data: no
-  // proof runs (Stage 0's `evidence` check without this repository's own proof rules).
+  // proof runs (Stage 0's former `evidence` check without this repository's own proof rules).
   "aletha/evidence": {
     args: () => ["evidence", "check"],
     resultLine: /^evidence ok: /m,

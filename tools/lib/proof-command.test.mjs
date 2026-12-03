@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHECKS } from "../gate/run.mjs";
 import {
   STATIC_GATE,
   TEST_CHECK,
@@ -79,8 +78,6 @@ const ACCEPTED = [
   ["pnpm gate --only skills", 0],
   ["pnpm gate --only lint,test --phase static", 0],
   ["pnpm gate --root /tmp/copy", 0],
-  ["node tools/gate/run.mjs", 0],
-  ["node tools/gate/run.mjs --phase static --root=pr", 0],
   [`${WITH_COPY} --git -- 'pnpm gate'`, 0],
   [`${WITH_COPY} -- pnpm gate --only test`, 0],
   [`${WITH_COPY} --git -- "pnpm gate; test -f x"`, 0],
@@ -188,8 +185,6 @@ const PRODUCT_ACCEPTED = [
   ["./packages/cli/src/bin.ts gate run --phase static", 0],
   ["./packages/cli/src/bin.ts policy check", 0],
   ["node base/tools/gate/launch.mjs --phase exec", 0],
-  ["node tools/gate/run.mjs --row lint", 0],
-  ["node tools/gate/run.mjs --row test --root pr", 0],
   ["node tools/gate/checks/test.mjs --root pr", 0],
   ["node base/tools/gate/checks/test.mjs --root pr", 0],
   ["node /tmp/base/tools/gate/checks/test.mjs --root=/tmp/copy", 0],
@@ -330,12 +325,5 @@ describe("the rule matches the gate it guards", () => {
     expect(on(".")).toBe('node "./tools/gate/checks/test.mjs" --root .');
     expect(proofRefusal(on("."))).toContain(BY_PATH);
     expect(proofRefusal(on("pr"))).toBeNull();
-  });
-
-  it("Stage 0's runner has no exec check since #393, so none of its forms is refused", () => {
-    expect(CHECKS.filter((check) => check.phase === TEST_CHECK.phase)).toEqual([]);
-    for (const { id } of CHECKS)
-      expect(proofRefusal(`node tools/gate/run.mjs --row ${id}`)).toBeNull();
-    expect(proofRefusal("node tools/gate/run.mjs --durations")).toBeNull();
   });
 });

@@ -225,8 +225,8 @@ describe("the judging job of .github/workflows/gate.yml", () => {
       "step Choose the judging gate is the bootstrap or reads its output",
     ],
     [
-      "Stage 0 judging again",
-      [STATIC_RUN, STATIC_RUN.replace(LAUNCHER, "base/tools/gate/run.mjs")],
+      "another runner judging",
+      [STATIC_RUN, STATIC_RUN.replace(LAUNCHER, "base/tools/gate/runner.mjs")],
       `${STATIC} does not run ${GATE_STEPS[STATIC]}`,
     ],
     [
