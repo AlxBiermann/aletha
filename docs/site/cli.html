@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CLI: Aletha docs</title>
+    <meta
+      name="description"
+      content="Every command of the aletha CLI, grouped by module: what it does, its subcommands, the options you reach for, and an example."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html" aria-current="page">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#running">Running the CLI</a></li>
+          <li><a href="#verify">Verify</a></li>
+          <li><a href="#guardrails">Guardrails</a></li>
+          <li><a href="#loop">Loop</a></li>
+          <li><a href="#gates">Gates</a></li>
+          <li><a href="#cockpit">Cockpit</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>CLI</h1>
+          <p class="doc__lead">
+            Every command of <code>aletha --help</code>, grouped by the module it belongs to. Each
+            entry says what the command does, lists its subcommands with the options you reach for,
+            and shows an example where one helps. <code>aletha &lt;command&gt; --help</code> prints
+            every option.
+          </p>
+          <p class="doc__note">
+            The CLI has no model and asks nothing interactively. Only <code>correct fetch</code>,
+            <code>metrics fetch</code> and <code>gate publish</code> call the GitHub API; the other
+            commands read the repository and git.
+          </p>
+        </header>
+
+        <section class="dsec" id="running" aria-labelledby="running-title">
+          <h2 id="running-title">Running the CLI</h2>
+          <p>
+            No package is published yet, and <code>aletha --version</code> prints
+            <code>0.0.0</code>. The CLI runs from a checkout of the repository: Node 24 or newer,
+            <code>pnpm install</code> once, then <code>node packages/cli/src/bin.ts</code>, or a
+            small launcher script named <code>aletha</code> on your <code>PATH</code>.
+            <a href="install.html">Install (pre-release)</a> has the launcher and its limits.
+          </p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> node packages/cli/src/bin.ts --help
+<span class="prompt">$</span> aletha gate run --help</code></pre>
+          <div class="callout">
+            <p>
+              In the Aletha repository itself, the gate and the stop hooks run a vendored bundle,
+              <code>tools/vendor/aletha.mjs</code>, and some steps still run as scripts under
+              <code>tools/</code> (<code>tools/ticket.mjs</code>, <code>tools/evidence.mjs</code>).
+              Those scripts are not part of the CLI.
+            </p>
+          </div>
+        </section>
+
+        <section class="dsec" id="verify" aria-labelledby="verify-title">
+          <h2 id="verify-title">Verify</h2>
+          <p>
+            Launch the app, drive real user paths in a browser, and record what was proven. The
+            verdict is always the CLI's, not the agent's.
+          </p>
+
+          <h3><code>aletha verify</code></h3>
+          <p>
+            Checks and runs a generated <code>verify-&lt;app&gt;</code> skill. Most subcommands find
+            the skill by themselves: the only <code>.agents/skills/verify-*/</code> folder of the
+            root, or the one <code>--skill &lt;dir&gt;</code> names.
+          </p>
+          <dl class="terms">
+            <dt><code>install</code></dt>
+            <dd>
+              <p>
+                Puts the generator skill <code>create-verification-skill</code> into
+                <code>.agents/skills/</code>; the harness runs it to write the repository's verify
+                skill.
+              </p>
+              <p>Options: <code>--root</code>.</p>
+            </dd>
+            <dt><code>new &lt;app&gt;</code></dt>
+            <dd>
+              <p>Writes the skeleton of <code>verify-&lt;app&gt;</code>, a draft to fill in.</p>
+              <p>Options: <code>--root</code>.</p>
+            </dd>
+            <dt><code>lint &lt;skill-dir&gt;</code></dt>
+            <dd>
+              <p>Checks a skill folder against its contract and run records, without running it.</p>
+              <p>
+                Options: <code>--require-verified</code> refuses a skill with no recorded passing
+                run.
+              </p>
+            </dd>
+            <dt><code>doctor</code></dt>
+            <dd>
+              <p>Checks that the skill can run here, then runs the skill's own doctor.</p>
+              <p>Options: <code>--skill</code>, <code>--timeout</code> (default 300 s).</p>
+            </dd>
+            <dt><code>drive &lt;feature&gt;</code></dt>
+            <dd>
+              <p>
+                Drives one feature: doctor, launch, its driver, stop. The last line is
+                <code>verify drive &lt;feature&gt;: ok</code> or <code>…: failed</code>.
+              </p>
+              <p>
+                Options: <code>--record</code> writes <code>features/&lt;id&gt;.run.json</code> and
+                marks the map verified after a pass.
+              </p>
+            </dd>
+            <dt><code>list</code></dt>
+            <dd>
+              <p>Prints each feature with the status of its map.</p>
+              <p>Options: <code>--skill</code>.</p>
+            </dd>
+            <dt><code>cleanup</code></dt>
+            <dd>
+              <p>
+                Stops processes, browser sessions and temp folders that killed runs left behind.
+              </p>
+              <p>Options: <code>--dry-run</code>.</p>
+            </dd>
+          </dl>
+          <p>Example, with a feature named <code>counter</code>:</p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> aletha verify drive counter --record
+<span class="out">verify drive counter: ok</span></code></pre>
+
+          <h3><code>aletha drive web</code></h3>
+          <p>
+            Drives a web page in a headless Chromium session, or attaches to a running Electron app,
+            over Playwright CLI. Every action takes <code>--session &lt;name&gt;</code> (default
+            <code>aletha</code>) and writes into
+            <code>.aletha/.cache/drive/&lt;session&gt;/</code> unless <code>--out</code> says
+            otherwise.
+          </p>
+          <dl class="terms">
+            <dt><code>open &lt;url&gt;</code></dt>
+            <dd>
+              <p>Opens a session at an http(s) URL.</p>
+              <p>Options: <code>--allow-origin</code> for another origin the page loads from.</p>
+            </dd>
+            <dt><code>attach &lt;endpoint&gt;</code></dt>
+            <dd>
+              <p>Attaches to an app's <code>--remote-debugging-port</code>.</p>
+              <p>Options: <code>--timeout</code> (default 30 s).</p>
+            </dd>
+            <dt>
+              <code>snapshot</code>, <code>click</code>, <code>type</code>, <code>fill</code>,
+              <code>press</code>, <code>reload</code>
+            </dt>
+            <dd>
+              <p>
+                Print the ARIA snapshot with element refs, then act on a ref, CSS selector or
+                locator.
+              </p>
+            </dd>
+            <dt><code>style</code>, <code>console</code>, <code>metrics</code></dt>
+            <dd>
+              <p>
+                Print one computed CSS value, the console messages, or what the page holds after
+                garbage collection.
+              </p>
+            </dd>
+            <dt>
+              <code>screenshot</code>, <code>video</code>, <code>trace</code>, <code>perf</code>
+            </dt>
+            <dd>
+              <p>
+                Save a PNG, record a video with chapters, a Playwright trace, or Chrome's
+                performance trace.
+              </p>
+              <p>
+                Options: <code>screenshot --name</code>; <code>video start</code>,
+                <code>chapter</code>, <code>stop</code>.
+              </p>
+            </dd>
+            <dt><code>close</code></dt>
+            <dd><p>Closes the session and its browser.</p></dd>
+          </dl>
+          <p>Example, against a dev server on an example port:</p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> aletha drive web open http://localhost:5173
+<span class="prompt">$</span> aletha drive web snapshot
+<span class="prompt">$</span> aletha drive web screenshot --name start
+<span class="prompt">$</span> aletha drive web close</code></pre>
+
+          <h3><code>aletha map</code></h3>
+          <p>
+            Inspects the feature maps of the verify skills: Markdown files that name, in their
+            <code>covers</code> globs, the code each feature path covers.
+          </p>
+          <dl class="terms">
+            <dt><code>lint [dir]</code></dt>
+            <dd>
+              <p>
+                Validates the map files, by default
+                <code>.agents/skills/verify-*/features/*.md</code>.
+              </p>
+            </dd>
+            <dt><code>drift</code></dt>
+            <dd>
+              <p>Fails when files a map covers changed since a base ref and the map did not.</p>
+              <p>Options: <code>--base &lt;ref&gt;</code>, for example <code>origin/main</code>.</p>
+            </dd>
+          </dl>
+
+          <h3><code>aletha evidence</code></h3>
+          <p>
+            Captures and re-runs the proofs of a ticket branch in
+            <code>.aletha/evidence/&lt;N&gt;/</code>, where <code>&lt;N&gt;</code> is the ticket
+            number after the policy's <code>branchPrefix</code>.
+          </p>
+          <dl class="terms">
+            <dt><code>run</code></dt>
+            <dd>
+              <p>
+                Runs a proof command and records it as the run of one proof criterion: command, exit
+                code, transcript.
+              </p>
+              <p>
+                Options: <code>--expect-exit &lt;n&gt;</code>,
+                <code>--expect-output &lt;regex&gt;</code>.
+              </p>
+            </dd>
+            <dt><code>check</code></dt>
+            <dd><p>Judges the stored runs as data; runs and writes nothing.</p></dd>
+            <dt><code>rerun</code></dt>
+            <dd>
+              <p>
+                Runs every stored proof again; rewrites a run only when its change key, exit code or
+                output verdict changed.
+              </p>
+              <p>
+                Options: <code>--check</code> writes nothing and fails on stale runs;
+                <code>--refresh</code> rewrites all.
+              </p>
+            </dd>
+            <dt><code>summary</code></dt>
+            <dd><p>Prints the bundle as Markdown for a pull-request body.</p></dd>
+            <dt><code>artifacts [P-id]</code></dt>
+            <dd>
+              <p>
+                Registers the screenshots, videos and traces a run's transcript names in
+                <code>artifact:</code> lines.
+              </p>
+            </dd>
+            <dt><code>page</code></dt>
+            <dd>
+              <p>
+                Writes one self-contained HTML page with the registered media to
+                <code>.aletha/.cache/evidence/&lt;N&gt;/</code>.
+              </p>
+            </dd>
+          </dl>
+          <p>Example: the claim is in quotes, the proof command follows <code>--</code>.</p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> aletha evidence run P1 "the static gate is green" -- pnpm gate --phase static
+<span class="prompt">$</span> aletha evidence rerun --check</code></pre>
+
+          <h3><code>aletha skills</code></h3>
+          <p>Checks the repository's agent skills.</p>
+          <dl class="terms">
+            <dt><code>lint [dir]</code></dt>
+            <dd>
+              <p>
+                Checks every skill folder's name, description and body length, by default under
+                <code>.agents/skills</code>.
+              </p>
+              <p>Options: <code>--root</code>.</p>
+            </dd>
+          </dl>
+        </section>
+
+        <section class="dsec" id="guardrails" aria-labelledby="guardrails-title">
+          <h2 id="guardrails-title">Guardrails</h2>
+          <p>
+            Lint rules whose messages name the fix, and a baseline that lets existing violations
+            stay but only shrink. The rules and presets live in the package
+            <code>@aletha/eslint-plugin</code>, which is not published yet; the CLI holds the
+            ratchet.
+          </p>
+
+          <h3><code>aletha ratchet</code></h3>
+          <p>
+            Compares ESLint's counts per rule and file with <code>.aletha/baseline.json</code>. Both
+            subcommands read ESLint's report from <code>--eslint-json &lt;file&gt;</code> and take
+            <code>--baseline &lt;file&gt;</code>.
+          </p>
+          <dl class="terms">
+            <dt><code>check</code></dt>
+            <dd>
+              <p>
+                Fails when a count or a measured value is above the baseline, or ESLint could not
+                parse a file.
+              </p>
+              <p>
+                Options: <code>--base &lt;ref&gt;</code> also fails when the branch raised the
+                baseline above the ref's.
+              </p>
+            </dd>
+            <dt><code>update</code></dt>
+            <dd>
+              <p>Lowers the baseline to the current counts; refuses if any count grew.</p>
+              <p>
+                Options: <code>--init</code> creates the first baseline;
+                <code>--admit-new-rules</code>.
+              </p>
+            </dd>
+          </dl>
+          <p>Example: the first baseline, after ESLint wrote its JSON report.</p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> aletha ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json</code></pre>
+        </section>
+
+        <section class="dsec" id="loop" aria-labelledby="loop-title">
+          <h2 id="loop-title">Loop</h2>
+          <p>
+            Mistakes go into one queue, mistakes of the same kind become a class, and a class gets a
+            check that must fail on the old mistake.
+          </p>
+
+          <h3><code>aletha correct</code></h3>
+          <p>
+            Works on the correction queue <code>.aletha/corrections.jsonl</code>; every subcommand
+            but <code>fetch</code> takes <code>--file</code> for another queue.
+          </p>
+          <dl class="terms">
+            <dt><code>add</code></dt>
+            <dd>
+              <p>Appends one entry with today's date and no rule yet.</p>
+              <p>Options: <code>--class</code>, <code>--source</code>, <code>--note</code>.</p>
+            </dd>
+            <dt><code>collect</code></dt>
+            <dd>
+              <p>
+                Queues reverts, added workaround comments and blocker and major review findings on
+                main as <code>unclassified</code>; skips known sources.
+              </p>
+              <p>
+                Options: <code>--since &lt;date&gt;</code>, <code>--github &lt;snapshot&gt;</code>.
+              </p>
+            </dd>
+            <dt><code>fetch</code></dt>
+            <dd>
+              <p>
+                Writes a snapshot of pull requests and their reviews from the GitHub API: links and
+                metadata, no text, no logins.
+              </p>
+              <p>Options: <code>--since</code>, <code>--repo</code>, <code>--out</code>.</p>
+            </dd>
+            <dt><code>report</code></dt>
+            <dd>
+              <p>
+                Prints each class with two or more distinct occurrences and no rule, then the
+                unclassified count.
+              </p>
+            </dd>
+            <dt><code>propose &lt;file&gt;</code></dt>
+            <dd>
+              <p>
+                Validates a class proposal, then runs its check in temporary copies: it must fail at
+                the cited commit and pass on the working tree.
+              </p>
+              <p>
+                Options: <code>--no-run</code>, <code>--transcripts &lt;dir&gt;</code>,
+                <code>--timeout</code>.
+              </p>
+            </dd>
+            <dt><code>check</code></dt>
+            <dd>
+              <p>Validates the queue with the rules of the gate check <code>corrections</code>.</p>
+            </dd>
+          </dl>
+          <p>Output in the Aletha repository on 2026-12-03:</p>
+          <pre class="term-block"><code><span class="prompt">$</span> aletha correct check
+<span class="out">corrections ok: 22 line(s)</span></code></pre>
+        </section>
+
+        <section class="dsec" id="gates" aria-labelledby="gates-title">
+          <h2 id="gates-title">Gates</h2>
+          <p>
+            Set a repository up, run the checks that decide a merge, hold the agent's session until
+            they pass, and keep the paths agents may not change with a human.
+          </p>
+
+          <h3><code>aletha init</code></h3>
+          <p>
+            Sets a repository up: skills, stop hooks, policy, gate, guardrails,
+            <code>AGENTS.md</code>. It plans every file before it writes the first and overwrites
+            nothing. <a href="first-day.html">First day with <code>aletha init</code></a> walks
+            through it.
+          </p>
+          <dl class="terms">
+            <dt><code>init</code></dt>
+            <dd>
+              <p>Detects, plans, and writes only when the whole plan has no problem.</p>
+              <p>
+                Options: <code>--harness</code> (claude, omp, cursor, codex), <code>--repo</code>,
+                <code>--cli</code>, <code>--root</code>.
+              </p>
+            </dd>
+            <dt><code>detect</code></dt>
+            <dd>
+              <p>
+                Names the stack, package manager, TypeScript, harnesses and CI, each with the fact
+                it rests on; writes nothing.
+              </p>
+              <p>Options: <code>--root</code>.</p>
+            </dd>
+          </dl>
+          <p>Output in the Aletha repository on 2026-12-03:</p>
+          <pre class="term-block"><code><span class="prompt">$</span> aletha init detect
+<span class="out">stack: node (no dependency electron, next, or vite with react)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: yes (dependency typescript)
+harness: claude, omp (.claude, .omp)
+ci: github-actions (.github/workflows/audit.yml)</span></code></pre>
+
+          <h3><code>aletha gate</code></h3>
+          <p>
+            The deterministic checks that decide a merge, and the files that make GitHub enforce
+            them. <a href="gate.html">The gate</a> explains the checks.
+          </p>
+          <dl class="terms">
+            <dt><code>run</code></dt>
+            <dd>
+              <p>
+                Runs the checks of <code>.aletha/gate.json</code> in file order; exit 1 when one is
+                red.
+              </p>
+              <p>
+                Options: <code>--phase static|exec</code>, <code>--only &lt;ids&gt;</code>,
+                <code>--changed</code>, <code>--fix</code>, <code>--root &lt;dir&gt;</code>,
+                <code>--results &lt;file&gt;</code>.
+              </p>
+            </dd>
+            <dt><code>protected-paths</code></dt>
+            <dd>
+              <p>
+                Fails when a listed file matches <code>protectedPaths</code> or lies outside
+                <code>agentPaths</code>: the change needs a human merge.
+              </p>
+              <p>
+                Options: <code>--files-from &lt;file&gt;</code>, <code>-z</code>,
+                <code>--policy</code>.
+              </p>
+            </dd>
+            <dt><code>codeowners</code></dt>
+            <dd>
+              <p>Prints the <code>CODEOWNERS</code> file the policy implies.</p>
+              <p>
+                Options: <code>--check &lt;file&gt;</code> fails on the first line that differs.
+              </p>
+            </dd>
+            <dt><code>workflow</code></dt>
+            <dd>
+              <p>Prints the pull-request workflow that judges with the default branch's gate.</p>
+              <p>Options: <code>--cli</code>, <code>--install</code>.</p>
+            </dd>
+            <dt><code>publish</code></dt>
+            <dd>
+              <p>
+                Creates the check runs <code>aletha/guardrails</code>,
+                <code>aletha/evidence</code> and <code>aletha/feature-map</code> on a commit.
+              </p>
+              <p>Options: <code>--results</code>, <code>--sha</code>, <code>--repo</code>.</p>
+            </dd>
+          </dl>
+          <p>Output in the Aletha repository on 2026-12-03, for a list of two example files:</p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> aletha gate protected-paths --files-from changed.txt
+<span class="out">protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**</span></code></pre>
+
+          <h3><code>aletha hook</code></h3>
+          <p>Adapters a coding harness calls at its hook points.</p>
+          <dl class="terms">
+            <dt><code>stop</code></dt>
+            <dd>
+              <p>
+                On a ticket branch, lets the session end only on a green gate (<code
+                  >gate run --changed</code
+                >). Always exits 0; the verdict is on stdout.
+              </p>
+              <p>
+                Options: <code>--harness</code> (claude, omp, cursor, codex), <code>--config</code>,
+                <code>--base</code>.
+              </p>
+            </dd>
+          </dl>
+
+          <h3><code>aletha policy</code></h3>
+          <p>Inspects <code>.aletha/policy.json</code>.</p>
+          <dl class="terms">
+            <dt><code>check [path]</code></dt>
+            <dd><p>Validates the policy file against its schema.</p></dd>
+          </dl>
+        </section>
+
+        <section class="dsec" id="cockpit" aria-labelledby="cockpit-title">
+          <h2 id="cockpit-title">Cockpit</h2>
+          <p>
+            The numbers that decide how much merges by itself, read from git and an optional GitHub
+            snapshot.
+          </p>
+
+          <h3><code>aletha level</code></h3>
+          <p>
+            Prints every maturity level's criteria with status and measured value, the level the
+            repository reaches, and whether the demotion rule holds. Offline.
+            <a href="levels.html">Maturity levels</a> explains the criteria.
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Option</th>
+                  <th scope="col">What it sets</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Option"><code>--ref &lt;ref&gt;</code></td>
+                  <td data-label="What it sets">
+                    the branch whose first-parent history is judged (default <code>main</code>)
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Option"><code>--until &lt;date&gt;</code></td>
+                  <td data-label="What it sets">the day to judge, in UTC (default today)</td>
+                </tr>
+                <tr>
+                  <td data-label="Option"><code>--window &lt;days&gt;</code></td>
+                  <td data-label="What it sets">the window ending that day (default 30)</td>
+                </tr>
+                <tr>
+                  <td data-label="Option"><code>--github &lt;file&gt;</code></td>
+                  <td data-label="What it sets">
+                    a snapshot of <code>metrics fetch</code>, which fills the flake rate
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Excerpt of the output in the Aletha repository on 2026-12-03:</p>
+          <pre class="term-block"><code><span class="prompt">$</span> aletha level
+<span class="out">2026-12-03: 30 days, 2026-11-04 to 2026-12-03, 245 changes
+level 3 Parallel: 1 of 1 criteria met; unlocks auto-merge on a path allowlist, parallel agents
+  [met] revert rate ≤ 2 % over 30 days: revert_rate 0.0000 (needs &lt;= 0.02)
+reached: none (level 0 is open)
+demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)</span></code></pre>
+          <p>
+            A level counts only when every level below it is met, so a met level 3 criterion does
+            not lift a repository whose level 0 is still open.
+          </p>
+
+          <h3><code>aletha metrics</code></h3>
+          <p>
+            The measured numbers behind the levels: merged changes, reverts, evidence, and with a
+            GitHub snapshot the flake rate.
+          </p>
+          <dl class="terms">
+            <dt><code>changes</code></dt>
+            <dd>
+              <p>
+                One row per first-parent commit: pull request, revert, evidence status. Offline.
+              </p>
+              <p>
+                Options: <code>--ref</code>, <code>--github</code>, <code>--format text|csv</code>.
+              </p>
+            </dd>
+            <dt><code>summary</code></dt>
+            <dd>
+              <p>
+                One row per UTC day: revert rate, evidence share and, with a snapshot, flake rate
+                over a rolling window. Offline.
+              </p>
+              <p>
+                Options: <code>--window</code>, <code>--days</code>, <code>--github</code>,
+                <code>--format text|csv|json</code>.
+              </p>
+            </dd>
+            <dt><code>fetch</code></dt>
+            <dd>
+              <p>Writes a snapshot of merged pull requests and Actions runs from the GitHub API.</p>
+              <p>
+                Options: <code>--since</code>, <code>--repo</code>, <code>--out</code>,
+                <code>--max-calls</code>.
+              </p>
+            </dd>
+          </dl>
+        </section>
+
+        <p class="doc__aside">
+          Not in the CLI yet: the Factory module (auto-revert, signal automations, release fuzzing)
+          and turning auto-merge off by itself when the demotion rule holds.
+        </p>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="levels.html"><span>Previous</span> Maturity levels</a>
+          <a href="repository-files.html"><span>Next</span> Repository files</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

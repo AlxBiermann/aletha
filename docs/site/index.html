@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aletha: an agent is done when the gate says so</title>
+    <meta
+      name="description"
+      content="Aletha is the trust layer between a coding harness and the merge button: agents prove their work, deterministic gates decide what merges, autonomy is unlocked by measured numbers."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top" data-top>
+      <a class="mark" href="index.html" aria-label="Aletha, home" data-clear>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main" data-clear>
+        <a href="docs.html">How it works</a>
+        <a href="#levels">Levels</a>
+        <a href="#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="lead" aria-labelledby="lead-title" data-hero>
+        <canvas class="lead__field" aria-hidden="true"></canvas>
+        <div class="face" data-face data-state="mark" aria-hidden="true">
+          <span data-face-label>agent/412-…</span>
+        </div>
+        <div class="lead__grid">
+          <div class="lead__words" data-clear>
+            <h1 id="lead-title">
+              <span>An agent is done</span> <span>when the gate</span> <span>says so.</span>
+            </h1>
+            <p class="lead__sentence">
+              Aletha is the trust layer between a coding harness and the merge button. Agents prove
+              their work, deterministic gates decide what merges, and more autonomy is unlocked by
+              measured numbers, not by a setting.
+            </p>
+            <p class="lead__links">
+              <a class="button button--paper" href="docs.html">Read how it works</a>
+              <a class="link" href="https://github.com/AlxBiermann/aletha">View on GitHub</a>
+            </p>
+            <p class="lead__status">
+              <span>Pre-release: no package is published yet, the CLI runs from a checkout.</span>
+              <button class="pause" type="button" data-pause aria-pressed="false" hidden>
+                <svg viewBox="0 0 12 12" aria-hidden="true">
+                  <rect class="pause__bar" x="2" y="1" width="3" height="10" />
+                  <rect class="pause__bar" x="7" y="1" width="3" height="10" />
+                  <path class="pause__play" d="M2 1 L11 6 L2 11 Z" />
+                </svg>
+                <span data-pause-label>Pause animation</span>
+              </button>
+            </p>
+          </div>
+
+          <figure class="stage">
+            <figcaption class="visually-hidden">
+              Animation, 15 seconds, repeating. The hero is covered by a field of small boards, one
+              per ticket branch in flight. Each board has 18 lamps, one per check of the gate; they
+              light up as the checks pass, one lamp is red where a branch is held, and a board turns
+              green when its gate is. One board, the branch agent/412, opens into a large one. Its
+              stop hook runs the gate: the lamps light one after another, test is left to CI, and
+              evidence turns red because proof criterion P1 has no captured proof. The verdict line
+              reads gate: RED and the session is held. The agent captures the proof with aletha
+              evidence run P1; the command exits 0 and its transcript is written. The gate runs
+              again, every lamp turns green, and the verdict line reads gate: GREEN, the session may
+              end. The board closes back into its place in the field.
+            </figcaption>
+            <div class="gate" data-gate data-open aria-hidden="true">
+              <p class="gate__bar">
+                <span class="gate__name">agent/412-retry-on-timeout</span>
+                <span class="gate__note">stop hook</span>
+              </p>
+              <div class="gate__body">
+                <p class="ln" data-ln="cmd1" data-on>
+                  <span class="ps">$</span> aletha hook stop --harness claude
+                </p>
+                <ol class="board" data-board>
+                  <li>format</li>
+                  <li>lint</li>
+                  <li>typecheck</li>
+                  <li class="board__skip">test <span class="note">in CI</span></li>
+                  <li>boundaries</li>
+                  <li>dead-code</li>
+                  <li>repo-files</li>
+                  <li>secrets</li>
+                  <li>actions-pinned</li>
+                  <li>codeowners</li>
+                  <li>skills</li>
+                  <li>agents-md</li>
+                  <li>corrections</li>
+                  <li>feature-map</li>
+                  <li>map-drift</li>
+                  <li>ratchet</li>
+                  <li>evidence</li>
+                  <li>review</li>
+                </ol>
+                <p class="ln ln--proof" data-ln="proof" data-on>
+                  <span class="ps">$</span>
+                  <span class="cmd"
+                    ><span data-type
+                      >aletha evidence run P1 "a timed-out request is retried once" -- node
+                      scripts/retry-check.mjs</span
+                    ><span class="rest" data-rest></span
+                  ></span>
+                </p>
+                <p class="ln" data-ln="exit" data-on>
+                  <span class="ps">P1</span> exit 0, transcript .aletha/evidence/412/P1.txt
+                </p>
+                <p class="ln" data-ln="cmd2" data-on>
+                  <span class="ps">$</span> aletha hook stop --harness claude
+                </p>
+              </div>
+              <p class="verdict" data-verdict data-v="green">
+                <span class="verdict__word" data-verdict-word>gate: GREEN</span>
+                <span class="verdict__why" data-verdict-why>the session may end</span>
+              </p>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <section class="band band--paper problem" aria-labelledby="problem-title">
+        <div class="wrap">
+          <h2 class="title" id="problem-title">
+            Agents write code faster than a team can check it.
+          </h2>
+          <p class="standfirst">
+            Without verification, more agents mean more to review, not more that is merged.
+          </p>
+          <ul class="points">
+            <li>
+              <h3>Review is the bottleneck.</h3>
+              <p>People read diffs instead of seeing the result.</p>
+            </li>
+            <li>
+              <h3>Agents copy what they find.</h3>
+              <p>One workaround in the codebase becomes the template for the next ten.</p>
+            </li>
+            <li>
+              <h3>Corrections land as prose.</h3>
+              <p>
+                Rules written into <code>AGENTS.md</code> are followed unreliably, and nothing
+                enforces them.
+              </p>
+            </li>
+            <li>
+              <h3>Parallelism comes before trust.</h3>
+              <p>Many agents on a loop that produces slop produce more slop.</p>
+            </li>
+          </ul>
+          <div class="order">
+            <p class="order__lead">Aletha fixes the order.</p>
+            <ol class="order__steps">
+              <li><span class="order__n">First</span> Verification and guardrails</li>
+              <li><span class="order__n">Second</span> Parallelism and auto-merge</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section class="band band--ink story" id="process" aria-labelledby="story-title" data-story>
+        <div class="wrap story__head">
+          <h2 class="title" id="story-title">How a change moves to main</h2>
+          <p class="standfirst">
+            Follow one change from its ticket to the main branch. The same seven steps, whoever
+            writes it, and each one exists for a reason. The example is ticket 412: a request that
+            times out is retried once.
+          </p>
+        </div>
+
+        <!-- Pinned at 390: the branch and what just happened to it. The steps' text says the same. -->
+        <p class="strip" data-strip aria-hidden="true">
+          <span class="strip__name">agent/412-retry-on-timeout</span>
+          <span class="strip__label" data-strip-label>ticket #412</span>
+        </p>
+
+        <div class="wrap">
+          <div class="trail" data-trail>
+            <p class="trail__main" aria-hidden="true">main</p>
+            <div class="lane" data-lane aria-hidden="true">
+              <div class="rider" data-rider><span class="rider__n">412</span></div>
+            </div>
+
+            <ol class="trail__steps">
+              <li class="step step--first" data-step>
+                <span class="leg" aria-hidden="true">
+                  <i class="leg__main"></i><i class="leg__fork"></i><i class="leg__base"></i
+                  ><i class="leg__lit"></i><i class="leg__node"></i>
+                </span>
+                <div class="step__text">
+                  <h3><span class="step__n">1</span> Ticket</h3>
+                  <p>
+                    A ticket states its goal, the files it may change and its proof criteria, each
+                    one a command whose exit code proves it. The criteria are frozen when work
+                    starts.
+                  </p>
+                  <p class="why">
+                    <span>Why</span> "Done" is defined before the code exists, and the agent cannot
+                    move it.
+                  </p>
+                </div>
+                <div class="art art--ticket" data-art aria-hidden="true">
+                  <p class="art__cap">
+                    <span>ticket #412</span>
+                    <span class="art__badge" data-badge-out>criteria frozen</span>
+                  </p>
+                  <div class="art__body">
+                    <p class="ticket__title" data-at="0" data-badge="Ready">
+                      A timed-out request is retried once
+                    </p>
+                    <p class="kv kv--prose" data-at="0.1">
+                      <span class="k">Goal</span>
+                      <span>A request that times out is sent once more, then fails.</span>
+                    </p>
+                    <p class="kv" data-at="0.2">
+                      <span class="k">Scope</span>
+                      <span>src/http/retry.ts<br />src/http/retry.test.ts</span>
+                    </p>
+                    <p class="kv" data-at="0.32">
+                      <span class="k">P1</span><span>a timed-out request is retried once</span>
+                    </p>
+                    <p class="kv" data-at="0.42">
+                      <span class="k">P2</span><span>pnpm gate --phase static exits 0</span>
+                    </p>
+                  </div>
+                  <p
+                    class="verdict verdict--plain"
+                    data-at="0.62"
+                    data-badge="criteria frozen"
+                    data-v="plain"
+                  >
+                    <span class="verdict__word">criteria frozen</span>
+                    <span class="verdict__why">.aletha/evidence/412/criteria.json</span>
+                  </p>
+                </div>
+              </li>
+
+              <li class="step step--gate" data-step>
+                <span class="leg" aria-hidden="true">
+                  <i class="leg__main"></i><i class="leg__base"></i><i class="leg__lit"></i
+                  ><i class="leg__node"></i>
+                </span>
+                <div class="step__text">
+                  <h3><span class="step__n">2</span> Stop gate</h3>
+                  <p>
+                    The harness's stop hook runs the static checks. A session on a ticket branch
+                    cannot end on a red gate; after three red rounds the agent stops repairing and
+                    hands over to a human.
+                  </p>
+                  <p class="why">
+                    <span>Why</span> An agent that reports success on a broken tree is the most
+                    common failure.
+                  </p>
+                </div>
+                <div class="art" data-art aria-hidden="true">
+                  <p class="art__cap">
+                    <span><span class="ps">$</span> aletha hook stop --harness claude</span>
+                    <span class="art__badge" data-badge-out data-tone="red">session held</span>
+                  </p>
+                  <div class="art__body">
+                    <ol class="board board--art" data-at="0" data-badge="gate running">
+                      <li data-at="0.05" data-kind="ok">format</li>
+                      <li data-at="0.08" data-kind="ok">lint</li>
+                      <li data-at="0.11" data-kind="ok">typecheck</li>
+                      <li data-at="0.14" data-kind="skip" class="board__skip">
+                        test <span class="note">in CI</span>
+                      </li>
+                      <li data-at="0.17" data-kind="ok">boundaries</li>
+                      <li data-at="0.2" data-kind="ok">dead-code</li>
+                      <li data-at="0.23" data-kind="ok">repo-files</li>
+                      <li data-at="0.26" data-kind="ok">secrets</li>
+                      <li data-at="0.29" data-kind="ok">actions-pinned</li>
+                      <li data-at="0.32" data-kind="ok">codeowners</li>
+                      <li data-at="0.35" data-kind="ok">skills</li>
+                      <li data-at="0.38" data-kind="ok">agents-md</li>
+                      <li data-at="0.41" data-kind="ok">corrections</li>
+                      <li data-at="0.44" data-kind="ok">feature-map</li>
+                      <li data-at="0.47" data-kind="ok">map-drift</li>
+                      <li data-at="0.5" data-kind="ok">ratchet</li>
+                      <li data-at="0.53" data-kind="fail">evidence</li>
+                      <li data-at="0.56" data-kind="ok">review</li>
+                    </ol>
+                  </div>
+                  <p class="verdict" data-at="0.68" data-badge="session held" data-v="red">
+                    <span class="verdict__word">gate: RED</span>
+                    <span class="verdict__why">P1 has no captured proof</span>
+                  </p>
+                  <p class="art__foot" data-at="0.8">
+                    Red round 1 of 3. The session cannot end here.
+                  </p>
+                </div>
+              </li>
+
+              <li class="step" data-step>
+                <span class="leg" aria-hidden="true">
+                  <i class="leg__main"></i><i class="leg__base"></i><i class="leg__lit"></i
+                  ><i class="leg__node"></i>
+                </span>
+                <div class="step__text">
+                  <h3><span class="step__n">3</span> Evidence</h3>
+                  <p>
+                    <code>aletha evidence run P1 "&lt;claim&gt;" -- &lt;command&gt;</code> records
+                    the command, its exit code and its transcript under
+                    <code>.aletha/evidence/&lt;ticket&gt;/</code>. CI runs every proof again on a
+                    clean checkout.
+                  </p>
+                  <p class="why"><span>Why</span> A proof nobody can re-run is a claim.</p>
+                </div>
+                <div class="art" data-art aria-hidden="true">
+                  <p class="art__cap">
+                    <span><span class="ps">$</span> aletha evidence run P1</span>
+                    <span class="art__badge" data-badge-out data-tone="green">gate green</span>
+                  </p>
+                  <div class="art__body">
+                    <p class="kv" data-at="0" data-badge="capturing P1">
+                      <span class="k">claim</span><span>a timed-out request is retried once</span>
+                    </p>
+                    <p class="kv" data-at="0.1">
+                      <span class="k">command</span><span>node scripts/retry-check.mjs</span>
+                    </p>
+                    <p class="kv" data-at="0.22"><span class="k">exit</span><span>0</span></p>
+                    <p class="kv" data-at="0.3" data-badge="P1 captured">
+                      <span class="k">transcript</span><span>.aletha/evidence/412/P1.txt</span>
+                    </p>
+                    <p class="art__cmd" data-at="0.44" data-badge="gate running">
+                      <span class="ps">$</span> aletha hook stop --harness claude
+                    </p>
+                    <ol class="board board--one">
+                      <li data-at="0.54" data-kind="ok">evidence</li>
+                    </ol>
+                  </div>
+                  <p class="verdict" data-at="0.66" data-badge="gate green" data-v="green">
+                    <span class="verdict__word">gate: GREEN</span>
+                    <span class="verdict__why">the session may end</span>
+                  </p>
+                </div>
+              </li>
+
+              <li class="step" data-step>
+                <span class="leg" aria-hidden="true">
+                  <i class="leg__main"></i><i class="leg__base"></i><i class="leg__lit"></i
+                  ><i class="leg__node"></i>
+                </span>
+                <div class="step__text">
+                  <h3><span class="step__n">4</span> Review</h3>
+                  <p>
+                    A second agent reviews the diff against a checklist. Every blocker and major
+                    finding is fixed, ticketed or refused with a reason, on record.
+                  </p>
+                  <p class="why"><span>Why</span> The author does not grade its own work.</p>
+                </div>
+                <div class="art" data-art aria-hidden="true">
+                  <p class="art__cap">
+                    <span>review of agent/412-retry-on-timeout</span>
+                    <span class="art__badge" data-badge-out data-tone="green">on record</span>
+                  </p>
+                  <div class="art__body">
+                    <p class="find" data-at="0" data-badge="in review">
+                      <span class="k">major</span>
+                      <span>retry count read from a literal</span>
+                      <span class="st" data-at="0.36" data-pending="open"
+                        ><span>fixed in a91f2c0</span></span
+                      >
+                    </p>
+                    <p class="find" data-at="0.12">
+                      <span class="k">minor</span>
+                      <span>log line repeats the request URL</span>
+                      <span class="st" data-at="0.46" data-pending="open"
+                        ><span>ticketed as #418</span></span
+                      >
+                    </p>
+                    <p class="find" data-at="0.24">
+                      <span class="k">nit</span>
+                      <span>call it "tries", not "attempts"</span>
+                      <span class="st" data-at="0.56" data-pending="open"
+                        ><span>refused: the HTTP client says attempts</span></span
+                      >
+                    </p>
+                  </div>
+                  <p class="verdict" data-at="0.7" data-badge="on record" data-v="green">
+                    <span class="verdict__word">every finding answered</span>
+                    <span class="verdict__why">on record</span>
+                  </p>
+                </div>
+              </li>
+
+              <li class="step step--gate" data-step>
+                <span class="leg" aria-hidden="true">
+                  <i class="leg__main"></i><i class="leg__base"></i><i class="leg__lit"></i
+                  ><i class="leg__node"></i>
+                </span>
+                <div class="step__text">
+                  <h3><span class="step__n">5</span> CI</h3>
+                  <p>
+                    Two required jobs judge the pull request: <code>gate</code> runs the default
+                    branch's gate tools and policy over the PR's tree, <code>gate-exec</code> runs
+                    the PR's tests and proofs without a token.
+                  </p>
+                  <p class="why">
+                    <span>Why</span> A pull request cannot loosen the gate that judges it.
+                  </p>
+                </div>
+                <div class="art" data-art aria-hidden="true">
+                  <p class="art__cap">
+                    <span>PR #413 into main</span>
+                    <span class="art__badge" data-badge-out data-tone="green">checks green</span>
+                  </p>
+                  <div class="art__body">
+                    <p class="job" data-at="0" data-badge="checks running">
+                      <span class="k">gate</span>
+                      <span>main's gate tools and policy, over this tree</span>
+                      <span class="st" data-at="0.34" data-pending="running"
+                        ><span>passed</span></span
+                      >
+                    </p>
+                    <p class="job" data-at="0.1">
+                      <span class="k">gate-exec</span>
+                      <span>tests and proofs, no token</span>
+                      <span class="st" data-at="0.6" data-pending="running"
+                        ><span>passed</span></span
+                      >
+                    </p>
+                    <p class="job job--sub" data-at="0.42">
+                      <span class="k">P1</span>
+                      <span>node scripts/retry-check.mjs</span>
+                      <span class="st"><span>exit 0, again</span></span>
+                    </p>
+                    <p class="job job--sub" data-at="0.5">
+                      <span class="k">P2</span>
+                      <span>pnpm gate --phase static</span>
+                      <span class="st"><span>exit 0, again</span></span>
+                    </p>
+                  </div>
+                  <p class="verdict" data-at="0.7" data-badge="checks green" data-v="green">
+                    <span class="verdict__word">required checks green</span>
+                    <span class="verdict__why">judged by main's gate</span>
+                  </p>
+                </div>
+              </li>
+
+              <li class="step step--merge" data-step>
+                <span class="leg" aria-hidden="true">
+                  <i class="leg__main"></i><i class="leg__base"></i><i class="leg__lit"></i
+                  ><i class="leg__merge"></i><i class="leg__node"></i>
+                </span>
+                <div class="step__text">
+                  <h3><span class="step__n">6</span> Merge</h3>
+                  <p>
+                    A PR that stays inside the paths agents may change (<code>agentPaths</code> in
+                    <code>.aletha/policy.json</code>) merges by itself when the checks are green.
+                    Gates, hooks, workflows, lint config, policy and agent instructions are
+                    protected paths and wait for the code owner.
+                  </p>
+                  <p class="why"><span>Why</span> Agents do not change their own gates.</p>
+                </div>
+                <div class="art" data-art aria-hidden="true">
+                  <p class="art__cap">
+                    <span>changed files against agentPaths</span>
+                    <span class="art__badge" data-badge-out data-tone="green">merged</span>
+                  </p>
+                  <div class="art__body">
+                    <p class="job job--file" data-at="0" data-badge="path check">
+                      <span class="k">M</span><span>src/http/retry.ts</span>
+                      <span class="st" data-at="0.2" data-pending="…"><span>agent path</span></span>
+                    </p>
+                    <p class="job job--file" data-at="0.06">
+                      <span class="k">A</span><span>src/http/retry.test.ts</span>
+                      <span class="st" data-at="0.26" data-pending="…"
+                        ><span>agent path</span></span
+                      >
+                    </p>
+                    <p class="job job--file" data-at="0.12">
+                      <span class="k">A</span><span>.aletha/evidence/412/</span>
+                      <span class="st" data-at="0.32" data-pending="…"
+                        ><span>agent path</span></span
+                      >
+                    </p>
+                    <p class="art__cmd" data-at="0.42">
+                      protected-paths: no protected paths touched
+                    </p>
+                    <p class="art__cmd" data-at="0.5" data-badge="auto-merge armed">
+                      auto-merge armed
+                    </p>
+                  </div>
+                  <p class="verdict" data-at="0.62" data-badge="merged" data-v="green" data-merge>
+                    <span class="verdict__word">merged into main</span>
+                    <span class="verdict__why">by itself</span>
+                  </p>
+                  <p class="art__foot" data-at="0.8">
+                    A pull request that touches <span class="held">.github/workflows/</span> stops
+                    here and waits for the code owner.
+                  </p>
+                </div>
+              </li>
+
+              <li class="step step--main" data-step>
+                <span class="leg" aria-hidden="true">
+                  <i class="leg__main"></i><i class="leg__node"></i>
+                </span>
+                <div class="step__text">
+                  <h3><span class="step__n">7</span> Corrections</h3>
+                  <p>
+                    Review findings, reverts and workaround comments are collected in
+                    <code>.aletha/corrections.jsonl</code>. A mistake seen twice becomes a class and
+                    gets a check in the lowest layer that can hold it. The check must fail on the
+                    earlier mistake before it is accepted.
+                  </p>
+                  <p class="why"><span>Why</span> A rule without an enforcer is a defect.</p>
+                </div>
+                <div class="art" data-art aria-hidden="true">
+                  <p class="art__cap">
+                    <span>.aletha/corrections.jsonl</span>
+                    <span class="art__badge" data-badge-out data-tone="green">enforced</span>
+                  </p>
+                  <div class="art__body">
+                    <p class="art__cmd" data-at="0" data-badge="correction recorded">
+                      <span class="ps">$</span> aletha correct collect
+                    </p>
+                    <p class="art__json" data-at="0.08">
+                      + {"class": "literal-config-value", "source": "review of PR #413", "rule":
+                      null}
+                    </p>
+                    <p class="art__cmd" data-at="0.22">
+                      <span class="ps">$</span> aletha correct report
+                    </p>
+                    <p class="art__cmd" data-at="0.3" data-badge="seen twice">
+                      literal-config-value 2
+                    </p>
+                    <p class="ladder" data-at="0.4">
+                      <span>architecture</span><span>types</span
+                      ><span class="ladder__pick">lint</span><span>test</span><span>prose</span>
+                    </p>
+                    <p class="art__cmd" data-at="0.5" data-badge="proving the check">
+                      <span class="ps">$</span> aletha correct propose
+                      .aletha/proposals/literal-config-value.json
+                    </p>
+                    <p class="job" data-at="0.58">
+                      <span class="k">3e1c9a0</span><span>the earlier mistake</span>
+                      <span class="st st--held"><span>exit 1</span></span>
+                    </p>
+                    <p class="job" data-at="0.64">
+                      <span class="k">tree</span><span>the working tree</span>
+                      <span class="st"><span>exit 0</span></span>
+                    </p>
+                  </div>
+                  <p class="verdict" data-at="0.76" data-badge="enforced" data-v="green">
+                    <span class="verdict__word">"rule": "gate:lint"</span>
+                    <span class="verdict__why">the class has an enforcer</span>
+                  </p>
+                </div>
+              </li>
+            </ol>
+
+            <p class="trail__next">
+              <span class="leg" aria-hidden="true">
+                <i class="leg__main"></i><i class="leg__fork leg__fork--next"></i>
+              </span>
+              The next ticket starts with one more check.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band band--paper rules" aria-labelledby="rules-title">
+        <div class="wrap">
+          <h2 class="title" id="rules-title">A rule without an enforcer is a defect.</h2>
+          <p class="standfirst">Add the enforcer or delete the rule.</p>
+          <div class="rules__grid">
+            <div class="rules__text">
+              <h3>Structure before prose</h3>
+              <p>
+                Aletha has no model of its own. Everything checkable is CLI code: schema, lint,
+                drift, ratchet, gate, metrics. Everything that needs judgment is a skill your
+                harness runs, and the CLI validates its result. The repository's files are the
+                contracts.
+              </p>
+              <h3>Corrections become checks</h3>
+              <p>
+                A mistake seen twice gets a check in the lowest layer that can hold it, and the
+                check has to fail on the earlier mistake first.
+              </p>
+              <ol class="layers" aria-label="Layers, lowest first">
+                <li>architecture</li>
+                <li>types</li>
+                <li>lint</li>
+                <li>test</li>
+                <li>prose, last</li>
+              </ol>
+            </div>
+            <div class="rules__table">
+              <table>
+                <caption>
+                  From the rule table in this repository's
+                  <code>AGENTS.md</code>
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Rule</th>
+                    <th scope="col">Enforced by</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Code is formatted, lint-clean, type-safe, tested</td>
+                    <td>
+                      <code>gate:format</code> <code>gate:lint</code> <code>gate:typecheck</code>
+                      <code>gate:test</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Every proof criterion has a captured, current, re-runnable proof</td>
+                    <td><code>gate:evidence</code> <code>ci:gate-exec</code></td>
+                  </tr>
+                  <tr>
+                    <td>Code changes are reviewed by a second agent before ship</td>
+                    <td><code>gate:review</code></td>
+                  </tr>
+                  <tr>
+                    <td>No secrets in files git would commit, evidence transcripts included</td>
+                    <td><code>gate:secrets</code></td>
+                  </tr>
+                  <tr>
+                    <td>No push on a red gate; no direct push to main</td>
+                    <td><code>.githooks/pre-push</code> <code>ci:gate</code></td>
+                  </tr>
+                  <tr>
+                    <td>Rules here name a real enforcer; this file stays under 120 lines</td>
+                    <td><code>gate:agents-md</code></td>
+                  </tr>
+                </tbody>
+              </table>
+              <p class="checks">
+                The 18 checks of <code>.aletha/gate.json</code> in this repository:
+                <code>format</code>, <code>lint</code>, <code>typecheck</code>, <code>test</code>,
+                <code>boundaries</code>, <code>dead-code</code>, <code>repo-files</code>,
+                <code>secrets</code>, <code>actions-pinned</code>, <code>codeowners</code>,
+                <code>skills</code>, <code>agents-md</code>, <code>corrections</code>,
+                <code>feature-map</code>, <code>map-drift</code>, <code>ratchet</code>,
+                <code>evidence</code>, <code>review</code>.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band band--mist levels" id="levels" aria-labelledby="levels-title">
+        <div class="wrap">
+          <h2 class="title" id="levels-title">Autonomy is earned per repository.</h2>
+          <p class="standfirst">
+            <code>aletha level</code> prints every criterion with its measured value and the level
+            the repository reaches. Aletha proposes a promotion once all criteria hold over the
+            stated period; the tech lead confirms.
+          </p>
+          <ol class="stairs" start="0">
+            <li class="stair" style="--n: 0">
+              <div class="stair__riser"><span class="stair__n">0</span></div>
+              <div class="stair__text">
+                <h3>Verified</h3>
+                <p>The verify skill ran end to end; first PR with evidence merged.</p>
+              </div>
+            </li>
+            <li class="stair" style="--n: 1">
+              <div class="stair__riser"><span class="stair__n">1</span></div>
+              <div class="stair__text">
+                <h3>Guarded</h3>
+                <p>Presets in baseline mode; stop gate and required checks active.</p>
+              </div>
+            </li>
+            <li class="stair" style="--n: 2">
+              <div class="stair__riser"><span class="stair__n">2</span></div>
+              <div class="stair__text">
+                <h3>Proven</h3>
+                <p>
+                  Evidence share ≥ 90 %; ≥ 1 correction class enforced as a check; flake rate &lt; 2
+                  %.
+                </p>
+              </div>
+            </li>
+            <li class="stair stair--unlock" style="--n: 3">
+              <div class="stair__riser"><span class="stair__n">3</span></div>
+              <div class="stair__text">
+                <h3>Parallel</h3>
+                <p>Revert rate ≤ 2 % over 30 days.</p>
+                <p class="stair__unlocks">
+                  Unlocks auto-merge on a path allowlist and parallel agents.
+                </p>
+              </div>
+            </li>
+            <li class="stair stair--open" style="--n: 4">
+              <div class="stair__riser"><span class="stair__n">4</span></div>
+              <div class="stair__text">
+                <h3>Factory</h3>
+                <p>No criteria defined yet, so it is never reached.</p>
+                <p class="stair__unlocks">Unlocks signal automations and release fuzzing.</p>
+              </div>
+            </li>
+          </ol>
+          <div class="demotion">
+            <h3>The demotion rule</h3>
+            <p>
+              Back to level 2 when the revert rate over 30 days exceeds 2 % or the flake rate rises
+              above 2 %. <code>aletha level</code> reports when it holds; switching auto-merge off
+              by itself is not built yet. Protected paths stay with humans at every level.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band band--paper modules" aria-labelledby="modules-title">
+        <div class="wrap">
+          <h2 class="title" id="modules-title">What runs today</h2>
+          <p class="standfirst">
+            The MVP covers levels 0 to 2. Everything below runs from the sources in the repository.
+          </p>
+          <dl class="modules__list">
+            <div>
+              <dt>Verify</dt>
+              <dd>
+                A generated <code>verify-&lt;app&gt;</code> skill launches the app, drives real user
+                paths in a browser and collects evidence. A feature map says what each path covers
+                and goes red when code changes without it.
+              </dd>
+              <dd class="cmds">
+                <code>aletha verify</code> <code>aletha drive</code> <code>aletha map</code>
+                <code>aletha evidence</code> <code>aletha skills</code>
+              </dd>
+            </div>
+            <div>
+              <dt>Guardrails</dt>
+              <dd>
+                Lint presets for React, Electron, Node and tests whose messages name the fix; a
+                baseline of existing violations that may only shrink.
+              </dd>
+              <dd class="cmds"><code>@aletha/eslint-plugin</code> <code>aletha ratchet</code></dd>
+            </div>
+            <div>
+              <dt>Loop</dt>
+              <dd>
+                The correction queue: record mistakes, collect them from history and GitHub reviews,
+                find classes, prove a proposed check.
+              </dd>
+              <dd class="cmds"><code>aletha correct</code></dd>
+            </div>
+            <div>
+              <dt>Gates</dt>
+              <dd>
+                Sets a repository up, runs the checks of <code>.aletha/gate.json</code>, stop hooks,
+                the pull-request workflow, protected paths.
+              </dd>
+              <dd class="cmds">
+                <code>aletha init</code> <code>aletha gate</code> <code>aletha hook</code>
+                <code>aletha policy</code>
+              </dd>
+            </div>
+            <div>
+              <dt>Cockpit</dt>
+              <dd>
+                Levels and metrics on the command line: revert rate, evidence share, flake rate,
+                lead time, CI minutes.
+              </dd>
+              <dd class="cmds"><code>aletha level</code> <code>aletha metrics</code></dd>
+            </div>
+            <div class="modules__later">
+              <dt>Factory</dt>
+              <dd>
+                Not built: auto-revert, signal automations and release fuzzing come after the MVP.
+              </dd>
+              <dd class="cmds">no command yet</dd>
+            </div>
+          </dl>
+          <div class="harnesses">
+            <p>
+              Aletha has no model and no agent of its own. Its stop hooks run in the harness a team
+              already uses:
+            </p>
+            <ul>
+              <li>Claude Code</li>
+              <li>Cursor</li>
+              <li>Codex</li>
+              <li>omp</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="band band--ink closing" id="status" aria-labelledby="status-title">
+        <div class="wrap">
+          <h2 id="status-title">Pre-release.</h2>
+          <div class="closing__text">
+            <p>
+              Version 0.0.0. No package is published yet, so there is no install line: the CLI runs
+              from a checkout of the repository, which is private for now.
+            </p>
+            <p>This repository is built by agents under the process it ships.</p>
+            <p class="closing__links">
+              <a class="button button--paper" href="docs.html">Read how it works</a>
+              <a class="link" href="https://github.com/AlxBiermann/aletha">View on GitHub</a>
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="docs.html">How it works</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

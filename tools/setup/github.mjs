@@ -3,10 +3,11 @@
 //   node tools/setup/github.mjs --apply          apply the expected files, then diff again
 //   node tools/setup/github.mjs --offline-check  validate the expected files, no network
 // Expected: `.github/ruleset-main.json` (compared through tools/lib/ruleset.mjs) and
-// `.github/repo-settings.json`. Live: REST through `gh api` with the caller's login. `--apply` writes
-// only with a user token that administers the repository and sees the rulesets' bypass actors, so
-// the App's installation token and the Actions token are refused before any write. Agents never run
-// `--apply` (tools/hooks/command-guard.mjs denies it); see docs/architecture/ruleset.md.
+// `.github/repo-settings.json` (repository, Actions and Pages settings). Live: REST through
+// `gh api` with the caller's login. `--apply` writes only with a user token that administers the
+// repository and sees the rulesets' bypass actors, so the App's installation token and the Actions
+// token are refused before any write. Agents never run `--apply` (tools/hooks/command-guard.mjs
+// denies it); see docs/architecture/ruleset.md.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadPolicy } from "../lib/policy.mjs";
@@ -48,6 +49,11 @@ const SETTINGS_SHAPE = {
   actions: {
     default_workflow_permissions: ["read", "write"],
     can_approve_pull_request_reviews: "boolean",
+  },
+  // The website in docs/site/ is deployed by .github/workflows/pages.yml, so Pages builds from a
+  // workflow, not from a branch.
+  pages: {
+    build_type: ["workflow"],
   },
 };
 // GitHub accepts the squash commit title and message only as a valid pair, so both are sent.
@@ -116,6 +122,15 @@ function lastLines(text) {
   return text.trim().split("\n").slice(-3).join(" ");
 }
 
+/** The JSON a read answered; throws naming the call. */
+function parseAnswer(result, name) {
+  try {
+    return JSON.parse(result.stdout);
+  } catch {
+    throw new Error(`${name} did not answer JSON`);
+  }
+}
+
 /** One REST call through `gh api`; throws naming the call. Reads must answer JSON. */
 function api(gh, method, endpoint, body) {
   const name = `${method} ${endpoint.split("?")[0]}`;
@@ -123,12 +138,7 @@ function api(gh, method, endpoint, body) {
   if (body !== undefined) args.push("--input", "-");
   const result = gh(args, body === undefined ? undefined : JSON.stringify(body));
   if (result.code !== 0) throw new Error(`${name} failed: ${lastLines(result.out)}`);
-  if (method !== "GET") return null;
-  try {
-    return JSON.parse(result.stdout);
-  } catch {
-    throw new Error(`${name} did not answer JSON`);
-  }
+  return method === "GET" ? parseAnswer(result, name) : null;
 }
 
 function requireFields(json, keys, name) {
@@ -137,6 +147,17 @@ function requireFields(json, keys, name) {
     if (!Object.hasOwn(json, key)) throw new Error(`${name} has no field ${key}`);
   }
   return json;
+}
+
+/** The Pages site, or null when Pages is off (GitHub answers 404); other failures throw. */
+function readPages(gh, repo) {
+  const name = `GET repos/${repo}/pages`;
+  const result = gh(["api", "-X", "GET", `repos/${repo}/pages`]);
+  if (result.code !== 0) {
+    if (/\(HTTP 404\)/.test(result.out)) return null;
+    throw new Error(`${name} failed: ${lastLines(result.out)}`);
+  }
+  return requireFields(parseAnswer(result, name), ["build_type"], name);
 }
 
 function getRepository(gh, repo) {
@@ -184,11 +205,12 @@ function readRuleset(gh, repo, id) {
   return json;
 }
 
-/** Everything but the repository: Actions settings, the branch rules and the rulesets. */
+/** Everything but the repository: Actions and Pages settings, the branch rules and the rulesets. */
 function readRest(gh, repo, settings) {
   const actionsName = `GET repos/${repo}/actions/permissions/workflow`;
   const actions = api(gh, "GET", `repos/${repo}/actions/permissions/workflow`);
   requireFields(actions, Object.keys(settings.actions), actionsName);
+  const pages = readPages(gh, repo);
   const rules = api(gh, "GET", `repos/${repo}/rules/branches/${RULESET_BRANCH}?per_page=100`);
   const applied = appliedIds(rules, `GET repos/${repo}/rules/branches/${RULESET_BRANCH}`);
   const listName = `GET repos/${repo}/rulesets`;
@@ -196,7 +218,7 @@ function readRest(gh, repo, settings) {
   const ids = main === null || applied.includes(main.id) ? applied : [...applied, main.id];
   const rulesets = ids.map((id) => readRuleset(gh, repo, id));
   const mainRuleset = main === null ? null : rulesets[ids.indexOf(main.id)];
-  return { actions, rules, applied: rulesets.slice(0, applied.length), main: mainRuleset };
+  return { actions, pages, rules, applied: rulesets.slice(0, applied.length), main: mainRuleset };
 }
 
 function settingDiffs(section, expected, live) {
@@ -206,6 +228,12 @@ function settingDiffs(section, expected, live) {
       key,
       line: `${section}.${key}: live ${show(live[key])}, expected ${show(value)}`,
     }));
+}
+
+/** Pages off is one difference; otherwise its keys compare like the other sections. */
+function pagesDiffs(expected, live) {
+  if (live !== null) return settingDiffs("pages", expected, live);
+  return [{ key: "build_type", line: `pages: live off, expected ${show(expected.build_type)}` }];
 }
 
 /** The bypass actors of `rulesets`, or the reason they are hidden from this token. */
@@ -259,10 +287,11 @@ function rulesetNotes(expected, rules) {
 function diffState(expected, live) {
   const repository = settingDiffs("repository", expected.settings.repository, live.repository);
   const actions = settingDiffs("actions", expected.settings.actions, live.actions);
+  const pages = pagesDiffs(expected.settings.pages, live.pages);
   const ruleset = rulesetDiffs(expected.ruleset, live);
-  const lines = [...ruleset, ...repository.map((d) => d.line), ...actions.map((d) => d.line)];
+  const lines = [...ruleset, ...[...repository, ...actions, ...pages].map((d) => d.line)];
   const notes = rulesetNotes(expected.ruleset, live.rules);
-  return { repository, actions, ruleset, lines, notes };
+  return { repository, actions, pages, ruleset, lines, notes };
 }
 
 function mergedChecks(live, expected) {
@@ -339,6 +368,12 @@ function planWrites(expected, live, diff, repo) {
         ? { method: "POST", endpoint: `repos/${repo}/rulesets` }
         : { method: "PUT", endpoint: `repos/${repo}/rulesets/${live.main.id}` };
     writes.push({ item: "ruleset", ...write, body });
+  }
+  if (diff.pages.length > 0) {
+    // POST creates the Pages site, PUT changes the build type of an existing one.
+    const method = live.pages === null ? "POST" : "PUT";
+    const endpoint = `repos/${repo}/pages`;
+    writes.push({ item: "pages", method, endpoint, body: expected.settings.pages });
   }
   return writes;
 }

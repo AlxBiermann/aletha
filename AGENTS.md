@@ -90,7 +90,8 @@ instructions (`AGENTS.md`, at any depth); skill entry files and scripts (`.agent
 `**/scripts/**`) and the reviewer's checklist (`.agents/skills/review-pr/references/**`: a change to
 it waits for the owner); every pnpm lockfile, workspace file, pnpmfile and `.npmrc` at any depth (so
 every dependency change) and each reference fixture's manifest (`fixtures/reference/*/package.json`);
-`docs/prd.md` and any `CODEOWNERS`. Everything outside `agentPaths` (same file) needs a human
+`docs/prd.md`, the public website (`docs/site/`) and any `CODEOWNERS`. Everything outside
+`agentPaths` (same file) needs a human
 too: the allowlist (`packages/`, `fixtures/`, `docs/`, skill `features/` and `references/`, the
 `verify-aletha` driver files `drivers/*.mjs`, evidence, `.aletha/corrections.jsonl`,
 `.aletha/baseline.json`, `README.md`) matches case-sensitively, and protected names inside it stay

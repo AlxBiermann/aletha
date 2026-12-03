@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Corrections: Aletha docs</title>
+    <meta
+      name="description"
+      content="How Aletha turns repeated mistakes into checks: where corrections come from, the queue .aletha/corrections.jsonl, the aletha correct commands, and why a proposed check must fail on the old mistake first."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html" aria-current="page">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#loop">The loop</a></li>
+          <li><a href="#signals">Where corrections come from</a></li>
+          <li><a href="#queue">The queue</a></li>
+          <li><a href="#commands">The commands</a></li>
+          <li><a href="#twice">Seen twice</a></li>
+          <li><a href="#layers">The lowest layer</a></li>
+          <li><a href="#propose">Fail first, then pass</a></li>
+          <li><a href="#skill">The correct skill</a></li>
+          <li><a href="#why">Why</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>Corrections</h1>
+          <p class="doc__lead">
+            Review findings, reverts and workaround comments are collected in one queue. A mistake
+            seen twice becomes a class, and the class gets a check in the lowest layer that can hold
+            it. The check is accepted only after it fails on the old mistake and passes on today's
+            tree.
+          </p>
+        </header>
+
+        <section class="dsec" id="loop" aria-labelledby="loop-title">
+          <h2 id="loop-title">The loop</h2>
+          <p>Every correction goes through the same steps, on one file:</p>
+          <ol class="olist">
+            <li>
+              <strong>Signal.</strong> <code>aletha correct collect</code> finds it in history, or
+              someone records it with <code>aletha correct add</code>.
+            </li>
+            <li>
+              <strong>Unclassified entry.</strong> It enters
+              <code>.aletha/corrections.jsonl</code> with the class <code>unclassified</code>.
+            </li>
+            <li>
+              <strong>Class.</strong> An agent or a human triages it: the same kind of mistake as an
+              existing class, a new class, or <code>dismissed</code>.
+            </li>
+            <li>
+              <strong>Proposal.</strong> A class with two occurrences and no rule gets a proposed
+              check, which <code>aletha correct propose</code> proves.
+            </li>
+            <li>
+              <strong>Enforced.</strong> The code owner merges the check; the class's entries name
+              it as their <code>rule</code>.
+            </li>
+          </ol>
+        </section>
+
+        <section class="dsec" id="signals" aria-labelledby="signals-title">
+          <h2 id="signals-title">Where corrections come from</h2>
+          <p>
+            A signal is a hint that something went wrong, not yet a kind of mistake. Its note starts
+            with the kind of signal.
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Signal</th>
+                  <th scope="col">Read from</th>
+                  <th scope="col">Note starts with</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Signal">a revert commit</td>
+                  <td data-label="Read from"><code>main</code>'s history</td>
+                  <td data-label="Note starts with"><code>revert: </code></td>
+                </tr>
+                <tr>
+                  <td data-label="Signal">an added workaround comment</td>
+                  <td data-label="Read from">
+                    <code>main</code>'s history, outside the evidence folder
+                  </td>
+                  <td data-label="Note starts with"><code>workaround comment: </code></td>
+                </tr>
+                <tr>
+                  <td data-label="Signal">
+                    a blocker or major review finding, whatever its answer
+                  </td>
+                  <td data-label="Read from">the review records each commit added</td>
+                  <td data-label="Note starts with"><code>review finding: </code></td>
+                </tr>
+                <tr>
+                  <td data-label="Signal">an agent PR closed without merge</td>
+                  <td data-label="Read from">a GitHub snapshot</td>
+                  <td data-label="Note starts with"><code>closed agent PR: </code></td>
+                </tr>
+                <tr>
+                  <td data-label="Signal">a human's review requesting changes on an agent PR</td>
+                  <td data-label="Read from">a GitHub snapshot</td>
+                  <td data-label="Note starts with"><code>changes requested: </code></td>
+                </tr>
+                <tr>
+                  <td data-label="Signal">a review thread a human started on an agent PR</td>
+                  <td data-label="Read from">a GitHub snapshot</td>
+                  <td data-label="Note starts with"><code>review comment: </code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Minor and nit findings are left out. A GitHub snapshot holds links and metadata only, no
+            comment text and no logins; triage opens the link and reads the review there.
+          </p>
+        </section>
+
+        <section class="dsec" id="queue" aria-labelledby="queue-title">
+          <h2 id="queue-title">The queue</h2>
+          <p>
+            <code>.aletha/corrections.jsonl</code> holds one JSON object per line. It is an agent
+            path, so a PR that only adds or triages lines merges without the owner. A real line from
+            this repository:
+          </p>
+          <pre class="term-block"><code>{"date":"2026-11-17","class":"guard-parses-shell-loosely",
+ "source":"https://github.com/AlxBiermann/aletha/issues/46",
+ "note":"The command guard read shell keywords, gh flags before subcommands, …",
+ "rule":"hook:command-guard"}</code></pre>
+          <dl class="terms">
+            <dt><code>date</code></dt>
+            <dd>The day of the signal, <code>YYYY-MM-DD</code>.</dd>
+            <dt><code>class</code></dt>
+            <dd>
+              A kebab-case name for the kind of mistake, or one of the two reserved classes:
+              <code>unclassified</code> (waiting for triage) and <code>dismissed</code> (no
+              mistake).
+            </dd>
+            <dt><code>source</code></dt>
+            <dd>
+              The PR, issue or commit URL. It is the one key that removes duplicates: a source
+              already queued is never queued again, whatever its class.
+            </dd>
+            <dt><code>note</code></dt>
+            <dd>One sentence about the mistake.</dd>
+            <dt><code>rule</code></dt>
+            <dd>
+              <code>null</code> until a check enforces the class, then that enforcer, such as
+              <code>gate:lint</code> or a file.
+            </dd>
+          </dl>
+          <p>
+            A triaged line is never deleted: the next collect would add its signal again. The file
+            merges with <code>merge=union</code>, so two branches that both add lines never
+            conflict.
+          </p>
+        </section>
+
+        <section class="dsec" id="commands" aria-labelledby="commands-title">
+          <h2 id="commands-title">The commands</h2>
+          <dl class="terms">
+            <dt><code>aletha correct add</code></dt>
+            <dd>
+              Appends one entry with today's date and rule <code>null</code>, from
+              <code>--class</code>, <code>--source</code> and <code>--note</code>.
+            </dd>
+            <dt><code>aletha correct check</code></dt>
+            <dd>
+              Validates the queue: one <code>&lt;file&gt;:&lt;line&gt;: &lt;problem&gt;</code> line
+              per problem and exit 1, or <code>corrections ok: &lt;n&gt; line(s)</code>. The gate
+              check <code>corrections</code> runs it.
+            </dd>
+            <dt><code>aletha correct collect</code></dt>
+            <dd>
+              Queues the signals on <code>main</code> since <code>--since</code> as unclassified;
+              with <code>--github &lt;file&gt;</code> also those of a snapshot.
+            </dd>
+            <dt><code>aletha correct report</code></dt>
+            <dd>
+              Prints <code>&lt;class&gt; &lt;count&gt;</code> for each class with two or more
+              distinct occurrences and no rule, then the unclassified count.
+            </dd>
+            <dt><code>aletha correct propose &lt;file&gt;</code></dt>
+            <dd>
+              Validates a proposal against the queue and history, then runs its check in temporary
+              copies; <code>--no-run</code> validates only.
+            </dd>
+            <dt><code>aletha correct fetch</code></dt>
+            <dd>
+              Writes the GitHub snapshot of pull requests, reviews and review threads. The only
+              correct command that goes online, with <code>GITHUB_TOKEN</code> or
+              <code>GH_TOKEN</code>.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="dsec" id="twice" aria-labelledby="twice-title">
+          <h2 id="twice-title">Seen twice</h2>
+          <p>
+            One mistake can be an accident; the same mistake twice is a pattern the codebase now
+            teaches. So a class needs two occurrences before it gets a check, and an occurrence is
+            an incident, not an entry.
+          </p>
+          <ul class="rests">
+            <li>A review comment and a requested change on one pull request count once.</li>
+            <li>Every finding of one review record counts as its ticket, once.</li>
+            <li>Two failures on the same day in two issues count twice.</li>
+          </ul>
+          <p>
+            <code>report</code> and <code>propose</code> use the same count, so
+            <code>report</code> never lists a class that <code>propose</code> would refuse as too
+            few.
+          </p>
+        </section>
+
+        <section class="dsec" id="layers" aria-labelledby="layers-title">
+          <h2 id="layers-title">The lowest layer that can hold it</h2>
+          <p>
+            A rule is only as good as the thing that stops it being broken. The proposal names the
+            first level in this order that can hold the rule:
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Level</th>
+                  <th scope="col">The mistake fails because</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Level"><code>architecture</code></td>
+                  <td data-label="The mistake fails because">
+                    there is one owner and one way; the wrong import fails
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Level"><code>type</code></td>
+                  <td data-label="The mistake fails because">the types do not allow it</td>
+                </tr>
+                <tr>
+                  <td data-label="Level"><code>lint</code></td>
+                  <td data-label="The mistake fails because">
+                    a lint rule reports it, with a message that names the fix
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Level"><code>ci</code></td>
+                  <td data-label="The mistake fails because">a gate check or CI job turns red</td>
+                </tr>
+                <tr>
+                  <td data-label="Level"><code>test</code></td>
+                  <td data-label="The mistake fails because">a test fails</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Prose is no level: text cannot fail at a commit. When only skill text can hold a rule, a
+            chore ticket writes it and sets the entries' <code>rule</code> to that file.
+            <code>AGENTS.md</code> keeps prose for judgment calls, and its table pairs each rule
+            with the check that enforces it.
+          </p>
+        </section>
+
+        <section class="dsec" id="propose" aria-labelledby="propose-title">
+          <h2 id="propose-title">Fail first, then pass</h2>
+          <p>
+            A proposal is a file, <code>.aletha/proposals/&lt;class&gt;.json</code>. This is the
+            worked example from the <code>correct</code> skill, kept under
+            <code>fixtures/corrections/proposals/</code>:
+          </p>
+          <pre class="term-block"><code>{
+  "schema": 1,
+  "class": "test-timeout-under-load",
+  "level": "ci",
+  "sources": ["https://github.com/AlxBiermann/aletha/issues/167",
+              "https://github.com/AlxBiermann/aletha/issues/200"],
+  "failsAt": { "commit": "e9d98ebcfe3adbb1d8aa9a404d562adddcfcc4eb",
+               "source": "https://github.com/AlxBiermann/aletha/issues/167" },
+  "check": { "command": "grep -Eq 'testTimeout: *[A-Za-z0-9_]+' vitest.config.ts",
+             "files": [], "setup": null },
+  "rule": "vitest.config.ts"
+}</code></pre>
+          <p>
+            <code>aletha correct propose</code> runs the check twice, in temporary copies without
+            <code>.git</code>, <code>node_modules</code> or tokens: once on the cited commit with
+            the check's own files laid over it, once on the working tree. It accepts the proposal
+            only when the check exits non-zero at the commit and 0 on the tree.
+          </p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> aletha correct propose .aletha/proposals/&lt;class&gt;.json
+<span class="out">fails at &lt;commit&gt;: exit 1
+passes on the working tree: exit 0
+correct propose: &lt;class&gt;: valid</span></code></pre>
+          <p>
+            A check that has never seen the mistake proves nothing, so it must catch the real one
+            before it is trusted. Two kinds still pass the command and prove nothing: a check that
+            fails only because a file it reads did not exist yet, and one that looks for the fix's
+            own text. The skill asks for the transcript of the failing side,
+            <code>--transcripts &lt;dir&gt;</code>, to rule both out.
+          </p>
+          <p class="callout">
+            <code>.aletha/proposals/</code> is outside <code>agentPaths</code>. The correction PR
+            that adds a proposal and its check waits for the code owner: merging it accepts the
+            class, closing it rejects it.
+          </p>
+        </section>
+
+        <section class="dsec" id="skill" aria-labelledby="skill-title">
+          <h2 id="skill-title">The <code>correct</code> skill</h2>
+          <p>
+            Agents run the loop through <code>.agents/skills/correct/SKILL.md</code>. It applies
+            when a human corrects agent work, a PR is reverted or rejected, <code>main</code> goes
+            red, or the same failure happens twice.
+          </p>
+          <dl class="terms">
+            <dt>Record, every time</dt>
+            <dd>One line in the queue, reusing an existing class for the same kind of mistake.</dd>
+            <dt>Collect and triage, weekly</dt>
+            <dd>
+              The owner files a chore ticket once a week; nothing runs it on a schedule. The agent
+              collects, then triages at most 25 unclassified lines, oldest first.
+            </dd>
+            <dt>Enforce, at two occurrences</dt>
+            <dd>
+              For each class <code>report</code> prints: a proposal, its proof, and one Ready ticket
+              labelled <code>correction</code> whose first proof criterion is the propose command.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="dsec" id="why" aria-labelledby="why-title">
+          <h2 id="why-title">Why</h2>
+          <p>
+            A rule without an enforcer is a defect. Corrections written into instructions are
+            followed unreliably, and agents copy what they find in the code. A check in the lowest
+            layer stops the mistake for every later agent, without anyone having to remember it.
+          </p>
+          <h3>Rests on</h3>
+          <ul class="rests">
+            <li>
+              <code>.aletha/corrections.jsonl</code> and the gate check <code>corrections</code>
+            </li>
+            <li><code>aletha correct</code> and the skill <code>correct</code></li>
+            <li><code>.aletha/proposals/&lt;class&gt;.json</code>, merged by the code owner</li>
+          </ul>
+          <h3>Next</h3>
+          <p class="next">
+            <a href="levels.html">Maturity levels</a>: one correction class enforced as a check is a
+            criterion of level 2.
+          </p>
+        </section>
+
+        <p class="doc__aside">
+          No proposal is checked in to <code>.aletha/proposals/</code> yet; the worked examples live
+          under <code>fixtures/corrections/</code>. Of this repository's classes, five carry a
+          <code>gate:</code> or <code>hook:</code> rule today.
+        </p>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="protected-paths.html"><span>Previous</span> Protected paths</a>
+          <a href="levels.html"><span>Next</span> Maturity levels</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>
