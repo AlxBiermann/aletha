@@ -278,4 +278,53 @@ describe("hotspots findings", () => {
       ].join("\n"),
     );
   });
+
+  /** The hotspots of 11-02 to 11-03 over `commits` (after a root), `hot.ts` in the tree. */
+  const moves = (commits: readonly LoggedCommit[], texts: Record<string, string>) =>
+    hotspots({
+      commits: [commit(0, "2026-11-01T09:00:00Z", []), ...commits],
+      files: files({ "hot.ts": 5 }),
+      counts: new Map(),
+      readReviews: (asked) =>
+        Object.fromEntries(asked.flatMap((p) => (texts[p] ? [[p, texts[p]]] : []))),
+      until: "2026-11-03",
+      window: 2,
+    });
+  const oldPath = `${OLD_ROOT}5/review.json`;
+  const newPath = ".aletha/evidence/5/review.json";
+  const text5 = record(5, [["major", "hot.ts"]]);
+  /** Commit `n` moving the record of issue 5 from the former root to the current one. */
+  const move = (n: number, at: string): LoggedCommit => ({
+    ...commit(n, at, ["hot.ts", newPath]),
+    removedPaths: [oldPath],
+  });
+
+  it("leaves out a record a change of the window only moved, merged before the window", () => {
+    const result = moves(
+      [commit(1, "2026-11-01T10:00:00Z", [oldPath]), move(2, "2026-11-02T09:00:00Z")],
+      { [newPath]: text5 },
+    );
+    expect(result.reviews).toEqual({ merged: 0, read: 0 });
+    expect(result.rows.map(({ findings }) => findings)).toEqual([null]);
+  });
+
+  it("counts a record merged in the window once, under the path it was moved to", () => {
+    const result = moves(
+      [commit(1, "2026-11-02T09:00:00Z", ["hot.ts", oldPath]), move(2, "2026-11-03T09:00:00Z")],
+      { [newPath]: text5 },
+    );
+    expect(result.reviews).toEqual({ merged: 1, read: 1 });
+    expect(result.rows.map(({ findings }) => findings)).toEqual([1]);
+  });
+
+  it("leaves findings empty and says so when no record of the window could be read", () => {
+    const result = moves([commit(1, "2026-11-02T09:00:00Z", ["hot.ts", newPath])], {});
+    expect(hotspotsText(result, sha(1)).split("\n").slice(1)).toEqual([
+      "hot.ts changes=1 bytes=5 violations=0 findings=-",
+      "review records: 0 of 1 read",
+      "not measured: findings (no review record of the window could be read)",
+      "",
+    ]);
+    expect(hotspotsCsv(result)).toBe("path,changes,bytes,violations,findings\nhot.ts,1,5,0,\n");
+  });
 });

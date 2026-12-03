@@ -30,11 +30,14 @@ status: verified
   read from the tree of `--ref` (`parseBaseline`), `0` for a file it does not list, empty when the
   tree has no baseline, it does not parse, or it is larger than 16 MiB.
 - `findings`: the blocker and major findings (`MUST_RESOLVE`) against the path in the review
-  records a change of the window added or modified (`reviewRecordIssue`, under every root of
-  `EVIDENCE_ROOTS`), read from the tree of `--ref` within `TREE_TEXT_BOUNDS` (the bounds of
-  `aletha level`, in `git.ts`) and parsed with `parseReviewRecord`; `0` for a row without one;
-  empty on every row when the window merged no review record. A record the tree no longer has, one
-  over the bounds and one that does not parse are skipped.
+  records the changes of the window merged (`reviewRecordIssue`, under every root of
+  `EVIDENCE_ROOTS`; one per issue, at its latest path), read from the tree of `--ref` within
+  `TREE_TEXT_BOUNDS` (the bounds of `aletha level`, in `git.ts`) and parsed with
+  `parseReviewRecord`; `0` for a row without one. A record the same commit removes under another
+  root was moved, not merged (`--no-renames` shows a move as an addition): it follows the move when
+  the window merged it before and is left out otherwise. A record the tree no longer has, one over
+  the bounds and one that does not parse are skipped. Empty on every row when the window merged
+  no review record, or none of them could be read.
 - Order: `changes` descending, then `bytes` descending, then `path` by code unit; `findings` does
   not change it.
 - `csv`: header `path,changes,bytes,violations,findings`, then every row; columns are never
@@ -46,9 +49,10 @@ status: verified
   `<m> more files (--format csv lists all)`,
   `<g> changed paths are no longer a regular file in the tree`,
   `review records: <m> of <n> read`,
-  `not measured: violations (no readable .aletha/baseline.json at <sha7>)` and
-  `not measured: findings (no review record merged in the window)`. A window without changes
-  prints the first line and the `not measured: findings` line and exits 0.
+  `not measured: violations (no readable .aletha/baseline.json at <sha7>)` and either
+  `not measured: findings (no review record merged in the window)` or
+  `not measured: findings (no review record of the window could be read)`. A window without
+  changes prints the first line and the first `not measured: findings` line and exits 0.
 - Refusals, exit 1 with nothing on stdout, `--until` and `--window` checked before git is read with
   the messages of `metrics summary`: `--until` not a real date from 1970-01-01 on, `--window` not a
   whole number from 1 to 3660, an unknown `--format` (commander's message); then the refusals of
@@ -90,7 +94,7 @@ changes (the `not measured: findings` line); and the refusals of `--window 0` an
   shows its size of today, and a file deleted since gives no row (the text counts it).
 - A schema-2 baseline needs measured values for every count, so a hand-written one with counts
   alone does not parse and leaves violations unmeasured; tests write schema 1.
-- A record merged in the window and moved since counts as merged but not read: on this repo the
-  rename of the evidence root in the 30 days up to 2026-12-03 gives `review records: 234 of 375 read`.
-  The records are still counted under their new paths, so no finding is lost; only the read line
-  looks worse than it is.
+- The history of this repo starts on 2026-11-17, so on 2026-12-03 the default 30-day window
+  equals `--window 3660`. The rename of the evidence root on 2026-11-25 moved 142 review records
+  in one commit; `--until 2026-11-25 --window 1` counts only the records merged that day, not the
+  moved ones.

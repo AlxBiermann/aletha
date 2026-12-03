@@ -27,13 +27,17 @@ command prints counts; what to do about a hotspot is a ticket.
 - **Findings**: Tornhill's claim is that unhealthy code draws defects, and this repo records its
   review defects per file. `findings` counts the findings whose severity is in `MUST_RESOLVE`
   (blocker, major: a reviewer correcting the author's work) and whose `file` equals the row's
-  path, in the review records a change of the window added or modified (`reviewRecordIssue`
-  names the path under every root of `EVIDENCE_ROOTS`). The records are read from the tree of
-  `--ref`, once and only the window's, within `TREE_TEXT_BOUNDS` (`git.ts`, the bounds
-  `aletha level` reads its signals with), and parsed with `parseReviewRecord`. A record the tree
-  no longer has, one over the bounds and one that does not parse are skipped and counted as not
-  read. `0` for a row without a finding; empty on every row when the window merged no review
-  record. The column does not change the order.
+  path, in the review records the changes of the window merged (`reviewRecordIssue` names the
+  path under every root of `EVIDENCE_ROOTS`), one per issue at its latest path. `--no-renames`
+  shows a moved file as an addition, so a record the same commit removes under another root was
+  moved, not merged: it follows the move when the window merged it before, and is left out
+  otherwise; the rename of the evidence root (#471) would else pull every older review into the
+  window. The records are read from the tree of `--ref`, once and only the window's, within
+  `TREE_TEXT_BOUNDS` (`git.ts`, the bounds `aletha level` reads its signals with), and parsed
+  with `parseReviewRecord`. A record the tree no longer has, one over the bounds and one that does
+  not parse are skipped and counted as not read. `0` for a row without a finding; empty on every
+  row when the window merged no review record or none of them could be read, since an empty cell
+  means "not measured" and never zero. The column does not change the order.
 - **Order**: `changes` descending, then `bytes` descending, then `path` ascending by code unit.
 - **CSV**: header `path,changes,bytes,violations,findings`, then every row (`formatCsv`). A
   contract like the other metrics CSVs: columns are never renamed, reordered or removed, only
@@ -46,9 +50,10 @@ command prints counts; what to do about a hotspot is a ticket.
   `<g> changed paths are no longer a regular file in the tree`,
   `review records: <m> of <n> read`,
   `not measured: violations (no readable .aletha/baseline.json at <sha7>)` and
-  `not measured: findings (no review record merged in the window)`. A window without changes
-  prints the first line with `0 changes, 0 files` and the `not measured: findings` line, and
-  exits 0.
+  `not measured: findings (no review record merged in the window)` (or, when records were merged
+  but none could be read, `not measured: findings (no review record of the window could be read)`).
+  A window without changes prints the first line with `0 changes, 0 files` and the first
+  `not measured: findings` line, and exits 0.
 - **Refusals**, exit 1 with nothing on stdout: an invalid `--until` or `--window`, an unknown
   `--format`, then those of `metrics changes` under the name `metrics hotspots` (outside a git
   repository, shallow clone, partial clone, unknown ref). Offline; runs nothing from the

@@ -83,8 +83,8 @@ interface WindowTouches {
   readonly changes: number;
   /** Per path outside the evidence roots, the changes that added or modified it. */
   readonly touched: ReadonlyMap<string, number>;
-  /** The review records the changes added or modified, path to issue. */
-  readonly reviews: ReadonlyMap<string, number>;
+  /** The review records the changes merged: per issue, its latest path. */
+  readonly reviews: ReadonlyMap<number, string>;
 }
 
 /** The sum of every rule's count of `path` in `counts`; 0 for a file it does not list. */
@@ -95,9 +95,29 @@ function violationsOf(counts: ViolationCounts, path: string): number {
 }
 
 /**
+ * Notes the review records `commit` added or modified in `reviews` (issue to its latest path). A
+ * record the same commit removes under another root was moved, not merged (`--no-renames` shows a
+ * move as an addition): it follows the move when the window merged it before, and is left out
+ * otherwise, so a move never pulls older findings into the window.
+ */
+function noteReviews(
+  commit: LoggedCommit,
+  roots: readonly string[],
+  reviews: Map<number, string>,
+): void {
+  const moved = new Set(
+    commit.removedPaths.flatMap((path) => reviewRecordIssue(path, roots) ?? []),
+  );
+  for (const path of commit.changedPaths) {
+    const issue = reviewRecordIssue(path, roots);
+    if (issue !== null && (!moved.has(issue) || reviews.has(issue))) reviews.set(issue, path);
+  }
+}
+
+/**
  * The changes of `commits` whose committer day lies in `[first, until]` (the root is no change),
  * per path one of them added or modified, outside `roots`, how many did, and the review records
- * under `roots` they added or modified.
+ * under `roots` they merged.
  */
 function windowTouches(
   commits: readonly LoggedCommit[],
@@ -106,15 +126,14 @@ function windowTouches(
   roots: readonly string[],
 ): WindowTouches {
   const touched = new Map<string, number>();
-  const reviews = new Map<string, number>();
+  const reviews = new Map<number, string>();
   let changes = 0;
   for (const commit of commits) {
     const day = commit.committedAt.slice(0, 10);
     if (commit.parent === null || day < first || day > until) continue;
     changes += 1;
+    noteReviews(commit, roots, reviews);
     for (const path of new Set(commit.changedPaths)) {
-      const issue = reviewRecordIssue(path, roots);
-      if (issue !== null) reviews.set(path, issue);
       if (roots.some((root) => path.startsWith(root))) continue;
       touched.set(path, (touched.get(path) ?? 0) + 1);
     }
@@ -123,16 +142,16 @@ function windowTouches(
 }
 
 /**
- * Per file, the blocker and major findings of the review records `reviews` (path to issue) whose
+ * Per file, the blocker and major findings of the review records `reviews` (issue to path) whose
  * text `texts` holds and that parse; and how many did.
  */
 function mustResolveFindings(
-  reviews: ReadonlyMap<string, number>,
+  reviews: ReadonlyMap<number, string>,
   texts: Readonly<Record<string, string>>,
 ): { perFile: Map<string, number>; read: number } {
   const perFile = new Map<string, number>();
   let read = 0;
-  for (const [path, issue] of reviews) {
+  for (const [issue, path] of reviews) {
     const text = texts[path];
     if (text === undefined) continue;
     let findings;
@@ -160,7 +179,7 @@ export function hotspots(input: HotspotsInput): Hotspots {
   const first = addDays(until, 1 - window);
   const sizes = new Map(files.map((file) => [file.path, file.size]));
   const { changes, touched, reviews } = windowTouches(commits, first, until, roots);
-  const texts = reviews.size === 0 ? {} : readReviews([...reviews.keys()]);
+  const texts = reviews.size === 0 ? {} : readReviews([...reviews.values()]);
   const { perFile, read } = mustResolveFindings(reviews, texts);
   const rows: HotspotRow[] = [];
   let gone = 0;
@@ -171,7 +190,8 @@ export function hotspots(input: HotspotsInput): Hotspots {
       continue;
     }
     const violations = counts === null ? null : violationsOf(counts, path);
-    const findings = reviews.size === 0 ? null : (perFile.get(path) ?? 0);
+    // Nothing read, nothing measured: an empty cell, never a zero.
+    const findings = read === 0 ? null : (perFile.get(path) ?? 0);
     rows.push({ path, changes: count, bytes, violations, findings });
   }
   // Paths are unique, so the last key never ties.
@@ -236,6 +256,8 @@ export function hotspotsText(result: Hotspots, sha: string): string {
   }
   if (reviews.merged === 0) {
     lines.push("not measured: findings (no review record merged in the window)");
+  } else if (reviews.read === 0) {
+    lines.push("not measured: findings (no review record of the window could be read)");
   }
   return `${lines.join("\n")}\n`;
 }
