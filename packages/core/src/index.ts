@@ -268,6 +268,7 @@ export {
   leadTimeHours,
   nearestRank,
 } from "./metrics-lead-time.ts";
+export { hotspots, hotspotsCsv, hotspotsText } from "./metrics-hotspots.ts";
 export {
   SUMMARY_COLUMNS,
   SUMMARY_DECIMALS,

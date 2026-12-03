@@ -80,8 +80,8 @@ export interface SummaryInput {
 const DAY_MS = 86_400_000;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** `date` (`YYYY-MM-DD`) moved by `days` whole days. */
-function addDays(date: string, days: number): string {
+/** `date` (`YYYY-MM-DD`) moved by `days` whole days: the day arithmetic of every metrics window. */
+export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
 

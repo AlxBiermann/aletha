@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 610,
+  "hash": "ae80339e8a919e799978370848aa53812ef003eb10df0088716a2a78c4df3b2d",
+  "criteria": "- [ ] **P1** The driver builds a temp repo with fixed dates (three changes in the window touching `src/hot.js`, one touching `src/cold.js`, one before the window touching `src/old.js`, one adding an evidence bundle, one path deleted again, a baseline with two violations for `src/hot.js`) and asserts the whole text and the whole CSV: `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-hotspots` exits 0 and its output matches `src/hot\\.js changes=3 bytes=\\d+ violations=2[\\s\\S]*1 changed paths are no longer a regular file in the tree`.\n- [ ] **P2** A window of zero days is refused before git is read: `node packages/cli/src/bin.ts metrics hotspots --window 0` exits 1 (`--expect-exit 1`) and its output matches `--window must be a whole number from 1 to 3660`.\n- [ ] **P3** An unknown ref is refused: `node packages/cli/src/bin.ts metrics hotspots --ref no-such-ref` exits 1 (`--expect-exit 1`) and its output matches `metrics hotspots: unknown ref \"no-such-ref\"`.\n- [ ] **P4** Window borders, the order, the evidence roots, a tree without a baseline and a baseline that does not parse are unit-tested: `pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-hotspots.test.ts packages/cli/src/metrics/hotspots.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-03",
+  "changes": []
+}

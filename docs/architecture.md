@@ -61,6 +61,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [metrics-flake-rate.md](architecture/metrics-flake-rate.md): Flake rate.
 - [metrics-lead-time.md](architecture/metrics-lead-time.md): Lead time.
 - [metrics-ci-minutes.md](architecture/metrics-ci-minutes.md): CI minutes.
+- [metrics-hotspots.md](architecture/metrics-hotspots.md): Hotspots (`aletha metrics hotspots`): the files most merged changes touch, with size and baseline violations.
 - [metrics-daily-run.md](architecture/metrics-daily-run.md): Daily metrics run (workflow `metrics`).
 - [maturity-levels.md](architecture/maturity-levels.md): Maturity levels: promotion, demotion, override.
 - [level-signals.md](architecture/level-signals.md): Level signals (K-1): the five signals read from the repository's files (`repoSignals`), what each shows and does not show, this repository measured.

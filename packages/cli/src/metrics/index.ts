@@ -4,6 +4,8 @@ import { CHANGES_FORMATS, runChanges } from "./changes.ts";
 import type { ChangesOptions } from "./changes.ts";
 import { runFetch } from "./fetch.ts";
 import type { FetchOptions } from "./fetch.ts";
+import { HOTSPOTS_FORMATS, runHotspots } from "./hotspots.ts";
+import type { HotspotsOptions } from "./hotspots.ts";
 import { SUMMARY_FORMATS, runSummary } from "./summary.ts";
 import type { SummaryOptions } from "./summary.ts";
 
@@ -42,10 +44,32 @@ function summaryCommand(): Command {
     });
 }
 
+/** `aletha metrics hotspots [--ref <ref>] [--until <date>] [--window <days>] [--format …]`. */
+function hotspotsCommand(): Command {
+  return new Command("hotspots")
+    .description(
+      "one row per file the merged changes of a window added or modified: changes, bytes and baseline violations at the ref; offline",
+    )
+    .option(
+      "--ref <ref>",
+      "branch, tag or commit whose first-parent history and tree to read",
+      "main",
+    )
+    .option("--until <YYYY-MM-DD>", "the last day of the window, in UTC (default: today)")
+    .option("--window <days>", "days in the window, ending with --until (1-3660)", "30")
+    .addOption(
+      new Option("--format <format>", "output format").choices(HOTSPOTS_FORMATS).default("text"),
+    )
+    .action((options: HotspotsOptions) => {
+      process.exitCode = runHotspots(options);
+    });
+}
+
 /**
  * `aletha metrics changes [--ref <ref>] [--github <file>] [--format text|csv]`, `aletha metrics
- * summary …` (`summaryCommand`) and `aletha metrics fetch [--repo <owner/name>] --since <date>
- * [--out <file>] [--api-url <url>] [--max-calls <n>]`.
+ * summary …` (`summaryCommand`), `aletha metrics hotspots …` (`hotspotsCommand`) and `aletha
+ * metrics fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]
+ * [--max-calls <n>]`.
  */
 export function metricsCommand(): Command {
   const metrics = new Command("metrics").description(
@@ -68,6 +92,7 @@ export function metricsCommand(): Command {
       process.exitCode = runChanges(options);
     });
   metrics.addCommand(summaryCommand());
+  metrics.addCommand(hotspotsCommand());
   metrics
     .command("fetch")
     .description(

@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "packages/cli/src/metrics/jobs.ts"
   - "fixtures/metrics/api/**"
-last_verified: 2026-12-01
+last_verified: 2026-12-03
 status: verified
 ---
 
@@ -116,6 +116,7 @@ With a token that can read the repository's pull requests, Actions and contents:
 after `--since`; a shorter `--window` for a recent one) and `aletha metrics changes --github …`
 (flake rate, lead time, CI minutes: `metrics-summary.md`, `metrics-changes.md`). Run it daily
 into the same file: only new runs, and those unfinished or without jobs before, cost a jobs call.
+`aletha metrics hotspots` (`metrics-hotspots.md`), the fourth subcommand, reads no snapshot.
 
 ## Driving it with the CLI harness
 

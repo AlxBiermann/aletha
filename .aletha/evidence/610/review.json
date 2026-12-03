@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 610,
+  "reviewer": "omp task Review610",
+  "changedHash": "868975b286a339183ca66862345c3a07e419f95a15a0097ac17b1aefeaa9eabf",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/core/src/metrics-hotspots.test.ts",
+      "line": 673,
+      "summary": "'Reverts included' has no test: add a `Revert \"…\"` commit inside the window and assert it is counted in `changes` and its paths in rows, so a later revert filter (as in `metrics summary`) cannot slip in unnoticed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/metrics/hotspots.ts",
+      "line": 513,
+      "summary": "Nothing tests that a baseline over 16 MiB counts as unreadable; either add a small test of readCounts with a lowered bound, or accept it as covered by readTreeTexts' own tests.",
+      "resolution": "wontfix: already covered by readTreeTexts' fileBytes test at packages/cli/src/metrics/git.test.ts:167-170; readCounts passes the bound through unchanged"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/metrics-hotspots.mjs",
+      "line": 66,
+      "summary": "The label says 'root … out', but the root (11-01) falls outside the window by date anyway, so this case does not prove root exclusion (the core test does); drop 'root' from the label.",
+      "resolution": "fixed"
+    }
+  ]
+}

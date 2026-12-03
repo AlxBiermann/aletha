@@ -10,7 +10,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
-last_verified: 2026-11-28
+last_verified: 2026-12-03
 status: verified
 ---
 
@@ -97,7 +97,8 @@ In any full clone, `aletha metrics summary` prints today's 30-day numbers of `ma
 each, for a spreadsheet; `--until 2026-11-22` pins the last day so the output does not change
 with the clock; `--format json` is for scripts. During development the command is
 `node packages/cli/src/bin.ts metrics summary …`. `aletha metrics --help` lists it with its
-siblings `changes` and `fetch` (the only one that goes online: `metrics-fetch.md`). After a
+siblings `changes`, `hotspots` (`metrics-hotspots.md`, which takes this command's window and its
+`addDays`) and `fetch` (the only one that goes online: `metrics-fetch.md`). After a
 `fetch --since <day>`, `aletha metrics summary --github .aletha/.cache/metrics/github.json`
 adds the flake rate, the lead time and the CI minutes for every window that starts on or after
 that day: with a recent `--since`, pass a shorter `--window` (for example `--window 7`), else the
