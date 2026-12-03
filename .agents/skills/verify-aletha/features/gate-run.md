@@ -460,9 +460,8 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   queue that is a directory. The one: a file name that is not valid UTF-8, which Stage 0's
   `codeowners` refused and the built-in accepts; `dead-code`, `repo-files`, `secrets` and
   `actions-pinned` still refuse it. Since #599 the row `skills` is the built-in `aletha/skills`
-  with Stage 0's fix text; side by side the old and new rows gave the same exit code on every
-  planted case but the three `fixtures/skills/cases/README.md` lists as right in the product
-  (#594 and #606 closed the others).
+  with Stage 0's fix text; side by side the old and new rows gave the same exit code on 33
+  cases but six, listed in `fixtures/skills/cases/README.md` ("Former Stage 0 cases").
 - A built-in is a child process, not an in-process call: only a child can be killed at the
   budget's deadline, and the command's `console` output and `process.exitCode` stay its own.
 - `aletha/codeowners` reads the judged tree's `.aletha/policy.json`, not the judge's, as Stage
@@ -473,7 +472,7 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   passes as in Stage 0, and it reads the skills of the judged tree itself, never those of a git
   repository around it (#559): a judged plain folder with an invalid skill is red, one without
   `.agents/skills` is green (`run-builtin.test.ts`).
-- `aletha/skills` reads block-scalar descriptions and indented lines that Stage 0's former check
-  refused or skipped (`fixtures/skills/cases/README.md`, "Former Stage 0 cases").
+- `aletha/skills` reads block-scalar descriptions, indented lines and unindented list items that
+  Stage 0's former check refused or skipped (`fixtures/skills/cases/README.md`).
 - `aletha/map-drift` judges `git diff <base>...HEAD`, committed changes only, like
   `aletha map drift`: an uncommitted change to a covered file does not drift until committed.

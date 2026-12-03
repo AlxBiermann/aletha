@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -284,14 +284,24 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
   });
 
   it("the command judges --root and prints no status, fix or gate line", () => {
-    const result = row("evidence", emptyTree());
+    // A bundle only the temp root holds, whose `runs` is empty: its error names the root's file.
+    const root = emptyTree();
+    mkdirSync(join(root, ".aletha", "evidence", "999"), { recursive: true });
+    writeFileSync(
+      join(root, ".aletha", "evidence", "999", "evidence.json"),
+      '{"schema":1,"issue":999,"runs":[]}\n',
+    );
+    const result = row("evidence", root);
     expect(result.status).toBe(1);
     expect(result.stderr).toBe("");
-    expect(result.stdout).toMatch(/^\.aletha\/evidence\/999\/evidence\.json is missing; /);
-    expect(result.stdout).toMatch(/^cannot tell whether \.aletha\/evidence\/999\/summary\.md /m);
+    expect(result.stdout).toMatch(
+      /^\.aletha\/evidence\/999\/evidence\.json: "runs" must be a non-empty array; /,
+    );
     expect(result.stdout).not.toMatch(/^(✔|✖|–|fix:|gate:)/m);
   });
 
+  // A real pass of `evidence` needs a git branch with a captured bundle; that a pass prints
+  // nothing is `runRow`'s case above. Here the CLI's green path, a skip, prints only its reason.
   it("the command exits 0 on a green row and prints only a skip's reason", () => {
     const local = { ...BRANCH_ENV, GITHUB_ACTIONS: "false" };
     expect(row("evidence", emptyTree(), local)).toMatchObject({

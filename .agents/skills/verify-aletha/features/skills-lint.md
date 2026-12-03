@@ -22,7 +22,8 @@ status: verified
   `gate run --root` the judged folder's skills are linted, also when it is a plain folder inside
   another repository. A `--root` that is no folder is refused
   (`cannot read --root <dir>: no such folder`). Without `--root` nothing changes.
-- Rules, in the words of Stage 0's former check (the gate row since #599): a folder holds `SKILL.md`; its
+- Rules, in the words of Stage 0's former check, which the gate row keeps since #599 as the
+  built-in `aletha/skills`: a folder holds `SKILL.md`; its
   frontmatter has a `name` that is lowercase kebab-case, at most 64 characters and equal to the
   folder name, and a `description` of 1 to 1024 characters that says "Use when"; the body has at
   most 500 lines. A frontmatter the parser rejects (missing, not closed, an unsupported line, a

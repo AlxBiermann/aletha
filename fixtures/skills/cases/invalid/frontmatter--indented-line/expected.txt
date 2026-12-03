@@ -1,0 +1,2 @@
+indented/SKILL.md: line 4: unsupported frontmatter line: Use when asked.
+indented/SKILL.md: `description` must say when to use the skill ("Use when …")

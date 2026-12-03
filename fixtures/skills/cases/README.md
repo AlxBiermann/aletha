@@ -26,7 +26,9 @@ Where Stage 0's reader differed from the product on a case here, the product's s
 block scalars `valid/description-folded` and `valid/description-literal`, which Stage 0 refused
 as a `description`; `invalid/frontmatter--indicator-nested`, whose indented lines Stage 0 skipped
 and accepted; and the wording of `invalid/frontmatter--duplicate-key`, `--missing`,
-`--broken-yaml` and `--indicator`.
+`--broken-yaml` and `--indicator`. Outside these cases the two also differed on a `- item` line
+without indent under an empty key (the product reads it, Stage 0 refused it) and on a key that
+starts with a digit (the product refuses it, Stage 0 read it) (`summary.md` of #599).
 
 The rejecting cases of Stage 0's own test (`tools/gate/checks/skills.test.mjs`, gone in #599) live
 here and in `packages/core/src/skill.test.ts` and `feature-map.test.ts`:
@@ -37,8 +39,8 @@ here and in `packages/core/src/skill.test.ts` and `feature-map.test.ts`:
   `description--length`;
 - no frontmatter, a body over 500 lines: `frontmatter--missing`, `body--length`;
 - a duplicate key: `frontmatter--duplicate-key`;
-- an indented line below a one-line value: `frontmatter--broken-yaml`, and `skill.test.ts`;
+- an indented line below a one-line value: `frontmatter--indented-line`;
 - a value starting with an indicator: `frontmatter--indicator`, and `feature-map.test.ts`;
-- text after a closing quote, an unclosed quote, a control character in double quotes:
-  `frontmatter--after-quote`, `frontmatter--escape`, and `feature-map.test.ts`;
+- text after a closing quote: `frontmatter--after-quote`; an unknown escape:
+  `frontmatter--escape`; an unclosed quote and a raw tab in double quotes: `feature-map.test.ts`;
 - a key without a space after its colon: `frontmatter--key-without-space`.
