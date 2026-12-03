@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 599,
+  "reviewer": "omp task Review599",
+  "changedHash": "1d33c1b9eef15f65617b28995f3a9437c6048a9dece73a88cd92acda2169cdfb",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/599/summary.md",
+      "line": 38,
+      "summary": "The ticket says any case where the built-in is green and Stage 0 is red stops the ticket, but the author decided on his own that the block-scalar descriptions (`>`, `|`, and `>-`, which I re-ran) do not count, and never planted the `- item` line without indent under an empty key that he knew about; my re-run shows that case is also built-in green and Stage 0 red (exit 0 vs 1, locally and in CI's layout). Fix: add that case to the comparison and list every built-in-green / Stage-0-red case as a stop-rule hit that needs the owner's explicit OK before ship, not as a call already made.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/599/summary.md",
+      "line": 3,
+      "summary": "'For a user of the repo nothing changes, except that a block-scalar description is now accepted' claims more than is true: a `- item` line without indent under an empty key is also newly accepted, and a key starting with a digit (Stage 0 green, built-in red in my re-run) and an indicator in an indented nested line are newly refused. Fix: rewrite the sentence to name all of these.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/skills/cases/README.md",
+      "line": 40,
+      "summary": "The deleted test's case 'an indented line below a one-line value' is mapped to `frontmatter--broken-yaml` and `skill.test.ts`, but both of those plant an unindented line with no key; the only indented-line test is `packages/core/src/feature-map.test.ts:180` (feature-map lint). Fix: add a skills case such as `invalid/frontmatter--indented-line`, or point the line at `feature-map.test.ts`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/skills/cases/README.md",
+      "line": 42,
+      "summary": "'a control character in double quotes' is not covered by `frontmatter--escape`, which holds an unknown escape (`\\w`); only `feature-map.test.ts:236` has a raw tab. Fix: say which file covers which of the three cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/run.test.mjs",
+      "line": 286,
+      "summary": "The '--root' test now only shows that the root was read through the 'cannot tell whether …' line, which depends on git failing in the temp dir and could also show up for a shallow ROOT in CI; the old skills fixture printed paths that only the temp root had. Fix: plant something only the temp root holds (e.g. an invalid `.aletha/evidence/999/evidence.json`) and assert its error.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/run.test.mjs",
+      "line": 295,
+      "summary": "The command-level 'exits 0 and prints nothing on a pass' case became a skip that prints its reason, so no test now runs the CLI on a real pass with empty output (only `runRow` is unit-tested at line 263). Fix: accept this in the test's comment, or add a pass case through a check stub.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/599/summary.md",
+      "line": 40,
+      "summary": "The stale-comment list names only `skill.ts:5`, but `skill.ts:6-7` in the same JSDoc block ('Stage 0 and this module are pinned to each other by the shared cases') is stale too. Fix: cite the block as lines 4-7.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/599/summary.md",
+      "line": 3,
+      "summary": "'30 planted defects' includes the clean tree, so there are 29 defects plus a clean control (self-hosting.md says '30 planted cases', which is correct). Fix: say '29 planted defects and a clean tree' or '30 cases'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/skills-lint.md",
+      "line": 25,
+      "summary": "'in the words of Stage 0's former check (the gate row since #599)' reads as if the former check were the gate row since #599. Fix: rephrase, e.g. 'in the words of Stage 0's former check, which the built-in gate row keeps since #599'.",
+      "resolution": "fixed"
+    }
+  ]
+}
