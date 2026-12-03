@@ -87,19 +87,19 @@ describe("aletha metrics hotspots", () => {
     writeFileSync(join(dir, ".aletha/baseline.json"), "not json\n");
     expect(hotspots(dir, RANGE)).toEqual({
       code: 0,
-      stdout: `hotspots: 2026-11-02 to 2026-11-03 (2 days) at ${head.slice(0, 7)}: 2 changes, 1 files\na.js changes=2 bytes=3 violations=3\n`,
+      stdout: `hotspots: 2026-11-02 to 2026-11-03 (2 days) at ${head.slice(0, 7)}: 2 changes, 1 files\na.js changes=2 bytes=3 violations=3 findings=-\nnot measured: findings (no review record merged in the window)\n`,
       stderr: "",
     });
   });
 
   it("leaves violations unmeasured for a tree without a baseline and for one that does not parse", () => {
     const unmeasured = (head: string) =>
-      `hotspots: 2026-11-02 to 2026-11-03 (2 days) at ${head.slice(0, 7)}: 2 changes, 1 files\na.js changes=2 bytes=3 violations=-\nnot measured: violations (no readable .aletha/baseline.json at ${head.slice(0, 7)})\n`;
+      `hotspots: 2026-11-02 to 2026-11-03 (2 days) at ${head.slice(0, 7)}: 2 changes, 1 files\na.js changes=2 bytes=3 violations=- findings=-\nnot measured: violations (no readable .aletha/baseline.json at ${head.slice(0, 7)})\nnot measured: findings (no review record merged in the window)\n`;
     for (const baseline of [null, "{ not json\n", '{"schema": 9, "counts": {}}\n']) {
       const { dir, head } = history(baseline);
       expect(hotspots(dir, RANGE)).toEqual({ code: 0, stdout: unmeasured(head), stderr: "" });
       expect(hotspots(dir, [...RANGE, "--format", "csv"]).stdout).toBe(
-        "path,changes,bytes,violations\na.js,2,3,\n",
+        "path,changes,bytes,violations,findings\na.js,2,3,,\n",
       );
     }
   });

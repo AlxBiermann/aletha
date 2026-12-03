@@ -38,7 +38,9 @@ status: verified
   deleted, edited or added without a commit changes nothing; an older `--ref` is judged by the
   files it had. Symlinks and submodule entries are not listed; a file above 1 MiB is not read,
   and no more than 2000 files and 32 MiB in all (a file left out reads
-  `its text was not read`).
+  `its text was not read`). The bounds are `TREE_TEXT_BOUNDS` in
+  `packages/cli/src/metrics/git.ts` since #611, which `metrics hotspots` reads its review records
+  with too.
 - A signal says that files are there, not that a setting is on. After the demotion line (and the
   `empty columns:` line) the command prints
   `repository signals are files at the judged commit; not shown:` and one line per signal with

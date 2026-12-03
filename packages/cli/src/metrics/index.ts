@@ -9,9 +9,9 @@ import type { HotspotsOptions } from "./hotspots.ts";
 import { SUMMARY_FORMATS, runSummary } from "./summary.ts";
 import type { SummaryOptions } from "./summary.ts";
 
-// What `aletha level` reads: the reader of `metrics summary`, the refusal it throws, and the two
-// readers of a commit's tree (its regular files, the text of some of them).
-export { MetricsFailure, readTreeFiles, readTreeTexts } from "./git.ts";
+// What `aletha level` reads: the reader of `metrics summary`, the refusal it throws, the two
+// readers of a commit's tree (its regular files, the text of some of them) and their bounds.
+export { MetricsFailure, TREE_TEXT_BOUNDS, readTreeFiles, readTreeTexts } from "./git.ts";
 export { readSummary } from "./summary.ts";
 
 /**

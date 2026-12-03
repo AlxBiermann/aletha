@@ -185,6 +185,18 @@ export interface TextBounds {
 }
 
 /**
+ * What a command reads of one tree's texts: no file above 1 MiB (a contract file of this size is
+ * no file the product wrote), at most 2000 files and 32 MiB in all, in the order asked. A file left
+ * out counts as not read; nothing is read past the bounds, whatever the repository holds. Used by
+ * `aletha level` for its signals and by `metrics hotspots` for its review records.
+ */
+export const TREE_TEXT_BOUNDS: TextBounds = {
+  fileBytes: 1024 * 1024,
+  totalBytes: 32 * 1024 * 1024,
+  files: 2000,
+};
+
+/**
  * The text of each of `paths` that `files` (of `readTreeFiles`) lists, by path, read from the
  * blob (`git cat-file blob`, which runs no textconv or filter), in the order of `paths`. Left out:
  * a path the commit lacks, a blob larger than `bounds.fileBytes`, every blob once `bounds.files`

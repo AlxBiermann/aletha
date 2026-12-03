@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 611,
+  "reviewer": "omp task Review611",
+  "changedHash": "f482abadfaafa7c6951a08f0bcefd29ceefd1633da695440777d63df0a595c83",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/metrics-hotspots.ts",
+      "line": 833,
+      "summary": "windowTouches counts a review.json that a window change only moved (PR #471 shows as adding 142 records under the new root), so the default 30-day window counts findings from records merged long before it (command-guard.mjs shows 25 = its all-history count); only count a record whose issue had no record under any EVIDENCE_ROOTS root before the window (or dedupe by issue against earlier history), and add a test with a moved record.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-aletha/features/metrics-hotspots.md",
+      "line": 269,
+      "summary": "The Gotcha (and the matching Risks bullet in .aletha/evidence/611/summary.md) says a moved record only makes the read line look worse and no finding is lost, but the move pulls pre-window findings into the window; correct the claim after the fix, or describe the inflation if it stays.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/metrics-hotspots.ts",
+      "line": 892,
+      "summary": "When records were merged but none was read (`review records: 0 of n read`), every row shows findings=0 although nothing was measured, against the CSV contract that empty means not measured and never zero; consider leaving the column empty when read is 0, or confirm the ticket's literal rule is intended.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/metrics-hotspots.mjs",
+      "line": null,
+      "summary": "The feature map now claims the moved-record rule and the `not measured: findings (no review record of the window could be read)` line, but only core unit tests assert them; consider adding a driver case (e.g. a record moved from the former root in the window) so every map claim has a driven case.",
+      "resolution": "wontfix: a driver imports only drive.mjs helpers, so a moved record would need the former root as a literal, which tools/former-name.test.mjs refuses; both rules are asserted by the core unit tests"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/611/summary.md",
+      "line": 7,
+      "summary": "\"A row without a finding shows `0`\" leaves out the new empty-cell case when no record of the window could be read; add \"when a record was read\" or point to the Risks bullet.",
+      "resolution": "fixed"
+    }
+  ]
+}

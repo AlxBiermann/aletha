@@ -153,9 +153,10 @@ and a 403 that is no rate limit on the same call in a fresh directory (exit 1, t
 ## Gotchas
 
 - `packages/cli/src/metrics/index.ts` exports the `metrics` command and what `aletha level`
-  (`packages/cli/src/level/`) imports: `readSummary`, `MetricsFailure` and the two readers of a
-  commit's tree in `git.ts`, `readTreeFiles` and `readTreeTexts`, which no `metrics` command
-  calls. Another reader is exported there when a module imports it; `gate:dead-code` rejects an
+  (`packages/cli/src/level/`) imports: `readSummary`, `MetricsFailure`, the two readers of a
+  commit's tree in `git.ts`, `readTreeFiles` and `readTreeTexts`, and their bounds
+  `TREE_TEXT_BOUNDS` (shared with `metrics hotspots` since #611); `metrics fetch` uses none of
+  them. Another reader is exported there when a module imports it; `gate:dead-code` rejects an
   unread re-export (#114).
 - Proofs never see a token and have no network: the driver uses the local stub, the unit tests
   (`packages/cli/src/metrics/fetch.test.ts`, and `packages/cli/src/github/client.test.ts` for the

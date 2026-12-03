@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 611,
+  "hash": "910134dde516d828920739302efd31e1b9537c6aa7b505018a4ade334783f7e9",
+  "criteria": "- [ ] **P1** The driver adds two review records in the window (two major findings and one nit for `src/hot.js`) and one record that breaks the schema, and asserts the whole text and CSV: `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-hotspots` exits 0 and its output matches `src/hot\\.js changes=\\d+ bytes=\\d+ violations=2 findings=2[\\s\\S]*review records: 2 of 3 read`.\n- [ ] **P2** A window without a review record leaves the column empty and says so, a severity outside `MUST_RESOLVE` does not count, and a finding for a path without a row is ignored: `pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-hotspots.test.ts packages/cli/src/metrics/hotspots.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-03",
+  "changes": []
+}

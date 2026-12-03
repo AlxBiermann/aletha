@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
 import { evaluateLevels, levelTable, levelText, repoSignals, signalPaths } from "@aletha/core";
 import type { LevelSignals } from "@aletha/core";
-import { MetricsFailure, readSummary, readTreeFiles, readTreeTexts } from "../metrics/index.ts";
+import {
+  MetricsFailure,
+  TREE_TEXT_BOUNDS,
+  readSummary,
+  readTreeFiles,
+  readTreeTexts,
+} from "../metrics/index.ts";
 
 export interface LevelOptions {
   readonly ref: string;
@@ -12,14 +18,6 @@ export interface LevelOptions {
   readonly minSample: string;
   readonly github?: string;
 }
-
-/**
- * What the signals read of one tree: no file above 1 MiB (a contract file of this size is no file
- * the product wrote), at most 2000 files and 32 MiB in all, in the order of the commit's listing.
- * A file left out makes its signal say that its text was not read; nothing is read past the
- * bounds, whatever the judged repository holds.
- */
-const SIGNAL_TEXT_BOUNDS = { fileBytes: 1024 * 1024, totalBytes: 32 * 1024 * 1024, files: 2000 };
 
 /** The sha256 of a text as UTF-8: for a file that is valid UTF-8, the hash of its bytes. */
 function sha256(text: string): string {
@@ -33,7 +31,7 @@ function sha256(text: string): string {
 function signalsAt(sha: string, cwd: string): LevelSignals {
   const files = readTreeFiles(sha, cwd);
   const paths = files.map((file) => file.path);
-  const texts = readTreeTexts(files, signalPaths(paths), cwd, SIGNAL_TEXT_BOUNDS);
+  const texts = readTreeTexts(files, signalPaths(paths), cwd, TREE_TEXT_BOUNDS);
   return repoSignals({ paths, texts }, sha256);
 }
 
