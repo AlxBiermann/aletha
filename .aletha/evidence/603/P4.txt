@@ -1,0 +1,1 @@
+setup: .github/repo-settings.json: "pages.build_type" must be one of "workflow", got "legacy"

@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 603,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "docs/site holds 15 pages and every relative link and fragment between them resolves",
+      "command": "node --input-type=module -e \"import fs from 'node:fs'; const d = 'docs/site'; const pages = fs.readdirSync(d).filter((f) => f.endsWith('.html')); const text = Object.fromEntries(pages.map((p) => [p, fs.readFileSync(d + '/' + p, 'utf8')])); const ids = Object.fromEntries(pages.map((p) => [p, new Set([...text[p].matchAll(/\\sid=\\\"([^\\\"]+)\\\"/g)].map((m) => m[1]))])); let n = 0; const bad = []; for (const p of pages) { for (const m of text[p].matchAll(/href=\\\"([^\\\"]*)\\\"/g)) { const h = m[1]; if (/^(https?:|data:|mailto:)/.test(h)) continue; const [f, frag] = h.split('#'); const t = f || p; n++; if (f && !fs.existsSync(d + '/' + f)) bad.push(p + ' -> ' + h); else if (frag && !ids[t].has(frag)) bad.push(p + ' -> ' + h); } } if (pages.length !== 15 || bad.length) { console.log('pages: ' + pages.length + '; broken: ' + bad.join(', ')); process.exit(1); } console.log('pages: 15, links ok: ' + n);\"",
+      "expectExit": 0,
+      "expectOutput": "pages: 15, links ok: [1-9][0-9]*",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/603/P1.txt",
+      "sourceHash": "d827a97f0b3e86e3b995455d96c03d666464aa855a63f65e4113ec2c5ad7d4e9",
+      "changeHash": "07afe159643ae57a299156fa473c0a17a5dc199afcc0607805aa83f3fc9738ef"
+    },
+    {
+      "id": "P2",
+      "claim": "every page loads in Chromium without console errors or sideways scrolling at 390 and 1440 (offline: external fonts answered empty)",
+      "command": "node --input-type=module -e \"import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { chromium } from 'playwright'; const d = 'docs/site'; const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' }; const srv = http.createServer((q, r) => { const f = path.join(d, decodeURIComponent(new URL(q.url, 'http://x').pathname)); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(b); }); }).listen(0, '127.0.0.1'); await new Promise((ok) => srv.on('listening', ok)); const base = 'http://127.0.0.1:' + srv.address().port + '/'; const b = await chromium.launch(); const bad = []; let n = 0; for (const p of fs.readdirSync(d).filter((f) => f.endsWith('.html'))) { for (const w of [390, 1440]) { const c = await b.newContext({ viewport: { width: w, height: 900 } }); await c.route((u) => !u.href.startsWith(base), (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' })); const pg = await c.newPage(); const errs = []; pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); pg.on('pageerror', (e) => errs.push(String(e))); await pg.goto(base + p, { waitUntil: 'load' }); await pg.waitForTimeout(300); const [sw, iw] = await pg.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]); if (sw > iw) bad.push(p + '@' + w + ' scrolls sideways (' + sw + ' > ' + iw + ')'); for (const e of errs) bad.push(p + '@' + w + ': ' + e); n++; await c.close(); } } await b.close(); srv.close(); if (bad.length) { console.log(bad.join('\\n')); process.exit(1); } console.log('page loads ok: ' + n);\"",
+      "expectExit": 0,
+      "expectOutput": "page loads ok: 30",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/603/P2.txt",
+      "sourceHash": "d827a97f0b3e86e3b995455d96c03d666464aa855a63f65e4113ec2c5ad7d4e9",
+      "changeHash": "07afe159643ae57a299156fa473c0a17a5dc199afcc0607805aa83f3fc9738ef"
+    },
+    {
+      "id": "P3",
+      "claim": "the pages tests of tools/setup/github.test.mjs pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/setup/github.test.mjs -t pages",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/603/P3.txt",
+      "sourceHash": "d827a97f0b3e86e3b995455d96c03d666464aa855a63f65e4113ec2c5ad7d4e9",
+      "changeHash": "07afe159643ae57a299156fa473c0a17a5dc199afcc0607805aa83f3fc9738ef"
+    },
+    {
+      "id": "P4",
+      "claim": "--offline-check rejects pages.build_type other than workflow, naming the key",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node -e \"const fs = require(\\\"fs\\\"); const f = \\\".github/repo-settings.json\\\"; const j = JSON.parse(fs.readFileSync(f, \\\"utf8\\\")); j.pages.build_type = \\\"legacy\\\"; fs.writeFileSync(f, JSON.stringify(j));\" && node tools/setup/github.mjs --offline-check'",
+      "expectExit": 1,
+      "expectOutput": "pages\\.build_type\" must be one of \"workflow\", got \"legacy\"",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/603/P4.txt",
+      "sourceHash": "d827a97f0b3e86e3b995455d96c03d666464aa855a63f65e4113ec2c5ad7d4e9",
+      "changeHash": "07afe159643ae57a299156fa473c0a17a5dc199afcc0607805aa83f3fc9738ef"
+    },
+    {
+      "id": "P5",
+      "claim": "--offline-check accepts the committed .github/repo-settings.json",
+      "command": "node tools/setup/github.mjs --offline-check",
+      "expectExit": 0,
+      "expectOutput": "^setup: expected files ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/603/P5.txt",
+      "sourceHash": "d827a97f0b3e86e3b995455d96c03d666464aa855a63f65e4113ec2c5ad7d4e9",
+      "changeHash": "07afe159643ae57a299156fa473c0a17a5dc199afcc0607805aa83f3fc9738ef"
+    },
+    {
+      "id": "P6",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/603/P6.txt",
+      "sourceHash": "d827a97f0b3e86e3b995455d96c03d666464aa855a63f65e4113ec2c5ad7d4e9",
+      "changeHash": "07afe159643ae57a299156fa473c0a17a5dc199afcc0607805aa83f3fc9738ef"
+    }
+  ]
+}
