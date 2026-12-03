@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 606,
+  "reviewer": "omp task Review606",
+  "changedHash": "d56791c79a40b7102ad685c47ead64596a91053416c5fe3146e8797246025824",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/feature-map-scalar.ts",
+      "line": 22,
+      "summary": "The new `^` alternative in parsePlain also reaches flow-list items, so `covers: [a, # c]` and `[# c]` now silently read as `[\"a\", \"\"]` and `[\"\"]` with no parser finding, although in YAML the comment hides the closing `]`, and the quoted form gets FLOW_COMMENT; when inFlow is set, refuse a plain item that starts with `#` with FLOW_COMMENT (and add a rejecting test), or limit the empty-comment rule to items outside flow lists.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/feature-map.test.ts",
+      "line": 270,
+      "summary": "No test pins that a `#` with no space before it inside a plain value (`k: a#b`) stays as text, which is what makes `(^|\\s+)` safe compared with a looser pattern; add `[\"k: a#b\"] -> { k: \"a#b\" }` to the new describe block.",
+      "resolution": "wontfix: already pinned by the case `name: a#b it's \"x\"` at feature-map.test.ts:201, which the reviewer accepted in round 2"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/606/summary.md",
+      "line": 19,
+      "summary": "`verify lint ... stay green here` is wrong as written, because `aletha verify lint .agents/skills/verify-aletha` reports 43 findings that have nothing to do with this change (missing run records, placeholders), and no proof runs the three lints from source; say instead that no frontmatter in the repo has a `key: # …` value.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/verify-lint.md",
+      "line": 88,
+      "summary": "The map still says 'text after ` #` in a plain scalar is a comment', but verify lint reads flow lists and now refuses a plain flow item with a comment (only map-lint.md got the #606 sentence), so add 'inside a flow list it is refused (#606)' next to it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/606/summary.md",
+      "line": 11,
+      "summary": "Changes lists only the `skills-lint`, `map-lint` and `verify-lint` feature maps, but the branch now also updates `map-drift`, which is outside the ticket's Scope and was asked for by gate:map-drift; add `map-drift` to that line and note why it was touched.",
+      "resolution": "fixed"
+    }
+  ]
+}

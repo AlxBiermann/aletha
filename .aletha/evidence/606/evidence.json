@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "issue": 606,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The product refuses a description that is only a comment",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p q/.agents/skills/cmt && printf -- \"---\\nname: cmt\\ndescription: # Use when asked.\\n---\\n\\n# C\\n\" > q/.agents/skills/cmt/SKILL.md && node packages/cli/src/bin.ts skills lint --root q'",
+      "expectExit": 1,
+      "expectOutput": "^\\.agents/skills/cmt/SKILL\\.md: frontmatter needs a single-line .description. \\(1-1024 characters\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/606/P1.txt",
+      "sourceHash": "3e67abda80a6ce07e909b888ff17b7f77725751e54dcd24c79684e8345d9adc8",
+      "changeHash": "d56791c79a40b7102ad685c47ead64596a91053416c5fe3146e8797246025824"
+    },
+    {
+      "id": "P2",
+      "claim": "The shared case and reader tests pass by path",
+      "command": "env NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/cli/src/skills/skills-cases.test.ts packages/core/src/feature-map.test.ts packages/core/src/skill.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/606/P2.txt",
+      "sourceHash": "3e67abda80a6ce07e909b888ff17b7f77725751e54dcd24c79684e8345d9adc8",
+      "changeHash": "d56791c79a40b7102ad685c47ead64596a91053416c5fe3146e8797246025824"
+    },
+    {
+      "id": "P3",
+      "claim": "The skills-lint feature drives green",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs skills-lint",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/606/P3.txt",
+      "sourceHash": "3e67abda80a6ce07e909b888ff17b7f77725751e54dcd24c79684e8345d9adc8",
+      "changeHash": "d56791c79a40b7102ad685c47ead64596a91053416c5fe3146e8797246025824"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/606/P4.txt",
+      "sourceHash": "3e67abda80a6ce07e909b888ff17b7f77725751e54dcd24c79684e8345d9adc8",
+      "changeHash": "d56791c79a40b7102ad685c47ead64596a91053416c5fe3146e8797246025824"
+    }
+  ]
+}

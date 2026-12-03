@@ -118,6 +118,13 @@ describe("lintSkill", () => {
     ]);
   });
 
+  it("reads a description that is only a comment as none, as Stage 0 does", () => {
+    const text = skillText(["name: work-ticket", "description: # Use when asked."]);
+    expect(lines(text)).toEqual([
+      "work-ticket/SKILL.md: frontmatter needs a single-line `description` (1-1024 characters)",
+    ]);
+  });
+
   it("ignores placeholders and any sections: a skill's body is free Markdown", () => {
     const text = skillText(
       ["name: work-ticket", "description: Use when given <N>."],

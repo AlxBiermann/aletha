@@ -14,25 +14,33 @@ const FLOW_COMMENT = "a ` # comment` inside a flow list hides its closing `]`";
 // before a value gets here.
 const INDICATOR = /^(?:[[\]{},&*!%@`|>]|[-?:](?:\s|$))/;
 
-/** A plain value without its ` # comment`, or `{ error }` when it starts with an indicator. */
-function parsePlain(value: string): { value: string } | { error: string } {
-  if (!INDICATOR.test(value)) return { value: value.replace(/\s+#.*$/, "") };
-  const indicator = value[0] ?? "";
-  return {
-    error: `a value starting with "${indicator}"; quote it: this reader takes no YAML syntax that starts with "${indicator}"`,
-  };
+const PLAIN_COMMENT = /(^|\s+)#.*$/;
+
+/**
+ * A plain value without its ` # comment` (a value that is only a comment is empty), or
+ * `{ error }` when it starts with an indicator or, inside a flow list, holds a comment.
+ */
+function parsePlain(value: string, inFlow: boolean): { value: string } | { error: string } {
+  if (INDICATOR.test(value)) {
+    const indicator = value[0] ?? "";
+    return {
+      error: `a value starting with "${indicator}"; quote it: this reader takes no YAML syntax that starts with "${indicator}"`,
+    };
+  }
+  if (inFlow && PLAIN_COMMENT.test(value)) return { error: FLOW_COMMENT };
+  return { value: value.replace(PLAIN_COMMENT, "") };
 }
 
 /**
  * A scalar as written: a plain value without its ` # comment`, a single-quoted value (`''` is a
  * quote) or a double-quoted value (the escapes JSON knows), either quoted one followed by nothing
- * or, outside a flow list, by a ` # comment`. A quoted value with anything else after it, and a
- * plain value that starts with a YAML indicator, is `{ error }`.
+ * or, outside a flow list, by a ` # comment`. A quoted value with anything else after it, a plain
+ * value that starts with a YAML indicator, and a comment inside a flow list, is `{ error }`.
  */
 export function parseScalar(raw: string, inFlow: boolean): { value: string } | { error: string } {
   const value = raw.trim();
   const quote = value[0];
-  if (quote !== "'" && quote !== '"') return parsePlain(value);
+  if (quote !== "'" && quote !== '"') return parsePlain(value, inFlow);
   const match = (quote === "'" ? SINGLE_QUOTED : DOUBLE_QUOTED).exec(value);
   if (match === null) return { error: QUOTE_UNCLOSED };
   if (inFlow && match[2] !== undefined) return { error: FLOW_COMMENT };

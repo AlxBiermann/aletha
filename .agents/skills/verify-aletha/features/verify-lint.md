@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/verify-skill/record*"
   - "packages/cli/src/verify-skill/skill-dir*"
   - "fixtures/verify-skill/verify-ok/**"
-last_verified: 2026-12-02
+last_verified: 2026-12-03
 status: verified
 ---
 
@@ -85,7 +85,8 @@ next to a draft map is ignored.
   write command syntax such as `<feature>` in backticks or a fence.
 - The frontmatter parser is the feature map's YAML subset: `key: value` scalars, lists, `>` and
   `|` block scalars, and one level of nested `key: value` maps (such as `metadata`). Deeper
-  nesting is an unsupported frontmatter line, and text after ` #` in a plain scalar is a comment.
+  nesting is an unsupported frontmatter line, and text after ` #` in a plain scalar is a comment
+  (inside a flow list it is refused); a value that is only a comment (`key: # …`) is empty (#606).
   A quoted scalar keeps a `#` inside its quotes and may be followed by a ` # comment` only; other
   text after its closing quote, or an escape JSON does not know, is a finding at its line (#567).
   So is a value that starts with a YAML indicator (#594); flow lists stay readable here, as in

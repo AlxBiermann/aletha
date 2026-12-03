@@ -1,0 +1,2 @@
+.agents/skills/cmt/SKILL.md: frontmatter needs a single-line `description` (1-1024 characters)
+skills lint: 1 finding(s) in 1 skill(s)

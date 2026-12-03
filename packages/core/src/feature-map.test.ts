@@ -242,6 +242,8 @@ describe("readFrontmatter: quoted scalars", () => {
       "covers",
       FLOW_COMMENT,
     ],
+    ["a plain comment after a flow item", ["covers: [a # c, b]"], 2, "covers", FLOW_COMMENT],
+    ["a flow item that is only a comment", ["covers: [a, # c]"], 2, "covers", FLOW_COMMENT],
     [
       "a list item with text after its quote",
       ["covers:", '  - "a" b'],
@@ -259,6 +261,19 @@ describe("readFrontmatter: quoted scalars", () => {
   ])("refuses %s at its line", (_label, lines, line, key, message) => {
     const read = readFrontmatter(["---", ...lines, "---"].join("\n"));
     expect(read.findings).toEqual([{ line, key, message: `\`${key}\`: ${message}` }]);
+  });
+});
+
+describe("readFrontmatter: a value that is only a comment", () => {
+  it.each([
+    ["a top-level key", ["name: # c"], { name: null }],
+    ["a top-level key with a block below", ["covers: # c", "  - a"], { covers: ["a"] }],
+    ["a nested map value", ["meta:", "  owner: # c"], { meta: { owner: "" } }],
+    ["a list item", ["covers:", "  - # c", "  - a"], { covers: ["", "a"] }],
+  ])("reads it as empty on %s, as YAML does", (_label, lines, fields) => {
+    const read = readFrontmatter(["---", ...lines, "---"].join("\n"));
+    expect(read.findings).toEqual([]);
+    expect(read.fields).toEqual(fields);
   });
 });
 
