@@ -39,7 +39,8 @@
     ".agents/skills/review-pr/references/**",
     "**/scripts/**",
     "**/CODEOWNERS",
-    "docs/prd.md"
+    "docs/prd.md",
+    "docs/site/**"
   ],
   "codeOwner": "example-owner",
   "agentPaths": [

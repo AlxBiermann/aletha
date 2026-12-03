@@ -499,6 +499,14 @@ describe("--apply", () => {
     });
     expect(fake.writes()).toEqual([]);
   });
+
+  it("fails naming the call when a pages answer has no build_type", () => {
+    const fake = fakeGitHub({ answer: { [`GET repos/${REPO}/pages`]: { html_url: "x" } } });
+    expect(runSetup(fake)).toEqual({
+      code: 1,
+      lines: [`setup: GET repos/${REPO}/pages has no field build_type`],
+    });
+  });
 });
 
 describe("the expected admin bypass actor", () => {

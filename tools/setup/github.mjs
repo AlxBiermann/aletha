@@ -361,12 +361,6 @@ function planWrites(expected, live, diff, repo) {
     const endpoint = `repos/${repo}/actions/permissions/workflow`;
     writes.push({ item: "actions", method: "PUT", endpoint, body: expected.settings.actions });
   }
-  if (diff.pages.length > 0) {
-    // POST creates the Pages site, PUT changes the build type of an existing one.
-    const method = live.pages === null ? "POST" : "PUT";
-    const endpoint = `repos/${repo}/pages`;
-    writes.push({ item: "pages", method, endpoint, body: expected.settings.pages });
-  }
   if (diff.ruleset.length > 0) {
     const body = rulesetBody(expected.ruleset, live.main);
     const write =
@@ -374,6 +368,12 @@ function planWrites(expected, live, diff, repo) {
         ? { method: "POST", endpoint: `repos/${repo}/rulesets` }
         : { method: "PUT", endpoint: `repos/${repo}/rulesets/${live.main.id}` };
     writes.push({ item: "ruleset", ...write, body });
+  }
+  if (diff.pages.length > 0) {
+    // POST creates the Pages site, PUT changes the build type of an existing one.
+    const method = live.pages === null ? "POST" : "PUT";
+    const endpoint = `repos/${repo}/pages`;
+    writes.push({ item: "pages", method, endpoint, body: expected.settings.pages });
   }
   return writes;
 }

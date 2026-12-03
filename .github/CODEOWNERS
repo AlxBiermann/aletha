@@ -42,3 +42,4 @@
 **/scripts/** @AlxBiermann
 **/CODEOWNERS @AlxBiermann
 /docs/prd.md @AlxBiermann
+/docs/site/** @AlxBiermann

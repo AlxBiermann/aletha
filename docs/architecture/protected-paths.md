@@ -47,7 +47,9 @@
     `fixtures/codeowners/CODEOWNERS`) and any nested `AGENTS.md` (`**/AGENTS.md` replaced the
     root-only `AGENTS.md`, as `**/CLAUDE.md` already did for Claude Code's file). `protectedPaths`
     also names `.aletha/gate.json` (#245), the gate config: outside `agentPaths` it needs a human
-    anyway, but listed by name it stays protected if the allowlist ever grows.
+    anyway, but listed by name it stays protected if the allowlist ever grows. `docs/site/**`
+    (#603), the public website inside `docs/**`, is protected because `pages.yml` publishes every
+    change to it on merge: a human reads what goes public.
     `fixtures/protected-paths/agent-paths-policy.json` mirrors both lists, and a Stage 0 test
     holds the repo policy to it, so the shared cases pin this repo's verdicts too. Since #344
     `protectedPaths` also names `.agents/skills/review-pr/references/**`, the reviewer's checklist:

@@ -100,11 +100,12 @@
     on the repository that sees the bypass actors: the Actions token (`GITHUB_ACTIONS`), an
     installation token (`ghs_…` in `GH_TOKEN`/`GITHUB_TOKEN`, or no `permissions` in
     `GET repos/{repo}`) and a token without `admin` are refused by name. It then writes only the
-    differing items: `PATCH` the repository keys, `PUT` the Actions settings, `POST` the Pages site
-    when Pages is off or `PUT` its build type, and `PUT` the ruleset
+    differing items: `PATCH` the repository keys, `PUT` the Actions settings, `PUT` the ruleset
     named `main` with its live rules and conditions, the expected parameters (required checks: the
     live list plus the expected ones), extra rules kept, `enforcement: active` and exactly the
-    expected bypass actors (`POST` a new one on the default branch when none is named `main`). A
+    expected bypass actors (`POST` a new one on the default branch when none is named `main`), and
+    last `POST` the Pages site when Pages is off or `PUT` its build type (last, so a plan without
+    Pages for private repositories cannot keep the ruleset from being repaired). A
     failed write stops the run, naming each item applied, failed or not applied (exit 1). Once
     every write succeeded it reads everything again and exits 1 unless in sync; in sync it writes
     nothing. A ruleset named `main` with another target, or an answer without the fields a write is
