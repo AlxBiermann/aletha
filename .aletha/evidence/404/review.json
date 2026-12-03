@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "issue": 404,
+  "reviewer": "omp task Review404",
+  "changedHash": "01765769726dcc595322839db9c5a856efdae6b50774426b3cb6009f0bbcc36a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/gate/gate-json.test.mjs",
+      "line": 255,
+      "summary": "TOOL_RUN (/^node_modules\\/\\.bin\\/[a-z-]+ --config \\S/) is anchored only at the start, so a row like `node_modules/.bin/x --config y; node tools/gate/checks/secrets.mjs` or `... && node tools/x.mjs` passes the form check (confirmed by running the regex) and the 'safe form' fails open as soon as someone edits PINNED and gate.json together; anchor it at the end with a token class that excludes shell metacharacters (;&|$`<>() and quotes) and add a rejecting case for a chained command.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/gate-json.test.mjs",
+      "line": 253,
+      "summary": "JUDGE_RUN captures the path as [^\"]+, so `node \"$ALETHA_GATE_JUDGE/../pr/tools/gate/checks/x.mjs\" --root ...` passes whenever join(ROOT, '../…') exists (confirmed with `../trellis/...` locally, and CI's base/ and pr/ layout makes `../pr/...` likely to exist), which escapes the judge; refuse `..` segments (and `$`/backticks) in the captured path and add a rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/gate-run.md",
+      "line": 428,
+      "summary": "The bullets at 428-444 still describe the deleted parity tests in the present tense ('The parity test in run.test.ts compares… with Stage 0', 'the refusal of an unknown phase still is', '--root… with Stage 0's parseArgs', '--durations parity: the test file runs Stage 0's runGate'); rewrite them to describe the pinned report literals of 'the report layout', or drop them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/gate-run.md",
+      "line": 153,
+      "summary": "'its unit test compares the two refusals with and without --only on Stage 0's own registry' names a test in the deleted run.test.mjs; say which product test covers both refusals, or remove the clause.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/gate-run.md",
+      "line": 421,
+      "summary": "The edited bullet now contradicts itself: it opens 'This repo's .aletha/gate.json carries no autofix yet' but goes on to say that ticket added autofix (format and lint do carry one); put the opening in the past tense too.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/self-hosting.md",
+      "line": 79,
+      "summary": "'Stage 0's tools/gate/run.mjs run by hand runs its own CHECKS and does not read the file' is still present tense although the runner is deleted; put it in the past tense or drop it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/self-hosting.md",
+      "line": 5,
+      "summary": "The inserted parenthesis is longer than the 100-column wrap the rest of the file uses, and the bullet goes on in the present tense ('Since #381 the command is node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row…'); rewrap it and put the description of the old row form in the past tense.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/one-command.md",
+      "line": 30,
+      "summary": "'`--row` is Stage 0's row flag and not the launcher's' is present tense about a flag of the deleted runner; say 'was' or drop the clause.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate-exec-time.md",
+      "line": 41,
+      "summary": "'Stage 0's node tools/gate/run.mjs, which has no test check since then' should read 'had' (deleted in #404).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run-report.ts",
+      "line": 30,
+      "summary": "'Same as Stage 0's outputExcerpt' (and 'the shapes of Stage 0's check results' at line 2) still name the deleted runner's helpers in the present tense, unlike the comment updated at line 64; call them 'former' too.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/gate-config.ts",
+      "line": 106,
+      "summary": "'Stage 0's runner and its checks are gone since #404' is inaccurate: the listed checks left in #392, #593, #599 and #403, and Stage 0's standalone checks under tools/gate/checks/ remain; say only the runner went in #404.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/404/summary.md",
+      "line": 17,
+      "summary": "The summary says the docs and the gate-run and level maps 'describe a Stage 0 without a runner', but gate-run.md (lines 153 and 428-444) and self-hosting.md:79 still describe the runner or its parity tests as current; fix those passages or narrow the claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/self-hosting.md",
+      "line": 15,
+      "summary": "The same bullet still describes the deleted runner's flag in the present tense ('`--row` runs exactly one check and prints only its own output… it refuses `--only`…'); put that sentence in the past tense like lines 5-12.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/gate-config.ts",
+      "line": 107,
+      "summary": "The edited comment lines here, at run-report.ts:2, one-command.md:33 and gate-exec-time.md:41 run past the 100-column wrap the files use; Prettier does not reflow comments or prose so the gate passes, but rewrap them by hand.",
+      "resolution": "fixed"
+    }
+  ]
+}
