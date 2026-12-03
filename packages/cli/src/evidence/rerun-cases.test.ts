@@ -12,18 +12,22 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { serializeEvidenceBundle } from "@aletha/core";
 import type { EvidenceRun } from "@aletha/core";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { branchChangeKey } from "./change-key.ts";
 
-// Stage 0's `node tools/evidence.mjs rerun` and the product's `aletha evidence rerun` on the same
-// record and tree. Each case builds a small git history and a record at test time, copies the
-// repo, runs Stage 0 in one copy and the product in the other, and asserts that both print the
-// same lines and exit code and write the same files of the record folder (a file is written when
-// its bytes or its mtime changed), and that the case's expected lines and files are those. Stage 0
-// works on the repo it sits in, so every repo holds a copy of this repo's `tools/` on `main`, which
-// also makes Stage 0 record the change key (#263), the only key the product computes.
+// `node tools/evidence.mjs rerun`, the command agents and CI type, and the product's
+// `aletha evidence rerun` on the same record and tree. Each case builds a small git history and a
+// record at test time, copies the repo, runs `tools/evidence.mjs` in one copy and the product in
+// the other, and asserts that both print the same lines and exit code and write the same files of
+// the record folder (a file is written when its bytes or its mtime changed), and that the case's
+// expected lines and files are those. `tools/evidence.mjs` works on the repo it sits in, so every
+// repo holds a copy of this repo's `tools/` on `main`. Its `rerun --check` is its own; its `rerun`
+// and `--refresh` run the vendored CLI of that copy (#402), here a shim that starts this
+// checkout's `bin.ts`: so the cases pin that Stage 0's rules in front and its check of the record
+// pass the product's lines, exit code and files through unchanged.
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
@@ -117,7 +121,8 @@ function ignored(repo: string, name: string, content: string): void {
 }
 
 /**
- * `main` holds `tools/` (tests and the vendored bundle left out), this repo's policy, a
+ * `main` holds `tools/` (tests and the vendored bundles left out; in their place a shim
+ * `tools/vendor/aletha.mjs` that runs this checkout's `bin.ts`), this repo's policy, a
  * `.gitignore` for `ignored/` and `notes.txt`; origin/main is `main`; the branch edits line 15.
  */
 function buildTemplate(): string {
@@ -130,6 +135,9 @@ function buildTemplate(): string {
       return !path.endsWith(".test.mjs") && path !== "vendor" && !path.startsWith("vendor/");
     },
   });
+  mkdirSync(join(dir, "tools/vendor"));
+  const shim = `import ${JSON.stringify(pathToFileURL(BIN).href)};\n`;
+  writeFileSync(join(dir, "tools/vendor/aletha.mjs"), shim);
   mkdirSync(join(dir, ".aletha"));
   cpSync(join(REPO_ROOT, ".aletha/policy.json"), join(dir, ".aletha/policy.json"));
   writeFileSync(join(dir, ".gitignore"), "ignored/\n");
@@ -448,7 +456,7 @@ afterAll(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-describe("rerun cases: Stage 0 and the product print the same rewrite reason lines", () => {
+describe("rerun cases: tools/evidence.mjs and the product print the same rewrite reason lines", () => {
   it.each(CASES.map((c) => [c.name, c] as const))("%s", (_name, { runs, change, steps }) => {
     const stage0 = tempDir();
     cpSync(template, stage0, { recursive: true });

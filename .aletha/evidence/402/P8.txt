@@ -1,0 +1,6 @@
+evidence run: --expect-output given twice; join the patterns into one regex with [\s\S]* (A[\s\S]*B matches A, then B)
+usage:
+  node tools/evidence.mjs run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
+    each flag at most once; join several output patterns into one regex with [\s\S]*
+  node tools/evidence.mjs rerun [--check | --refresh]
+  node tools/evidence.mjs summary

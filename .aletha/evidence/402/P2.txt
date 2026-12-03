@@ -1,0 +1,10 @@
+✖ P1 exit 1, expected 0 → .aletha/evidence/999/P1.txt
+$ node tools/gate/launch.mjs --only evidence
+✖ evidence
+
+✖ evidence
+.aletha/evidence/999/evidence.json: P1: exit 1, expected 0
+fix: node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun; summary.md: write or fix it as the work-ticket skill says ("Summary for the owner")
+
+gate: RED (evidence)
+[ELIFECYCLE] Command failed with exit code 1.

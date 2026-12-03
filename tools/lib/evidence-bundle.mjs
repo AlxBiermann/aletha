@@ -70,16 +70,6 @@ export function isProofId(id) {
   return typeof id === "string" && ID.test(id);
 }
 
-/** The number in a proof id, for ordering (`P2` before `P10`). */
-export function proofNumber(id) {
-  return Number(id.slice(1));
-}
-
-/** Runs ordered by the number in their id. */
-export function sortRuns(runs) {
-  return runs.toSorted((a, b) => proofNumber(a.id) - proofNumber(b.id));
-}
-
 /** The compile error of an `expectOutput` pattern, or null when it is a valid regex. */
 export function patternError(pattern) {
   if (typeof pattern !== "string" || pattern === "") return "must be a non-empty string";

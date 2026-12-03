@@ -1,0 +1,233 @@
+{
+  "schema": 1,
+  "issue": 402,
+  "reviewer": "omp completion (slow tier), 7 rounds; PR #600 review by agent Review600",
+  "changedHash": "a80fb6f95ed17696c94f8f24785bb50b72ce598893cb676e15213a8a56158925",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/evidence.mjs",
+      "line": 305,
+      "summary": "`rerunProblem` turns a missing record into `[]` and never compares the record with the runs `loadRuns` read before the hand-over, so a bundle that exits 0 after deleting `evidence.json`, dropping runs or changing a run's claim, command or expectations passes the fail-closed check; pass `stored` in, then require a non-null record that still holds every stored id with its given keys, and add a rejecting test for each case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/evidence.mjs",
+      "line": 222,
+      "summary": "A refusal is recognised only when stdout is empty, but the product's `rerun` prints its per-run lines before it takes the lock, so a late refusal (the #542 lock refusal after 10 s, an invalid re-read) is reported as a broken bundle and the last line tells the agent to `git checkout origin/main -- tools/vendor/aletha.mjs`; recognise the refusal by its stderr line (`evidence rerun: …`, no stack trace) whatever stdout holds, and test a held lock through `node tools/evidence.mjs rerun`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/evidence.mjs",
+      "line": 310,
+      "summary": "Under the concurrent writes #542 supports, the check fires falsely: if a `run` replaces a run while `rerun`'s proofs run, the product drops its rewrite (its exit code reflects its own re-execution), and a failing run captured meanwhile is also judged, so 'some run fails exactly when exit 1' fails with a 'restore the bundle' message; judge only the runs that are unchanged since `stored` (or the ids the product reported), and add a test that overlaps a `run`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.mjs",
+      "line": 225,
+      "summary": "A crashing bundle (stack trace, exit 1) passes as a valid outcome whenever the record already agrees with exit 1 (a current failing run of the same proof on `run`, a failing run on `rerun`), so the stack trace passes through without the restore hint; treat exit 1 with empty stdout that is not the product's own refusal as a crash.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.mjs",
+      "line": 240,
+      "summary": "`capturedProblem` accepts an earlier run: a bundle that exits 0 without writing passes when P<n> already holds the same claim, command and expectations, is current and passes, so 'the record holds what it reports' is not checked for re-captures; compare the run and its transcript (bytes or mtime) before and after the hand-over.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.mjs",
+      "line": 261,
+      "summary": "When the bundle leaves an invalid record, `readValid` inside the judge throws a plain `Failure` without `RESTORE`, and a missing transcript makes `transcriptOf` throw an uncaught ENOENT with a stack trace; wrap errors raised in `judge` into the bundle failure that names `git checkout origin/main -- tools/vendor/aletha.mjs`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.mjs",
+      "line": 258,
+      "summary": "Raw `argv` is forwarded while `GIVEN` compares Stage 0's trimmed claim and `shellJoin(...).trim()` command with what the product stores, so a claim with surrounding spaces, a quoted multi-argument command, or a claim the product's commander reads as an option (`-x`, `--help`) can fail falsely with 'restore the bundle'; forward the normalised entry or refuse such claims in `parseRunArgs`, and pin each case in a test.",
+      "resolution": "wontfix: not reproduced; in a with-copy `run P1 --help -- true`, a claim with surrounding spaces, a quoted multi-argument command and the claim `-x` all capture and pass, because the product trims and joins as Stage 0 does"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.test.mjs",
+      "line": null,
+      "summary": "The new fail-closed decision logic (`passThrough`, `capturedProblem`, `rerunProblem`, `summaryProblem`) is unexported and impure, and it is tested only end to end for a missing bundle, exit 0 and a crash on `run`, plus exit 0 on `rerun` and `summary`; there is no rejecting case for exit 2 or a signal ('no verdict'), 'is not this proof', 'not keyed', a verdict mismatch, or a deleted record on `rerun`, so extract pure judges and table-test them (checklist 9).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 18,
+      "summary": "The comment says the handed-over commands 'run the proofs a record names and judge nothing', but `evidence run` runs a proof given on the command line and writes the record; reword it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/evidence.md",
+      "line": 88,
+      "summary": "The new 'hands over' paragraph has a broken wrap ('or an\\n  outcome\\n  the record'); reflow it like the surrounding lines.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 121,
+      "summary": "The overlap false alarm remains: the product's exit code also counts its re-execution of runs that `answeredRuns` skips (rewrite dropped, or replaced by a concurrent `run`), so `rerun` exiting 1 because a replaced run's old proof failed, while every judged run passes, ends in 'every run in the record passes; restore it: …'; when any stored run was skipped, accept exit 1 and require only that a failing judged run means exit 1, and test it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 97,
+      "summary": "The new parse of the product's stdout (`^(P\\d+): rewrite dropped;`) and the skipping of replaced runs, the fix for round 1's concurrency finding, have no test, so nothing ties the regex to the line the product actually prints; add an end-to-end case that overlaps a `run` with `rerun` (or a shim that prints the product's dropped line and replaces a run) and assert exit and output.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 48,
+      "summary": "The catch-all in `outcomeProblem` labels every error the judge raises as a broken bundle, including `withBundleLock` contention from a concurrent writer (#542), a `git` failure inside `changeKey()` and a Stage 0 programming error, so each tells the agent to `git checkout origin/main -- tools/vendor/aletha.mjs`; catch only record-read failures (the reader's `EvidenceFailure`, a transcript's ENOENT) and let the rest surface as they are.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/402/summary.md",
+      "line": null,
+      "summary": "The summary does not match the diff: 'Fails closed' still names only a missing bundle or an exit-code mismatch (not other exit codes, exit 1 with no stdout, a transcript not written anew, lost runs, a gone record, or the refusal after stdout lines), and neither 'Changes' nor the scope-growth risk mentions the new `tools/lib/evidence-handover.mjs` that was added after `start`; update both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/evidence.md",
+      "line": 97,
+      "summary": "The reflow left a short line ('exit code and its') before '`--expect-output` verdict match'; join it with its neighbours.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 52,
+      "summary": "The narrowed catch has no test. Nothing shows that a record the bundle leaves invalid still ends in the restore line, or that an error such as a held lock or a failing `git` is now thrown as it is rather than blamed on the bundle. Add one case for each branch, for example a shim bundle that writes an invalid `evidence.json` and one that leaves the lock held.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 16,
+      "summary": "`INVALID` copies the opening words of `readValid`'s message in `tools/lib/evidence-write.mjs`, so a change of that wording would silently drop the restore hint for an invalid record (ticket item 5). Export the prefix from `evidence-write.mjs`, or have `readValid` throw a distinguishable error, and test the two together.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/402/summary.md",
+      "line": null,
+      "summary": "The summary is narrower than the code: the Risks bullet says exit 1 is accepted when the product reports a dropped rewrite, but `rerunProblem` also accepts it when another writer replaced a stored run. Name both cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 105,
+      "summary": "A same-proof run that lands while rerun runs is judged against the product's exit code, so rerun blames the bundle (exit 1 where main exits 0); fix by not judging runs another writer replaced.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 128,
+      "summary": "A proof that changes the tree during rerun is blamed on the bundle; compare the change key before and after and say the tree changed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 76,
+      "summary": "A product refusal after other stderr lines is mislabelled as no verdict with the restore advice; accept a refusal on any stderr line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 138,
+      "summary": "Finding 1 is fixed by accepting a wrong record: `touched` stops judging a run whenever stdout says `(transcript kept)` and the transcript's mtime moved, but nothing checks that another writer replaced the run's entry in the record. A bundle that rewrites a transcript itself, reports it kept and exits 0 while the run now fails (or exits 1 while it passes) is therefore accepted unjudged. Fix: exclude a kept run only when its record entry also differs from the stored entry (another capture replaced it, as the real overlap in scenario 2 does); otherwise judge it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.test.mjs",
+      "line": 675,
+      "summary": "The new rerun test pins only the accepting direction, and its fake is exactly the bundle-only shape (the bundle writes P1.txt and leaves the record's P1 entry as stored), so it locks in the fail-open above. Add the rejecting twins: a kept transcript rewritten with the record entry unchanged must be refused with the restore line, and a kept, untouched run that fails with exit 0 must still be refused.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 42,
+      "summary": "`readBack` loses the next step that matters. It keeps only the text before the first `;` of the lock error, dropping `rm <lock>` for a dead pid's lock, so the advised `run again` hits the same stale lock. It also hard-codes the lock path a second time (the kept reason already names it), labels every non-InvalidBundle Failure from `readValid` as a lock failure, and advises `git status --short <bundle>`, which shows `??` for the untracked evidence folder whether or not anything was written. Fix: match the lock error specifically and keep its remedy.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 151,
+      "summary": "`treeMoved` lists the whole `git status --short`, not what changed while the proofs ran. Scenario 3 shows it naming `?? .aletha/evidence/999/` (the bundle's own folder), and any dirt that predates the rerun would be blamed on a proof too. Fix: diff the status taken in `rerunBefore` against the one after, and drop the evidence path.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/402/summary.md",
+      "line": null,
+      "summary": "The Summary's opening claim of 'same command, same arguments, same lines and exit codes' contradicts the Risks section: the deliberate tree-moved exit 1, the new read-back lock message and the non-streaming rerun all differ from main. Narrow the claim to match.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 138,
+      "summary": "The `touched` mtimes and `transcriptOf` are read outside the lock after `readBack` releases it. A run landing in that window is either excluded or judged against a transcript the read record does not describe.",
+      "resolution": "wontfix: the window is between the read-back and a stat of the same files in this process; a run landing there was validly captured by another writer, and is excluded or judged against its own transcript"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 157,
+      "summary": "`replaced` treats a missing record entry as a changed one: `JSON.stringify(undefined) !== JSON.stringify(r)` is true. So a run reported `(transcript kept)` whose transcript mtime moved but which is gone from the record is filtered out before the `lost` check, and the record losing it is accepted. Fix: require `entry(r) !== undefined` in `replaced`, so a lost run is always reported as lost. Add a test where the fake bundle rewrites P1's transcript, deletes its entry and still reports it kept.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 171,
+      "summary": "`treeMoved` only names status lines that appeared. Some proofs move the change key while only removing status lines: deleting an untracked file, reverting a modified file, or committing. In those cases `changed` is empty, so `now` is shown, which can be empty or unrelated. The refusal then reads `(git status: )` or names files the proof did not touch; the old `|| \"nothing\"` fallback is gone. Fix: also list lines of `before` missing from `now` (for example prefixed `gone: `), and keep a fallback text when both are empty. Add a test with a proof that removes a pre-existing untracked file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/402/summary.md",
+      "line": 1,
+      "summary": "Two Risks bullets in the summary no longer match the code. The tree-moved bullet quotes `(git status --short: …)`, but the message is now `(git status: <new lines>)`. The #542 bullet says a run is skipped when the product 'reports it kept although its transcript was written'. Since this round, that also requires its record entry to differ from the stored one; a transcript rewrite alone is judged. Fix: update both bullets to the current behaviour.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 34,
+      "summary": "`lockRefusal` hard-codes the lock directory `.aletha/.cache/evidence/` in a regex and depends on the wording of `withBundleLock`'s messages. Fix: use the lock-path constant or helper from `evidence-write.mjs`, or have the lock throw a dedicated error subclass (like `InvalidBundle`) and test with `instanceof`, so a change of path or wording cannot silently turn read-back lock refusals back into `nothing written`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/evidence-handover.mjs",
+      "line": 173,
+      "summary": "No test reaches the new fallback `a committed file`. It is shown only when `git status` is empty both before and after while the change key moved, which means HEAD moved. That can be a commit, but also `git reset` or `git checkout` of another commit, so the text can name the wrong cause. Fix: word it neutrally, for example `HEAD moved (a commit, reset or checkout)`, and add a test with a proof that commits on a clean tree (for example `git commit --allow-empty -m x`) that asserts this text.",
+      "resolution": "wontfix: reached only when a proof commits, resets or checks out, which ship's check for proof commands that leave changes refuses anyway; the refusal still exits 1 without the restore advice"
+    }
+  ]
+}

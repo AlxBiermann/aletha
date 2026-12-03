@@ -1,29 +1,36 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { changeKey } from "./lib/change-key.mjs";
+// The proof command agents, `ship` and CI type. This repository's rules run here first: the
+// argument parsing with its repeated-flag usage error (#91), the proof-command rule (#226) and the
+// `--expect-output` warning (#280) on `run`, the stored-run refusal (#229) on `rerun`. Then `run`,
+// `rerun` (with `--refresh`) and `summary` are the vendored product's (`aletha evidence`, #402),
+// whose output and exit code pass through; `tools/lib/evidence-handover.mjs` checks the record it
+// leaves and fails closed. `rerun --check` stays here: the product's also judges staleness, which
+// `gate-exec` does not (#403 decides).
+import { runBundle } from "./lib/bundle.mjs";
 import {
   bundlePath,
   isProofId,
-  outputMatches,
   patternError,
   runFailure,
-  sortRuns,
   transcriptPath,
 } from "./lib/evidence-bundle.mjs";
 import {
-  EvidenceFailure as Failure,
-  commitRuns,
-  readValid,
-  withBundleLock,
-} from "./lib/evidence-write.mjs";
+  capturedProblem,
+  mtimeOf,
+  passThrough,
+  readBack,
+  recordNow,
+  rerunBefore,
+  rerunProblem,
+  summaryProblem,
+  transcriptOf,
+} from "./lib/evidence-handover.mjs";
+import { EvidenceFailure as Failure } from "./lib/evidence-write.mjs";
 import { vacuousMatches, vacuousWarnings } from "./lib/expect-output.mjs";
 import { CONFIG_ENV as APP_CONFIG_ENV } from "./identity/app-token.mjs";
 import { TOKEN_VAR } from "./identity/session-check.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
 import { proofRefusal, storedRunRefusals } from "./lib/proof-command.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
-import { sourceHash } from "./lib/source-hash.mjs";
-import { cell, codeSpan } from "./review.mjs";
 
 const USAGE = `usage:
   node tools/evidence.mjs run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
@@ -31,7 +38,6 @@ const USAGE = `usage:
   node tools/evidence.mjs rerun [--check | --refresh]
   node tools/evidence.mjs summary`;
 
-export const SUMMARY_LINES = 60;
 const TAIL_LINES = 40;
 
 /** One argument is a shell script as written; several are quoted where needed and joined. */
@@ -42,41 +48,6 @@ export function shellJoin(args) {
     .join(" ");
 }
 
-/** Replaces the run with the same id, or adds it; runs come back ordered by id number. */
-export function upsertRun(runs, entry) {
-  return sortRuns([...runs.filter((r) => r.id !== entry.id), entry]);
-}
-
-/** The `--expect-output` verdict of `output`: "none" without a regex, else whether it matches. */
-function outputVerdict(pattern, output) {
-  if (pattern === undefined) return "none";
-  return outputMatches(pattern, output) ? "match" : "no match";
-}
-
-/**
- * Why `rerun` rewrites a stored run (its transcript, `exitCode`, `sourceHash` and `changeHash`), or
- * null to keep it byte-identical. A run is unchanged when its stored `changeHash` is `current` (the
- * branch's change key now: its own change is as it was), the fresh `exitCode` equals the stored
- * one, and the `--expect-output` verdict of the fresh `output` equals that of `storedTranscript`.
- * So neither a line that changes on every run (a duration, a temp path) nor a merge of `main` that
- * changes nothing in or next to the branch's hunks makes a new evidence commit; a run without
- * `changeHash` (recorded before it existed) or with another key (the content key of #155 included)
- * is rewritten once. Accepted limit: a run without `--expect-output` whose output changed while
- * the branch's change and the exit code did not keeps its earlier transcript; its content was never
- * asserted. `refresh` rewrites. Pure.
- */
-export function rewriteReason({ stored, storedTranscript, exitCode, output, current, refresh }) {
-  if (refresh) return "--refresh";
-  if (stored.changeHash === undefined) return "no changeHash";
-  if (stored.changeHash !== current) return "the branch's change differs";
-  if (exitCode !== stored.exitCode) return `exit code ${stored.exitCode} → ${exitCode}`;
-  const before = outputVerdict(stored.expectOutput, storedTranscript);
-  const after = outputVerdict(stored.expectOutput, output);
-  if (before === after) return null;
-  const regex = `/${stored.expectOutput}/`;
-  return after === "match" ? `output matches ${regex} now` : `output no longer matches ${regex}`;
-}
-
 function lines(text) {
   const all = text.split("\n");
   if (all.at(-1) === "") all.pop();
@@ -85,55 +56,6 @@ function lines(text) {
 
 function tail(text, n) {
   return lines(text).slice(-n).join("\n");
-}
-
-function fence(text) {
-  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((m) => m.length));
-  return "`".repeat(Math.max(3, longest + 1));
-}
-
-/** Summary result cell: mark, exit code, and the output regex when the run asserts one. */
-function resultText(r, transcript) {
-  const failure = transcript === null ? "transcript missing" : runFailure(r, transcript);
-  const exit =
-    r.exitCode === r.expectExit
-      ? `exit ${r.exitCode}`
-      : `exit ${r.exitCode}, expected ${r.expectExit}`;
-  if (r.expectOutput === undefined) return `${failure ? "✖" : "✔"} ${exit}`;
-  const verb = failure && r.exitCode === r.expectExit ? "does not match" : "matches";
-  return `${failure ? "✖" : "✔"} ${exit}, output ${verb} ${codeSpan(`/${r.expectOutput}/`)}`;
-}
-
-/**
- * Markdown for a PR body: one table row per run, then the first SUMMARY_LINES transcript lines
- * per run. `transcriptOf(run)` returns the transcript text or null when the file is missing.
- */
-export function renderSummary(runs, transcriptOf) {
-  const out = ["| id | claim | command | result |", "| --- | --- | --- | --- |"];
-  for (const r of runs) {
-    const result = resultText(r, transcriptOf(r));
-    out.push(`| ${cell(r.id)} | ${cell(r.claim)} | ${codeSpan(r.command)} | ${result} |`);
-  }
-  for (const r of runs) {
-    const text = transcriptOf(r);
-    const all = text === null ? ["(transcript missing)"] : lines(text);
-    const shown = all.length === 0 ? ["(no output)"] : all.slice(0, SUMMARY_LINES);
-    const body = shown.join("\n");
-    const f = fence(body);
-    out.push(
-      "",
-      `<details><summary><code>${r.id}</code> transcript</summary>`,
-      "",
-      `${f}text`,
-      body,
-      f,
-    );
-    if (all.length > SUMMARY_LINES) {
-      out.push("", `… ${all.length - SUMMARY_LINES} more lines in \`${r.transcript}\``);
-    }
-    out.push("", "</details>");
-  }
-  return `${out.join("\n")}\n`;
 }
 
 /** Set for every proof command, so a gate run inside a proof skips its own evidence check. */
@@ -157,11 +79,12 @@ const WITHHELD_VARS = ["GIT_CONFIG_PARAMETERS", "SSH_AUTH_SOCK"];
 const NO_GH_CONFIG = "/dev/null/aletha-gh-config";
 
 /**
- * The exact environment of a proof command: `parentEnv` without the credentials the agent-session
- * launcher withholds (every `TOKEN_VAR` name, `GIT_CONFIG_PARAMETERS`, `SSH_AUTH_SOCK`; proofs are
- * re-run in CI and must not reach GitHub), with a `gh` config dir and an App config that cannot
- * exist, colour off and `CI=1`, so a proof prints the same locally and in CI. Pure; the product's
- * `proofEnv` follows the same cases (`fixtures/evidence/proof-env-cases.json`).
+ * The exact environment of a proof command `rerun --check` runs: `parentEnv` without the
+ * credentials the agent-session launcher withholds (every `TOKEN_VAR` name,
+ * `GIT_CONFIG_PARAMETERS`, `SSH_AUTH_SOCK`; proofs are re-run in CI and must not reach GitHub),
+ * with a `gh` config dir and an App config that cannot exist, colour off and `CI=1`, so a proof
+ * prints the same locally and in CI. Pure; the product's `proofEnv`, which runs every other proof,
+ * follows the same cases (`fixtures/evidence/proof-env-cases.json`).
  */
 export function proofEnv(parentEnv) {
   const kept = Object.entries(parentEnv).filter(
@@ -193,11 +116,10 @@ function passText(r) {
   return r.expectOutput === undefined ? exit : `${exit}, output matches /${r.expectOutput}/`;
 }
 
-/** Prints a run's verdict (with `note` after the transcript path) and, on failure, its output. */
-function report(r, output, note = "") {
+/** Prints a run's verdict and, on failure, its output; the product prints the same lines. */
+function report(r, output) {
   const failure = runFailure(r, output);
-  const line = `${failure ? "✖" : "✔"} ${r.id} ${failure ?? passText(r)} → ${r.transcript}`;
-  console.log(note ? `${line} (${note})` : line);
+  console.log(`${failure ? "✖" : "✔"} ${r.id} ${failure ?? passText(r)} → ${r.transcript}`);
   if (failure && output.trim()) {
     console.log(tail(output, TAIL_LINES));
   }
@@ -288,33 +210,24 @@ function warnVacuous({ id, expectOutput, expectExit }, output) {
 }
 
 function cmdRun(argv) {
-  const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
-  const refusal = proofRefusal(command, expectExit);
+  const entry = parseRunArgs(argv);
+  const refusal = proofRefusal(entry.command, entry.expectExit);
   if (refusal !== null) throw new Failure(`refused, nothing captured: ${refusal}`);
   const { issue, prefix } = currentTicket();
   if (issue === null) throw noBranch(prefix);
-  withBundleLock(ROOT, issue, () => readValid(ROOT, issue));
-  const { exitCode, output } = execute(command);
-  const transcript = transcriptPath(issue, id);
-  const entry = {
-    id,
-    claim,
-    command,
-    expectExit,
-    ...(expectOutput === undefined ? {} : { expectOutput }),
-    exitCode,
-    transcript,
-    sourceHash: sourceHash(),
-    changeHash: changeKey(),
-  };
-  commitRuns(ROOT, issue, { written: [{ run: entry, output }], upsert: upsertRun });
-  const passed = report(entry, output);
-  warnVacuous(entry, output);
-  return passed ? 0 : 1;
+  const capture = { issue, entry, before: mtimeOf(transcriptPath(issue, entry.id)) };
+  const result = runBundle(["evidence", "run", ...argv]);
+  let stored;
+  const code = passThrough("run", result, ({ code: c }) => {
+    stored = readBack(issue)?.runs.find((r) => r.id === entry.id);
+    return capturedProblem(capture, stored, c);
+  });
+  if (stored !== undefined) warnVacuous(stored, transcriptOf(stored));
+  return code;
 }
 
 function loadRuns(issue) {
-  const bundle = withBundleLock(ROOT, issue, () => readValid(ROOT, issue));
+  const bundle = recordNow(issue);
   if (bundle === null) {
     throw new Failure(
       `no evidence in ${bundlePath(issue)}; capture it: node tools/evidence.mjs run P1 "<claim>" -- <command>`,
@@ -330,7 +243,8 @@ function noLongerMatchLine(failed) {
 /**
  * `rerun --check`: re-executes every proof and writes nothing; exit 1 when a run no longer matches
  * its expected exit code or output. Its last line is the count `evidence: <n> proofs pass, <m>
- * fail`, the result line CI's `Re-run evidence` step asserts (#61).
+ * fail`, the result line CI's `Re-run evidence` step asserts (#61). Staleness is the `evidence`
+ * gate check's, not this one's: the product's `--check` judges it too, so it stays here (#402).
  */
 function rerunCheck(stored) {
   let failed = 0;
@@ -344,17 +258,15 @@ function rerunCheck(stored) {
 }
 
 /**
- * `rerun`: re-executes every proof and rewrites only the runs `rewriteReason` names; the bundle
- * file is written only when one was rewritten. `--refresh` rewrites all. `--check` is `rerunCheck`.
- * A bundle with a run that runs the test suite (`storedRunRefusals`, #229) is refused before any
- * proof executes.
+ * `rerun [--refresh]` is the product's (`rewriteReason` in `packages/cli/src/evidence/rewrite.ts`):
+ * it re-executes every proof and rewrites a run only for a reason. A bundle with a run that runs
+ * the test suite (`storedRunRefusals`, #229) is refused first; `--check` is `rerunCheck`.
  */
 function cmdRerun(argv) {
   const extra = argv.filter((a) => a !== "--check" && a !== "--refresh");
   if (extra.length) throw new UsageError(`unexpected argument ${extra[0]}`);
   const check = argv.includes("--check");
-  const refresh = argv.includes("--refresh");
-  if (check && refresh) {
+  if (check && argv.includes("--refresh")) {
     throw new UsageError("--refresh rewrites transcripts and --check writes nothing; pass one");
   }
   const { issue, prefix } = currentTicket();
@@ -369,53 +281,21 @@ function cmdRerun(argv) {
   const refused = storedRunRefusals(bundlePath(issue), stored);
   if (refused.length) throw new Failure(`refused, nothing re-run:\n${refused.join("\n")}`);
   if (check) return rerunCheck(stored);
-  let failed = 0;
-  const written = [];
-  stored.forEach((r) => {
-    const { exitCode, output } = execute(r.command);
-    const current = changeKey();
-    const storedTranscript = readFileSync(join(ROOT, r.transcript), "utf8");
-    const args = { stored: r, storedTranscript, exitCode, output, current, refresh };
-    const reason = rewriteReason(args);
-    if (reason === null) {
-      if (!report(r, output, "transcript kept")) failed++;
-      return;
-    }
-    const updated = { ...r, exitCode, sourceHash: sourceHash(), changeHash: current };
-    written.push({ run: updated, output, replaces: r });
-    if (!report(updated, output, `transcript rewritten: ${reason}`)) failed++;
-  });
-  if (written.length) commitRewritten(issue, written);
-  if (failed) {
-    console.log(noLongerMatchLine(failed));
-    return 1;
-  }
-  return 0;
+  const before = rerunBefore(stored);
+  const result = runBundle(["evidence", "rerun", ...argv]);
+  return passThrough("rerun", result, (outcome) =>
+    rerunProblem(issue, { stored, before }, outcome),
+  );
 }
 
-/**
- * Writes the runs `rerun` rewrote, by id, into the bundle as re-read under the lock (#542); a run
- * another `run` replaced while the proofs ran keeps that newer run, and the rewrite is dropped.
- */
-function commitRewritten(issue, written) {
-  for (const id of commitRuns(ROOT, issue, { written, upsert: upsertRun })) {
-    console.log(
-      `${id}: rewrite dropped; a run of ${id} was captured while rerun ran, and it stays`,
-    );
-  }
-}
-
+/** `summary` is the product's: Markdown for a PR body, read by `ship`. */
 function cmdSummary(argv) {
   if (argv.length) throw new UsageError(`unexpected argument ${argv[0]}`);
   const { issue, prefix } = currentTicket();
   if (issue === null) throw noBranch(prefix);
   const runs = loadRuns(issue);
-  const transcriptOf = (r) => {
-    const file = join(ROOT, r.transcript);
-    return existsSync(file) ? readFileSync(file, "utf8") : null;
-  };
-  process.stdout.write(renderSummary(runs, transcriptOf));
-  return 0;
+  const result = runBundle(["evidence", "summary"]);
+  return passThrough("summary", result, (outcome) => summaryProblem(runs, outcome));
 }
 
 const COMMANDS = { run: cmdRun, rerun: cmdRerun, summary: cmdSummary };

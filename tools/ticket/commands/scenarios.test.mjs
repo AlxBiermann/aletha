@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -98,22 +99,29 @@ process.exit(1);
 
 // A stub product bundle (`tools/vendor/aletha.mjs`) for the real launcher in a scratch repo: logs
 // its arguments to `gate-calls.log` and answers with `gate-stub.json` (`{ stdout, code }`), both in
-// the scratch directory, outside the repo, so switching answers leaves the tree clean.
+// the scratch directory, outside the repo, so switching answers leaves the tree clean. `evidence`
+// goes to the real bundle beside it (`tools/evidence.mjs` hands `run`, `rerun` and `summary` to it,
+// #402); imported only then, since the stub answers every other call itself.
 const STUB_BUNDLE = `import { appendFileSync, readFileSync } from "node:fs";
-const dir = new URL("../../../", import.meta.url);
-appendFileSync(new URL("gate-calls.log", dir), process.argv.slice(2).join(" ") + "\\n");
-const { stdout, code } = JSON.parse(readFileSync(new URL("gate-stub.json", dir), "utf8"));
-process.stdout.write(stdout);
-process.exitCode = code;
+if (process.argv[2] === "evidence") {
+  await import("./aletha-product.mjs");
+} else {
+  const dir = new URL("../../../", import.meta.url);
+  appendFileSync(new URL("gate-calls.log", dir), process.argv.slice(2).join(" ") + "\\n");
+  const { stdout, code } = JSON.parse(readFileSync(new URL("gate-stub.json", dir), "utf8"));
+  process.stdout.write(stdout);
+  process.exitCode = code;
+}
 `;
 
 /**
- * A scratch clone of this repo's `tools/` and policy with a bare `origin` and the stub `gh` first
- * on PATH. `oldJudge`: origin/main's evidence-bundle module predates `criteria.json` (its working
- * tree copy is the current one, uncommitted). `pnpm`: main also holds a dependency-free
- * `package.json` with its `pnpm-lock.yaml` and ignores `node_modules/`, so `pnpm install
- * --frozen-lockfile` passes in its checkouts. `bundle`: main holds `STUB_BUNDLE` as the vendored
- * bundle the real launcher runs. Git reads no global or system config.
+ * A scratch clone of this repo's `tools/` (the vendored bundles included) and policy with a bare
+ * `origin` and the stub `gh` first on PATH. `oldJudge`: origin/main's evidence-bundle module
+ * predates `criteria.json` (its working tree copy is the current one, uncommitted). `pnpm`: main
+ * also holds a dependency-free `package.json` with its `pnpm-lock.yaml` and ignores
+ * `node_modules/`, so `pnpm install --frozen-lockfile` passes in its checkouts. `bundle`: main holds
+ * `STUB_BUNDLE` as the vendored bundle the real launcher runs, the real one beside it as
+ * `aletha-product.mjs`. Git reads no global or system config.
  */
 function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "aletha-scratch-"));
@@ -121,7 +129,7 @@ function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const source = join(import.meta.dirname, "..", "..", "..");
-  const skip = /[\\/](vendor|fixtures)$|\.test\.mjs$/;
+  const skip = /[\\/]fixtures$|\.test\.mjs$/;
   cpSync(join(source, "tools"), join(repo, "tools"), {
     recursive: true,
     filter: (path) => !skip.test(path),
@@ -162,8 +170,9 @@ function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
     execFileSync("pnpm", ["install", "--prefer-offline"], { cwd: repo, env, stdio: "ignore" });
   }
   if (bundle) {
-    mkdirSync(join(repo, "tools", "vendor"));
-    writeFileSync(join(repo, "tools", "vendor", "aletha.mjs"), STUB_BUNDLE);
+    const vendor = join(repo, "tools", "vendor");
+    renameSync(join(vendor, "aletha.mjs"), join(vendor, "aletha-product.mjs"));
+    writeFileSync(join(vendor, "aletha.mjs"), STUB_BUNDLE);
   }
   git("add", "-A");
   git("commit", "-qm", "main");
