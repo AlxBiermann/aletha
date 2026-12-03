@@ -21,10 +21,10 @@
   the largest avoidable cost (#206). It took 12 to 31 s (median 19) longer than the exec gate step
   of the same run, roughly the static checks it adds. Other proofs are cheap unless they drive a
   browser (`drive web`, up to 116 s in one run). The exec gate prints each check's seconds
-  (`✔ test (149.2 s)`, flag `--durations` of `tools/gate/run.mjs`), and the evidence re-run prints
+  (`✔ test (149.2 s)`, flag `--durations` of `aletha gate run`), and the evidence re-run prints
   one line per proof, whose log timestamps give each proof's time: the next measurement is a log
-  read. Without `--durations` the report stays the one the product runner's parity test compares
-  byte for byte.
+  read. Without `--durations` the report stays the one the product runner's report tests pin
+  byte for byte (the layout of Stage 0's former runner).
 
   Since #226 the suite runs once per `gate-exec` run (the exec gate) and once per `ship` (the
   pre-push gate, or `ship`'s own run of `node tools/gate/launch.mjs` when the hook will not run):
@@ -38,7 +38,8 @@
   into this checkout's gate counts, with the same selection rules and the same replacement:
   `pnpm gate` and `node tools/gate/launch.mjs` (the launcher, #385), the `test` row's script
   `node <any path>/tools/gate/checks/test.mjs --root <tree>` (#393; before, Stage 0's
-  `node tools/gate/run.mjs`, which has no `test` check since then), and the product CLI's
+  `node tools/gate/run.mjs`, which had no `test` check after that and was deleted in #404), and
+  the product CLI's
   `gate run` as `node tools/vendor/aletha.mjs gate run`, `packages/cli/src/bin.ts gate run`
   (executable, or through `node`) or the `aletha` bin; each `node` form and the bin also through
   `pnpm exec` or `npx`. `--changed` still runs the `test` row (it sets no `files`), and `--fix`,

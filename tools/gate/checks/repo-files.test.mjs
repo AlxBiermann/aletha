@@ -3,9 +3,9 @@ import { repoFileProblems } from "./repo-files.mjs";
 
 describe("repoFileProblems", () => {
   it("accepts a clean list", () => {
-    expect(repoFileProblems(["AGENTS.md", "tools/gate/run.mjs", "docs/claude-notes.md"])).toEqual(
-      [],
-    );
+    expect(
+      repoFileProblems(["AGENTS.md", "tools/gate/launch.mjs", "docs/claude-notes.md"]),
+    ).toEqual([]);
   });
 
   it("rejects a CLAUDE.md anywhere, in any case", () => {

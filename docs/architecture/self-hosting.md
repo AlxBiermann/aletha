@@ -2,18 +2,20 @@
 
 - **Self-hosting (#25).** This repo moves its own gate from Stage 0 to the product runner in
   steps, and every step keeps the rule that the judging job never runs the judged tree's code.
-  `.aletha/gate.json` (#245) is the product config that mirrors Stage 0: one `run` row per entry
-  of `CHECKS`, same id, order and phase, whose command only names the check and whose `fix` is
-  Stage 0's, so nothing about a check's behaviour lives in two places; a row swapped out of
-  Stage 0 (step 3 below) is pinned whole instead. Since #381 the command is
+  `.aletha/gate.json` (#245) was first the product config that mirrored Stage 0 (since #404 every
+  row is pinned whole and the runner is gone, step 3): one `run` row per entry of `CHECKS`, same
+  id, order and phase, whose command only named the check and whose `fix` was Stage 0's, so
+  nothing about a check's behaviour lived in two places; a row swapped out of Stage 0 (step 3
+  below) was pinned whole instead. From #381 the command was
   `node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`: the
   judge's Stage 0 runner (the directory `aletha gate run` runs from, whose config is in use)
-  judges the judged tree, so under `--root` no row runs the judged tree's `tools/` (before, a tree
+  judged the judged tree, so under `--root` no row ran the judged tree's `tools/` (before, a tree
   whose own `tools/gate/checks/corrections.mjs` always passed was judged green with a broken
   queue line); without `--root` both are the working directory, so the stop hook judges and loads
-  what it did before. `--row` runs exactly one check and prints only its own output (a red
-  check's output, a skip's reason), no status, `fix:` or `gate:` line; it refuses `--only`,
-  `--phase`, `--durations` and a second id (and `--fix`, which went in #393). `budgetSeconds` 150 is the limit Stage 0's
+  what it did before. `--row` ran exactly one check and printed only its own output (a red
+  check's output, a skip's reason), no status, `fix:` or `gate:` line; it refused `--only`,
+  `--phase`, `--durations` and a second id (and `--fix`, which went in #393). `budgetSeconds` 150
+  is the limit Stage 0's
   stop hook gave the whole gate, `stop.next` is that hook's next step with `{issue}`, and
   `stop.handoff` (#379) is the hand-over step that ends the last red round's reason: stop fixing
   and run
@@ -28,7 +30,7 @@
   reader of the first such line (`ship`'s catch-up reads Stage 0's report that way) would take
   for the gate's. One visible difference: a check Stage 0 skips (`evidence` off a ticket branch)
   exits 0, so the product lists it as `✔`; the verdict is the
-  same. `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a check without its row, a
+  same. Until #404 `tools/gate/gate-json.test.mjs` held the file to `CHECKS`: a check without its row, a
   row without its check, another order, phase, command (the old `--only` form, `tools/` relative
   to the working directory, the judge's runner without `--root`) or fix is red, as is an
   `autofix` on a row that is not `format` or `lint`, or other than the pinned one there (#385:
@@ -76,8 +78,8 @@
      through with a stderr line naming the checks that did not finish and counts no round. Only
      the bundle reads `stop`: `gate run` (pnpm gate, pre-push, `gate-exec`, and since #387 CI's
      `gate` job with `--phase static --root pr`) checks that each `skip` id is a row and runs
-     every row its flags select anyway; Stage 0's `tools/gate/run.mjs` run by hand runs its own
-     `CHECKS` and does not read the file.
+     every row its flags select anyway; Stage 0's runner, run by hand, ran its own `CHECKS` and
+     did not read the file (deleted in #404).
   2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). Done in #385 for `pnpm gate`
      (so also `gate-exec`'s `pnpm gate --phase exec --durations`) and `.githooks/pre-push`: both
      run `tools/gate/launch.mjs`, which runs this checkout's bundle over its config with
@@ -92,11 +94,11 @@
      judge code since #381: `ALETHA_GATE_JUDGE` is `base/` and no row runs the PR's `tools/`), and
      the bootstrap that let a PR's own `tools/` judge is gone (#77). `gate:agents-md` resolves
      `gate:<id>` against the row ids of both `.aletha/gate.json` files instead of `CHECKS`
-     ([Base judges PR](base-judges-pr.md)). `tools/gate/run.mjs` stays: the rows call it, and the
-     owner's local check of a worktree runs it with `--root` until #404; since #392 that check
-     misses the swapped rows (step 3), which `node tools/gate/launch.mjs --root <dir>` runs.
+     ([Base judges PR](base-judges-pr.md)). `tools/gate/run.mjs` stayed while rows called it and
+     the owner's local check of a worktree ran it with `--root`; that check runs
+     `node tools/gate/launch.mjs --root <dir>` since #392, and #404 deleted the runner.
   3. Row by row, Stage 0 checks are replaced by product checks or standalone repo scripts, each
-     swap owner-merged (#248, #249); `tools/gate/run.mjs` goes when no row names it. Done in #392
+     swap owner-merged (#248, #249); `tools/gate/run.mjs` went when no row named it (#404). Done in #392
      for `feature-map` and `map-drift`: their rows are
      `{ "id": "feature-map", "use": "aletha/map-lint", "group": "feature-map" }` and
      `{ "id": "map-drift", "use": "aletha/map-drift", "group": "feature-map" }`, so the CLI that
@@ -167,9 +169,9 @@
      rule over stored runs, `summary.md`) run as the new row `proof-rules` right after it, the
      judge's `tools/gate/checks/proof-rules.mjs` (the former `checks/evidence.mjs` without the
      rules the built-in has). Each rejecting case of the former check is red in one of the two
-     rows (`summary.md` of #403). `CHECKS` is empty; #404 deletes the runner.
-     `tools/gate/gate-json.test.mjs` lists the swapped rows (`SWAPPED`, each whole and in its
-     former place) and holds every other row to `CHECKS` (a probe check stands in for a Stage 0
-     row in its rejecting cases): a swapped id back as a Stage 0 row or
-     in `CHECKS`, a swapped row with another built-in, command, phase, fix or autofix, a key of
-     its own or out of its place is red.
+     rows (`summary.md` of #403). With `CHECKS` empty, #404 deleted the runner and its tests:
+     `tools/gate/gate-json.test.mjs` pins every row whole and in its place (`PINNED`) and holds
+     each to the form that keeps judging safe: a `run` row runs code the judge has
+     (`"$ALETHA_GATE_JUDGE/…"` with `--root "$ALETHA_GATE_ROOT"`) or a `node_modules/.bin` tool
+     with its `--config`, and every row has a `phase` or is a built-in. A row this test does not
+     pin, a pinned row that changes, or one out of form or out of its place is red.

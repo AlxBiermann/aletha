@@ -28,21 +28,21 @@
   `--root` (a judge never writes the tree it judges); an unknown flag, a value flag without its
   value and a `--root` that is no directory are refused in the product's words
   (`error: unknown option …`, `gate: --root … is not a directory`) instead of Stage 0's; `--row`
-  is Stage 0's row flag and not the launcher's; `--budget`, `--changed`, `--base` and `--config`
-  are the product's flags. Unknown ids, an empty selection, `--phase` that selects nothing, every
-  report line, the last line and the streams (report on stdout, refusals on stderr) are Stage
-  0's. The Claude Code and omp stop hooks run the checks through the product (#246):
+  was the flag of Stage 0's former runner and not the launcher's; `--budget`, `--changed`,
+  `--base` and `--config` are the product's flags. Unknown ids, an empty selection, `--phase` that
+  selects nothing, every report line, the last line and the streams (report on stdout, refusals on
+  stderr) keep the words of Stage 0's former runner. The Claude Code and omp stop hooks run the
+  checks through the product (#246):
   `tools/hooks/stop.mjs` launches `node tools/vendor/aletha.mjs hook stop`, which runs
   `gate run --changed` over `.aletha/gate.json` (no row sets `files`, so `--changed` drops no
-  row; each Stage 0 row is
-  `node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`, which
-  without `--root` is the checkout's own runner on the checkout; `feature-map` and `map-drift`
+  row; no row runs Stage 0's runner since #403, which #404 deleted; `feature-map` and `map-drift`
   are the built-ins `aletha/map-lint` and `aletha/map-drift` since #392, and since #393
   `format`, `lint` and `boundaries` run the tree's tool and `typecheck` and `test` the judge's
   scripts `tools/gate/checks/typecheck.mjs` and `tools/gate/checks/test.mjs`, since #394
   `dead-code`, `repo-files`, `secrets` and `actions-pinned` the judge's
   `tools/gate/checks/<id>.mjs`, since #593 `codeowners` and `corrections` the built-ins
-  `aletha/codeowners` and `aletha/corrections`, since #599 `skills` the built-in `aletha/skills`;
+  `aletha/codeowners` and `aletha/corrections`, since #599 `skills` the built-in `aletha/skills`,
+  since #403 `evidence` the built-in `aletha/evidence` and `proof-rules` the judge's script;
   [Self-hosting](self-hosting.md)) one check after another within the config's `budgetSeconds`
   of 150, leaving out the checks the config's `stop.skip` names: here `test` (#561), so the stop
   gate runs the 17 `static` rows, the same checks as CI's `gate`, and the suite runs in pre-push
@@ -75,8 +75,7 @@
     the base's policy). The judge is all `base/`'s: the launcher, the bundle
     `tools/vendor/aletha.mjs` it runs, the `.aletha/gate.json` whose static rows it selects, the
     policy, and the scripts each row calls with `ALETHA_GATE_JUDGE` set to `base/`
-    (`node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`, and
-    `node "$ALETHA_GATE_JUDGE/tools/gate/checks/<id>.mjs" --root "$ALETHA_GATE_ROOT"` for
+    (`node "$ALETHA_GATE_JUDGE/tools/gate/checks/<id>.mjs" --root "$ALETHA_GATE_ROOT"` for
     `typecheck`, `dead-code`, `repo-files`, `secrets` and `actions-pinned`; the `repo-files`
     step runs that script of `base/`, which needs nothing installed in `base/` or `pr/`). A PR that
     drops or weakens a row of its own `.aletha/gate.json`, or changes its own launcher, bundle or

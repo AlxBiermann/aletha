@@ -5,7 +5,7 @@ covers:
   - "packages/core/src/repo-signals*"
   - "packages/cli/src/metrics/summary.ts"
   - "fixtures/level/**"
-last_verified: 2026-11-25
+last_verified: 2026-12-03
 status: verified
 ---
 
@@ -125,8 +125,10 @@ of:
   checks, a harness runs the hook or the named check exists is not read; the lines under the
   levels say so for every run that read signals.
 - A signal recognises only the form the product writes (`aletha init`, `aletha gate workflow`,
-  `aletha verify drive --record`). This repository reaches no level: its gate row, stop hooks and
-  workflow call Stage 0 tools under `tools/`, and its feature maps have no run record
+  `aletha verify drive --record`). This repository reaches no level: its `ratchet` row runs the
+  judge's script `tools/gate/checks/ratchet.mjs check` (no `ratchet check` in its run; Stage 0's
+  runner, which the row ran before, is gone since #404), its stop hooks and workflow call Stage 0
+  tools under `tools/`, and its feature maps have no run record
   (`verified-features 0`, `ratchet-baseline 0`, `stop-hooks 0`, `gate-workflows 0`).
 - The signals are those of the commit `--ref` names, also with an earlier `--until`: `--until`
   moves the window of the metrics, not the tree.

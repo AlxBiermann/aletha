@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 404,
+  "hash": "a432485370b2bc65a20a074c45526fa23f30832dd8adb416aa2b8d9c7e26596c",
+  "criteria": "- [ ] **P1** The runner is gone: `test ! -e tools/gate/run.mjs` exits 0.\n- [ ] **P2** Nothing outside the bundle and the docs names it: `grep -rnF 'tools/gate/run.mjs' .aletha/gate.json package.json .githooks .github tools packages AGENTS.md .agents --exclude-dir=vendor` exits 1 (`--expect-exit 1`).\n- [ ] **P3** An unknown id is refused by the product: `pnpm gate --only nope` exits 1 (`--expect-exit 1`) and its output matches `unknown check id\\(s\\): nope; valid: format, lint, `.\n- [ ] **P4** The rows' form is tested, with a row that runs `tools/` relative to its working directory refused: `pnpm exec vitest run --config vitest.config.ts tools/gate/gate-json.test.mjs packages/cli/src/gate/run.test.ts tools/lib/proof-command.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-03",
+  "changes": []
+}

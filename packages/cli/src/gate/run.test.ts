@@ -1238,25 +1238,6 @@ describe("--fix", () => {
   });
 });
 
-// Stage 0 imported by URL, as agent-paths-cases.test.ts does: tools/ is untyped ESM outside the
-// TypeScript project (and never imports packages/), so a static import cannot be typed.
-type Stage0Result =
-  { status: "pass" } | { status: "skip"; reason: string } | { status: "fail"; output: string };
-interface Stage0Check {
-  id: string;
-  fix: string | null;
-  run: (context: { root: string }) => Stage0Result;
-}
-const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/gate/run.mjs")).href)) as {
-  runGate: (options: {
-    checks: Stage0Check[];
-    root: string;
-    durations?: boolean;
-    clock?: () => number;
-  }) => { report: string; green: boolean };
-  parseArgs: (argv: string[], cwd?: string) => { error?: string; root?: string };
-};
-
 /** A clock that returns `readings` (milliseconds) one per call and fails when read once more. */
 function clockOf(...readings: number[]): () => number {
   let next = 0;
@@ -1270,7 +1251,7 @@ function clockOf(...readings: number[]): () => number {
 const numbered = (count: number) =>
   Array.from({ length: count }, (_, i) => `line ${String(i + 1)}`).join("\n");
 /** Check outputs and exit codes that exercise every branch of the report. */
-const PARITY_CASES: { id: string; code: number; output: string; fix?: string }[] = [
+const REPORT_CASES: { id: string; code: number; output: string; fix?: string }[] = [
   { id: "green", code: 0, output: "printed, but green\n" },
   { id: "silent", code: 1, output: "" },
   { id: "blank", code: 1, output: " \r\n\n" },
@@ -1279,10 +1260,26 @@ const PARITY_CASES: { id: string; code: number; output: string; fix?: string }[]
   { id: "forty-one", code: 1, output: numbered(41), fix: "split it" },
   { id: "many", code: 1, output: numbered(120) },
 ];
+/**
+ * The report of `REPORT_CASES`, in the layout Stage 0's runner printed and that the product kept
+ * byte for byte (compared with it until #404 deleted the runner): a status line per check, then
+ * each red check's output, at most 40 lines without ANSI codes or CRLF, `(no output)` for none,
+ * and its `fix:` line, then the verdict.
+ */
+const REPORT_RED = [
+  "✔ green\n✖ silent\n✖ blank\n✖ ansi\n✖ forty\n✖ forty-one\n✖ many",
+  "✖ silent\n(no output)",
+  "✖ blank\n(no output)",
+  "✖ ansi\nbold\n  kept indent\nfix: fix it",
+  `✖ forty\n${numbered(40)}`,
+  `✖ forty-one\n${numbered(40)}\n… 1 more lines (run the check alone to see all)\nfix: split it`,
+  `✖ many\n${numbered(40)}\n… 80 more lines (run the check alone to see all)`,
+  "gate: RED (silent, blank, ansi, forty, forty-one, many)",
+].join("\n\n");
 
-describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
+describe("the report layout", () => {
   /** The product's result for `cases`, each check printing its output with `cat`. */
-  function product(name: string, cases: typeof PARITY_CASES) {
+  function product(name: string, cases: typeof REPORT_CASES) {
     const checks = cases.map(({ id, code, output, fix }) => {
       writeFileSync(join(SCRATCH, `${id}.out`), output);
       return {
@@ -1294,34 +1291,25 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
     return runGate(config(name, checks), { cwd: SCRATCH });
   }
 
-  /** Stage 0's result for the same outputs. */
-  function stage0Report(cases: typeof PARITY_CASES) {
-    const checks = cases.map(({ id, code, output, fix }): Stage0Check => ({
-      id,
-      fix: fix ?? null,
-      run: () => (code === 0 ? { status: "pass" } : { status: "fail", output }),
-    }));
-    return stage0.runGate({ checks, root: SCRATCH });
-  }
-
-  it("renders a red gate byte for byte like Stage 0", async () => {
-    const result = await product("parity-red", PARITY_CASES);
-    expect(result.green).toBe(false);
-    expect(result).toEqual(stage0Report(PARITY_CASES));
+  it("renders a red gate: status lines, each red check's capped output and fix, the verdict", async () => {
+    expect(await product("layout-red", REPORT_CASES)).toEqual({ report: REPORT_RED, green: false });
   });
 
-  it("renders a green gate byte for byte like Stage 0", async () => {
-    const green = PARITY_CASES.filter(({ code }) => code === 0);
-    expect(await product("parity-green", green)).toEqual(stage0Report(green));
+  it("renders a green gate: only its status lines and the verdict", async () => {
+    const green = REPORT_CASES.filter(({ code }) => code === 0);
+    expect(await product("layout-green", green)).toEqual({
+      report: "✔ green\n\ngate: GREEN",
+      green: true,
+    });
   });
 
-  it("renders a --root run like Stage 0, with the root its parseArgs resolves", async () => {
+  it("renders a --root run from outputs only the judged tree holds, the root resolved from the caller", async () => {
     // The outputs live only in the judged tree; the config only in the caller's directory.
-    const judge = join(SCRATCH, "parity-root-judge");
-    const tree = join(SCRATCH, "parity-root-tree");
+    const judge = join(SCRATCH, "layout-root-judge");
+    const tree = join(SCRATCH, "layout-root-tree");
     mkdirSync(judge);
     mkdirSync(tree);
-    const checks = PARITY_CASES.map(({ id, code, output, fix }) => {
+    const checks = REPORT_CASES.map(({ id, code, output, fix }) => {
       writeFileSync(join(tree, `${id}.out`), output);
       return {
         id,
@@ -1330,59 +1318,34 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
       };
     });
     writeFileSync(join(judge, "gate.json"), JSON.stringify({ schema: 1, checks }));
-    const parsed = stage0.parseArgs(["--root", "../parity-root-tree"], judge);
-    expect(parsed).toMatchObject({ root: tree });
-    const product = await runGate("gate.json", { cwd: judge, root: "../parity-root-tree" });
-    expect(product).toEqual(
-      stage0.runGate({
-        root: String(parsed.root),
-        checks: PARITY_CASES.map(({ id, code, fix }) => ({
-          id,
-          fix: fix ?? null,
-          run: ({ root }) =>
-            code === 0
-              ? { status: "pass" }
-              : { status: "fail", output: readFileSync(join(root, `${id}.out`), "utf8") },
-        })),
-      }),
-    );
+    expect(await runGate("gate.json", { cwd: judge, root: "../layout-root-tree" })).toEqual({
+      report: REPORT_RED,
+      green: false,
+    });
   });
 
-  it("renders a skipped (changed), a timed-out and an unrun (budget) check like Stage 0", async () => {
-    const repo = makeRepo("parity-changed", { "a.md": "a\n" });
-    const file = config("parity-budget", [
+  it("renders a skipped (changed), a timed-out and an unrun (budget) check", async () => {
+    const repo = makeRepo("layout-changed", { "a.md": "a\n" });
+    const file = config("layout-budget", [
       { id: "green", run: "exit 0" },
       { id: "skipped", files: ["nothing/**"], run: "exit 1" },
       { id: "slow", run: "printf 'partial\\n'; sleep 30", fix: "own fix, replaced" },
       { id: "unrun", run: "exit 0", fix: "own fix, not shown" },
     ]);
     const result = await runGate(file, { cwd: repo, env: ENV, changed: true, budgetSeconds: 3 });
-    const reason = (text: string) => () => ({ status: "fail" as const, output: text });
-    // Stage 0 has no `outOfBudget`: the parity is in the report and the verdict.
     expect(result.outOfBudget).toEqual(["slow", "unrun"]);
-    expect({ report: result.report, green: result.green }).toEqual(
-      stage0.runGate({
-        root: repo,
-        checks: [
-          { id: "green", fix: null, run: () => ({ status: "pass" }) },
-          {
-            id: "skipped",
-            fix: null,
-            run: () => ({ status: "skip", reason: "no changed files" }),
-          },
-          {
-            id: "slow",
-            fix: BUDGET_FIX.slice("fix: ".length),
-            run: reason("partial\ntimed out after the gate's budget of 3 s"),
-          },
-          { id: "unrun", fix: null, run: reason("not run: the gate's budget of 3 s was spent") },
-        ],
-      }),
-    );
-    expect(result.report).toMatch(/^✔ green\n– skipped \(no changed files\)\n✖ slow\n✖ unrun\n/);
+    expect({ report: result.report, green: result.green }).toEqual({
+      report: [
+        "✔ green\n– skipped (no changed files)\n✖ slow\n✖ unrun",
+        `✖ slow\npartial\ntimed out after the gate's budget of 3 s\n${BUDGET_FIX}`,
+        "✖ unrun\nnot run: the gate's budget of 3 s was spent",
+        "gate: RED (slow, unrun)",
+      ].join("\n\n"),
+      green: false,
+    });
   });
 
-  it("durations: renders passing, skipped, red, timed-out and unrun checks like Stage 0's --durations, with a fixed clock", async () => {
+  it("durations: renders passing, skipped, red, timed-out and unrun checks with their seconds, with a fixed clock", async () => {
     const repo = makeRepo("durations-budget", { "a.md": "a\n" });
     const file = config("durations-budget", [
       { id: "green", run: "exit 0" },
@@ -1401,36 +1364,16 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
       durations: true,
       clock,
     };
-    const result = await runGate(file, options);
-    const fail = (output: string) => () => ({ status: "fail" as const, output });
-    // Stage 0 reads its clock around every check; the same seconds per check.
-    const stage0Clock = clockOf(0, 12340, 0, 0, 20000, 21000, 30000, 33049, 0, 0);
-    expect(result).toEqual(
-      stage0.runGate({
-        root: repo,
-        durations: true,
-        clock: stage0Clock,
-        checks: [
-          { id: "green", fix: null, run: () => ({ status: "pass" }) },
-          {
-            id: "skipped",
-            fix: null,
-            run: () => ({ status: "skip", reason: "no changed files" }),
-          },
-          { id: "red", fix: "fix red", run: fail("red output") },
-          {
-            id: "slow",
-            fix: BUDGET_FIX.slice("fix: ".length),
-            run: fail("timed out after the gate's budget of 3 s"),
-          },
-          { id: "unrun", fix: null, run: fail("not run: the gate's budget of 3 s was spent") },
-        ],
-      }),
-    );
-    expect(result.report).toMatch(
-      /^✔ green \(12\.3 s\)\n– skipped \(no changed files\) \(0\.0 s\)\n✖ red \(1\.0 s\)\n✖ slow \(3\.0 s\)\n✖ unrun \(0\.0 s\)\n\n✖ red\n/,
-    );
-    expect(result.report).toMatch(/\n\ngate: RED \(red, slow, unrun\)$/);
+    expect(await runGate(file, options)).toEqual({
+      report: [
+        "✔ green (12.3 s)\n– skipped (no changed files) (0.0 s)\n✖ red (1.0 s)\n✖ slow (3.0 s)\n✖ unrun (0.0 s)",
+        "✖ red\nred output\nfix: fix red",
+        `✖ slow\ntimed out after the gate's budget of 3 s\n${BUDGET_FIX}`,
+        "✖ unrun\nnot run: the gate's budget of 3 s was spent",
+        "gate: RED (red, slow, unrun)",
+      ].join("\n\n"),
+      green: false,
+    });
   });
 
   it("durations: keeps the selection of --root, --phase, --only and --changed", async () => {
@@ -1459,12 +1402,10 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
     });
   });
 
-  // Stage 0's registry is empty since #403, so its selection of a phase is no longer compared
-  // (the product's own phase selection is tested above); its refusal of an unknown phase is.
-  it("refuses an unknown phase in Stage 0's words", () => {
-    const file = config("parity-phase", [{ id: "a", phase: "static", run: "exit 0" }]);
+  it("refuses an unknown phase, naming the valid ones", () => {
+    const file = config("layout-phase", [{ id: "a", phase: "static", run: "exit 0" }]);
     expect(gateRun(["--config", file, "--phase", "later"]).stderr).toBe(
-      `${String(stage0.parseArgs(["--phase", "later"]).error)}\n`,
+      'unknown phase "later"; valid: static, exec\n',
     );
   });
 });

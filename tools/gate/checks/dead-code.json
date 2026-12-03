@@ -98,11 +98,6 @@
       "reason": "pnpm gate (package.json) and .githooks/pre-push"
     },
     {
-      "glob": "tools/gate/run.mjs",
-      "kind": "script",
-      "reason": "Stage 0's runner, empty since #403 and run by no row; its tests and the product's parity tests import it until #404 deletes it"
-    },
-    {
       "glob": "tools/hooks/command-guard.mjs",
       "kind": "script",
       "reason": "Claude Code PreToolUse hook (.claude/settings.json); omp imports it (.omp/hooks/pre/aletha.ts)"

@@ -2,10 +2,10 @@
 // gate runs it once per tree (`gate-exec` in CI, the pre-push hook's gate in `ship`); a proof that
 // runs it again doubles the slowest step (docs/architecture/gate-exec-time.md). Since #386 every
 // way into this checkout's gate counts: `pnpm gate`, the launcher and the product CLI's `gate run`
-// (`gateArgs`); since #393 also the `test` row's script, `tools/gate/checks/test.mjs`, and no
-// longer Stage 0's runner, which has no `test` check any more.
+// (`gateArgs`); since #393 also the `test` row's script, `tools/gate/checks/test.mjs`. Stage 0's
+// runner, which had no `test` check after #393, is gone since #404.
 // `tools/evidence.mjs run` refuses such a command before it executes. Since #229 the rule also
-// holds for a stored bundle (`storedRunRefusals`): the gate's `evidence` check refuses its runs as
+// holds for a stored bundle (`storedRunRefusals`): the gate row `proof-rules` refuses its runs as
 // data, and `rerun` (also `rerun --check` in `gate-exec`) refuses before executing any of them. Both
 // read only the bundle of the branch's own ticket, so records of earlier tickets are never judged.
 //

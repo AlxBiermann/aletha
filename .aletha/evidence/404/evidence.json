@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 404,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The runner is gone",
+      "command": "test '!' -e tools/gate/run.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/404/P1.txt",
+      "sourceHash": "7d402b3e90b869317c39033bda7b58f5f9889dfee309a298b9b74b3ba4c93f2d",
+      "changeHash": "0663d55fab2980ab30514d2603120350ea9949f01fe2b0eb8bb3a44060f238c2"
+    },
+    {
+      "id": "P2",
+      "claim": "Nothing outside the bundle and the docs names it",
+      "command": "grep -rnF tools/gate/run.mjs .aletha/gate.json package.json .githooks .github tools packages AGENTS.md .agents --exclude-dir=vendor",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/404/P2.txt",
+      "sourceHash": "7d402b3e90b869317c39033bda7b58f5f9889dfee309a298b9b74b3ba4c93f2d",
+      "changeHash": "0663d55fab2980ab30514d2603120350ea9949f01fe2b0eb8bb3a44060f238c2"
+    },
+    {
+      "id": "P3",
+      "claim": "An unknown id is refused by the product",
+      "command": "pnpm gate --only nope",
+      "expectExit": 1,
+      "expectOutput": "unknown check id\\(s\\): nope; valid: format, lint, ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/404/P3.txt",
+      "sourceHash": "7d402b3e90b869317c39033bda7b58f5f9889dfee309a298b9b74b3ba4c93f2d",
+      "changeHash": "0663d55fab2980ab30514d2603120350ea9949f01fe2b0eb8bb3a44060f238c2"
+    },
+    {
+      "id": "P4",
+      "claim": "The rows' form is tested, a relative tools/ row refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/gate-json.test.mjs packages/cli/src/gate/run.test.ts tools/lib/proof-command.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/404/P4.txt",
+      "sourceHash": "7d402b3e90b869317c39033bda7b58f5f9889dfee309a298b9b74b3ba4c93f2d",
+      "changeHash": "0663d55fab2980ab30514d2603120350ea9949f01fe2b0eb8bb3a44060f238c2"
+    },
+    {
+      "id": "P5",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/404/P5.txt",
+      "sourceHash": "7d402b3e90b869317c39033bda7b58f5f9889dfee309a298b9b74b3ba4c93f2d",
+      "changeHash": "0663d55fab2980ab30514d2603120350ea9949f01fe2b0eb8bb3a44060f238c2"
+    }
+  ]
+}

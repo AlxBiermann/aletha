@@ -199,14 +199,12 @@ describe("check", () => {
     });
   });
 
-  it("refuses a gate:<id> that neither gate.json declares, also one only the judged tree's tools/gate/run.mjs declares", () => {
+  it("refuses a gate:<id> that neither gate.json declares", () => {
     const result = withTree({ [GATE_CONFIG]: config("format") }, (judgeDir) =>
       withTree(
         {
           "AGENTS.md": agentsMd(["| A rule | `gate:fresh` |"]),
           [GATE_CONFIG]: config("format"),
-          "tools/gate/run.mjs":
-            'export const CHECKS = [\n  { id: "fresh", phase: "static" },\n];\n',
         },
         (root) => check(root, judgeDir),
       ),
