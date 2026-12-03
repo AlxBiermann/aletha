@@ -574,6 +574,8 @@ describe("--edited", () => {
   writeFiles(tree, { "a.md": "a\n", "src/b.ts": "export {};\n", "src/c.md": "c\n" });
   writeFiles(SCRATCH, { "edited-outside.md": "outside\n" });
   symlinkSync("a.md", join(tree, "link.md"));
+  // A directory link out of the tree: a path through it resolves outside and is dropped.
+  symlinkSync("../..", join(tree, "src", "out"));
   const checks = config("edited", [
     { id: "docs", files: ["**/*.md"], run: "exit 1", edit: PRINT_ARGS },
     { id: "plain", run: "exit 1" },
@@ -583,6 +585,7 @@ describe("--edited", () => {
 
   it("edited: runs only the rows with edit, over the edited regular files in the tree its globs match", () => {
     const paths = ["src/b.ts", "a.md", "src", "link.md", "missing.md", "../edited-outside.md"];
+    paths.push("src/out/edited-outside.md");
     expect(gateRun(["--config", checks, "--edited", ...paths, join(tree, "a.md")], tree)).toEqual({
       code: 1,
       stdout: [
@@ -630,6 +633,13 @@ describe("--edited", () => {
       clash("--phase"),
     );
     expect(gateRun(["--config", checks, "--edited"], tree)).toMatchObject({ code: 1, stdout: "" });
+  });
+
+  it("edited: refuses a run in which no selected check has an edit command, naming them", async () => {
+    const options = { cwd: tree, env: ENV, edited: ["a.md"] };
+    expect(await refusalOf(checks, { ...options, only: ["plain", "map"] })).toBe(
+      "gate: --edited: no selected check has an edit command (plain, map)",
+    );
   });
 });
 

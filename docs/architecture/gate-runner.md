@@ -60,7 +60,9 @@
   (`no edited files`, `edited files too long`): a per-edit run never falls back to the whole
   tree. `edit` is a field of its own, not `files` plus `changed`, because `files` also narrows
   `--changed`: a lint row with `files` would make the stop hook lint only the changed files.
-  `--edited` is refused without a path and with `--changed`, `--fix` or `--phase`.
+  `--edited` is refused without a path, with `--changed`, `--fix` or `--phase`, and when no
+  selected row has `edit`: a run over the edited files that checks nothing is no green, as a
+  `--phase` that selects nothing is refused.
 - **Built-ins for the Stage 0-only checks (#390).** Three more `use` names reach product
   commands the way `aletha/map-lint` does (#174): `aletha/corrections` runs
   `correct check --file .aletha/corrections.jsonl`, `aletha/skills` runs `skills lint --root .`, and

@@ -598,11 +598,18 @@ function driveEdited() {
       ].join("\n"),
     });
     expectExact({
-      label: "gate run --edited: a row left without edited files is skipped",
-      args: ["gate", "run", "--edited", "../green.json", "--only", "no-todo", ...config],
+      label: "gate run --edited: a row whose globs match no edited file is skipped",
+      args: ["gate", "run", "--edited", "README.md", "--only", "no-todo", ...config],
       cwd,
       exit: 0,
       out: "– no-todo (no edited files)\n\ngate: GREEN\n",
+    });
+    expectExact({
+      label: "gate run --edited with no selected row that has edit is refused",
+      args: ["gate", "run", "--edited", "src/todo.txt", "--only", "full", ...config],
+      cwd,
+      exit: 1,
+      out: "gate: --edited: no selected check has an edit command (full)\n",
     });
     expectExact({
       label: "gate run --edited with --changed is refused",

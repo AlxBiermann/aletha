@@ -337,8 +337,8 @@ async function runForwarded(
  * default `cwd`) with `ALETHA_GATE_ROOT` and `ALETHA_GATE_JUDGE` naming the two. With `fix`,
  * the selected checks' `autofix` commands run first (`runFixes`), within the same budget; with
  * `edited`, only the selected checks with an `edit` command run, over the edited files. Rejects
- * with a `GateRefusal`, before running anything, when `fix` comes with `root`, `edited` is empty
- * or comes with `changed`, `fix` or `phase`, `root` is not a
+ * with a `GateRefusal`, before running anything, when `fix` comes with `root`, `edited` is empty,
+ * comes with `changed`, `fix` or `phase`, or selects no check with an `edit` command, `root` is not a
  * directory, the config is missing or invalid, `options.only` names no known check,
  * `options.phase` selects no check, the budget is not a positive whole number, `base` comes
  * without `changed`, the changed files of a `changed` run cannot be listed, or a selected

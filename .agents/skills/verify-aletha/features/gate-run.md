@@ -174,8 +174,9 @@ status: verified
   a directory or a symlink → dropped. A row with `files` gets the kept paths its globs match, one
   without all of them; `{files}` is filled as for `changed`; none left → `– <id> (no edited files)`,
   over 64 KiB → `– <id> (edited files too long)`. Refused, nothing run: no path (commander's
-  `argument missing`), and with `--changed`, `--fix` or `--phase`
-  (`gate: --edited and --changed exclude each other; …`).
+  `argument missing`), with `--changed`, `--fix` or `--phase`
+  (`gate: --edited and --changed exclude each other; …`), and when no selected row has `edit`
+  (`gate: --edited: no selected check has an edit command (<ids>)`), as an empty `--phase` is.
 - Budget: the whole run gets `budgetSeconds`, or `--budget <s>` (digits only, ≥ 1), from the start
   of the first check. Each check runs as its own process group; one still running when the budget
   ends gets `SIGKILL` on the group and is red with its output so far,
@@ -335,8 +336,9 @@ resolve (`--base refs/remotes/origin/nope`) is refused. Then `--edited`, in a co
 `fixtures/gate/edited/` (`no-todo` with `files: ["src/**"]`, `count` without `files`, `full`
 without `edit`): `src/clean.txt` green with `--only no-todo`; `src/todo.txt`,
 `src/-dash todo.txt`, `README.md`, `../green.json` and `src` give `no-todo` the two `src/`
-files, sorted, and `count` the three files inside the tree; `../green.json` alone skips
-`no-todo`; `--edited` with `--changed` refused. Then built-ins, each next to its standalone
+files, sorted, and `count` the three files inside the tree; `README.md` alone skips `no-todo`
+(outside its globs); `--only full` (no `edit`) and `--edited` with `--changed` refused. Then
+built-ins, each next to its standalone
 command on a copy of `fixtures/feature-map/repo` (one map `greet.md` covering `src/greet/**`)
 with `builtins.json` and `drift.json` copied in: `map lint` and `aletha/map-lint` green; after a
 `TODO` in `greet.md` both red, the report holding exactly the standalone output and Stage 0's

@@ -35,9 +35,16 @@ export function refuseEdited({ edited, changed, fix, phase }: EditedFlags): void
   if (edited.length === 0) throw new GateRefusal("gate: --edited needs at least one path");
 }
 
-/** The checks of an edit run: the run checks with an `edit` command, in file order. */
-export function editChecks(checks: readonly GateCheck[]): readonly GateCheck[] {
-  return checks.filter((check) => !("use" in check) && check.edit !== undefined);
+/**
+ * The checks of an edit run: the run checks with an `edit` command among `selected`, in file
+ * order. Refuses when none has one, naming the selected checks, as a `--phase` that selects
+ * nothing is refused: a run over the edited files that checks nothing is no green.
+ */
+export function editChecks(selected: readonly GateCheck[]): readonly GateCheck[] {
+  const checks = selected.filter((check) => !("use" in check) && check.edit !== undefined);
+  if (checks.length > 0) return checks;
+  const ids = selected.map((check) => check.id).join(", ");
+  throw new GateRefusal(`gate: --edited: no selected check has an edit command (${ids})`);
 }
 
 /** True when `path` itself is a regular file: not a directory, a symlink or missing. */
