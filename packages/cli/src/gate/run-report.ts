@@ -1,5 +1,5 @@
 /**
- * One check's result, the shapes of Stage 0's check results: green, skipped for `reason`, or red
+ * One check's result, the shapes of Stage 0's former check results: green, skipped for `reason`, or red
  * with its output (stdout and stderr interleaved), an optional `reason` line the runner adds (the
  * check timed out, was not run, was killed or could not start), and the `fix` line to print.
  * `unfinished`: red because the gate's budget ended before the check did (it timed out, or it or
@@ -27,7 +27,7 @@ const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g");
 
 /**
  * A red check's output as report lines: ANSI codes stripped, CRLF normalised, trimmed, at most
- * 40 lines plus a count of the rest, `(no output)` when empty. Same as Stage 0's `outputExcerpt`.
+ * 40 lines plus a count of the rest, `(no output)` when empty, as Stage 0's former `outputExcerpt`.
  */
 function outputExcerpt(output: string): string[] {
   const lines = output.replace(ANSI, "").replace(/\r\n/g, "\n").trim().split("\n");

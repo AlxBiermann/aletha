@@ -150,8 +150,8 @@ status: verified
   id as given (in that order, a repeated id as often as given) with its phase
   (`--phase static with --only selects no check (executes is exec, undeclared is exec)`), without
   it each check of the file (`--phase exec selects no check (feature-map is static)`); both are
-  Stage 0's words, also without `--only` since #393 (its unit test compares the two refusals with
-  and without `--only` on Stage 0's own registry, which has no exec check since then), so a judging
+  the words of Stage 0's former runner, also without `--only` since #393 (`run.test.ts` covers
+  both refusals, "refuses an unknown phase and a phase that selects no check"), so a judging
   job that ran nothing cannot pass. An unknown value (also an empty one) is refused before the
   config is read: `unknown phase "later"; valid: static, exec`. `--changed` then decides per
   selected check; the budget starts with the first selected check and covers only the selection;
@@ -420,28 +420,24 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   The `run.test.ts` cases for `--fix` prove the order, the environment, the selection, an ignored
   failing fix, the byte-identical report without `--fix` (also with `--durations` and a fixed
   clock), the refusal with `--root`, and that a hanging fix's background child is gone afterwards.
-- This repo's `.aletha/gate.json` carries no `autofix` yet: its `format` and `lint` rows get
-  theirs (Stage 0's `prettier --write .` and `eslint . --fix`) where `pnpm gate` switches to the
-  product (#385, tracker #247). The drift guard `tools/gate/gate-json.test.mjs` allowed only the
+- This repo's `.aletha/gate.json` carried no `autofix` until #385: its `format` and `lint` rows
+  got theirs (Stage 0's `prettier --write .` and `eslint . --fix`) where `pnpm gate` switched to
+  the product (tracker #247). The drift guard `tools/gate/gate-json.test.mjs` allowed only the
   row keys in its `ROW_KEYS` (`id`, `phase`, `run`, `fix`) until that ticket added `autofix`;
   since #404 it pins every row whole instead (`PINNED`).
-- Stage 0 has no `--changed`, budget or unrun checks. The parity test in `run.test.ts` compares a
-  skipped check with a Stage 0 `skip` result and a timed-out and an unrun check with Stage 0
-  `fail` results whose output is the reason line. Its phase selection was compared with Stage 0's
-  `selectChecks` over Stage 0's own `CHECKS` until #403 emptied that registry; the refusal of an
-  unknown phase still is. For `--root` it resolves a
-  relative root with Stage 0's `parseArgs` from the judge's directory and compares the product's
-  report of checks that print files only the root holds with Stage 0's report of checks reading
-  them from the root they are handed. The refusal of a root that is not a directory differs on
-  purpose: Stage 0 adds the absolute path, the product quotes only the argument.
+- The report keeps the layout of Stage 0's former runner, which had no `--changed`, budget or
+  unrun checks: a skipped check is a skip line, a timed-out and an unrun check are red with the
+  reason line as their output. Until #404 a parity test in `run.test.ts` compared each report
+  with the runner's byte for byte; since the runner is gone, "the report layout" there pins the
+  same reports as text (red with the 40-line cap, ANSI and CRLF stripped and `(no output)`, green,
+  `--root` from outputs only the judged tree holds, budget, `--durations` with a fixed clock).
+  The refusal of a root that is not a directory quotes only the argument.
 - Without `--only`, a phase that selects nothing is refused in the product's own words
-  (`--phase exec selects no check (…)`); Stage 0 refuses that case too, with its `--only` text and
-  an empty list, which its fixed registry never reaches.
-- `--durations` parity: the test file runs Stage 0's `runGate({ durations: true, clock })` and the
-  product's with clocks giving each check the same seconds (Stage 0 reads its clock around every
-  check, the product only around a check it starts) and compares the reports byte for byte for a
-  passing, a skipped, a red, a timed-out and an unrun check. Real seconds are not deterministic,
-  so the driver asserts their form and that stripping them gives the report without the flag.
+  (`--phase exec selects no check (…)`).
+- `--durations`: the test gives each check its seconds through a fixed clock (read only around a
+  check that starts) and pins the report for a passing, a skipped, a red, a timed-out and an unrun
+  check. Real seconds are not deterministic, so the driver asserts their form and that stripping
+  them gives the report without the flag.
 - Commands are shell text: a `node -e` script in a fixture is wrapped in double quotes, so it must
   not contain `$`, `"` or a backtick. Fixture commands use `node -e` so they behave the same on
   macOS and Linux.

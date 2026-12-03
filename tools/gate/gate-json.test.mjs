@@ -246,21 +246,30 @@ function groupProblems(row) {
 }
 
 /**
+ * One plain word of a row's command: no whitespace, quote, backslash or character the shell reads
+ * as an operator, expansion or redirection, so a row cannot chain, substitute or redirect a second
+ * command behind a form that passes.
+ */
+const WORD = String.raw`[^\s;&|$\x60<>()'"\\]+`;
+/**
  * A row that runs code of the judge (#381, #393): `node "$ALETHA_GATE_JUDGE/<path>"`, an optional
  * subcommand, and the judged tree as `--root "$ALETHA_GATE_ROOT"`. Under `gate run --root` the
  * judge is the directory the product runs from, never the judged tree.
  */
-const JUDGE_RUN = /^node "\$ALETHA_GATE_JUDGE\/([^"]+)"(?: [a-z]+)? --root "\$ALETHA_GATE_ROOT"$/;
+const JUDGE_RUN = new RegExp(
+  String.raw`^node "\$ALETHA_GATE_JUDGE/(${WORD})"(?: [a-z]+)? --root "\$ALETHA_GATE_ROOT"$`,
+);
 /** A row that runs the judged tree's own tool, pinned by its protected lockfile, with its config. */
-const TOOL_RUN = /^node_modules\/\.bin\/[a-z-]+ --config \S/;
+const TOOL_RUN = new RegExp(String.raw`^node_modules/\.bin/[a-z-]+ --config ${WORD}(?: ${WORD})*$`);
 const OUT_OF_FORM =
   'is neither the judge\'s code with --root "$ALETHA_GATE_ROOT" nor a node_modules/.bin tool with its --config';
 
 /**
  * The form every row keeps whatever it pins: a phase, unless a built-in (`use`) that the product
- * runs in the static phase (without either the product reads `exec`), and a `run` that is the
- * judge's code this checkout has, or a `node_modules/.bin` tool with its `--config`. Pure but for
- * the file check against this checkout, the judge of its own gate.
+ * runs in the static phase (without either the product reads `exec`), and a `run` that is one
+ * plain command: the judge's code this checkout has, inside the judge (no `..` segment), or a
+ * `node_modules/.bin` tool with its `--config`. Pure but for the file check against this checkout,
+ * the judge of its own gate.
  */
 function formProblems(row) {
   const problems = [];
@@ -271,6 +280,8 @@ function formProblems(row) {
   const judged = JUDGE_RUN.exec(row.run);
   if (judged === null && !TOOL_RUN.test(row.run)) {
     problems.push(`row ${row.id}: run ${row.run} ${OUT_OF_FORM}`);
+  } else if (judged !== null && judged[1].split("/").includes("..")) {
+    problems.push(`row ${row.id}: run names ${judged[1]}, which leaves the judge`);
   } else if (judged !== null && !existsSync(join(ROOT, judged[1]))) {
     problems.push(`row ${row.id}: run names ${judged[1]}, which the judge does not have`);
   }
@@ -481,6 +492,32 @@ describe("rejecting cases: the form of a row", () => {
     expect(gateJsonProblems(withRow("lint", (row) => ({ ...row, run: searching })))).toEqual([
       `row lint: run ${searching} ${OUT_OF_FORM}`,
       `row lint: run ${searching}, expected ${pinnedRow("lint").run}`,
+    ]);
+  });
+
+  it("a second command chained, substituted or redirected behind a form that passes", () => {
+    const tool = pinnedRow("boundaries").run;
+    const judge = judgeScript("secrets");
+    for (const [id, run] of [
+      ["boundaries", `${tool}; node tools/gate/checks/secrets.mjs`],
+      ["boundaries", `${tool} && node tools/x.mjs`],
+      ["boundaries", `${tool} $(node tools/x.mjs)`],
+      ["boundaries", `${tool} > /dev/null`],
+      ["secrets", `${judge} || true`],
+    ]) {
+      expect(gateJsonProblems(withRow(id, (row) => ({ ...row, run }))), run).toEqual([
+        `row ${id}: run ${run} ${OUT_OF_FORM}`,
+        `row ${id}: run ${run}, expected ${pinnedRow(id).run}`,
+      ]);
+    }
+  });
+
+  it("judge code outside the judge, as the judged tree next to it", () => {
+    const escaping =
+      'node "$ALETHA_GATE_JUDGE/../pr/tools/gate/checks/secrets.mjs" --root "$ALETHA_GATE_ROOT"';
+    expect(gateJsonProblems(withRow("secrets", (row) => ({ ...row, run: escaping })))).toEqual([
+      "row secrets: run names ../pr/tools/gate/checks/secrets.mjs, which leaves the judge",
+      `row secrets: run ${escaping}, expected ${judgeScript("secrets")}`,
     ]);
   });
 });

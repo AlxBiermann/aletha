@@ -2,13 +2,14 @@
 
 - **Self-hosting (#25).** This repo moves its own gate from Stage 0 to the product runner in
   steps, and every step keeps the rule that the judging job never runs the judged tree's code.
-  `.aletha/gate.json` (#245) was first the product config that mirrors Stage 0 (since #404 every row is pinned whole and the runner is gone, step 3): one `run` row per entry
-  of `CHECKS`, same id, order and phase, whose command only names the check and whose `fix` is
-  Stage 0's, so nothing about a check's behaviour lives in two places; a row swapped out of
-  Stage 0 (step 3 below) is pinned whole instead. Since #381 the command is
+  `.aletha/gate.json` (#245) was first the product config that mirrored Stage 0 (since #404 every
+  row is pinned whole and the runner is gone, step 3): one `run` row per entry of `CHECKS`, same
+  id, order and phase, whose command only named the check and whose `fix` was Stage 0's, so
+  nothing about a check's behaviour lived in two places; a row swapped out of Stage 0 (step 3
+  below) was pinned whole instead. From #381 the command was
   `node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`: the
   judge's Stage 0 runner (the directory `aletha gate run` runs from, whose config is in use)
-  judges the judged tree, so under `--root` no row runs the judged tree's `tools/` (before, a tree
+  judged the judged tree, so under `--root` no row ran the judged tree's `tools/` (before, a tree
   whose own `tools/gate/checks/corrections.mjs` always passed was judged green with a broken
   queue line); without `--root` both are the working directory, so the stop hook judges and loads
   what it did before. `--row` runs exactly one check and prints only its own output (a red
@@ -76,8 +77,8 @@
      through with a stderr line naming the checks that did not finish and counts no round. Only
      the bundle reads `stop`: `gate run` (pnpm gate, pre-push, `gate-exec`, and since #387 CI's
      `gate` job with `--phase static --root pr`) checks that each `skip` id is a row and runs
-     every row its flags select anyway; Stage 0's `tools/gate/run.mjs` run by hand runs its own
-     `CHECKS` and does not read the file.
+     every row its flags select anyway; Stage 0's runner, run by hand, ran its own `CHECKS` and
+     did not read the file (deleted in #404).
   2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). Done in #385 for `pnpm gate`
      (so also `gate-exec`'s `pnpm gate --phase exec --durations`) and `.githooks/pre-push`: both
      run `tools/gate/launch.mjs`, which runs this checkout's bundle over its config with

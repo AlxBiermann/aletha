@@ -38,7 +38,7 @@
   into this checkout's gate counts, with the same selection rules and the same replacement:
   `pnpm gate` and `node tools/gate/launch.mjs` (the launcher, #385), the `test` row's script
   `node <any path>/tools/gate/checks/test.mjs --root <tree>` (#393; before, Stage 0's
-  `node tools/gate/run.mjs`, which has no `test` check since then), and the product CLI's
+  `node tools/gate/run.mjs`, which had no `test` check after that and was deleted in #404), and the product CLI's
   `gate run` as `node tools/vendor/aletha.mjs gate run`, `packages/cli/src/bin.ts gate run`
   (executable, or through `node`) or the `aletha` bin; each `node` form and the bin also through
   `pnpm exec` or `npx`. `--changed` still runs the `test` row (it sets no `files`), and `--fix`,

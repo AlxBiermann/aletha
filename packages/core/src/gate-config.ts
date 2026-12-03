@@ -103,8 +103,8 @@ interface Builtin {
 
 /**
  * The built-in checks by `use` name: the commands, result lines and fix texts of Stage 0's former
- * `feature-map`, `map-drift`, `corrections`, `skills` and `evidence` checks (Stage 0's runner and
- * its checks are gone since #404); `codeowners` fixes with the product's own regeneration command. Each
+ * `feature-map`, `map-drift`, `corrections`, `skills` and `evidence` checks (they left Stage 0 in
+ * #392, #593, #599 and #403; its runner went in #404); `codeowners` fixes with the product's own regeneration command. Each
  * reads the tree it runs in (the judged tree): `correct check` gets that tree's queue as `--file`
  * rather than the one at the git root around it, `skills lint` gets that tree as `--root`, so a
  * judged plain folder inside another repository has its own skills linted (#559), and

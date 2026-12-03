@@ -28,10 +28,10 @@
   `--root` (a judge never writes the tree it judges); an unknown flag, a value flag without its
   value and a `--root` that is no directory are refused in the product's words
   (`error: unknown option …`, `gate: --root … is not a directory`) instead of Stage 0's; `--row`
-  is Stage 0's row flag and not the launcher's; `--budget`, `--changed`, `--base` and `--config`
-  are the product's flags. Unknown ids, an empty selection, `--phase` that selects nothing, every
-  report line, the last line and the streams (report on stdout, refusals on stderr) are Stage
-  0's. The Claude Code and omp stop hooks run the checks through the product (#246):
+  was the flag of Stage 0's former runner and not the launcher's; `--budget`, `--changed`,
+  `--base` and `--config` are the product's flags. Unknown ids, an empty selection, `--phase` that
+  selects nothing, every report line, the last line and the streams (report on stdout, refusals on
+  stderr) keep the words of Stage 0's former runner. The Claude Code and omp stop hooks run the checks through the product (#246):
   `tools/hooks/stop.mjs` launches `node tools/vendor/aletha.mjs hook stop`, which runs
   `gate run --changed` over `.aletha/gate.json` (no row sets `files`, so `--changed` drops no
   row; no row runs Stage 0's runner since #403, which #404 deleted; `feature-map` and `map-drift`
