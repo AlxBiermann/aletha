@@ -141,7 +141,7 @@ const BUILTINS = {
     omit: /^ {2}fix: aletha gate codeowners /,
   },
   // Judges the bundle of the ticket branch checked out around the tree it runs in, as data: no
-  // proof runs (Stage 0's former `evidence` check without this repository's own proof rules).
+  // proof runs (Stage 0's `evidence` check without this repository's own proof rules).
   "aletha/evidence": {
     args: () => ["evidence", "check"],
     resultLine: /^evidence ok: /m,
