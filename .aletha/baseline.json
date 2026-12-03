@@ -33,9 +33,6 @@
     "tools/gate/checks/protected-paths.mjs": {
       "max-depth": 1
     },
-    "tools/gate/checks/skills.mjs": {
-      "complexity": 1
-    },
     "tools/gate/run.mjs": {
       "complexity": 1
     },
@@ -98,9 +95,6 @@
     },
     "tools/gate/checks/protected-paths.mjs": {
       "max-depth": [4]
-    },
-    "tools/gate/checks/skills.mjs": {
-      "complexity": [13]
     },
     "tools/gate/run.mjs": {
       "complexity": [11]

@@ -13,12 +13,11 @@
 // their rows run the judge's `checks/agents-md.mjs`, `checks/ratchet.mjs check` and
 // `../review.mjs check`, each with `--root`. `codeowners` and `corrections` left in #593: their
 // rows name the built-ins `aletha/codeowners` and `aletha/corrections`; `checks/codeowners.mjs`
-// keeps only the renderer behind `--write`. `skills` stays until the product's frontmatter reader
-// refuses what this one refuses (#594).
+// keeps only the renderer behind `--write`. `skills` left in #599: its row names the built-in
+// `aletha/skills`, whose frontmatter reader refuses what this runner's did (#594, #606).
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import * as evidence from "./checks/evidence.mjs";
-import * as skills from "./checks/skills.mjs";
 import { rowResult } from "./checks/tool.mjs";
 import { ROOT } from "../lib/sh.mjs";
 
@@ -39,15 +38,9 @@ const MAX_OUTPUT_LINES = 40;
 
 /** Ordered registry. `run({ root, env })` judges the tree at `root`. */
 export const CHECKS = [
-  {
-    id: "skills",
-    phase: "static",
-    fix: "correct the SKILL.md frontmatter",
-    run: ({ root }) => skills.check(root),
-  },
   // `feature-map` and `map-drift` are no Stage 0 checks since #392, `codeowners` and
-  // `corrections` since #593: their rows of .aletha/gate.json run built-ins of the CLI that runs
-  // the gate.
+  // `corrections` since #593, `skills` since #599: their rows of .aletha/gate.json run built-ins
+  // of the CLI that runs the gate.
   {
     id: "evidence",
     phase: "static",

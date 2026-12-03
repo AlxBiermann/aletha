@@ -1,0 +1,7 @@
+✖ skills
+
+✖ skills
+.agents/skills/correct/SKILL.md: line 3: `license`: a value starting with "["; quote it: this reader takes no YAML syntax that starts with "["
+fix: correct the SKILL.md frontmatter
+
+gate: RED (skills)

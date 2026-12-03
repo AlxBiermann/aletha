@@ -1,0 +1,2 @@
+no-space/SKILL.md: line 2: unsupported frontmatter line: name:no-space
+no-space/SKILL.md: frontmatter needs `name` (equal to the folder name "no-space")

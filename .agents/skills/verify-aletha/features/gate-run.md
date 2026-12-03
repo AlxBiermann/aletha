@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
   - "packages/cli/src/process/**"
-last_verified: 2026-12-02
+last_verified: 2026-12-03
 status: verified
 ---
 
@@ -102,9 +102,9 @@ status: verified
   misnamed skill their reports equalled Stage 0's `corrections`, `skills` and `codeowners` checks,
   green and red, but for `codeowners`' `codeowners: ` prefix and its fix; on the error paths (a
   missing `CODEOWNERS`, a missing, invalid or unrenderable policy) only the verdict matched and
-  the wording differed. Stage 0's `codeowners` and `corrections` checks are gone since #593; the
-  test still compares `aletha/skills` with Stage 0's `skills`, byte for byte, until #594, and
-  `skills` differs in the cases below. Since #141
+  the wording differed. Stage 0's `codeowners` and `corrections` checks are gone since #593, its
+  `skills` check since #599, and with it the test that compared `aletha/skills` with it byte for
+  byte. Since #141
   `gate codeowners --check` lists the files of the tree it runs in with git, so `aletha/codeowners`
   is red in a judged tree that is no git work tree
   (`codeowners: cannot list the tree's files (…); run it in the repository`).
@@ -430,8 +430,8 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   `fail` results whose output is the reason line. For phases it turns Stage 0's own `CHECKS`
   (ids and phases) into a config and compares, for both phases with and without `--only`, the
   product's report with Stage 0's for the checks Stage 0's `selectChecks` picks, and both
-  runners' refusals of an empty selection and of an unknown phase; its `--only` cases name the two
-  checks left in Stage 0's registry since #593, `skills` and `evidence`. For `--root` it resolves a
+  runners' refusals of an empty selection and of an unknown phase; its `--only` cases name the one
+  check left in Stage 0's registry since #599, `evidence`. For `--root` it resolves a
   relative root with Stage 0's `parseArgs` from the judge's directory and compares the product's
   report of checks that print files only the root holds with Stage 0's report of checks reading
   them from the root they are handed. The refusal of a root that is not a directory differs on
@@ -459,8 +459,9 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   only on `codeowners`' lines (the `codeowners: ` prefix, its read and policy errors) and on a
   queue that is a directory. The one: a file name that is not valid UTF-8, which Stage 0's
   `codeowners` refused and the built-in accepts; `dead-code`, `repo-files`, `secrets` and
-  `actions-pinned` still refuse it. `skills` stays Stage 0's row until #594: the built-in accepts
-  a frontmatter value that starts with a YAML indicator, which Stage 0 refuses.
+  `actions-pinned` still refuse it. Since #599 the row `skills` is the built-in `aletha/skills`
+  with Stage 0's fix text; side by side the old and new rows gave the same exit code on 33
+  cases but six, listed in `fixtures/skills/cases/README.md` ("Former Stage 0 cases").
 - A built-in is a child process, not an in-process call: only a child can be killed at the
   budget's deadline, and the command's `console` output and `process.exitCode` stay its own.
 - `aletha/codeowners` reads the judged tree's `.aletha/policy.json`, not the judge's, as Stage
@@ -471,7 +472,7 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   passes as in Stage 0, and it reads the skills of the judged tree itself, never those of a git
   repository around it (#559): a judged plain folder with an invalid skill is red, one without
   `.agents/skills` is green (`run-builtin.test.ts`).
-- `aletha/skills` differs from Stage 0's `skills` in the five cases listed in
-  `fixtures/skills/cases/README.md`; this repo's skills use none of them.
+- `aletha/skills` reads block-scalar descriptions, indented lines and unindented list items that
+  Stage 0's former check refused or skipped (`fixtures/skills/cases/README.md`).
 - `aletha/map-drift` judges `git diff <base>...HEAD`, committed changes only, like
   `aletha map drift`: an uncommitted change to a covered file does not drift until committed.

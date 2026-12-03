@@ -150,9 +150,17 @@
      still refuse (`summary.md` of #593). In CI's layout the built-in renders `pr/`'s own policy,
      as Stage 0 did: a PR that changes the policy and regenerates `CODEOWNERS` is consistent here,
      and `protected-paths` judges it with `base/`'s policy. `skills` was meant to go with them
-     (#398) and stays: the built-in accepts a frontmatter value that starts with a YAML
-     indicator, which Stage 0's reader refuses (#594, then a promote). `CHECKS` keeps `skills`
-     and `evidence`.
+     (#398) and stayed: the built-in then accepted a frontmatter value that starts with a YAML
+     indicator, which Stage 0's reader refused (#594, then a promote).
+     Done in #599 for `skills`: the row is
+     `{ "id": "skills", "use": "aletha/skills", "fix": "correct the SKILL.md frontmatter" }`;
+     `tools/gate/checks/skills.mjs` and its test are gone. Side by side, locally and in CI's
+     layout, old and new rows gave the same exit code on 33 cases but six, where the product
+     reads the YAML and Stage 0 did not: a folded, literal or `>-` block-scalar description and a
+     `- item` line without indent under an empty key (Stage 0 red, built-in green); an indicator
+     in an indented line and a key that starts with a digit (Stage 0 green, built-in red). A
+     description that is only a ` # comment` differed too until #606 and its promote #607
+     (`summary.md` of #599). `CHECKS` keeps `evidence` (#403).
      `tools/gate/gate-json.test.mjs` lists the swapped rows (`SWAPPED`, each whole and in its
      former place) and holds every other row to `CHECKS`: a swapped id back as a Stage 0 row or
      in `CHECKS`, a swapped row with another built-in, command, phase, fix or autofix, a key of

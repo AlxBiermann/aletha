@@ -29,10 +29,10 @@ describe("phase", () => {
     expect(selectChecks(parseArgs(["--phase", "exec"]))).toEqual({
       error: `--phase exec selects no check (${every})`,
     });
-    const options = parseArgs(["--phase=exec", "--only=skills,evidence"]);
+    const options = parseArgs(["--phase=exec", "--only=evidence"]);
     expect(options.error).toBeUndefined();
     expect(selectChecks(options)).toEqual({
-      error: "--phase exec with --only selects no check (skills is static, evidence is static)",
+      error: "--phase exec with --only selects no check (evidence is static)",
     });
   });
 
@@ -173,21 +173,30 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
     dir = undefined;
   });
 
-  /** A tree whose skills directory holds the folders `names`, none with a `SKILL.md`. */
-  function skills(...names) {
+  /**
+   * `evidence`, the one check left since #599, on a folder that is no git work tree, as CI's
+   * job on the pull request branch `agent/999-probe` sees it (`GITHUB_HEAD_REF` counts only under
+   * `GITHUB_ACTIONS`): no `.aletha/evidence/999/evidence.json` and no merge base, two lines. An
+   * evidence run's marker would make the check skip, so the env drops it.
+   */
+  const BRANCH_ENV = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => key !== "ALETHA_EVIDENCE_RUN"),
+    ),
+    GITHUB_ACTIONS: "true",
+    GITHUB_HEAD_REF: "agent/999-probe",
+  };
+  const emptyTree = () => {
     dir = mkdtempSync(join(tmpdir(), "gate-row-"));
-    for (const name of names) mkdirSync(join(dir, ".agents", "skills", name), { recursive: true });
     return dir;
-  }
-  /** Two skill folders without `SKILL.md`: the check's output has two lines. */
-  const brokenSkills = () => skills("a", "b");
+  };
 
   /** `node tools/gate/run.mjs --row <id> --root <root>` as a row runs it. */
-  const row = (id, root) =>
+  const row = (id, root, env = BRANCH_ENV) =>
     spawnSync(
       process.execPath,
       [join(ROOT, "tools", "gate", "run.mjs"), "--row", id, "--root", root],
-      { encoding: "utf8" },
+      { encoding: "utf8", env },
     );
 
   /**
@@ -208,10 +217,10 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
 
   it("selects the one check, with --root, and nothing else", () => {
     dir = mkdtempSync(join(tmpdir(), "gate-row-"));
-    expect(parseArgs(["--row", "skills", "--root", dir])).toEqual({
+    expect(parseArgs(["--row", "evidence", "--root", dir])).toEqual({
       only: null,
       phase: null,
-      row: "skills",
+      row: "evidence",
       root: dir,
       durations: false,
     });
@@ -220,12 +229,12 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
 
   it("refuses --only, --phase, --durations, a second id and a second --row", () => {
     for (const argv of [
-      ["--row", "evidence", "--only", "skills"],
-      ["--only", "skills", "--row", "evidence"],
+      ["--row", "evidence", "--only", "evidence"],
+      ["--only", "evidence", "--row", "evidence"],
       ["--row", "evidence", "--phase", "static"],
       ["--durations", "--row", "evidence"],
-      ["--row", "evidence,skills"],
-      ["--row", "evidence", "--row", "skills"],
+      ["--row", "evidence,evidence"],
+      ["--row", "evidence", "--row", "evidence"],
     ]) {
       expect(parseArgs(argv), argv.join(" ")).toEqual({ error: ROW_ALONE });
     }
@@ -264,26 +273,41 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
     expect(runGate({ checks: [multiline], root: ROOT }).report).toBe(
       productReport("x", runRow(multiline).output, "fix x"),
     );
-    const root = brokenSkills();
-    const check = CHECKS.find((c) => c.id === "skills");
-    const { output, green } = runRow(check, { root });
+    const root = emptyTree();
+    const check = CHECKS.find((c) => c.id === "evidence");
+    const { output, green } = runRow(check, { root, env: BRANCH_ENV });
     expect(green).toBe(false);
     expect(output.split("\n")).toHaveLength(2);
-    expect(runGate({ checks: [check], root }).report).toBe(
-      productReport("skills", output, check.fix),
+    expect(runGate({ checks: [check], root, env: BRANCH_ENV }).report).toBe(
+      productReport("evidence", output, check.fix),
     );
   });
 
   it("the command judges --root and prints no status, fix or gate line", () => {
-    const result = row("skills", brokenSkills());
+    // A bundle only the temp root holds, whose `runs` is empty: its error names the root's file.
+    const root = emptyTree();
+    mkdirSync(join(root, ".aletha", "evidence", "999"), { recursive: true });
+    writeFileSync(
+      join(root, ".aletha", "evidence", "999", "evidence.json"),
+      '{"schema":1,"issue":999,"runs":[]}\n',
+    );
+    const result = row("evidence", root);
     expect(result.status).toBe(1);
     expect(result.stderr).toBe("");
-    expect(result.stdout).toBe(
-      ".agents/skills/a: missing SKILL.md\n.agents/skills/b: missing SKILL.md\n",
+    expect(result.stdout).toMatch(
+      /^\.aletha\/evidence\/999\/evidence\.json: "runs" must be a non-empty array; /,
     );
+    expect(result.stdout).not.toMatch(/^(✔|✖|–|fix:|gate:)/m);
   });
 
-  it("the command exits 0 and prints nothing on a pass", () => {
-    expect(row("skills", skills())).toMatchObject({ status: 0, stdout: "", stderr: "" });
+  // A real pass of `evidence` needs a git branch with a captured bundle; that a pass prints
+  // nothing is `runRow`'s case above. Here the CLI's green path, a skip, prints only its reason.
+  it("the command exits 0 on a green row and prints only a skip's reason", () => {
+    const local = { ...BRANCH_ENV, GITHUB_ACTIONS: "false" };
+    expect(row("evidence", emptyTree(), local)).toMatchObject({
+      status: 0,
+      stdout: 'branch "HEAD" is not agent/<N>-…\n',
+      stderr: "",
+    });
   });
 });

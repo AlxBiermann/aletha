@@ -1,0 +1,7 @@
+✖ skills
+
+✖ skills
+.agents/skills/correct/SKILL.md: `name` "corrected" must equal the folder name "correct"
+fix: correct the SKILL.md frontmatter
+
+gate: RED (skills)

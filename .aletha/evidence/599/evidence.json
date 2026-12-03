@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "issue": 599,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "No row but evidence calls Stage 0's runner",
+      "command": "grep -c 'run\\.mjs\\\\\" --row ' .aletha/gate.json",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/599/P1.txt",
+      "sourceHash": "78d061884e40913c3bd31d84db0e1861d19410baf4326507f77861669b8c5555",
+      "changeHash": "1d33c1b9eef15f65617b28995f3a9437c6048a9dece73a88cd92acda2169cdfb"
+    },
+    {
+      "id": "P2",
+      "claim": "In CI's layout name: corrected in pr/ is red on skills",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q -b agent/999-pr pr HEAD && perl -pi -e \"s/^name: correct\\$/name: corrected/\" pr/.agents/skills/correct/SKILL.md && node base/tools/gate/launch.mjs --phase static --only skills --root pr'",
+      "expectExit": 1,
+      "expectOutput": "gate: RED \\(skills\\)\\s*$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/599/P2.txt",
+      "sourceHash": "78d061884e40913c3bd31d84db0e1861d19410baf4326507f77861669b8c5555",
+      "changeHash": "1d33c1b9eef15f65617b28995f3a9437c6048a9dece73a88cd92acda2169cdfb"
+    },
+    {
+      "id": "P3",
+      "claim": "In CI's layout license: [a, b] in pr/ is red on skills",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q -b agent/999-pr pr HEAD && perl -pi -e \"s/^(name: correct)\\$/\\$1\\nlicense: [a, b]/\" pr/.agents/skills/correct/SKILL.md && node base/tools/gate/launch.mjs --phase static --only skills --root pr'",
+      "expectExit": 1,
+      "expectOutput": "gate: RED \\(skills\\)\\s*$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/599/P3.txt",
+      "sourceHash": "78d061884e40913c3bd31d84db0e1861d19410baf4326507f77861669b8c5555",
+      "changeHash": "1d33c1b9eef15f65617b28995f3a9437c6048a9dece73a88cd92acda2169cdfb"
+    },
+    {
+      "id": "P4",
+      "claim": "In CI's layout a clean pr/ is green on skills",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git worktree add -q base HEAD && git worktree add -q -b agent/999-pr pr HEAD && node base/tools/gate/launch.mjs --phase static --only skills --root pr'",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN\\s*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/599/P4.txt",
+      "sourceHash": "78d061884e40913c3bd31d84db0e1861d19410baf4326507f77861669b8c5555",
+      "changeHash": "1d33c1b9eef15f65617b28995f3a9437c6048a9dece73a88cd92acda2169cdfb"
+    },
+    {
+      "id": "P5",
+      "claim": "Row pins and product skills case tests pass",
+      "command": "env NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/gate/gate-json.test.mjs tools/gate/run.test.mjs tools/gate/run-report.test.mjs tools/lib/bundle-callers.test.mjs tools/lib/proof-command.test.mjs packages/cli/src/skills/skills-cases.test.ts packages/cli/src/skills/lint.test.ts packages/cli/src/gate/run-builtin.test.ts packages/cli/src/gate/run.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/599/P5.txt",
+      "sourceHash": "78d061884e40913c3bd31d84db0e1861d19410baf4326507f77861669b8c5555",
+      "changeHash": "1d33c1b9eef15f65617b28995f3a9437c6048a9dece73a88cd92acda2169cdfb"
+    },
+    {
+      "id": "P6",
+      "claim": "The skills-lint feature drives green",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs skills-lint",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/599/P6.txt",
+      "sourceHash": "78d061884e40913c3bd31d84db0e1861d19410baf4326507f77861669b8c5555",
+      "changeHash": "1d33c1b9eef15f65617b28995f3a9437c6048a9dece73a88cd92acda2169cdfb"
+    },
+    {
+      "id": "P7",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/599/P7.txt",
+      "sourceHash": "78d061884e40913c3bd31d84db0e1861d19410baf4326507f77861669b8c5555",
+      "changeHash": "1d33c1b9eef15f65617b28995f3a9437c6048a9dece73a88cd92acda2169cdfb"
+    }
+  ]
+}
