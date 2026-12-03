@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { hotspots, hotspotsCsv, hotspotsText } from "./index.ts";
+import { EVIDENCE_ROOTS, hotspots, hotspotsCsv, hotspotsText } from "./index.ts";
 import type { LoggedCommit } from "./index.ts";
 
 const sha = (n: number) => n.toString(16).padStart(40, "0");
+
+// A bundle under the second evidence root, the one the former name used.
+const OLD_BUNDLE = `${EVIDENCE_ROOTS[1] ?? ""}3/evidence.json`;
 
 /** First-parent commit `n` at `committedAt` adding or modifying `paths`; `n` 0 is the root. */
 function commit(n: number, committedAt: string, paths: readonly string[]): LoggedCommit {
@@ -27,7 +30,7 @@ describe("hotspots", () => {
         commit(0, "2026-11-10T09:00:00Z", ["root.txt"]),
         commit(1, "2026-11-10T23:59:59Z", ["before.txt"]),
         commit(2, "2026-11-11T00:00:00Z", ["first.txt", ".aletha/evidence/2/P1.txt"]),
-        commit(3, "2026-11-12T12:00:00Z", ["mid.txt", ".trellis/evidence/3/evidence.json"]),
+        commit(3, "2026-11-12T12:00:00Z", ["mid.txt", OLD_BUNDLE]),
         // A revert is a change too: its paths count.
         {
           ...commit(4, "2026-11-13T23:59:59Z", ["last.txt", "mid.txt"]),
@@ -43,7 +46,7 @@ describe("hotspots", () => {
         "last.txt": 1,
         "after.txt": 1,
         ".aletha/evidence/2/P1.txt": 1,
-        ".trellis/evidence/3/evidence.json": 1,
+        [OLD_BUNDLE]: 1,
       }),
       counts: null,
       until: "2026-11-13",
