@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -293,7 +293,7 @@ describe("--row: one check for a row of .aletha/gate.json", () => {
   });
 
   it("the command exits 0 on a green row and prints only a skip's reason", () => {
-    const { GITHUB_ACTIONS: _, ...local } = BRANCH_ENV;
+    const local = { ...BRANCH_ENV, GITHUB_ACTIONS: "false" };
     expect(row("evidence", emptyTree(), local)).toMatchObject({
       status: 0,
       stdout: 'branch "HEAD" is not agent/<N>-…\n',

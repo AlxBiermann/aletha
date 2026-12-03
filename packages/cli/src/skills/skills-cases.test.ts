@@ -60,7 +60,6 @@ describe("skill folder cases", () => {
     const expected = caseLines("invalid", name);
     expect(expected, "an invalid case has a non-empty expected.txt").not.toEqual(null);
     expect(expected).not.toEqual([]);
-    const dir = `${CASES}/invalid/${name}`;
     expect(productLines(`${CASES}/invalid/${name}`)).toEqual({ code: 1, lines: expected });
   });
 

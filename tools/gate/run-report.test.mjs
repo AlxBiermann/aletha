@@ -12,7 +12,11 @@ describe("gate runner: arguments", () => {
   it.each([
     ["--only a,b", ["--only", "evidence,evidence"], ["evidence", "evidence"]],
     ["--only=a,b", ["--only=evidence,evidence"], ["evidence", "evidence"]],
-    ["ids with spaces and empty entries", ["--only", " evidence , ,evidence,"], ["evidence", "evidence"]],
+    [
+      "ids with spaces and empty entries",
+      ["--only", " evidence , ,evidence,"],
+      ["evidence", "evidence"],
+    ],
     [
       "a second --only replaces the first",
       ["--only", "evidence,evidence", "--only=evidence"],
