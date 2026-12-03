@@ -123,11 +123,13 @@ line), and the refusals of `fixtures/metrics/github/invalid-attempts.json` namin
 ## Gotchas
 
 - `packages/cli/src/metrics/index.ts` exports the `metrics` command and what `aletha level`
-  (`packages/cli/src/level/`) imports: `readSummary`, `MetricsFailure` and the two readers of a
+  (`packages/cli/src/level/`) imports: `readSummary`, `MetricsFailure`, the two readers of a
   commit's tree in `git.ts`, `readTreeFiles` and `readTreeTexts`, which no `metrics` command
-  calls. Another reader is exported there when a module imports it; `gate:dead-code` rejects an
-  unread re-export (#114). It also registers `metrics fetch` and its options (`--max-calls` since
-  #560, feature `metrics-fetch`); `metrics changes` is unchanged by them.
+  but `hotspots` calls, and their bounds `TREE_TEXT_BOUNDS` (since #611, shared with
+  `metrics hotspots`). Another reader is exported there when a module imports it;
+  `gate:dead-code` rejects an unread re-export (#114). It also registers `metrics fetch` and its
+  options (`--max-calls` since #560, feature `metrics-fetch`); `metrics changes` is unchanged by
+  them.
 - The command reads git only; `--github` adds a snapshot file, read offline. `tokens` has no
   data source (#256): its column stays empty and the text output says so.
 - `ci_minutes` is runner time, not billed minutes: GitHub bills private repositories per job

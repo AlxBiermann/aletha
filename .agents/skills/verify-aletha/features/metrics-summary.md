@@ -78,8 +78,9 @@ status: verified
   snapshot; tokens: no data source; see #256).
 - Text, CSV and JSON render the same computed rows. `readSummary` in
   `packages/cli/src/metrics/summary.ts` returns those rows; the module entry exports it, with
-  `MetricsFailure` and the two readers of a commit's tree in `git.ts` (`readTreeFiles`,
-  `readTreeTexts`), for `aletha level` (`level.md`), which judges the row of `--until` and the
+  `MetricsFailure`, the two readers of a commit's tree in `git.ts` (`readTreeFiles`,
+  `readTreeTexts`) and their bounds `TREE_TEXT_BOUNDS` (since #611), for `aletha level`
+  (`level.md`), which judges the row of `--until` and the
   files of the commit against the level table. `gate:dead-code` rejects a re-export nothing
   reads (#114).
 - Refusals, exit 1 with nothing on stdout, options checked before git is read: `--until` not a
