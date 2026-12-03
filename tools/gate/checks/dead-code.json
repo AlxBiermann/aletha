@@ -58,6 +58,11 @@
       "reason": "the dead-code row of .aletha/gate.json (the judge's copy, #394)"
     },
     {
+      "glob": "tools/gate/checks/proof-rules.mjs",
+      "kind": "script",
+      "reason": "the proof-rules row of .aletha/gate.json (the judge's copy, #403)"
+    },
+    {
       "glob": "tools/gate/checks/protected-paths.mjs",
       "kind": "script",
       "reason": "run by .github/workflows/protected-paths.yml and before start (agent rules)"

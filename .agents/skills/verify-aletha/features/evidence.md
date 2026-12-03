@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-12-02
+last_verified: 2026-12-03
 status: verified
 ---
 
@@ -229,14 +229,14 @@ refused naming P3 and the path, and the page is gone.
   fixture policy may drop `board.owner` and `board.number` unless it names `github-project`, and
   `autoMerge.override` while its `autoMerge.enabled` is `false` (#463).
 - `rerun --check` also fails on stale runs, unlike `node tools/evidence.mjs rerun --check`, which
-  leaves staleness to the gate check `evidence`.
-- `evidence check` has the rules of Stage 0's gate check `evidence` that any repository has, and
-  lacks this repository's own: the frozen `criteria.json` and criteria coverage, the `summary.md`
-  lint and requirement, and the rule that no stored proof runs the test suite stay in Stage 0.
-  A run holding the content key of #155 is stale in both.
-  `packages/cli/src/evidence/check.test.ts` runs Stage 0's `checkRuns` (imported by URL) and the
-  product's rule on the shared valid cases and on failed and stale runs and asserts the same
-  verdict per run.
+  leaves staleness to the gate row `evidence`.
+- `evidence check` has the rules of Stage 0's former gate check `evidence` that any repository
+  has, and is this repository's row `evidence` since #403. It lacks this repository's own: the
+  frozen `criteria.json` and criteria coverage, the `summary.md` lint and requirement, and the
+  rule that no stored proof runs the test suite run as the row `proof-rules`
+  (`tools/gate/checks/proof-rules.mjs`). A run holding the content key of #155 is stale.
+  `packages/cli/src/evidence/check.test.ts` pins the product's verdict per run on the shared
+  valid cases and on failed and stale runs, which it held to Stage 0's `checkRuns` until #403.
 - `evidence check` needs `refs/remotes/origin/main` like `run` (the change key), and an invalid
   policy is refused; neither is a pass.
 - A caller can force `evidence check` green, the first three as Stage 0's check: any non-empty
