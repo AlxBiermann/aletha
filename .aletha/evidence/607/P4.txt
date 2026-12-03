@@ -1,0 +1,2 @@
+map lint ok: 37 file(s)
+skills ok: 5 skill(s)

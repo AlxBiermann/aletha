@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "issue": 607,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The bundle is up to date with packages/",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "^promote: tools/vendor/aletha\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/607/P1.txt",
+      "sourceHash": "45f72ee0f246fb956259e596f809dea91c849723d7e2d38f5b5246277cc0eef4",
+      "changeHash": "53681d023d8ec296f2b6f979615285e47e4f240ba405d942781f47dd8e4a1154"
+    },
+    {
+      "id": "P2",
+      "claim": "The vendored skills lint refuses a description that is only a comment",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p q/.agents/skills/cmt && printf -- \"---\\nname: cmt\\ndescription: # Use when asked.\\n---\\n\\n# C\\n\" > q/.agents/skills/cmt/SKILL.md && node tools/vendor/aletha.mjs skills lint --root q'",
+      "expectExit": 1,
+      "expectOutput": "^\\.agents/skills/cmt/SKILL\\.md: frontmatter needs a single-line .description. \\(1-1024 characters\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/607/P2.txt",
+      "sourceHash": "45f72ee0f246fb956259e596f809dea91c849723d7e2d38f5b5246277cc0eef4",
+      "changeHash": "53681d023d8ec296f2b6f979615285e47e4f240ba405d942781f47dd8e4a1154"
+    },
+    {
+      "id": "P3",
+      "claim": "Bundle guard and promote tests pass",
+      "command": "sh -c 'CI=true env -u GH_TOKEN -u GITHUB_TOKEN pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs tools/promote.test.mjs'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/607/P3.txt",
+      "sourceHash": "45f72ee0f246fb956259e596f809dea91c849723d7e2d38f5b5246277cc0eef4",
+      "changeHash": "53681d023d8ec296f2b6f979615285e47e4f240ba405d942781f47dd8e4a1154"
+    },
+    {
+      "id": "P4",
+      "claim": "The new bundle lints this repository's maps and skills green",
+      "command": "sh -c 'node tools/vendor/aletha.mjs map lint && node tools/vendor/aletha.mjs skills lint'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/607/P4.txt",
+      "sourceHash": "45f72ee0f246fb956259e596f809dea91c849723d7e2d38f5b5246277cc0eef4",
+      "changeHash": "53681d023d8ec296f2b6f979615285e47e4f240ba405d942781f47dd8e4a1154"
+    },
+    {
+      "id": "P5",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/607/P5.txt",
+      "sourceHash": "45f72ee0f246fb956259e596f809dea91c849723d7e2d38f5b5246277cc0eef4",
+      "changeHash": "53681d023d8ec296f2b6f979615285e47e4f240ba405d942781f47dd8e4a1154"
+    }
+  ]
+}
