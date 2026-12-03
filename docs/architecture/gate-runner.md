@@ -82,8 +82,8 @@
   fix texts as their own `fix`; `skills` waits for #594 and a promote.
 - **The built-in for the group `evidence` (#400).** `aletha/evidence` runs `evidence check`, one
   more `BUILTINS` entry started the same way (the running CLI's own entry, static, fail closed on
-  the result line `^evidence ok: `). It is what Stage 0's gate check `evidence`
-  (`tools/gate/checks/evidence.mjs`) judges, as data and without running a proof, cut down to the
+  the result line `^evidence ok: `). It is what Stage 0's former gate check `evidence`
+  (`tools/gate/checks/evidence.mjs` until #403) judged, as data and without running a proof, cut down to the
   rules any repository has:
   - Kept: only the record of the branch's own ticket is read (#229; `<N>` from
     `policy.branchPrefix`, a record of another ticket is never opened); the record exists, parses
@@ -93,10 +93,12 @@
     change key now (missing: stale). Green with the reason off a ticket branch and inside a proof
     run (`ALETHA_EVIDENCE_RUN`). Each problem is one line naming the record, the run and the
     command that captures it again; the pure rule is `evidenceRunProblems` in
-    `packages/core/src/evidence.ts`, and `packages/cli/src/evidence/check.test.ts` holds its
-    verdict per run to Stage 0's `checkRuns` on the shared cases and on failed and stale runs.
-  - Left out on purpose, because they are this repository's own proof rules and stay in Stage 0
-    (`tools/evidence.mjs`, #402): the frozen `criteria.json` and the coverage of proof criteria
+    `packages/core/src/evidence.ts`, and `packages/cli/src/evidence/check.test.ts` pins its
+    verdict per run on the shared cases and on failed and stale runs (until #403 against Stage 0's
+    `checkRuns`).
+  - Left out on purpose, because they are this repository's own proof rules: since #403 the row
+    `proof-rules` (`tools/gate/checks/proof-rules.mjs`) and `tools/evidence.mjs` (#402) keep
+    them: the frozen `criteria.json` and the coverage of proof criteria
     (the product knows no criteria: they come from the tracker), the `summary.md` lint and
     requirement, and the proof-command rule over stored runs (#226: no stored proof runs the test
     suite). The content key of #155 is current in neither (#269), and `sourceHash` is not
@@ -124,7 +126,8 @@
     an inherited one). They are for the caller's own runs; the job that judges a PR (H-2, #21)
     sets these itself and must not take them from the tree it judges.
   - `evidence check` is on the allow-list of `tools/lib/bundle-callers.test.mjs`: it runs no code
-    of the tree it judges. This repository's own row `evidence` switches in #403.
+    of the tree it judges. This repository's own row `evidence` runs it since #403; the rules
+    left out run as the row `proof-rules` (`tools/gate/checks/proof-rules.mjs`).
   - A repository puts it into the published result of the same name with the check's `group` key
     (#465, `check-runs.md`): `{ "id": "evidence", "use": "aletha/evidence", "group": "evidence" }`.
     The `use` name selects the command; the `group` key alone decides which published result
