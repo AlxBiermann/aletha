@@ -230,7 +230,10 @@ function readFlowList(fm: Frontmatter, key: string, value: string): string[] | n
   return inner.split(",").map((item) => readScalar(fm, { key, line, inFlow: true }, item));
 }
 
-/** Reads the value of `key`: `value` as written on its line, `block` the lines below it. */
+/**
+ * Reads the value of `key`: `value` as written on its line, `block` the lines below it. A value
+ * that is only a ` # comment` is empty, as in YAML: the block below is the key's.
+ */
 function readValue(
   fm: Frontmatter,
   key: string,
@@ -239,7 +242,7 @@ function readValue(
 ): unknown {
   const style = BLOCK_SCALAR.exec(value)?.[1];
   if (style !== undefined) return readBlockScalar(fm, style, block);
-  if (value === "") return readBlock(fm, key, block);
+  if (value === "" || value.startsWith("#")) return readBlock(fm, key, block);
   for (const { index, line } of block) {
     if (!isSkipped(line)) fm.findings.push(unsupported(index, line));
   }

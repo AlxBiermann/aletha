@@ -28,7 +28,9 @@ status: verified
   most 500 lines. A frontmatter the parser rejects (missing, not closed, an unsupported line, a
   duplicate key, a quoted value with text after its closing quote or an escape JSON does not
   know, a value starting with a YAML indicator, a flow list `[a, b]` among them (#594)) is
-  reported with its line; a quoted value may be followed by a ` # comment` (#567).
+  reported with its line; a quoted value may be followed by a ` # comment` (#567). A description
+  that is only a comment (`description: # Use when asked.`) is empty and refused as missing, as
+  Stage 0 refuses it (#606, `invalid/description--comment-only`).
 - Prints one `<file>: <message>` line per finding, skill folders by name and each folder's findings
   in rule order, then a count, and exits 1; prints `skills ok: N skill(s)` and exits 0 otherwise.
   It writes nothing.

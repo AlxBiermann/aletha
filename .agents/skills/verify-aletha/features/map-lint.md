@@ -43,9 +43,11 @@ and the key `status` for the others.
   `aletha map lint [dir]` or `<file>` in backticks.
 - The frontmatter parser is a subset of YAML: `key: value` scalars, block lists (`- item`), flow
   lists (`[a, b]`), `>` and `|` block scalars, and one level of nested `key: value` maps. Anything
-  else is reported as an unsupported frontmatter line. A plain scalar ends before ` #` (a comment);
-  a quoted one (`'…'` with `''` for a quote, `"…"` with the escapes JSON knows) keeps a `#` inside
-  its quotes and may be followed by a ` # comment` only, never inside a flow list (#567). Other
+  else is reported as an unsupported frontmatter line. A plain scalar ends before ` #` (a comment),
+  and a value that is only a comment (`key: # …`) is empty, so a top-level key reads the block
+  below it as `key:` does (#606); a quoted one (`'…'` with `''` for a quote, `"…"` with the
+  escapes JSON knows) keeps a `#` inside its quotes and may be followed by a ` # comment` only,
+  never inside a flow list (#567). Other
   text after the closing quote, a missing closing quote, or an escape JSON does not know is a
   finding at the value's line (a flow list's: the key's line, once), in Stage 0's words: "a quoted
   value must end with its closing quote, or a ` # comment` after it", "a double-quoted value may

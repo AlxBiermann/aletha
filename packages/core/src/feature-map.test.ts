@@ -262,6 +262,19 @@ describe("readFrontmatter: quoted scalars", () => {
   });
 });
 
+describe("readFrontmatter: a value that is only a comment", () => {
+  it.each([
+    ["a top-level key", ["name: # c"], { name: null }],
+    ["a top-level key with a block below", ["covers: # c", "  - a"], { covers: ["a"] }],
+    ["a nested map value", ["meta:", "  owner: # c"], { meta: { owner: "" } }],
+    ["a list item", ["covers:", "  - # c", "  - a"], { covers: ["", "a"] }],
+  ])("reads it as empty on %s, as YAML does", (_label, lines, fields) => {
+    const read = readFrontmatter(["---", ...lines, "---"].join("\n"));
+    expect(read.findings).toEqual([]);
+    expect(read.fields).toEqual(fields);
+  });
+});
+
 describe("readFrontmatter: a value starting with a YAML indicator (#594)", () => {
   const indicator = (c: string) =>
     `a value starting with "${c}"; quote it: this reader takes no YAML syntax that starts with "${c}"`;

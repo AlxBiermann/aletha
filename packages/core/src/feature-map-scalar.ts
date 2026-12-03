@@ -14,9 +14,12 @@ const FLOW_COMMENT = "a ` # comment` inside a flow list hides its closing `]`";
 // before a value gets here.
 const INDICATOR = /^(?:[[\]{},&*!%@`|>]|[-?:](?:\s|$))/;
 
-/** A plain value without its ` # comment`, or `{ error }` when it starts with an indicator. */
+/**
+ * A plain value without its ` # comment` (a value that is only a comment is empty), or
+ * `{ error }` when it starts with an indicator.
+ */
 function parsePlain(value: string): { value: string } | { error: string } {
-  if (!INDICATOR.test(value)) return { value: value.replace(/\s+#.*$/, "") };
+  if (!INDICATOR.test(value)) return { value: value.replace(/(^|\s+)#.*$/, "") };
   const indicator = value[0] ?? "";
   return {
     error: `a value starting with "${indicator}"; quote it: this reader takes no YAML syntax that starts with "${indicator}"`,
