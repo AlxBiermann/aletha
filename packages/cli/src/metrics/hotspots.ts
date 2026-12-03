@@ -10,6 +10,7 @@ import {
 import type { ViolationCounts } from "@aletha/core";
 import {
   MetricsFailure,
+  TREE_TEXT_BOUNDS,
   readFirstParentLog,
   readTreeFiles,
   readTreeTexts,
@@ -69,6 +70,7 @@ function render(options: HotspotsOptions, cwd: string): string {
     commits: readFirstParentLog(sha, cwd),
     files,
     counts: readCounts(files, cwd),
+    readReviews: (paths) => readTreeTexts(files, paths, cwd, TREE_TEXT_BOUNDS),
     until: window.until,
     window: window.window,
   });

@@ -29,16 +29,26 @@ status: verified
   of the blob at `--ref`. `violations`: the sum of the file's counts in `.aletha/baseline.json`
   read from the tree of `--ref` (`parseBaseline`), `0` for a file it does not list, empty when the
   tree has no baseline, it does not parse, or it is larger than 16 MiB.
-- Order: `changes` descending, then `bytes` descending, then `path` by code unit.
-- `csv`: header `path,changes,bytes,violations`, then every row; columns are never renamed,
-  reordered or removed, only appended.
+- `findings`: the blocker and major findings (`MUST_RESOLVE`) against the path in the review
+  records a change of the window added or modified (`reviewRecordIssue`, under every root of
+  `EVIDENCE_ROOTS`), read from the tree of `--ref` within `TREE_TEXT_BOUNDS` (the bounds of
+  `aletha level`, in `git.ts`) and parsed with `parseReviewRecord`; `0` for a row without one;
+  empty on every row when the window merged no review record. A record the tree no longer has, one
+  over the bounds and one that does not parse are skipped.
+- Order: `changes` descending, then `bytes` descending, then `path` by code unit; `findings` does
+  not change it.
+- `csv`: header `path,changes,bytes,violations,findings`, then every row; columns are never
+  renamed, reordered or removed, only appended.
 - `text`: `hotspots: <first> to <until> (<w> days) at <sha7>: <c> changes, <f> files` (`1 day` for
-  a one-day window), the first 20 rows as `<path> changes=<n> bytes=<n> violations=<n>` (`-` for an
-  empty cell; a path with a control character as a JSON string), then, each only when it applies,
+  a one-day window), the first 20 rows as
+  `<path> changes=<n> bytes=<n> violations=<n> findings=<n>` (`-` for an empty cell; a path with a
+  control character as a JSON string), then, each only when it applies,
   `<m> more files (--format csv lists all)`,
-  `<g> changed paths are no longer a regular file in the tree` and
-  `not measured: violations (no readable .aletha/baseline.json at <sha7>)`. A window without
-  changes prints the first line alone and exits 0.
+  `<g> changed paths are no longer a regular file in the tree`,
+  `review records: <m> of <n> read`,
+  `not measured: violations (no readable .aletha/baseline.json at <sha7>)` and
+  `not measured: findings (no review record merged in the window)`. A window without changes
+  prints the first line and the `not measured: findings` line and exits 0.
 - Refusals, exit 1 with nothing on stdout, `--until` and `--window` checked before git is read with
   the messages of `metrics summary`: `--until` not a real date from 1970-01-01 on, `--window` not a
   whole number from 1 to 3660, an unknown `--format` (commander's message); then the refusals of
@@ -48,11 +58,13 @@ status: verified
 ## How to get to it (user POV)
 
 In any full clone, `aletha metrics hotspots` prints the 20 files the last 30 days of `main`
-touched most, with their size and their baseline violations; `--format csv > hotspots.csv` lists
-every file for a spreadsheet, and `--until 2026-11-30 --window 7` pins another week. During
-development the command is `node packages/cli/src/bin.ts metrics hotspots …`. On this repo on
-2026-12-03 it put `docs/architecture.md` first with 96 of 252 changes, even after #238 split it.
-There is no score and no gate: what to do about a hotspot is a ticket.
+touched most, with their size, their baseline violations and the blocker and major review
+findings against them; `--format csv > hotspots.csv` lists every file for a spreadsheet, and
+`--until 2026-11-30 --window 7` pins another week. During development the command is
+`node packages/cli/src/bin.ts metrics hotspots …`. On this repo on 2026-12-03 it put
+`docs/architecture.md` first with 97 of 253 changes, even after #238 split it; over all its
+history (`--window 3660 --format csv`), `tools/hooks/command-guard.mjs` has the most findings,
+25, and 13 violations. There is no score and no gate: what to do about a hotspot is a ticket.
 
 ## Driving it with the CLI harness
 
@@ -60,13 +72,16 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-hotspots`. It r
 in an empty temp repo it commits, with fixed dates and identity, a root on 11-01 with a schema-1
 `.aletha/baseline.json` that gives `src/hot.js` two violations; `src/old.js` at 11-03 23:59:59Z
 (the day before the window); `src/hot.js` and `src/tmp.js` at 11-04 00:00:00Z (the first day);
-`src/hot.js` with an evidence bundle on 11-05; `src/cold.js` with `src/tmp.js` deleted on 11-06;
-`src/hot.js` at 11-10 23:59:59Z (the last day); `src/cold.js` at 11-11 00:00:00Z (the day after);
-and on a branch `broken` a baseline that is no JSON. With `--until 2026-11-10 --window 7` it
-asserts the whole text (`src/hot.js changes=3 bytes=6 violations=2`, `src/cold.js` with one
-change and the bytes of 11-11, one path gone) and the whole CSV; with `--ref broken` the empty
-violations and the `not measured:` line; a two-day window without changes; and the refusals of
-`--window 0` and an unknown ref.
+`src/hot.js` with an evidence bundle and a review record (a major and a nit against
+`src/hot.js`) on 11-05; `src/cold.js` with `src/tmp.js` deleted and a review record (a major
+against `src/hot.js`) on 11-06; `src/hot.js` and a review record that breaks the schema at
+11-10 23:59:59Z (the last day); `src/cold.js` and a review record with a major against it at
+11-11 00:00:00Z (the day after); and on a branch `broken` a baseline that is no JSON. With
+`--until 2026-11-10 --window 7` it asserts the whole text
+(`src/hot.js changes=3 bytes=6 violations=2 findings=2`, `src/cold.js` with one change, the
+bytes of 11-11 and no finding, one path gone, `review records: 2 of 3 read`) and the whole CSV;
+with `--ref broken` the empty violations and the `not measured:` line; a two-day window without
+changes (the `not measured: findings` line); and the refusals of `--window 0` and an unknown ref.
 
 ## Gotchas
 
@@ -75,3 +90,7 @@ violations and the `not measured:` line; a two-day window without changes; and t
   shows its size of today, and a file deleted since gives no row (the text counts it).
 - A schema-2 baseline needs measured values for every count, so a hand-written one with counts
   alone does not parse and leaves violations unmeasured; tests write schema 1.
+- A record merged in the window and moved since counts as merged but not read: on this repo the
+  rename of the evidence root in the 30 days up to 2026-12-03 gives `review records: 234 of 375 read`.
+  The records are still counted under their new paths, so no finding is lost; only the read line
+  looks worse than it is.
