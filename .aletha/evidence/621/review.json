@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 621,
+  "reviewer": "omp task Review621",
+  "changedHash": "82771ceb85a38c4b61695e3d80d39c0468bbbc2c68de84cfaf344cc9e1168059",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/gate/run.ts",
+      "line": 477,
+      "summary": "An edit run where no selected check has `edit` (e.g. `--edited src/todo.txt --only full`, or a config with no edit rows) runs nothing and still prints `gate: GREEN` with exit 0; refuse it before running (e.g. `gate: --edited: no selected check has an edit command (full)`), as a --phase that selects nothing is refused, and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run.test.ts",
+      "line": 375,
+      "summary": "The path-filter test covers only a symlinked file, not a path through a symlinked directory that points outside the tree (the case realParent exists for); add e.g. `src/up -> ..` with `src/up/<outside file>` to the dropped paths.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/621/summary.md",
+      "line": null,
+      "summary": "The summary says P1 was widened \"with `ship --criteria-changed`\", but criteria.json still holds the old P1 with `changes: []`; run `ship --criteria-changed` as stated, or reword so it does not claim more than has happened.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/gate-run.mjs",
+      "line": 70,
+      "summary": "The 'row left without edited files' case would pass even without the outside-path filter, since `../green.json` never matches `src/**`; use an in-tree file outside the globs (e.g. README.md) so the case shows the glob filter, or say which claim it proves.",
+      "resolution": "fixed"
+    }
+  ]
+}

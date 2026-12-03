@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "id": "no-todo",
+      "files": ["src/**"],
+      "run": "node -e \"process.exit(0)\"",
+      "edit": "node -e \"const fs = require('node:fs'); let red = 0; for (const file of process.argv.slice(1)) if (fs.readFileSync(file, 'utf8').includes('TODO')) { console.log(file + ': a TODO'); red = 1; } process.exit(red)\" {files}",
+      "fix": "resolve the TODO or file it as a ticket"
+    },
+    {
+      "id": "count",
+      "run": "node -e \"process.exit(0)\"",
+      "edit": "node -e \"console.log(process.argv.length - 1 + ' file(s)'); process.exit(1)\" {files}"
+    },
+    {
+      "id": "full",
+      "run": "node -e \"process.exit(0)\""
+    }
+  ]
+}

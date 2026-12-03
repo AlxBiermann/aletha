@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
   - "packages/cli/src/process/**"
-last_verified: 2026-12-03
+last_verified: 2026-12-04
 status: verified
 ---
 
@@ -17,14 +17,16 @@ status: verified
 - Reads the gate config `.aletha/gate.json` in the working directory, or the file given with
   `--config <path>` (relative to the working directory, also with `--root`; one reader,
   `readGateConfig` in `packages/cli/src/gate/run-config.ts`, shared with `aletha hook stop`):
-  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "autofix": "<shell command>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "aletha/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "aletha/map-drift", "base": "<ref>" }, { "id": "<kebab-case>", "use": "aletha/corrections" }, { "id": "<kebab-case>", "use": "aletha/skills" }, { "id": "<kebab-case>", "use": "aletha/codeowners" }], "stop": { "next": "<one line with {issue}>", "rounds": <1 to 8>, "handoff": "<one line with {issue} and {rounds}>", "skip": ["<check id>"] } }`;
+  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "autofix": "<shell command>", "files": ["<glob>"], "changed": "<shell command with {files}>", "edit": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "aletha/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "aletha/map-drift", "base": "<ref>" }, { "id": "<kebab-case>", "use": "aletha/corrections" }, { "id": "<kebab-case>", "use": "aletha/skills" }, { "id": "<kebab-case>", "use": "aletha/codeowners" }], "stop": { "next": "<one line with {issue}>", "rounds": <1 to 8>, "handoff": "<one line with {issue} and {rounds}>", "skip": ["<check id>"] } }`;
   each check has `run` or `use` (below); `budgetSeconds`, `phase`, `fix`, `autofix`, `files`,
-  `changed`, `dir`, `base` and `stop` optional. At least one check, unique ids, no
-  unknown keys, `run`, `fix`, `autofix` and `changed` not blank and without a NUL byte
+  `changed`, `edit`, `dir`, `base` and `stop` optional. At least one check, unique ids, no
+  unknown keys, `run`, `fix`, `autofix`, `changed` and `edit` not blank and without a NUL byte
   (`checks.<i>.autofix: must not be blank`, `checks.<i>.autofix: must not contain a NUL byte`);
   `files` at least one
   glob with only `*`, `?` and `**` (`{`, `}`, `[`, `]`, `!` refused); `changed` must contain
-  `{files}` and needs `files`; `budgetSeconds` a whole number ≥ 1 (default 120). The schema and
+  `{files}` and needs `files`; `edit` must contain `{files}` and is refused on a built-in
+  (`checks.<i>.edit: not allowed with use; a built-in check has no edit command`);
+  `budgetSeconds` a whole number ≥ 1 (default 120). The schema and
   the pure planning (`planCheck`, which never plans an `autofix`) are in
   `packages/core/src/gate-config.ts`.
 - `stop` is for `aletha hook stop` (feature map `hook-stop`), which ends the reason of a blocked
@@ -166,6 +168,15 @@ status: verified
   (`'` written `'\''`, a leading `-` prefixed `./`); matches without `changed`, or a `changed`
   command longer than 64 KiB (Linux refuses a `/bin/sh -c` argument over 128 KiB), → `run`. The
   files reach a check only through `{files}`. `--only` selects first, `--changed` then decides.
+- `--edited <path…>` (#621): only the selected rows with `edit` run; the others, built-ins
+  included, are not listed. Each path resolves against the working directory and is kept when it
+  is a regular file inside the judged tree (`packages/cli/src/gate/run-edited.ts`): outside, missing,
+  a directory or a symlink → dropped. A row with `files` gets the kept paths its globs match, one
+  without all of them; `{files}` is filled as for `changed`; none left → `– <id> (no edited files)`,
+  over 64 KiB → `– <id> (edited files too long)`. Refused, nothing run: no path (commander's
+  `argument missing`), with `--changed`, `--fix` or `--phase`
+  (`gate: --edited and --changed exclude each other; …`), and when no selected row has `edit`
+  (`gate: --edited: no selected check has an edit command (<ids>)`), as an empty `--phase` is.
 - Budget: the whole run gets `budgetSeconds`, or `--budget <s>` (digits only, ≥ 1), from the start
   of the first check. Each check runs as its own process group; one still running when the budget
   ends gets `SIGKILL` on the group and is red with its output so far,
@@ -321,7 +332,13 @@ its output and `killed by SIGKILL`. Then `slow.json`: `slow` timed out after 1 s
 fix, `after` not run. Last, in a second copy: `--changed` refused outside a git work tree; then,
 made a git repo with `refs/remotes/origin/main` at its first commit, a changed `README.md` and an
 untracked `it's a note.md` are printed by `docs` while `code` is skipped; a base that does not
-resolve (`--base refs/remotes/origin/nope`) is refused. Then built-ins, each next to its standalone
+resolve (`--base refs/remotes/origin/nope`) is refused. Then `--edited`, in a copy of
+`fixtures/gate/edited/` (`no-todo` with `files: ["src/**"]`, `count` without `files`, `full`
+without `edit`): `src/clean.txt` green with `--only no-todo`; `src/todo.txt`,
+`src/-dash todo.txt`, `README.md`, `../green.json` and `src` give `no-todo` the two `src/`
+files, sorted, and `count` the three files inside the tree; `README.md` alone skips `no-todo`
+(outside its globs); `--only full` (no `edit`) and `--edited` with `--changed` refused. Then
+built-ins, each next to its standalone
 command on a copy of `fixtures/feature-map/repo` (one map `greet.md` covering `src/greet/**`)
 with `builtins.json` and `drift.json` copied in: `map lint` and `aletha/map-lint` green; after a
 `TODO` in `greet.md` both red, the report holding exactly the standalone output and Stage 0's

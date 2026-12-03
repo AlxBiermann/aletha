@@ -46,6 +46,23 @@
   says nothing was repaired. `--fix` with `--root` is refused before anything runs: a judge never writes
   the tree it judges, so no judging job can repair what it judges. The stop hook never passes the
   flag. This repo's rows get their `autofix` commands where `pnpm gate` switches (#385).
+- **A run over the edited files (#621).** `aletha gate run --edited <path…>` is the first piece
+  of PRD J2 step 3, format and lint after every edit: a per-edit hook (#623) passes the files the
+  agent just edited. What runs is data again: a `run` row may carry `edit`, a shell command with
+  `{files}` (validated like `changed`; refused on a built-in, which has no per-file form). An edit
+  run takes only the selected rows with `edit`; the others, built-ins included, are not listed.
+  A path resolves against the caller's working directory and counts when it is a regular file
+  inside the judged tree (its directory's symlinks resolved, the file itself no symlink): a path
+  outside, a missing one, a directory and a symlink are dropped, so a hook cannot point a check
+  at a file elsewhere. A row with `files` gets the edited files its globs match, one without
+  `files` all of them; `{files}` is filled as for `changed` (sorted, single-quoted, `./` before a
+  leading `-`), and a row left without files, or whose command would pass 64 KiB, is skipped
+  (`no edited files`, `edited files too long`): a per-edit run never falls back to the whole
+  tree. `edit` is a field of its own, not `files` plus `changed`, because `files` also narrows
+  `--changed`: a lint row with `files` would make the stop hook lint only the changed files.
+  `--edited` is refused without a path, with `--changed`, `--fix` or `--phase`, and when no
+  selected row has `edit`: a run over the edited files that checks nothing is no green, as a
+  `--phase` that selects nothing is refused.
 - **Built-ins for the Stage 0-only checks (#390).** Three more `use` names reach product
   commands the way `aletha/map-lint` does (#174): `aletha/corrections` runs
   `correct check --file .aletha/corrections.jsonl`, `aletha/skills` runs `skills lint --root .`, and
