@@ -16,7 +16,8 @@
   before anything runs. `gate run` and `aletha hook stop` read the config through one function
   (`readGateConfig`), so they cannot disagree about where it comes from; the hook passes no root.
   Unlike Stage 0's former runner (deleted in #404), whose judge was the script's own checkout and
-  which therefore ran from the workspace (`node base/tools/gate/run.mjs --root pr`), the product's judge is its working
+  which therefore ran from the workspace (`node base/tools/gate/run.mjs --root pr`), the
+  product's judge is its working
   directory: a judging job runs it from the judge's checkout (`working-directory: base`, then
   `node tools/vendor/aletha.mjs gate run --phase static --root ../pr`). Run from the workspace,
   it finds no `.aletha/gate.json`, and with `--config base/.aletha/gate.json` the checks'

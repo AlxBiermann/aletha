@@ -1,7 +1,8 @@
 /**
- * One check's result, the shapes of Stage 0's former check results: green, skipped for `reason`, or red
- * with its output (stdout and stderr interleaved), an optional `reason` line the runner adds (the
- * check timed out, was not run, was killed or could not start), and the `fix` line to print.
+ * One check's result, the shapes of Stage 0's former check results: green, skipped for `reason`,
+ * or red with its output (stdout and stderr interleaved), an optional `reason` line the runner
+ * adds (the check timed out, was not run, was killed or could not start), and the `fix` line to
+ * print.
  * `unfinished`: red because the gate's budget ended before the check did (it timed out, or it or
  * its autofix was never started), not because of anything it found.
  */

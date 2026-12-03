@@ -12,9 +12,10 @@
   judged the judged tree, so under `--root` no row ran the judged tree's `tools/` (before, a tree
   whose own `tools/gate/checks/corrections.mjs` always passed was judged green with a broken
   queue line); without `--root` both are the working directory, so the stop hook judges and loads
-  what it did before. `--row` runs exactly one check and prints only its own output (a red
-  check's output, a skip's reason), no status, `fix:` or `gate:` line; it refuses `--only`,
-  `--phase`, `--durations` and a second id (and `--fix`, which went in #393). `budgetSeconds` 150 is the limit Stage 0's
+  what it did before. `--row` ran exactly one check and printed only its own output (a red
+  check's output, a skip's reason), no status, `fix:` or `gate:` line; it refused `--only`,
+  `--phase`, `--durations` and a second id (and `--fix`, which went in #393). `budgetSeconds` 150
+  is the limit Stage 0's
   stop hook gave the whole gate, `stop.next` is that hook's next step with `{issue}`, and
   `stop.handoff` (#379) is the hand-over step that ends the last red round's reason: stop fixing
   and run
