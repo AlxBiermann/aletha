@@ -4,24 +4,24 @@ Each contract file has one owning module and one zod schema in `core`. The CLI i
 (`tools/vendor/aletha.mjs`, #92), but this repo's gate and workflows still run Stage 0 (#25):
 until they run the bundle, a Stage 0 script under `tools/` validates the file.
 
-| File                                               | Owning module                   | Schema                               | Stage 0 check                                                                   |
-| -------------------------------------------------- | ------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------- |
-| `.agents/skills/verify-<app>/`                     | Verify (`cli/src/verify-skill`) | `core/src/verify-skill.ts`           | none (`aletha verify lint`; contract in `verify-skill.md`)                      |
-| `.agents/skills/verify-<app>/features/*.md`        | Verify (`cli/src/map`)          | `core/src/feature-map.ts`            | `gate:feature-map`, `gate:map-drift`: built-ins `aletha/map-*` (#392)           |
-| `.agents/skills/verify-<app>/features/*.run.json`  | Verify (`cli/src/verify-skill`) | `core/src/verify-skill-record.ts`    | none (`aletha verify lint`; written by `verify drive --record`)                 |
-| `.github/CODEOWNERS`                               | Gates (`cli/src/gate`)          | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                                               |
-| `.github/repo-settings.json`                       | Gates (`cli/src/gate`)          | none yet (Stage 0 only)              | `tools/setup/github.mjs`                                                        |
-| `.github/ruleset-main.json`                        | Gates (`cli/src/gate`)          | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                                         |
-| `.aletha/.cache/corrections/github.json`           | Loop (`cli/src/correct`)        | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                                          |
-| `.aletha/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)     | `core/src/github-snapshot.ts`        | none (written by `aletha metrics fetch`)                                        |
-| `.aletha/baseline.json`                            | Guardrails (`cli/src/ratchet`)  | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                                         |
-| `.aletha/corrections.jsonl`                        | Loop (`cli/src/correct`)        | `core/src/correction.ts`             | `gate:corrections`                                                              |
-| `.aletha/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)     | `core/src/evidence.ts`               | `gate:evidence`; product: built-in `aletha/evidence` (#400)                     |
-| `.aletha/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)          | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                                              |
-| `.aletha/gate.json`                                | Gates (`cli/src/gate`)          | `core/src/gate-config.ts`            | `tools/gate/gate-json.test.mjs` holds it to `CHECKS`; stop hooks read it (#246) |
-| `.aletha/policy.json`                              | Gates (`cli/src/gate`)          | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                                          |
-| `.aletha/proposals/<class>.json`                   | Loop (`cli/src/correct`)        | `core/src/correction-proposal.ts`    | none (`aletha correct propose`; outside `agentPaths`)                           |
-| `AGENTS.md` (rule table)                           | Loop (`cli/src/correct`)        | none yet (Stage 0 only)              | `gate:agents-md` (`tools/gate/checks/agents-md.mjs`)                            |
+| File                                               | Owning module                   | Schema                               | Stage 0 check                                                                                   |
+| -------------------------------------------------- | ------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `.agents/skills/verify-<app>/`                     | Verify (`cli/src/verify-skill`) | `core/src/verify-skill.ts`           | none (`aletha verify lint`; contract in `verify-skill.md`)                                      |
+| `.agents/skills/verify-<app>/features/*.md`        | Verify (`cli/src/map`)          | `core/src/feature-map.ts`            | `gate:feature-map`, `gate:map-drift`: built-ins `aletha/map-*` (#392)                           |
+| `.agents/skills/verify-<app>/features/*.run.json`  | Verify (`cli/src/verify-skill`) | `core/src/verify-skill-record.ts`    | none (`aletha verify lint`; written by `verify drive --record`)                                 |
+| `.github/CODEOWNERS`                               | Gates (`cli/src/gate`)          | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                                                               |
+| `.github/repo-settings.json`                       | Gates (`cli/src/gate`)          | none yet (Stage 0 only)              | `tools/setup/github.mjs`                                                                        |
+| `.github/ruleset-main.json`                        | Gates (`cli/src/gate`)          | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                                                         |
+| `.aletha/.cache/corrections/github.json`           | Loop (`cli/src/correct`)        | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                                                          |
+| `.aletha/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)     | `core/src/github-snapshot.ts`        | none (written by `aletha metrics fetch`)                                                        |
+| `.aletha/baseline.json`                            | Guardrails (`cli/src/ratchet`)  | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                                                         |
+| `.aletha/corrections.jsonl`                        | Loop (`cli/src/correct`)        | `core/src/correction.ts`             | `gate:corrections`                                                                              |
+| `.aletha/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)     | `core/src/evidence.ts`               | `gate:evidence` (built-in `aletha/evidence`, #400, #403); this repo's rules: `gate:proof-rules` |
+| `.aletha/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)          | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                                                              |
+| `.aletha/gate.json`                                | Gates (`cli/src/gate`)          | `core/src/gate-config.ts`            | `tools/gate/gate-json.test.mjs` pins every row (`SWAPPED`); stop hooks read it (#246)           |
+| `.aletha/policy.json`                              | Gates (`cli/src/gate`)          | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                                                          |
+| `.aletha/proposals/<class>.json`                   | Loop (`cli/src/correct`)        | `core/src/correction-proposal.ts`    | none (`aletha correct propose`; outside `agentPaths`)                                           |
+| `AGENTS.md` (rule table)                           | Loop (`cli/src/correct`)        | none yet (Stage 0 only)              | `gate:agents-md` (`tools/gate/checks/agents-md.mjs`)                                            |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
 

@@ -160,8 +160,16 @@
      `- item` line without indent under an empty key (Stage 0 red, built-in green); an indicator
      in an indented line and a key that starts with a digit (Stage 0 green, built-in red). A
      description that is only a ` # comment` differed too until #606 and its promote #607
-     (`summary.md` of #599). `CHECKS` keeps `evidence` (#403).
+     (`summary.md` of #599).
+     Done in #403 for `evidence`: the row is
+     `{ "id": "evidence", "use": "aletha/evidence", "group": "evidence", "fix": … }`, and this
+     repository's process rules over the record (the frozen `criteria.json`, the proof-command
+     rule over stored runs, `summary.md`) run as the new row `proof-rules` right after it, the
+     judge's `tools/gate/checks/proof-rules.mjs` (the former `checks/evidence.mjs` without the
+     rules the built-in has). Each rejecting case of the former check is red in one of the two
+     rows (`summary.md` of #403). `CHECKS` is empty; #404 deletes the runner.
      `tools/gate/gate-json.test.mjs` lists the swapped rows (`SWAPPED`, each whole and in its
-     former place) and holds every other row to `CHECKS`: a swapped id back as a Stage 0 row or
+     former place) and holds every other row to `CHECKS` (a probe check stands in for a Stage 0
+     row in its rejecting cases): a swapped id back as a Stage 0 row or
      in `CHECKS`, a swapped row with another built-in, command, phase, fix or autofix, a key of
      its own or out of its place is red.

@@ -14,8 +14,8 @@
   of both tools read the pattern from `gate.yml` and pin their lines to it.
   The product's `aletha evidence rerun --check` prints the same count line after its runs, and its
   stale summary after that; CI does not run it: `tools/evidence.mjs rerun --check` stays Stage 0's
-  (#402), so a stale record whose runs pass ends on the count line there, and only the `evidence`
-  gate check judges staleness (#403 decides whether `gate-exec` does too). CI installs with
+  (#402), so a stale record whose runs pass ends on the count line there, and only the gate row
+  `evidence` judges staleness (since #403 the built-in `aletha/evidence`; `gate-exec` does not). CI installs with
   `--ignore-scripts`, so no lifecycle script from an unprotected `package.json` runs.
 - **Evidence re-runs in CI.** Both jobs check out the PR head commit, not the merge ref.
   `gate-exec` runs `node tools/evidence.mjs rerun --check` (exit code and output, no hash);
@@ -128,7 +128,7 @@
   each and refuses a repeat with a usage error (#91): several output patterns are joined into one
   regex with `[\s\S]*`. The bundle layout and its validation live only in
   `tools/lib/evidence-bundle.mjs`; the evidence tool (also to check what the product wrote), the
-  gate check and `ticket.mjs coverage` all read bundles through it. `GITHUB_HEAD_REF` names the
+  gate row `proof-rules` and `ticket.mjs coverage` all read bundles through it. `GITHUB_HEAD_REF` names the
   branch only when `GITHUB_ACTIONS=true`.
 - **Concurrent runs (#542).** Two `run` calls on the same ticket may overlap: each proof runs
   without a lock, and every write of the bundle (`run`, `rerun`, `artifacts`, all the product's

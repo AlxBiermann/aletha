@@ -14,7 +14,7 @@
   None in common, or a kept key: it calls
   `PUT repos/<repo>/pulls/<n>/update-branch` with `expected_head_sha` set to the head whose
   checks it watched, waits up to 2 min for GitHub's new head, fast-forwards the local branch to
-  it, runs `node tools/gate/launch.mjs --only evidence,review` there (`localChecks` of
+  it, runs `node tools/gate/launch.mjs --only evidence,proof-rules,review` there (`localChecks` of
   `tools/ticket/commands/ship-merge.mjs`), waits for the checks of the
   new head, and goes on waiting for the merge with a fresh merge clock, printing
   `ship: main moved; updated PR #<n> to <sha7> (<k>/3)`. Auto-merge stays armed (GitHub

@@ -1,0 +1,10 @@
+✔ P1 exit 0 → .aletha/evidence/999/P1.txt
+$ node tools/gate/launch.mjs --only evidence
+✖ evidence
+
+✖ evidence
+.aletha/evidence/999/evidence.json: P1: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: aletha evidence rerun
+fix: node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun
+
+gate: RED (evidence)
+[ELIFECYCLE] Command failed with exit code 1.

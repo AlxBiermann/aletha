@@ -771,7 +771,7 @@ describe("ship runs the product gate through the launcher against a stub gh", ()
       expect(silent.verdict).toEqual({ green: false, failed: ["gate"] });
       expect(silent.printed).toContain('exited 0 without "gate: GREEN" as its last line');
       expect(scratch.gateCalls()).toEqual(
-        Array(4).fill("gate run --budget 1200 --only evidence,review"),
+        Array(4).fill("gate run --budget 1200 --only evidence,proof-rules,review"),
       );
     } finally {
       scratch.cleanup();

@@ -427,11 +427,9 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
   the rows.
 - Stage 0 has no `--changed`, budget or unrun checks. The parity test in `run.test.ts` compares a
   skipped check with a Stage 0 `skip` result and a timed-out and an unrun check with Stage 0
-  `fail` results whose output is the reason line. For phases it turns Stage 0's own `CHECKS`
-  (ids and phases) into a config and compares, for both phases with and without `--only`, the
-  product's report with Stage 0's for the checks Stage 0's `selectChecks` picks, and both
-  runners' refusals of an empty selection and of an unknown phase; its `--only` cases name the one
-  check left in Stage 0's registry since #599, `evidence`. For `--root` it resolves a
+  `fail` results whose output is the reason line. Its phase selection was compared with Stage 0's
+  `selectChecks` over Stage 0's own `CHECKS` until #403 emptied that registry; the refusal of an
+  unknown phase still is. For `--root` it resolves a
   relative root with Stage 0's `parseArgs` from the judge's directory and compares the product's
   report of checks that print files only the root holds with Stage 0's report of checks reading
   them from the root they are handed. The refusal of a root that is not a directory differs on

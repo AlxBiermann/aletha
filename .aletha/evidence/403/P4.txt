@@ -1,0 +1,10 @@
+✔ P1 exit 0 → .aletha/evidence/999/P1.txt
+$ node tools/gate/launch.mjs --only proof-rules
+✖ proof-rules
+
+✖ proof-rules
+.aletha/evidence/999/summary.md is missing; the diff changes more than Markdown, so write it as the work-ticket skill says (.agents/skills/work-ticket/SKILL.md, step "Summary for the owner")
+fix: a refused proof: capture it again as its line says; criteria.json: only node tools/ticket.mjs start and ship --criteria-changed write it; summary.md: write or fix it as the work-ticket skill says ("Summary for the owner")
+
+gate: RED (proof-rules)
+[ELIFECYCLE] Command failed with exit code 1.

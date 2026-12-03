@@ -236,7 +236,7 @@ export function catchUpDecision({ upToDate, branchFiles, mainFiles, keyKept = fa
 const STALE_NEXT = `${SHIP} re-runs the proofs; when gate:review is red, do a re-review round first (review-pr skill: send the reviewer the diff since the reviewed commit and name the hunks that came from main)`;
 
 /**
- * After GitHub updated the PR to `sha`: `checks` is the local `gate --only evidence,review` on it
+ * After GitHub updated the PR to `sha`: `checks` is the local `gate --only evidence,proof-rules,review` on it
  * (`{ green, failed }`), which alone decides: proofs and review current on the new head. `overlap`
  * names the files of the branch that the update changed, for the message. Returns
  * `{ action: "wait" }` or a refusal: the merge on the PR made proofs or review red (main moved
@@ -256,7 +256,7 @@ export function recheckDecision({ checks, overlap, pr, sha }) {
 
 /**
  * The refusal after `ship` merged origin/main locally because main changed `overlap`, re-ran the
- * proofs and ran `gate --only evidence,review` (`checks`); nothing was pushed.
+ * proofs and ran `gate --only evidence,proof-rules,review` (`checks`); nothing was pushed.
  */
 export function mergedHereRefusal({ overlap, checks, pr }) {
   const files = fileList(overlap);

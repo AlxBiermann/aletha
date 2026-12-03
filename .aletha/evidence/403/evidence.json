@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 403,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A code change without a bundle is red in evidence",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"// x\\n\" >> packages/core/src/index.ts && git commit -qam x && pnpm gate --only evidence'",
+      "expectExit": 1,
+      "expectOutput": "evidence\\.json is missing[\\s\\S]*^gate: RED \\(evidence\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/403/P1.txt",
+      "sourceHash": "8e2508ca5ecd3b903e35f789c78cd713ec688eff1dcf86fcb58694df01af1c26",
+      "changeHash": "e486e0f205ee70ef89c0f9222ce0dc1abad18090733344f11b6d6d2480d01df7"
+    },
+    {
+      "id": "P2",
+      "claim": "A stale run is red in evidence",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"// a\\n\" >> packages/core/src/index.ts && git commit -qam a && node tools/evidence.mjs run P1 \"true\" -- true && printf \"// b\\n\" >> packages/core/src/index.ts && git commit -qam b && pnpm gate --only evidence'",
+      "expectExit": 1,
+      "expectOutput": "stale[\\s\\S]*^gate: RED \\(evidence\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/403/P2.txt",
+      "sourceHash": "8e2508ca5ecd3b903e35f789c78cd713ec688eff1dcf86fcb58694df01af1c26",
+      "changeHash": "e486e0f205ee70ef89c0f9222ce0dc1abad18090733344f11b6d6d2480d01df7"
+    },
+    {
+      "id": "P3",
+      "claim": "A stored whole-gate proof is red in proof-rules",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node tools/evidence.mjs run P1 \"true\" -- true && sed -i.bak \"s/\\\"command\\\": \\\"true\\\"/\\\"command\\\": \\\"pnpm gate\\\"/\" .aletha/evidence/999/evidence.json && rm .aletha/evidence/999/evidence.json.bak && pnpm gate --only proof-rules'",
+      "expectExit": 1,
+      "expectOutput": "runs the test suite[\\s\\S]*^gate: RED \\(proof-rules\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/403/P3.txt",
+      "sourceHash": "8e2508ca5ecd3b903e35f789c78cd713ec688eff1dcf86fcb58694df01af1c26",
+      "changeHash": "e486e0f205ee70ef89c0f9222ce0dc1abad18090733344f11b6d6d2480d01df7"
+    },
+    {
+      "id": "P4",
+      "claim": "A code change without summary.md is red in proof-rules",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"// x\\n\" >> packages/core/src/index.ts && git commit -qam x && node tools/evidence.mjs run P1 \"true\" -- true && pnpm gate --only proof-rules'",
+      "expectExit": 1,
+      "expectOutput": "summary\\.md is missing[\\s\\S]*^gate: RED \\(proof-rules\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/403/P4.txt",
+      "sourceHash": "8e2508ca5ecd3b903e35f789c78cd713ec688eff1dcf86fcb58694df01af1c26",
+      "changeHash": "e486e0f205ee70ef89c0f9222ce0dc1abad18090733344f11b6d6d2480d01df7"
+    },
+    {
+      "id": "P5",
+      "claim": "The judged tree's bundle never judges it",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"// x\\n\" >> packages/core/src/index.ts && git commit -qam x && j=$(mktemp -d) && git worktree add -q -b agent/998-pr \"$j/pr\" HEAD && printf \"console.log(\\\"evidence ok: stub\\\");\\n\" > \"$j/pr/tools/vendor/aletha.mjs\" && node tools/gate/launch.mjs --only evidence --root \"$j/pr\"'",
+      "expectExit": 1,
+      "expectOutput": "^gate: RED \\(evidence\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/403/P5.txt",
+      "sourceHash": "8e2508ca5ecd3b903e35f789c78cd713ec688eff1dcf86fcb58694df01af1c26",
+      "changeHash": "e486e0f205ee70ef89c0f9222ce0dc1abad18090733344f11b6d6d2480d01df7"
+    },
+    {
+      "id": "P6",
+      "claim": "The rule table names the new enforcer",
+      "command": "grep -c gate:proof-rules AGENTS.md",
+      "expectExit": 0,
+      "expectOutput": "^2$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/403/P6.txt",
+      "sourceHash": "8e2508ca5ecd3b903e35f789c78cd713ec688eff1dcf86fcb58694df01af1c26",
+      "changeHash": "e486e0f205ee70ef89c0f9222ce0dc1abad18090733344f11b6d6d2480d01df7"
+    },
+    {
+      "id": "P7",
+      "claim": "Proof-rules, gate-json and local-check tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/proof-rules.test.mjs tools/gate/gate-json.test.mjs tools/ticket/commands -t 'proof-rules|local checks|mirrors'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/403/P7.txt",
+      "sourceHash": "8e2508ca5ecd3b903e35f789c78cd713ec688eff1dcf86fcb58694df01af1c26",
+      "changeHash": "e486e0f205ee70ef89c0f9222ce0dc1abad18090733344f11b6d6d2480d01df7"
+    },
+    {
+      "id": "P8",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/403/P8.txt",
+      "sourceHash": "8e2508ca5ecd3b903e35f789c78cd713ec688eff1dcf86fcb58694df01af1c26",
+      "changeHash": "e486e0f205ee70ef89c0f9222ce0dc1abad18090733344f11b6d6d2480d01df7"
+    }
+  ]
+}

@@ -96,7 +96,7 @@ describe("ship runs the product gate through the launcher", () => {
     });
     expect(launchGate([], exec).green).toBe(false);
     expect(calls).toEqual([
-      ["node", "tools/gate/launch.mjs", "--only", "evidence,review"],
+      ["node", "tools/gate/launch.mjs", "--only", "evidence,proof-rules,review"],
       ["node", "tools/gate/launch.mjs"],
     ]);
     expect(GATE_LAUNCHER).toBe("tools/gate/launch.mjs");
@@ -112,9 +112,12 @@ describe("local checks are tied to the gate's rows", () => {
     expect(classified).toEqual(rows.map((row) => row.id).sort());
   });
 
+  // A row without `phase` is a built-in (`use`): the product runs every built-in in the static
+  // phase (`BUILTINS` in packages/core/src/gate-config.ts, docs/architecture/gate-runner.md).
   it("each local check is a static row of the config", () => {
     for (const id of LOCAL_CHECKS) {
-      expect(rows.find((row) => row.id === id)?.phase).toBe("static");
+      const row = rows.find((candidate) => candidate.id === id);
+      expect(row?.phase ?? (row?.use === undefined ? undefined : "static")).toBe("static");
     }
   });
 });

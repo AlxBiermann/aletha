@@ -1,10 +1,10 @@
 // Stage 0 gate:
 // `node tools/gate/run.mjs [--only a,b] [--phase static|exec] [--root <dir>] [--durations]`.
-// Without flags it runs every check. Since #385 `pnpm gate` and pre-push, and since #387 the
-// required CI job `gate` (.github/workflows/gate.yml), run the product (`tools/gate/launch.mjs`),
-// whose `.aletha/gate.json` rows run this file's checks one by one (`--row`, below).
-// `--row <id> [--root <dir>]` runs one check for a row of `.aletha/gate.json` and prints only
-// that check's own output, so the product runner's report of the row is Stage 0's (#381).
+// Since #385 `pnpm gate` and pre-push, and since #387 the required CI job `gate`
+// (.github/workflows/gate.yml), run the product (`tools/gate/launch.mjs`), whose
+// `.aletha/gate.json` rows ran this file's checks one by one (`--row`, below) until each left the
+// registry. Since #403 it is empty: no row runs this file, every selection is refused, and #404
+// deletes it. `--row <id> [--root <dir>]` printed only that check's own output (#381).
 // `format`, `lint`, `typecheck`, `test` and `boundaries` left in #393: their rows run the judged
 // tree's tool or the judge's scripts `checks/typecheck.mjs` and `checks/test.mjs`; so did this
 // runner's `--fix`, which the rows' `autofix` replaced in #385. `dead-code`, `repo-files`,
@@ -15,15 +15,17 @@
 // rows name the built-ins `aletha/codeowners` and `aletha/corrections`; `checks/codeowners.mjs`
 // keeps only the renderer behind `--write`. `skills` left in #599: its row names the built-in
 // `aletha/skills`, whose frontmatter reader refuses what this runner's did (#594, #606).
+// `evidence` left in #403: its row names the built-in `aletha/evidence`, and this repo's proof
+// rules run on their own as the row `proof-rules` (`checks/proof-rules.mjs`). The registry is
+// empty; #404 deletes this runner.
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import * as evidence from "./checks/evidence.mjs";
 import { rowResult } from "./checks/tool.mjs";
 import { ROOT } from "../lib/sh.mjs";
 
 /**
  * `static` checks read the judged tree as data; the only code of it they may load is protected
- * config. `exec` checks run the judged tree's code. Every check left here is `static`; the one
+ * config. `exec` checks run the judged tree's code. No check is left here since #403; the one
  * `exec` row, `test`, runs `checks/test.mjs` since #393.
  */
 export const PHASES = ["static", "exec"];
@@ -36,18 +38,12 @@ const ROW_ALONE = "--row takes one check id and no --only, --phase or --duration
 const SWITCHES = ["--durations"];
 const MAX_OUTPUT_LINES = 40;
 
-/** Ordered registry. `run({ root, env })` judges the tree at `root`. */
-export const CHECKS = [
-  // `feature-map` and `map-drift` are no Stage 0 checks since #392, `codeowners` and
-  // `corrections` since #593, `skills` since #599: their rows of .aletha/gate.json run built-ins
-  // of the CLI that runs the gate.
-  {
-    id: "evidence",
-    phase: "static",
-    fix: 'node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun; summary.md: write or fix it as the work-ticket skill says ("Summary for the owner")',
-    run: ({ root, env }) => evidence.check(root, env),
-  },
-];
+/**
+ * Ordered registry, `run({ root, env })` judging the tree at `root`: empty since #403. Every check
+ * left it for a row of .aletha/gate.json that runs a built-in of the CLI that runs the gate, the
+ * judged tree's tool, or a script of the judge.
+ */
+export const CHECKS = [];
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g");
 

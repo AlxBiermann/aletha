@@ -12,16 +12,15 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import { evidenceDir, evidenceRunProblems } from "@aletha/core";
-import type { EvidenceBundle, EvidenceRun } from "@aletha/core";
+import type { EvidenceRun } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { readBundle } from "./bundle.ts";
 
-// `aletha evidence check` on throwaway repositories: every rule it keeps from Stage 0's gate check
-// `evidence` with a rejecting case that names the record, the run and the fix, and its verdict per
-// run against Stage 0's `checkRuns` on the same bundles.
+// `aletha evidence check` on throwaway repositories: every rule it keeps from Stage 0's former gate
+// check `evidence` (the row `evidence` runs it since #403) with a rejecting case that names the
+// record, the run and the fix, and its verdict per run on the shared bundles.
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
@@ -281,18 +280,8 @@ describe("evidence check", () => {
   });
 });
 
-// Stage 0 imported by URL: tools/ is untyped ESM outside the TS project.
-const stage0 = (await import(
-  pathToFileURL(join(REPO_ROOT, "tools/gate/checks/evidence.mjs")).href
-)) as {
-  checkRuns: (input: {
-    issue: number;
-    bundle: EvidenceBundle;
-    current: string;
-    transcriptOf: (run: EvidenceRun) => string;
-  }) => string[];
-};
-
+// The verdict per run on failed, stale and current runs, which Stage 0's `checkRuns` gave too until
+// the row `evidence` became this built-in (#403): pinned here on the product alone.
 const CASES = join(REPO_ROOT, "fixtures/evidence/cases/valid");
 const ISSUE = 7;
 /** The change key of the judged branch: the `changeHash` of the shared case `change-hash`. */
@@ -302,8 +291,15 @@ const PROBLEM = /^\.aletha\/evidence\/7\/evidence\.json: (P\d+): (stale, )?/;
 
 type Verdict = "failed" | "stale";
 
-/** The verdicts per run id that the problem lines of either implementation give. */
-function verdicts(lines: readonly string[]): Record<string, Verdict[]> {
+/** The verdicts per run id that the product's problem lines give for `runs`. */
+function verdicts(
+  runs: EvidenceRun[],
+  transcriptOf: (run: EvidenceRun) => string,
+): Record<string, Verdict[]> {
+  const lines = evidenceRunProblems(
+    { issue: ISSUE, runs, current: CURRENT, transcriptOf },
+    stripVTControlCharacters,
+  );
   const byRun: Record<string, Verdict[]> = {};
   for (const line of lines) {
     const [, id, stale] = PROBLEM.exec(line) ?? [];
@@ -312,20 +308,6 @@ function verdicts(lines: readonly string[]): Record<string, Verdict[]> {
     byRun[id] = [...(byRun[id] ?? []), verdict].sort();
   }
   return byRun;
-}
-
-/** Both rules on the same runs, transcripts and change key. */
-function both(runs: EvidenceRun[], transcriptOf: (run: EvidenceRun) => string) {
-  const bundle: EvidenceBundle = { schema: 1, issue: ISSUE, runs };
-  return {
-    product: verdicts(
-      evidenceRunProblems(
-        { issue: ISSUE, runs, current: CURRENT, transcriptOf },
-        stripVTControlCharacters,
-      ),
-    ),
-    stage0: verdicts(stage0.checkRuns({ issue: ISSUE, bundle, current: CURRENT, transcriptOf })),
-  };
 }
 
 /** A run of #7 with `overrides`, current and passing without them. */
@@ -343,22 +325,20 @@ function run(id: string, overrides: Partial<EvidenceRun> = {}): EvidenceRun {
   };
 }
 
-describe("evidence check against Stage 0's checkRuns", () => {
+describe("evidence check: the verdict per run", () => {
   const names = readdirSync(CASES).sort((a, b) => a.localeCompare(b));
 
-  it.each(names)("gives Stage 0's verdict per run on the shared case valid/%s", (name) => {
+  it.each(names)("finds every run stale on the shared case valid/%s but change-hash", (name) => {
     const root = tempDir();
     cpSync(join(CASES, name), join(root, evidenceDir(ISSUE)), { recursive: true });
     const runs = readBundle(root, ISSUE)?.runs ?? [];
     expect(runs.length).toBeGreaterThan(0);
-    const result = both(runs, (r) => readFileSync(join(root, r.transcript), "utf8"));
-    expect(result.product).toEqual(result.stage0);
+    const result = verdicts(runs, (r) => readFileSync(join(root, r.transcript), "utf8"));
     // Only the case `change-hash` carries the current key; every other run is stale.
-    const staleRuns = Object.keys(result.product).length;
-    expect(staleRuns).toBe(name === "change-hash" ? 0 : runs.length);
+    expect(Object.keys(result).length).toBe(name === "change-hash" ? 0 : runs.length);
   });
 
-  it("gives Stage 0's verdict per run on failed, stale and current runs", () => {
+  it("names failed, stale and current runs", () => {
     const runs = [
       run("P1"),
       run("P2", { exitCode: 2 }),
@@ -369,19 +349,16 @@ describe("evidence check against Stage 0's checkRuns", () => {
       run("P7", { changeHash: OTHER, exitCode: 1 }),
       run("P8", { changeHash: undefined }),
     ];
-    const result = both(runs, () => "\u001b[32mok\u001b[0m\n");
-    expect(result.product).toEqual({
+    expect(verdicts(runs, () => "\u001b[32mok\u001b[0m\n")).toEqual({
       P2: ["failed"],
       P5: ["failed"],
       P6: ["stale"],
       P7: ["failed", "stale"],
       P8: ["stale"],
     });
-    expect(result.product).toEqual(result.stage0);
   });
 
-  it("gives Stage 0's verdict on a run holding the content key of #155: stale for both", () => {
-    const result = both([run("P1", { changeHash: OTHER })], () => "");
-    expect(result).toEqual({ product: { P1: ["stale"] }, stage0: { P1: ["stale"] } });
+  it("finds a run holding the content key of #155 stale", () => {
+    expect(verdicts([run("P1", { changeHash: OTHER })], () => "")).toEqual({ P1: ["stale"] });
   });
 });

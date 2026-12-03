@@ -58,6 +58,11 @@
       "reason": "the dead-code row of .aletha/gate.json (the judge's copy, #394)"
     },
     {
+      "glob": "tools/gate/checks/proof-rules.mjs",
+      "kind": "script",
+      "reason": "the proof-rules row of .aletha/gate.json (the judge's copy, #403)"
+    },
+    {
       "glob": "tools/gate/checks/protected-paths.mjs",
       "kind": "script",
       "reason": "run by .github/workflows/protected-paths.yml and before start (agent rules)"
@@ -95,7 +100,7 @@
     {
       "glob": "tools/gate/run.mjs",
       "kind": "script",
-      "reason": "the rows of .aletha/gate.json and the gate job of .github/workflows/gate.yml"
+      "reason": "Stage 0's runner, empty since #403 and run by no row; its tests and the product's parity tests import it until #404 deletes it"
     },
     {
       "glob": "tools/hooks/command-guard.mjs",
