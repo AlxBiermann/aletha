@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 610,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the driver asserts the whole text and CSV of a fixed history",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-hotspots",
+      "expectExit": 0,
+      "expectOutput": "src/hot\\.js changes=3 bytes=\\d+ violations=2[\\s\\S]*1 changed paths are no longer a regular file in the tree",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/610/P1.txt",
+      "sourceHash": "47830ed14d9ae26279ab77594d0c8e3085d726486ddc51561cf31499a8f390fa",
+      "changeHash": "1cfc33d929c0eca05692b98867d2d35dc98f532a13c924ee477850aa381791b0"
+    },
+    {
+      "id": "P2",
+      "claim": "a window of zero days is refused before git is read",
+      "command": "node packages/cli/src/bin.ts metrics hotspots --window 0",
+      "expectExit": 1,
+      "expectOutput": "--window must be a whole number from 1 to 3660",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/610/P2.txt",
+      "sourceHash": "47830ed14d9ae26279ab77594d0c8e3085d726486ddc51561cf31499a8f390fa",
+      "changeHash": "1cfc33d929c0eca05692b98867d2d35dc98f532a13c924ee477850aa381791b0"
+    },
+    {
+      "id": "P3",
+      "claim": "an unknown ref is refused",
+      "command": "node packages/cli/src/bin.ts metrics hotspots --ref no-such-ref",
+      "expectExit": 1,
+      "expectOutput": "metrics hotspots: unknown ref \"no-such-ref\"",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/610/P3.txt",
+      "sourceHash": "47830ed14d9ae26279ab77594d0c8e3085d726486ddc51561cf31499a8f390fa",
+      "changeHash": "1cfc33d929c0eca05692b98867d2d35dc98f532a13c924ee477850aa381791b0"
+    },
+    {
+      "id": "P4",
+      "claim": "window borders, order, evidence roots, missing and unparsable baseline are unit-tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-hotspots.test.ts packages/cli/src/metrics/hotspots.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/610/P4.txt",
+      "sourceHash": "47830ed14d9ae26279ab77594d0c8e3085d726486ddc51561cf31499a8f390fa",
+      "changeHash": "1cfc33d929c0eca05692b98867d2d35dc98f532a13c924ee477850aa381791b0"
+    },
+    {
+      "id": "P5",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/610/P5.txt",
+      "sourceHash": "47830ed14d9ae26279ab77594d0c8e3085d726486ddc51561cf31499a8f390fa",
+      "changeHash": "1cfc33d929c0eca05692b98867d2d35dc98f532a13c924ee477850aa381791b0"
+    }
+  ]
+}

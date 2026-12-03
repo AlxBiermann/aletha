@@ -1,0 +1,46 @@
+## text: both window borders in, the day before and after out; evidence left out; a deleted path counted as gone
+$ aletha metrics hotspots --until 2026-11-10 --window 7   (cwd: temp copy)
+hotspots: 2026-11-04 to 2026-11-10 (7 days) at 7eaf01b: 4 changes, 2 files
+src/hot.js changes=3 bytes=6 violations=2
+src/cold.js changes=1 bytes=7 violations=0
+1 changed paths are no longer a regular file in the tree
+exit 0
+ok
+
+## csv: the contract header, every row, bytes at the ref
+$ aletha metrics hotspots --until 2026-11-10 --window 7 --format csv   (cwd: temp copy)
+path,changes,bytes,violations
+src/hot.js,3,6,2
+src/cold.js,1,7,0
+exit 0
+ok
+
+## a baseline that does not parse at the ref leaves violations unmeasured
+$ aletha metrics hotspots --ref broken --until 2026-11-10 --window 7   (cwd: temp copy)
+hotspots: 2026-11-04 to 2026-11-10 (7 days) at 98a945c: 4 changes, 2 files
+src/hot.js changes=3 bytes=6 violations=-
+src/cold.js changes=1 bytes=7 violations=-
+1 changed paths are no longer a regular file in the tree
+not measured: violations (no readable .aletha/baseline.json at 98a945c)
+exit 0
+ok
+
+## a window without changes prints the window line alone
+$ aletha metrics hotspots --until 2026-11-09 --window 2   (cwd: temp copy)
+hotspots: 2026-11-08 to 2026-11-09 (2 days) at 7eaf01b: 0 changes, 0 files
+exit 0
+ok
+
+## a window of zero days is refused
+$ aletha metrics hotspots --window 0   (cwd: temp copy)
+metrics hotspots: --window must be a whole number from 1 to 3660, got "0"
+exit 1
+ok
+
+## an unknown ref is refused
+$ aletha metrics hotspots --ref no-such-ref   (cwd: temp copy)
+metrics hotspots: unknown ref "no-such-ref"; name a branch, tag or commit of this repository
+exit 1
+ok
+
+drive metrics-hotspots: ok
