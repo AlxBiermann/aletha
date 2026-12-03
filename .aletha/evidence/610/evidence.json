@@ -10,8 +10,8 @@
       "expectOutput": "src/hot\\.js changes=3 bytes=\\d+ violations=2[\\s\\S]*1 changed paths are no longer a regular file in the tree",
       "exitCode": 0,
       "transcript": ".aletha/evidence/610/P1.txt",
-      "sourceHash": "47830ed14d9ae26279ab77594d0c8e3085d726486ddc51561cf31499a8f390fa",
-      "changeHash": "1cfc33d929c0eca05692b98867d2d35dc98f532a13c924ee477850aa381791b0"
+      "sourceHash": "ba2799963652124c1cebb991249e3407c110e8672efe65397e9365876492a0b0",
+      "changeHash": "868975b286a339183ca66862345c3a07e419f95a15a0097ac17b1aefeaa9eabf"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "--window must be a whole number from 1 to 3660",
       "exitCode": 1,
       "transcript": ".aletha/evidence/610/P2.txt",
-      "sourceHash": "47830ed14d9ae26279ab77594d0c8e3085d726486ddc51561cf31499a8f390fa",
-      "changeHash": "1cfc33d929c0eca05692b98867d2d35dc98f532a13c924ee477850aa381791b0"
+      "sourceHash": "ba2799963652124c1cebb991249e3407c110e8672efe65397e9365876492a0b0",
+      "changeHash": "868975b286a339183ca66862345c3a07e419f95a15a0097ac17b1aefeaa9eabf"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "metrics hotspots: unknown ref \"no-such-ref\"",
       "exitCode": 1,
       "transcript": ".aletha/evidence/610/P3.txt",
-      "sourceHash": "47830ed14d9ae26279ab77594d0c8e3085d726486ddc51561cf31499a8f390fa",
-      "changeHash": "1cfc33d929c0eca05692b98867d2d35dc98f532a13c924ee477850aa381791b0"
+      "sourceHash": "ba2799963652124c1cebb991249e3407c110e8672efe65397e9365876492a0b0",
+      "changeHash": "868975b286a339183ca66862345c3a07e419f95a15a0097ac17b1aefeaa9eabf"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/610/P4.txt",
-      "sourceHash": "47830ed14d9ae26279ab77594d0c8e3085d726486ddc51561cf31499a8f390fa",
-      "changeHash": "1cfc33d929c0eca05692b98867d2d35dc98f532a13c924ee477850aa381791b0"
+      "sourceHash": "ba2799963652124c1cebb991249e3407c110e8672efe65397e9365876492a0b0",
+      "changeHash": "868975b286a339183ca66862345c3a07e419f95a15a0097ac17b1aefeaa9eabf"
     },
     {
       "id": "P5",
@@ -53,8 +53,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/610/P5.txt",
-      "sourceHash": "47830ed14d9ae26279ab77594d0c8e3085d726486ddc51561cf31499a8f390fa",
-      "changeHash": "1cfc33d929c0eca05692b98867d2d35dc98f532a13c924ee477850aa381791b0"
+      "sourceHash": "ba2799963652124c1cebb991249e3407c110e8672efe65397e9365876492a0b0",
+      "changeHash": "868975b286a339183ca66862345c3a07e419f95a15a0097ac17b1aefeaa9eabf"
     }
   ]
 }
