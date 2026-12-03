@@ -98,10 +98,15 @@
     },
     {
       "id": "evidence",
-      "phase": "static",
+      "use": "aletha/evidence",
       "group": "evidence",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row evidence --root \"$ALETHA_GATE_ROOT\"",
-      "fix": "node tools/evidence.mjs run <P-id> \"<claim>\" -- <command>, or node tools/evidence.mjs rerun; summary.md: write or fix it as the work-ticket skill says (\"Summary for the owner\")"
+      "fix": "node tools/evidence.mjs run <P-id> \"<claim>\" -- <command>, or node tools/evidence.mjs rerun"
+    },
+    {
+      "id": "proof-rules",
+      "phase": "static",
+      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/checks/proof-rules.mjs\" --root \"$ALETHA_GATE_ROOT\"",
+      "fix": "summary.md: write or fix it as the work-ticket skill says (\"Summary for the owner\")"
     },
     {
       "id": "review",

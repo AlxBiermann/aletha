@@ -5,33 +5,14 @@ import { CHECKS, parseArgs, runGate } from "./run.mjs";
 import { ROOT } from "../lib/sh.mjs";
 
 const VALID = CHECKS.map((c) => c.id).join(", ");
-const DEFAULTS = { phase: null, row: null, root: ROOT, durations: false };
 
 describe("gate runner: arguments", () => {
-  // `evidence` is the one check left in the registry since #599, so a list names it twice.
-  it.each([
-    ["--only a,b", ["--only", "evidence,evidence"], ["evidence", "evidence"]],
-    ["--only=a,b", ["--only=evidence,evidence"], ["evidence", "evidence"]],
-    [
-      "ids with spaces and empty entries",
-      ["--only", " evidence , ,evidence,"],
-      ["evidence", "evidence"],
-    ],
-    [
-      "a second --only replaces the first",
-      ["--only", "evidence,evidence", "--only=evidence"],
-      ["evidence"],
-    ],
-    ["-- before the flags", ["--", "--only", "evidence"], ["evidence"]],
-  ])("%s selects those ids", (_, argv, only) => {
-    expect(parseArgs(argv)).toEqual({ ...DEFAULTS, only });
-  });
-
+  // The registry is empty since #403, so every id is unknown; the runner goes in #404.
   it.each([
     [
       "an unknown id",
-      ["--only", "evidence,nope,zap"],
-      `unknown check id(s): nope, zap; valid: ${VALID}`,
+      ["--only", " evidence , ,nope,"],
+      `unknown check id(s): evidence, nope; valid: ${VALID}`,
     ],
     ["--only= without ids", ["--only="], `unknown check id(s): (none given); valid: ${VALID}`],
     ["--only without a value", ["--only"], `unknown check id(s): (none given); valid: ${VALID}`],

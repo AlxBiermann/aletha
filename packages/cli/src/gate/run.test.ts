@@ -1247,7 +1247,6 @@ interface Stage0Check {
   fix: string | null;
   run: (context: { root: string }) => Stage0Result;
 }
-type Phase = "static" | "exec";
 const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/gate/run.mjs")).href)) as {
   runGate: (options: {
     checks: Stage0Check[];
@@ -1255,11 +1254,6 @@ const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/gate/run.mjs")
     durations?: boolean;
     clock?: () => number;
   }) => { report: string; green: boolean };
-  CHECKS: (Stage0Check & { phase: Phase })[];
-  selectChecks: (options: { only: string[] | null; phase: Phase }) => {
-    checks?: Stage0Check[];
-    error?: string;
-  };
   parseArgs: (argv: string[], cwd?: string) => { error?: string; root?: string };
 };
 
@@ -1465,42 +1459,10 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
     });
   });
 
-  it("selects a phase like Stage 0, with and without --only, and refuses in its words", async () => {
-    // Stage 0's own registry as a product config: the same ids and phases, every check green.
-    // Since #393 every Stage 0 check is static, so an exec selection is only ever refused.
-    const checks = stage0.CHECKS.map(({ id, phase }) => ({ id, phase, run: "exit 0" }));
-    const file = config("parity-phase", checks);
-    const pass = ({ id }: Stage0Check): Stage0Check => ({
-      id,
-      fix: null,
-      run: () => ({ status: "pass" }),
-    });
-    const selections: { phase: Phase; only?: string[] }[] = [
-      { phase: "static" },
-      { phase: "static", only: ["evidence"] },
-    ];
-    for (const { phase, only } of selections) {
-      const selected = stage0.selectChecks({ only: only ?? null, phase });
-      expect(selected.error).toBeUndefined();
-      const product = await runGate(file, { cwd: SCRATCH, phase, ...(only ? { only } : {}) });
-      expect(product).toEqual(
-        stage0.runGate({ checks: (selected.checks ?? []).map(pass), root: SCRATCH }),
-      );
-    }
-    const every = stage0.CHECKS.map(({ id }) => `${id} is static`).join(", ");
-    const refusals: [string[] | undefined, string][] = [
-      [["evidence"], " with --only selects no check (evidence is static)"],
-      [
-        ["evidence", "evidence"],
-        " with --only selects no check (evidence is static, evidence is static)",
-      ],
-      [undefined, ` selects no check (${every})`],
-    ];
-    for (const [only, words] of refusals) {
-      const refusal = stage0.selectChecks({ only: only ?? null, phase: "exec" }).error;
-      expect(refusal).toBe(`--phase exec${words}`);
-      expect(await refusalOf(file, { phase: "exec", ...(only ? { only } : {}) })).toBe(refusal);
-    }
+  // Stage 0's registry is empty since #403, so its selection of a phase is no longer compared
+  // (the product's own phase selection is tested above); its refusal of an unknown phase is.
+  it("refuses an unknown phase in Stage 0's words", () => {
+    const file = config("parity-phase", [{ id: "a", phase: "static", run: "exit 0" }]);
     expect(gateRun(["--config", file, "--phase", "later"]).stderr).toBe(
       `${String(stage0.parseArgs(["--phase", "later"]).error)}\n`,
     );

@@ -201,11 +201,12 @@ function awaitHumanMerge(s, plan) {
 }
 
 /**
- * The checks the catch-up re-runs here after GitHub merged `main` into the PR: the two keyed to
- * the branch's change (proofs and review), which such a merge can make stale. Every other row of
- * `.aletha/gate.json` is left to CI (`ship-gate.test.mjs` holds the split to the rows).
+ * The checks the catch-up re-runs here after GitHub merged `main` into the PR: the three keyed to
+ * the branch's change (proofs, the proof rules over them and review), which such a merge can make
+ * stale or newly required. Every other row of `.aletha/gate.json` is left to CI
+ * (`ship-gate.test.mjs` holds the split to the rows).
  */
-export const LOCAL_CHECKS = ["evidence", "review"];
+export const LOCAL_CHECKS = ["evidence", "proof-rules", "review"];
 
 /** `LOCAL_CHECKS` of the gate in this checkout as `{ green, failed }`; prints the report when red. */
 export function localChecks() {
