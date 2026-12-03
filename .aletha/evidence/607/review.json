@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 607,
+  "reviewer": "omp task Review607",
+  "changedHash": "53681d023d8ec296f2b6f979615285e47e4f240ba405d942781f47dd8e4a1154",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/vendor/aletha.mjs",
+      "line": null,
+      "summary": "The branch commit 700f74a6 has the subject '… (#606)'. Earlier promote subjects end with the PR number, so after the squash merge this one would show two numbers (#606) (#PR) and the wrong ticket; drop '(#606)' or replace it with #607 when committing.",
+      "resolution": "wontfix: the squash merge takes the PR title that ship builds from the ticket title, not the branch commit's subject"
+    }
+  ]
+}

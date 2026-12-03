@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 607,
+  "hash": "58ea1ecf3d823bd93a63bf648177db82fe61e55c834cd8c0eae5aa4a399b6533",
+  "criteria": "- [ ] **P1** `pnpm promote --check` exits 0 and its output matches `^promote: tools/vendor/aletha\\.mjs is up to date`.\n- [ ] **P2** The vendored `skills lint` refuses a description that is only a comment: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'mkdir -p q/.agents/skills/cmt && printf -- \"---\\nname: cmt\\ndescription: # Use when asked.\\n---\\n\\n# C\\n\" > q/.agents/skills/cmt/SKILL.md && node tools/vendor/aletha.mjs skills lint --root q'`; exit 1, output matches `^\\.agents/skills/cmt/SKILL\\.md: frontmatter needs a single-line .description. \\(1-1024 characters\\)$`.\n- [ ] **P3** `CI=true env -u GH_TOKEN -u GITHUB_TOKEN pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs tools/promote.test.mjs`; output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The new bundle lints this repository's maps and skills green: `node tools/vendor/aletha.mjs map lint && node tools/vendor/aletha.mjs skills lint`; exit 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-03",
+  "changes": []
+}
