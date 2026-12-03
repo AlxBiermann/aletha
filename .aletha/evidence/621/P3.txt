@@ -1,0 +1,1 @@
+gate: --edited and --changed exclude each other; --edited runs the edit command of each row over the edited files

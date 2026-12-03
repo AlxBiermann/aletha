@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 621,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the parser, the plan and the path filter of an edit run are unit-tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-config.test.ts packages/cli/src/gate/run.test.ts -t edit",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/621/P1.txt",
+      "sourceHash": "36f48feac629be1d92a49e3b7895ad1610de581dbba50356b0cfcb32e3329d6e",
+      "changeHash": "82771ceb85a38c4b61695e3d80d39c0468bbbc2c68de84cfaf344cc9e1168059"
+    },
+    {
+      "id": "P2",
+      "claim": "the driver asserts whole --edited reports",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "expectOutput": "gate run --edited[\\s\\S]*drive gate-run: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/621/P2.txt",
+      "sourceHash": "36f48feac629be1d92a49e3b7895ad1610de581dbba50356b0cfcb32e3329d6e",
+      "changeHash": "82771ceb85a38c4b61695e3d80d39c0468bbbc2c68de84cfaf344cc9e1168059"
+    },
+    {
+      "id": "P3",
+      "claim": "--edited with --changed is refused",
+      "command": "node packages/cli/src/bin.ts gate run --edited README.md --changed",
+      "expectExit": 1,
+      "expectOutput": "--edited and --changed",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/621/P3.txt",
+      "sourceHash": "36f48feac629be1d92a49e3b7895ad1610de581dbba50356b0cfcb32e3329d6e",
+      "changeHash": "82771ceb85a38c4b61695e3d80d39c0468bbbc2c68de84cfaf344cc9e1168059"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/621/P4.txt",
+      "sourceHash": "36f48feac629be1d92a49e3b7895ad1610de581dbba50356b0cfcb32e3329d6e",
+      "changeHash": "82771ceb85a38c4b61695e3d80d39c0468bbbc2c68de84cfaf344cc9e1168059"
+    }
+  ]
+}
