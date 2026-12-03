@@ -1458,13 +1458,15 @@ h1 span {
 
 /* ------------------------------------------------------------------ Closing and footer */
 
+/* One line across the column (.wrap's content box) in Archivo's condensed width, about 4.34 em;
+   set in a wider fallback face (no web font, no font-stretch) it breaks after "Pre-" instead of
+   running past the window. */
 .closing h2 {
   margin-left: -0.03em;
-  font-size: min(21vw, 20rem);
+  font-size: calc(min(100vw - 2 * var(--margin), var(--max)) / 4.4);
   font-stretch: 66%;
   font-weight: 800;
   line-height: 0.78;
-  white-space: nowrap;
 }
 
 .closing__text {
