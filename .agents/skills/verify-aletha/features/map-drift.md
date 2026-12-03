@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/feature-map*"
   - "packages/cli/src/map/**"
-last_verified: 2026-12-02
+last_verified: 2026-12-03
 status: verified
 ---
 
@@ -14,9 +14,10 @@ status: verified
   repository that contains the working directory, also when run from a subdirectory.
 - Reads `covers` from every `.agents/skills/verify-*/features/*.md` except `README.md`, through the
   same frontmatter parser as `map lint`; only `covers` has to be valid. A quoted glob may be
-  followed by a ` # comment` (#567); the parser's findings (a glob with other text after its
-  closing quote, or one starting with a YAML indicator such as `*` (#594), among them, kept as
-  written) are `map lint`'s to report, not `map drift`'s.
+  followed by a ` # comment` (#567), and `covers: # …` is an empty value like `covers:`, whose
+  list below it is read (#606); the parser's findings (a glob with other text after its closing
+  quote, one starting with a YAML indicator such as `*` (#594), or a ` # comment` inside a flow
+  list (#606), among them, kept as written) are `map lint`'s to report, not `map drift`'s.
 - A map file drifts when a changed path matches one of its `covers` globs (`path.matchesGlob`) and
   the map file itself is not among the changed paths.
 - Per drifting map: the map file, each changed path that triggered it, and the fix hint "update the
