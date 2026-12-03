@@ -10,7 +10,7 @@ covers:
   - "packages/cli/src/metrics/index.ts"
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
-last_verified: 2026-11-28
+last_verified: 2026-12-03
 status: verified
 ---
 
@@ -85,7 +85,8 @@ In any full clone, `aletha metrics changes` prints the merged changes of `main` 
 `aletha metrics changes --format csv > changes.csv` gives the table for a spreadsheet;
 `--ref origin/main` or a tag reads another branch. During development the command is
 `node packages/cli/src/bin.ts metrics changes …`. `aletha metrics --help` lists it with its
-siblings `summary` and `fetch` (the only one that goes online: `metrics-fetch.md`). With a
+siblings `summary`, `hotspots` (`metrics-hotspots.md`) and `fetch` (the only one that goes
+online: `metrics-fetch.md`). With a
 snapshot from `fetch`, `aletha metrics changes --github .aletha/.cache/metrics/github.json`
 adds each change's CI attempts, when its work started, when its PR opened, its lead time and its
 CI runner minutes.
