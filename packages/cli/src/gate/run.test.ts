@@ -1477,7 +1477,7 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
     });
     const selections: { phase: Phase; only?: string[] }[] = [
       { phase: "static" },
-      { phase: "static", only: ["evidence", "skills"] },
+      { phase: "static", only: ["evidence"] },
     ];
     for (const { phase, only } of selections) {
       const selected = stage0.selectChecks({ only: only ?? null, phase });
@@ -1489,11 +1489,11 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
     }
     const every = stage0.CHECKS.map(({ id }) => `${id} is static`).join(", ");
     const refusals: [string[] | undefined, string][] = [
+      [["evidence"], " with --only selects no check (evidence is static)"],
       [
-        ["evidence", "skills"],
-        " with --only selects no check (evidence is static, skills is static)",
+        ["evidence", "evidence"],
+        " with --only selects no check (evidence is static, evidence is static)",
       ],
-      [["skills", "skills"], " with --only selects no check (skills is static, skills is static)"],
       [undefined, ` selects no check (${every})`],
     ];
     for (const [only, words] of refusals) {

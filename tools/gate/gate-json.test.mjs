@@ -80,7 +80,9 @@ const judgeCommand = (path) => `node "$ALETHA_GATE_JUDGE/${path}" check --root "
  * Since #394 `dead-code`, `repo-files`, `secrets` and `actions-pinned` run a script of the judge
  * with the former checks' fix texts, and since #395 `agents-md`, `ratchet` and `review` too. Since
  * #593 `codeowners` and `corrections` name built-ins with the former checks' fix texts, which
- * replace the built-ins' defaults (`codeowners` keeps naming this repository's `--write`).
+ * replace the built-ins' defaults (`codeowners` keeps naming this repository's `--write`), and
+ * since #599 `skills` too. `evidence` is the one Stage 0 row left, so the rejecting cases of a
+ * Stage 0 row use it.
  */
 const SWAPPED = [
   {
@@ -159,6 +161,10 @@ const SWAPPED = [
       use: "aletha/codeowners",
       fix: "regenerate it: node tools/gate/checks/codeowners.mjs --write, and commit .github/CODEOWNERS; a policy without codeOwner and agentPaths predates them: git merge origin/main",
     },
+  },
+  {
+    after: "codeowners",
+    row: { id: "skills", use: "aletha/skills", fix: "correct the SKILL.md frontmatter" },
   },
   {
     after: "skills",
@@ -396,8 +402,8 @@ describe(`${CONFIG_FILE} mirrors Stage 0's CHECKS`, () => {
 describe("rejecting cases", () => {
   it("a Stage 0 check without its row: removed from the config", () => {
     const config = mirror(CHECKS);
-    config.checks = config.checks.filter((row) => row.id !== "skills");
-    expect(gateJsonProblems(config, CHECKS)).toEqual(["no row for Stage 0 check skills"]);
+    config.checks = config.checks.filter((row) => row.id !== "evidence");
+    expect(gateJsonProblems(config, CHECKS)).toEqual(["no row for Stage 0 check evidence"]);
   });
 
   it("a Stage 0 check without its row: added to CHECKS", () => {
@@ -429,80 +435,80 @@ describe("rejecting cases", () => {
   });
 
   it("a row in the other phase", () => {
-    const config = withRow("skills", (row) => ({ ...row, phase: "exec" }));
+    const config = withRow("evidence", (row) => ({ ...row, phase: "exec" }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      "row skills: phase exec, Stage 0 has static",
+      "row evidence: phase exec, Stage 0 has static",
     ]);
   });
 
   it("a Stage 0 check that changes phase", () => {
     const changed = CHECKS.map((check) =>
-      check.id === "skills" ? { ...check, phase: "exec" } : check,
+      check.id === "evidence" ? { ...check, phase: "exec" } : check,
     );
     expect(gateJsonProblems(mirror(CHECKS), changed)).toEqual([
-      "row skills: phase static, Stage 0 has exec",
+      "row evidence: phase static, Stage 0 has exec",
     ]);
   });
 
   it("a row without its phase, which the product would read as exec", () => {
-    const config = withRow("skills", (row) => without(row, "phase"));
+    const config = withRow("evidence", (row) => without(row, "phase"));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      "row skills: phase (none), Stage 0 has static",
+      "row evidence: phase (none), Stage 0 has static",
     ]);
   });
 
   it("a row whose command does more than name its check", () => {
-    const config = withRow("skills", (row) => ({ ...row, run: "true" }));
+    const config = withRow("evidence", (row) => ({ ...row, run: "true" }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      `row skills: run true, Stage 0 has ${rowCommand("skills")}`,
+      `row evidence: run true, Stage 0 has ${rowCommand("evidence")}`,
     ]);
   });
 
   it("a row in the old form, which nests Stage 0's report and runs the judged tree's tools/", () => {
-    const old = "node tools/gate/run.mjs --only skills";
-    const config = withRow("skills", (row) => ({ ...row, run: old }));
+    const old = "node tools/gate/run.mjs --only evidence";
+    const config = withRow("evidence", (row) => ({ ...row, run: old }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      `row skills: run ${old}, Stage 0 has ${rowCommand("skills")}`,
+      `row evidence: run ${old}, Stage 0 has ${rowCommand("evidence")}`,
     ]);
   });
 
   it("a row that runs tools/ relative to its working directory, the judged tree under --root", () => {
-    const relative = 'node tools/gate/run.mjs --row skills --root "$ALETHA_GATE_ROOT"';
-    const config = withRow("skills", (row) => ({ ...row, run: relative }));
+    const relative = 'node tools/gate/run.mjs --row evidence --root "$ALETHA_GATE_ROOT"';
+    const config = withRow("evidence", (row) => ({ ...row, run: relative }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      `row skills: run ${relative}, Stage 0 has ${rowCommand("skills")}`,
+      `row evidence: run ${relative}, Stage 0 has ${rowCommand("evidence")}`,
     ]);
   });
 
   it("a row that runs the judge's runner without --root, which judges the judge's own tree", () => {
-    const own = 'node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row skills';
-    const config = withRow("skills", (row) => ({ ...row, run: own }));
+    const own = 'node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row evidence';
+    const config = withRow("evidence", (row) => ({ ...row, run: own }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      `row skills: run ${own}, Stage 0 has ${rowCommand("skills")}`,
+      `row evidence: run ${own}, Stage 0 has ${rowCommand("evidence")}`,
     ]);
   });
 
   it("a fix that differs from Stage 0's, or one Stage 0 does not have", () => {
-    const changed = withRow("skills", (row) => ({ ...row, fix: "ignore it" }));
+    const evidence = CHECKS.find((check) => check.id === "evidence").fix;
+    const changed = withRow("evidence", (row) => ({ ...row, fix: "ignore it" }));
     expect(gateJsonProblems(changed, CHECKS)).toEqual([
-      `row skills: fix ignore it, Stage 0 has ${CHECKS.find((check) => check.id === "skills").fix}`,
+      `row evidence: fix ignore it, Stage 0 has ${evidence}`,
     ]);
     const unfixed = CHECKS.map((check) =>
       check.id === "evidence" ? { ...check, fix: null } : check,
     );
-    const evidence = CHECKS.find((check) => check.id === "evidence").fix;
     expect(gateJsonProblems(mirror(CHECKS), unfixed)).toEqual([
       `row evidence: fix ${evidence}, Stage 0 has (none)`,
     ]);
-    const dropped = withRow("skills", (row) => without(row, "fix"));
+    const dropped = withRow("evidence", (row) => without(row, "fix"));
     expect(gateJsonProblems(dropped, CHECKS)).toEqual([
-      "row skills: fix (none), Stage 0 has correct the SKILL.md frontmatter",
+      `row evidence: fix (none), Stage 0 has ${evidence}`,
     ]);
   });
 
   it("a row that narrows its check with files", () => {
-    const config = withRow("skills", (row) => ({ ...row, files: ["packages/**"] }));
-    expect(gateJsonProblems(config, CHECKS)).toEqual(["row skills: unexpected key files"]);
+    const config = withRow("evidence", (row) => ({ ...row, files: ["packages/**"] }));
+    expect(gateJsonProblems(config, CHECKS)).toEqual(["row evidence: unexpected key files"]);
   });
 
   it("another budget, another next step, or another top-level key", () => {
@@ -575,16 +581,17 @@ describe("rejecting cases", () => {
     expect(gateJsonProblems(swapped, CHECKS)).toEqual([
       "row typecheck: unexpected key autofix, swapped to its own command",
     ]);
-    const stage0 = withRow("skills", (row) => ({ ...row, autofix: "true" }));
+    const stage0 = withRow("evidence", (row) => ({ ...row, autofix: "true" }));
     expect(gateJsonProblems(stage0, CHECKS)).toEqual([
-      "row skills: autofix true, Stage 0 has (none)",
+      "row evidence: autofix true, Stage 0 has (none)",
     ]);
   });
 
   it("a grouped row outside the check-run table", () => {
-    const config = withRow("skills", (row) => ({ ...row, group: "guardrails" }));
+    const config = withRow("agents-md", (row) => ({ ...row, group: "guardrails" }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      "row skills: group guardrails, the check-run table has (none)",
+      "row agents-md: unexpected key group, swapped to its own command",
+      "row agents-md: group guardrails, the check-run table has (none)",
     ]);
   });
 
@@ -627,7 +634,7 @@ describe("rejecting cases", () => {
         `row ${id}: run ${rowCommand(id)}, expected ${run}`,
       ]);
     }
-    for (const id of ["codeowners", "corrections"]) {
+    for (const id of ["codeowners", "skills", "corrections"]) {
       const { fix, use } = SWAPPED.find(({ row }) => row.id === id).row;
       const back = withRow(id, () => mirrorRow({ id, phase: "static", fix }));
       expect(gateJsonProblems(back, CHECKS)).toEqual([
@@ -664,6 +671,10 @@ describe("rejecting cases", () => {
     const dropped = withRow("corrections", (row) => without(row, "fix"));
     expect(gateJsonProblems(dropped, CHECKS)).toEqual([
       `row corrections: fix (none), expected ${fixOf("corrections")}`,
+    ]);
+    const skills = withRow("skills", (row) => without(row, "fix"));
+    expect(gateJsonProblems(skills, CHECKS)).toEqual([
+      `row skills: fix (none), expected ${fixOf("skills")}`,
     ]);
   });
 
@@ -760,12 +771,14 @@ describe("rejecting cases", () => {
       { id: "review", phase: "static", fix: "review it" },
       { id: "agents-md", phase: "static", fix: "add the enforcer" },
       { id: "codeowners", phase: "static", fix: "regenerate it" },
+      { id: "skills", phase: "static", fix: "correct the SKILL.md frontmatter" },
       { id: "corrections", phase: "static", fix: "line format" },
     ];
     expect(gateJsonProblems(mirror(CHECKS), back)).toEqual([
       "Stage 0 check test: swapped to its own command; remove it from CHECKS",
       "Stage 0 check repo-files: swapped to its own command; remove it from CHECKS",
       "Stage 0 check codeowners: swapped to aletha/codeowners; remove it from CHECKS",
+      "Stage 0 check skills: swapped to aletha/skills; remove it from CHECKS",
       "Stage 0 check agents-md: swapped to its own command; remove it from CHECKS",
       "Stage 0 check corrections: swapped to aletha/corrections; remove it from CHECKS",
       "Stage 0 check map-drift: swapped to aletha/map-drift; remove it from CHECKS",
@@ -783,6 +796,9 @@ describe("rejecting cases", () => {
     const uncorrected = mirror(CHECKS);
     uncorrected.checks = uncorrected.checks.filter((row) => row.id !== "corrections");
     expect(gateJsonProblems(uncorrected, CHECKS)).toEqual(["no row for swapped check corrections"]);
+    const unlinted = mirror(CHECKS);
+    unlinted.checks = unlinted.checks.filter((row) => row.id !== "skills");
+    expect(gateJsonProblems(unlinted, CHECKS)).toEqual(["no row for swapped check skills"]);
     const moved = mirror(CHECKS);
     const ids = moved.checks.map((row) => row.id);
     moved.checks = [

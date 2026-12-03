@@ -1,2 +1,0 @@
-literal/SKILL.md: `description` must be a single-line value, not a block scalar
-literal/SKILL.md: `description` must say when to use the skill ("Use when …")

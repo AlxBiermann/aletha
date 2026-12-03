@@ -65,8 +65,7 @@
     },
     {
       "id": "skills",
-      "phase": "static",
-      "run": "node \"$ALETHA_GATE_JUDGE/tools/gate/run.mjs\" --row skills --root \"$ALETHA_GATE_ROOT\"",
+      "use": "aletha/skills",
       "fix": "correct the SKILL.md frontmatter"
     },
     {

@@ -8,16 +8,17 @@ const VALID = CHECKS.map((c) => c.id).join(", ");
 const DEFAULTS = { phase: null, row: null, root: ROOT, durations: false };
 
 describe("gate runner: arguments", () => {
+  // `evidence` is the one check left in the registry since #599, so a list names it twice.
   it.each([
-    ["--only a,b", ["--only", "skills,evidence"], ["skills", "evidence"]],
-    ["--only=a,b", ["--only=skills,evidence"], ["skills", "evidence"]],
+    ["--only a,b", ["--only", "evidence,evidence"], ["evidence", "evidence"]],
+    ["--only=a,b", ["--only=evidence,evidence"], ["evidence", "evidence"]],
+    ["ids with spaces and empty entries", ["--only", " evidence , ,evidence,"], ["evidence", "evidence"]],
     [
-      "ids with spaces and empty entries",
-      ["--only", " skills , ,evidence,"],
-      ["skills", "evidence"],
+      "a second --only replaces the first",
+      ["--only", "evidence,evidence", "--only=evidence"],
+      ["evidence"],
     ],
-    ["a second --only replaces the first", ["--only", "skills", "--only=evidence"], ["evidence"]],
-    ["-- before the flags", ["--", "--only", "skills"], ["skills"]],
+    ["-- before the flags", ["--", "--only", "evidence"], ["evidence"]],
   ])("%s selects those ids", (_, argv, only) => {
     expect(parseArgs(argv)).toEqual({ ...DEFAULTS, only });
   });
@@ -25,7 +26,7 @@ describe("gate runner: arguments", () => {
   it.each([
     [
       "an unknown id",
-      ["--only", "skills,nope,zap"],
+      ["--only", "evidence,nope,zap"],
       `unknown check id(s): nope, zap; valid: ${VALID}`,
     ],
     ["--only= without ids", ["--only="], `unknown check id(s): (none given); valid: ${VALID}`],

@@ -11,7 +11,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { GateRefusal, runGate } from "./index.ts";
 
@@ -93,20 +92,6 @@ function fakeCli(name: string, body: string): string {
   writeFileSync(file, body);
   return file;
 }
-
-// Stage 0 imported by URL, as run.test.ts does: tools/ is untyped ESM outside the TS project.
-interface Stage0Check {
-  id: string;
-  fix: string | null;
-  run: (context: { root: string; env: NodeJS.ProcessEnv }) => unknown;
-}
-const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/gate/run.mjs")).href)) as {
-  CHECKS: Stage0Check[];
-  runGate: (options: { checks: Stage0Check[]; root: string; env: NodeJS.ProcessEnv }) => {
-    report: string;
-    green: boolean;
-  };
-};
 
 describe("built-in checks through aletha gate run", SPAWNS, () => {
   it("built-in map lint and map drift are green on a clean repo, run by the running CLI", () => {
@@ -560,34 +545,5 @@ describe("built-ins corrections, skills and codeowners through runGate", SPAWNS,
     expect(result.report).toContain(
       `✖ codeowners\nall fine, honestly\naletha gate codeowners exited 0 without its result line (^codeowners ok: \\.github\\/CODEOWNERS$)\n${CODEOWNERS_FIX}\n`,
     );
-  });
-});
-
-// Since #593 the rows `codeowners` and `corrections` run their built-ins and Stage 0's checks are
-// gone; `skills` stays a Stage 0 row until the product's frontmatter reader refuses what Stage 0's
-// refuses (#594), so its built-in is still compared with it here.
-describe("built-in skills judges like Stage 0's check", SPAWNS, () => {
-  const found = stage0.CHECKS.find((candidate) => candidate.id === "skills");
-  if (found === undefined) throw new Error("Stage 0 has no check skills");
-  const stage0Check: Stage0Check = found;
-  const checks = [{ id: "skills", use: "aletha/skills" }];
-
-  async function both(dir: string) {
-    const product = await runGate("gate.json", { cwd: dir, env: ENV, cliEntry: BIN });
-    return { product, stage0: stage0.runGate({ checks: [stage0Check], root: dir, env: ENV }) };
-  }
-
-  it("green: byte for byte", async () => {
-    const result = await both(selfHostTree("stage0-green", checks));
-    expect(result.product).toEqual({ report: "✔ skills\n\ngate: GREEN", green: true });
-    expect(result.product).toEqual(result.stage0);
-  });
-
-  it("red: byte for byte", async () => {
-    const dir = selfHostTree("stage0-red", checks);
-    breakTree(dir);
-    const result = await both(dir);
-    expect(result.product.green).toBe(false);
-    expect(result.product).toEqual(result.stage0);
   });
 });
