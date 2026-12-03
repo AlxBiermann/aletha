@@ -10,6 +10,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -565,6 +566,70 @@ describe("--changed", () => {
       "gate: base -h does not resolve to a commit; run git fetch or pass --base <ref>",
     );
     expect(existsSync(marker)).toBe(false);
+  });
+});
+
+describe("--edited", () => {
+  const tree = join(SCRATCH, "edited-tree");
+  writeFiles(tree, { "a.md": "a\n", "src/b.ts": "export {};\n", "src/c.md": "c\n" });
+  writeFiles(SCRATCH, { "edited-outside.md": "outside\n" });
+  symlinkSync("a.md", join(tree, "link.md"));
+  const checks = config("edited", [
+    { id: "docs", files: ["**/*.md"], run: "exit 1", edit: PRINT_ARGS },
+    { id: "plain", run: "exit 1" },
+    { id: "all", run: "exit 1", edit: PRINT_ARGS },
+    { id: "map", use: "aletha/map-lint" },
+  ]);
+
+  it("edited: runs only the rows with edit, over the edited regular files in the tree its globs match", () => {
+    const paths = ["src/b.ts", "a.md", "src", "link.md", "missing.md", "../edited-outside.md"];
+    expect(gateRun(["--config", checks, "--edited", ...paths, join(tree, "a.md")], tree)).toEqual({
+      code: 1,
+      stdout: [
+        "✖ docs",
+        "✖ all",
+        "",
+        "✖ docs",
+        "a.md",
+        "",
+        "✖ all",
+        "a.md",
+        "src/b.ts",
+        "",
+        "gate: RED (docs, all)",
+        "",
+      ].join("\n"),
+      stderr: "",
+    });
+  });
+
+  it("edited: resolves a path against the working directory, also with --root, and skips a row left without files", () => {
+    const args = ["--config", checks, "--root", "edited-tree", "--only", "docs", "--edited"];
+    expect(gateRun([...args, "edited-tree/src/c.md"], SCRATCH).stdout).toBe(
+      "✖ docs\n\n✖ docs\nsrc/c.md\n\ngate: RED (docs)\n",
+    );
+    expect(gateRun([...args, "edited-tree/src/b.ts"], SCRATCH).stdout).toBe(
+      "– docs (no edited files)\n\ngate: GREEN\n",
+    );
+  });
+
+  it("edited: refuses no path, and --changed, --fix or --phase with it, running nothing", async () => {
+    const options = { cwd: tree, env: ENV };
+    expect(await refusalOf(checks, { ...options, edited: [] })).toBe(
+      "gate: --edited needs at least one path",
+    );
+    const clash = (flag: string) =>
+      `gate: --edited and ${flag} exclude each other; --edited runs the edit command of each row over the edited files`;
+    expect(await refusalOf(checks, { ...options, edited: ["a.md"], changed: true })).toBe(
+      clash("--changed"),
+    );
+    expect(await refusalOf(checks, { ...options, edited: ["a.md"], fix: true })).toBe(
+      clash("--fix"),
+    );
+    expect(await refusalOf(checks, { ...options, edited: ["a.md"], phase: "static" })).toBe(
+      clash("--phase"),
+    );
+    expect(gateRun(["--config", checks, "--edited"], tree)).toMatchObject({ code: 1, stdout: "" });
   });
 });
 

@@ -41,6 +41,11 @@ export const fixtures = [
   "gate/builtins-self-host.json",
   "gate/root-tree/judged-tree.txt",
   "gate/root-tree/.aletha/gate.json",
+  "gate/edited/gate.json",
+  "gate/edited/README.md",
+  "gate/edited/src/clean.txt",
+  "gate/edited/src/todo.txt",
+  "gate/edited/src/-dash todo.txt",
   "feature-map/repo/.agents/skills/verify-demo/features/greet.md",
   "feature-map/repo/src/greet/index.js",
 ];
@@ -544,6 +549,71 @@ function driveChanged() {
   });
 }
 
+/**
+ * `--edited` in a copy of `fixtures/gate/edited/`: only the rows with `edit` run (`full` has
+ * none), `no-todo` over the edited files under `src/`, `count` over every edited file; a clean
+ * file is green, a path outside the tree and a directory are dropped, `--changed` is refused.
+ */
+function driveEdited() {
+  withFixtures(["gate"], (dir) => {
+    const cwd = join(dir, "edited");
+    const config = ["--config", "gate.json"];
+    expectExact({
+      label: "gate run --edited: a clean file passes the row with edit",
+      args: ["gate", "run", "--edited", "src/clean.txt", "--only", "no-todo", ...config],
+      cwd,
+      exit: 0,
+      out: "✔ no-todo\n\ngate: GREEN\n",
+    });
+    expectExact({
+      label:
+        "gate run --edited: files that fail the row, sorted; README.md outside its globs, a path outside the tree and a directory dropped",
+      args: [
+        "gate",
+        "run",
+        "--edited",
+        "src/todo.txt",
+        "src/-dash todo.txt",
+        "README.md",
+        "../green.json",
+        "src",
+        ...config,
+      ],
+      cwd,
+      exit: 1,
+      out: [
+        "✖ no-todo",
+        "✖ count",
+        "",
+        "✖ no-todo",
+        "src/-dash todo.txt: a TODO",
+        "src/todo.txt: a TODO",
+        "fix: resolve the TODO or file it as a ticket",
+        "",
+        "✖ count",
+        "3 file(s)",
+        "",
+        "gate: RED (no-todo, count)",
+        "",
+      ].join("\n"),
+    });
+    expectExact({
+      label: "gate run --edited: a row left without edited files is skipped",
+      args: ["gate", "run", "--edited", "../green.json", "--only", "no-todo", ...config],
+      cwd,
+      exit: 0,
+      out: "– no-todo (no edited files)\n\ngate: GREEN\n",
+    });
+    expectExact({
+      label: "gate run --edited with --changed is refused",
+      args: ["gate", "run", "--edited", "README.md", "--changed", ...config],
+      cwd,
+      exit: 1,
+      out: "gate: --edited and --changed exclude each other; --edited runs the edit command of each row over the edited files\n",
+    });
+  });
+}
+
 /** Checks for the report's edges: cwd, colour, ANSI and CRLF, the 40-line cap, no output, a signal. */
 const EDGE_CHECKS = [
   nodeCheck("in-cwd", "require('node:fs').accessSync('green.json')"),
@@ -1019,6 +1089,7 @@ export default function drive() {
     drivePhases(dir);
   });
   driveChanged();
+  driveEdited();
   driveRoot();
   driveBuiltinParity();
   driveSelfHostBuiltins();

@@ -378,6 +378,69 @@ describe("planCheck for --changed", () => {
   });
 });
 
+describe("parseGateConfig and planCheck: edit", () => {
+  const config = (check: Record<string, unknown>) => ({ schema: 1, checks: [check] });
+  const [docs, all] = parseGateConfig({
+    schema: 1,
+    checks: [
+      { id: "docs", run: "lint .", files: ["**/*.md"], edit: "lint {files} && x {files}" },
+      { id: "all", run: "fmt .", edit: "fmt {files}" },
+    ],
+  }).checks;
+  if (docs === undefined || all === undefined) throw new Error("fixture checks missing");
+
+  it("edit: accepts it on a run check with or without files, and keeps it", () => {
+    expect(docs).toMatchObject({ edit: "lint {files} && x {files}", files: ["**/*.md"] });
+    expect(all).toMatchObject({ edit: "fmt {files}" });
+    expect(all).not.toHaveProperty("files", expect.anything());
+  });
+
+  it("edit: refuses it without {files}, blank, with a NUL byte or not a string, at its key path", () => {
+    expect(issuesOf(config({ ...lint, edit: "lint ." }))).toEqual([
+      "checks.0.edit: must contain the placeholder {files}",
+    ]);
+    expect(issuesOf(config({ ...lint, edit: " " }))).toContain("checks.0.edit: must not be blank");
+    expect(issuesOf(config({ ...lint, edit: "x {files}\0" }))).toContain(
+      "checks.0.edit: must not contain a NUL byte",
+    );
+    expect(issuesOf(config({ ...lint, edit: 1 }))[0]).toMatch(/^checks\.0\.edit: /);
+  });
+
+  it("edit: refuses it on a built-in check (use)", () => {
+    expect(issuesOf(config({ id: "map", use: "aletha/map-lint", edit: "x {files}" }))).toEqual([
+      "checks.0.edit: not allowed with use; a built-in check has no edit command",
+    ]);
+  });
+
+  it("edit: hands the edited files its globs match, sorted and shell-quoted, to every {files}", () => {
+    const edited = ["z.md", "src/a.ts", "it's here.md", "-rf.md", "docs/b.md"];
+    const words = `'./-rf.md' 'docs/b.md' 'it'\\''s here.md' 'z.md'`;
+    expect(planCheck(docs, { editedFiles: edited })).toEqual({
+      command: `lint ${words} && x ${words}`,
+    });
+    expect(planCheck(all, { editedFiles: ["src/a.ts", "README.md"] })).toEqual({
+      command: "fmt 'README.md' 'src/a.ts'",
+    });
+  });
+
+  it("edit: skips a check without matching edited files, without edit, and over 64 KiB", () => {
+    expect(planCheck(docs, { editedFiles: ["src/a.ts"] })).toEqual({ skip: "no edited files" });
+    expect(planCheck(all, { editedFiles: [] })).toEqual({ skip: "no edited files" });
+    expect(planCheck(lint, { editedFiles: ["a.md"] })).toEqual({ skip: "no edit command" });
+    const builtin = { id: "map", use: "aletha/map-lint" as const };
+    expect(planCheck(builtin, { editedFiles: ["a.md"], cli: ["node"] })).toEqual({
+      skip: "no edit command",
+    });
+    const many = Array.from({ length: 2000 }, (_, i) => `docs/long-directory/file-${String(i)}.md`);
+    expect(planCheck(docs, { editedFiles: many })).toEqual({ skip: "edited files too long" });
+  });
+
+  it("edit: changes nothing about run and --changed", () => {
+    expect(planCheck(docs)).toEqual({ command: "lint ." });
+    expect(planCheck(docs, { changedFiles: ["a.md"] })).toEqual({ command: "lint ." });
+  });
+});
+
 describe("parseGateConfig: built-in checks (use)", () => {
   const mapLint = { id: "feature-map", use: "aletha/map-lint" };
   const mapDrift = { id: "map-drift", use: "aletha/map-drift" };

@@ -15,6 +15,7 @@ import type { Command } from "commander";
 import { ProcessGroups, forwardSignals } from "../process/index.ts";
 import { listChangedFiles } from "./run-changed.ts";
 import { GateRefusal, readGateConfigFile } from "./run-config.ts";
+import { editChecks, editedFiles, refuseEdited } from "./run-edited.ts";
 import { executeCheck, fixTimedOut, notRun } from "./run-exec.ts";
 import { renderReport } from "./run-report.ts";
 import type { TimedResult } from "./run-report.ts";
@@ -84,6 +85,12 @@ export interface GateRunOptions {
    * the file is written after the checks, green or red (`run-result.ts`). Default: no file.
    */
   readonly results?: string;
+  /**
+   * Paths an agent just edited (`--edited`), relative to `cwd` or absolute: only the checks with an
+   * `edit` command run, over the edited regular files inside the judged tree that their `files`
+   * globs match (`planCheck`). Refused with `changed`, `fix` and `phase`. Default: no edit run.
+   */
+  readonly edited?: readonly string[];
 }
 
 /** True when `path` is a directory; false when it is missing, something else, or unreadable. */
@@ -328,8 +335,10 @@ async function runForwarded(
  * Runs the checks of the gate config at `configPath` and returns the report and the verdict. The
  * config is read from the caller's directory (`cwd`); the checks run in the judged tree (`root`,
  * default `cwd`) with `ALETHA_GATE_ROOT` and `ALETHA_GATE_JUDGE` naming the two. With `fix`,
- * the selected checks' `autofix` commands run first (`runFixes`), within the same budget. Rejects
- * with a `GateRefusal`, before running anything, when `fix` comes with `root`, `root` is not a
+ * the selected checks' `autofix` commands run first (`runFixes`), within the same budget; with
+ * `edited`, only the selected checks with an `edit` command run, over the edited files. Rejects
+ * with a `GateRefusal`, before running anything, when `fix` comes with `root`, `edited` is empty
+ * or comes with `changed`, `fix` or `phase`, `root` is not a
  * directory, the config is missing or invalid, `options.only` names no known check,
  * `options.phase` selects no check, the budget is not a positive whole number, `base` comes
  * without `changed`, the changed files of a `changed` run cannot be listed, or a selected
@@ -344,14 +353,18 @@ export async function runGate(
   // First of all: whatever refuses the run below, no results file of an earlier run stays.
   const sink = openResults(options.results, judge, configPath);
   refuseFixWithRoot(options);
+  refuseEdited(options);
   const tree = judgedTree(options.root, judge);
   const env = options.env ?? process.env;
   const { config, sha256 } = readGateConfigFile(configPath, judge);
-  const checks = selectChecks(config.checks, options.only, options.phase);
+  const selected = selectChecks(config.checks, options.only, options.phase);
+  const checks = options.edited === undefined ? selected : editChecks(selected);
   const budgetSeconds = budgetOf(config, options.budgetSeconds);
   const changedFiles = changedFilesOf(options, tree, env);
+  const edited =
+    options.edited === undefined ? {} : { editedFiles: editedFiles(options.edited, judge, tree) };
   const cli = cliOf(checks, options.cliEntry ?? process.argv[1]);
-  const plan = { changedFiles, cli, base: options.base };
+  const plan = { changedFiles, ...edited, cli, base: options.base };
   // Set over any inherited value: a check must not trust an ALETHA_GATE_* the caller passed on.
   const checkEnv = { ...env, ALETHA_GATE_ROOT: tree, ALETHA_GATE_JUDGE: judge };
   const clock = options.clock ?? (() => performance.now());
@@ -372,6 +385,7 @@ interface RunFlags {
   readonly only?: string | undefined;
   readonly phase?: string | undefined;
   readonly changed?: true | undefined;
+  readonly edited?: string[] | undefined;
   readonly base?: string | undefined;
   readonly budget?: string | undefined;
   readonly durations?: true | undefined;
@@ -393,9 +407,10 @@ function phaseFlag(phase: string): GatePhase {
 }
 
 /** The switches and the results file among the flags as `runGate` options, each only when given. */
-function switchesOf({ changed, durations, fix, results }: RunFlags): GateRunOptions {
+function switchesOf({ changed, edited, durations, fix, results }: RunFlags): GateRunOptions {
   return {
     ...(changed === undefined ? {} : { changed: true }),
+    ...(edited === undefined ? {} : { edited }),
     ...(durations === undefined ? {} : { durations: true }),
     ...(fix === undefined ? {} : { fix: true }),
     ...(results === undefined ? {} : { results }),
@@ -441,7 +456,8 @@ async function runCommand(flags: RunFlags): Promise<number> {
 
 /**
  * Adds `aletha gate run [--config <path>] [--root <dir>] [--only a,b] [--phase static|exec]
- * [--changed [--base <ref>]] [--budget <s>] [--durations] [--fix] [--results <file>]`.
+ * [--changed [--base <ref>]] [--edited <path…>] [--budget <s>] [--durations] [--fix]
+ * [--results <file>]`.
  */
 export function addRunCommand(gate: Command): void {
   gate
@@ -461,6 +477,10 @@ export function addRunCommand(gate: Command): void {
     .option(
       "--base <ref>",
       `the ref --changed measures from, also for aletha/map-drift checks (default: ${DEFAULT_BASE})`,
+    )
+    .option(
+      "--edited <paths...>",
+      "run only the checks with an edit command, over these edited files inside the judged tree",
     )
     .option("--budget <seconds>", "seconds the whole run may take (default: budgetSeconds or 120)")
     .option("--durations", "end each check's line with its seconds: ✔ test (12.3 s)")

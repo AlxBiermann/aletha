@@ -26,6 +26,11 @@ const text = z
   .regex(/\S/, "must not be blank")
   .regex(/^[^\0]*$/, "must not contain a NUL byte");
 
+/** A command that receives files: `text` with the placeholder `{files}` (`changed`, `edit`). */
+const withFilesPlaceholder = text.refine((command) => command.includes(FILES_PLACEHOLDER), {
+  message: `must contain the placeholder ${FILES_PLACEHOLDER}`,
+});
+
 /** A path glob with the grammar of `agentPaths` (`policy.ts`): only `*`, `?` and `**`. */
 const glob = z
   .string()
@@ -57,6 +62,8 @@ export interface RunCheck {
   readonly autofix?: string | undefined;
   readonly files?: readonly string[] | undefined;
   readonly changed?: string | undefined;
+  /** What `gate run --edited` runs over the edited files; `{files}` receives them. */
+  readonly edit?: string | undefined;
   /** Absent means `exec`; read it through `checkPhase`. */
   readonly phase?: GatePhase | undefined;
   /** The published result the check counts for; only on a static check. */
@@ -167,6 +174,7 @@ interface ParsedCheck {
   autofix?: string | undefined;
   files?: string[] | undefined;
   changed?: string | undefined;
+  edit?: string | undefined;
   dir?: string | undefined;
   base?: string | undefined;
   phase?: GatePhase | undefined;
@@ -199,6 +207,9 @@ function useIssues(check: ParsedCheck, use: string): [string, string][] {
     if (check[key] === undefined) continue;
     issues.push([key, "not allowed with use; a built-in check runs in full under --changed"]);
   }
+  if (check.edit !== undefined) {
+    issues.push(["edit", "not allowed with use; a built-in check has no edit command"]);
+  }
   if (check.autofix !== undefined) {
     issues.push(["autofix", "not allowed with use; only a run check has an autofix command"]);
   }
@@ -229,10 +240,10 @@ function checkIssues(check: ParsedCheck): [string, string][] {
 
 /** A valid parsed check as a `RunCheck` or a `BuiltinCheck`. */
 function toCheck(parsed: ParsedCheck): GateCheck {
-  const { run, use, autofix, files, changed, dir, base, phase, ...common } = parsed;
+  const { run, use, autofix, files, changed, edit, dir, base, phase, ...common } = parsed;
   if (use !== undefined && isBuiltin(use)) return { ...common, use, dir, base };
   // `run` is set here: checkIssues refused a check with neither, and zod skips this on issues.
-  return { ...common, run: run ?? "", autofix, files, changed, phase };
+  return { ...common, run: run ?? "", autofix, files, changed, edit, phase };
 }
 
 /** A built-in check's option: an argument of the CLI command, so never one that reads as a flag. */
@@ -250,11 +261,9 @@ const checkSchema = z
     // Repo-relative globs of the files the check applies to; `--changed` skips it when none changed.
     files: z.array(glob).min(1, "must list at least one glob").optional(),
     // What `--changed` runs instead of `run` when files match; `{files}` receives them.
-    changed: text
-      .refine((command) => command.includes(FILES_PLACEHOLDER), {
-        message: `must contain the placeholder ${FILES_PLACEHOLDER}`,
-      })
-      .optional(),
+    changed: withFilesPlaceholder.optional(),
+    // What `--edited` runs over the edited files its `files` globs match (all without `files`).
+    edit: withFilesPlaceholder.optional(),
     // `aletha/map-lint`: the `[dir]` of `aletha map lint`.
     dir: option.optional(),
     // `aletha/map-drift`: the `--base` of `aletha map drift`.
@@ -375,6 +384,8 @@ export type CheckPlan =
 export interface PlanContext {
   /** The changed files of a `--changed` run; absent without `--changed`. */
   readonly changedFiles?: readonly string[] | undefined;
+  /** The edited files of a `--edited` run, repo-relative; absent without `--edited`. */
+  readonly editedFiles?: readonly string[] | undefined;
   /** The command line that starts the running CLI (`[process.execPath, entry]`); built-ins need it. */
   readonly cli?: readonly string[] | undefined;
   /** The run's `--base`, which overrides an `aletha/map-drift` check's `base`. */
@@ -412,28 +423,49 @@ function planBuiltin(check: BuiltinCheck, { cli, base }: PlanContext): CheckPlan
 }
 
 /**
- * Longest `changed` command in UTF-8 bytes: the runner hands it to `/bin/sh -c` as one argument,
- * and Linux refuses an argument over 128 KiB (`E2BIG`). A longer one falls back to `run`.
+ * Longest command with `{files}` filled in, in UTF-8 bytes: the runner hands it to `/bin/sh -c`
+ * as one argument, and Linux refuses an argument over 128 KiB (`E2BIG`).
  */
-const MAX_CHANGED_COMMAND_BYTES = 64 * 1024;
+const MAX_FILES_COMMAND_BYTES = 64 * 1024;
 
 /**
- * The command for `check`. A built-in (`use`): the running CLI with its arguments, always.
- * Otherwise, without `changedFiles` (no `--changed`), or for a check without `files`: its `run`.
- * Else the changed files its `files` globs match decide: none → skip; some → `changed` with every
- * `{files}` replaced by them, sorted and shell-quoted, or `run` when the check has no `changed`
- * or the result would exceed 64 KiB.
+ * `template` with every `{files}` replaced by `files`, sorted and shell-quoted; null when the
+ * result would exceed `MAX_FILES_COMMAND_BYTES`.
+ */
+function withFiles(template: string, files: readonly string[]): string | null {
+  const words = [...files].sort().map(shellQuoteFile).join(" ");
+  // A replacer function, so `$&` or `$'` in a file name stays literal.
+  const command = template.replaceAll(FILES_PLACEHOLDER, () => words);
+  return new TextEncoder().encode(command).length > MAX_FILES_COMMAND_BYTES ? null : command;
+}
+
+/**
+ * The plan of `check` in a `--edited` run: its `edit` with `{files}` replaced by the edited files
+ * its `files` globs match (every edited file without `files`); a skip when none is left, when the
+ * command would exceed 64 KiB, or when the check has no `edit` (a built-in never has one).
+ */
+function planEdit(check: GateCheck, editedFiles: readonly string[]): CheckPlan {
+  if ("use" in check || check.edit === undefined) return { skip: "no edit command" };
+  const files = check.files === undefined ? editedFiles : matchingFiles(editedFiles, check.files);
+  if (files.length === 0) return { skip: "no edited files" };
+  const command = withFiles(check.edit, files);
+  return command === null ? { skip: "edited files too long" } : { command };
+}
+
+/**
+ * The command for `check`. In a `--edited` run (`editedFiles`): `planEdit`. A built-in (`use`):
+ * the running CLI with its arguments, always. Otherwise, without `changedFiles` (no `--changed`),
+ * or for a check without `files`: its `run`. Else the changed files its `files` globs match
+ * decide: none → skip; some → `changed` with every `{files}` replaced by them, sorted and
+ * shell-quoted, or `run` when the check has no `changed` or the result would exceed 64 KiB.
  */
 export function planCheck(check: GateCheck, context: PlanContext = {}): CheckPlan {
+  if (context.editedFiles !== undefined) return planEdit(check, context.editedFiles);
   if ("use" in check) return planBuiltin(check, context);
   const { changedFiles } = context;
   if (changedFiles === undefined || check.files === undefined) return { command: check.run };
-  const files = matchingFiles(changedFiles, check.files).sort();
+  const files = matchingFiles(changedFiles, check.files);
   if (files.length === 0) return { skip: "no changed files" };
   if (check.changed === undefined) return { command: check.run };
-  const words = files.map(shellQuoteFile).join(" ");
-  // A replacer function, so `$&` or `$'` in a file name stays literal.
-  const command = check.changed.replaceAll(FILES_PLACEHOLDER, () => words);
-  const bytes = new TextEncoder().encode(command).length;
-  return { command: bytes > MAX_CHANGED_COMMAND_BYTES ? check.run : command };
+  return { command: withFiles(check.changed, files) ?? check.run };
 }
