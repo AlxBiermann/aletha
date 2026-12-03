@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Install (pre-release): Aletha docs</title>
+    <meta
+      name="description"
+      content="Aletha is pre-release: no package is published. How to run the CLI from a checkout, how to check it, and its limits."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html" aria-current="page">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#status">Status</a></li>
+          <li><a href="#requirements">Requirements</a></li>
+          <li><a href="#launcher">The launcher</a></li>
+          <li><a href="#check">Check it</a></li>
+          <li><a href="#bundle">Why not the bundled file</a></li>
+          <li><a href="#limits">Limits until a package exists</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>Install (pre-release)</h1>
+          <p class="doc__lead">
+            There is nothing to install from a registry yet. Aletha runs from a checkout of its
+            repository, through a small launcher script that gives you an <code>aletha</code>
+            command in every directory.
+          </p>
+        </header>
+
+        <section class="dsec" id="status" aria-labelledby="status-title">
+          <h2 id="status-title">Status</h2>
+          <ul class="rests">
+            <li>
+              No package is published. Publishing is
+              <a href="https://github.com/AlxBiermann/aletha/issues/30">issue #30</a>; until it
+              lands, there is no install command for npm, pnpm, Yarn or Bun.
+            </li>
+            <li>The repository is private, so a checkout needs access to it.</li>
+            <li>The version is <code>0.0.0</code>, and all three packages are private.</li>
+          </ul>
+          <p>
+            What follows runs the CLI in any other repository today, with limits that the last
+            section lists.
+          </p>
+        </section>
+
+        <section class="dsec" id="requirements" aria-labelledby="requirements-title">
+          <h2 id="requirements-title">Requirements</h2>
+          <ul class="rests">
+            <li>
+              Node 24 or newer, as <code>.nvmrc</code> and <code>engines</code> say. The CLI runs
+              its TypeScript sources directly through Node's type stripping; there is no build step.
+            </li>
+            <li>pnpm, and a checkout of the Aletha repository.</li>
+            <li>
+              <code>pnpm install</code>, run once in the checkout. It also installs the checkout's
+              own git hooks.
+            </li>
+          </ul>
+        </section>
+
+        <section class="dsec" id="launcher" aria-labelledby="launcher-title">
+          <h2 id="launcher-title">The launcher</h2>
+          <p>
+            Save this file as <code>aletha</code> in a directory on your <code>PATH</code> (here
+            <code>~/.local/bin</code>), with <code>/path/to/aletha</code> replaced by the path of
+            your checkout:
+          </p>
+          <pre class="term-block"><code>#!/bin/sh
+# Runs the Aletha CLI from the sources of a checkout; set ALETHA_HOME to use another one.
+ALETHA_HOME="${ALETHA_HOME:-/path/to/aletha}"
+BIN="$ALETHA_HOME/packages/cli/src/bin.ts"
+if [ ! -f "$BIN" ]; then
+  echo "aletha: no CLI at $BIN (set ALETHA_HOME to an Aletha checkout)" &gt;&amp;2
+  exit 127
+fi
+exec node "$BIN" "$@"</code></pre>
+          <p>
+            It starts <code>packages/cli/src/bin.ts</code> of the checkout with your arguments. Set
+            <code>ALETHA_HOME</code> to point one shell at another checkout. Without a CLI at that
+            path it stops with exit code 127 and says which path it tried.
+          </p>
+          <p>Make it executable and check that your shell finds it:</p>
+          <pre class="term-block"><code><span class="prompt">$</span> chmod +x ~/.local/bin/aletha
+<span class="prompt">$</span> command -v aletha</code></pre>
+          <p>
+            No output from <code>command -v</code> means <code>~/.local/bin</code> is not on your
+            <code>PATH</code> yet: add it there.
+          </p>
+        </section>
+
+        <section class="dsec" id="check" aria-labelledby="check-title">
+          <h2 id="check-title">Check it</h2>
+          <p>
+            In another repository, two commands show that the launcher works. Neither writes a file.
+          </p>
+          <pre class="term-block"><code><span class="prompt">$</span> aletha --version
+<span class="out">0.0.0</span>
+<span class="prompt">$</span> aletha init detect
+<span class="out">stack: next (dependency next)</span>
+<span class="out">package manager: pnpm (packageManager pnpm@11.25.0)</span>
+<span class="out">typescript: no</span>
+<span class="out">harness: none</span>
+<span class="out">ci: none</span></code></pre>
+          <p>
+            The values above are an example; yours describe your repository.
+            <code>init detect</code> always prints these five lines, each with the fact it rests on
+            in brackets. <a href="first-day.html">First day with <code>aletha init</code></a>
+            explains what each line means.
+          </p>
+        </section>
+
+        <section class="dsec" id="bundle" aria-labelledby="bundle-title">
+          <h2 id="bundle-title">Why not the bundled file</h2>
+          <p>
+            The repository also holds the CLI as one bundled file,
+            <code>tools/vendor/aletha.mjs</code>, which its own gate runs. Do not point the launcher
+            at it. The bundle has no <code>template/</code> folder beside it, so
+            <code>aletha init</code> in another repository stops with
+            <code>no template at …/tools/vendor/template/create-verification-skill</code> and writes
+            nothing. From the sources, <code>init</code> finds the template.
+          </p>
+        </section>
+
+        <section class="dsec" id="limits" aria-labelledby="limits-title">
+          <h2 id="limits-title">Limits until a package exists</h2>
+          <ul class="rests">
+            <li>
+              <strong><code>aletha</code> is whatever the checkout's branch is.</strong> Switch
+              branches or pull, and the command changes with it.
+            </li>
+            <li>
+              <strong>Written files name the package form by default.</strong>
+              <code>aletha init</code> writes into hooks and <code>.aletha/gate.json</code> how the
+              repository calls the CLI, by default <code>pnpm exec aletha</code>, which needs a
+              package. <code>--cli aletha</code> writes <code>aletha</code> instead; those hooks and
+              checks then work only on machines with this launcher, not in CI.
+            </li>
+            <li>
+              <strong>The guardrail presets do not run elsewhere.</strong>
+              <code>@aletha/eslint-plugin</code> cannot be installed in another repository without a
+              package, so the presets, and the <code>ratchet</code> check <code>init</code> sets up
+              with them, stay red there.
+            </li>
+          </ul>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="what-is.html"><span>Previous</span> What Aletha is</a>
+          <a href="first-day.html"><span>Next</span> First day with <code>aletha init</code></a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

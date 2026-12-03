@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Independent review: Aletha docs</title>
+    <meta
+      name="description"
+      content="Before a code change ships, a second agent reviews its diff against a checklist. When the review is required, what the reviewer checks, how findings are answered, and how the gate check review holds it."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html" aria-current="page">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#when">When it is required</a></li>
+          <li><a href="#who">Who reviews</a></li>
+          <li><a href="#checklist">The checklist</a></li>
+          <li><a href="#findings">Findings and answers</a></li>
+          <li><a href="#record">The record</a></li>
+          <li><a href="#check">The gate check</a></li>
+          <li><a href="#why">Why a second agent</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>Independent review</h1>
+          <p class="doc__lead">
+            Before a code change ships, a second agent reads its diff against a fixed checklist. The
+            author records every finding as returned and answers each serious one. The gate check
+            <code>review</code> stays red until that record matches the current diff.
+          </p>
+        </header>
+
+        <section class="dsec" id="when" aria-labelledby="when-title">
+          <h2 id="when-title">When it is required</h2>
+          <p>
+            A review is required when a ticket branch changes a file outside
+            <code>.aletha/evidence/</code> that does not end in <code>.md</code>. Prose and proof
+            transcripts carry no runtime behaviour, so they ship without one.
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">The branch changes</th>
+                  <th scope="col">Review</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="The branch changes">
+                    any file that does not end in <code>.md</code>, outside the evidence folder
+                  </td>
+                  <td data-label="Review">required</td>
+                </tr>
+                <tr>
+                  <td data-label="The branch changes">only Markdown files</td>
+                  <td data-label="Review">not required; the check prints the reason and passes</td>
+                </tr>
+                <tr>
+                  <td data-label="The branch changes">
+                    only files under <code>.aletha/evidence/</code>
+                  </td>
+                  <td data-label="Review">not required</td>
+                </tr>
+                <tr>
+                  <td data-label="The branch changes">
+                    nothing: the tree is not on a ticket branch
+                  </td>
+                  <td data-label="Review">not required; the check prints the reason and passes</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="dsec" id="who" aria-labelledby="who-title">
+          <h2 id="who-title">Who reviews</h2>
+          <p>
+            Never the session that wrote the code, and never the author writing findings for its own
+            diff. The harness decides how the second agent is started:
+          </p>
+          <ul class="rests">
+            <li>omp: a plain <code>task</code> subagent whose task text is the reviewer brief</li>
+            <li>Claude Code: a subagent through the Task tool</li>
+            <li>no subagent mechanism: a fresh session that gets only the inputs below</li>
+          </ul>
+          <h3>What the reviewer gets</h3>
+          <p>
+            The author commits first, so the diff equals what the record will cover, and notes the
+            change key and the commit. The reviewer then gets exactly four things:
+          </p>
+          <ul class="rests">
+            <li>the ticket's body, with its goal and proof criteria</li>
+            <li>
+              the diff against <code>origin/main</code>, without <code>.aletha/evidence</code>
+            </li>
+            <li>
+              the summary for the owner, <code>.aletha/evidence/&lt;N&gt;/summary.md</code>, when
+              the branch has one
+            </li>
+            <li>the checklist, <code>.agents/skills/review-pr/references/checklist.md</code></li>
+          </ul>
+          <p>
+            The reviewer checks every item against the diff and the ticket's goal, reads surrounding
+            code where the diff is not enough, and changes nothing. A command that writes files runs
+            only in a scratch copy made by
+            <code>.agents/skills/verify-aletha/scripts/with-copy.mjs</code>.
+          </p>
+        </section>
+
+        <section class="dsec" id="checklist" aria-labelledby="checklist-title">
+          <h2 id="checklist-title">The checklist</h2>
+          <p>
+            Seventeen questions in six groups, each about the diff. A "yes" to a risk question is a
+            finding, cited by file and line with the fix named.
+          </p>
+          <dl class="terms">
+            <dt>Trust boundary</dt>
+            <dd>
+              Does a decision read policy or code from the PR's head where the base branch is
+              required? Does the diff add a file a tool discovers on its own, such as an
+              <code>eslint.config.*</code>, a <code>CLAUDE.md</code> or a nested
+              <code>AGENTS.md</code>? Do instructions in skills or docs get looser?
+            </dd>
+            <dt>State and idempotence</dt>
+            <dd>
+              Is every state set before a verdict undone on every later failure path? Does a new
+              skip condition key on something the agent can set?
+            </dd>
+            <dt>Validators and tests</dt>
+            <dd>
+              Does every new check fail when it did nothing, and fail closed on input it does not
+              recognise? Is there one rejecting test per constraint?
+            </dd>
+            <dt>Process output</dt>
+            <dd>
+              Does each proof assert its claim, include a rejecting case, and stay free of colour,
+              time and shared temp directories? Does the evidence folder hold only the files it may
+              hold?
+            </dd>
+            <dt>Boundaries</dt>
+            <dd>
+              Is a policy value hard-coded elsewhere? Does every new export have an importer? Does a
+              new module boundary ship with its dependency rule?
+            </dd>
+            <dt>Summary for the owner</dt>
+            <dd>
+              Does <code>summary.md</code> match the diff, name every step the owner must take after
+              the merge, and claim no more than the proofs show?
+            </dd>
+          </dl>
+          <p class="callout">
+            The checklist is a protected path. A branch that changes it waits for the owner, and its
+            own review uses the copy on <code>origin/main</code>, so a PR cannot change the rules of
+            its own review.
+          </p>
+        </section>
+
+        <section class="dsec" id="findings" aria-labelledby="findings-title">
+          <h2 id="findings-title">Findings and answers</h2>
+          <p>
+            The reviewer returns a verdict, <code>approve</code> or <code>changes-requested</code>,
+            and a list of findings. Each finding has a severity, a file, a line or
+            <code>null</code>, and one sentence that names the defect and the fix.
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Severity</th>
+                  <th scope="col">Means</th>
+                  <th scope="col">Answer</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Severity"><code>blocker</code></td>
+                  <td data-label="Means">
+                    must not merge: security, data loss, a gate that can be bypassed
+                  </td>
+                  <td data-label="Answer">required</td>
+                </tr>
+                <tr>
+                  <td data-label="Severity"><code>major</code></td>
+                  <td data-label="Means">wrong behaviour or a missing rejecting case</td>
+                  <td data-label="Answer">required</td>
+                </tr>
+                <tr>
+                  <td data-label="Severity"><code>minor</code></td>
+                  <td data-label="Means">–</td>
+                  <td data-label="Answer">optional</td>
+                </tr>
+                <tr>
+                  <td data-label="Severity"><code>nit</code></td>
+                  <td data-label="Means">–</td>
+                  <td data-label="Answer">optional</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Three answers</h3>
+          <dl class="terms">
+            <dt><code>fixed</code></dt>
+            <dd>The author changed the code and committed it.</dd>
+            <dt><code>ticket:#&lt;n&gt;</code></dt>
+            <dd>
+              A ticket covers it. A new one is filed only for a defect the author reproduced, or for
+              work an MVP requirement needs.
+            </dd>
+            <dt><code>wontfix: &lt;reason&gt;</code></dt>
+            <dd>
+              Not changed here, with one sentence why: the finding is wrong, not worth it, or
+              outside the ticket's scope and written under "Risks and deviations" in the summary.
+            </dd>
+          </dl>
+          <p>
+            Findings and verdict are copied as returned; none is dropped or softened. A fix that
+            needs its own proof adds or sharpens a proof criterion, and the ship step names that
+            change in the PR body. A criterion is never dropped or weakened to answer a finding.
+          </p>
+        </section>
+
+        <section class="dsec" id="record" aria-labelledby="record-title">
+          <h2 id="record-title">The record</h2>
+          <p>
+            The review lives next to the proofs, in
+            <code>.aletha/evidence/&lt;N&gt;/review.json</code>, and travels with the PR. The ticket
+            number, hash and finding below are examples.
+          </p>
+          <pre class="term-block"><code>{ "schema": 1, "issue": 412, "reviewer": "omp task",
+  "changedHash": "&lt;change key noted at hand-over&gt;",
+  "verdict": "changes-requested",
+  "findings": [{ "severity": "major", "file": "packages/cli/src/x.ts", "line": 12,
+                 "summary": "The parser accepts an empty list; refuse it and add a test.",
+                 "resolution": "fixed" }] }</code></pre>
+          <p>
+            Every blocker and major finding the record ever held is also read later by
+            <code>aletha correct collect</code>, so a serious finding becomes a signal for the
+            <a href="corrections.html">correction loop</a> whatever its answer was.
+          </p>
+        </section>
+
+        <section class="dsec" id="check" aria-labelledby="check-title">
+          <h2 id="check-title">The gate check <code>review</code></h2>
+          <p>
+            The check validates the record and requires that its <code>changedHash</code> equals the
+            branch's change key now: the branch's own hunks with three lines of context, the same
+            key a proof run records. It runs in the stop hook and in CI's required job
+            <code>gate</code>, from the default branch's copy of the script.
+          </p>
+          <ul class="rests">
+            <li>
+              A fix, any other edit, or a merge of <code>main</code> that changed a line inside or
+              within three lines of a hunk makes the review stale and the check red.
+            </li>
+            <li>
+              A merge of <code>main</code> that changed other files, or other parts of the same
+              file, keeps the review current.
+            </li>
+          </ul>
+          <h3>Review again</h3>
+          <ol class="olist">
+            <li>Commit, and note the new change key and commit.</li>
+            <li>
+              Send the reviewer the ticket, the checklist, the current summary, the earlier findings
+              with their answers, and the diff since the reviewed commit.
+            </li>
+            <li>
+              Record the new verdict, the new findings and the new hash; keep the answered ones.
+            </li>
+            <li>Repeat until a review needs no further code change.</li>
+          </ol>
+          <p>
+            A fix made without sending it back is unreviewed code. By hand, the same check runs as
+            <code>node tools/review.mjs check</code> in this repository, or
+            <code>pnpm gate --only review</code>.
+          </p>
+          <p class="callout">
+            The check proves that a review took place on the current diff and that every serious
+            finding was answered. It cannot prove that the review was good, that the reviewer was
+            really another agent, or that every finding was copied. Those rest on the skill and on
+            the human who reads the PR's review section.
+          </p>
+        </section>
+
+        <section class="dsec" id="why" aria-labelledby="why-title">
+          <h2 id="why-title">Why a second agent</h2>
+          <p>
+            The author does not grade its own work. An agent that wrote a change also wrote the
+            reasons it believes the change is right; a reviewer that starts from the diff, the
+            ticket and a checklist has none of them. The checklist was merged from reviews of this
+            repository's own code, so each review asks the questions earlier ones found worth
+            asking.
+          </p>
+          <h3>Rests on</h3>
+          <ul class="rests">
+            <li>
+              the skill <code>.agents/skills/review-pr/SKILL.md</code> and its checklist, both
+              protected
+            </li>
+            <li>
+              <code>.aletha/evidence/&lt;N&gt;/review.json</code> and the gate check
+              <code>review</code>
+            </li>
+          </ul>
+          <h3>Next</h3>
+          <p class="next">
+            <a href="protected-paths.html">Protected paths</a>, which decide whether a reviewed and
+            green PR merges by itself.
+          </p>
+        </section>
+
+        <p class="doc__aside">
+          In this repository the record is written and checked by <code>tools/review.mjs</code>, and
+          <code>tools/ticket.mjs ship</code> adds the review to the PR body. Both are scripts of
+          this repository that the CLI does not ship yet.
+        </p>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="evidence.html"><span>Previous</span> Evidence</a>
+          <a href="protected-paths.html"><span>Next</span> Protected paths</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

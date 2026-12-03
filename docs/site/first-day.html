@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>First day with aletha init: Aletha docs</title>
+    <meta
+      name="description"
+      content="What aletha init detects, what it writes into a repository, what it leaves to you, and the first gate run and ticket."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html" aria-current="page"
+                >First day with <code>aletha init</code></a
+              >
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#detect">See what Aletha finds</a></li>
+          <li>
+            <a href="#run">Run <code>init</code></a>
+          </li>
+          <li>
+            <a href="#files">What <code>init</code> writes</a>
+          </li>
+          <li><a href="#hooks">Stop hooks per harness</a></li>
+          <li><a href="#policy">The first policy</a></li>
+          <li><a href="#gate">The first gate</a></li>
+          <li>
+            <a href="#next-steps">What <code>init</code> leaves to you</a>
+          </li>
+          <li><a href="#first-gate-run">The first gate run</a></li>
+          <li><a href="#first-ticket">The first ticket</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>First day with <code>aletha init</code></h1>
+          <p class="doc__lead">
+            <code>aletha init</code> sets a repository up in one run: skills, stop hooks, policy,
+            gate, guardrails and <code>AGENTS.md</code>. It plans every file before it writes the
+            first, overwrites nothing and installs nothing.
+          </p>
+          <p class="doc__note">
+            The commands below assume the launcher from
+            <a href="install.html">Install (pre-release)</a>. Sample output comes from an example
+            repository: a Vite and React app with Claude Code and GitHub Actions.
+          </p>
+        </header>
+
+        <section class="dsec" id="detect" aria-labelledby="detect-title">
+          <h2 id="detect-title">See what Aletha finds</h2>
+          <p>
+            Start with <code>aletha init detect</code>. It reads the root folder, the workflow
+            folder and <code>package.json</code>, prints five lines and writes nothing. Every value
+            carries the fact it rests on, in brackets.
+          </p>
+          <pre class="term-block"><code><span class="prompt">$</span> aletha init detect
+<span class="out">stack: vite-react (dependencies vite and react)</span>
+<span class="out">package manager: pnpm (packageManager pnpm@11.25.0)</span>
+<span class="out">typescript: yes (dependency typescript)</span>
+<span class="out">harness: claude (.claude)</span>
+<span class="out">ci: github-actions (.github/workflows/ci.yml)</span></code></pre>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Line</th>
+                  <th scope="col">How it is decided</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Line"><code>stack</code></td>
+                  <td data-label="How it is decided">
+                    <code>electron</code>, <code>next</code> or <code>vite-react</code> from the
+                    dependencies; otherwise <code>node</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Line"><code>package manager</code></td>
+                  <td data-label="How it is decided">
+                    The <code>packageManager</code> field, else the lockfile; otherwise
+                    <code>npm</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Line"><code>typescript</code></td>
+                  <td data-label="How it is decided">
+                    A dependency <code>typescript</code>, else a root <code>tsconfig.json</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Line"><code>harness</code></td>
+                  <td data-label="How it is decided">
+                    Every one found: <code>.claude</code> or <code>CLAUDE.md</code>,
+                    <code>.codex</code>, <code>.cursor</code> or <code>.cursorrules</code>,
+                    <code>.omp</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Line"><code>ci</code></td>
+                  <td data-label="How it is decided">
+                    <code>github-actions</code> from a workflow file, <code>gitlab-ci</code> from
+                    <code>.gitlab-ci.yml</code> (named, nothing written for it); otherwise
+                    <code>none</code>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            What the facts do not decide is refused, never guessed: no <code>package.json</code> at
+            the root, lockfiles of two managers without a <code>packageManager</code> field, a
+            manager it does not know. Each refusal is one line that names the fix, and the exit code
+            is 1. Only the root counts: in a monorepo, workspace packages are not read.
+          </p>
+        </section>
+
+        <section class="dsec" id="run" aria-labelledby="run-title">
+          <h2 id="run-title">Run <code>init</code></h2>
+          <p>
+            <code>aletha init</code> takes four options. Each has a default, so a plain run works in
+            most repositories.
+          </p>
+          <dl class="terms">
+            <dt><code>--root &lt;dir&gt;</code></dt>
+            <dd>The repository's root folder. Default: the working directory.</dd>
+            <dt><code>--harness &lt;names&gt;</code></dt>
+            <dd>
+              The harnesses to wire, separated by commas: <code>claude</code>, <code>omp</code>,
+              <code>cursor</code>, <code>codex</code>. Default: the detected ones.
+            </dd>
+            <dt>
+              <code>--repo &lt;owner/<wbr />repo&gt;</code>
+            </dt>
+            <dd>
+              The repository on GitHub, written into the policy. Default: the one the git remote
+              <code>origin</code> names. Without either, writing a new policy is refused.
+            </dd>
+            <dt><code>--cli &lt;command line&gt;</code></dt>
+            <dd>
+              How the repository runs the CLI, written into every file that calls it. Default: the
+              package manager's form, such as <code>pnpm exec aletha</code>.
+            </dd>
+          </dl>
+          <p>The run goes through four steps and stops at the first one with a problem:</p>
+          <ol class="olist">
+            <li><strong>Detect</strong> the repository and print the five lines.</li>
+            <li><strong>Read the options</strong>, refusing an unknown harness or a bad value.</li>
+            <li>
+              <strong>Plan</strong> every path from what is there now: created, updated or kept.
+            </li>
+            <li><strong>Write</strong>, only when the whole plan has no problem.</li>
+          </ol>
+          <p>
+            With one problem anywhere, <code>init</code> prints every problem with its fix, then
+            <code>init: nothing was written</code>. There is no <code>--dry-run</code>: the report
+            is the plan. A second run changes nothing, because every valid file is kept.
+          </p>
+          <p class="callout">
+            Without a published package, <code>pnpm exec aletha</code> finds no CLI. With the
+            launcher, run <code>aletha init --cli aletha</code>; the stop hook then reads
+            <code>aletha hook stop --harness claude</code>. Those hooks and checks work only on
+            machines that have the launcher, not in CI.
+          </p>
+        </section>
+
+        <section class="dsec" id="files" aria-labelledby="files-title">
+          <h2 id="files-title">What <code>init</code> writes</h2>
+          <p>
+            Each path appears once in the report, in this order. <code>init</code> changes no
+            manifest and no lockfile, and writes only below the root.
+          </p>
+          <dl class="terms">
+            <dt>
+              <code>.agents/<wbr />skills/<wbr />create-verification-skill</code>
+            </dt>
+            <dd>
+              The skill that writes your <code>verify-&lt;app&gt;</code> skill. A folder there is
+              kept.
+            </dd>
+            <dt>
+              <code>.claude/<wbr />skills</code>
+            </dt>
+            <dd>
+              Only for Claude Code: a link to <code>../.agents/skills</code>. The same link, or a
+              folder of your own, is kept.
+            </dd>
+            <dt>Each harness's stop-hook file</dt>
+            <dd>
+              The entry that runs the stop gate, merged into the existing file. The omp module is
+              written whole.
+            </dd>
+            <dt>
+              <code>.aletha/<wbr />policy.json</code>
+            </dt>
+            <dd>The first policy. An existing one is kept when valid and refused when not.</dd>
+            <dt>
+              <code>.aletha/<wbr />gate.json</code>
+            </dt>
+            <dd>The first gate, its checks in order. Kept when valid, refused when not.</dd>
+            <dt>
+              <code>.aletha/<wbr />corrections.jsonl</code>
+            </dt>
+            <dd>An empty correction queue. Kept.</dd>
+            <dt>
+              <code>eslint.config.<wbr />ratchet.mjs</code>
+            </dt>
+            <dd>The guardrail presets for your stack, read only by the ratchet. Kept.</dd>
+            <dt>
+              <code>.github/<wbr />workflows/<wbr />aletha.yml</code>
+            </dt>
+            <dd>The pull-request workflow, only with GitHub Actions. Kept.</dd>
+            <dt><code>AGENTS.md</code></dt>
+            <dd>
+              At most 40 lines on the gate, proofs and rules. An existing file is never touched; the
+              text to add is printed instead.
+            </dd>
+            <dt><code>.gitignore</code></dt>
+            <dd>The line <code>.aletha/.cache/</code>, appended unless it is there.</dd>
+          </dl>
+          <pre class="term-block"><code><span class="prompt">$</span> aletha init
+<span class="out">created: .agents/skills/create-verification-skill</span>
+<span class="out">created: .claude/skills</span>
+<span class="out">created: .claude/settings.json</span>
+<span class="out">created: .aletha/policy.json</span>
+<span class="out">created: .aletha/gate.json</span>
+<span class="out">created: .aletha/corrections.jsonl</span>
+<span class="out">created: eslint.config.ratchet.mjs</span>
+<span class="out">created: .github/workflows/aletha.yml</span>
+<span class="out">created: AGENTS.md</span>
+<span class="out">created: .gitignore</span>
+<span class="out">init: 10 created, 0 updated, 0 kept</span></code></pre>
+          <p>
+            The example output is shortened: the five detect lines come first, and the numbered next
+            steps follow. <a href="repository-files.html">Repository files</a> lists what each file
+            holds.
+          </p>
+        </section>
+
+        <section class="dsec" id="hooks" aria-labelledby="hooks-title">
+          <h2 id="hooks-title">Stop hooks per harness</h2>
+          <p>
+            A harness gates a session only once it is told to call
+            <code>&lt;cli&gt; hook stop --harness &lt;name&gt;</code>. <code>init</code> writes that
+            call into the harness's own file, with a timeout of 180 seconds so the harness does not
+            cut a gate short.
+          </p>
+          <dl class="terms">
+            <dt>Claude Code</dt>
+            <dd>A handler in <code>hooks.Stop</code> of <code>.claude/settings.json</code></dd>
+            <dt>Cursor</dt>
+            <dd>A handler in <code>hooks.stop</code> of <code>.cursor/hooks.json</code></dd>
+            <dt>Codex</dt>
+            <dd>A handler in <code>hooks.Stop</code> of <code>.codex/hooks.json</code></dd>
+            <dt>omp</dt>
+            <dd>
+              A module with a <code>session_stop</code> handler,
+              <code>.omp/hooks/pre/aletha.ts</code>, written whole
+            </dd>
+          </dl>
+          <p>
+            In the three JSON files every other hook stays where it is; Aletha's entry is added
+            after them. A file that is not JSON, one with a comment included, is refused and never
+            replaced. Codex runs a project hook only after you trusted it.
+          </p>
+          <p>
+            Skills live in <code>.agents/skills/</code>, which Cursor, Codex and omp read. Claude
+            Code reads only <code>.claude/skills</code>, so it gets the link.
+          </p>
+        </section>
+
+        <section class="dsec" id="policy" aria-labelledby="policy-title">
+          <h2 id="policy-title">The first policy</h2>
+          <p>
+            <code>.aletha/policy.json</code> starts careful. Every value that is a decision rather
+            than a default is left for you to add later.
+          </p>
+          <dl class="terms">
+            <dt><code>branchPrefix</code></dt>
+            <dd>
+              <code>agent/</code>. A ticket branch is this prefix, the issue number and a name, such
+              as <code>agent/412-…</code>.
+            </dd>
+            <dt><code>wip.maxInProgress</code></dt>
+            <dd>1: one ticket at a time until the repository has shown it can run more.</dd>
+            <dt><code>protectedPaths</code></dt>
+            <dd>
+              Workflows, git hooks, every harness's settings, the policy and gate config, lint and
+              compiler config, manifests, lockfiles, <code>AGENTS.md</code>, <code>CLAUDE.md</code>,
+              skill instructions and <code>CODEOWNERS</code>. A pull request that touches one waits
+              for a human.
+            </dd>
+            <dt><code>autoMerge</code></dt>
+            <dd>
+              Off. Auto-merge is unlocked at level 3, and a new repository is at level 0, so a human
+              merges every pull request.
+            </dd>
+          </dl>
+          <p>
+            Left out on purpose: the code owner, the paths agents may change, the agent's own
+            identity and the tracker. <a href="protected-paths.html">Protected paths</a> covers the
+            code-owner model.
+          </p>
+        </section>
+
+        <section class="dsec" id="gate" aria-labelledby="gate-title">
+          <h2 id="gate-title">The first gate</h2>
+          <p>
+            <code>.aletha/gate.json</code> lists the checks <code>aletha gate run</code> runs, in
+            this order:
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Check</th>
+                  <th scope="col">What it runs</th>
+                  <th scope="col">Why it is there</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Check">
+                    <code>lint</code>, <code>typecheck</code>, <code>test</code>
+                  </td>
+                  <td data-label="What it runs">Your own script of that name, if you have one</td>
+                  <td data-label="Why it is there">
+                    Your checks stay the first thing the gate asks
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>ratchet</code></td>
+                  <td data-label="What it runs">
+                    ESLint with the presets, then <code>ratchet check</code>
+                  </td>
+                  <td data-label="Why it is there">
+                    New code meets the rules; old violations may only shrink
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>skills</code></td>
+                  <td data-label="What it runs">Built-in check</td>
+                  <td data-label="Why it is there">The skills stay loadable by the harness</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>corrections</code></td>
+                  <td data-label="What it runs">Built-in check</td>
+                  <td data-label="Why it is there">The correction queue stays readable</td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>feature-map</code></td>
+                  <td data-label="What it runs">Built-in check</td>
+                  <td data-label="Why it is there">
+                    The feature map of the verify skill stays well-formed
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Check"><code>map-drift</code></td>
+                  <td data-label="What it runs">Built-in check</td>
+                  <td data-label="Why it is there">A change to covered code comes with its map</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Three checks are red on purpose until you do what only you can do:
+            <code>ratchet</code> needs ESLint, the plugin and a baseline;
+            <code>feature-map</code> and <code>map-drift</code> need a verify skill. Each red check
+            prints its fix. <a href="gate.html">The gate</a> explains every check.
+          </p>
+        </section>
+
+        <section class="dsec" id="next-steps" aria-labelledby="next-steps-title">
+          <h2 id="next-steps-title">What <code>init</code> leaves to you</h2>
+          <p>
+            After the report, <code>init</code> prints numbered next steps with their real commands.
+            A step that no longer applies is left out.
+          </p>
+          <ol class="olist">
+            <li>
+              Install <code>eslint</code>, <code>@aletha/eslint-plugin</code> and, for TypeScript,
+              <code>typescript-eslint</code>, then create the baseline with the command
+              <code>init</code> prints and commit <code>.aletha/baseline.json</code>.
+            </li>
+            <li>
+              Run the <code>create-verification-skill</code> skill in your harness. It writes
+              <code>.agents/skills/verify-&lt;app&gt;</code> and drives the app once. Check the
+              result with
+              <code>aletha verify lint .agents/skills/verify-&lt;app&gt; --require-verified</code>.
+            </li>
+            <li>
+              Once <code>.github/workflows/aletha.yml</code> is on the default branch, make
+              <code>aletha/guardrails</code>, <code>aletha/evidence</code> and
+              <code>aletha/feature-map</code> required checks in the branch ruleset.
+            </li>
+            <li>Commit what <code>init</code> wrote.</li>
+            <li>Run the gate.</li>
+          </ol>
+          <p class="callout">
+            Step 1 cannot be done outside the Aletha repository today:
+            <code>@aletha/eslint-plugin</code> is not published, so <code>ratchet</code> stays red
+            there until <a href="https://github.com/AlxBiermann/aletha/issues/30">#30</a>.
+          </p>
+        </section>
+
+        <section class="dsec" id="first-gate-run" aria-labelledby="first-gate-run-title">
+          <h2 id="first-gate-run-title">The first gate run</h2>
+          <p>
+            <code>aletha gate run</code> runs the checks in file order, one line each, then the
+            details of every red check with its fix, and ends with the verdict. It exits 1 when one
+            check is red.
+          </p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> aletha gate run --only skills,corrections,feature-map
+<span class="out">✔ skills</span>
+<span class="out">✔ corrections</span>
+<span class="out">✖ feature-map</span>
+
+<span class="out">✖ feature-map</span>
+<span class="out">map lint: no feature-map files in .agents/skills/verify-*/features</span>
+<span class="out">fix: a repository without a verify-&lt;app&gt; skill has no feature map yet: run the `create-verification-skill` skill in your harness; …</span>
+
+<span class="out">gate: RED (feature-map)</span></code></pre>
+          <p>
+            Red on the first day is the expected result: it is the list of what is still missing,
+            each item with the command that closes it. <code>--only</code> picks checks by id.
+          </p>
+        </section>
+
+        <section class="dsec" id="first-ticket" aria-labelledby="first-ticket-title">
+          <h2 id="first-ticket-title">The first ticket</h2>
+          <p>
+            A ticket is a GitHub issue with a goal, the files it may change and proof criteria
+            <code>P1</code>, <code>P2</code>, …, each a command whose exit code proves it. The agent
+            works on a ticket branch named after the issue, such as <code>agent/412-…</code>.
+          </p>
+          <ul class="rests">
+            <li>
+              On that branch the stop hook runs the gate over the changed files. The session ends
+              only on a green gate; after three red rounds the agent hands over to you.
+            </li>
+            <li>
+              For each criterion the agent runs
+              <code>aletha evidence run P1 "&lt;claim&gt;" -- &lt;command&gt;</code>, which records
+              the run under <code>.aletha/evidence/&lt;N&gt;/</code>.
+            </li>
+            <li>
+              With auto-merge off, you merge the pull request once the required checks are green.
+            </li>
+          </ul>
+          <p class="callout">
+            The CLI has no ticket command yet. This repository drives its tickets with
+            <code>tools/ticket.mjs</code>, a script of its own and not part of the product.
+          </p>
+          <p>
+            Right after <code>init</code>, <code>aletha level</code> shows the lowest level: there
+            is a gate, a policy and stop hooks, but no baseline, no verify run and no evidence yet.
+            <a href="tickets.html">Tickets and proof criteria</a> and
+            <a href="docs.html">How it works</a> follow the change from here.
+          </p>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="install.html"><span>Previous</span> Install (pre-release)</a>
+          <a href="docs.html"><span>Next</span> How it works</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

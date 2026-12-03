@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Repository files: Aletha docs</title>
+    <meta
+      name="description"
+      content="Every file and folder Aletha reads or writes in a repository: what it holds, who writes it, and which check guards it."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html" aria-current="page">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#contracts">The contracts in .aletha</a></li>
+          <li><a href="#evidence">Evidence of a ticket</a></li>
+          <li><a href="#instructions">Instructions and skills</a></li>
+          <li><a href="#feature-maps">Feature maps</a></li>
+          <li><a href="#hooks">Stop hooks</a></li>
+          <li><a href="#github">Workflow and code owners</a></li>
+          <li><a href="#this-repo">Only in the Aletha repository</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>Repository files</h1>
+          <p class="doc__lead">
+            Everything Aletha decides on is a file in the repository, reviewed and versioned like
+            code. This page lists each one: what it holds, who writes it, and which check guards it.
+          </p>
+          <p class="doc__note">
+            "Protected" means the path is in <code>protectedPaths</code> of
+            <code>.aletha/policy.json</code>: a pull request that touches it waits for the code
+            owner. See <a href="protected-paths.html">Protected paths</a>.
+          </p>
+        </header>
+
+        <section class="dsec" id="contracts" aria-labelledby="contracts-title">
+          <h2 id="contracts-title">The contracts in .aletha</h2>
+          <p>
+            Each contract file has one owning module and one schema in <code>@aletha/core</code>.
+            JSON contracts carry a <code>schema</code> version; a breaking change raises it.
+          </p>
+          <dl class="terms">
+            <dt><code>.aletha/policy.json</code></dt>
+            <dd>
+              <p>
+                Who may change what and how it merges: <code>branchPrefix</code>,
+                <code>wip.maxInProgress</code>, <code>protectedPaths</code>, <code>codeOwner</code>,
+                <code>agentPaths</code>, <code>autoMerge</code>.
+              </p>
+              <p>Written by <code>aletha init</code> the first time, then by the owner.</p>
+              <p>Guarded as a protected path, and by <code>aletha policy check</code>.</p>
+            </dd>
+
+            <dt><code>.aletha/gate.json</code></dt>
+            <dd>
+              <p>
+                The checks of the gate in order, each a shell command (<code>run</code>) or a
+                built-in (<code>use</code>) with its <code>phase</code> and <code>fix</code>, and
+                the stop hook's <code>stop</code> settings.
+              </p>
+              <p>Written by <code>aletha init</code> the first time, then by the owner.</p>
+              <p>
+                Guarded as a protected path; <code>aletha gate run</code> refuses an invalid file.
+              </p>
+            </dd>
+
+            <dt><code>.aletha/baseline.json</code></dt>
+            <dd>
+              <p>
+                The lint violations that existed when it was taken: counts per file and rule, and
+                measured values such as a function's complexity.
+              </p>
+              <p>
+                Written by the owner with <code>aletha ratchet update --init</code>; anyone lowers
+                it with <code>aletha ratchet update</code>.
+              </p>
+              <p>
+                Guarded by the gate check <code>ratchet</code>: no count above the baseline, and no
+                baseline above main's.
+              </p>
+            </dd>
+
+            <dt>
+              <code>.aletha/<wbr />corrections.jsonl</code>
+            </dt>
+            <dd>
+              <p>
+                The correction queue, one JSON line per mistake: <code>date</code>,
+                <code>class</code>, <code>source</code>, <code>note</code>, <code>rule</code>.
+              </p>
+              <p>
+                Written empty by <code>aletha init</code>; agents append with
+                <code>aletha correct add</code> and <code>aletha correct collect</code>.
+              </p>
+              <p>
+                Guarded by the gate check <code>corrections</code> (built-in
+                <code>aletha/corrections</code>).
+              </p>
+            </dd>
+
+            <dt>
+              <code>.aletha/<wbr />proposals/<wbr />&lt;class&gt;.json</code>
+            </dt>
+            <dd>
+              <p>
+                The check proposed for a correction class: <code>class</code>, <code>level</code>,
+                <code>sources</code>, <code>failsAt</code>, <code>check</code>, <code>rule</code>.
+              </p>
+              <p>Written by an agent following the <code>correct</code> skill.</p>
+              <p>
+                Guarded by <code>aletha correct propose</code>. The folder is outside
+                <code>agentPaths</code>, so the owner's merge is what accepts the class.
+              </p>
+            </dd>
+
+            <dt>
+              <code>.aletha/<wbr />evidence/<wbr />&lt;N&gt;/</code>
+            </dt>
+            <dd>
+              <p>The proofs and the review of ticket <code>&lt;N&gt;</code>, listed below.</p>
+              <p>Written by the agent on the ticket branch.</p>
+              <p>Guarded by the gate checks <code>evidence</code> and <code>review</code>.</p>
+            </dd>
+
+            <dt><code>.aletha/.cache/</code></dt>
+            <dd>
+              <p>
+                Snapshots of <code>correct fetch</code> and <code>metrics fetch</code>, the browser
+                output of <code>drive web</code>, the evidence page, ESLint's report for the
+                ratchet.
+              </p>
+              <p>
+                Written by the CLI. Never committed: <code>aletha init</code> adds the folder to
+                <code>.gitignore</code>.
+              </p>
+            </dd>
+
+            <dt><code>eslint.config.ratchet.mjs</code></dt>
+            <dd>
+              <p>
+                The ESLint config the <code>ratchet</code> check runs, with the presets of
+                <code>@aletha/eslint-plugin</code>. ESLint never picks it up on its own.
+              </p>
+              <p>Written by <code>aletha init</code>, then edited by the owner.</p>
+              <p>Guarded as a protected path through <code>**/eslint.config.*</code>.</p>
+            </dd>
+          </dl>
+          <h3>Why the queue merges line by line</h3>
+          <p>
+            Parallel pull requests all append to <code>.aletha/corrections.jsonl</code>. In the
+            Aletha repository <code>.gitattributes</code> marks it <code>merge=union</code>, so a
+            local merge keeps both sides' lines, and the <code>corrections</code> check rejects a
+            line such a merge repeated.
+          </p>
+        </section>
+
+        <section class="dsec" id="evidence" aria-labelledby="evidence-title">
+          <h2 id="evidence-title">Evidence of a ticket</h2>
+          <p>
+            <code>.aletha/evidence/&lt;N&gt;/</code> may hold only the files below. Screenshots,
+            videos and traces stay git-ignored under <code>.aletha/.cache/</code>; the proof writes
+            them again on every re-run.
+          </p>
+          <dl class="terms">
+            <dt><code>evidence.json</code></dt>
+            <dd>
+              <p>One run per proof criterion, with the fields below.</p>
+              <p>Written by <code>aletha evidence run</code>.</p>
+              <p>
+                Guarded by the gate check <code>evidence</code>; CI's <code>gate-exec</code> runs
+                every proof again.
+              </p>
+            </dd>
+
+            <dt><code>P&lt;n&gt;.txt</code></dt>
+            <dd>
+              <p>The transcript of a run: what the command printed.</p>
+              <p>Written by <code>aletha evidence run</code>.</p>
+              <p>Guarded by the gate checks <code>evidence</code> and <code>secrets</code>.</p>
+            </dd>
+
+            <dt><code>review.json</code></dt>
+            <dd>
+              <p>
+                The second agent's verdict and findings, each blocker and major one fixed, ticketed
+                or refused with a reason.
+              </p>
+              <p>Written by the author after the review of the <code>review-pr</code> skill.</p>
+              <p>Guarded by the gate check <code>review</code>.</p>
+            </dd>
+
+            <dt><code>criteria.json</code></dt>
+            <dd>
+              <p>The proof criteria as frozen when work started, with their hash.</p>
+              <p>Written by <code>tools/ticket.mjs start</code>, in the Aletha repository only.</p>
+              <p>
+                Guarded by <code>coverage</code> in <code>ship</code> and in CI, and by the gate
+                check <code>evidence</code>.
+              </p>
+            </dd>
+
+            <dt><code>summary.md</code></dt>
+            <dd>
+              <p>The agent's summary for the owner, put on top of the pull request.</p>
+              <p>Written by the agent, in the Aletha repository only.</p>
+              <p>Guarded by the gate check <code>evidence</code>.</p>
+            </dd>
+          </dl>
+          <h3>A run in evidence.json</h3>
+          <dl class="terms">
+            <dt><code>id</code>, <code>claim</code></dt>
+            <dd>The proof criterion, such as <code>P1</code>, and what the run proves.</dd>
+            <dt><code>command</code></dt>
+            <dd>The proof command, as passed after <code>--</code>.</dd>
+            <dt><code>expectExit</code>, <code>expectOutput</code></dt>
+            <dd>The expected exit code, and an optional pattern the output must match.</dd>
+            <dt><code>exitCode</code>, <code>transcript</code></dt>
+            <dd>What the run returned, and the path of its <code>P&lt;n&gt;.txt</code>.</dd>
+            <dt><code>changeHash</code></dt>
+            <dd>
+              The change key of the branch when the run was taken. When the branch's own change
+              moves on, the run is stale and the <code>evidence</code> check goes red.
+            </dd>
+            <dt><code>artifacts</code></dt>
+            <dd>
+              Optional screenshots, videos and traces, registered by
+              <code>aletha evidence artifacts</code>.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="dsec" id="instructions" aria-labelledby="instructions-title">
+          <h2 id="instructions-title">Instructions and skills</h2>
+          <p>
+            What an agent is told lives in two places: one short instruction file, and skills the
+            harness loads when a task needs them.
+          </p>
+          <dl class="terms">
+            <dt><code>AGENTS.md</code></dt>
+            <dd>
+              <p>The agent's instructions: the rules, and the check that enforces each.</p>
+              <p>
+                Written by <code>aletha init</code> when there is none, at most 40 lines; then by
+                the owner.
+              </p>
+              <p>
+                Guarded as a protected path. In the Aletha repository the gate check
+                <code>agents-md</code> also requires every rule to name a real enforcer.
+              </p>
+            </dd>
+
+            <dt>
+              <code>.agents/<wbr />skills/<wbr />&lt;name&gt;/<wbr />SKILL.md</code>
+            </dt>
+            <dd>
+              <p>One skill: its name, description, and the steps the agent follows.</p>
+              <p>Written by the owner.</p>
+              <p>
+                Guarded as a protected path, and by the gate check <code>skills</code> (<code
+                  >aletha skills lint</code
+                >).
+              </p>
+            </dd>
+
+            <dt>
+              <code>.agents/<wbr />skills/<wbr />create-verification-skill/</code>
+            </dt>
+            <dd>
+              <p>The generator skill that writes the repository's verify skill.</p>
+              <p>Written by <code>aletha init</code> or <code>aletha verify install</code>.</p>
+              <p>Guarded by the gate check <code>skills</code>.</p>
+            </dd>
+
+            <dt>
+              <code>.agents/<wbr />skills/<wbr />verify-&lt;app&gt;/</code>
+            </dt>
+            <dd>
+              <p>
+                The verify skill: how to launch the app and drive its user paths, with its drivers
+                and feature maps.
+              </p>
+              <p>
+                Written by an agent running the generator, from the skeleton of
+                <code>aletha verify new</code>.
+              </p>
+              <p>Guarded by <code>aletha verify lint</code>.</p>
+            </dd>
+
+            <dt><code>.claude/skills</code></dt>
+            <dd>
+              <p>
+                A link to <code>../.agents/skills</code>: Claude Code reads only its own folder.
+              </p>
+              <p>Written by <code>aletha init</code> with the harness <code>claude</code>.</p>
+              <p>Guarded as a protected path through <code>.claude/**</code>.</p>
+            </dd>
+          </dl>
+          <p>
+            Cursor, Codex and omp read <code>.agents/skills/</code> themselves and get no link.
+            Skill references and feature maps are not protected: they instruct, they do not judge.
+            In the Aletha repository the reviewer's checklist,
+            <code>.agents/skills/review-pr/references/</code>, is protected anyway, because the
+            review that judges a pull request applies it.
+          </p>
+        </section>
+
+        <section class="dsec" id="feature-maps" aria-labelledby="feature-maps-title">
+          <h2 id="feature-maps-title">Feature maps</h2>
+          <p>
+            A feature map says which code one user path of the app covers, so a change to that code
+            without its map turns the gate red. All three files sit in
+            <code>.agents/skills/verify-&lt;app&gt;/features/</code>.
+          </p>
+          <dl class="terms">
+            <dt><code>&lt;id&gt;.md</code></dt>
+            <dd>
+              <p>
+                Frontmatter <code>covers</code> (globs of the covered files),
+                <code>status</code> (<code>draft</code> or <code>verified</code>) and
+                <code>last_verified</code>, then the feature's sub-features.
+              </p>
+              <p>Written by an agent.</p>
+              <p>
+                Guarded by the gate checks <code>feature-map</code> (<code>aletha map lint</code>)
+                and <code>map-drift</code> (<code>aletha map drift</code>).
+              </p>
+            </dd>
+
+            <dt><code>&lt;id&gt;.run.json</code></dt>
+            <dd>
+              <p>
+                The record of a passing run: verdict, date, CLI version, and the hashes of
+                <code>app.mjs</code>, the driver and the map.
+              </p>
+              <p>Written by <code>aletha verify drive &lt;id&gt; --record</code>, never by hand.</p>
+              <p>
+                Guarded by <code>aletha verify lint</code>: a map that says
+                <code>verified</code> needs a matching record, so the word cannot be typed in.
+              </p>
+            </dd>
+
+            <dt><code>README.md</code></dt>
+            <dd>
+              <p>The map format and how to add a feature.</p>
+              <p>Written by the skeleton of <code>aletha verify new</code>.</p>
+              <p>Guarded by <code>aletha verify lint</code>.</p>
+            </dd>
+          </dl>
+        </section>
+
+        <section class="dsec" id="hooks" aria-labelledby="hooks-title">
+          <h2 id="hooks-title">Stop hooks</h2>
+          <p>
+            Each harness is told, in its own file, to run
+            <code>aletha hook stop --harness &lt;name&gt;</code> when a session tries to end.
+            <code>aletha init</code> writes or merges the entry and keeps every other hook in the
+            file. All four files are protected paths.
+          </p>
+          <dl class="terms">
+            <dt>Claude Code</dt>
+            <dd>
+              <p><code>.claude/settings.json</code></p>
+              <p>A handler in <code>hooks.Stop</code>, timeout 180 s.</p>
+            </dd>
+            <dt>Cursor</dt>
+            <dd>
+              <p><code>.cursor/hooks.json</code></p>
+              <p>A handler in <code>hooks.stop</code>, timeout 180 s.</p>
+            </dd>
+            <dt>Codex</dt>
+            <dd>
+              <p><code>.codex/hooks.json</code></p>
+              <p>A handler in <code>hooks.Stop</code>, timeout 180 s.</p>
+            </dd>
+            <dt>omp</dt>
+            <dd>
+              <p><code>.omp/hooks/pre/aletha.ts</code></p>
+              <p>
+                A module whose <code>session_stop</code> handler runs the command; written whole.
+              </p>
+            </dd>
+          </dl>
+          <p>
+            The 180 seconds are the gate's default budget of 120 seconds plus 60. A gate config with
+            a larger <code>budgetSeconds</code> needs a larger timeout by hand. No harness runs in
+            Aletha's tests: that each one finds and honours its file rests on the harnesses'
+            documentation.
+          </p>
+        </section>
+
+        <section class="dsec" id="github" aria-labelledby="github-title">
+          <h2 id="github-title">Workflow and code owners</h2>
+          <dl class="terms">
+            <dt>
+              <code>.github/<wbr />workflows/<wbr />aletha.yml</code>
+            </dt>
+            <dd>
+              <p>
+                The pull-request workflow. Job <code>judge</code> runs the default branch's gate
+                over the pull request's tree; job <code>publish</code> creates the check runs
+                <code>aletha/guardrails</code>, <code>aletha/evidence</code> and
+                <code>aletha/feature-map</code>.
+              </p>
+              <p>
+                Written by <code>aletha init</code> when the repository uses GitHub Actions, or from
+                the output of <code>aletha gate workflow</code>.
+              </p>
+              <p>Guarded as a protected path through <code>.github/**</code>.</p>
+            </dd>
+
+            <dt><code>.github/CODEOWNERS</code></dt>
+            <dd>
+              <p>
+                Who GitHub asks for review: everything is the code owner's, <code>agentPaths</code>
+                are not, protected paths are again.
+              </p>
+              <p>
+                Written by the owner, generated with
+                <code>aletha gate codeowners &gt; .github/CODEOWNERS</code>.
+              </p>
+              <p>
+                Guarded as a protected path, and by the gate check <code>codeowners</code>, which
+                compares it with the policy.
+              </p>
+            </dd>
+          </dl>
+          <p>
+            <code>aletha init</code> does not write <code>CODEOWNERS</code>: the code owner and the
+            paths agents may change are decisions a repository adds to its policy later. Making the
+            three check runs required is a setting of the branch ruleset on GitHub, not a file.
+          </p>
+        </section>
+
+        <section class="dsec" id="this-repo" aria-labelledby="this-repo-title">
+          <h2 id="this-repo-title">Only in the Aletha repository</h2>
+          <p>
+            The Aletha repository runs Aletha on itself, partly with scripts that came before the
+            CLI. These files exist there; <code>aletha init</code> writes none of them.
+          </p>
+          <dl class="terms">
+            <dt><code>tools/</code></dt>
+            <dd>
+              Hand-written gate, evidence, review and ticket scripts, replaced by the CLI step by
+              step. Protected.
+            </dd>
+            <dt>
+              <code>tools/<wbr />vendor/<wbr />aletha.mjs</code>
+            </dt>
+            <dd>The vendored CLI bundle the gate and the stop hooks run.</dd>
+            <dt><code>tools/ticket.mjs</code></dt>
+            <dd>
+              Drives the ticket steps: <code>new</code>, <code>start</code>, <code>block</code>,
+              <code>ship</code>.
+            </dd>
+            <dt><code>tools/evidence.mjs</code></dt>
+            <dd>
+              The script form of <code>aletha evidence</code> this repository's gate still uses.
+            </dd>
+            <dt><code>tools/hooks/</code></dt>
+            <dd>
+              The stop hook's entry, and a command guard that blocks force-pushes,
+              <code>--no-verify</code> and manual merges.
+            </dd>
+            <dt><code>.githooks/pre-push</code></dt>
+            <dd>No direct push to main, and no push on a red gate.</dd>
+            <dt>
+              <code>.github/<wbr />workflows/<wbr />gate.yml</code>
+            </dt>
+            <dd>
+              This repository's pull-request workflow, in place of <code>aletha.yml</code>, with the
+              required jobs <code>gate</code> and <code>gate-exec</code>;
+              <code>protected-paths.yml</code> beside it.
+            </dd>
+            <dt>
+              <code>.github/<wbr />ruleset-main.json</code>
+            </dt>
+            <dd>
+              The <code>main</code> ruleset, with <code>repo-settings.json</code> beside it, applied
+              by the owner.
+            </dd>
+            <dt><code>eslint.config.ratchet.js</code></dt>
+            <dd>
+              This repository's ratchet config with its size and complexity thresholds, in place of
+              <code>eslint.config.ratchet.mjs</code>.
+            </dd>
+          </dl>
+          <p>
+            Its policy also carries <code>autoMerge.override</code>: the owner switched auto-merge
+            on from the first day instead of from level 3.
+          </p>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="cli.html"><span>Previous</span> CLI</a>
+          <a href="glossary.html"><span>Next</span> Glossary</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

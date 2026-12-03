@@ -85,20 +85,23 @@
     human, never arms more than the file allows.
   - **Applying the expected state.** `.github/repo-settings.json` (protected, `schema: 1`) holds
     the repository settings auto-merge depends on (`allow_auto_merge`, squash merges only,
-    `delete_branch_on_merge`, squash commit title and message) and the Actions settings of the
-    workflow token (`default_workflow_permissions`, `can_approve_pull_request_reviews`); every key
-    is required and no other is allowed. `node tools/setup/github.mjs` (Stage 0, Node builtins;
-    later `aletha setup github`) reads the live state over REST with the caller's `gh` login
-    (`repos/{repo}`, `actions/permissions/workflow`, `rules/branches/main`, the rulesets) and
-    prints one line per difference (`ruleset: …` from `tools/lib/ruleset.mjs`, plus each expected
-    bypass actor missing live; `repository.<key>: …`, `actions.<key>: …`; hidden bypass actors
-    count as one), ending in
+    `delete_branch_on_merge`, squash commit title and message), the Actions settings of the
+    workflow token (`default_workflow_permissions`, `can_approve_pull_request_reviews`) and the
+    Pages source (`pages.build_type: "workflow"`: `.github/workflows/pages.yml` deploys the website
+    in `docs/site/`); every key is required and no other is allowed. `node tools/setup/github.mjs`
+    (Stage 0, Node builtins; later `aletha setup github`) reads the live state over REST with the
+    caller's `gh` login (`repos/{repo}`, `actions/permissions/workflow`, `pages`, where a 404 means
+    Pages is off, `rules/branches/main`, the rulesets) and prints one line per difference
+    (`ruleset: …` from `tools/lib/ruleset.mjs`, plus each expected bypass actor missing live;
+    `repository.<key>: …`, `actions.<key>: …`, `pages.<key>: …` or `pages: live off, …`; hidden
+    bypass actors count as one), ending in
     `setup: in sync` or `setup: <n> difference(s)`; extra live rules and checks are `note:` lines.
     With `--apply` it refuses before any write unless the token is a user token with admin rights
     on the repository that sees the bypass actors: the Actions token (`GITHUB_ACTIONS`), an
     installation token (`ghs_…` in `GH_TOKEN`/`GITHUB_TOKEN`, or no `permissions` in
     `GET repos/{repo}`) and a token without `admin` are refused by name. It then writes only the
-    differing items: `PATCH` the repository keys, `PUT` the Actions settings, and `PUT` the ruleset
+    differing items: `PATCH` the repository keys, `PUT` the Actions settings, `POST` the Pages site
+    when Pages is off or `PUT` its build type, and `PUT` the ruleset
     named `main` with its live rules and conditions, the expected parameters (required checks: the
     live list plus the expected ones), extra rules kept, `enforcement: active` and exactly the
     expected bypass actors (`POST` a new one on the default branch when none is named `main`). A

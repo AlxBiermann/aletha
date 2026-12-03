@@ -1,0 +1,2353 @@
+/* Gate field, advisor pass. Black ground for the gate (hero, scroll story, close), paper for
+   reading. A lit lamp is white; green is the verdict (gate green, proven, merged) and red is a red
+   check, a held session, a protected path, demotion. Neither appears for anything else. Depth
+   comes from steps of flat surface; forms are square, from the dot matrix. */
+
+:root {
+  --ink: #000000;
+  --paper: #ffffff;
+  --slab: #141414;
+  --slab-2: #262626;
+  --slate: #3d3d3d;
+  --ash: #8c8c8c;
+  --chalk: #cfcfcf;
+  --go: #2fd47c;
+  --go-ink: #0a7340;
+  --hold: #ff5a3c;
+  --hold-ink: #c22e17;
+  --mist: #f3f3f3;
+  --fog: #e3e3e3;
+  --stone: #bdbdbd;
+  --quiet: #565656;
+  --margin: clamp(20px, 4.4vw, 64px);
+  --max: 1360px;
+  --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Martian Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--sans);
+  font-size: 1.0625rem;
+  font-stretch: 100%;
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+}
+
+code,
+.mono {
+  font-family: var(--mono);
+  font-stretch: 80%;
+  font-variant-ligatures: none;
+}
+
+code {
+  padding: 0.08em 0.32em;
+  background: var(--mist);
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  top: -5rem;
+  left: var(--margin);
+  z-index: 20;
+  padding: 0.6rem 1rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.skip:focus {
+  top: 0.75rem;
+}
+
+/* ------------------------------------------------------------------ Buttons and links */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0.55rem 1.3rem;
+  border: 2px solid var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.button:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Buttons stand on black only: the ring takes the ground's opposite, not the button's ink. */
+.button:focus-visible {
+  outline-color: var(--paper);
+}
+
+.link {
+  font-weight: 700;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+.link:hover {
+  text-decoration-thickness: 4px;
+}
+
+/* ------------------------------------------------------------------ Top bar */
+
+.top {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.15rem var(--margin);
+  color: var(--paper);
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.75rem;
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.mark svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: currentColor;
+}
+
+.top__nav {
+  display: flex;
+  gap: 1.75rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.top__nav a {
+  text-decoration: none;
+}
+
+.top__nav a:hover,
+.top__nav a[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.35em;
+}
+
+/* ------------------------------------------------------------------ Hero */
+
+/* The field's canvas starts under the top bar and ends with the hero; the clip keeps its last
+   row of glyphs off the paper below. */
+.lead {
+  position: relative;
+  color: var(--paper);
+  overflow-x: clip;
+  clip-path: inset(-12rem 0 0 0);
+}
+
+.lead__field {
+  position: absolute;
+  top: calc(-1 * var(--top-h, 0px));
+  left: 0;
+  pointer-events: none;
+}
+
+.lead__grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 12fr);
+  gap: clamp(2.5rem, 5vw, 5rem);
+  align-items: center;
+  max-width: calc(var(--max) + 2 * var(--margin));
+  min-height: calc(min(100svh, 58rem) - var(--top-h, 4.5rem));
+  margin: 0 auto;
+  padding: clamp(2.5rem, 6vh, 4.5rem) var(--margin) clamp(5rem, 13vh, 8rem);
+}
+
+.lead__words {
+  container-type: inline-size;
+}
+
+h1 {
+  font-size: clamp(3.25rem, 16.4cqi, 8.5rem);
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 0.86;
+  letter-spacing: -0.005em;
+}
+
+h1 span {
+  display: block;
+}
+
+.lead__sentence {
+  max-width: 33rem;
+  margin-top: clamp(1.5rem, 3vh, 2.25rem);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+
+.lead__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.75rem;
+  margin-top: 1.75rem;
+}
+
+.lead__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.5rem;
+  margin-top: 1.5rem;
+  color: var(--ash);
+  font-size: 0.9375rem;
+}
+
+.pause {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+  border: 0;
+  background: none;
+  color: var(--chalk);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pause[hidden] {
+  display: none;
+}
+
+.pause:hover {
+  color: var(--paper);
+}
+
+.pause svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  fill: currentColor;
+}
+
+.pause__play,
+.pause[aria-pressed="true"] .pause__bar {
+  display: none;
+}
+
+.pause[aria-pressed="true"] .pause__play {
+  display: inline;
+}
+
+.stage {
+  min-width: 0;
+}
+
+/* The frame around the cell in focus. Only this cell carries words. */
+.face {
+  position: absolute;
+  z-index: 2;
+  display: none;
+  border: 1px solid var(--paper);
+  color: var(--paper);
+  pointer-events: none;
+  transition:
+    border-color 200ms ease,
+    opacity 200ms ease;
+}
+
+.lead[data-live] .face {
+  display: block;
+}
+
+.face span {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: -1px;
+  padding: 0 0.3rem;
+  background: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-stretch: 80%;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.face[data-state="hidden"] {
+  opacity: 0;
+  transition: none;
+}
+
+.face[data-state="green"] {
+  border-color: var(--go);
+  color: var(--go);
+}
+
+.face[data-state="free"] {
+  opacity: 0;
+  transition-duration: 600ms;
+}
+
+/* The stage: a slab one step above the ground. Without script it stands open at its payoff. */
+.gate {
+  position: relative;
+  max-width: 43rem;
+  margin-left: auto;
+  background: var(--slab);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-stretch: 80%;
+  font-variant-ligatures: none;
+  line-height: 1.6;
+}
+
+.lead[data-live] .gate {
+  clip-path: inset(var(--ct, 0) var(--cr, 0) var(--cb, 0) var(--cl, 0));
+  visibility: hidden;
+  transition:
+    clip-path 520ms cubic-bezier(0.6, 0, 0.3, 1),
+    visibility 0s linear 520ms;
+}
+
+.lead[data-live] .gate[data-open] {
+  clip-path: inset(0);
+  visibility: visible;
+  transition: clip-path 640ms cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+.gate__bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 1.25rem;
+  background: var(--slab-2);
+}
+
+.gate__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gate__note {
+  color: var(--ash);
+  white-space: nowrap;
+}
+
+.gate__body {
+  padding: 1.15rem 1.25rem 1.2rem;
+}
+
+.ps {
+  color: var(--ash);
+}
+
+.lead[data-live] .ln {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.lead[data-live] .ln[data-on] {
+  opacity: 1;
+}
+
+.ln--proof {
+  display: flex;
+  gap: 0.6em;
+}
+
+.rest {
+  color: transparent;
+}
+
+.ln--proof[data-typing] [data-type]::after {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.15em;
+  margin-right: -0.55em;
+  background: var(--paper);
+  vertical-align: -0.2em;
+  content: "";
+}
+
+/* The board: 18 lamps in three columns. Without a state a lamp shows the payoff. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.42rem 1rem;
+  margin: 1rem 0 1.1rem;
+}
+
+.board li {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  white-space: nowrap;
+  transition: color 120ms ease;
+}
+
+.board li::before {
+  flex: none;
+  width: 0.78em;
+  height: 0.78em;
+  border: 1px solid var(--go);
+  background: var(--go);
+  content: "";
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.board .note {
+  color: var(--ash);
+}
+
+.board li[data-s="wait"],
+.board li[data-s="skip"],
+.board li.board__skip {
+  color: var(--ash);
+}
+
+.board li[data-s="wait"]::before,
+.board li[data-s="skip"]::before,
+.board li.board__skip::before {
+  border-color: var(--slate);
+  background: transparent;
+}
+
+.board li[data-s="skip"]::before,
+.board li.board__skip::before {
+  border-style: dashed;
+  border-color: var(--ash);
+}
+
+.board li[data-s="wait"] .note {
+  visibility: hidden;
+}
+
+.board li[data-s="ok"]::before {
+  border-color: var(--paper);
+  background: var(--paper);
+}
+
+.board li[data-s="fail"] {
+  color: var(--hold);
+}
+
+.board li[data-s="fail"]::before {
+  border-color: var(--hold);
+  background: var(--hold);
+}
+
+/* The verdict: a line across the stage that is always there and fills when the gate has spoken. */
+.verdict {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.1rem 1.5rem;
+  padding: 0.85rem 1.25rem 0.9rem;
+  background: var(--slab-2);
+  color: var(--ash);
+  font-family: var(--mono);
+  font-stretch: 80%;
+  transition: color 120ms ease;
+}
+
+.verdict::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--fill, transparent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 140ms ease-in;
+  content: "";
+}
+
+.verdict[data-v] {
+  color: var(--ink);
+}
+
+.verdict[data-v]::before {
+  transform: scaleX(1);
+  transition: transform 420ms cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+.verdict[data-v="red"] {
+  --fill: var(--hold);
+}
+
+.verdict[data-v="green"] {
+  --fill: var(--go);
+}
+
+.verdict[data-v="plain"] {
+  --fill: var(--paper);
+}
+
+.verdict__word {
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.verdict__why {
+  font-size: 12.5px;
+}
+
+/* ------------------------------------------------------------------ Bands of the page */
+
+.band {
+  padding-block: clamp(4.5rem, 9vw, 8.5rem);
+}
+
+.band--paper {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.band--mist {
+  background: var(--mist);
+  color: var(--ink);
+}
+
+.band--mist code {
+  background: var(--fog);
+}
+
+.band--ink {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.wrap {
+  max-width: calc(var(--max) + 2 * var(--margin));
+  margin: 0 auto;
+  padding-inline: var(--margin);
+}
+
+.title {
+  max-width: 12em;
+  font-size: clamp(2.75rem, 6.4vw, 5.75rem);
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 0.9;
+  text-wrap: balance;
+}
+
+.standfirst {
+  max-width: 38rem;
+  margin-top: 1.5rem;
+  color: var(--quiet);
+  font-size: 1.3125rem;
+  line-height: 1.45;
+}
+
+.band--ink .standfirst {
+  color: var(--chalk);
+}
+
+.band h3 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/* ------------------------------------------------------------------ The problem */
+
+.points {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2.5rem clamp(1.5rem, 3vw, 3rem);
+  margin-top: clamp(3rem, 6vw, 5rem);
+}
+
+.points li {
+  padding-top: 1rem;
+  border-top: 2px solid var(--ink);
+}
+
+.points p {
+  margin-top: 0.5rem;
+  color: var(--quiet);
+}
+
+.order {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 1.5rem clamp(1.5rem, 3vw, 3rem);
+  align-items: end;
+  margin-top: clamp(3.5rem, 7vw, 6rem);
+}
+
+.order__lead {
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 0.95;
+}
+
+.order__steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.order__steps li {
+  padding: 1.1rem 1.4rem 1.3rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.order__steps li + li {
+  background: var(--fog);
+  color: var(--ink);
+}
+
+.order__n {
+  display: block;
+  margin-bottom: 1.75rem;
+  font-size: 0.9375rem;
+  font-stretch: 100%;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* ------------------------------------------------------------------ The scroll story */
+
+.story {
+  position: relative;
+  padding-bottom: 0;
+}
+
+.story code {
+  background: var(--slab-2);
+}
+
+.story__head {
+  margin-bottom: clamp(4rem, 9vw, 7rem);
+}
+
+.strip {
+  display: none;
+}
+
+/* The graph's gutter: main at --mx, the branch at --bx, a step's node --ny below its top. */
+.trail {
+  --gw: 7.5rem;
+  --mx: 0.75rem;
+  --bx: 4rem;
+  --ny: 1.5rem;
+  --line: var(--paper);
+  position: relative;
+  padding-top: 4.5rem;
+}
+
+.trail[data-merged] {
+  --line: var(--go);
+}
+
+.trail__main {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-stretch: 80%;
+  line-height: 1.2;
+}
+
+.trail__steps {
+  margin-left: var(--gw);
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 1.75rem clamp(2rem, 4vw, 4.5rem);
+  align-items: start;
+  padding-bottom: clamp(5rem, 17vh, 9.5rem);
+}
+
+.leg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--gw));
+  width: var(--gw);
+}
+
+.leg i {
+  position: absolute;
+  display: block;
+}
+
+.leg__main {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--mx) - 1px);
+  width: 2px;
+  background: var(--paper);
+}
+
+.step--first .leg__main {
+  top: -3rem;
+}
+
+.leg__base,
+.leg__lit {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--bx) - 1px);
+  width: 2px;
+}
+
+.leg__base {
+  background: var(--slate);
+}
+
+.leg__lit {
+  background: var(--line);
+  transform: scaleY(var(--lit, 1));
+  transform-origin: top;
+}
+
+.step--first .leg__base,
+.step--first .leg__lit {
+  top: var(--ny);
+}
+
+.step--merge .leg__base,
+.step--merge .leg__lit {
+  bottom: auto;
+  height: var(--ny);
+}
+
+/* Fork and merge are square elbows between main and the branch. */
+.leg__fork,
+.leg__merge {
+  left: calc(var(--mx) + 1px);
+  width: calc(var(--bx) - var(--mx));
+  height: 2.5rem;
+  border: 0 solid var(--line);
+}
+
+.leg__fork {
+  top: calc(var(--ny) - 2.5rem);
+  border-top-width: 2px;
+  border-right-width: 2px;
+}
+
+.leg__merge {
+  top: var(--ny);
+  border-right-width: 2px;
+  border-bottom-width: 2px;
+}
+
+/* The merge commit: a square on main where the branch arrives. */
+.leg__merge::after {
+  position: absolute;
+  bottom: calc(1px - 0.4rem);
+  left: calc(-1px - 0.4rem);
+  width: 0.8rem;
+  height: 0.8rem;
+  background: var(--line);
+  content: "";
+}
+
+.story[data-live] .trail:not([data-merged]) .leg__merge {
+  border-color: var(--slate);
+}
+
+.story[data-live] .trail:not([data-merged]) .leg__merge::after {
+  display: none;
+}
+
+.story:not([data-live]) .trail {
+  --line: var(--go);
+}
+
+/* Stations are squares, the two gates are bars across the branch. */
+.leg__node {
+  top: calc(var(--ny) - 0.4rem);
+  left: calc(var(--bx) - 0.4rem);
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid var(--line);
+  background: var(--line);
+}
+
+.step--gate .leg__node {
+  top: calc(var(--ny) - 0.22rem);
+  left: calc(var(--bx) - 1.15rem);
+  width: 2.3rem;
+  height: 0.44rem;
+}
+
+.step--main .leg__node {
+  left: calc(var(--mx) - 0.4rem);
+}
+
+.step[data-state="next"] .leg__node {
+  border-color: var(--slate);
+  background: var(--ink);
+}
+
+.step[data-held] .leg__node {
+  border-color: var(--hold);
+  background: var(--hold);
+}
+
+.step__text h3 {
+  font-size: clamp(2.25rem, 4vw, 3.25rem);
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 0.92;
+}
+
+.step__n {
+  display: inline-block;
+  min-width: 0.9em;
+  color: var(--ash);
+}
+
+.step__text p {
+  max-width: 31rem;
+  margin-top: 1.1rem;
+  color: var(--chalk);
+}
+
+.step__text .why {
+  color: var(--paper);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.why span {
+  display: block;
+  margin-bottom: 0.15rem;
+  color: var(--ash);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+/* The cell that rides the branch: the hero's board, small. */
+.lane {
+  position: absolute;
+  top: var(--lane-top, 0);
+  left: 0;
+  z-index: 2;
+  display: none;
+  width: var(--gw);
+  height: var(--lane-h, 0);
+  pointer-events: none;
+}
+
+.story[data-live] .lane {
+  display: block;
+}
+
+.rider {
+  position: sticky;
+  top: 44vh;
+  display: grid;
+  grid-template-columns: repeat(3, 15px);
+  gap: 3px 4px;
+  width: max-content;
+  margin-left: calc(var(--bx) - 34px);
+  padding: 8px 7px 5px;
+  border: 1px solid var(--paper);
+  background: var(--ink);
+}
+
+.rider i {
+  width: 2px;
+  height: 2px;
+  background: var(--slate);
+}
+
+.rider i[data-s="ok"],
+.rider i[data-s="fail"],
+.rider i[data-s="go"] {
+  width: calc(var(--len) * 3px);
+  background: var(--paper);
+}
+
+.rider i[data-s="fail"] {
+  background: var(--hold);
+}
+
+.rider i[data-s="go"] {
+  background: var(--go);
+}
+
+.rider__n {
+  grid-column: 1 / -1;
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-stretch: 80%;
+  line-height: 1.3;
+}
+
+.rider[data-tone="red"] {
+  border-color: var(--hold);
+  color: var(--hold);
+}
+
+.rider[data-tone="green"] {
+  border-color: var(--go);
+  color: var(--go);
+}
+
+/* Artefacts: what each step leaves behind. Slabs with a caption, no window chrome. */
+.art {
+  min-width: 0;
+  background: var(--slab);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-stretch: 80%;
+  font-variant-ligatures: none;
+  line-height: 1.6;
+}
+
+.art__cap {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 1.15rem;
+  background: var(--slab-2);
+}
+
+.art__cap > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.art__badge {
+  color: var(--ash);
+  white-space: nowrap;
+}
+
+.art__badge[data-tone="red"],
+.strip__label[data-tone="red"],
+.held,
+.st.st--held {
+  color: var(--hold);
+}
+
+.art__badge[data-tone="green"],
+.strip__label[data-tone="green"] {
+  color: var(--go);
+}
+
+.art__body {
+  display: grid;
+  gap: 0.4rem;
+  padding: 1.1rem 1.15rem 1.2rem;
+}
+
+.art .verdict {
+  padding: 0.7rem 1.15rem 0.75rem;
+}
+
+.art .verdict__word {
+  font-size: 1.25rem;
+}
+
+.art__foot {
+  padding: 0.8rem 1.15rem 0.9rem;
+  color: var(--chalk);
+}
+
+.art .k {
+  color: var(--ash);
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: 6.25rem minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.ticket__title {
+  margin-bottom: 0.5rem;
+  font-family: var(--sans);
+  font-size: 1.3125rem;
+  font-stretch: 100%;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.kv--prose > span + span {
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  font-stretch: 100%;
+}
+
+.art .board {
+  margin: 0;
+}
+
+.board--one {
+  grid-template-columns: 1fr;
+}
+
+.art .board li[data-kind="fail"] {
+  color: var(--hold);
+}
+
+.art .board li[data-kind="ok"]::before {
+  border-color: var(--paper);
+  background: var(--paper);
+}
+
+.art .board li[data-kind="fail"]::before {
+  border-color: var(--hold);
+  background: var(--hold);
+}
+
+.find,
+.job {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
+  gap: 0 1rem;
+}
+
+.find {
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  padding-bottom: 0.5rem;
+}
+
+.find .st {
+  grid-column: 2;
+}
+
+.job--sub {
+  padding-left: 1.5rem;
+  color: var(--chalk);
+}
+
+.job--file {
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+}
+
+.st {
+  color: var(--paper);
+}
+
+.find .st {
+  color: var(--chalk);
+}
+
+.art__json {
+  color: var(--chalk);
+  overflow-wrap: anywhere;
+}
+
+.ladder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.3rem 0;
+}
+
+.ladder span {
+  padding: 0.05rem 0.55rem;
+  border: 1px solid var(--slate);
+  color: var(--ash);
+}
+
+.ladder .ladder__pick {
+  border-color: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Beats: with script, a part of an artefact shows once the scroll has reached it. */
+.story[data-live] [data-at]:not([data-on]) {
+  opacity: 0;
+}
+
+.story[data-live] [data-at] {
+  transition: opacity 180ms ease;
+}
+
+.story[data-live] .board li[data-at]:not([data-on]) {
+  color: var(--ash);
+  opacity: 1;
+}
+
+.story[data-live] .board li[data-at]:not([data-on])::before {
+  border-style: solid;
+  border-color: var(--slate);
+  background: transparent;
+}
+
+.story[data-live] .board li[data-at]:not([data-on]) .note {
+  visibility: hidden;
+}
+
+.story[data-live] .st[data-at]:not([data-on]) {
+  color: var(--ash);
+  opacity: 1;
+}
+
+.story[data-live] .st[data-at]:not([data-on]) > span {
+  display: none;
+}
+
+.story[data-live] .st[data-at]:not([data-on])::before {
+  content: attr(data-pending);
+}
+
+.trail__next {
+  position: relative;
+  min-height: 9rem;
+  margin-left: var(--gw);
+  padding: 1.6rem 0 clamp(4rem, 9vw, 7rem);
+  color: var(--chalk);
+  font-size: 1.1875rem;
+}
+
+.leg__fork--next {
+  top: 0.6rem;
+  height: auto;
+  bottom: 0;
+  border-style: dashed;
+  border-color: var(--ash);
+}
+
+/* ------------------------------------------------------------------ Rules */
+
+.rules__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 3rem clamp(2rem, 5vw, 5.5rem);
+  margin-top: clamp(3rem, 6vw, 5rem);
+}
+
+.rules__text h3:not(:first-child) {
+  margin-top: 2.25rem;
+}
+
+.rules__text p {
+  max-width: 31rem;
+  margin-top: 0.6rem;
+}
+
+/* The layers as a pile: architecture carries, prose is an outline on top. */
+.layers {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 3px;
+  max-width: 24rem;
+  margin-top: 1.75rem;
+  font-weight: 600;
+}
+
+.layers li {
+  padding: 0.5rem 0.9rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.layers li:nth-child(2) {
+  width: 88%;
+  background: var(--slate);
+}
+
+.layers li:nth-child(3) {
+  width: 76%;
+  background: var(--ash);
+  color: var(--ink);
+}
+
+.layers li:nth-child(4) {
+  width: 64%;
+  background: var(--fog);
+  color: var(--ink);
+}
+
+.layers li:nth-child(5) {
+  width: 52%;
+  outline: 1px dashed var(--ash);
+  outline-offset: -1px;
+  background: none;
+  color: var(--quiet);
+}
+
+.rules__table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rules__table caption {
+  padding-bottom: 0.9rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  text-align: left;
+}
+
+.rules__table th {
+  padding: 0 1.25rem 0.6rem 0;
+  border-bottom: 2px solid var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.rules__table td {
+  padding: 0.85rem 1.25rem 0.9rem 0;
+  border-bottom: 1px solid var(--fog);
+  vertical-align: top;
+}
+
+.rules__table td:first-child {
+  width: 54%;
+  font-weight: 600;
+}
+
+.rules__table td code {
+  display: inline-block;
+  margin: 0.1rem 0.2rem 0.1rem 0;
+  white-space: nowrap;
+}
+
+.checks {
+  margin-top: 1.75rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  line-height: 1.8;
+}
+
+/* ------------------------------------------------------------------ Levels */
+
+.stairs {
+  --rise: clamp(1.5rem, 3.2vw, 3rem);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  margin-top: clamp(3rem, 6vw, 5rem);
+}
+
+.stair {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 2;
+}
+
+.stair__riser {
+  position: relative;
+  align-self: end;
+  height: calc(4.75rem + var(--n) * var(--rise));
+  padding: 0.5rem 1rem;
+  background: var(--fog);
+}
+
+.stair:nth-child(2) .stair__riser {
+  background: var(--stone);
+}
+
+.stair:nth-child(3) .stair__riser {
+  background: var(--ash);
+}
+
+.stair:nth-child(4) .stair__riser {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.stair--open .stair__riser {
+  outline: 2px dashed var(--ash);
+  outline-offset: -2px;
+  background: none;
+  color: var(--quiet);
+}
+
+/* The one red riser: the step a repository is sent back down. */
+.stair--unlock .stair__riser::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 7px;
+  height: var(--rise);
+  background: var(--hold);
+  content: "";
+}
+
+.stair__n {
+  font-size: clamp(2.5rem, 4.6vw, 4rem);
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.stair__text {
+  padding: 1.1rem 1.25rem 0 0;
+}
+
+.stair__text p {
+  margin-top: 0.5rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.stair__text .stair__unlocks {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.demotion {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+  gap: 0.5rem clamp(1.5rem, 3vw, 3rem);
+  margin-top: clamp(3rem, 5vw, 4.5rem);
+  padding-left: 1.25rem;
+  border-left: 7px solid var(--hold);
+}
+
+.demotion p {
+  max-width: 44rem;
+}
+
+/* ------------------------------------------------------------------ What runs today */
+
+.modules__list {
+  margin-top: clamp(3rem, 6vw, 5rem);
+  border-bottom: 1px solid var(--fog);
+}
+
+.modules__list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 4fr);
+  gap: 0.5rem clamp(1.5rem, 3vw, 3rem);
+  align-items: baseline;
+  padding: 1.35rem 0 1.5rem;
+  border-top: 1px solid var(--fog);
+}
+
+.modules__list > div:first-child {
+  border-top: 2px solid var(--ink);
+}
+
+.modules__list dt {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.cmds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.cmds code {
+  white-space: nowrap;
+}
+
+.modules__later dt,
+.modules__later dd {
+  color: var(--quiet);
+}
+
+.harnesses {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+  gap: 1.25rem clamp(1.5rem, 3vw, 3rem);
+  align-items: end;
+  margin-top: clamp(3.5rem, 6vw, 5.5rem);
+}
+
+.harnesses p {
+  color: var(--quiet);
+}
+
+.harnesses ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem clamp(1.5rem, 4vw, 4rem);
+  font-size: clamp(2.25rem, 4.6vw, 4rem);
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 0.95;
+}
+
+/* ------------------------------------------------------------------ Closing and footer */
+
+.closing h2 {
+  margin-left: -0.03em;
+  font-size: min(21vw, 20rem);
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 0.78;
+  white-space: nowrap;
+}
+
+.closing__text {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 0.9rem clamp(2rem, 5vw, 5rem);
+  align-items: end;
+  margin-top: clamp(2.5rem, 5vw, 4.5rem);
+}
+
+.closing__text p {
+  grid-column: 1;
+  max-width: 34rem;
+}
+
+.closing__text .closing__links {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-items: center;
+  gap: 1rem 1.75rem;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  padding: 1.5rem var(--margin) 2rem;
+  border-top: 1px solid var(--slab-2);
+  background: var(--ink);
+  color: var(--ash);
+  font-size: 0.9375rem;
+}
+
+.foot nav {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.foot a {
+  color: var(--paper);
+}
+
+/* ------------------------------------------------------------------ Docs page */
+
+.docs-page {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.docs-page .top {
+  background: var(--ink);
+}
+
+.docs {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr) 12rem;
+  gap: clamp(2rem, 4vw, 4.5rem);
+  max-width: calc(var(--max) + 2 * var(--margin));
+  margin: 0 auto;
+  padding: clamp(2rem, 4vw, 3.5rem) var(--margin) clamp(4rem, 8vw, 7rem);
+}
+
+.side,
+.toc {
+  position: sticky;
+  top: 1.5rem;
+  align-self: start;
+  max-height: calc(100vh - 3rem);
+  overflow-y: auto;
+  font-size: 0.9375rem;
+}
+
+.side summary {
+  display: none;
+}
+
+.side h2,
+.toc h2 {
+  margin-bottom: 0.5rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.side ul + h2 {
+  margin-top: 1.75rem;
+}
+
+.side a,
+.toc a {
+  display: block;
+  padding: 0.3rem 0.75rem;
+  border-left: 3px solid var(--fog);
+  text-decoration: none;
+}
+
+.side a:hover,
+.toc a:hover {
+  border-left-color: var(--ash);
+}
+
+.side a[aria-current],
+.toc a[aria-current] {
+  border-left-color: var(--ink);
+  font-weight: 700;
+}
+
+.side code {
+  background: none;
+  padding: 0;
+}
+
+.toc {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.toc ol {
+  counter-reset: toc;
+}
+
+.toc li {
+  counter-increment: toc;
+}
+
+.toc a::before {
+  display: inline-block;
+  width: 1.4em;
+  color: var(--quiet);
+  content: counter(toc);
+}
+
+.doc {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  max-width: 47rem;
+}
+
+.doc h1 {
+  font-size: clamp(3.5rem, 8vw, 6.5rem);
+}
+
+.doc__lead {
+  max-width: 40rem;
+  margin-top: 1.5rem;
+  font-size: 1.3125rem;
+  line-height: 1.45;
+}
+
+/* The seven steps as one line of the graph: squares for stations, bars for the two gates. */
+.flow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-top: 2.5rem;
+  padding: 1.5rem 1.25rem 1.25rem;
+  background: var(--ink);
+  color: var(--paper);
+  counter-reset: flow;
+}
+
+.flow li {
+  position: relative;
+  padding-top: 1.6rem;
+  counter-increment: flow;
+}
+
+.flow li::before {
+  position: absolute;
+  top: 0.4rem;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--paper);
+  content: "";
+}
+
+.flow li:last-child::before {
+  right: 60%;
+}
+
+.flow li::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0.8rem;
+  height: 0.8rem;
+  background: var(--paper);
+  outline: 4px solid var(--ink);
+  content: "";
+}
+
+.flow li.flow__gate::after {
+  top: 0.18rem;
+  width: 2.1rem;
+  height: 0.44rem;
+}
+
+.flow a {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.flow a::before {
+  display: block;
+  color: var(--ash);
+  font-weight: 400;
+  content: counter(flow);
+}
+
+.flow a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.doc__note {
+  max-width: 40rem;
+  margin-top: 1.25rem;
+  color: var(--quiet);
+}
+
+.dstep {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 1.1rem 1.5rem;
+  margin-top: clamp(3rem, 6vw, 4.5rem);
+  padding-top: 1.5rem;
+  border-top: 2px solid var(--ink);
+  scroll-margin-top: 1rem;
+}
+
+.dstep h2 {
+  grid-column: 1 / -1;
+  margin-bottom: 0.4rem;
+  font-size: clamp(2.5rem, 5vw, 3.5rem);
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 0.95;
+}
+
+.dstep__n {
+  display: inline-block;
+  min-width: 0.9em;
+  color: var(--ash);
+}
+
+.dstep h3 {
+  padding-top: 0.1rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.dstep > p,
+.dstep > ul {
+  max-width: 36rem;
+}
+
+.dstep .dstep__why {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.rests li {
+  position: relative;
+  padding-left: 1.2rem;
+}
+
+.rests li + li {
+  margin-top: 0.35rem;
+}
+
+.rests li::before {
+  position: absolute;
+  top: 0.62em;
+  left: 0;
+  width: 0.4rem;
+  height: 0.4rem;
+  background: var(--ink);
+  content: "";
+}
+
+.doc__aside {
+  max-width: 40rem;
+  margin-top: clamp(3rem, 6vw, 4.5rem);
+  padding: 1.1rem 1.25rem;
+  background: var(--mist);
+}
+
+.doc__aside code {
+  background: var(--fog);
+}
+
+.pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 2.5rem;
+}
+
+.pager a {
+  padding: 1rem 1.25rem 1.1rem;
+  background: var(--mist);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.pager a:hover {
+  background: var(--fog);
+}
+
+.pager a + a,
+.pager--next a {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.pager a + a:hover,
+.pager--next a:hover {
+  background: var(--slate);
+}
+
+/* The first page has only a Next link; it keeps Next's place on the right. */
+.pager--next a {
+  grid-column: 2;
+}
+
+.pager span {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.pager code {
+  padding: 0;
+  background: none;
+}
+
+/* Shared parts of every docs page: a section, running text, tables, a terminal block, terms, a
+   note. Docs pages use these and the parts above; they add no page-specific CSS. */
+.dsec {
+  margin-top: clamp(3rem, 6vw, 4.5rem);
+  padding-top: 1.5rem;
+  border-top: 2px solid var(--ink);
+  scroll-margin-top: 1rem;
+}
+
+.dsec h2 {
+  margin-bottom: 1rem;
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.dsec h3 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.dsec > p,
+.dsec > ul,
+.dsec > ol {
+  max-width: 38rem;
+}
+
+.dsec
+  > :is(p, ul, ol, pre, dl, .table-wrap, .callout)
+  + :is(p, ul, ol, pre, dl, .table-wrap, .callout) {
+  margin-top: 1rem;
+}
+
+.olist {
+  counter-reset: olist;
+}
+
+.olist li {
+  position: relative;
+  padding-left: 2rem;
+  counter-increment: olist;
+}
+
+.olist li + li {
+  margin-top: 0.5rem;
+}
+
+.olist li::before {
+  position: absolute;
+  left: 0;
+  font-stretch: 66%;
+  font-weight: 800;
+  content: counter(olist);
+}
+
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.dtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.dtable th {
+  padding: 0.55rem 1rem 0.55rem 0;
+  border-bottom: 2px solid var(--ink);
+  font-weight: 700;
+  text-align: left;
+  vertical-align: bottom;
+}
+
+.dtable td {
+  padding: 0.6rem 1rem 0.6rem 0;
+  border-bottom: 1px solid var(--fog);
+  vertical-align: top;
+}
+
+.dtable td:first-child code {
+  white-space: nowrap;
+}
+
+.term-block {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  background: var(--slab);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  font-stretch: 80%;
+  font-variant-ligatures: none;
+  line-height: 1.65;
+}
+
+.term-block code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+
+.term-block .prompt {
+  color: var(--ash);
+  user-select: none;
+}
+
+.term-block .out {
+  color: var(--chalk);
+}
+
+.terms {
+  display: grid;
+  grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr);
+}
+
+.terms dt,
+.terms dd {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--fog);
+}
+
+.terms dt {
+  padding-right: 1.25rem;
+  font-weight: 700;
+}
+
+.callout {
+  max-width: 40rem;
+  padding: 1rem 1.25rem;
+  border-left: 4px solid var(--ink);
+  background: var(--mist);
+}
+
+.callout code {
+  background: var(--fog);
+}
+
+@media (max-width: 599px) {
+  .terms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .terms dd {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* A table turns into one block per row: the first cell leads, the others carry their column's
+     name, so three columns stay readable at phone width. */
+  .dtable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .dtable,
+  .dtable tbody,
+  .dtable tr,
+  .dtable td {
+    display: block;
+  }
+
+  .dtable tr {
+    padding: 0.8rem 0;
+    border-top: 1px solid var(--fog);
+  }
+
+  .dtable tr:first-child {
+    border-top: 2px solid var(--ink);
+  }
+
+  .dtable td {
+    padding: 0.15rem 0;
+    border: 0;
+  }
+
+  .dtable td:first-child {
+    font-weight: 700;
+  }
+
+  .dtable td + td[data-label]::before {
+    display: block;
+    color: var(--quiet);
+    font-size: 0.8125rem;
+    content: attr(data-label);
+  }
+}
+
+/* ------------------------------------------------------------------ Narrower windows */
+
+@media (max-width: 1180px) {
+  .docs {
+    grid-template-columns: 14rem minmax(0, 1fr);
+  }
+
+  .toc {
+    display: none;
+  }
+}
+
+@media (max-width: 999px) {
+  /* Hero at phone width is its own design: words on plain black, then the stage as a slab from
+     window edge to window edge with a band of the field above and below. */
+  .lead__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    min-height: 0;
+    padding: 1.5rem 0 0;
+  }
+
+  .lead__words {
+    padding: 0 var(--margin) 2.5rem;
+  }
+
+  h1 {
+    font-size: clamp(3.5rem, 17.4cqi, 7.5rem);
+  }
+
+  .stage {
+    padding: 5.6rem 0 6rem;
+  }
+
+  .gate {
+    max-width: none;
+  }
+
+  .gate__bar,
+  .gate__body,
+  .verdict {
+    padding-inline: var(--margin);
+  }
+
+  .points {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .order,
+  .rules__grid,
+  .closing__text,
+  .harnesses,
+  .demotion {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .closing__text .closing__links {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 1rem;
+  }
+
+  /* Scroll story at phone width: the graph is a narrow gutter, each artefact stands under its
+     text, and a bar pinned to the top says what just happened to the branch. */
+  .story[data-live] .strip {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem var(--margin);
+    background: var(--slab-2);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-stretch: 80%;
+    line-height: 1.6;
+    white-space: nowrap;
+  }
+
+  .strip__name {
+    overflow: hidden;
+    color: var(--ash);
+    text-overflow: ellipsis;
+  }
+
+  .story__head {
+    margin-bottom: 3rem;
+  }
+
+  .trail {
+    --gw: 2.9rem;
+    --mx: 0.3rem;
+    --bx: 1.55rem;
+    --ny: 1.05rem;
+    padding-top: 4rem;
+  }
+
+  .step {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 5rem;
+  }
+
+  .rider {
+    display: block;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-left: calc(var(--bx) - 0.55rem);
+    padding: 0;
+    background: var(--paper);
+  }
+
+  .rider[data-tone="red"] {
+    background: var(--hold);
+  }
+
+  .rider[data-tone="green"] {
+    background: var(--go);
+  }
+
+  .rider > * {
+    display: none;
+  }
+
+  .step--gate .leg__node {
+    left: calc(var(--bx) - 0.75rem);
+    width: 1.5rem;
+  }
+
+  .modules__list > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 800px) {
+  .docs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .doc {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .side {
+    position: static;
+    max-height: none;
+    background: var(--mist);
+  }
+
+  .side summary {
+    display: list-item;
+    padding: 0.8rem 1rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .side nav {
+    padding: 0.25rem 1rem 1.25rem;
+  }
+
+  .side a {
+    border-left-color: var(--stone);
+  }
+}
+
+@media (max-width: 719px) {
+  .top__nav {
+    gap: 1.1rem;
+  }
+
+  .top__nav a[href^="#"],
+  .top__nav a[href*="index.html#"] {
+    display: none;
+  }
+
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .board--one {
+    grid-template-columns: 1fr;
+  }
+
+  .verdict__word {
+    font-size: 1.5rem;
+  }
+
+  .verdict__why {
+    width: 100%;
+  }
+
+  .points {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+
+  .order__steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .order__n {
+    margin-bottom: 0.75rem;
+  }
+
+  .kv {
+    grid-template-columns: 4.6rem minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .job {
+    grid-template-columns: 4.4rem minmax(0, 1fr);
+  }
+
+  .job .st {
+    grid-column: 2;
+  }
+
+  .job--sub {
+    padding-left: 0;
+  }
+
+  .job--file {
+    grid-template-columns: 1.25rem minmax(0, 1fr);
+  }
+
+  .rules__table td {
+    display: block;
+    padding-right: 0;
+  }
+
+  .rules__table thead {
+    display: none;
+  }
+
+  .rules__table td:first-child {
+    width: auto;
+    padding-bottom: 0.3rem;
+    border-bottom: 0;
+  }
+
+  .rules__table td + td {
+    padding-top: 0;
+  }
+
+  /* Stairs at phone width: each level one bar, stepping in from the left. */
+  .stairs {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    gap: 1.75rem;
+  }
+
+  .stair {
+    display: block;
+  }
+
+  .stair__riser {
+    height: 3.75rem;
+    margin-left: calc(var(--n) * 1.5rem);
+  }
+
+  .stair--unlock .stair__riser::before {
+    width: 100%;
+    height: 7px;
+  }
+
+  .stair__text {
+    padding-top: 0.8rem;
+    padding-left: calc(var(--n) * 1.5rem);
+  }
+
+  .flow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 1.25rem;
+  }
+
+  .flow li {
+    padding: 0 0 1.1rem 2.75rem;
+  }
+
+  .flow li::before {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    left: 0.36rem;
+    width: 2px;
+    height: auto;
+  }
+
+  .flow li:last-child {
+    padding-bottom: 0;
+  }
+
+  .flow li:last-child::before {
+    right: auto;
+    bottom: auto;
+    height: 0.5rem;
+  }
+
+  .flow li::after {
+    top: 0.25rem;
+  }
+
+  .flow li.flow__gate::after {
+    top: 0.45rem;
+    left: -0.3rem;
+    width: 1.5rem;
+  }
+
+  .flow a::before {
+    display: inline;
+    margin-right: 0.6em;
+  }
+
+  .dstep {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem;
+  }
+
+  .dstep h3 {
+    margin-top: 0.9rem;
+  }
+
+  .pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ------------------------------------------------------------------ Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

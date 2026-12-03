@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How it works: Aletha docs</title>
+    <meta
+      name="description"
+      content="How a change moves from a ticket to the main branch under Aletha: seven steps, what happens in each, why, and what it rests on."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html" aria-current="page">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#ticket">Ticket</a></li>
+          <li><a href="#stop-gate">Stop gate</a></li>
+          <li><a href="#evidence">Evidence</a></li>
+          <li><a href="#review">Review</a></li>
+          <li><a href="#ci">CI</a></li>
+          <li><a href="#merge">Merge</a></li>
+          <li><a href="#corrections">Corrections</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>How it works</h1>
+          <p class="doc__lead">
+            A change moves from a ticket to the main branch through the same seven steps, whoever
+            writes it. Each step below says what happens, why it exists, what it rests on, and where
+            the change goes next.
+          </p>
+          <ol class="flow" aria-label="The seven steps in order">
+            <li><a href="#ticket">Ticket</a></li>
+            <li class="flow__gate"><a href="#stop-gate">Stop gate</a></li>
+            <li><a href="#evidence">Evidence</a></li>
+            <li><a href="#review">Review</a></li>
+            <li class="flow__gate"><a href="#ci">CI</a></li>
+            <li><a href="#merge">Merge</a></li>
+            <li><a href="#corrections">Corrections</a></li>
+          </ol>
+          <p class="doc__note">
+            A red stop gate or a red CI sends the change back to the agent on its branch. A green
+            change on allowed paths merges by itself; one on protected paths waits for the code
+            owner. Reverts and review findings feed the corrections.
+          </p>
+        </header>
+
+        <section class="dstep" id="ticket" aria-labelledby="ticket-title">
+          <h2 id="ticket-title"><span class="dstep__n">1</span> Ticket</h2>
+          <h3>What happens</h3>
+          <p>
+            A ticket states its goal, the files it may change and its proof criteria. Each criterion
+            is a command whose exit code proves it. The criteria are frozen when work starts, and
+            only a Ready ticket with closed blockers and no Scope overlap with work in flight
+            starts.
+          </p>
+          <h3>Why</h3>
+          <p class="dstep__why">
+            "Done" is defined before the code exists, and the agent cannot move it.
+          </p>
+          <h3>Rests on</h3>
+          <ul class="rests">
+            <li>
+              A GitHub issue with a goal, proof criteria <code>P1</code>, <code>P2</code>, … and a
+              scope
+            </li>
+            <li>
+              <code>tools/ticket.mjs start</code> in this repository, until the CLI takes the ticket
+              steps over
+            </li>
+          </ul>
+          <h3>Next</h3>
+          <p class="next"><a href="#stop-gate">Stop gate</a></p>
+        </section>
+
+        <section class="dstep" id="stop-gate" aria-labelledby="stop-gate-title">
+          <h2 id="stop-gate-title"><span class="dstep__n">2</span> Stop gate</h2>
+          <h3>What happens</h3>
+          <p>
+            When the agent tries to end its session, the harness's stop hook runs the static checks
+            of the gate, one row per check. A session on a ticket branch cannot end on a red gate.
+            After three red rounds the agent stops repairing and hands over to a human. The hook
+            leaves <code>test</code> out: the suite runs before every push and in CI.
+          </p>
+          <h3>Why</h3>
+          <p class="dstep__why">
+            An agent that reports success on a broken tree is the most common failure.
+          </p>
+          <h3>Rests on</h3>
+          <ul class="rests">
+            <li>
+              <code>aletha hook stop --harness claude</code>, with hooks for Claude Code, Cursor,
+              Codex and omp
+            </li>
+            <li><code>.aletha/gate.json</code>: the checks and their phase</li>
+          </ul>
+          <h3>Next</h3>
+          <p class="next"><a href="#evidence">Evidence</a></p>
+        </section>
+
+        <section class="dstep" id="evidence" aria-labelledby="evidence-title">
+          <h2 id="evidence-title"><span class="dstep__n">3</span> Evidence</h2>
+          <h3>What happens</h3>
+          <p>
+            For each proof criterion the agent runs
+            <code>aletha evidence run P1 "&lt;claim&gt;" -- &lt;command&gt;</code>, which records
+            the command, its exit code and its transcript. The gate's <code>evidence</code> check
+            stays red until every criterion has a captured, current proof. CI runs every proof again
+            on a clean checkout.
+          </p>
+          <h3>Why</h3>
+          <p class="dstep__why">A proof nobody can re-run is a claim.</p>
+          <h3>Rests on</h3>
+          <ul class="rests">
+            <li><code>aletha evidence</code></li>
+            <li><code>.aletha/evidence/&lt;ticket&gt;/</code>, with <code>evidence.json</code></li>
+            <li>gate check <code>evidence</code>, CI job <code>gate-exec</code></li>
+          </ul>
+          <h3>Next</h3>
+          <p class="next"><a href="#review">Review</a></p>
+        </section>
+
+        <section class="dstep" id="review" aria-labelledby="review-title">
+          <h2 id="review-title"><span class="dstep__n">4</span> Review</h2>
+          <h3>What happens</h3>
+          <p>
+            A second agent reviews the diff against a checklist. Every blocker and major finding is
+            fixed, ticketed or refused with a reason, on record. A code change does not ship without
+            this review.
+          </p>
+          <h3>Why</h3>
+          <p class="dstep__why">The author does not grade its own work.</p>
+          <h3>Rests on</h3>
+          <ul class="rests">
+            <li>gate check <code>review</code></li>
+            <li>the reviewer's checklist, a protected path</li>
+          </ul>
+          <h3>Next</h3>
+          <p class="next"><a href="#ci">CI</a></p>
+        </section>
+
+        <section class="dstep" id="ci" aria-labelledby="ci-title">
+          <h2 id="ci-title"><span class="dstep__n">5</span> CI</h2>
+          <h3>What happens</h3>
+          <p>
+            Two required jobs judge the pull request. <code>gate</code> runs the default branch's
+            gate tools and policy over the PR's tree and executes no PR code beyond protected
+            config. <code>gate-exec</code> runs the PR's tests and proofs without a token.
+          </p>
+          <h3>Why</h3>
+          <p class="dstep__why">
+            A pull request cannot loosen the gate that judges it: the gate never runs from the
+            working-tree code it checks.
+          </p>
+          <h3>Rests on</h3>
+          <ul class="rests">
+            <li>required checks <code>gate</code> and <code>gate-exec</code></li>
+            <li><code>aletha gate</code>, the same checks locally and in CI</li>
+          </ul>
+          <h3>Next</h3>
+          <p class="next"><a href="#merge">Merge</a></p>
+        </section>
+
+        <section class="dstep" id="merge" aria-labelledby="merge-title">
+          <h2 id="merge-title"><span class="dstep__n">6</span> Merge</h2>
+          <h3>What happens</h3>
+          <p>
+            A PR that stays inside the paths agents may change merges by itself when the checks are
+            green. Gates, hooks, workflows, lint config, policy and agent instructions are protected
+            paths; a PR that touches one waits for the code owner.
+          </p>
+          <h3>Why</h3>
+          <p class="dstep__why">Agents do not change their own gates.</p>
+          <h3>Rests on</h3>
+          <ul class="rests">
+            <li>
+              <code>agentPaths</code> in <code>.aletha/policy.json</code>, read by
+              <code>aletha policy</code>
+            </li>
+            <li><code>.github/CODEOWNERS</code> and the CI job <code>protected-paths</code></li>
+          </ul>
+          <h3>Next</h3>
+          <p class="next"><a href="#corrections">Corrections</a></p>
+        </section>
+
+        <section class="dstep" id="corrections" aria-labelledby="corrections-title">
+          <h2 id="corrections-title"><span class="dstep__n">7</span> Corrections</h2>
+          <h3>What happens</h3>
+          <p>
+            Review findings, reverts and workaround comments are collected. A mistake seen twice
+            becomes a class and gets a check in the lowest layer that can hold it: architecture,
+            then types, lint, test, and prose last. The check must fail on the earlier mistake
+            before it is accepted.
+          </p>
+          <h3>Why</h3>
+          <p class="dstep__why">A rule without an enforcer is a defect.</p>
+          <h3>Rests on</h3>
+          <ul class="rests">
+            <li><code>aletha correct</code></li>
+            <li>
+              <code>.aletha/corrections.jsonl</code> and the gate check <code>corrections</code>
+            </li>
+          </ul>
+          <h3>Next</h3>
+          <p class="next">
+            <a href="levels.html">Maturity levels</a>, where measured numbers decide how much merges
+            by itself.
+          </p>
+        </section>
+
+        <p class="doc__aside">
+          In this repository <code>tools/ticket.mjs</code> drives the ticket steps, and some checks
+          still run as scripts under <code>tools/</code> while they move into the CLI.
+        </p>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="first-day.html"><span>Previous</span> First day with <code>aletha init</code></a>
+          <a href="tickets.html"><span>Next</span> Tickets and proof criteria</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

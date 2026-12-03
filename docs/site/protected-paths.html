@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Protected paths: Aletha docs</title>
+    <meta
+      name="description"
+      content="Which files agents may change on their own and which wait for the code owner: the two lists in .aletha/policy.json, the generated CODEOWNERS, the CI check protected-paths and the ruleset on main."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 4h6v2H3zM3 7h10v2H3zM3 10h4v2H3z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body class="docs-page">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <a class="mark" href="index.html" aria-label="Aletha, home">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 2h9v3H1zM1 6.5h14v3H1zM1 11h6v3H1z" />
+        </svg>
+        Aletha
+      </a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="index.html#levels">Levels</a>
+        <a href="index.html#status">Status</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <details class="side" data-side>
+        <summary>Docs pages</summary>
+        <nav aria-label="Docs">
+          <h2>Start</h2>
+          <ul>
+            <li><a href="what-is.html">What Aletha is</a></li>
+            <li><a href="install.html">Install (pre-release)</a></li>
+            <li>
+              <a href="first-day.html">First day with <code>aletha init</code></a>
+            </li>
+          </ul>
+          <h2>Process</h2>
+          <ul>
+            <li><a href="docs.html">How it works</a></li>
+            <li><a href="tickets.html">Tickets and proof criteria</a></li>
+            <li><a href="gate.html">The gate</a></li>
+            <li><a href="evidence.html">Evidence</a></li>
+            <li><a href="review.html">Independent review</a></li>
+            <li><a href="protected-paths.html" aria-current="page">Protected paths</a></li>
+            <li><a href="corrections.html">Corrections</a></li>
+            <li><a href="levels.html">Maturity levels</a></li>
+          </ul>
+          <h2>Reference</h2>
+          <ul>
+            <li><a href="cli.html">CLI</a></li>
+            <li><a href="repository-files.html">Repository files</a></li>
+            <li><a href="glossary.html">Glossary</a></li>
+          </ul>
+        </nav>
+      </details>
+
+      <nav class="toc" aria-labelledby="toc-title" data-toc>
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#two-lists">Two lists</a></li>
+          <li><a href="#agent-paths">Paths agents may change</a></li>
+          <li><a href="#protected">Protected paths</a></li>
+          <li><a href="#matching">How files match</a></li>
+          <li><a href="#outcome">Inside or outside</a></li>
+          <li><a href="#codeowners">Generated CODEOWNERS</a></li>
+          <li><a href="#ci-check">The CI check</a></li>
+          <li><a href="#ruleset">The ruleset on main</a></li>
+          <li><a href="#why">Why</a></li>
+        </ol>
+      </nav>
+
+      <main id="main" class="doc">
+        <header class="doc__head">
+          <h1>Protected paths</h1>
+          <p class="doc__lead">
+            A green pull request merges by itself only when every file it touches is on a short list
+            of paths agents may change. Gates, hooks, workflows, configuration, policy and agent
+            instructions are protected: a PR that touches one waits for the code owner.
+          </p>
+        </header>
+
+        <section class="dsec" id="two-lists" aria-labelledby="two-lists-title">
+          <h2 id="two-lists-title">Two lists</h2>
+          <p>
+            Both lists live in <code>.aletha/policy.json</code>, next to <code>codeOwner</code>, the
+            GitHub login that merges what agents may not. Together they fail closed: a PR needs a
+            human unless every file it touches matches <code>agentPaths</code> and none matches
+            <code>protectedPaths</code>.
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">A file that</th>
+                  <th scope="col">Needs</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="A file that">
+                    matches <code>agentPaths</code> and no protected pattern
+                  </td>
+                  <td data-label="Needs">no human</td>
+                </tr>
+                <tr>
+                  <td data-label="A file that">
+                    matches a protected pattern, also inside <code>agentPaths</code>
+                  </td>
+                  <td data-label="Needs">the code owner</td>
+                </tr>
+                <tr>
+                  <td data-label="A file that">
+                    matches neither list, such as a new top-level folder or <code>.gitignore</code>
+                  </td>
+                  <td data-label="Needs">the code owner</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <code>aletha policy check</code> validates the file against its schema and refuses an
+            empty protected list.
+          </p>
+        </section>
+
+        <section class="dsec" id="agent-paths" aria-labelledby="agent-paths-title">
+          <h2 id="agent-paths-title">Paths agents may change</h2>
+          <p>The <code>agentPaths</code> of this repository, all ten:</p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Holds</th>
+                  <th scope="col">Pattern</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Holds">the product's code and tests</td>
+                  <td data-label="Pattern"><code>packages/**</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Holds">reference apps and test data</td>
+                  <td data-label="Pattern"><code>fixtures/**</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Holds">architecture notes</td>
+                  <td data-label="Pattern"><code>docs/**</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Holds">feature maps of the skills</td>
+                  <td data-label="Pattern"><code>.agents/skills/*/features/**</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Holds">reference pages of the skills</td>
+                  <td data-label="Pattern"><code>.agents/skills/*/references/**</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Holds">
+                    one driver per feature of the <code>verify-aletha</code> skill
+                  </td>
+                  <td data-label="Pattern">
+                    <code>.agents/skills/verify-aletha/drivers/*.mjs</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Holds">proof runs and review records</td>
+                  <td data-label="Pattern"><code>.aletha/evidence/**</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Holds">the correction queue</td>
+                  <td data-label="Pattern"><code>.aletha/corrections.jsonl</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Holds">
+                    the lint baseline, which the gate check <code>ratchet</code> lets only shrink
+                  </td>
+                  <td data-label="Pattern"><code>.aletha/baseline.json</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Holds">the front page of the repository</td>
+                  <td data-label="Pattern"><code>README.md</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            So a ticket that adds a CLI command, with its code, tests, driver, feature map and
+            fixtures, merges without a human.
+          </p>
+        </section>
+
+        <section class="dsec" id="protected" aria-labelledby="protected-title">
+          <h2 id="protected-title">Protected paths</h2>
+          <p>
+            The thirty <code>protectedPaths</code> of this repository, grouped by what they control.
+            The policy file lists them in one array; the groups are for reading.
+          </p>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Controls</th>
+                  <th scope="col">Patterns</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Controls">Workflows and merge rules</td>
+                  <td data-label="Patterns"><code>.github/**</code> <code>**/CODEOWNERS</code></td>
+                </tr>
+                <tr>
+                  <td data-label="Controls">The gate, the policy and this repository's tools</td>
+                  <td data-label="Patterns">
+                    <code>.aletha/policy.json</code> <code>.aletha/gate.json</code>
+                    <code>tools/**</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Controls">Hooks and harness settings</td>
+                  <td data-label="Patterns">
+                    <code>.githooks/**</code> <code>.claude/**</code> <code>.omp/**</code>
+                    <code>.mcp.json</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Controls">Lint, format, type and test configuration</td>
+                  <td data-label="Patterns">
+                    <code>**/eslint.config.*</code> <code>.prettierrc*</code>
+                    <code>.prettierignore</code> <code>.editorconfig</code>
+                    <code>.dependency-cruiser.cjs</code> <code>vitest.config.ts</code>
+                    <code>**/tsconfig*.json</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Controls">Dependencies and runtime</td>
+                  <td data-label="Patterns">
+                    <code>package.json</code> <code>fixtures/reference/*/package.json</code>
+                    <code>**/pnpm-workspace.yaml</code> <code>**/pnpm-lock.yaml</code>
+                    <code>**/.npmrc</code> <code>**/.pnpmfile.*</code> <code>.nvmrc</code>
+                    <code>**/.gitattributes</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Controls">What agents are told</td>
+                  <td data-label="Patterns">
+                    <code>**/AGENTS.md</code> <code>**/CLAUDE.md</code>
+                    <code>.agents/skills/*/SKILL.md</code>
+                    <code>.agents/skills/review-pr/references/**</code>
+                    <code>**/scripts/**</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Controls">The owner's product spec</td>
+                  <td data-label="Patterns"><code>docs/prd.md</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Several patterns were added after a mistake. The correction queue,
+            <code>.aletha/corrections.jsonl</code>, records two such classes: config files found
+            outside protection that changed what the gate checks, and agent instructions an
+            auto-merged PR could rewrite for every later session.
+          </p>
+        </section>
+
+        <section class="dsec" id="matching" aria-labelledby="matching-title">
+          <h2 id="matching-title">How files match</h2>
+          <ul class="rests">
+            <li>
+              Patterns know only <code>*</code>, <code>?</code> and <code>**</code>. Braces,
+              brackets and <code>!</code> are refused, so no pattern means more than it shows.
+            </li>
+            <li>
+              Protected patterns ignore case. A case-insensitive checkout writes
+              <code>Tools/x</code> into <code>tools/</code>, so the pattern must catch it.
+            </li>
+            <li>
+              <code>agentPaths</code> match case-sensitively and anchored, so
+              <code>Packages/x</code> is not admitted.
+            </li>
+            <li>
+              A protected pattern inside <code>agentPaths</code> wins. The reviewer's checklist,
+              <code>.agents/skills/review-pr/references/**</code>, needs the owner while every other
+              skill's <code>references/</code> stays an agent path.
+            </li>
+          </ul>
+        </section>
+
+        <section class="dsec" id="outcome" aria-labelledby="outcome-title">
+          <h2 id="outcome-title">Inside or outside</h2>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">Stage</th>
+                  <th scope="col">Every file on agent paths</th>
+                  <th scope="col">A file protected or unlisted</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Stage">CI check <code>protected-paths</code></td>
+                  <td data-label="Every file on agent paths">
+                    green; the bot approves the head commit it judged
+                  </td>
+                  <td data-label="A file protected or unlisted">
+                    red; label <code>protected-paths</code>, earlier bot approvals withdrawn
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Stage">Approval the ruleset needs</td>
+                  <td data-label="Every file on agent paths">
+                    the bot's, since no file has a code owner
+                  </td>
+                  <td data-label="A file protected or unlisted">
+                    the code owner's, for every owned file
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Stage">Merge</td>
+                  <td data-label="Every file on agent paths">
+                    auto-merge, squash, once the required checks are green
+                  </td>
+                  <td data-label="A file protected or unlisted">
+                    the ship step ends in <code>awaiting human merge</code>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The same verdict on a list of files, from the CLI; the files are examples:</p>
+          <pre
+            class="term-block"
+          ><code><span class="prompt">$</span> aletha gate protected-paths --files-from changed.txt
+<span class="out">protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+.gitignore ← (outside agentPaths)</span></code></pre>
+          <p>
+            A clean list prints <code>no protected paths touched (&lt;n&gt; files checked)</code>
+            and exits 0.
+          </p>
+        </section>
+
+        <section class="dsec" id="codeowners" aria-labelledby="codeowners-title">
+          <h2 id="codeowners-title">Generated CODEOWNERS</h2>
+          <p>
+            <code>.github/CODEOWNERS</code> is rendered from the policy, never written by hand:
+            everything owned by the code owner, then each agent path unowned, then each protected
+            pattern owned again. GitHub applies the last matching line, so the file gives the same
+            answer as the policy. The start of this repository's file:
+          </p>
+          <pre
+            class="term-block"
+          ><code><span class="out"># Generated from .aletha/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.
+# Regenerate: aletha gate codeowners &gt; .github/CODEOWNERS
+* @AlxBiermann
+/packages/**
+/fixtures/**
+…
+/.github/** @AlxBiermann
+/.githooks/** @AlxBiermann
+…</span></code></pre>
+          <ul class="rests">
+            <li><code>aletha gate codeowners</code> prints the file the policy implies.</li>
+            <li>
+              <code>aletha gate codeowners --check .github/CODEOWNERS</code> names the first line
+              that differs, and every file that is a case variant of a protected name inside
+              <code>agentPaths</code>, which no CODEOWNERS line can own.
+            </li>
+            <li>
+              The gate check <code>codeowners</code> runs that check, so a policy change without a
+              matching CODEOWNERS is red.
+            </li>
+          </ul>
+          <p>
+            GitHub reads CODEOWNERS from the PR's base branch, so a PR cannot exempt itself by
+            editing it.
+          </p>
+        </section>
+
+        <section class="dsec" id="ci-check" aria-labelledby="ci-check-title">
+          <h2 id="ci-check-title">The CI check <code>protected-paths</code></h2>
+          <p>
+            The workflow <code>.github/workflows/protected-paths.yml</code> runs on
+            <code>pull_request_target</code> and checks out the base branch only. It reads the PR's
+            file list from the API, old names of renamed files included, and matches it against the
+            base branch's policy. The PR's code is never checked out or run.
+          </p>
+          <ul class="rests">
+            <li>
+              A PR that changes the lists is judged by the old ones, because the policy comes from
+              the base.
+            </li>
+            <li>
+              The verdict belongs to one head commit; if the PR moves during the listing, the run
+              for the new head judges it.
+            </li>
+            <li>
+              A PR with 3000 or more files is refused, since the API lists no more; the fix is to
+              split it.
+            </li>
+            <li>
+              Only the two result lines count. Any other output, even with exit 0, fails the job.
+            </li>
+          </ul>
+        </section>
+
+        <section class="dsec" id="ruleset" aria-labelledby="ruleset-title">
+          <h2 id="ruleset-title">The ruleset on main</h2>
+          <p>
+            Native auto-merge merges as soon as GitHub finds a PR mergeable, so it is only as strong
+            as the ruleset on <code>main</code>. The expected ruleset is a protected file,
+            <code>.github/ruleset-main.json</code>:
+          </p>
+          <ul class="rests">
+            <li>no deletion, no force-push, linear history, squash merges only</li>
+            <li>
+              one approval, the code owner's review for owned files, approvals dismissed when the
+              diff changes, review threads resolved
+            </li>
+            <li>
+              required checks <code>gate</code>, <code>gate-exec</code> and
+              <code>workflow-lint</code>, up to date with <code>main</code>
+            </li>
+            <li>
+              one bypass: repository admins, for pull requests only, because a solo owner cannot
+              approve his own PR
+            </li>
+          </ul>
+          <p>
+            The ship step arms auto-merge only when the live rules match that file. A daily
+            workflow, <code>ruleset-drift</code>, compares them again and files an issue on any
+            difference. Only the owner applies a changed ruleset, with
+            <code>node tools/setup/github.mjs --apply</code> in his own terminal; agents act as a
+            GitHub App that has no permission to change it.
+          </p>
+        </section>
+
+        <section class="dsec" id="why" aria-labelledby="why-title">
+          <h2 id="why-title">Why agents do not change their own gates</h2>
+          <p>
+            Every other check judges what an agent wrote. Protected paths decide what judges it: the
+            checks, their configuration, the hooks that stop a session, the instructions an agent
+            reads at the start. If an agent could merge a change to those alone, one PR could loosen
+            the gate for every PR after it. So the rule holds at every
+            <a href="levels.html">maturity level</a>; more autonomy widens what merges by itself,
+            never who may change the rules.
+          </p>
+          <h3>Rests on</h3>
+          <ul class="rests">
+            <li>
+              <code>protectedPaths</code>, <code>agentPaths</code> and <code>codeOwner</code> in
+              <code>.aletha/policy.json</code>
+            </li>
+            <li>
+              <code>.github/CODEOWNERS</code>, the gate check <code>codeowners</code>, the CI check
+              <code>protected-paths</code>
+            </li>
+            <li>
+              <code>.github/ruleset-main.json</code> and the workflow <code>ruleset-drift</code>
+            </li>
+          </ul>
+          <h3>Next</h3>
+          <p class="next">
+            <a href="corrections.html">Corrections</a>, where a mistake seen twice becomes a check.
+          </p>
+        </section>
+
+        <p class="doc__aside">
+          In this repository the CI check still runs the script
+          <code>tools/gate/checks/protected-paths.mjs</code>, which gives the same verdicts as
+          <code>aletha gate protected-paths</code>, and <code>tools/ticket.mjs ship</code> arms
+          auto-merge. Auto-merge for PRs without protected paths is on from the first day, through
+          an owner's override in the policy; the product would unlock it at level 3.
+        </p>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a href="review.html"><span>Previous</span> Independent review</a>
+          <a href="corrections.html"><span>Next</span> Corrections</a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>Aletha, pre-release</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AlxBiermann/aletha">GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>
