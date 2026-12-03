@@ -57,7 +57,7 @@ export default function drive() {
   const s = (sha) => sha.slice(0, 7);
   expectExact({
     label:
-      "text: both window borders in, root, the day before and after out; evidence left out; a deleted path counted as gone",
+      "text: both window borders in, the day before and after out; evidence left out; a deleted path counted as gone",
     args: ["metrics", "hotspots", ...RANGE],
     cwd: repo,
     exit: 0,

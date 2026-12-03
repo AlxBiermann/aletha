@@ -21,14 +21,18 @@ const files = (sizes: Record<string, number>) =>
   Object.entries(sizes).map(([path, size]) => ({ path, size }));
 
 describe("hotspots", () => {
-  it("counts the changes from until − window + 1 to until, both days included, root and evidence left out", () => {
+  it("counts the changes from until − window + 1 to until, both days included, reverts in, root and evidence out", () => {
     const result = hotspots({
       commits: [
         commit(0, "2026-11-10T09:00:00Z", ["root.txt"]),
         commit(1, "2026-11-10T23:59:59Z", ["before.txt"]),
         commit(2, "2026-11-11T00:00:00Z", ["first.txt", ".aletha/evidence/2/P1.txt"]),
         commit(3, "2026-11-12T12:00:00Z", ["mid.txt", ".trellis/evidence/3/evidence.json"]),
-        commit(4, "2026-11-13T23:59:59Z", ["last.txt", "mid.txt"]),
+        // A revert is a change too: its paths count.
+        {
+          ...commit(4, "2026-11-13T23:59:59Z", ["last.txt", "mid.txt"]),
+          subject: 'Revert "change 3"',
+        },
         commit(5, "2026-11-14T00:00:00Z", ["after.txt"]),
       ],
       files: files({
