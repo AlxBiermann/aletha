@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 622,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the file-scoped comparison is unit-tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/ratchet.test.ts -t 'ratchet check --files'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/622/P1.txt",
+      "sourceHash": "342e448931ecbba3cf6bceb1362b3b9a9d65bccc0bf8597ba57aa18f8e0a3f3a",
+      "changeHash": "5a9d2ac1dd1b590f42e0601772f166e4be4adccf3a3b23e4f6ae3f8b98050b0d"
+    },
+    {
+      "id": "P2",
+      "claim": "the driver asserts whole --files outputs",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "ratchet check --files[\\s\\S]*drive ratchet: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/622/P2.txt",
+      "sourceHash": "342e448931ecbba3cf6bceb1362b3b9a9d65bccc0bf8597ba57aa18f8e0a3f3a",
+      "changeHash": "5a9d2ac1dd1b590f42e0601772f166e4be4adccf3a3b23e4f6ae3f8b98050b0d"
+    },
+    {
+      "id": "P3",
+      "claim": "--files with --base is refused",
+      "command": "node packages/cli/src/bin.ts ratchet check --files a.ts --eslint-json x.json --base main",
+      "expectExit": 1,
+      "expectOutput": "--files and --base",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/622/P3.txt",
+      "sourceHash": "342e448931ecbba3cf6bceb1362b3b9a9d65bccc0bf8597ba57aa18f8e0a3f3a",
+      "changeHash": "5a9d2ac1dd1b590f42e0601772f166e4be4adccf3a3b23e4f6ae3f8b98050b0d"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/622/P4.txt",
+      "sourceHash": "342e448931ecbba3cf6bceb1362b3b9a9d65bccc0bf8597ba57aa18f8e0a3f3a",
+      "changeHash": "5a9d2ac1dd1b590f42e0601772f166e4be4adccf3a3b23e4f6ae3f8b98050b0d"
+    }
+  ]
+}

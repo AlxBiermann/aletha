@@ -1,0 +1,1 @@
+ratchet check: --files and --base exclude each other; --files judges the listed files against their own baseline entries

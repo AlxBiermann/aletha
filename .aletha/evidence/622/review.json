@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 622,
+  "reviewer": "omp task Review622",
+  "changedHash": "5a9d2ac1dd1b590f42e0601772f166e4be4adccf3a3b23e4f6ae3f8b98050b0d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/ratchet.ts",
+      "line": 219,
+      "summary": "A listed path absent from the ESLint results (a typo, a directory, a file ESLint never linted) counts as passing and prints `ratchet check ok: 1 file(s) at or below the baseline`, so a per-edit row fails open; refuse (exit 1, naming each path) when a listed file is not among the linted files, and add the rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/ratchet.test.ts",
+      "line": 200,
+      "summary": "The 'unlisted file allowed 0' passing case uses `src/new.ts`, which is not in two-violations.json, so it locks in the fail-open behaviour instead of testing an unlisted linted file; use e.g. `TWO --files src/c.ts` (linted, no baseline entry) and assert the missing-path refusal instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/ratchet.test.ts",
+      "line": 198,
+      "summary": "The comment is wrong (ONE drops src/a.ts's violation; src/b.ts stays at its entry), so the 'count below the file's entry' case that P1 names is never tested; add `ONE --files src/a.ts` → exit 0, exactly `OK_ONE`, and fix the comment.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/ratchet.md",
+      "line": 73,
+      "summary": "The map's new bullet claims the `--admit-new-rules` refusal, the outside-path refusal, `update --files` being refused, measured-value judging and allowed-0 for unlisted files, but the driver only drives the pass, the fail and `--base`; add driver cases for the remaining claims (checklist 10).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/ratchet.ts",
+      "line": 199,
+      "summary": "An absolute `--files` path reached through a symlink (e.g. macOS /var vs /private/var, while `process.cwd()` is resolved) is refused as outside the working directory, and edit hooks usually pass absolute paths; resolve the path with realpath (falling back to its parent for a deleted file) before `toRepoPath`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/ratchet.ts",
+      "line": 226,
+      "summary": "With a schema 1 baseline `--files` silently skips measured values, where plain `check` prints `schemaNotice`; print the same notice before the ok line. Separately, `--files .` gets the misleading 'outside the working directory' refusal.",
+      "resolution": "fixed"
+    }
+  ]
+}

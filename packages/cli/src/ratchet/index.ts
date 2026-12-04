@@ -10,11 +10,12 @@ interface RatchetOptions {
   base?: string | undefined;
   admitNewRules?: true | undefined;
   measure?: true | undefined;
+  files?: string[] | undefined;
 }
 
 /**
  * `aletha ratchet check|update --eslint-json <file> [--baseline <file>] [--base <ref>]
- * [--admit-new-rules] [--measure]`.
+ * [--admit-new-rules] [--measure]`; `check` also takes `--files <path…>`.
  */
 export function ratchetCommand(): Command {
   const ratchet = new Command("ratchet").description(
@@ -40,10 +41,15 @@ export function ratchetCommand(): Command {
       .option(
         "--admit-new-rules",
         "with --base: accept counts above <ref>'s baseline for rules it does not know at all, naming each",
+      )
+      .option(
+        "--files <paths...>",
+        "judge only these files, each against its own baseline entries; only what is above it, no --base",
       ),
-  ).action(({ eslintJson, baseline, base, admitNewRules }: RatchetOptions) => {
+  ).action(({ eslintJson, baseline, base, admitNewRules, files }: RatchetOptions) => {
     const admit = admitNewRules === true;
-    process.exitCode = runRatchet("check", { eslintJson, baseline, base, admit, measure: false });
+    const run = { eslintJson, baseline, base, admit, measure: false, files };
+    process.exitCode = runRatchet("check", run);
   });
   withOptions(
     ratchet
