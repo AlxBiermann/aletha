@@ -86,9 +86,48 @@ function driveCounts(dir) {
     ],
   });
   expectBaseline(dir, "the refused update left the baseline byte-identical", initial);
+  driveFiles(dir);
   driveMessages(dir);
   driveRejects(dir);
   drivePaths(dir);
+}
+
+/**
+ * `check --files` on the baseline of `two-violations.json`: `three-violations.json` grows only
+ * `src/c.ts`, so `src/a.ts` alone passes and `src/c.ts` fails with nothing about other files or
+ * slack; `--base` is refused.
+ */
+function driveFiles(dir) {
+  const args = ["ratchet", "check", "--files"];
+  expectExact({
+    label:
+      "ratchet check --files: a listed file at its baseline passes; the grown file is not listed",
+    args: [...args, "src/a.ts", "--eslint-json", "three-violations.json"],
+    cwd: dir,
+    exit: 0,
+    out: "ratchet check ok: 1 file(s) at or below the baseline\n",
+  });
+  expectExact({
+    label: "ratchet check --files: a listed file above its baseline fails, only what is above it",
+    args: [...args, "src/c.ts", "src/a.ts", "--eslint-json", "three-violations.json"],
+    cwd: dir,
+    exit: 1,
+    out: [
+      "src/c.ts: prefer-const 1 > 0 allowed",
+      `  src/c.ts:2:5 ${MESSAGE}`,
+      "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id",
+      "fix: fix the new violation at its cause; the baseline only shrinks",
+      NEW_NOTE,
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "ratchet check --files with --base is refused",
+    args: [...args, "src/a.ts", "--eslint-json", "two-violations.json", "--base", BASE],
+    cwd: dir,
+    exit: 1,
+    out: "ratchet check: --files and --base exclude each other; --files judges the listed files against their own baseline entries\n",
+  });
 }
 
 /** Seven messages of one rule in one file, out of file order: five by position, then a count. */

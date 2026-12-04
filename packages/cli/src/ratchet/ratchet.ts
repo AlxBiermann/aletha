@@ -44,6 +44,8 @@ export interface RatchetRun {
   readonly base?: string | undefined;
   readonly admit: boolean;
   readonly measure: boolean;
+  /** `check --files`: judge only these files, each against its own baseline entries. */
+  readonly files?: readonly string[] | undefined;
 }
 
 /**
@@ -181,6 +183,52 @@ function compareBase(run: RatchetRun, branch: Baseline, counted: readonly string
     if (error instanceof RatchetFailure) throw new RatchetFailure([...counted, ...error.lines]);
     throw error;
   }
+}
+
+/** `map` with only the entries of `files`. */
+function onlyFiles<T>(map: ReadonlyMap<string, T>, files: ReadonlySet<string>): Map<string, T> {
+  return new Map([...map].filter(([file]) => files.has(file)));
+}
+
+/** The `--files` paths as repo-relative paths; refuses one outside the working directory. */
+function listedFiles(paths: readonly string[]): ReadonlySet<string> {
+  const root = process.cwd();
+  const files = new Set<string>();
+  const outside: string[] = [];
+  for (const path of paths) {
+    const file = toRepoPath(path, root);
+    if (file === null) outside.push(`  ${JSON.stringify(path)}`);
+    else files.add(file);
+  }
+  if (outside.length > 0) {
+    throw new RatchetFailure([
+      "ratchet check: --files: path(s) outside the working directory; run aletha from the directory ESLint ran in",
+      ...outside,
+    ]);
+  }
+  return files;
+}
+
+/**
+ * `check --files`: the listed files' counts against their own baseline entries (a file the
+ * baseline does not list is allowed 0 of each rule) and their measured values against their own
+ * recorded ones; results of other files are ignored. Reports only what is above the baseline: no
+ * base, no count below it.
+ */
+function checkFiles(run: RatchetRun, paths: readonly string[]): void {
+  const files = listedFiles(paths);
+  const linted = readLinted(run.eslintJson);
+  const baseline = readBaseline(run.baseline);
+  const { grown } = compareCounts(
+    onlyFiles(linted.counts, files),
+    onlyFiles(baseline.counts, files),
+  );
+  const allowed = baseline.values === null ? null : onlyFiles(baseline.values, files);
+  const sized = sizeChanges(onlyFiles(linted.values, files), allowed);
+  const scoped = { ...linted, ruleLess: linted.ruleLess.filter(({ file }) => files.has(file)) };
+  const counted = countedReport(scoped, baseline, { counts: grown, values: sized.grown });
+  if (counted.length > 0) throw new RatchetFailure(counted);
+  console.log(`ratchet check ok: ${String(files.size)} file(s) at or below the baseline`);
 }
 
 /**
@@ -350,8 +398,14 @@ function init(eslintJson: string, baselinePath: string): void {
  */
 function refuseUsage(
   action: "check" | "update" | "init",
-  { base, admit, measure }: RatchetRun,
+  { base, admit, measure, files }: RatchetRun,
 ): void {
+  const clash = base !== undefined ? "--base" : admit ? "--admit-new-rules" : null;
+  if (files !== undefined && clash !== null) {
+    throw new RatchetFailure([
+      `ratchet check: --files and ${clash} exclude each other; --files judges the listed files against their own baseline entries`,
+    ]);
+  }
   if (!admit) return;
   if (measure) {
     throw new RatchetFailure([
@@ -374,7 +428,8 @@ function refuseUsage(
 export function runRatchet(action: "check" | "update" | "init", run: RatchetRun): number {
   try {
     refuseUsage(action, run);
-    if (action === "check") check(run);
+    if (action === "check" && run.files !== undefined) checkFiles(run, run.files);
+    else if (action === "check") check(run);
     else if (action === "update") update(run);
     else init(run.eslintJson, run.baseline);
     return 0;

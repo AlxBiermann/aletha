@@ -1274,3 +1274,76 @@ describe("aletha ratchet: measured values", () => {
     expect(JSON.parse(rewritten)).toEqual(JSON.parse(text));
   });
 });
+
+describe("aletha ratchet check --files", () => {
+  const OK_ONE = "ratchet check ok: 1 file(s) at or below the baseline\n";
+
+  it("--files: judges a listed file against its own entries and ignores the results of the others", () => {
+    const dir = initialised();
+    // src/c.ts grew in THREE; src/a.ts stayed at its entry.
+    expect(ratchet(dir, "check", THREE, "--files", "src/a.ts")).toEqual({ code: 0, out: OK_ONE });
+    const grown = ratchet(dir, "check", THREE, "--files", "src/c.ts", "src/a.ts");
+    expect(grown.code).toBe(1);
+    expect(grown.out).toMatch(
+      /^src\/c\.ts: prefer-const 1 > 0 allowed\n {2}src\/c\.ts:2:5 .*\nratchet check failed: 1 count\(s\) above the baseline, 0 message\(s\) without a rule id\nfix: fix the new violation at its cause; the baseline only shrinks\n/,
+    );
+    expect(grown.out).not.toContain("below it");
+  });
+
+  it("--files: allows a file the baseline does not list 0 of each rule, and says nothing below the baseline", () => {
+    const dir = initialised();
+    // ONE drops src/b.ts's violation: a plain check would name the slack, --files does not.
+    expect(ratchet(dir, "check", ONE, "--files", "src/b.ts")).toEqual({ code: 0, out: OK_ONE });
+    expect(ratchet(dir, "check", TWO, "--files", "src/new.ts", "src/a.ts")).toEqual({
+      code: 0,
+      out: "ratchet check ok: 2 file(s) at or below the baseline\n",
+    });
+    expect(ratchet(dir, "check", THREE, "--files", "src/c.ts").out).toContain(
+      "src/c.ts: prefer-const 1 > 0 allowed",
+    );
+  });
+
+  it("--files: judges a measured value above the file's own recorded one, and only that file's", () => {
+    const dir = workspace();
+    copyFileSync(join(dir, "baseline-measured.json"), join(dir, BASELINE));
+    const grown = ratchet(dir, "check", "measured-complexity-grown.json", "--files", "src/a.js");
+    expect(grown.code).toBe(1);
+    expect(grown.out).toContain("src/a.js: complexity value 14 > 13 allowed\n");
+    expect(ratchet(dir, "check", "measured-complexity-grown.json", "--files", "src/c.js")).toEqual({
+      code: 0,
+      out: OK_ONE,
+    });
+  });
+
+  it("--files: reports a message without a rule id only for a listed file", () => {
+    const dir = initialised();
+    expect(ratchet(dir, "check", PARSE_ERROR, "--files", "src/a.ts")).toEqual({
+      code: 0,
+      out: OK_ONE,
+    });
+    const listed = ratchet(dir, "check", PARSE_ERROR, "--files", "src/c.ts");
+    expect(listed.code).toBe(1);
+    expect(listed.out).toContain("src/c.ts:4:12 no rule id: Parsing error: Unexpected token )\n");
+  });
+
+  it("--files: refuses --base, --admit-new-rules, a path outside the working directory and update --files", () => {
+    const dir = initialised();
+    const clash = (flag: string) =>
+      `ratchet check: --files and ${flag} exclude each other; --files judges the listed files against their own baseline entries\n`;
+    expect(ratchet(dir, "check", TWO, "--files", "src/a.ts", "--base", "main")).toEqual({
+      code: 1,
+      out: clash("--base"),
+    });
+    expect(ratchet(dir, "check", TWO, "--files", "src/a.ts", "--admit-new-rules")).toEqual({
+      code: 1,
+      out: clash("--admit-new-rules"),
+    });
+    expect(ratchet(dir, "check", TWO, "--files", "../x.ts")).toEqual({
+      code: 1,
+      out: 'ratchet check: --files: path(s) outside the working directory; run aletha from the directory ESLint ran in\n  "../x.ts"\n',
+    });
+    const update = ratchet(dir, "update", TWO, "--files", "src/a.ts");
+    expect(update.code).toBe(1);
+    expect(update.out).toContain("unknown option '--files'");
+  });
+});
