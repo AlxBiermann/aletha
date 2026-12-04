@@ -136,7 +136,10 @@ describe("planStopHook: the planned file calls the real stop hook", () => {
 type OmpResult = { continue: true; additionalContext: string } | undefined;
 type OmpHandler = (
   event: { stop_hook_active: boolean },
-  ctx: { cwd: string; sessionManager: { getSessionId: () => string } },
+  ctx: {
+    cwd: string;
+    sessionManager: { getSessionId: () => string; getSessionFile: () => string | undefined };
+  },
 ) => OmpResult;
 type OmpExtension = (pi: { on: (event: string, handler: OmpHandler) => void }) => void;
 
@@ -172,7 +175,9 @@ describe("planStopHook: the planned omp module", () => {
   it("registers the session_stop and tool_result handlers; stop lets main go and holds a ticket branch", async () => {
     const { dir, file } = repo("omp");
     const handler = await ompStopHandler(file);
-    const ctx = { cwd: dir, sessionManager: { getSessionId: () => "s1" } };
+    const session = join(REPO_ROOT, "fixtures/usage/omp-session.jsonl");
+    const manager = { getSessionId: () => "s1", getSessionFile: () => session };
+    const ctx = { cwd: dir, sessionManager: manager };
 
     expect(handler({ stop_hook_active: false }, ctx)).toBeUndefined();
 
@@ -180,6 +185,9 @@ describe("planStopHook: the planned omp module", () => {
     const held = handler({ stop_hook_active: false }, ctx);
     expect(held?.continue).toBe(true);
     expect(held?.additionalContext).toMatch(/^✔ always-green\n✖ always-red\n/);
+    // The module sends the session's file: the hook recorded its usage in the ticket's bundle.
+    const usage = readFileSync(join(dir, ".aletha/evidence/7/usage.jsonl"), "utf8");
+    expect(JSON.parse(usage)).toMatchObject({ session: "s1", harness: "omp" });
   });
 
   it("holds a fresh stop when the command gives no verdict, and lets a continued one end", async () => {
@@ -189,7 +197,10 @@ describe("planStopHook: the planned omp module", () => {
     const file = join(dir, "aletha.ts");
     writeFileSync(file, plan.content);
     const handler = await ompStopHandler(file);
-    const ctx = { cwd: dir, sessionManager: { getSessionId: () => "s1" } };
+    const ctx = {
+      cwd: dir,
+      sessionManager: { getSessionId: () => "s1", getSessionFile: () => undefined },
+    };
 
     expect(handler({ stop_hook_active: false }, ctx)).toEqual({
       continue: true,

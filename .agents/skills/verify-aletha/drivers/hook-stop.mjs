@@ -1,6 +1,6 @@
 // Driver of features/hook-stop.md: `aletha hook stop`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   BIN,
@@ -27,6 +27,7 @@ export const fixtures = [
   "hook/repo/red-cut-off.json",
   "hook/input/cursor-stop.json",
   "hook/input/codex-stop.json",
+  "usage/claude-transcript.jsonl",
 ];
 
 const REPO = "hook/repo";
@@ -525,9 +526,41 @@ function driveBudget(dir) {
   expectState(dir, counted, "that block counts as round 1");
 }
 
+/** The usage file of issue 7 in the ticket's bundle (#635). */
+const USAGE = ".aletha/evidence/7/usage.jsonl";
+
+/** Prints the usage file's lines and fails unless there are `count` and the last names `model`. */
+function expectUsage(dir, count, label) {
+  const path = join(dir, USAGE);
+  const text = existsSync(path) ? readFileSync(path, "utf8") : "";
+  const lines = text.split("\n").filter(Boolean);
+  console.log(`## ${label}\n$ cat ${USAGE}\n${text.trimEnd() || "(no usage file)"}`);
+  const last = lines.length === 0 ? null : JSON.parse(lines.at(-1));
+  if (lines.length !== count || last?.models?.[0]?.model !== "claude-opus-5-5") {
+    throw new DriveFailure(`${label}: expected ${count} line(s), the last for claude-opus-5-5`);
+  }
+  console.log("ok\n");
+}
+
+/**
+ * A stop on the ticket branch records the session's token usage from Claude Code's transcript in
+ * the bundle, whatever the verdict; a stop with the same totals adds no line.
+ */
+function driveUsage(dir) {
+  copyFileSync(join(FIXTURES, "usage/claude-transcript.jsonl"), join(dir, "transcript.jsonl"));
+  const stdin =
+    '{"session_id":"s-claude","transcript_path":"transcript.jsonl","stop_hook_active":false}';
+  const args = ["--harness", "claude", "--config", "green.json"];
+  expectHook({ label: "claude: a green stop on the ticket branch", args, dir, stdin, out: "" });
+  expectUsage(dir, 1, "the session's tokens per model are in the bundle's usage.jsonl");
+  expectHook({ label: "claude: the same session stops again", args, dir, stdin, out: "" });
+  expectUsage(dir, 1, "the same totals add no line");
+}
+
 export default function drive() {
   const steps = [driveHarnesses, driveRelease, driveRounds, driveAllow, driveFailures, driveNext];
-  for (const step of [...steps, driveHandoff, driveCursor, driveCodex, driveSkip, driveBudget]) {
+  const more = [driveHandoff, driveCursor, driveCodex, driveSkip, driveBudget, driveUsage];
+  for (const step of [...steps, ...more]) {
     withFixtures([REPO], (dir) => {
       ticketRepo(dir);
       step(dir);

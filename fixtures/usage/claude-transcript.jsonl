@@ -1,0 +1,4 @@
+{"type":"user","sessionId":"s-claude","message":{"role":"user","content":"probe"}}
+{"type":"assistant","sessionId":"s-claude","message":{"id":"msg_1","model":"claude-opus-5-5","role":"assistant","content":[{"type":"text","text":"a"}],"usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":100,"cache_creation_input_tokens":40}}}
+{"type":"assistant","sessionId":"s-claude","message":{"id":"msg_1","model":"claude-opus-5-5","role":"assistant","content":[{"type":"tool_use","name":"Read"}],"usage":{"input_tokens":10,"output_tokens":7,"cache_read_input_tokens":100,"cache_creation_input_tokens":40}}}
+{"type":"assistant","sessionId":"s-claude","message":{"id":"msg_2","model":"claude-haiku-4-5","role":"assistant","content":[],"usage":{"input_tokens":3,"output_tokens":2,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}

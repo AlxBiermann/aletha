@@ -5,7 +5,7 @@ covers:
   - "packages/cli/src/gate/protected-paths*"
   - "packages/cli/src/gate/agent-paths-cases.test.ts"
   - "packages/cli/src/gate/index.ts"
-last_verified: 2026-11-25
+last_verified: 2026-12-04
 status: verified
 ---
 
@@ -79,6 +79,8 @@ exits 1 naming `Packages/a.ts` and `.gitignore` as outside `agentPaths` and the 
 
 ## Gotchas
 
+- The policy key `usage` (#635: where the stop hook records token usage) is read by the same
+  `parsePolicy` and plays no part in which paths are protected.
 - `packages/cli/src/gate/index.ts` exports only what another module imports: an unread
   re-export is red in `gate:dead-code` (#114 removed `GateRunOptions`).
 - `aletha gate workflow` (#466) and `aletha gate publish` (#467) are registered in the same

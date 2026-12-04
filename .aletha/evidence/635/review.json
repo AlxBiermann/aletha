@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 635,
+  "reviewer": "omp task Review635",
+  "changedHash": "03756d186029e7b7e93ac9e20df717c1b03a8aaed0a3753dbb08cddf5b630d30",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "docs/architecture/usage.md",
+      "line": null,
+      "summary": "Lines written after the final commit never reach the merged bundle",
+      "resolution": "ticket:#640"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/policy.mjs",
+      "line": null,
+      "summary": "The Stage 0 policy validator does not check the new `usage` key",
+      "resolution": "ticket:#637"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/stop.mjs",
+      "line": null,
+      "summary": "This repo forwards every stop as omp, so Claude Code sessions will record nothing",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/usage.ts",
+      "line": null,
+      "summary": "The stop hook reads the policy and the branch a second time",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/usage.ts",
+      "line": null,
+      "summary": "A relative session-file path is resolved against the process cwd, not the hook's cwd",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/usage.test.ts",
+      "line": null,
+      "summary": "The 'verdict kept' test covers only a green stop",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/stop.ts",
+      "line": null,
+      "summary": "An internal gate error drops the ticket, so that stop records nothing",
+      "resolution": "wontfix: an internal error is a bug the stop reports; the next stop records the session's full totals, since lines carry cumulative totals"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/635/summary.md",
+      "line": null,
+      "summary": "#637's proof command does not run the policy twin's test",
+      "resolution": "fixed"
+    }
+  ]
+}

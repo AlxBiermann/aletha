@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 635,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The stop hook appends usage per stop, writes local with the opt-out, records nothing off a ticket branch or for Cursor and Codex, and keeps its verdict",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/usage.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/635/P1.txt",
+      "sourceHash": "4da8b9e568a86c17ae57834ac3378598b482d7cc24921e8834cc84b98e07ace2",
+      "changeHash": "03756d186029e7b7e93ac9e20df717c1b03a8aaed0a3753dbb08cddf5b630d30"
+    },
+    {
+      "id": "P2",
+      "claim": "A bundle with a broken usage.jsonl is refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/evidence.test.ts -t usage",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/635/P2.txt",
+      "sourceHash": "4da8b9e568a86c17ae57834ac3378598b482d7cc24921e8834cc84b98e07ace2",
+      "changeHash": "03756d186029e7b7e93ac9e20df717c1b03a8aaed0a3753dbb08cddf5b630d30"
+    },
+    {
+      "id": "P3",
+      "claim": "The driver records a usage line through aletha hook stop",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop",
+      "expectExit": 0,
+      "expectOutput": "usage\\.jsonl[\\s\\S]*drive hook-stop: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/635/P3.txt",
+      "sourceHash": "4da8b9e568a86c17ae57834ac3378598b482d7cc24921e8834cc84b98e07ace2",
+      "changeHash": "03756d186029e7b7e93ac9e20df717c1b03a8aaed0a3753dbb08cddf5b630d30"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/635/P4.txt",
+      "sourceHash": "4da8b9e568a86c17ae57834ac3378598b482d7cc24921e8834cc84b98e07ace2",
+      "changeHash": "03756d186029e7b7e93ac9e20df717c1b03a8aaed0a3753dbb08cddf5b630d30"
+    }
+  ]
+}
