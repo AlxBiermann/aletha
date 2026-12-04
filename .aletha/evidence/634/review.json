@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 634,
+  "reviewer": "omp task Review634",
+  "changedHash": "39ba47cc50d1c0c47e3fb2d02152cfb27f3913aab7c87668fb1e249963b6af58",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/session-usage.ts",
+      "line": null,
+      "summary": "Claude Code reports cost and calls outside the transcript; the reader drops both",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/session-usage.ts",
+      "line": null,
+      "summary": "Forked or moved omp sessions count the parent session's tokens again",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/usage.md",
+      "line": null,
+      "summary": "The doc misquotes the owner's money decision",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/session-usage.ts",
+      "line": null,
+      "summary": "Read-modify-write of one shared file loses lines when sessions stop at the same time",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/session-usage.ts",
+      "line": null,
+      "summary": "The duplicate-session issue leaves out the harness",
+      "resolution": "wontfix: repeated sessions are allowed now (append-only file), the issue no longer exists"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/session-usage.ts",
+      "line": null,
+      "summary": "The UsageFileError doc comment does not match what usageLine throws",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/usage.md",
+      "line": null,
+      "summary": "Model order differs when the cost-state line is read",
+      "resolution": "wontfix: no consumer depends on the model order; #636 sums per model and the order only affects display"
+    }
+  ]
+}
