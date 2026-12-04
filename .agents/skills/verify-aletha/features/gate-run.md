@@ -168,7 +168,8 @@ status: verified
   (`'` written `'\''`, a leading `-` prefixed `./`); matches without `changed`, or a `changed`
   command longer than 64 KiB (Linux refuses a `/bin/sh -c` argument over 128 KiB), → `run`. The
   files reach a check only through `{files}`. `--only` selects first, `--changed` then decides.
-- `--edited <path…>` (#621): only the selected rows with `edit` run; the others, built-ins
+- `--edited <path…>` (#621): only the selected rows with `edit` run (core `hasEdit`, which
+  `aletha hook edit` also uses, #623); the others, built-ins
   included, are not listed. Each path resolves against the working directory and is kept when it
   is a regular file inside the judged tree (`packages/cli/src/gate/run-edited.ts`): outside, missing,
   a directory or a symlink → dropped. A row with `files` gets the kept paths its globs match, one

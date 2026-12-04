@@ -59,17 +59,30 @@ describe("hook edit: codecs", () => {
     expect(parse("not json")).toEqual([]);
   });
 
-  it("omp: reads input.path and input.paths of edit, write and ast_edit, once each; nothing on isError or another tool", () => {
+  it("omp: reads input.path and input.paths of edit and write, once each; nothing for ast_edit, on isError or another tool", () => {
     const { parse } = EDIT_CODECS.omp;
     expect(parse(ompInput("edit", { path: "a.ts", paths: ["b.ts", "a.ts", 3] }))).toEqual([
       "a.ts",
       "b.ts",
     ]);
     expect(parse(ompInput("write", { path: "c.ts" }))).toEqual(["c.ts"]);
-    expect(parse(ompInput("ast_edit", { paths: ["d.ts"] }))).toEqual(["d.ts"]);
+    // A staged preview: the files change only through a later `resolve`.
+    expect(parse(ompInput("ast_edit", { paths: ["d.ts"] }))).toEqual([]);
     expect(parse(ompInput("edit", { path: "a.ts" }, true))).toEqual([]);
     expect(parse(ompInput("bash", { command: "ls" }))).toEqual([]);
     expect(parse("[]")).toEqual([]);
+  });
+
+  it("omp: without derived paths, reads the file headers of a hashline or apply_patch payload", () => {
+    const { parse } = EDIT_CODECS.omp;
+    const hashline = "[src/a.ts#1A2B]\nPUT 1.=1:\n+x\n[src/b.ts#C3D4]\nCUT 2.=3\n";
+    expect(parse(ompInput("edit", { input: hashline }))).toEqual(["src/a.ts", "src/b.ts"]);
+    const patch =
+      "*** Begin Patch\n*** Update File: src/c.ts\n@@\n-a\n+b\n*** Add File: d.ts\n+x\n*** End Patch\n";
+    expect(parse(ompInput("edit", { input: patch }))).toEqual(["src/c.ts", "d.ts"]);
+    // Derived paths win over the payload.
+    expect(parse(ompInput("edit", { path: "e.ts", input: hashline }))).toEqual(["e.ts"]);
+    expect(parse(ompInput("edit", { input: "PUT 1.=1:\n+[not#ABCD] a header\n" }))).toEqual([]);
   });
 
   it("renders context in each harness's field, and silence as its empty answer", () => {
@@ -102,6 +115,22 @@ describe("hook edit: the case table", () => {
     expect(await hook("claude", claudeInput("Read", { file_path: "a" }), unreachable)).toEqual({
       stdout: "",
       stderr: "",
+    });
+  });
+
+  it("unreadable stdin and a failure that is no gate refusal say nothing to the agent and name the cause on stderr", async () => {
+    expect(await hook("omp", "nope", unreachable)).toEqual({
+      stdout: "{}\n",
+      stderr: "aletha hook edit: stdin is no JSON; nothing run\n",
+    });
+    expect(await hook("claude", "[1]", unreachable)).toEqual({
+      stdout: "",
+      stderr: "aletha hook edit: stdin is no JSON object; nothing run\n",
+    });
+    const crash: Runner = () => Promise.reject(new Error("spawn failed"));
+    expect(await hook("omp", ompInput("edit", { path: "src/todo.txt" }), crash)).toEqual({
+      stdout: "{}\n",
+      stderr: "aletha hook edit: Error: spawn failed\n",
     });
   });
 

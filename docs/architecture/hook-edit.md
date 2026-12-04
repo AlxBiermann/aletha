@@ -14,15 +14,22 @@ edit that caused them, while the agent still holds the change in mind.
 - **A codec per harness, as for the stop hook.** Each reads the harness's post-edit event and
   writes its answer. Claude Code's `PostToolUse` names the file in `tool_input.file_path`
   (`notebook_path` for `NotebookEdit`); a failed call carries the error text as `tool_response`
-  and edits nothing. omp's `tool_result` names the files in `input.path` and `input.paths`, with
-  `isError` for a failed call. Both harnesses take the findings as context next to the tool result
+  and edits nothing. omp's `tool_result` names the files in `input.path` and `input.paths`, which
+  omp derives for an `edit` (omp's hooks documentation, "Tool events"), with `isError` for a failed call; without them the
+  codec reads the file headers of the edit payload itself (`[PATH#TAG]` in hashline mode,
+  `*** Update File:` in `apply_patch` mode). omp's `ast_edit` is left out: its result is a staged
+  preview with the files unchanged, and the write that `resolve` does later emits no `ast_edit`
+  result, so linting it would judge the old content; the stop hook still judges what `resolve`
+  wrote. Both harnesses take the findings as context next to the tool result
   (`hookSpecificOutput.additionalContext`, `additionalContext`), never as a block: the edit has
   happened, and blocking a tool result would only hide it. Cursor and Codex get no edit codec yet.
 - **Silence is the common answer.** No edited file, no `edit` row, a green run: the harness gets
-  its empty answer. The hook decides "no `edit` row" by reading the config before it runs, so it
-  never matches the text of `gate run --edited`'s refusal, which exits 1 like a red run. A missing
-  or invalid config, or a refused run, is no finding about the edit: it goes to stderr, which the
-  harness logs and the agent does not see.
+  its empty answer. The hook decides "no `edit` row" by reading the config before it runs, with
+  the core's `hasEdit`, the predicate `gate run --edited` selects with, so it never matches the
+  text of that run's refusal, which exits 1 like a red run. Unreadable stdin, a missing or invalid
+  config, a refused run and any other failure are no finding about the edit: one line goes to
+  stderr, which the harness logs and the agent does not see, and the hook exits 0, because a hook
+  that failed must not stop the harness after an edit that already happened.
 - **What the agent reads.** `aletha: format and lint on the files you just edited`, then the gate
   report, capped as the stop hook caps its reason, and the rows the budget cut off when nothing
   that finished was red. The `fix:` lines of the rows carry the cause fix PRD J2 asks for.

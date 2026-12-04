@@ -93,6 +93,21 @@ export default function drive() {
       stdin: omp("edit", { path: "src/todo.txt" }, true),
       out: "{}\n",
     });
+    expectEdit({
+      label: "omp: a hashline edit without derived paths names its file in the payload's header",
+      args: ["--harness", "omp"],
+      dir,
+      stdin: omp("edit", { input: "[src/todo.txt#1A2B]\nPUT 1.=1:\n+a TODO here\n" }),
+      out: `${JSON.stringify({ additionalContext: RED })}\n`,
+    });
+    expectEdit({
+      label: "omp: stdin that is no JSON says nothing to the agent and names the cause on stderr",
+      args: ["--harness", "omp"],
+      dir,
+      stdin: "nope",
+      out: "{}\n",
+      err: "aletha hook edit: stdin is no JSON; nothing run\n",
+    });
     writeFileSync(
       join(dir, ".aletha/gate.json"),
       JSON.stringify({ schema: 1, checks: [{ id: "full", run: "exit 0" }] }),

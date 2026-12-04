@@ -1,5 +1,6 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { hasEdit } from "@aletha/core";
 import type { GateCheck } from "@aletha/core";
 import { GateRefusal } from "./run-config.ts";
 
@@ -41,7 +42,7 @@ export function refuseEdited({ edited, changed, fix, phase }: EditedFlags): void
  * nothing is refused: a run over the edited files that checks nothing is no green.
  */
 export function editChecks(selected: readonly GateCheck[]): readonly GateCheck[] {
-  const checks = selected.filter((check) => !("use" in check) && check.edit !== undefined);
+  const checks = selected.filter(hasEdit);
   if (checks.length > 0) return checks;
   const ids = selected.map((check) => check.id).join(", ");
   throw new GateRefusal(`gate: --edited: no selected check has an edit command (${ids})`);
