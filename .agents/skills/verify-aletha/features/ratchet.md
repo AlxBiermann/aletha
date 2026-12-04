@@ -135,14 +135,17 @@ status: verified
   line. A schema 1 base under a schema 2 baseline compares counts only (the change that writes
   the values). A schema 1 baseline over a schema 2 base fails with
   `ratchet check failed: <path> is schema 1 and <ref>:<repo path> is schema 2: the measured values would be dropped`.
-- `ratchet check --files <path…>` (#622): judges only the listed files (repo-relative, from the
-  working directory), each against its own baseline entries (a file it does not list is allowed 0
-  of each rule) and its own measured values; ESLint results and messages without a rule id of
-  other files are ignored. Only what is above the baseline is reported, in the offender format,
-  then `fix:`; green prints `ratchet check ok: <n> file(s) at or below the baseline`, with no
-  "below it" note and no base comparison. Refused (exit 1): with `--base` or `--admit-new-rules`
-  (`ratchet check: --files and --base exclude each other; …`), a path outside the working
-  directory (each named), and `ratchet update --files` (commander's `unknown option`).
+- `ratchet check --files <path…>` (#622): judges only the listed files (from the working
+  directory, symlinks of the nearest existing ancestor resolved), each against its own baseline
+  entries (a linted file it does not list is allowed 0 of each rule) and its own measured values;
+  ESLint results and messages without a rule id of other files are ignored. Only what is above
+  the baseline is reported, in the offender format, then `fix:`; green prints
+  `ratchet check ok: <n> file(s) at or below the baseline` (after the schema 1 notice for a
+  baseline without values), with no "below it" note and no base comparison. Refused (exit 1):
+  with `--base` or `--admit-new-rules` (`ratchet check: --files and --base exclude each other; …`),
+  a path not inside the working directory, a listed file ESLint did not lint
+  (`ratchet check: --files: not among the files ESLint linted …`, each named), and
+  `ratchet update --files` (commander's `unknown option`).
 
 ## How to get to it (user POV)
 
@@ -188,8 +191,9 @@ right under it and the unknown-rule line naming `--admit-new-rules` after the `f
 `update` on them exits 1 with the same two lines and leaves the baseline byte-identical; then
 `check --files src/a.ts` on three violations passes (`ratchet check ok: 1 file(s) at or below the
 baseline`), `check --files src/c.ts src/a.ts` fails with exactly the `src/c.ts` offender, its
-message, the summary, the `fix:` and the unknown-rule lines, and `--files` with `--base` is
-refused; a copy of
+message, the summary, the `fix:` and the unknown-rule lines, `--files src/c.ts` on two
+violations passes (linted, no baseline entry), `src/typo.ts` (not linted) and `../x.ts` are
+refused, and `--files` with `--base` or `--admit-new-rules` is refused; a copy of
 the three-violation fixture with seven `src/c.ts` messages out of order lists the first five by
 line and column, then `  … 2 more`; `check` on the parse error exits 1 naming file, line and
 column; a second `--init` exits 1. It then rewrites the one-violation fixture with absolute paths

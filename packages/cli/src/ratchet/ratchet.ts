@@ -1,5 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   RatchetInputError,
   admitNewRules,
@@ -61,6 +69,8 @@ function toRepoPath(filePath: string, root: string): string | null {
 
 interface Linted {
   readonly files: number;
+  /** The repo-relative paths ESLint reported, with or without messages. */
+  readonly names: ReadonlySet<string>;
   readonly counts: ViolationCounts;
   readonly values: MeasuredValues;
   readonly ruleLess: readonly RuleLessMessage[];
@@ -96,8 +106,10 @@ function readLinted(path: string): Linted {
   }
   const { values, unreadable } = measureViolations(files);
   if (unreadable.length > 0) throw new RatchetFailure(unreadableLines(unreadable));
+  const names = new Set(files.map(({ file }) => file));
   return {
-    files: new Set(files.map(({ file }) => file)).size,
+    files: names.size,
+    names,
     ...countViolations(files),
     values,
     messages: indexMessages(files),
@@ -190,19 +202,39 @@ function onlyFiles<T>(map: ReadonlyMap<string, T>, files: ReadonlySet<string>): 
   return new Map([...map].filter(([file]) => files.has(file)));
 }
 
-/** The `--files` paths as repo-relative paths; refuses one outside the working directory. */
+/**
+ * `path` resolved against `root` with the symlinks of its nearest existing ancestor resolved, so
+ * an absolute path through a link (macOS's `/var`) meets the resolved working directory, also for
+ * a file that is not on disk.
+ */
+function realPath(path: string, root: string): string {
+  let existing = resolve(root, path);
+  const rest: string[] = [];
+  for (;;) {
+    try {
+      return join(realpathSync(existing), ...rest);
+    } catch {
+      const parent = dirname(existing);
+      if (parent === existing) return resolve(root, path);
+      rest.unshift(basename(existing));
+      existing = parent;
+    }
+  }
+}
+
+/** The `--files` paths as repo-relative paths; refuses one that is no file path inside the working directory. */
 function listedFiles(paths: readonly string[]): ReadonlySet<string> {
   const root = process.cwd();
   const files = new Set<string>();
   const outside: string[] = [];
   for (const path of paths) {
-    const file = toRepoPath(path, root);
+    const file = toRepoPath(realPath(path, root), root);
     if (file === null) outside.push(`  ${JSON.stringify(path)}`);
     else files.add(file);
   }
   if (outside.length > 0) {
     throw new RatchetFailure([
-      "ratchet check: --files: path(s) outside the working directory; run aletha from the directory ESLint ran in",
+      "ratchet check: --files: path(s) not inside the working directory; run aletha from the directory ESLint ran in",
       ...outside,
     ]);
   }
@@ -210,14 +242,28 @@ function listedFiles(paths: readonly string[]): ReadonlySet<string> {
 }
 
 /**
+ * Refuses listed files ESLint did not report: a typo, a directory or a file the run left out
+ * would otherwise pass as clean.
+ */
+function refuseUnlinted(files: ReadonlySet<string>, linted: Linted): void {
+  const unlinted = [...files].filter((file) => !linted.names.has(file));
+  if (unlinted.length === 0) return;
+  throw new RatchetFailure([
+    "ratchet check: --files: not among the files ESLint linted (a typo, a directory, or a file the ESLint run left out); lint each listed file",
+    ...unlinted.map((file) => `  ${JSON.stringify(file)}`),
+  ]);
+}
+
+/**
  * `check --files`: the listed files' counts against their own baseline entries (a file the
  * baseline does not list is allowed 0 of each rule) and their measured values against their own
  * recorded ones; results of other files are ignored. Reports only what is above the baseline: no
- * base, no count below it.
+ * base, no count below it. Every listed file must be among the linted ones.
  */
 function checkFiles(run: RatchetRun, paths: readonly string[]): void {
   const files = listedFiles(paths);
   const linted = readLinted(run.eslintJson);
+  refuseUnlinted(files, linted);
   const baseline = readBaseline(run.baseline);
   const { grown } = compareCounts(
     onlyFiles(linted.counts, files),
@@ -228,6 +274,7 @@ function checkFiles(run: RatchetRun, paths: readonly string[]): void {
   const scoped = { ...linted, ruleLess: linted.ruleLess.filter(({ file }) => files.has(file)) };
   const counted = countedReport(scoped, baseline, { counts: grown, values: sized.grown });
   if (counted.length > 0) throw new RatchetFailure(counted);
+  if (baseline.values === null) console.log(schemaNotice(run.baseline));
   console.log(`ratchet check ok: ${String(files.size)} file(s) at or below the baseline`);
 }
 

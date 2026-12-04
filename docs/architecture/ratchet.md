@@ -103,16 +103,22 @@
     branch from before the baseline). A base without the file passes with `no baseline at`:
     that is the PR that introduces it (#54), on which `main`'s judge does not run the check.
 - **The ratchet over named files (#622).** The thresholds reach the agent at stop, not at the edit
-  that crossed one (Tornhill's per-edit loop, "AI-friendly Code"). `aletha ratchet check --files
-<path…> --eslint-json <file>` judges the listed files alone: their counts against their own
-  baseline entries (a file the baseline does not list is allowed 0 of each rule), their measured
-  values against their own recorded ones, and their messages without a rule id; ESLint results
-  of other files are ignored. It reports only what is above the baseline, in `check`'s offender
-  format with its `fix:` lines, and ends green with
-  `ratchet check ok: <n> file(s) at or below the baseline`: no `--base` comparison and no
-  "below it" note, both of which only mean something over the whole tree. Refused, nothing
-  judged: `--files` with `--base` or `--admit-new-rules`, a path outside the working directory,
-  and `ratchet update --files` (no such option). A per-edit row runs it (#624).
+  that crossed one (Tornhill's per-edit loop, "AI-friendly Code").
+  `aletha ratchet check --files <path…> --eslint-json <file>` judges the listed files alone:
+  their counts against their own baseline entries (a file the baseline does not list is allowed
+  0 of each rule), their measured values against their own recorded ones, and their messages
+  without a rule id; ESLint results of other files are ignored. A listed path is resolved through
+  its nearest existing directory's symlinks, so an absolute path through a link (an edit hook's
+  `/var/…` on macOS) still meets the resolved working directory. Every listed file must be among
+  the files ESLint reported: a typo, a directory or a file the ESLint run left out is refused,
+  never passed as clean, so a per-edit row cannot fail open. It reports only what is above the
+  baseline, in `check`'s offender format with its `fix:` lines, and ends green with
+  `ratchet check ok: <n> file(s) at or below the baseline` (after `check`'s schema 1 notice for a
+  baseline without measured values): no `--base` comparison and no "below it" note, both of
+  which only mean something over the whole tree. Refused, nothing judged: `--files` with
+  `--base` or `--admit-new-rules`, a path not inside the working directory, a listed file
+  ESLint did not lint, and `ratchet update --files` (no such option). A per-edit row runs it
+  (#624).
   - **Cost, measured on 2026-12-04 on an Apple M4.** One ESLint run with `eslint.config.ratchet.js`
     over one file of this repo takes 0.6 to 0.9 s (`packages/core/src/metrics.ts`,
     `packages/cli/src/gate/run.ts`, `packages/core/src/metrics-hotspots.ts`, three runs each);

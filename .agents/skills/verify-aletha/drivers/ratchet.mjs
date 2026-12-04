@@ -128,6 +128,35 @@ function driveFiles(dir) {
     exit: 1,
     out: "ratchet check: --files and --base exclude each other; --files judges the listed files against their own baseline entries\n",
   });
+  expectExact({
+    label:
+      "ratchet check --files: a linted file without a baseline entry is allowed 0 of each rule",
+    args: [...args, "src/c.ts", "--eslint-json", "two-violations.json"],
+    cwd: dir,
+    exit: 0,
+    out: "ratchet check ok: 1 file(s) at or below the baseline\n",
+  });
+  expectExact({
+    label: "ratchet check --files: a listed file ESLint did not lint is refused, not passed",
+    args: [...args, "src/typo.ts", "--eslint-json", "two-violations.json"],
+    cwd: dir,
+    exit: 1,
+    out: 'ratchet check: --files: not among the files ESLint linted (a typo, a directory, or a file the ESLint run left out); lint each listed file\n  "src/typo.ts"\n',
+  });
+  expectExact({
+    label: "ratchet check --files: a path outside the working directory is refused",
+    args: [...args, "../x.ts", "--eslint-json", "two-violations.json"],
+    cwd: dir,
+    exit: 1,
+    out: 'ratchet check: --files: path(s) not inside the working directory; run aletha from the directory ESLint ran in\n  "../x.ts"\n',
+  });
+  expectExact({
+    label: "ratchet check --files with --admit-new-rules is refused",
+    args: [...args, "src/a.ts", "--eslint-json", "two-violations.json", ADMIT],
+    cwd: dir,
+    exit: 1,
+    out: "ratchet check: --files and --admit-new-rules exclude each other; --files judges the listed files against their own baseline entries\n",
+  });
 }
 
 /** Seven messages of one rule in one file, out of file order: five by position, then a count. */

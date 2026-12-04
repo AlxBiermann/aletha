@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parseBaseline, serializeBaseline } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -1290,17 +1290,44 @@ describe("aletha ratchet check --files", () => {
     expect(grown.out).not.toContain("below it");
   });
 
-  it("--files: allows a file the baseline does not list 0 of each rule, and says nothing below the baseline", () => {
+  it("--files: allows a linted file the baseline does not list 0 of each rule, and says nothing below the baseline", () => {
     const dir = initialised();
-    // ONE drops src/b.ts's violation: a plain check would name the slack, --files does not.
-    expect(ratchet(dir, "check", ONE, "--files", "src/b.ts")).toEqual({ code: 0, out: OK_ONE });
-    expect(ratchet(dir, "check", TWO, "--files", "src/new.ts", "src/a.ts")).toEqual({
+    // ONE drops src/a.ts's violation: a plain check would name the slack, --files does not.
+    expect(ratchet(dir, "check", ONE, "--files", "src/a.ts")).toEqual({ code: 0, out: OK_ONE });
+    // src/c.ts is linted in TWO without a violation and has no baseline entry.
+    expect(ratchet(dir, "check", TWO, "--files", "src/c.ts", "src/a.ts")).toEqual({
       code: 0,
       out: "ratchet check ok: 2 file(s) at or below the baseline\n",
     });
     expect(ratchet(dir, "check", THREE, "--files", "src/c.ts").out).toContain(
       "src/c.ts: prefer-const 1 > 0 allowed",
     );
+  });
+
+  it("--files: refuses a listed file ESLint did not lint (a typo, a directory), naming each", () => {
+    const dir = initialised();
+    expect(ratchet(dir, "check", TWO, "--files", "src/a.ts", "src/typo.ts", "src")).toEqual({
+      code: 1,
+      out: 'ratchet check: --files: not among the files ESLint linted (a typo, a directory, or a file the ESLint run left out); lint each listed file\n  "src/typo.ts"\n  "src"\n',
+    });
+  });
+
+  it("--files: accepts an absolute path through a symlinked directory, and notes a schema 1 baseline", () => {
+    const dir = initialised();
+    const link = join(mkdtempSync(join(tmpdir(), "aletha-ratchet-link-")), "repo");
+    temps.push(dirname(link));
+    symlinkSync(realpathSync(dir), link);
+    expect(ratchet(dir, "check", TWO, "--files", join(link, "src", "a.ts"))).toEqual({
+      code: 0,
+      out: OK_ONE,
+    });
+    copyFileSync(join(dir, "baseline-two.json"), join(dir, BASELINE));
+    const old = ratchet(dir, "check", TWO, "--files", "src/a.ts");
+    expect(old.code).toBe(0);
+    expect(old.out).toMatch(
+      /^ratchet: baseline\.json is schema 1 and holds no measured values: .*\n/,
+    );
+    expect(old.out.endsWith(OK_ONE)).toBe(true);
   });
 
   it("--files: judges a measured value above the file's own recorded one, and only that file's", () => {
@@ -1338,9 +1365,9 @@ describe("aletha ratchet check --files", () => {
       code: 1,
       out: clash("--admit-new-rules"),
     });
-    expect(ratchet(dir, "check", TWO, "--files", "../x.ts")).toEqual({
+    expect(ratchet(dir, "check", TWO, "--files", "../x.ts", ".")).toEqual({
       code: 1,
-      out: 'ratchet check: --files: path(s) outside the working directory; run aletha from the directory ESLint ran in\n  "../x.ts"\n',
+      out: 'ratchet check: --files: path(s) not inside the working directory; run aletha from the directory ESLint ran in\n  "../x.ts"\n  "."\n',
     });
     const update = ratchet(dir, "update", TWO, "--files", "src/a.ts");
     expect(update.code).toBe(1);
