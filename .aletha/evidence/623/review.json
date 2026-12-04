@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 623,
+  "reviewer": "omp task Review623",
+  "changedHash": "392b9f89b9fa2d6d51fda2351decceb59d77093ea5403228c8a47a450987b166",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/hook/edit.ts",
+      "line": 83,
+      "summary": "omp's default edit mode (hashline) and its apply_patch/sloppy modes name files only in the `input.input` payload (`[PATH#TAG]` / `*** Update File:` headers), not `input.path`, so the hook runs nothing for omp's default edit (a temp-copy probe got `{}` for a hashline edit of src/todo.txt); parse the edited paths from those payloads, or have the omp codec contract take the paths from the tool result details, and add a test with a real hashline payload.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/hook/edit.ts",
+      "line": 68,
+      "summary": "omp's `ast_edit` result fires on a staged preview with files not yet modified (the write happens later through `resolve`, which emits no ast_edit result), so the hook lints pre-edit content and misses the change; drop `ast_edit` and handle the `resolve` result instead (or record the gap as a deviation in the ticket and summary).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/hook/edit.ts",
+      "line": 152,
+      "summary": "The ticket requires one stderr line naming the cause for unreadable stdin, but bad JSON reads as `{}` and the hook stays silent with no stderr (and no test or summary deviation covers it); tell bad JSON apart from a valid event that has no file, write `aletha hook edit: <cause>` to stderr, and add the case to edit.test.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/edit.ts",
+      "line": 109,
+      "summary": "`hasEditRow` duplicates the row filter of `editChecks` in gate/run-edited.ts and makes each edit read and parse the config twice; export one shared predicate from run-edited.ts and use it in both places.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/edit.ts",
+      "line": 156,
+      "summary": "Any error other than a GateRefusal is re-thrown, so the command exits non-zero, against the ticket's 'Exit 0 in every case'; catch it, write it as the stderr line, and answer with the codec's empty output.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/edit.ts",
+      "line": 101,
+      "summary": "`EditHookOptions.env` is never passed by any caller or test; remove it or wire it from index.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/edit.ts",
+      "line": 73,
+      "summary": "The payload fallback reads only the source of a move (hashline `MV DEST`, apply_patch `*** Move to:`), which no longer exists and is dropped, so a moved-and-edited file is never linted (probe: an Update+Move to a file with a TODO answered `{}`); also capture the destination.",
+      "resolution": "wontfix: `*** Move to:` is now read; a hashline `MV` names its destination in an operation inside a section, and this fallback only runs when omp gives no derived paths; recorded in the hook-edit map's Gotchas"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/edit.ts",
+      "line": 70,
+      "summary": "The fallback misses `sloppy` mode's `*** Edit File: path` headers, and omp's apply_patch custom-tool mode uses the wire name `apply_patch`, which is not in OMP_EDIT_TOOLS (not confirmed that this name reaches tool_result); add `Edit File` to PAYLOAD_PATHS and `apply_patch` to the tools if omp's event uses that name, or note both as gaps.",
+      "resolution": "wontfix: `*** Edit File:` is now read; the tool name `apply_patch` is not added because it is unconfirmed that it reaches tool_result; recorded in the hook-edit map's Gotchas"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/edit.ts",
+      "line": 184,
+      "summary": "`String(error)` can span several lines, breaking the 'one line on stderr' contract; keep only the first line or collapse newlines.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/edit.ts",
+      "line": 77,
+      "summary": "A `sloppy` `*** Edit File: <path> all` header (change every match) captures `<path> all`, which gate run --edited drops as missing, so that edit is not linted; strip a trailing ` all` from Edit File captures.",
+      "resolution": "wontfix: a trailing ` all` cannot be told apart from a file name with a space; only the sloppy-mode fallback without derived paths is affected, and a dropped path fails safe (nothing linted, the stop hook still judges it)"
+    }
+  ]
+}

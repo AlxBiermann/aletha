@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 623,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the codecs and the case table of hook edit are unit-tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/edit.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/623/P1.txt",
+      "sourceHash": "74a9733a8400dd15815f10b0b1d638dc2ddbf05c2509b5f6d0049306db3237c4",
+      "changeHash": "392b9f89b9fa2d6d51fda2351decceb59d77093ea5403228c8a47a450987b166"
+    },
+    {
+      "id": "P2",
+      "claim": "the driver asserts hook edit outputs for both harnesses",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs hook-edit",
+      "expectExit": 0,
+      "expectOutput": "additionalContext[\\s\\S]*fix: [\\s\\S]*drive hook-edit: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/623/P2.txt",
+      "sourceHash": "74a9733a8400dd15815f10b0b1d638dc2ddbf05c2509b5f6d0049306db3237c4",
+      "changeHash": "392b9f89b9fa2d6d51fda2351decceb59d77093ea5403228c8a47a450987b166"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/623/P3.txt",
+      "sourceHash": "74a9733a8400dd15815f10b0b1d638dc2ddbf05c2509b5f6d0049306db3237c4",
+      "changeHash": "392b9f89b9fa2d6d51fda2351decceb59d77093ea5403228c8a47a450987b166"
+    }
+  ]
+}
