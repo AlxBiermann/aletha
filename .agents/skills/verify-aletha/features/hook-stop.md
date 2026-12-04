@@ -101,12 +101,13 @@ status: verified
   content counts as none. Outside a git work tree it lives under the working directory.
 - Token usage (#635, `docs/architecture/usage.md`): on a ticket branch every stop that is not an
   abort appends the session's totals per model to `.aletha/evidence/<N>/usage.jsonl`, whatever the
-  verdict; with `"usage": "local"` in the policy to `.aletha/.cache/usage/<N>.jsonl`. Claude Code's
-  session file is the stdin's `transcript_path`, omp's the `session_file` its extension sends; the
-  session id is `session_id`. Cursor and Codex record nothing. No line is added when the
-  session's totals equal its last line, the session used no tokens, or stdin names no session
-  file; a session file that cannot be read or a broken usage file records nothing and adds one
-  stderr line such as `hook stop: token usage not recorded: line 1: not JSON`, the verdict unchanged.
+  verdict; with `"usage": "local"` in the policy to `.aletha/.cache/usage/<N>.jsonl`. The stdin
+  field decides the format: `transcript_path` is read as a Claude Code transcript, `session_file`
+  (sent by the omp extension) as an omp session file; the session id is `session_id`. Under
+  `--harness cursor` or `codex` nothing is recorded. No line is added when the session's totals
+  equal its last line, the session used no tokens, or stdin names no session file; a session file
+  that cannot be read or a broken usage file records nothing and adds one stderr line such as
+  `hook stop: token usage not recorded: line 1: not JSON`, the verdict unchanged.
 - Case table (`packages/cli/src/hook/hook.test.ts` proves every row; the driver drives the rows
   marked "driven"):
 

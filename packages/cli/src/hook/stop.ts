@@ -13,7 +13,7 @@ import {
   stopNext,
   stopRounds,
 } from "@aletha/core";
-import type { GateConfig, StopDecision, StopInput } from "@aletha/core";
+import type { GateConfig, Policy, StopDecision, StopInput } from "@aletha/core";
 import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { CODECS } from "./codecs.ts";
@@ -29,6 +29,7 @@ import {
 } from "./reason.ts";
 import { readStopState, saveStopState } from "./state.ts";
 import { recordUsage } from "./usage.ts";
+import type { UsageTicket } from "./usage.ts";
 
 export interface StopHookOptions {
   readonly harness: Harness;
@@ -115,14 +116,14 @@ function currentBranch(root: string, env: NodeJS.ProcessEnv): string | null {
   throw new HookFailure(`hook stop: \`git symbolic-ref HEAD\` failed: ${head.err}`);
 }
 
-/** `branchPrefix` of the work tree's policy; a missing or invalid policy fails with its problems. */
-function branchPrefix(root: string): string {
+/** The work tree's policy; a missing or invalid policy fails with its problems. */
+function policyOf(root: string): Policy {
   const path = join(root, DEFAULT_POLICY_PATH);
   if (!existsSync(path)) {
     throw new HookFailure(`hook stop: ${DEFAULT_POLICY_PATH} is missing`, POLICY_NEXT);
   }
   const read = readPolicyFile(path);
-  if ("policy" in read) return read.policy.branchPrefix;
+  if ("policy" in read) return read.policy;
   const problems = read.problems.map((problem) => `  ${problem}`);
   throw new HookFailure(
     [`hook stop: ${DEFAULT_POLICY_PATH} cannot be used:`, ...problems].join("\n"),
@@ -187,16 +188,20 @@ async function gateOutcome(
 
 /**
  * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker
- * (`gateOutcome`); any other branch passes.
+ * (`gateOutcome`); any other branch passes. `ticket`: the checked-out ticket and where its token
+ * usage goes (`recordUsage`), null off a ticket branch.
  */
 async function judge(root: string, options: StopHookOptions, runner: GateRunner) {
   const env = options.env ?? process.env;
-  const prefix = branchPrefix(root);
+  const policy = policyOf(root);
   const branch = currentBranch(root, env);
-  const issue = branch === null ? null : issueFromBranch(branch, prefix);
-  if (issue === null) return { kind: "pass" } as const;
-  if (existsSync(join(root, blockedMarkerPath(issue)))) return { kind: "pass" } as const;
-  return gateOutcome(root, issue, options, runner);
+  const issue = branch === null ? null : issueFromBranch(branch, policy.branchPrefix);
+  if (issue === null) return { outcome: { kind: "pass" } as const, ticket: null };
+  const ticket: UsageTicket = { issue, local: policy.usage === "local" };
+  if (existsSync(join(root, blockedMarkerPath(issue)))) {
+    return { outcome: { kind: "pass" } as const, ticket };
+  }
+  return { outcome: await gateOutcome(root, issue, options, runner), ticket };
 }
 
 /** Any failure as a red outcome: an expected one with its message, anything else as internal. */
@@ -209,14 +214,20 @@ function failed(error: unknown): Outcome {
   return { kind: "red", report, steps: failureSteps(ERROR_NEXT) };
 }
 
-/** The work tree (the cwd when there is none, for the state file) and the session's outcome. */
-async function locate(options: StopHookOptions, runner: GateRunner) {
+/**
+ * The work tree (the cwd when there is none, for the state file), the session's outcome, and the
+ * ticket when the branch is one (null after a failure).
+ */
+async function locate(
+  options: StopHookOptions,
+  runner: GateRunner,
+): Promise<{ root: string; outcome: Outcome; ticket: UsageTicket | null }> {
   let root = options.cwd ?? process.cwd();
   try {
     root = workTree(root, options.env ?? process.env);
-    return { root, outcome: await judge(root, options, runner) };
+    return { root, ...(await judge(root, options, runner)) };
   } catch (error) {
-    return { root, outcome: failed(error) };
+    return { root, outcome: failed(error), ticket: null };
   }
 }
 
@@ -297,9 +308,9 @@ export async function stopHook(
   if (stop.aborted === true) {
     return { stdout: codec.render({ block: false }), stderr: endLoop(options) };
   }
-  const { root, outcome } = await locate(options, runner);
-  const env = options.env ?? process.env;
-  const usage = recordUsage({ harness: options.harness, stdin: options.stdin, root, env });
+  const { root, outcome, ticket } = await locate(options, runner);
+  const cwd = options.cwd ?? process.cwd();
+  const usage = ticket === null ? "" : recordUsage({ ...options, cwd, root, ticket });
   const note = unguardedNote(outcome);
   if (note !== null) return { stdout: codec.render({ block: false }), stderr: `${usage}${note}` };
   const red = outcome.kind === "red";

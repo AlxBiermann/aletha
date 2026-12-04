@@ -81,11 +81,21 @@ const ompStdin = (file: string) =>
 const lines = (dir: string, path = BUNDLE_USAGE) =>
   readFileSync(join(dir, path), "utf8").split("\n").filter(Boolean);
 
+/** A plain folder as the work tree of ticket 7 (the recorder reads no git, no policy). */
+function tree(): string {
+  const dir = mkdtempSync(join(tmpdir(), "aletha-usage-tree-"));
+  dirs.push(dir);
+  return dir;
+}
+
+const TICKET = { issue: 7, local: false };
+const record = (stdin: string, root: string, harness: "claude" | "omp" = "claude") =>
+  recordUsage({ harness, stdin, cwd: root, root, ticket: TICKET, now: NOW });
+
 describe("recordUsage", () => {
   it("appends a Claude Code session's totals per model to the ticket's bundle", () => {
-    const dir = repo();
-    const stdin = claudeStdin(CLAUDE);
-    expect(recordUsage({ harness: "claude", stdin, root: dir, env: ENV, now: NOW })).toBe("");
+    const dir = tree();
+    expect(record(claudeStdin(CLAUDE), dir)).toBe("");
     expect(parseUsageFile(readFileSync(join(dir, BUNDLE_USAGE), "utf8"))).toEqual([
       {
         schema: 1,
@@ -115,19 +125,17 @@ describe("recordUsage", () => {
   });
 
   it("appends a new line only when the session's totals changed; the last line of each session counts", () => {
-    const dir = repo();
+    const dir = tree();
     const file = sessionFile(CLAUDE);
-    const record = (session = "s-claude") =>
-      recordUsage({ harness: "claude", stdin: claudeStdin(file, session), root: dir, env: ENV });
-    record();
-    record();
+    record(claudeStdin(file), dir);
+    record(claudeStdin(file), dir);
     expect(lines(dir)).toHaveLength(1);
     appendFileSync(
       file,
       '{"type":"assistant","message":{"id":"msg_9","model":"claude-opus-5-5","usage":{"input_tokens":1,"output_tokens":1}}}\n',
     );
-    record();
-    record("s-reviewer");
+    record(claudeStdin(file), dir);
+    record(claudeStdin(file, "s-reviewer"), dir);
     expect(lines(dir)).toHaveLength(3);
     const sessions = parseUsageFile(readFileSync(join(dir, BUNDLE_USAGE), "utf8"));
     expect(sessions.map(({ session, models }) => [session, models[0]?.input])).toEqual([
@@ -137,8 +145,8 @@ describe("recordUsage", () => {
   });
 
   it("records an omp session from its session_file, with omp's costs", () => {
-    const dir = repo();
-    expect(recordUsage({ harness: "omp", stdin: ompStdin(OMP), root: dir, env: ENV })).toBe("");
+    const dir = tree();
+    expect(record(ompStdin(OMP), dir, "omp")).toBe("");
     const [line] = parseUsageFile(readFileSync(join(dir, BUNDLE_USAGE), "utf8"));
     expect(line?.harness).toBe("omp");
     expect(line?.models.map(({ model, cost }) => [model, cost])).toEqual([
@@ -147,39 +155,45 @@ describe("recordUsage", () => {
     ]);
   });
 
-  it('writes to .aletha/.cache/usage/<N>.jsonl instead with "usage": "local" in the policy', () => {
-    const dir = repo("bot/7-probe", { usage: "local" });
-    recordUsage({ harness: "claude", stdin: claudeStdin(CLAUDE), root: dir, env: ENV });
+  it("reads the file by the field that names it: Claude Code's input forwarded as omp still records as claude", () => {
+    const dir = tree();
+    expect(record(claudeStdin(CLAUDE), dir, "omp")).toBe("");
+    expect(parseUsageFile(readFileSync(join(dir, BUNDLE_USAGE), "utf8"))[0]?.harness).toBe(
+      "claude",
+    );
+  });
+
+  it("writes to .aletha/.cache/usage/<N>.jsonl for a ticket whose policy keeps usage local", () => {
+    const dir = tree();
+    const ticket = { issue: 7, local: true };
+    recordUsage({ harness: "claude", stdin: claudeStdin(CLAUDE), cwd: dir, root: dir, ticket });
     expect(localUsagePath(7)).toBe(".aletha/.cache/usage/7.jsonl");
     expect(lines(dir, localUsagePath(7))).toHaveLength(1);
     expect(existsSync(join(dir, BUNDLE_USAGE))).toBe(false);
   });
 
-  it("records nothing off a ticket branch, for Cursor and Codex, or without the session file", () => {
-    const main = repo("main");
-    expect(
-      recordUsage({ harness: "claude", stdin: claudeStdin(CLAUDE), root: main, env: ENV }),
-    ).toBe("");
-    const dir = repo();
+  it("records nothing for Cursor and Codex or without the session file; resolves a relative one against cwd", () => {
+    const dir = tree();
     for (const harness of ["cursor", "codex"] as const) {
       const stdin = JSON.stringify({ session_id: "s", transcript_path: CLAUDE });
-      expect(recordUsage({ harness, stdin, root: dir, env: ENV })).toBe("");
+      expect(recordUsage({ harness, stdin, cwd: dir, root: dir, ticket: TICKET })).toBe("");
     }
-    const without = JSON.stringify({ session_id: "s-omp" });
-    expect(recordUsage({ harness: "omp", stdin: without, root: dir, env: ENV })).toBe("");
-    expect(existsSync(join(main, BUNDLE_USAGE)) || existsSync(join(dir, BUNDLE_USAGE))).toBe(false);
+    expect(record(JSON.stringify({ session_id: "s-omp" }), dir, "omp")).toBe("");
+    expect(existsSync(join(dir, BUNDLE_USAGE))).toBe(false);
+    const cwd = dirname(sessionFile(CLAUDE));
+    const stdin = claudeStdin("session.jsonl");
+    expect(recordUsage({ harness: "claude", stdin, cwd, root: dir, ticket: TICKET })).toBe("");
+    expect(lines(dir)).toHaveLength(1);
   });
 
   it("records nothing and says why for a missing session file or a broken usage file", () => {
-    const dir = repo();
-    const missing = claudeStdin(join(dir, "nope.jsonl"));
-    expect(recordUsage({ harness: "claude", stdin: missing, root: dir, env: ENV })).toMatch(
+    const dir = tree();
+    expect(record(claudeStdin(join(dir, "nope.jsonl")), dir)).toMatch(
       /^hook stop: token usage not recorded: ENOENT.*nope\.jsonl.*\n$/,
     );
     mkdirSync(dirname(join(dir, BUNDLE_USAGE)), { recursive: true });
     writeFileSync(join(dir, BUNDLE_USAGE), "not json\n");
-    const stdin = claudeStdin(CLAUDE);
-    expect(recordUsage({ harness: "claude", stdin, root: dir, env: ENV })).toBe(
+    expect(record(claudeStdin(CLAUDE), dir)).toBe(
       "hook stop: token usage not recorded: line 1: not JSON\n",
     );
     expect(lines(dir)).toEqual(["not json"]);
@@ -188,17 +202,43 @@ describe("recordUsage", () => {
 
 describe("stopHook: token usage", () => {
   it(
-    "records the usage of a stop on a ticket branch and keeps the verdict when recording fails",
+    "records on a ticket branch whatever the verdict, and keeps a red block when recording fails",
     SLOW,
     async () => {
       const dir = repo();
       const green = { harness: "claude", cwd: dir, env: ENV, config: "green.json" } as const;
-      const recorded = await stopHook({ ...green, stdin: claudeStdin(CLAUDE) });
-      expect(recorded).toEqual({ stdout: "", stderr: "" });
+      expect(await stopHook({ ...green, stdin: claudeStdin(CLAUDE) })).toEqual({
+        stdout: "",
+        stderr: "",
+      });
       expect(lines(dir)).toHaveLength(1);
-      const broken = await stopHook({ ...green, stdin: claudeStdin(join(dir, "gone.jsonl")) });
-      expect(broken.stdout).toBe("");
-      expect(broken.stderr).toMatch(/^hook stop: token usage not recorded: /);
+      const red = { ...green, config: "red.json" };
+      const recorded = await stopHook({ ...red, stdin: claudeStdin(CLAUDE, "s-red") });
+      expect(recorded.stdout).toMatch(
+        /^\{"decision":"block","reason":"✔ always-green\\n✖ always-red/,
+      );
+      expect(lines(dir)).toHaveLength(2);
+      const broken = await stopHook({
+        ...red,
+        stdin: claudeStdin(join(dir, "gone.jsonl"), "s-red"),
+      });
+      expect(broken.stdout).toBe(recorded.stdout);
+      expect(broken.stderr).toMatch(/^hook stop: token usage not recorded: ENOENT/);
+    },
+  );
+
+  it(
+    "records nothing off a ticket branch, and to the local file with the policy's opt-out",
+    SLOW,
+    async () => {
+      const main = repo("main");
+      const args = { harness: "claude", env: ENV, config: "green.json" } as const;
+      await stopHook({ ...args, cwd: main, stdin: claudeStdin(CLAUDE) });
+      expect(existsSync(join(main, BUNDLE_USAGE))).toBe(false);
+      const local = repo("bot/7-probe", { usage: "local" });
+      await stopHook({ ...args, cwd: local, stdin: claudeStdin(CLAUDE) });
+      expect(lines(local, localUsagePath(7))).toHaveLength(1);
+      expect(existsSync(join(local, BUNDLE_USAGE))).toBe(false);
     },
   );
 });

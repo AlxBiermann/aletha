@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-12-03
+last_verified: 2026-12-04
 status: verified
 ---
 
@@ -265,8 +265,11 @@ refused naming P3 and the path, and the page is gone.
 - The bundle folder may hold only `evidence.json`, `review.json`, `criteria.json` (the proof
   criteria `ticket.mjs start` froze), `summary.md` (the agent's summary for the owner that
   `ticket.mjs ship` puts at the top of the PR body; Stage 0 validates both, the CLI only allows
-  them) and the run transcripts, also for Stage 0; artifact files therefore live outside
-  `.aletha/evidence/<N>/`.
+  them), `usage.jsonl` (the token usage the stop hook appends, #635; the CLI refuses a file whose
+  lines `parseUsageFile` refuses, each named `.aletha/evidence/<N>/usage.jsonl: line <n>: …`;
+  Stage 0 admits it only with #637) and the run transcripts, also for Stage 0; artifact files
+  therefore live outside `.aletha/evidence/<N>/`. The policy key `usage` (`"commit"`, the default,
+  or `"local"`) decides whether the stop hook writes there or under `.aletha/.cache/usage/`.
 - An unknown key in `evidence.json` is an error here; Stage 0 ignores it (so also anything wrong
   inside `artifacts`). A misspelt `expectOutput` would otherwise drop its assertion silently.
 - The verdicts of both readers on a bundle are pinned by the shared cases in
