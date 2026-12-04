@@ -69,8 +69,12 @@ const claude: EditCodec = {
  */
 const OMP_EDIT_TOOLS: readonly string[] = ["edit", "write"];
 
-/** A hashline section header `[PATH#TAG]` and an `apply_patch` file header, one per line. */
-const PAYLOAD_PATHS = /^(?:\[([^\]\n#]+)#[0-9A-Za-z]{4}\]|\*\*\* (?:Add|Update) File: (.+))$/gm;
+/**
+ * A hashline section header `[PATH#TAG]`, and an `apply_patch` or `sloppy` file header (`Add`,
+ * `Update`, `Edit`, and the `Move to` destination of a move), one per line.
+ */
+const PAYLOAD_PATHS =
+  /^(?:\[([^\]\n#]+)#[0-9A-Za-z]{4}\]|\*\*\* (?:(?:Add|Update|Edit) File|Move to): (.+))$/gm;
 
 /**
  * The files an omp `edit` payload names in its own text (`input.input`): the hashline headers
@@ -181,6 +185,8 @@ export async function editHook(
     return { stdout: codec.render(await editContext(options, edited, runner)), stderr: "" };
   } catch (error) {
     // The harness ran the edit already; whatever failed here is reported, never thrown at it.
-    return silent(error instanceof GateRefusal ? error.message : String(error));
+    const cause = error instanceof GateRefusal ? error.message : String(error);
+    // One line on stderr: a refusal that lists problems keeps its first, which names the file.
+    return silent(cause.split("\n")[0] ?? cause);
   }
 }

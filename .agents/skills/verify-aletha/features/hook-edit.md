@@ -26,7 +26,8 @@ status: verified
   nothing to say: empty output.
 - omp (`tool_result`): `toolName` `edit` or `write`, the paths in `input.path` and `input.paths`
   (omp derives them for an `edit`), else the file headers of the `input.input` payload
-  (`[PATH#TAG]` of hashline, `*** Update File:` / `*** Add File:` of `apply_patch`), each once;
+  (`[PATH#TAG]` of hashline; `*** Add File:`, `*** Update File:`, `*** Edit File:` and the
+  `*** Move to:` destination of `apply_patch` and `sloppy`), each once;
   `isError: true` runs nothing. `ast_edit` is no edit here: its result is a staged preview with the
   files unchanged, and the later `resolve` emits no `ast_edit` result. Findings:
   `{"additionalContext":"<context>"}`; nothing to say: `{}`.
@@ -76,3 +77,8 @@ Claude Code's `Edit` (empty, the gate's `no config at .aletha/gate.json` on stde
   `gate run --edited` drops.
 - Changes an omp `resolve` writes (the apply of an `ast_edit`) are not seen per edit; the stop
   hook still judges them.
+- Only when omp gives no derived paths does the payload fallback matter, and two cases stay open
+  there: a hashline `MV` names its destination in an operation, not a header, so a moved file is
+  linted under neither name; and a call whose tool name is `apply_patch` (omp's wire name for that
+  edit mode) is not read, because it is not confirmed that this name reaches `tool_result`.
+- stderr gets one line: a refusal that lists problems keeps its first, which names the file.

@@ -80,6 +80,11 @@ describe("hook edit: codecs", () => {
     const patch =
       "*** Begin Patch\n*** Update File: src/c.ts\n@@\n-a\n+b\n*** Add File: d.ts\n+x\n*** End Patch\n";
     expect(parse(ompInput("edit", { input: patch }))).toEqual(["src/c.ts", "d.ts"]);
+    const moved = "*** Begin Patch\n*** Update File: old.ts\n*** Move to: src/new.ts\n@@\n-a\n+b\n";
+    expect(parse(ompInput("edit", { input: moved }))).toEqual(["old.ts", "src/new.ts"]);
+    expect(parse(ompInput("edit", { input: "*** Edit File: src/f.ts\n-a\n+b\n" }))).toEqual([
+      "src/f.ts",
+    ]);
     // Derived paths win over the payload.
     expect(parse(ompInput("edit", { path: "e.ts", input: hashline }))).toEqual(["e.ts"]);
     expect(parse(ompInput("edit", { input: "PUT 1.=1:\n+[not#ABCD] a header\n" }))).toEqual([]);
@@ -127,7 +132,7 @@ describe("hook edit: the case table", () => {
       stdout: "",
       stderr: "aletha hook edit: stdin is no JSON object; nothing run\n",
     });
-    const crash: Runner = () => Promise.reject(new Error("spawn failed"));
+    const crash: Runner = () => Promise.reject(new Error("spawn failed\n  at somewhere"));
     expect(await hook("omp", ompInput("edit", { path: "src/todo.txt" }), crash)).toEqual({
       stdout: "{}\n",
       stderr: "aletha hook edit: Error: spawn failed\n",
