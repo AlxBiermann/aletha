@@ -71,7 +71,12 @@ export function configChanged(root) {
  * checkout at `toolsRoot`. Returns `null` when ESLint judged (exit 0, or 1 for violations),
  * otherwise a failed check result naming the cause.
  */
-function lintInto(out, root, toolsRoot) {
+function lintInto(
+  out,
+  root,
+  toolsRoot,
+  targets = LINTED.filter((dir) => existsSync(join(root, dir))),
+) {
   const eslint = join(root, "node_modules", ".bin", "eslint");
   if (!existsSync(eslint)) {
     return { status: "fail", output: `${eslint} not found; run \`pnpm install\` in ${root}` };

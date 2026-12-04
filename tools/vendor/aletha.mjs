@@ -9981,10 +9981,12 @@ const FILES_PLACEHOLDER = "{files}";
 const DEFAULT_BASE = "refs/remotes/origin/main";
 /** Non-blank text without a NUL byte, which no shell command or report line can carry. */
 const text = string().regex(/\S/, "must not be blank").regex(/^[^\0]*$/, "must not contain a NUL byte");
+/** A command that receives files: `text` with the placeholder `{files}` (`changed`, `edit`). */
+const withFilesPlaceholder = text.refine((command) => command.includes(FILES_PLACEHOLDER), { message: `must contain the placeholder ${FILES_PLACEHOLDER}` });
 /** A path glob with the grammar of `agentPaths` (`policy.ts`): only `*`, `?` and `**`. */
 const glob = string().min(1).regex(/^[^{}[\]!]*$/, "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported");
 /**
-* The phases of a check, in Stage 0's order (`PHASES` in `tools/gate/run.mjs`). `static`: reads
+* The phases of a check, in the order of Stage 0's former runner (removed in #404). `static`: reads
 * the judged tree as data and runs none of its code. `exec`: runs the judged tree's code (tests).
 * A CI job that judges a PR runs only the `static` phase; `aletha gate run --phase` selects one.
 */
@@ -10001,15 +10003,20 @@ function isGatePhase(value) {
 function checkPhase(check) {
 	return "use" in check ? "static" : check.phase ?? "exec";
 }
+/** Whether `check` runs in a `gate run --edited` run: a run check with an `edit` command. */
+function hasEdit(check) {
+	return !("use" in check) && check.edit !== void 0;
+}
 /**
-* The built-in checks by `use` name: the commands, result lines and fix texts of Stage 0's
-* `feature-map`, `map-drift`, `corrections` and `skills` checks (`tools/gate/run.mjs`,
-* `tools/gate/checks/`); `codeowners` fixes with the product's own regeneration command. Each
-* reads the tree it runs in (the judged tree): `correct check` gets that tree's queue as `--file`
+* The built-in checks by `use` name: the commands, result lines and fix texts of Stage 0's former
+* `feature-map`, `map-drift`, `corrections`, `skills` and `evidence` checks (they left Stage 0 in
+* #392, #593, #599 and #403; its runner went in #404); `codeowners` fixes with the product's own
+* regeneration command. Each reads the tree it runs in (the judged tree): `correct check` gets
+* that tree's queue as `--file`
 * rather than the one at the git root around it, `skills lint` gets that tree as `--root`, so a
 * judged plain folder inside another repository has its own skills linted (#559), and
-* `gate codeowners` reads that tree's `CODEOWNERS` and `.aletha/policy.json`, as Stage 0's
-* `codeowners` check does.
+* `gate codeowners` reads that tree's `CODEOWNERS` and `.aletha/policy.json`, as Stage 0's former
+* `codeowners` check did.
 */
 const BUILTINS = {
 	"aletha/map-lint": {
@@ -10093,6 +10100,7 @@ function useIssues(check, use) {
 		if (check[key] === void 0) continue;
 		issues.push([key, "not allowed with use; a built-in check runs in full under --changed"]);
 	}
+	if (check.edit !== void 0) issues.push(["edit", "not allowed with use; a built-in check has no edit command"]);
 	if (check.autofix !== void 0) issues.push(["autofix", "not allowed with use; only a run check has an autofix command"]);
 	return issues;
 }
@@ -10112,7 +10120,7 @@ function checkIssues$1(check) {
 }
 /** A valid parsed check as a `RunCheck` or a `BuiltinCheck`. */
 function toCheck(parsed) {
-	const { run, use, autofix, files, changed, dir, base, phase, ...common } = parsed;
+	const { run, use, autofix, files, changed, edit, dir, base, phase, ...common } = parsed;
 	if (use !== void 0 && isBuiltin(use)) return {
 		...common,
 		use,
@@ -10125,6 +10133,7 @@ function toCheck(parsed) {
 		autofix,
 		files,
 		changed,
+		edit,
 		phase
 	};
 }
@@ -10137,7 +10146,8 @@ const checkSchema$1 = strictObject({
 	fix: text.optional(),
 	autofix: text.optional(),
 	files: array(glob).min(1, "must list at least one glob").optional(),
-	changed: text.refine((command) => command.includes(FILES_PLACEHOLDER), { message: `must contain the placeholder ${FILES_PLACEHOLDER}` }).optional(),
+	changed: withFilesPlaceholder.optional(),
+	edit: withFilesPlaceholder.optional(),
 	dir: option.optional(),
 	base: option.optional(),
 	phase: _enum(GATE_PHASES, { error: `must be one of ${GATE_PHASES.join(", ")}` }).optional(),
@@ -10248,27 +10258,47 @@ function planBuiltin(check, { cli, base }) {
 	};
 }
 /**
-* Longest `changed` command in UTF-8 bytes: the runner hands it to `/bin/sh -c` as one argument,
-* and Linux refuses an argument over 128 KiB (`E2BIG`). A longer one falls back to `run`.
+* Longest command with `{files}` filled in, in UTF-8 bytes: the runner hands it to `/bin/sh -c`
+* as one argument, and Linux refuses an argument over 128 KiB (`E2BIG`).
 */
-const MAX_CHANGED_COMMAND_BYTES = 65536;
+const MAX_FILES_COMMAND_BYTES = 65536;
 /**
-* The command for `check`. A built-in (`use`): the running CLI with its arguments, always.
-* Otherwise, without `changedFiles` (no `--changed`), or for a check without `files`: its `run`.
-* Else the changed files its `files` globs match decide: none → skip; some → `changed` with every
-* `{files}` replaced by them, sorted and shell-quoted, or `run` when the check has no `changed`
-* or the result would exceed 64 KiB.
+* `template` with every `{files}` replaced by `files`, sorted and shell-quoted; null when the
+* result would exceed `MAX_FILES_COMMAND_BYTES`.
+*/
+function withFiles(template, files) {
+	const words = [...files].sort().map(shellQuoteFile).join(" ");
+	const command = template.replaceAll(FILES_PLACEHOLDER, () => words);
+	return new TextEncoder().encode(command).length > MAX_FILES_COMMAND_BYTES ? null : command;
+}
+/**
+* The plan of `check` in a `--edited` run: its `edit` with `{files}` replaced by the edited files
+* its `files` globs match (every edited file without `files`); a skip when none is left, when the
+* command would exceed 64 KiB, or when the check has no `edit` (a built-in never has one).
+*/
+function planEdit(check, editedFiles) {
+	if ("use" in check || check.edit === void 0) return { skip: "no edit command" };
+	const files = check.files === void 0 ? editedFiles : matchingFiles(editedFiles, check.files);
+	if (files.length === 0) return { skip: "no edited files" };
+	const command = withFiles(check.edit, files);
+	return command === null ? { skip: "edited files too long" } : { command };
+}
+/**
+* The command for `check`. In a `--edited` run (`editedFiles`): `planEdit`. A built-in (`use`):
+* the running CLI with its arguments, always. Otherwise, without `changedFiles` (no `--changed`),
+* or for a check without `files`: its `run`. Else the changed files its `files` globs match
+* decide: none → skip; some → `changed` with every `{files}` replaced by them, sorted and
+* shell-quoted, or `run` when the check has no `changed` or the result would exceed 64 KiB.
 */
 function planCheck(check, context = {}) {
+	if (context.editedFiles !== void 0) return planEdit(check, context.editedFiles);
 	if ("use" in check) return planBuiltin(check, context);
 	const { changedFiles } = context;
 	if (changedFiles === void 0 || check.files === void 0) return { command: check.run };
-	const files = matchingFiles(changedFiles, check.files).sort();
+	const files = matchingFiles(changedFiles, check.files);
 	if (files.length === 0) return { skip: "no changed files" };
 	if (check.changed === void 0) return { command: check.run };
-	const words = files.map(shellQuoteFile).join(" ");
-	const command = check.changed.replaceAll(FILES_PLACEHOLDER, () => words);
-	return { command: new TextEncoder().encode(command).length > MAX_CHANGED_COMMAND_BYTES ? check.run : command };
+	return { command: withFiles(check.changed, files) ?? check.run };
 }
 // packages/core/src/init-gate.ts
 /**
@@ -12671,7 +12701,7 @@ const SUMMARY_DECIMALS = {
 const SUMMARY_MAX_DAYS = 3660;
 const DAY_MS = 864e5;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-/** `date` (`YYYY-MM-DD`) moved by `days` whole days. */
+/** `date` (`YYYY-MM-DD`) moved by `days` whole days: the day arithmetic of every metrics window. */
 function addDays(date, days) {
 	return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
@@ -12830,7 +12860,7 @@ function summaryRows(rows, spec, ci = null) {
 	});
 }
 /** The CSV cell of `column` in `row`: empty for null, fixed decimals for rates. */
-function cell$1(row, column) {
+function cell$2(row, column) {
 	const value = row[column];
 	if (value === null) return "";
 	if (typeof value === "string") return value;
@@ -12839,7 +12869,7 @@ function cell$1(row, column) {
 }
 /** `aletha metrics summary --format csv`: the header, then one line per row. */
 function summaryCsv(rows) {
-	return formatCsv([SUMMARY_COLUMNS, ...rows.map((row) => SUMMARY_COLUMNS.map((column) => cell$1(row, column)))]);
+	return formatCsv([SUMMARY_COLUMNS, ...rows.map((row) => SUMMARY_COLUMNS.map((column) => cell$2(row, column)))]);
 }
 /**
 * `aletha metrics summary --format json`: `{schema, ref, min_sample, rows}`, two-space indent,
@@ -12906,7 +12936,7 @@ function flakeLine(row, spec, ci) {
 function leadTimeLine(row, spec, ci) {
 	if (row.lead_time_n === null) return `  not measured: lead time (${ciGap(ci, windowFirst(row, spec), row.date) ?? "needs a GitHub snapshot"})`;
 	const fraction = `${String(row.lead_time_n)} of ${String(row.changes)} changes`;
-	if (row.lead_time_p50_hours !== null && row.lead_time_p90_hours !== null) return `  lead time p50 ${cell$1(row, "lead_time_p50_hours")} h, p90 ${cell$1(row, "lead_time_p90_hours")} h (${fraction})`;
+	if (row.lead_time_p50_hours !== null && row.lead_time_p90_hours !== null) return `  lead time p50 ${cell$2(row, "lead_time_p50_hours")} h, p90 ${cell$2(row, "lead_time_p90_hours")} h (${fraction})`;
 	return `  lead time - (${fraction}: ${row.lead_time_n > 0 ? `below the minimum sample of ${String(spec.minSample)} changes` : row.changes === 0 ? "no changes in the window" : "no change in the window has a lead time"})`;
 }
 /**
@@ -12915,9 +12945,9 @@ function leadTimeLine(row, spec, ci) {
 */
 function minutesLine(row, spec, ci) {
 	if (row.ci_minutes === null) return `  not measured: CI minutes (${ciMinutesGap(ci, windowFirst(row, spec), row.date) ?? "needs a GitHub snapshot"})`;
-	const total = `  CI minutes ${cell$1(row, "ci_minutes")}`;
+	const total = `  CI minutes ${cell$2(row, "ci_minutes")}`;
 	const changes = `${String(row.changes)} changes`;
-	if (row.ci_minutes_per_change !== null) return `${total}, per change ${cell$1(row, "ci_minutes_per_change")} (${changes})`;
+	if (row.ci_minutes_per_change !== null) return `${total}, per change ${cell$2(row, "ci_minutes_per_change")} (${changes})`;
 	return `${total}, per change - (${changes}: ${row.changes === 0 ? "no changes in the window" : `below the minimum sample of ${String(spec.minSample)} changes`})`;
 }
 /** The text line of each group a GitHub snapshot fills, by group name. */
@@ -12932,7 +12962,7 @@ function groupLines(row, spec, ci) {
 		const line = ci === null ? void 0 : SNAPSHOT_LINES[group.name];
 		if (ci !== null && line !== void 0) return [line(row, spec, ci)];
 		if (group.columns.every((column) => row[column] === null)) return [`  not measured: ${group.name} (${group.why})`];
-		return group.columns.map((column) => `  ${column} ${cell$1(row, column) || "-"}`);
+		return group.columns.map((column) => `  ${column} ${cell$2(row, column) || "-"}`);
 	});
 }
 /** The lines of one row; a rate reads `<label> 0.9859 (70 of 71)`, an empty one `-` and why. */
@@ -16397,11 +16427,11 @@ function lines(text) {
 	if (all.at(-1) === "") all.pop();
 	return all;
 }
-function cell(text) {
+function cell$1(text) {
 	return text.replace(/\r?\n/g, " ").replaceAll("|", "\\|");
 }
 function codeSpan(text) {
-	const t = cell(text);
+	const t = cell$1(text);
 	return t.includes("`") ? `\`\` ${t} \`\`` : `\`${t}\``;
 }
 /** A code fence longer than any backtick run inside `text`. */
@@ -16427,7 +16457,7 @@ function renderEvidenceSummary(runs, transcriptOf, strip) {
 	const out = ["| id | claim | command | result |", "| --- | --- | --- | --- |"];
 	runs.forEach((r, i) => {
 		const result = resultText(r, transcripts[i] ?? null, strip);
-		out.push(`| ${cell(r.id)} | ${cell(r.claim)} | ${codeSpan(r.command)} | ${result} |`);
+		out.push(`| ${cell$1(r.id)} | ${cell$1(r.claim)} | ${codeSpan(r.command)} | ${result} |`);
 	});
 	runs.forEach((r, i) => {
 		const text = transcripts[i] ?? null;
@@ -16911,6 +16941,166 @@ function detectionLines(detection) {
 		line$1("ci", ci.value, ci.fact)
 	];
 }
+// packages/core/src/metrics-hotspots.ts
+/**
+* The CSV header of `aletha metrics hotspots`, a contract: columns are never renamed, reordered
+* or removed, only appended. An empty `violations` or `findings` cell means "not measured",
+* never zero.
+*/
+const HOTSPOTS_COLUMNS = [
+	"path",
+	"changes",
+	"bytes",
+	"violations",
+	"findings"
+];
+/** Rows the text output lists; `--format csv` lists all. */
+const TEXT_ROWS = 20;
+/** The sum of every rule's count of `path` in `counts`; 0 for a file it does not list. */
+function violationsOf(counts, path) {
+	let sum = 0;
+	for (const count of counts.get(path)?.values() ?? []) sum += count;
+	return sum;
+}
+/**
+* Notes the review records `commit` added or modified in `reviews` (issue to its latest path). A
+* record the same commit removes under another root was moved, not merged (`--no-renames` shows a
+* move as an addition): it follows the move when the window merged it before, and is left out
+* otherwise, so a move never pulls older findings into the window.
+*/
+function noteReviews(commit, roots, reviews) {
+	const moved = new Set(commit.removedPaths.flatMap((path) => reviewRecordIssue(path, roots) ?? []));
+	for (const path of commit.changedPaths) {
+		const issue = reviewRecordIssue(path, roots);
+		if (issue !== null && (!moved.has(issue) || reviews.has(issue))) reviews.set(issue, path);
+	}
+}
+/**
+* The changes of `commits` whose committer day lies in `[first, until]` (the root is no change),
+* per path one of them added or modified, outside `roots`, how many did, and the review records
+* under `roots` they merged.
+*/
+function windowTouches(commits, first, until, roots) {
+	const touched = /* @__PURE__ */ new Map();
+	const reviews = /* @__PURE__ */ new Map();
+	let changes = 0;
+	for (const commit of commits) {
+		const day = commit.committedAt.slice(0, 10);
+		if (commit.parent === null || day < first || day > until) continue;
+		changes += 1;
+		noteReviews(commit, roots, reviews);
+		for (const path of new Set(commit.changedPaths)) {
+			if (roots.some((root) => path.startsWith(root))) continue;
+			touched.set(path, (touched.get(path) ?? 0) + 1);
+		}
+	}
+	return {
+		changes,
+		touched,
+		reviews
+	};
+}
+/**
+* Per file, the blocker and major findings of the review records `reviews` (issue to path) whose
+* text `texts` holds and that parse; and how many did.
+*/
+function mustResolveFindings(reviews, texts) {
+	const perFile = /* @__PURE__ */ new Map();
+	let read = 0;
+	for (const [issue, path] of reviews) {
+		const text = texts[path];
+		if (text === void 0) continue;
+		let findings;
+		try {
+			({findings} = parseReviewRecord(JSON.parse(text), issue));
+		} catch (error) {
+			if (error instanceof SyntaxError || error instanceof ReviewError) continue;
+			throw error;
+		}
+		read += 1;
+		for (const { severity, file } of findings) if (MUST_RESOLVE.includes(severity)) perFile.set(file, (perFile.get(file) ?? 0) + 1);
+	}
+	return {
+		perFile,
+		read
+	};
+}
+/**
+* The rows of the window `[until − window + 1, until]` (committer day in UTC): one per path a
+* change of the window added or modified that is a regular file at the ref and lies under no
+* root of `roots`; ordered by `changes` and `bytes` descending, then `path` by code unit.
+*/
+function hotspots(input) {
+	const { commits, files, counts, readReviews, until, window, roots = EVIDENCE_ROOTS } = input;
+	const first = addDays(until, 1 - window);
+	const sizes = new Map(files.map((file) => [file.path, file.size]));
+	const { changes, touched, reviews } = windowTouches(commits, first, until, roots);
+	const { perFile, read } = mustResolveFindings(reviews, reviews.size === 0 ? {} : readReviews([...reviews.values()]));
+	const rows = [];
+	let gone = 0;
+	for (const [path, count] of touched) {
+		const bytes = sizes.get(path);
+		if (bytes === void 0) {
+			gone += 1;
+			continue;
+		}
+		const violations = counts === null ? null : violationsOf(counts, path);
+		const findings = read === 0 ? null : perFile.get(path) ?? 0;
+		rows.push({
+			path,
+			changes: count,
+			bytes,
+			violations,
+			findings
+		});
+	}
+	rows.sort((a, b) => b.changes - a.changes || b.bytes - a.bytes || (a.path < b.path ? -1 : 1));
+	const merged = reviews.size;
+	return {
+		first,
+		until,
+		window,
+		changes,
+		rows,
+		gone,
+		measured: counts !== null,
+		reviews: {
+			merged,
+			read
+		}
+	};
+}
+/** A cell of an optional count: empty when not measured. */
+const cell = (value, empty) => value === null ? empty : String(value);
+/** The CSV of `aletha metrics hotspots`: the header, then every row; empty for not measured. */
+function hotspotsCsv({ rows }) {
+	return formatCsv([HOTSPOTS_COLUMNS, ...rows.map(({ path, changes, bytes, violations, findings }) => [
+		path,
+		String(changes),
+		String(bytes),
+		cell(violations, ""),
+		cell(findings, "")
+	])]);
+}
+/**
+* The text of `aletha metrics hotspots` at the commit `sha`: the window line, the first
+* `TEXT_ROWS` rows (`-` for an empty cell), then the lines that apply: how many rows the CSV adds,
+* how many changed paths are gone, how many review records were read, and what was not measured.
+*/
+function hotspotsText(result, sha) {
+	const { first, until, window, changes, rows, gone, measured, reviews } = result;
+	const sha7 = sha.slice(0, 7);
+	const lines = [`hotspots: ${first} to ${until} (${`${String(window)} ${window === 1 ? "day" : "days"}`}) at ${sha7}: ${String(changes)} changes, ${String(rows.length)} files`, ...rows.slice(0, TEXT_ROWS).map(({ path, changes: n, bytes, violations, findings }) => {
+		return `${/\p{Cc}/u.test(path) ? JSON.stringify(path) : path} changes=${String(n)} bytes=${String(bytes)} violations=${cell(violations, "-")} findings=${cell(findings, "-")}`;
+	})];
+	if (rows.length > TEXT_ROWS) lines.push(`${String(rows.length - TEXT_ROWS)} more files (--format csv lists all)`);
+	if (gone > 0) lines.push(`${String(gone)} changed paths are no longer a regular file in the tree`);
+	if (reviews.read < reviews.merged) lines.push(`review records: ${String(reviews.read)} of ${String(reviews.merged)} read`);
+	if (!measured) lines.push(`not measured: violations (no readable .aletha/baseline.json at ${sha7})`);
+	if (reviews.merged === 0) lines.push("not measured: findings (no review record merged in the window)");
+	else if (reviews.read === 0) lines.push("not measured: findings (no review record of the window could be read)");
+	return `${lines.join("\n")}\n`;
+}
 // packages/cli/src/correct/queue.ts
 /** A refusal of a `correct` command: its lines go to stderr and the command exits 1. */
 var CorrectFailure = class extends Error {
@@ -17114,7 +17304,7 @@ function policyCommand() {
 	return policy;
 }
 // packages/cli/src/correct/github.ts
-const COMMAND$2 = "correct collect";
+const COMMAND$3 = "correct collect";
 var Refusal = class extends Error {
 	lines;
 	constructor(lines) {
@@ -17129,20 +17319,20 @@ function readSnapshot$1(file, since) {
 		text = readFileSync(resolve(file), "utf8");
 	} catch (error) {
 		const reason = error.code === "ENOENT" ? "no such file" : String(error);
-		throw new Refusal([`${COMMAND$2}: cannot read --github ${file}: ${reason}; nothing written`, `fix: write it with \`aletha correct fetch --since ${since} --out ${file}\``]);
+		throw new Refusal([`${COMMAND$3}: cannot read --github ${file}: ${reason}; nothing written`, `fix: write it with \`aletha correct fetch --since ${since} --out ${file}\``]);
 	}
 	let input;
 	try {
 		input = JSON.parse(text);
 	} catch (error) {
-		throw new Refusal([`${COMMAND$2}: --github ${file} is not JSON: ${String(error)}; nothing written`, `fix: write it again with \`aletha correct fetch --since ${since} --out ${file}\``]);
+		throw new Refusal([`${COMMAND$3}: --github ${file} is not JSON: ${String(error)}; nothing written`, `fix: write it again with \`aletha correct fetch --since ${since} --out ${file}\``]);
 	}
 	try {
 		return parseCorrectionSnapshot(input);
 	} catch (error) {
 		if (!(error instanceof CorrectionSnapshotError)) throw error;
 		throw new Refusal([
-			`${COMMAND$2}: --github ${file} is not a valid snapshot; nothing written:`,
+			`${COMMAND$3}: --github ${file} is not a valid snapshot; nothing written:`,
 			...error.issues.map((issue) => `  ${issue}`),
 			`fix: write it again with \`aletha correct fetch --since ${since} --out ${file}\``
 		]);
@@ -17157,9 +17347,9 @@ function checkSnapshot(snapshot, since, origin) {
 	const line = `github snapshot: ${snapshot.repo} from ${snapshot.since}, fetched ${snapshot.fetchedAt}`;
 	if (origin !== null) {
 		const name = `${origin.owner}/${origin.repo}`;
-		if (name.toLowerCase() !== snapshot.repo.toLowerCase()) throw new Refusal([`${COMMAND$2}: the snapshot is of ${snapshot.repo}, but the origin remote is ${name}; nothing written`, `fix: fetch one of this repository with \`aletha correct fetch --since ${since}\``]);
+		if (name.toLowerCase() !== snapshot.repo.toLowerCase()) throw new Refusal([`${COMMAND$3}: the snapshot is of ${snapshot.repo}, but the origin remote is ${name}; nothing written`, `fix: fetch one of this repository with \`aletha correct fetch --since ${since}\``]);
 	}
-	if (since < snapshot.since) throw new Refusal([`${COMMAND$2}: --since ${since} is before the snapshot's since ${snapshot.since}; it holds no signals from before then; nothing written`, `fix: collect --since ${snapshot.since} or later, or fetch again with \`aletha correct fetch --since ${since}\``]);
+	if (since < snapshot.since) throw new Refusal([`${COMMAND$3}: --since ${since} is before the snapshot's since ${snapshot.since}; it holds no signals from before then; nothing written`, `fix: collect --since ${snapshot.since} or later, or fetch again with \`aletha correct fetch --since ${since}\``]);
 	return origin === null ? `${line}; not compared: no GitHub origin remote` : line;
 }
 /** `branchPrefix` of the policy at the repository `root`: what marks an agent's pull request. */
@@ -17168,7 +17358,7 @@ function agentBranchPrefix(root) {
 	const result = existsSync(path) ? readPolicyFile(path) : { problems: ["no such file"] };
 	if ("policy" in result) return result.policy.branchPrefix;
 	throw new Refusal([
-		`${COMMAND$2}: agent pull requests are those on branchPrefix of ${DEFAULT_POLICY_PATH}, which cannot be used; nothing written:`,
+		`${COMMAND$3}: agent pull requests are those on branchPrefix of ${DEFAULT_POLICY_PATH}, which cannot be used; nothing written:`,
 		...result.problems.map((problem) => `  ${problem}`),
 		"fix: write a valid policy, then check it from the repo root: aletha policy check"
 	]);
@@ -21025,6 +21215,68 @@ function readGateConfigFile(configPath, judge) {
 function readGateConfig(configPath, judge) {
 	return readGateConfigFile(configPath, judge).config;
 }
+// packages/cli/src/gate/run-edited.ts
+/**
+* Refuses `--edited` without a path, and with `--changed`, `--fix` or `--phase`: each would change
+* which rows run over which files.
+*/
+function refuseEdited({ edited, changed, fix, phase }) {
+	if (edited === void 0) return;
+	const clash = [
+		["--changed", changed === true],
+		["--fix", fix === true],
+		["--phase", phase !== void 0]
+	].find(([, given]) => given);
+	if (clash !== void 0) throw new GateRefusal(`gate: --edited and ${clash[0]} exclude each other; --edited runs the edit command of each row over the edited files`);
+	if (edited.length === 0) throw new GateRefusal("gate: --edited needs at least one path");
+}
+/**
+* The checks of an edit run: the run checks with an `edit` command among `selected`, in file
+* order. Refuses when none has one, naming the selected checks, as a `--phase` that selects
+* nothing is refused: a run over the edited files that checks nothing is no green.
+*/
+function editChecks(selected) {
+	const checks = selected.filter(hasEdit);
+	if (checks.length > 0) return checks;
+	throw new GateRefusal(`gate: --edited: no selected check has an edit command (${selected.map((check) => check.id).join(", ")})`);
+}
+/** True when `path` itself is a regular file: not a directory, a symlink or missing. */
+function isRegularFile(path) {
+	try {
+		return lstatSync(path).isFile();
+	} catch {
+		return false;
+	}
+}
+/**
+* `path` with its directory's symlinks resolved and its last segment kept as it is, so a symlink
+* there is still seen as one; null when the directory does not exist.
+*/
+function realParent(path) {
+	try {
+		return join(realpathSync(dirname(path)), basename(path));
+	} catch {
+		return null;
+	}
+}
+/**
+* The edited files of `paths` as repo-relative POSIX paths in the judged `tree`, each once, in the
+* order given: a path resolves against `judge` (the caller's working directory) unless absolute,
+* and is kept when it is a regular file inside `tree`. A path outside it, a missing one, a
+* directory and a symlink are dropped.
+*/
+function editedFiles(paths, judge, tree) {
+	const realTree = realpathSync(tree);
+	const kept = /* @__PURE__ */ new Set();
+	for (const path of paths) {
+		const real = realParent(resolve(judge, path));
+		if (real === null || !isRegularFile(real)) continue;
+		const inTree = relative(realTree, real);
+		if (inTree === "" || isAbsolute(inTree) || inTree === ".." || inTree.startsWith(`..${sep}`)) continue;
+		kept.add(inTree.split(sep).join("/"));
+	}
+	return [...kept];
+}
 // packages/cli/src/gate/run-exec.ts
 /** Added to every check's environment, so tools print plain text (Stage 0's `TOOL_ENV`). */
 const COLOR_OFF = {
@@ -21177,7 +21429,7 @@ const MAX_OUTPUT_LINES = 40;
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g");
 /**
 * A red check's output as report lines: ANSI codes stripped, CRLF normalised, trimmed, at most
-* 40 lines plus a count of the rest, `(no output)` when empty. Same as Stage 0's `outputExcerpt`.
+* 40 lines plus a count of the rest, `(no output)` when empty, as Stage 0's former `outputExcerpt`.
 */
 function outputExcerpt(output) {
 	const lines = output.replace(ANSI, "").replace(/\r\n/g, "\n").trim().split("\n");
@@ -21202,9 +21454,9 @@ function statusLine(result, durations) {
 	return durations ? `${line} (${result.seconds.toFixed(1)} s)` : line;
 }
 /**
-* The gate report in Stage 0's layout (`tools/gate/run.mjs`): one line per check (`✔`, `✖`, or
-* `– id (reason)` for a skip), with `durations` each followed by ` (<seconds> s)` as Stage 0's
-* `--durations` prints it, then each red check's output and `fix:` line, then `gate: GREEN` or
+* The gate report in the layout of Stage 0's former runner (removed in #404): one line per check
+* (`✔`, `✖`, or `– id (reason)` for a skip), with `durations` each followed by ` (<seconds> s)`,
+* then each red check's output and `fix:` line, then `gate: GREEN` or
 * `gate: RED (<ids>)`, naming the red checks only.
 */
 function renderReport(results, durations = false) {
@@ -21524,8 +21776,10 @@ async function runForwarded(checks, plan, unforwarded, fix) {
 * Runs the checks of the gate config at `configPath` and returns the report and the verdict. The
 * config is read from the caller's directory (`cwd`); the checks run in the judged tree (`root`,
 * default `cwd`) with `ALETHA_GATE_ROOT` and `ALETHA_GATE_JUDGE` naming the two. With `fix`,
-* the selected checks' `autofix` commands run first (`runFixes`), within the same budget. Rejects
-* with a `GateRefusal`, before running anything, when `fix` comes with `root`, `root` is not a
+* the selected checks' `autofix` commands run first (`runFixes`), within the same budget; with
+* `edited`, only the selected checks with an `edit` command run, over the edited files. Rejects
+* with a `GateRefusal`, before running anything, when `fix` comes with `root`, `edited` is empty,
+* comes with `changed`, `fix` or `phase`, or selects no check with an `edit` command, `root` is not a
 * directory, the config is missing or invalid, `options.only` names no known check,
 * `options.phase` selects no check, the budget is not a positive whole number, `base` comes
 * without `changed`, the changed files of a `changed` run cannot be listed, or a selected
@@ -21536,14 +21790,20 @@ async function runGate(configPath = GATE_CONFIG_PATH, options = {}) {
 	const judge = resolve(options.cwd ?? process.cwd());
 	const sink = openResults(options.results, judge, configPath);
 	refuseFixWithRoot(options);
+	refuseEdited(options);
 	const tree = judgedTree(options.root, judge);
 	const env = options.env ?? process.env;
 	const { config, sha256 } = readGateConfigFile(configPath, judge);
-	const checks = selectChecks(config.checks, options.only, options.phase);
+	const selected = selectChecks(config.checks, options.only, options.phase);
+	const checks = options.edited === void 0 ? selected : editChecks(selected);
 	const budgetSeconds = budgetOf(config, options.budgetSeconds);
+	const changedFiles = changedFilesOf(options, tree, env);
+	const edited = options.edited === void 0 ? {} : { editedFiles: editedFiles(options.edited, judge, tree) };
+	const cli = cliOf(checks, options.cliEntry ?? process.argv[1]);
 	const plan = {
-		changedFiles: changedFilesOf(options, tree, env),
-		cli: cliOf(checks, options.cliEntry ?? process.argv[1]),
+		changedFiles,
+		...edited,
+		cli,
 		base: options.base
 	};
 	const checkEnv = {
@@ -21582,9 +21842,10 @@ function phaseFlag(phase) {
 	throw new GateRefusal(`unknown phase "${phase}"; valid: ${GATE_PHASES.join(", ")}`);
 }
 /** The switches and the results file among the flags as `runGate` options, each only when given. */
-function switchesOf({ changed, durations, fix, results }) {
+function switchesOf({ changed, edited, durations, fix, results }) {
 	return {
 		...changed === void 0 ? {} : { changed: true },
+		...edited === void 0 ? {} : { edited },
 		...durations === void 0 ? {} : { durations: true },
 		...fix === void 0 ? {} : { fix: true },
 		...results === void 0 ? {} : { results }
@@ -21621,10 +21882,11 @@ async function runCommand$1(flags) {
 }
 /**
 * Adds `aletha gate run [--config <path>] [--root <dir>] [--only a,b] [--phase static|exec]
-* [--changed [--base <ref>]] [--budget <s>] [--durations] [--fix] [--results <file>]`.
+* [--changed [--base <ref>]] [--edited <path…>] [--budget <s>] [--durations] [--fix]
+* [--results <file>]`.
 */
 function addRunCommand(gate) {
-	gate.command("run").description("run the checks of the gate config in file order; exit 1 when one is red").option("--config <path>", "gate config, read from the working directory", GATE_CONFIG_PATH).option("--root <dir>", "judge the tree at <dir>: checks, --changed and built-ins run there; the config never comes from it").option("--only <ids>", "comma-separated ids of the checks to run").option("--phase <phase>", `run only the checks of one phase: ${GATE_PHASES.join(" or ")} (a check without phase is exec)`).option("--changed", "run checks with files on the changed files only; skip those with none").option("--base <ref>", `the ref --changed measures from, also for aletha/map-drift checks (default: ${DEFAULT_BASE})`).option("--budget <seconds>", "seconds the whole run may take (default: budgetSeconds or 120)").option("--durations", "end each check's line with its seconds: ✔ test (12.3 s)").option("--fix", "first run each selected check's autofix command in this tree, within the budget; refused with --root").option("--results <file>", `also write the result as JSON: each check, and a conclusion for each of the groups ${GATE_GROUPS.join(", ")}`).action(async (flags) => {
+	gate.command("run").description("run the checks of the gate config in file order; exit 1 when one is red").option("--config <path>", "gate config, read from the working directory", GATE_CONFIG_PATH).option("--root <dir>", "judge the tree at <dir>: checks, --changed and built-ins run there; the config never comes from it").option("--only <ids>", "comma-separated ids of the checks to run").option("--phase <phase>", `run only the checks of one phase: ${GATE_PHASES.join(" or ")} (a check without phase is exec)`).option("--changed", "run checks with files on the changed files only; skip those with none").option("--base <ref>", `the ref --changed measures from, also for aletha/map-drift checks (default: ${DEFAULT_BASE})`).option("--edited <paths...>", "run only the checks with an edit command, over these edited files inside the judged tree").option("--budget <seconds>", "seconds the whole run may take (default: budgetSeconds or 120)").option("--durations", "end each check's line with its seconds: ✔ test (12.3 s)").option("--fix", "first run each selected check's autofix command in this tree, within the budget; refused with --root").option("--results <file>", `also write the result as JSON: each check, and a conclusion for each of the groups ${GATE_GROUPS.join(", ")}`).action(async (flags) => {
 		process.exitCode = await runCommand$1(flags);
 	});
 }
@@ -21799,6 +22061,141 @@ function unfinishedNote(checks) {
 const ERROR_NEXT = "The stop gate could not judge this session: fix the cause above; the session can end once the gate is green.";
 /** The next step when the policy that names the ticket branches cannot be read. */
 const POLICY_NEXT = "A policy that cannot be read keeps the stop gate closed: without its branch prefix no branch is known to be safe. Fix it, then check it with `aletha policy check`.";
+// packages/cli/src/hook/edit.ts
+/** The harnesses `aletha hook edit --harness` speaks to. */
+const EDIT_HARNESSES = ["claude", "omp"];
+/** The first line of the context a red run hands the agent. */
+const EDIT_HEADER = "aletha: format and lint on the files you just edited";
+/** `value` as a record when it is a plain object (parsed JSON), else `{}`; no field is trusted. */
+function objectOf(value) {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+	return Object.fromEntries(Object.entries(value));
+}
+/** `value[key]` of an object `value` when it is a non-empty string; else none. */
+function stringAt(value, key) {
+	const field = objectOf(value)[key];
+	return typeof field === "string" && field !== "" ? [field] : [];
+}
+/** The tools of Claude Code that write files, and the input key that names the file. */
+const CLAUDE_PATH_KEYS = {
+	Write: "file_path",
+	Edit: "file_path",
+	MultiEdit: "file_path",
+	NotebookEdit: "notebook_path"
+};
+/**
+* Claude Code's `PostToolUse` (https://code.claude.com/docs/en/hooks): `tool_name`, the path in
+* `tool_input`; a failed call's `tool_response` is the error text, a string, and edits nothing.
+* Context goes in `hookSpecificOutput.additionalContext`; no output says nothing.
+*/
+const claude = {
+	parse(stdin) {
+		const input = hookObject(stdin);
+		const key = typeof input.tool_name === "string" ? CLAUDE_PATH_KEYS[input.tool_name] : void 0;
+		if (key === void 0 || typeof input.tool_response === "string") return [];
+		return stringAt(input.tool_input, key);
+	},
+	render: (context) => context === null ? "" : `${JSON.stringify({ hookSpecificOutput: {
+		hookEventName: "PostToolUse",
+		additionalContext: context
+	} })}\n`
+};
+/**
+* The tools of omp that write files. `ast_edit` is not one: its result is a staged preview with
+* the files unchanged, and the write that `resolve` does later emits no `ast_edit` result.
+*/
+const OMP_EDIT_TOOLS = ["edit", "write"];
+/**
+* A hashline section header `[PATH#TAG]`, and an `apply_patch` or `sloppy` file header (`Add`,
+* `Update`, `Edit`, and the `Move to` destination of a move), one per line.
+*/
+const PAYLOAD_PATHS = /^(?:\[([^\]\n#]+)#[0-9A-Za-z]{4}\]|\*\*\* (?:(?:Add|Update|Edit) File|Move to): (.+))$/gm;
+/**
+* The files an omp `edit` payload names in its own text (`input.input`): the hashline headers
+* and the `apply_patch` headers, for an event that carries no derived `path`/`paths`.
+*/
+function payloadPaths(payload) {
+	if (typeof payload !== "string") return [];
+	return [...payload.matchAll(PAYLOAD_PATHS)].flatMap(([, hashline, patch]) => [hashline, patch].filter((path) => path !== void 0 && path.trim() !== ""));
+}
+/** The post-edit codec of each harness. */
+const EDIT_CODECS = {
+	claude,
+	omp: {
+		parse(stdin) {
+			const input = hookObject(stdin);
+			const tool = input.toolName;
+			if (typeof tool !== "string" || !OMP_EDIT_TOOLS.includes(tool) || input.isError === true) return [];
+			const args = objectOf(input.input);
+			const paths = (Array.isArray(args.paths) ? args.paths : []).filter((path) => typeof path === "string" && path !== "");
+			const named = [...stringAt(args, "path"), ...paths];
+			return [...new Set(named.length > 0 ? named : payloadPaths(args.input))];
+		},
+		render: (context) => `${JSON.stringify(context === null ? {} : { additionalContext: context })}\n`
+	}
+};
+/** Why `stdin` is no event to read (no JSON, or not one object), or null when it is one. */
+function unreadable$1(stdin) {
+	try {
+		const value = JSON.parse(stdin);
+		if (typeof value === "object" && value !== null && !Array.isArray(value)) return null;
+	} catch {
+		return "stdin is no JSON; nothing run";
+	}
+	return "stdin is no JSON object; nothing run";
+}
+/** The context of a red run: the header, the capped report, and the rows the budget cut off. */
+function contextOf(report, outOfBudget) {
+	const unfinished = outOfBudget === void 0 ? [] : [`not finished within the budget: ${outOfBudget.join(", ")}`];
+	return [
+		EDIT_HEADER,
+		capReport(report),
+		...unfinished
+	].join("\n");
+}
+/**
+* The context of the `edit` rows over `edited`, or null when there is nothing to say: no `edit`
+* row in the config (decided before anything runs) or a green run. Throws a `GateRefusal` for a
+* missing or invalid config and a refused run.
+*/
+async function editContext(options, edited, runner) {
+	const cwd = options.cwd ?? process.cwd();
+	const configPath = options.config ?? ".aletha/gate.json";
+	if (!readGateConfig(configPath, cwd).checks.some(hasEdit)) return null;
+	const { report, green, outOfBudget } = await runner(configPath, {
+		cwd,
+		edited,
+		budgetSeconds: options.budgetSeconds ?? 20
+	});
+	return green ? null : contextOf(report, outOfBudget);
+}
+/**
+* Runs the `edit` rows of the gate config over the files the harness's post-edit event names and
+* returns the hook's stdout and stderr. Silent (the codec's empty answer) when the event names no
+* file, the config has no `edit` row, or the run is green. Unreadable stdin, a missing or invalid
+* config, a refused run and any other failure are silent too, with one line on stderr naming the
+* cause. Never rejects and never blocks: a hook that failed must not stop the harness.
+*/
+async function editHook(options, runner = runGate) {
+	const codec = EDIT_CODECS[options.harness];
+	const silent = (cause) => ({
+		stdout: codec.render(null),
+		stderr: cause === null ? "" : `aletha hook edit: ${cause}\n`
+	});
+	const bad = unreadable$1(options.stdin);
+	if (bad !== null) return silent(bad);
+	const edited = codec.parse(options.stdin);
+	if (edited.length === 0) return silent(null);
+	try {
+		return {
+			stdout: codec.render(await editContext(options, edited, runner)),
+			stderr: ""
+		};
+	} catch (error) {
+		const cause = error instanceof GateRefusal ? error.message : String(error);
+		return silent(cause.split("\n")[0] ?? cause);
+	}
+}
 // packages/cli/src/hook/state.ts
 /** The loop guard's state of the work tree at `root`; unreadable or invalid state counts as none. */
 function readStopState(root) {
@@ -22135,7 +22532,30 @@ function hookCommand() {
 		process.stdout.write(stdout);
 		process.stderr.write(stderr);
 	});
+	hook.addCommand(editCommand());
 	return hook;
+}
+/** `--budget` as whole seconds, at least 1. */
+function budgetArg(value) {
+	if (/^[0-9]+$/.test(value) && Number(value) >= 1) return Number(value);
+	throw new InvalidArgumentError("a whole number of seconds, at least 1");
+}
+/**
+* `aletha hook edit --harness claude|omp [--config <path>] [--budget <s>]`: format and lint
+* feedback a harness asks for after a tool edited files. Exit 0; the findings, if any, are on
+* stdout in the harness's format.
+*/
+function editCommand() {
+	return new Command("edit").description("after an edit, run the edit rows of the gate config over the edited files (gate run --edited); exit 0, the findings as context on stdout").addOption(new Option("--harness <name>", "the harness calling the hook, which sets the JSON format").choices(EDIT_HARNESSES).makeOptionMandatory()).option("--config <path>", "gate config, relative to the working directory", GATE_CONFIG_PATH).option("--budget <seconds>", `seconds the run may take (default: ${String(20)})`, budgetArg, 20).action(async ({ harness, config, budget }) => {
+		const { stdout, stderr } = await editHook({
+			harness,
+			stdin: await readStdin(),
+			config,
+			budgetSeconds: budget
+		});
+		process.stdout.write(stdout);
+		process.stderr.write(stderr);
+	});
 }
 // packages/cli/src/init/detect.ts
 const MANIFEST = "package.json";
@@ -24878,7 +25298,7 @@ function planInit(root, inputs) {
 }
 // packages/cli/src/init/setup/steps.ts
 const SKILLS = ".agents/skills";
-const BASELINE = ".aletha/baseline.json";
+const BASELINE$1 = ".aletha/baseline.json";
 const CHECK_RUNS = "aletha/guardrails, aletha/evidence and aletha/feature-map";
 /** A folder name that is printed and put into a command: a skill's name, nothing else. */
 const VERIFY_SKILL = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -24888,13 +25308,13 @@ function quote(word) {
 }
 /** Baseline mode needs ESLint and the plugin, which `init` does not install, and the first baseline. */
 function baselineStep({ root, inputs }) {
-	if (inspect(root, BASELINE).kind !== "absent") return [];
+	if (inspect(root, BASELINE$1).kind !== "absent") return [];
 	const { cli, eslint, detection } = inputs;
 	return [[`Install ${[
 		"eslint",
 		PLUGIN,
 		...detection.typescript.value ? ["typescript-eslint"] : []
-	].join(", ")} as dev dependencies (init changes no manifest), then create the baseline and commit ${BASELINE}:`, ratchetCommands({
+	].join(", ")} as dev dependencies (init changes no manifest), then create the baseline and commit ${BASELINE$1}:`, ratchetCommands({
 		cli,
 		eslint
 	}).init]];
@@ -25221,6 +25641,17 @@ function readTreeFiles(sha, cwd) {
 	], cwd) ?? "").split("\0").flatMap((line) => treeFile(line) ?? []);
 }
 /**
+* What a command reads of one tree's texts: no file above 1 MiB (a contract file of this size is
+* no file the product wrote), at most 2000 files and 32 MiB in all, in the order asked. A file left
+* out counts as not read; nothing is read past the bounds, whatever the repository holds. Used by
+* `aletha level` for its signals and by `metrics hotspots` for its review records.
+*/
+const TREE_TEXT_BOUNDS = {
+	fileBytes: 1048576,
+	totalBytes: 33554432,
+	files: 2e3
+};
+/**
 * The text of each of `paths` that `files` (of `readTreeFiles`) lists, by path, read from the
 * blob (`git cat-file blob`, which runs no textconv or filter), in the order of `paths`. Left out:
 * a path the commit lacks, a blob larger than `bounds.fileBytes`, every blob once `bounds.files`
@@ -25304,7 +25735,7 @@ function readSnapshot(command, file, cwd) {
 	};
 }
 // packages/cli/src/metrics/changes.ts
-const COMMAND$1 = "metrics changes";
+const COMMAND$2 = "metrics changes";
 /** The output formats of `metrics changes`. */
 const CHANGES_FORMATS = ["text", "csv"];
 /**
@@ -25314,15 +25745,15 @@ const CHANGES_FORMATS = ["text", "csv"];
 * for a log it cannot read. Reads git only, offline; runs nothing from the repository.
 */
 function readChanges(ref, cwd, roots = EVIDENCE_ROOTS) {
-	const sha = resolveRef(COMMAND$1, ref, cwd);
+	const sha = resolveRef(COMMAND$2, ref, cwd);
 	return {
 		sha,
 		rows: changeRows(readFirstParentLog(sha, cwd), (commit, dir) => readBundleAt(commit, dir, cwd), roots)
 	};
 }
 /** The output of `metrics changes`; `--github` is read and checked before git. */
-function render$1(options, cwd) {
-	const snapshot = options.github === void 0 ? null : readSnapshot(COMMAND$1, options.github, cwd);
+function render$2(options, cwd) {
+	const snapshot = options.github === void 0 ? null : readSnapshot(COMMAND$2, options.github, cwd);
 	const { rows } = readChanges(options.ref, cwd);
 	const github = snapshot === null ? null : {
 		ci: changesCi(snapshot.ci, rows),
@@ -25336,7 +25767,7 @@ function render$1(options, cwd) {
 /** `aletha metrics changes`: prints the rows; a refusal goes to stderr. Returns the exit code. */
 function runChanges(options, cwd = process.cwd()) {
 	try {
-		process.stdout.write(render$1(options, cwd));
+		process.stdout.write(render$2(options, cwd));
 		return 0;
 	} catch (error) {
 		if (!(error instanceof MetricsFailure)) throw error;
@@ -25703,6 +26134,71 @@ async function runFetch(options, context = defaultContext()) {
 		return 1;
 	}
 }
+// packages/cli/src/metrics/hotspots.ts
+const COMMAND$1 = "metrics hotspots";
+/** The baseline the violations are summed from, at the root of the ref's tree. */
+const BASELINE = ".aletha/baseline.json";
+/** One blob, at most 16 MiB: a larger baseline counts as unreadable. */
+const BASELINE_BOUNDS = {
+	fileBytes: 16777216,
+	totalBytes: 16777216,
+	files: 1
+};
+/** The output formats of `metrics hotspots`. */
+const HOTSPOTS_FORMATS = ["text", "csv"];
+/** The counts of the baseline in `files`; null without one, or when it does not parse. */
+function readCounts(files, cwd) {
+	const text = readTreeTexts(files, [BASELINE], cwd, BASELINE_BOUNDS)[BASELINE];
+	if (text === void 0) return null;
+	try {
+		return parseBaseline(JSON.parse(text)).counts;
+	} catch (error) {
+		if (error instanceof SyntaxError || error instanceof RatchetInputError) return null;
+		throw error;
+	}
+}
+/**
+* The output of `metrics hotspots` for the repository at `cwd`: checks `--until` and `--window`
+* as `metrics summary` does before reading git, then refuses like `metrics changes` (outside a
+* repository, shallow or partial clone, unknown ref). Reads git only, offline; runs nothing from
+* the repository.
+*/
+function render$1(options, cwd) {
+	let window;
+	try {
+		window = summarySpec({
+			until: options.until ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
+			window: options.window,
+			days: 1,
+			minSample: 1
+		});
+	} catch (error) {
+		if (!(error instanceof MetricsError)) throw error;
+		throw new MetricsFailure([`${COMMAND$1}: ${error.message}`]);
+	}
+	const sha = resolveRef(COMMAND$1, options.ref, cwd);
+	const files = readTreeFiles(sha, cwd);
+	const result = hotspots({
+		commits: readFirstParentLog(sha, cwd),
+		files,
+		counts: readCounts(files, cwd),
+		readReviews: (paths) => readTreeTexts(files, paths, cwd, TREE_TEXT_BOUNDS),
+		until: window.until,
+		window: window.window
+	});
+	return options.format === "csv" ? hotspotsCsv(result) : hotspotsText(result, sha);
+}
+/** `aletha metrics hotspots`: prints the rows; a refusal goes to stderr. Returns the exit code. */
+function runHotspots(options, cwd = process.cwd()) {
+	try {
+		process.stdout.write(render$1(options, cwd));
+		return 0;
+	} catch (error) {
+		if (!(error instanceof MetricsFailure)) throw error;
+		for (const line of error.lines) console.error(line);
+		return 1;
+	}
+}
 // packages/cli/src/metrics/summary.ts
 const COMMAND = "metrics summary";
 /** The output formats of `metrics summary`. */
@@ -25772,10 +26268,17 @@ function summaryCommand() {
 		process.exitCode = runSummary(options);
 	});
 }
+/** `aletha metrics hotspots [--ref <ref>] [--until <date>] [--window <days>] [--format …]`. */
+function hotspotsCommand() {
+	return new Command("hotspots").description("one row per file the merged changes of a window added or modified: changes, bytes and baseline violations at the ref; offline").option("--ref <ref>", "branch, tag or commit whose first-parent history and tree to read", "main").option("--until <YYYY-MM-DD>", "the last day of the window, in UTC (default: today)").option("--window <days>", "days in the window, ending with --until (1-3660)", "30").addOption(new Option("--format <format>", "output format").choices(HOTSPOTS_FORMATS).default("text")).action((options) => {
+		process.exitCode = runHotspots(options);
+	});
+}
 /**
 * `aletha metrics changes [--ref <ref>] [--github <file>] [--format text|csv]`, `aletha metrics
-* summary …` (`summaryCommand`) and `aletha metrics fetch [--repo <owner/name>] --since <date>
-* [--out <file>] [--api-url <url>] [--max-calls <n>]`.
+* summary …` (`summaryCommand`), `aletha metrics hotspots …` (`hotspotsCommand`) and `aletha
+* metrics fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]
+* [--max-calls <n>]`.
 */
 function metricsCommand() {
 	const metrics = new Command("metrics").description("K-2 metrics from git and a GitHub snapshot: merged changes, reverts, evidence (definitions: docs/architecture/metrics.md)");
@@ -25783,23 +26286,13 @@ function metricsCommand() {
 		process.exitCode = runChanges(options);
 	});
 	metrics.addCommand(summaryCommand());
+	metrics.addCommand(hotspotsCommand());
 	metrics.command("fetch").description("write a snapshot of merged PRs and Actions runs from the GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only metrics command that goes online").option("--repo <owner/name>", "GitHub repository (default: the origin remote's)").requiredOption("--since <YYYY-MM-DD>", "first UTC day: PRs merged and runs created from then on").option("--out <file>", `snapshot file (default: ${GITHUB_SNAPSHOT_PATH} at the repository root)`).option("--api-url <url>", "REST API base URL (GitHub Enterprise Server: https://<host>/api/v3)", DEFAULT_API_URL$1).option("--max-calls <n>", "send at most n API requests (≥ 1); the next one stops the fetch as GitHub's rate limit would, keeping what it got").action(async (options) => {
 		process.exitCode = await runFetch(options);
 	});
 	return metrics;
 }
 // packages/cli/src/level/level.ts
-/**
-* What the signals read of one tree: no file above 1 MiB (a contract file of this size is no file
-* the product wrote), at most 2000 files and 32 MiB in all, in the order of the commit's listing.
-* A file left out makes its signal say that its text was not read; nothing is read past the
-* bounds, whatever the judged repository holds.
-*/
-const SIGNAL_TEXT_BOUNDS = {
-	fileBytes: 1048576,
-	totalBytes: 33554432,
-	files: 2e3
-};
 /** The sha256 of a text as UTF-8: for a file that is valid UTF-8, the hash of its bytes. */
 function sha256(text) {
 	return createHash("sha256").update(text, "utf8").digest("hex");
@@ -25813,7 +26306,7 @@ function signalsAt(sha, cwd) {
 	const paths = files.map((file) => file.path);
 	return repoSignals({
 		paths,
-		texts: readTreeTexts(files, signalPaths(paths), cwd, SIGNAL_TEXT_BOUNDS)
+		texts: readTreeTexts(files, signalPaths(paths), cwd, TREE_TEXT_BOUNDS)
 	}, sha256);
 }
 /**
@@ -26305,8 +26798,10 @@ function readLinted(path) {
 	if (outside.length > 0) throw new RatchetFailure([`${header}: file(s) outside the working directory; run aletha from the directory ESLint ran in`, ...outside]);
 	const { values, unreadable } = measureViolations(files);
 	if (unreadable.length > 0) throw new RatchetFailure(unreadableLines(unreadable));
+	const names = new Set(files.map(({ file }) => file));
 	return {
-		files: new Set(files.map(({ file }) => file)).size,
+		files: names.size,
+		names,
 		...countViolations(files),
 		values,
 		messages: indexMessages(files)
@@ -26371,6 +26866,74 @@ function compareBase(run, branch, counted) {
 		if (error instanceof RatchetFailure) throw new RatchetFailure([...counted, ...error.lines]);
 		throw error;
 	}
+}
+/** `map` with only the entries of `files`. */
+function onlyFiles(map, files) {
+	return new Map([...map].filter(([file]) => files.has(file)));
+}
+/**
+* `path` resolved against `root` with the symlinks of its nearest existing ancestor resolved, so
+* an absolute path through a link (macOS's `/var`) meets the resolved working directory, also for
+* a file that is not on disk.
+*/
+function realPath(path, root) {
+	let existing = resolve(root, path);
+	const rest = [];
+	for (;;) try {
+		return join(realpathSync(existing), ...rest);
+	} catch {
+		const parent = dirname(existing);
+		if (parent === existing) return resolve(root, path);
+		rest.unshift(basename(existing));
+		existing = parent;
+	}
+}
+/** The `--files` paths as repo-relative paths; refuses one that is no file path inside the working directory. */
+function listedFiles(paths) {
+	const root = process.cwd();
+	const files = /* @__PURE__ */ new Set();
+	const outside = [];
+	for (const path of paths) {
+		const file = toRepoPath(realPath(path, root), root);
+		if (file === null) outside.push(`  ${JSON.stringify(path)}`);
+		else files.add(file);
+	}
+	if (outside.length > 0) throw new RatchetFailure(["ratchet check: --files: path(s) not inside the working directory; run aletha from the directory ESLint ran in", ...outside]);
+	return files;
+}
+/**
+* Refuses listed files ESLint did not report: a typo, a directory or a file the run left out
+* would otherwise pass as clean.
+*/
+function refuseUnlinted(files, linted) {
+	const unlinted = [...files].filter((file) => !linted.names.has(file));
+	if (unlinted.length === 0) return;
+	throw new RatchetFailure(["ratchet check: --files: not among the files ESLint linted (a typo, a directory, or a file the ESLint run left out); lint each listed file", ...unlinted.map((file) => `  ${JSON.stringify(file)}`)]);
+}
+/**
+* `check --files`: the listed files' counts against their own baseline entries (a file the
+* baseline does not list is allowed 0 of each rule) and their measured values against their own
+* recorded ones; results of other files are ignored. Reports only what is above the baseline: no
+* base, no count below it. Every listed file must be among the linted ones.
+*/
+function checkFiles(run, paths) {
+	const files = listedFiles(paths);
+	const linted = readLinted(run.eslintJson);
+	refuseUnlinted(files, linted);
+	const baseline = readBaseline(run.baseline);
+	const { grown } = compareCounts(onlyFiles(linted.counts, files), onlyFiles(baseline.counts, files));
+	const allowed = baseline.values === null ? null : onlyFiles(baseline.values, files);
+	const sized = sizeChanges(onlyFiles(linted.values, files), allowed);
+	const counted = countedReport({
+		...linted,
+		ruleLess: linted.ruleLess.filter(({ file }) => files.has(file))
+	}, baseline, {
+		counts: grown,
+		values: sized.grown
+	});
+	if (counted.length > 0) throw new RatchetFailure(counted);
+	if (baseline.values === null) console.log(schemaNotice(run.baseline));
+	console.log(`ratchet check ok: ${String(files.size)} file(s) at or below the baseline`);
 }
 /**
 * Fails on a count above the baseline, on a measured value above its recorded one (schema 2), and
@@ -26499,7 +27062,9 @@ function init(eslintJson, baselinePath) {
 * Refuses `--admit-new-rules` where it has no meaning: `check` without a base, `--init`, and next
 * to `--measure` (one run either admits rules or writes the values).
 */
-function refuseUsage(action, { base, admit, measure }) {
+function refuseUsage(action, { base, admit, measure, files }) {
+	const clash = base !== void 0 ? "--base" : admit ? "--admit-new-rules" : null;
+	if (files !== void 0 && clash !== null) throw new RatchetFailure([`ratchet check: --files and ${clash} exclude each other; --files judges the listed files against their own baseline entries`]);
 	if (!admit) return;
 	if (measure) throw new RatchetFailure(["ratchet update: --measure and --admit-new-rules exclude each other; admit the new rules first, then write the measured values"]);
 	if (action === "check" && base === void 0) throw new RatchetFailure(["ratchet check: --admit-new-rules needs --base <ref>; check alone compares with the working baseline, which `aletha ratchet update --admit-new-rules` writes"]);
@@ -26509,7 +27074,8 @@ function refuseUsage(action, { base, admit, measure }) {
 function runRatchet(action, run) {
 	try {
 		refuseUsage(action, run);
-		if (action === "check") check(run);
+		if (action === "check" && run.files !== void 0) checkFiles(run, run.files);
+		else if (action === "check") check(run);
 		else if (action === "update") update(run);
 		else init(run.eslintJson, run.baseline);
 		return 0;
@@ -26526,20 +27092,21 @@ function runRatchet(action, run) {
 const DEFAULT_BASELINE_PATH = ".aletha/baseline.json";
 /**
 * `aletha ratchet check|update --eslint-json <file> [--baseline <file>] [--base <ref>]
-* [--admit-new-rules] [--measure]`.
+* [--admit-new-rules] [--measure]`; `check` also takes `--files <path…>`.
 */
 function ratchetCommand() {
 	const ratchet = new Command("ratchet").description("existing lint violations stay allowed but may only shrink (.aletha/baseline.json)");
 	const withOptions = (command) => command.requiredOption("--eslint-json <file>", "output of `eslint -f json`, run from the working directory (the repo root)").option("--baseline <file>", "baseline file", DEFAULT_BASELINE_PATH);
-	withOptions(ratchet.command("check").description("fail when a rule/file count or a measured value exceeds the baseline or ESLint could not parse").option("--base <ref>", "also fail when the baseline holds a count above the same file at <ref> (spell a branch as a full ref, e.g. refs/remotes/origin/main, so no tag shadows it)").option("--admit-new-rules", "with --base: accept counts above <ref>'s baseline for rules it does not know at all, naming each")).action(({ eslintJson, baseline, base, admitNewRules }) => {
-		const admit = admitNewRules === true;
-		process.exitCode = runRatchet("check", {
+	withOptions(ratchet.command("check").description("fail when a rule/file count or a measured value exceeds the baseline or ESLint could not parse").option("--base <ref>", "also fail when the baseline holds a count above the same file at <ref> (spell a branch as a full ref, e.g. refs/remotes/origin/main, so no tag shadows it)").option("--admit-new-rules", "with --base: accept counts above <ref>'s baseline for rules it does not know at all, naming each").option("--files <paths...>", "judge only these files, each against its own baseline entries; only what is above it, no --base")).action(({ eslintJson, baseline, base, admitNewRules, files }) => {
+		const run = {
 			eslintJson,
 			baseline,
 			base,
-			admit,
-			measure: false
-		});
+			admit: admitNewRules === true,
+			measure: false,
+			files
+		};
+		process.exitCode = runRatchet("check", run);
 	});
 	withOptions(ratchet.command("update").description("lower the baseline to the current counts and measured values; refuse if any grew").option("--init", "create the baseline from the current counts; refuse if it exists").option("--admit-new-rules", "also write the counts of rules the baseline does not know at all, naming each; refuse if there is none").option("--measure", "turn a counts-only (schema 1) baseline into schema 2: also record the measured value of every complexity, max-depth, max-params, max-lines-per-function and max-lines violation (--init always records them)")).action(({ eslintJson, baseline, init, admitNewRules, measure }) => {
 		const action = init === true ? "init" : "update";

@@ -180,3 +180,37 @@ describe("tool_call", () => {
     ).toBeUndefined();
   });
 });
+
+describe("tool_result", () => {
+  const edited = (handlers, toolName, input, isError = false) =>
+    handlers.tool_result({ toolName, toolCallId: "c1", input, content: [], isError }, ctx());
+
+  it("hands the agent the edit findings of an edited or written file", async () => {
+    const handlers = await repo({ branch: "main" });
+    writeFileSync(join(root, "todo.txt"), "TODO: later\n");
+    const result = edited(handlers, "edit", { path: "todo.txt", edits: [] });
+    expect(result).toEqual({ additionalContext: expect.any(String) });
+    expect(result.additionalContext).toMatch(
+      /^aletha: format and lint on the files you just edited\n/,
+    );
+    expect(result.additionalContext).toContain("todo.txt: a TODO");
+    const written = edited(handlers, "write", { path: "todo.txt", content: "TODO" });
+    expect(written?.additionalContext).toContain("todo.txt: a TODO");
+  });
+
+  it("says nothing for a clean file, a failed edit, another tool, or ast_edit", async () => {
+    const handlers = await repo({ branch: "main" });
+    writeFileSync(join(root, "clean.txt"), "done\n");
+    writeFileSync(join(root, "todo.txt"), "TODO\n");
+    expect(edited(handlers, "edit", { path: "clean.txt" })).toBeUndefined();
+    expect(edited(handlers, "edit", { path: "todo.txt" }, true)).toBeUndefined();
+    expect(edited(handlers, "read", { path: "todo.txt" })).toBeUndefined();
+    expect(edited(handlers, "ast_edit", { path: "todo.txt" })).toBeUndefined();
+  });
+
+  it("says nothing when the checkout has no edit launcher", async () => {
+    const handlers = await repo({ branch: "main", omit: [EDIT_LAUNCHER] });
+    writeFileSync(join(root, "todo.txt"), "TODO\n");
+    expect(edited(handlers, "edit", { path: "todo.txt" })).toBeUndefined();
+  });
+});

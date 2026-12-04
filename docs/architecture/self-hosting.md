@@ -175,3 +175,33 @@
      (`"$ALETHA_GATE_JUDGE/…"` with `--root "$ALETHA_GATE_ROOT"`) or a `node_modules/.bin` tool
      with its `--config`, and every row has a `phase` or is a built-in. A row this test does not
      pin, a pinned row that changes, or one out of form or out of its place is red.
+
+- **Per edit (#624, PRD J2 step 3).** After every tool call that writes files, both harnesses run
+  `tools/hooks/edit.mjs` (`hook:edit` in the rule table of `AGENTS.md`): Claude Code as a
+  `PostToolUse` hook on `Write|Edit|MultiEdit|NotebookEdit` (timeout 30 s), omp from the extension's
+  `tool_result` handler on `edit` and `write` (`ast_edit` only previews; a synchronous
+  `spawnSync` with a 30 s limit, as the stop gate). Like the stop launcher it keeps no gate
+  logic: it runs `node tools/vendor/aletha.mjs hook edit --harness <harness>` in its own checkout
+  with the harness's stdin unchanged and prints the bundle's answer, the findings as context for
+  the agent; it never blocks, the edit has happened. A bundle that is missing, fails or runs over
+  25 s (above the bundle's own budget of 20 s, below both harnesses' 30 s) gives no context and
+  one stderr line, and the stop gate judges the tree as before. The bundle runs the `edit`
+  commands of `.aletha/gate.json` over the edited files (`gate run --edited`, #621): `format`
+  runs Prettier `--check --ignore-unknown {files}`, `lint` ESLint `--max-warnings 0
+--no-warn-ignored {files}`, both with their config, and `ratchet`
+  `tools/gate/checks/ratchet.mjs check --root "$ALETHA_GATE_ROOT" --files {files}`: ESLint with
+  the threshold config over the edited source files under `packages/` and `tools/` (not
+  `tools/vendor/`; a file ESLint ignores is left out), then the bundle's
+  `ratchet check --files` (#622), each file against its own baseline entries; the base
+  comparison and the slack check stay with the whole-tree row at stop. `gate-json.test.mjs` pins
+  the three `edit` commands and holds each to the form of a `run` with `{files}` last. Measured
+  on an Apple M4 (three runs each, warm caches, the whole hook from stdin to answer):
+
+  | Edited file                        | Claude Code | omp       |
+  | ---------------------------------- | ----------- | --------- |
+  | `packages/core/src/gate-config.ts` | 2.4–2.7 s   | 2.6–3.1 s |
+  | `tools/gate/checks/ratchet.mjs`    | 1.2–1.6 s   | 1.2–1.5 s |
+  | `docs/architecture/ratchet.md`     | 0.6–0.9 s   | 0.7–0.8 s |
+
+  A TypeScript file costs most: typescript-eslint parses it for both `lint` and `ratchet`. A
+  Markdown file runs Prettier alone; ESLint and the ratchet have nothing to lint.

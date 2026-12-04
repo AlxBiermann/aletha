@@ -282,6 +282,27 @@ const TOOL_EDIT = new RegExp(
 const EDIT_OUT_OF_FORM = `${OUT_OF_FORM}, with {files} last`;
 
 /**
+ * Problems of the command at `key` of `row` against its two forms (`judge`, `tool`): out of form,
+ * or the judge's code it names leaves the judge or is missing from this checkout. Pure but for
+ * the file check.
+ */
+function commandProblems(row, key, [judge, tool, outOfForm]) {
+  const command = row[key];
+  if (command === undefined) return [];
+  const judged = judge.exec(command);
+  if (judged === null && !tool.test(command))
+    return [`row ${row.id}: ${key} ${command} ${outOfForm}`];
+  if (judged === null) return [];
+  if (judged[1].split("/").includes("..")) {
+    return [`row ${row.id}: ${key} names ${judged[1]}, which leaves the judge`];
+  }
+  if (!existsSync(join(ROOT, judged[1]))) {
+    return [`row ${row.id}: ${key} names ${judged[1]}, which the judge does not have`];
+  }
+  return [];
+}
+
+/**
  * The form every row keeps whatever it pins: a phase, unless a built-in (`use`) that the product
  * runs in the static phase (without either the product reads `exec`), and a `run` that is one
  * plain command: the judge's code this checkout has, inside the judge (no `..` segment), or a
