@@ -178,6 +178,7 @@ export {
   GATE_PHASES,
   GateConfigError,
   checkPhase,
+  hasEdit,
   isGatePhase,
   parseGateConfig,
   planCheck,

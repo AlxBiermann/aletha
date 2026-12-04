@@ -30,6 +30,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [check-runs.md](architecture/check-runs.md): Check runs (H-2): groups `guardrails`, `evidence`, `feature-map` as data, the results file (`aletha gate run --results`), the conclusion rule.
 - [self-hosting.md](architecture/self-hosting.md): Self-hosting (#25): `.aletha/gate.json`, the stop hook (`aletha hook stop`), the steps to the product runner.
 - [init-hooks.md](architecture/init-hooks.md): Stop-hook files of the harnesses (`planStopHook`, J1): file and entry per harness, merge rules, refusals, what no test shows.
+- [hook-edit.md](architecture/hook-edit.md): The edit hook (`aletha hook edit`, J2 step 3): the `edit` rows over the edited files, a codec per harness, findings as context, never a block.
 - [security-checks.md](architecture/security-checks.md): Security checks: gate check or CI job (`gate:secrets`, `gate:actions-pinned`, `workflow-lint`, the root `audit` of `audit.yml`), Required checks, Which event runs which job.
 - [promote.md](architecture/promote.md): Stage 1 (the vendored bundle, `feature-map`, `map-drift`), Promote, Reproducible bundle.
 - [ratchet.md](architecture/ratchet.md): `ratchet` (G-2): thresholds, Limits, The `node` preset, Admitting a new rule.

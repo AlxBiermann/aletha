@@ -1,0 +1,192 @@
+import { GATE_CONFIG_PATH, hasEdit } from "@aletha/core";
+import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
+import { hookObject } from "./codecs.ts";
+import { capReport } from "./reason.ts";
+
+// `aletha hook edit`: PRD J2 step 3, format and lint after every edit. A harness calls it after a
+// tool changed files; it runs the `edit` rows of the gate config over those files (`gate run
+// --edited`) and answers with their findings as context. It never blocks: the edit has happened.
+
+/** The harnesses `aletha hook edit --harness` speaks to. */
+export const EDIT_HARNESSES = ["claude", "omp"] as const;
+export type EditHarness = (typeof EDIT_HARNESSES)[number];
+
+/** The first line of the context a red run hands the agent. */
+export const EDIT_HEADER = "aletha: format and lint on the files you just edited";
+
+/** Seconds an edit run may take unless `--budget` says otherwise. */
+export const EDIT_BUDGET_SECONDS = 20;
+
+/** One harness's post-edit contract: the edited paths in its stdin, the findings as its stdout. */
+interface EditCodec {
+  /** The paths the tool edited; none when it failed, edited nothing, or is another tool. */
+  readonly parse: (stdin: string) => readonly string[];
+  /** The context for the agent (`null`: nothing to say) as the harness reads it. */
+  readonly render: (context: string | null) => string;
+}
+
+/** `value` as a record when it is a plain object (parsed JSON), else `{}`; no field is trusted. */
+function objectOf(value: unknown): Readonly<Record<string, unknown>> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value));
+}
+
+/** `value[key]` of an object `value` when it is a non-empty string; else none. */
+function stringAt(value: unknown, key: string): string[] {
+  const field = objectOf(value)[key];
+  return typeof field === "string" && field !== "" ? [field] : [];
+}
+
+/** The tools of Claude Code that write files, and the input key that names the file. */
+const CLAUDE_PATH_KEYS: Readonly<Record<string, string>> = {
+  Write: "file_path",
+  Edit: "file_path",
+  MultiEdit: "file_path",
+  NotebookEdit: "notebook_path",
+};
+
+/**
+ * Claude Code's `PostToolUse` (https://code.claude.com/docs/en/hooks): `tool_name`, the path in
+ * `tool_input`; a failed call's `tool_response` is the error text, a string, and edits nothing.
+ * Context goes in `hookSpecificOutput.additionalContext`; no output says nothing.
+ */
+const claude: EditCodec = {
+  parse(stdin) {
+    const input = hookObject(stdin);
+    const key = typeof input.tool_name === "string" ? CLAUDE_PATH_KEYS[input.tool_name] : undefined;
+    if (key === undefined || typeof input.tool_response === "string") return [];
+    return stringAt(input.tool_input, key);
+  },
+  render: (context) =>
+    context === null
+      ? ""
+      : `${JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: context } })}\n`,
+};
+
+/**
+ * The tools of omp that write files. `ast_edit` is not one: its result is a staged preview with
+ * the files unchanged, and the write that `resolve` does later emits no `ast_edit` result.
+ */
+const OMP_EDIT_TOOLS: readonly string[] = ["edit", "write"];
+
+/**
+ * A hashline section header `[PATH#TAG]`, and an `apply_patch` or `sloppy` file header (`Add`,
+ * `Update`, `Edit`, and the `Move to` destination of a move), one per line.
+ */
+const PAYLOAD_PATHS =
+  /^(?:\[([^\]\n#]+)#[0-9A-Za-z]{4}\]|\*\*\* (?:(?:Add|Update|Edit) File|Move to): (.+))$/gm;
+
+/**
+ * The files an omp `edit` payload names in its own text (`input.input`): the hashline headers
+ * and the `apply_patch` headers, for an event that carries no derived `path`/`paths`.
+ */
+function payloadPaths(payload: unknown): string[] {
+  if (typeof payload !== "string") return [];
+  return [...payload.matchAll(PAYLOAD_PATHS)].flatMap(([, hashline, patch]) =>
+    [hashline, patch].filter((path): path is string => path !== undefined && path.trim() !== ""),
+  );
+}
+
+/**
+ * omp's `tool_result` event as `.omp/hooks/pre/aletha.ts` passes it on: `toolName`, `isError`,
+ * and the paths in `input.path` and `input.paths` (omp derives them for an `edit`, hooks.md),
+ * else the file headers of the `input.input` payload. Context is `{ additionalContext }`; `{}`
+ * says nothing.
+ */
+const omp: EditCodec = {
+  parse(stdin) {
+    const input = hookObject(stdin);
+    const tool = input.toolName;
+    if (typeof tool !== "string" || !OMP_EDIT_TOOLS.includes(tool) || input.isError === true) {
+      return [];
+    }
+    const args = objectOf(input.input);
+    const listed = Array.isArray(args.paths) ? args.paths : [];
+    const paths = listed.filter((path): path is string => typeof path === "string" && path !== "");
+    const named = [...stringAt(args, "path"), ...paths];
+    return [...new Set(named.length > 0 ? named : payloadPaths(args.input))];
+  },
+  render: (context) =>
+    `${JSON.stringify(context === null ? {} : { additionalContext: context })}\n`,
+};
+
+/** The post-edit codec of each harness. */
+export const EDIT_CODECS: Readonly<Record<EditHarness, EditCodec>> = { claude, omp };
+
+export interface EditHookOptions {
+  readonly harness: EditHarness;
+  readonly stdin: string;
+  /** Where the config resolves and the checks run. Default: the process's working directory. */
+  readonly cwd?: string;
+  /** The gate config, relative to `cwd`. Default: `.aletha/gate.json`. */
+  readonly config?: string;
+  /** Seconds the run may take. Default: `EDIT_BUDGET_SECONDS`. */
+  readonly budgetSeconds?: number;
+}
+
+/** Why `stdin` is no event to read (no JSON, or not one object), or null when it is one. */
+function unreadable(stdin: string): string | null {
+  try {
+    const value: unknown = JSON.parse(stdin);
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) return null;
+  } catch {
+    return "stdin is no JSON; nothing run";
+  }
+  return "stdin is no JSON object; nothing run";
+}
+
+/** The context of a red run: the header, the capped report, and the rows the budget cut off. */
+function contextOf(report: string, outOfBudget: readonly string[] | undefined): string {
+  const unfinished =
+    outOfBudget === undefined ? [] : [`not finished within the budget: ${outOfBudget.join(", ")}`];
+  return [EDIT_HEADER, capReport(report), ...unfinished].join("\n");
+}
+
+/**
+ * The context of the `edit` rows over `edited`, or null when there is nothing to say: no `edit`
+ * row in the config (decided before anything runs) or a green run. Throws a `GateRefusal` for a
+ * missing or invalid config and a refused run.
+ */
+async function editContext(
+  options: EditHookOptions,
+  edited: readonly string[],
+  runner: typeof runGate,
+): Promise<string | null> {
+  const cwd = options.cwd ?? process.cwd();
+  const configPath = options.config ?? GATE_CONFIG_PATH;
+  if (!readGateConfig(configPath, cwd).checks.some(hasEdit)) return null;
+  const budgetSeconds = options.budgetSeconds ?? EDIT_BUDGET_SECONDS;
+  const run = { cwd, edited, budgetSeconds };
+  const { report, green, outOfBudget } = await runner(configPath, run);
+  return green ? null : contextOf(report, outOfBudget);
+}
+
+/**
+ * Runs the `edit` rows of the gate config over the files the harness's post-edit event names and
+ * returns the hook's stdout and stderr. Silent (the codec's empty answer) when the event names no
+ * file, the config has no `edit` row, or the run is green. Unreadable stdin, a missing or invalid
+ * config, a refused run and any other failure are silent too, with one line on stderr naming the
+ * cause. Never rejects and never blocks: a hook that failed must not stop the harness.
+ */
+export async function editHook(
+  options: EditHookOptions,
+  runner: typeof runGate = runGate,
+): Promise<{ stdout: string; stderr: string }> {
+  const codec = EDIT_CODECS[options.harness];
+  const silent = (cause: string | null) => ({
+    stdout: codec.render(null),
+    stderr: cause === null ? "" : `aletha hook edit: ${cause}\n`,
+  });
+  const bad = unreadable(options.stdin);
+  if (bad !== null) return silent(bad);
+  const edited = codec.parse(options.stdin);
+  if (edited.length === 0) return silent(null);
+  try {
+    return { stdout: codec.render(await editContext(options, edited, runner)), stderr: "" };
+  } catch (error) {
+    // The harness ran the edit already; whatever failed here is reported, never thrown at it.
+    const cause = error instanceof GateRefusal ? error.message : String(error);
+    // One line on stderr: a refusal that lists problems keeps its first, which names the file.
+    return silent(cause.split("\n")[0] ?? cause);
+  }
+}

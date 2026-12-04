@@ -1,9 +1,15 @@
 ---
 covers:
-  - "packages/cli/src/hook/**"
+  - "packages/cli/src/hook/stop.ts"
+  - "packages/cli/src/hook/state.ts"
+  - "packages/cli/src/hook/reason.ts"
+  - "packages/cli/src/hook/codecs.ts"
+  - "packages/cli/src/hook/index.ts"
+  - "packages/cli/src/hook/hook.test.ts"
   - "packages/core/src/stop-guard*"
-  - "fixtures/hook/**"
-last_verified: 2026-11-28
+  - "fixtures/hook/repo/**"
+  - "fixtures/hook/input/**"
+last_verified: 2026-12-04
 status: verified
 ---
 
@@ -236,6 +242,9 @@ stop with `red-first`'s output and `waits` timed out, counted as round 1.
 
 ## Gotchas
 
+- `packages/cli/src/hook/index.ts` also registers `aletha hook edit` (#623, feature map
+  `hook-edit`), which shares `hookObject` from `codecs.ts` and `capReport` from `reason.ts`; the
+  stop hook's codecs, verdicts and flags are unchanged by it.
 - Harness timeouts must leave room above the gate budget (120 s by default; reading the config and
   listing the changed files come on top): budget + 30 s. Claude Code runs command hooks with a
   600 s default `timeout` (this repo's hook sets 180 s); a hook it times out, or one exiting

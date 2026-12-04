@@ -93,6 +93,11 @@ export function checkPhase(check: GateCheck): GatePhase {
   return "use" in check ? "static" : (check.phase ?? "exec");
 }
 
+/** Whether `check` runs in a `gate run --edited` run: a run check with an `edit` command. */
+export function hasEdit(check: GateCheck): boolean {
+  return !("use" in check) && check.edit !== undefined;
+}
+
 /** What the runner needs to judge a built-in: the CLI arguments, its result line, its fix. */
 interface Builtin {
   /** The arguments after the CLI entry; `base` is the drift base the run resolved. */

@@ -1,0 +1,84 @@
+---
+covers:
+  - "packages/cli/src/hook/edit*"
+  - "packages/cli/src/hook/codecs.ts"
+  - "packages/cli/src/hook/index.ts"
+  - "packages/cli/src/hook/reason.ts"
+  - "fixtures/hook/edit/**"
+last_verified: 2026-12-04
+status: verified
+---
+
+# hook edit
+
+## Sub-features
+
+- `aletha hook edit --harness claude|omp [--config <path>] [--budget <s>]` (#623, PRD J2 step 3)
+  reads a harness's post-edit event on stdin, runs the `edit` rows of `.aletha/gate.json`
+  (`--config`, relative to the working directory) over the edited files in the same process (the
+  run of `gate run --edited`, budget 20 s unless `--budget`), and answers in the harness's format.
+  It never blocks: the edit has happened, the answer is context. Exit 0 in every case; a missing
+  or unknown `--harness` and a `--budget` that is no whole number ≥ 1 are commander usage errors.
+- Claude Code (`PostToolUse`): `tool_name` `Write`, `Edit` or `MultiEdit` with
+  `tool_input.file_path`, `NotebookEdit` with `tool_input.notebook_path`. A failed call (its
+  `tool_response` is the error text, a string) and any other tool run nothing. Findings:
+  `{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"<context>"}}`;
+  nothing to say: empty output.
+- omp (`tool_result`): `toolName` `edit` or `write`, the paths in `input.path` and `input.paths`
+  (omp derives them for an `edit`), else the file headers of the `input.input` payload
+  (`[PATH#TAG]` of hashline; `*** Add File:`, `*** Update File:`, `*** Edit File:` and the
+  `*** Move to:` destination of `apply_patch` and `sloppy`), each once;
+  `isError: true` runs nothing. `ast_edit` is no edit here: its result is a staged preview with the
+  files unchanged, and the later `resolve` emits no `ast_edit` result. Findings:
+  `{"additionalContext":"<context>"}`; nothing to say: `{}`.
+- The context of a red run: `aletha: format and lint on the files you just edited`, the gate
+  report capped like the stop hook's reason (`capReport`), and, when every red row is one the
+  budget cut off, `not finished within the budget: <ids>`.
+- Nothing to say, and nothing run: an event that names no file, and a config without an `edit`
+  row (decided by reading the config first with the core's `hasEdit`, the predicate
+  `gate run --edited` selects with, so its refusal is never matched by text). A green run says
+  nothing. Unreadable stdin (`stdin is no JSON; nothing run`, `stdin is no JSON object; nothing
+run`), a missing or invalid config, a refused run and any other failure say nothing to the agent
+  and write one line on stderr: `aletha hook edit: <cause>`.
+- The edited paths reach `gate run --edited` as given: a path outside the working directory, a
+  missing file, a directory or a symlink is dropped there (feature map `gate-run`).
+
+## How to get to it (user POV)
+
+A harness calls it, not a person: in Claude Code a `PostToolUse` hook with matcher
+`Write|Edit|MultiEdit|NotebookEdit` running `aletha hook edit --harness claude`; in omp a
+`tool_result` handler that passes `{toolName, input, isError}` to `aletha hook edit --harness omp`
+and returns its JSON. By hand: `printf '%s' '{"tool_name":"Edit","tool_input":{"file_path":"src/a.ts"},"tool_response":{}}' | aletha hook edit --harness claude`.
+This repo wires it in #624; `aletha init` writes it for other repos in #625. A repo whose
+`.aletha/gate.json` has no `edit` row gets silence.
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs hook-edit`. It copies
+`fixtures/hook/edit/` (`.aletha/gate.json` with `no-todo`, whose `edit` prints each file holding
+`TODO` and fails with `fix: resolve the TODO or file it as a ticket`, and `full` without `edit`;
+`src/todo.txt` holding that marker, `src/clean.txt` without) and asserts the whole stdout and stderr of:
+Claude Code's `Edit` of `src/todo.txt` (the context as `additionalContext`), `Write` of
+`src/clean.txt` (empty), a failed `Edit` (empty); omp's `edit` of both files (the report of
+`src/todo.txt` only), a failed `edit` (`{}`), a hashline `edit` that names `src/todo.txt` only in
+its payload's header (the report), and stdin that is no JSON (`{}`, the cause on stderr); then,
+with a config of one row without `edit`, omp's `write` (`{}`, no stderr); and with no config,
+Claude Code's `Edit` (empty, the gate's `no config at .aletha/gate.json` on stderr).
+
+## Gotchas
+
+- A harness's own timeout must leave room above `--budget` (20 s by default) for starting the
+  CLI and reading the config; #624 gives Claude Code's hook 30 s.
+- The working directory is the harness's: a session started in a subdirectory finds no
+  `.aletha/gate.json` there and says so on stderr, not to the agent.
+- The unit tests (`packages/cli/src/hook/edit.test.ts`) pin the codecs (`ast_edit`, an
+  `apply_patch` payload, derived paths winning over the payload), a run the budget cut off, a
+  failure that is no gate refusal, and a real run with an absolute path and `/etc/hosts`, which
+  `gate run --edited` drops.
+- Changes an omp `resolve` writes (the apply of an `ast_edit`) are not seen per edit; the stop
+  hook still judges them.
+- Only when omp gives no derived paths does the payload fallback matter, and two cases stay open
+  there: a hashline `MV` names its destination in an operation, not a header, so a moved file is
+  linted under neither name; and a call whose tool name is `apply_patch` (omp's wire name for that
+  edit mode) is not read, because it is not confirmed that this name reaches `tool_result`.
+- stderr gets one line: a refusal that lists problems keeps its first, which names the file.

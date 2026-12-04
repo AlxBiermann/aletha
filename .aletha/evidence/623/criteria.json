@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 623,
+  "hash": "691881a4980fded2b030860785c1d54d1fbab5ff332b9e386662e155f4774133",
+  "criteria": "- [ ] **P1** The codecs and the case table are unit-tested (each tool name, both path fields, a failed call, `isError`, an unknown tool, bad JSON, a missing config, green, red, over budget): `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/edit.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The driver runs the hook on a fixture repo whose `edit` row fails on a planted file and passes on a clean one, for both harnesses, and asserts the whole output: `node .agents/skills/verify-aletha/scripts/drive.mjs hook-edit` exits 0 and its output matches `additionalContext[\\s\\S]*fix: [\\s\\S]*drive hook-edit: ok`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-04",
+  "changes": []
+}
