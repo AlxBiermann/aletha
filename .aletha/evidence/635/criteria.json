@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 635,
+  "hash": "af68c9721add1682cb124adeebfd65cb398023be3ed1d91fe051f4895ec3be57",
+  "criteria": "- [ ] **P1** The stop hook appends one line per stop to the bundle (read back as one per session), writes to the cache with the opt-out, records nothing off a ticket branch or for Cursor and Codex, and keeps its verdict when the session file is broken: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/usage.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A bundle with a broken `usage.jsonl` is refused: `pnpm exec vitest run --config vitest.config.ts packages/core/src/evidence.test.ts -t \"usage\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The verify driver runs `aletha hook stop --harness claude` on a ticket branch with a transcript fixture and shows the written line: `node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop` exits 0 and its output matches `usage\\.jsonl[\\s\\S]*drive hook-stop: ok`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-04",
+  "changes": []
+}
