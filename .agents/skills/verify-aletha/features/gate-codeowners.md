@@ -6,7 +6,7 @@ covers:
   - "packages/cli/src/gate/codeowners*"
   - "packages/cli/src/gate/agent-paths-cases.test.ts"
   - "packages/cli/src/gate/index.ts"
-last_verified: 2026-12-02
+last_verified: 2026-12-04
 status: verified
 ---
 
@@ -100,6 +100,8 @@ index.
 
 ## Gotchas
 
+- The policy key `usage` (#635: where the stop hook records token usage) is read by the same
+  `parsePolicy` and plays no part in the rendered file: a policy with it renders the same bytes.
 - `packages/cli/src/gate/index.ts` exports only what another module imports: an unread
   re-export is red in `gate:dead-code` (#114 removed `GateRunOptions`).
 - `aletha gate workflow` (#466) and `aletha gate publish` (#467) are registered in the same
