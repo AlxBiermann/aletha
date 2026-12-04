@@ -61,6 +61,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [metrics-github-snapshot.md](architecture/metrics-github-snapshot.md): GitHub snapshot (`aletha metrics fetch`).
 - [metrics-flake-rate.md](architecture/metrics-flake-rate.md): Flake rate.
 - [metrics-lead-time.md](architecture/metrics-lead-time.md): Lead time.
+- [usage.md](architecture/usage.md): Token usage per session (K-2, cost per PR): reading Claude Code and omp session files, the usage file, the owner's decisions.
 - [metrics-ci-minutes.md](architecture/metrics-ci-minutes.md): CI minutes.
 - [metrics-hotspots.md](architecture/metrics-hotspots.md): Hotspots (`aletha metrics hotspots`): the files most merged changes touch, with size and baseline violations.
 - [metrics-daily-run.md](architecture/metrics-daily-run.md): Daily metrics run (workflow `metrics`).

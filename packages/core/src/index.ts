@@ -166,6 +166,15 @@ export {
   stopHookWired,
 } from "./init-hooks.ts";
 export type { StopHookHarness, StopHookPlan, StopHookRequest } from "./init-hooks.ts";
+export {
+  USAGE_HARNESSES,
+  UsageFileError,
+  parseUsageFile,
+  sessionUsage,
+  usageLine,
+  withSessionLine,
+} from "./session-usage.ts";
+export type { ModelUsage, UsageHarness, UsageLine } from "./session-usage.ts";
 export { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./feature-map.ts";
 export type {
   FeatureMapCoverage,
