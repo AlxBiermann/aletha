@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 634,
+  "hash": "004d5890c0dfae0c0f468f12194aaa99fd487aedbcdbc480677fdc79e6e6f3b7",
+  "criteria": "- [ ] **P1** Both harnesses' files are read into per-model totals, a repeated Claude message counted once, broken lines skipped, and a usage file round-trips with one line per session: `pnpm exec vitest run --config vitest.config.ts packages/core/src/session-usage.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-04",
+  "changes": []
+}

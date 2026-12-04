@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "issue": 634,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Claude Code and omp session files are read into per-model totals; the usage file keeps one line per session",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/session-usage.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/634/P1.txt",
+      "sourceHash": "e6f69159b6ee3db42b734b569c83e9f9a4165926750af64561966ae04c98fb15",
+      "changeHash": "39ba47cc50d1c0c47e3fb2d02152cfb27f3913aab7c87668fb1e249963b6af58"
+    },
+    {
+      "id": "P2",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/634/P2.txt",
+      "sourceHash": "e6f69159b6ee3db42b734b569c83e9f9a4165926750af64561966ae04c98fb15",
+      "changeHash": "39ba47cc50d1c0c47e3fb2d02152cfb27f3913aab7c87668fb1e249963b6af58"
+    }
+  ]
+}
