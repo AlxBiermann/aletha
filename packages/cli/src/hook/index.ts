@@ -1,7 +1,9 @@
 import { DEFAULT_BASE, GATE_CONFIG_PATH } from "@aletha/core";
-import { Command, Option } from "commander";
+import { Command, InvalidArgumentError, Option } from "commander";
 import { HARNESSES } from "./codecs.ts";
 import type { Harness } from "./codecs.ts";
+import { EDIT_BUDGET_SECONDS, EDIT_HARNESSES, editHook } from "./edit.ts";
+import type { EditHarness } from "./edit.ts";
 import { stopHook } from "./stop.ts";
 
 /** All of stdin as text; none (a terminal) or a read error is empty input, read as `{}`. */
@@ -56,5 +58,48 @@ export function hookCommand(): Command {
       process.stdout.write(stdout);
       process.stderr.write(stderr);
     });
+  hook.addCommand(editCommand());
   return hook;
+}
+
+interface EditFlags {
+  readonly harness: EditHarness;
+  readonly config: string;
+  readonly budget: number;
+}
+
+/** `--budget` as whole seconds, at least 1. */
+function budgetArg(value: string): number {
+  if (/^[0-9]+$/.test(value) && Number(value) >= 1) return Number(value);
+  throw new InvalidArgumentError("a whole number of seconds, at least 1");
+}
+
+/**
+ * `aletha hook edit --harness claude|omp [--config <path>] [--budget <s>]`: format and lint
+ * feedback a harness asks for after a tool edited files. Exit 0; the findings, if any, are on
+ * stdout in the harness's format.
+ */
+function editCommand(): Command {
+  return new Command("edit")
+    .description(
+      "after an edit, run the edit rows of the gate config over the edited files (gate run --edited); exit 0, the findings as context on stdout",
+    )
+    .addOption(
+      new Option("--harness <name>", "the harness calling the hook, which sets the JSON format")
+        .choices(EDIT_HARNESSES)
+        .makeOptionMandatory(),
+    )
+    .option("--config <path>", "gate config, relative to the working directory", GATE_CONFIG_PATH)
+    .option(
+      "--budget <seconds>",
+      `seconds the run may take (default: ${String(EDIT_BUDGET_SECONDS)})`,
+      budgetArg,
+      EDIT_BUDGET_SECONDS,
+    )
+    .action(async ({ harness, config, budget }: EditFlags) => {
+      const stdin = await readStdin();
+      const { stdout, stderr } = await editHook({ harness, stdin, config, budgetSeconds: budget });
+      process.stdout.write(stdout);
+      process.stderr.write(stderr);
+    });
 }

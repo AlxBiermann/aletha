@@ -24,7 +24,7 @@ interface StopCodec {
 }
 
 /** stdin as a JSON object; empty input, invalid JSON, an array or a scalar read as `{}`. */
-function hookObject(stdin: string): Record<string, unknown> {
+export function hookObject(stdin: string): Record<string, unknown> {
   let value: unknown;
   try {
     value = JSON.parse(stdin);
