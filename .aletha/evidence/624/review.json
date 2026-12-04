@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 624,
+  "reviewer": "omp task Review624",
+  "changedHash": "8efa8780a05575c12adb2cd540faa2beecbd68b1504918c112b97392d9b9ef37",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": null,
+      "summary": "HEAD breaks bundle-callers.test.mjs (4 failures)",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/agents-md-hooks.test.mjs",
+      "line": null,
+      "summary": "Pinned hook-script lists are not updated for edit.mjs",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/624/summary.md",
+      "line": null,
+      "summary": "Files outside Scope are not named as deviations",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/self-hosting.md",
+      "line": null,
+      "summary": "Wrong claim: a Markdown edit runs Prettier alone",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/edit.test.mjs",
+      "line": null,
+      "summary": "Timeout-ordering test uses a private copy of the bundle's budget",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/edit.mjs",
+      "line": null,
+      "summary": "Launcher does not pass signals on to the bundle as stop.mjs does (#532)",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".omp/hooks/pre/aletha.ts",
+      "line": null,
+      "summary": "cwd: ctx.cwd has no effect on how edited paths resolve",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "AGENTS.md",
+      "line": null,
+      "summary": "New rule row names a path enforcer but no test with a rejecting case",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".omp/hooks/pre/aletha.ts",
+      "line": null,
+      "summary": "A synchronous spawnSync blocks omp's whole process on every edit",
+      "resolution": "wontfix: the ticket asks for a synchronous handler like the stop gate; listed under Risks in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/gate-json.test.mjs",
+      "line": null,
+      "summary": "Test title promises more than it asserts",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/edit.mjs",
+      "line": null,
+      "summary": "Failure line drops the bundle's output",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".omp/hooks/pre/aletha.ts",
+      "line": null,
+      "summary": "absolutePaths fixes only input.path/paths, not the payload-header fallback",
+      "resolution": "ticket:#630"
+    }
+  ]
+}
