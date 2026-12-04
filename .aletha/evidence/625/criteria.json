@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 625,
+  "hash": "532f1a79eabbcbaf5903b60cdb61aa4e4071c50d3e4a7bb78eea8f9620f44d0f",
+  "criteria": "- [ ] **P1** The plan is unit-tested (fresh file, merge into existing hooks, an entry already present, a file that does not parse refused, each harness): `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-hooks.test.ts packages/cli/src/init/hooks-plan.test.ts -t \"edit\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The driver runs `aletha init` on a fixture with Claude Code and omp detected and asserts both hook files hold the stop and the edit entries: `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0 and its output matches `hook edit --harness claude[\\s\\S]*drive init: ok`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-04",
+  "changes": []
+}

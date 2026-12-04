@@ -12,13 +12,15 @@ import {
   onOneLine,
   parseGateConfig,
   parsePolicy,
+  hasEditHook,
+  planEditHook,
   planStopHook,
   presetsForStack,
   ratchetCommands,
   ratchetEslintConfig,
   renderGateWorkflow,
 } from "@aletha/core";
-import type { StopHookHarness } from "@aletha/core";
+import type { StopHookHarness, StopHookPlan } from "@aletha/core";
 import { DEFAULT_POLICY_PATH } from "../../policy/index.ts";
 import { agentsMd } from "./agents-text.ts";
 import { inspect } from "./files.ts";
@@ -194,16 +196,26 @@ function planWorkflow(root: string, { detection, cli, install }: InitInputs): Pl
 }
 
 /**
- * The stop-hook file of `harness`: created, or merged by `planStopHook` with the text that is
- * there (`updated` when that changes it, `kept` when not); a file it cannot merge is refused.
+ * The hook file of `harness` for the text that is there (`existing`, null for none): the stop hook
+ * by `planStopHook`, and for a harness with an edit hook (Claude Code, omp) the edit hook by
+ * `planEditHook` on top, both in the one file.
+ */
+function planHooks(harness: StopHookHarness, cli: string, existing: string | null): StopHookPlan {
+  const stop = planStopHook({ harness, cli, existing });
+  return hasEditHook(harness) ? planEditHook({ harness, cli, existing: stop.content }) : stop;
+}
+
+/**
+ * The hook file of `harness`: created, or merged by `planHooks` with the text that is there
+ * (`updated` when that changes it, `kept` when not); a file it cannot merge is refused.
  */
 function planHook(root: string, harness: StopHookHarness, cli: string): Planned {
   try {
-    const fresh = planStopHook({ harness, cli, existing: null });
+    const fresh = planHooks(harness, cli, null);
     const entry = inspect(root, fresh.path);
     if (entry.kind === "absent") return created(fresh.path, fresh.content);
     if (entry.kind !== "file") return noFile(fresh.path, entry);
-    const merged = planStopHook({ harness, cli, existing: entry.text });
+    const merged = planHooks(harness, cli, entry.text);
     return merged.content === entry.text
       ? kept(merged.path)
       : replaced(merged.path, merged.content);

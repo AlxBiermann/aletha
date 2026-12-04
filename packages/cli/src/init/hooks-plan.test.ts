@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { STOP_HOOK_HARNESSES, planStopHook } from "@aletha/core";
+import { STOP_HOOK_HARNESSES, planEditHook, planStopHook } from "@aletha/core";
 import type { StopHookHarness } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +11,8 @@ const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 /** The CLI of this checkout as the planned files call it; quoted, so a path with spaces works. */
 const CLI = `node ${JSON.stringify(join(REPO_ROOT, "packages/cli/src/bin.ts"))}`;
 const FIXTURE = join(REPO_ROOT, "fixtures/hook/repo");
+/** A gate whose `no-todo` row has an edit command that reports each edited file with a TODO. */
+const EDIT_FIXTURE = join(REPO_ROOT, "fixtures/hook/edit");
 
 // Inherited GIT_* variables (a calling hook's GIT_DIR) would point git at this repo, and inherited
 // ALETHA_* variables would change what the hook does.
@@ -138,14 +140,19 @@ type OmpHandler = (
 ) => OmpResult;
 type OmpExtension = (pi: { on: (event: string, handler: OmpHandler) => void }) => void;
 
-/** Loads the module at `file` as omp does and returns the handler it registers for `session_stop`. */
-async function ompStopHandler(file: string): Promise<OmpHandler> {
+/** Loads the module at `file` as omp does and returns the handlers it registers, by event. */
+async function ompHandlers(file: string): Promise<Map<string, OmpHandler>> {
   // Dynamic on purpose: the module is the file this test wrote, loaded the way omp loads it.
   const module = (await import(pathToFileURL(file).href)) as { default: OmpExtension };
   const registered = new Map<string, OmpHandler>();
   module.default({ on: (event, handler) => registered.set(event, handler) });
-  expect([...registered.keys()]).toEqual(["session_stop"]);
-  const handler = registered.get("session_stop");
+  expect([...registered.keys()]).toEqual(["session_stop", "tool_result"]);
+  return registered;
+}
+
+/** Loads the module at `file` as omp does and returns the handler it registers for `session_stop`. */
+async function ompStopHandler(file: string): Promise<OmpHandler> {
+  const handler = (await ompHandlers(file)).get("session_stop");
   if (handler === undefined) throw new Error(`${file}: no session_stop handler`);
   return handler;
 }
@@ -162,7 +169,7 @@ describe("planStopHook: the planned omp module", () => {
     vi.unstubAllEnvs();
   });
 
-  it("registers one session_stop handler that lets main stop and holds a ticket branch", async () => {
+  it("registers the session_stop and tool_result handlers; stop lets main go and holds a ticket branch", async () => {
     const { dir, file } = repo("omp");
     const handler = await ompStopHandler(file);
     const ctx = { cwd: dir, sessionManager: { getSessionId: () => "s1" } };
@@ -190,5 +197,83 @@ describe("planStopHook: the planned omp module", () => {
         "The Aletha stop gate (exit 3 # hook stop --harness omp) gave no verdict: exit 3\n(no output)",
     });
     expect(handler({ stop_hook_active: true }, ctx)).toBeUndefined();
+  });
+});
+
+/**
+ * A copy of `fixtures/hook/edit` with the stop and edit hooks of `harness` planned into its hook
+ * file as `aletha init` plans them, the stop plan first. Returns the directory and the file.
+ */
+function editRepo(harness: "claude" | "omp"): { dir: string; file: string } {
+  const dir = mkdtempSync(join(tmpdir(), "aletha-init-edit-"));
+  dirs.push(dir);
+  cpSync(EDIT_FIXTURE, dir, { recursive: true });
+  const stop = planStopHook({ harness, cli: CLI, existing: null });
+  const plan = planEditHook({ harness, cli: CLI, existing: stop.content });
+  const file = join(dir, plan.path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, plan.content);
+  return { dir, file };
+}
+
+interface EditGroup {
+  readonly matcher: string;
+  readonly hooks: readonly { readonly command: string; readonly timeout: number }[];
+}
+
+describe("planEditHook: the planned edit hook calls the real hook edit", () => {
+  it("claude: the PostToolUse command hands back the findings of an edited file, nothing for a clean one", () => {
+    const { dir, file } = editRepo("claude");
+    const { hooks } = JSON.parse(readFileSync(file, "utf8")) as {
+      hooks: { Stop: unknown[]; PostToolUse: readonly EditGroup[] };
+    };
+    expect(hooks.Stop).toHaveLength(1);
+    const [group] = hooks.PostToolUse;
+    expect(group?.matcher).toBe("Write|Edit|MultiEdit|NotebookEdit");
+    const command = group?.hooks[0]?.command ?? "";
+    expect(command).toBe(`${CLI} hook edit --harness claude`);
+    const payload = (path: string) =>
+      JSON.stringify({
+        hook_event_name: "PostToolUse",
+        tool_name: "Edit",
+        tool_input: { file_path: join(dir, path) },
+        tool_response: { success: true },
+      });
+    const red = runHook(command, dir, payload("src/todo.txt"));
+    expect(red.status).toBe(0);
+    const output = JSON.parse(red.stdout) as {
+      hookSpecificOutput: { hookEventName: string; additionalContext: string };
+    };
+    expect(output.hookSpecificOutput.hookEventName).toBe("PostToolUse");
+    expect(output.hookSpecificOutput.additionalContext).toContain("src/todo.txt: a TODO");
+    const clean = runHook(command, dir, payload("src/clean.txt"));
+    expect([clean.status, clean.stdout]).toEqual([0, ""]);
+  });
+});
+
+describe("planEditHook: the planned omp module's edit handler", () => {
+  beforeEach(() => {
+    for (const key of Object.keys(process.env)) {
+      if (key.startsWith("GIT_") || key.startsWith("ALETHA_")) vi.stubEnv(key, undefined);
+    }
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("hands back the findings of an edit or write, nothing for a clean file, a failed edit or another tool", async () => {
+    const { dir, file } = editRepo("omp");
+    const handler = (await ompHandlers(file)).get("tool_result") as unknown as (
+      event: { toolName: string; input: unknown; isError: boolean },
+      ctx: { cwd: string },
+    ) => { additionalContext: string } | undefined;
+    const ctx = { cwd: dir };
+    const edited = (toolName: string, path: string, isError = false) =>
+      handler({ toolName, input: { path }, isError }, ctx);
+    expect(edited("edit", "src/todo.txt")?.additionalContext).toContain("src/todo.txt: a TODO");
+    expect(edited("write", "src/todo.txt")?.additionalContext).toContain("src/todo.txt: a TODO");
+    expect(edited("edit", "src/clean.txt")).toBeUndefined();
+    expect(edited("edit", "src/todo.txt", true)).toBeUndefined();
+    expect(edited("ast_edit", "src/todo.txt")).toBeUndefined();
   });
 });

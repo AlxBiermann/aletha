@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 625,
+  "reviewer": "omp task Review625",
+  "changedHash": "e5a86f6c67687aaf4529b06ff0e94e0bebcb471718bf8605be1cdff7df2e8aa5",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-hooks.ts",
+      "line": null,
+      "summary": "Rerunning init with a different --cli updates the Claude stop command but leaves the old edit command",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/init.mjs",
+      "line": null,
+      "summary": "Driver edit-hook run does not check stderr",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/init.mjs",
+      "line": null,
+      "summary": "P2 says 'Claude Code and omp detected', but no driver run detects omp",
+      "resolution": "wontfix: detection does not change the plan; the driver wires both harnesses with --harness, which keeps the frozen criterion's intent"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-hooks.ts",
+      "line": null,
+      "summary": "Unsupported claim about omp in the EDIT_TIMEOUT_SECONDS comment",
+      "resolution": "fixed"
+    }
+  ]
+}

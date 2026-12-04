@@ -1,4 +1,5 @@
-import { STOP_HOOK_HARNESSES, ratchetCommands } from "@aletha/core";
+import { STOP_HOOK_HARNESSES, hasEditHook, ratchetCommands, stopHookPath } from "@aletha/core";
+import type { StopHookHarness } from "@aletha/core";
 import { agentsSection } from "./agents-text.ts";
 import { inspect, subfolders } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
@@ -114,6 +115,18 @@ function gateStep({ inputs }: StepsInput): Step {
     "Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:",
     `${inputs.cli} gate run`,
   ];
+}
+
+/**
+ * One line per wired harness, after the paths: which hooks its file holds. A harness without an
+ * edit hook (Cursor, Codex) says that per-edit feedback is not wired for it.
+ */
+export function hookLines(harnesses: readonly StopHookHarness[]): string[] {
+  return harnesses.map((harness) => {
+    const path = stopHookPath(harness);
+    if (hasEditHook(harness)) return `hooks: ${harness}: stop and edit hook in ${path}`;
+    return `hooks: ${harness}: stop hook in ${path}; per-edit feedback is not wired for ${harness}`;
+  });
 }
 
 /**

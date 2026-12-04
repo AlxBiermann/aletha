@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  EDIT_HOOK_HARNESSES,
   InitHookError,
   STOP_HOOK_HARNESSES,
+  hasEditHook,
+  planEditHook,
   planStopHook,
   stopHookPath,
   stopHookWired,
@@ -424,4 +427,156 @@ describe("stopHookWired: omp", () => {
       expect(stopHookWired("omp", text)).toBe(false);
     }
   });
+});
+
+/** The `PostToolUse` group `planEditHook` writes for Claude Code with `cli`. */
+const editGroup = (cli = CLI) => ({
+  matcher: "Write|Edit|MultiEdit|NotebookEdit",
+  hooks: [{ type: "command", command: `${cli} hook edit --harness claude`, timeout: 30 }],
+});
+
+function editPlan(harness: "claude" | "omp", existing: string | null, cli = CLI): string {
+  return planEditHook({ harness, cli, existing }).content;
+}
+
+function editIssues(existing: string | null, harness = "claude", cli = CLI): readonly string[] {
+  try {
+    planEditHook({ harness: harness as "claude", cli, existing });
+  } catch (error) {
+    if (error instanceof InitHookError) return error.issues;
+    throw error;
+  }
+  throw new Error("expected planEditHook to throw");
+}
+
+describe("planEditHook: the edit hook of claude", () => {
+  it("new file: only the PostToolUse group, two-space JSON with a final newline", () => {
+    const { path, content } = planEditHook({ harness: "claude", cli: CLI, existing: null });
+    expect(path).toBe(".claude/settings.json");
+    expect(content).toBe(json({ hooks: { PostToolUse: [editGroup()] } }));
+  });
+
+  it("on the stop hook's file: the group goes next to the Stop list, which stays as it is", () => {
+    const stop = plan("claude", null);
+    const hooksOf = (text: string) =>
+      (JSON.parse(text) as { hooks: Record<string, unknown> }).hooks;
+    expect(hooksOf(editPlan("claude", stop))).toEqual({
+      ...hooksOf(stop),
+      PostToolUse: [editGroup()],
+    });
+    expect(stopHookWired("claude", editPlan("claude", stop))).toBe(true);
+  });
+
+  it("merges into existing hooks: every key and group stays in its order, ours goes last", () => {
+    const lint = {
+      matcher: "Edit",
+      hooks: [{ type: "command", command: "npm run lint", timeout: 5 }],
+    };
+    const existing = json({
+      permissions: { allow: ["Bash(npm run lint)"] },
+      hooks: { PreToolUse: [{ matcher: "Bash", hooks: [] }], PostToolUse: [lint] },
+      model: "x",
+    });
+    expect(editPlan("claude", existing)).toBe(
+      json({
+        permissions: { allow: ["Bash(npm run lint)"] },
+        hooks: { PreToolUse: [{ matcher: "Bash", hooks: [] }], PostToolUse: [lint, editGroup()] },
+        model: "x",
+      }),
+    );
+  });
+
+  it("an entry already present: the same command comes back byte for byte, no second group", () => {
+    const own = editPlan("claude", null);
+    expect(editPlan("claude", own)).toBe(own);
+    const byHand =
+      '{"hooks":{"PostToolUse":[{"matcher":"Write","hooks":[{"type":"command","command":"npx aletha hook edit --harness claude","timeout":9}]}]}}';
+    expect(editPlan("claude", byHand)).toBe(byHand);
+  });
+
+  it("an entry with another CLI line gets the current one, as the stop hook does; matcher and timeout stay", () => {
+    const byHand = json({
+      hooks: {
+        PostToolUse: [
+          {
+            matcher: "Write",
+            hooks: [
+              {
+                type: "command",
+                command: "pnpm exec aletha hook edit --harness claude",
+                timeout: 9,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const updated = json({
+      hooks: {
+        PostToolUse: [
+          {
+            matcher: "Write",
+            hooks: [{ type: "command", command: `${CLI} hook edit --harness claude`, timeout: 9 }],
+          },
+        ],
+      },
+    });
+    expect(editPlan("claude", byHand)).toBe(updated);
+    const rerun = editPlan(
+      "claude",
+      plan("claude", editPlan("claude", plan("claude", null)), "pnpm exec aletha"),
+      "pnpm exec aletha",
+    );
+    expect(rerun).toContain('"pnpm exec aletha hook stop --harness claude"');
+    expect(rerun).toContain('"pnpm exec aletha hook edit --harness claude"');
+    expect(rerun).not.toContain("npx aletha");
+  });
+
+  it("refuses a file that does not parse, or hooks of another shape, naming the file", () => {
+    expect(editIssues("{ // comment\n}")).toEqual([
+      expect.stringMatching(
+        /^\.claude\/settings\.json: is not valid JSON \(.*\); correct it by hand/,
+      ),
+    ]);
+    expect(editIssues("[]")).toEqual([
+      ".claude/settings.json: holds an array, not a JSON object; make it an object such as {} or delete it, then run again",
+    ]);
+    expect(editIssues('{"hooks":{"PostToolUse":{}}}')).toEqual([
+      '.claude/settings.json: "hooks.PostToolUse" is an object, not a list; make it a list of hooks, then run again',
+    ]);
+  });
+});
+
+describe("planEditHook: the edit hook of each harness", () => {
+  it("plans for claude and omp only; cursor and codex get no edit hook", () => {
+    expect(EDIT_HOOK_HARNESSES).toEqual(["claude", "omp"]);
+    expect(STOP_HOOK_HARNESSES.filter(hasEditHook)).toEqual(["claude", "omp"]);
+    for (const harness of ["cursor", "codex"]) {
+      expect(editIssues(null, harness)).toEqual([
+        `harness: "${harness}" is not a harness an edit hook is planned for; pass one of claude, omp`,
+      ]);
+    }
+  });
+
+  it("omp: the module planStopHook writes, with a tool_result handler for edit and write", () => {
+    const { path, content } = planEditHook({ harness: "omp", cli: CLI, existing: null });
+    expect(path).toBe(stopHookPath("omp"));
+    expect(content).toBe(plan("omp", null));
+    expect(content).toContain('\nconst EDIT_COMMAND = "npx aletha hook edit --harness omp";\n');
+    expect(content).toContain("\nconst EDIT_TIMEOUT_MS = 30000;\n");
+    expect(content).toContain('\nconst EDIT_TOOLS = new Set(["edit", "write"]);\n');
+    expect(content).toContain('pi.on("tool_result", (event, ctx) => {');
+    expect(stopHookWired("omp", content)).toBe(true);
+    expect(editPlan("omp", "export default function other() {}\n")).toBe(content);
+  });
+
+  it.each(EDIT_HOOK_HARNESSES)(
+    "%s: refuses a blank or multi-line cli for the edit hook",
+    (name) => {
+      const path = stopHookPath(name);
+      expect(editIssues(null, name, "npx aletha\nrm -rf x")).toEqual([
+        `${path}: the CLI command line "npx aletha\\nrm -rf x" is blank or has more than one line; pass the one line that runs the CLI in this repo, such as "npx aletha"`,
+      ]);
+    },
+  );
 });

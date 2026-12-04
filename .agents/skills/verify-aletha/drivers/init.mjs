@@ -59,6 +59,14 @@ const CREATED = [
   "AGENTS.md",
   ".gitignore",
 ];
+/** The `hooks:` lines of a run over every harness, between the paths and the counts. */
+const HOOK_LINES = [
+  `hooks: claude: stop and edit hook in ${SETTINGS}`,
+  "hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex",
+  "hooks: cursor: stop hook in .cursor/hooks.json; per-edit feedback is not wired for cursor",
+  "hooks: omp: stop and edit hook in .omp/hooks/pre/aletha.ts",
+];
+const OMP_HOOK = ".omp/hooks/pre/aletha.ts";
 
 /** `word` as one word of a POSIX shell command. */
 const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
@@ -130,7 +138,7 @@ function driveSetup(name, stack, dir) {
       exit: 0,
       includes: [
         `${stack}\npackage manager: pnpm (packageManager ${packageManager})\ntypescript: no\nharness: none\nci: none\n`,
-        `${CREATED.map((path) => `created: ${path}\n`).join("")}init: ${CREATED.length} created, 0 updated, 0 kept\nnext:\n1. Install eslint, @aletha/eslint-plugin as dev dependencies`,
+        `${CREATED.map((path) => `created: ${path}\n`).join("")}${HOOK_LINES.map((line) => `${line}\n`).join("")}init: ${CREATED.length} created, 0 updated, 0 kept\nnext:\n1. Install eslint, @aletha/eslint-plugin as dev dependencies`,
         " ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json\n",
         " verify lint .agents/skills/verify-<app> --require-verified\n",
         " gate run\n",
@@ -224,11 +232,66 @@ function driveHook(name, dir) {
   git(["switch", "-q", "main"], dir);
 }
 
+/**
+ * Both hook files of the harnesses with an edit hook hold the stop and the edit command, and the
+ * written Claude Code edit command runs: exit 0 and silent, for the gate `init` writes has no
+ * `edit` row yet.
+ */
+function driveEditHooks(name, dir) {
+  const { hooks } = JSON.parse(readFileSync(join(dir, SETTINGS), "utf8"));
+  const group = hooks.PostToolUse?.at(-1);
+  const command = group?.hooks?.[0]?.command;
+  const module = readFileSync(join(dir, OMP_HOOK), "utf8");
+  const lines = [
+    `${SETTINGS} Stop: ${hooks.Stop?.at(-1)?.hooks?.[0]?.command}`,
+    `${SETTINGS} PostToolUse (${group?.matcher}, timeout ${group?.hooks?.[0]?.timeout}): ${command}`,
+    ...module.split("\n").filter((line) => /^const (STOP|EDIT)_COMMAND = /.test(line)),
+  ];
+  console.log(
+    masked(`## ${name}: both hook files hold the stop and the edit hook\n${lines.join("\n")}`),
+  );
+  const expected = [
+    `${SETTINGS} Stop: ${CLI} hook stop --harness claude`,
+    `${SETTINGS} PostToolUse (Write|Edit|MultiEdit|NotebookEdit, timeout 30): ${CLI} hook edit --harness claude`,
+    `const STOP_COMMAND = ${JSON.stringify(`${CLI} hook stop --harness omp`)};`,
+    `const EDIT_COMMAND = ${JSON.stringify(`${CLI} hook edit --harness omp`)};`,
+  ];
+  if (lines.join("\n") !== expected.join("\n") || !module.includes('pi.on("tool_result"')) {
+    throw new DriveFailure(`${name}: the hook files lack the stop or the edit hook`);
+  }
+  const payload = JSON.stringify({
+    hook_event_name: "PostToolUse",
+    tool_name: "Write",
+    tool_input: { file_path: join(dir, "package.json") },
+    tool_response: { success: true },
+  });
+  const ran = spawnSync(command, {
+    shell: true,
+    cwd: dir,
+    input: payload,
+    encoding: "utf8",
+    env: RUN_ENV,
+  });
+  if (ran.error) throw ran.error;
+  console.log(
+    masked(
+      `$ <PostToolUse payload for package.json> | ${command}\n${ran.stdout}${ran.stderr}exit ${ran.status}`,
+    ),
+  );
+  if (ran.status !== 0 || ran.stdout !== "" || ran.stderr !== "") {
+    throw new DriveFailure(
+      `${name}: the edit hook did not exit 0 silently on a gate without edit rows`,
+    );
+  }
+  console.log("ok\n");
+}
+
 function driveReference(name, stack) {
   const dir = referenceRepo(name);
   driveSetup(name, stack, dir);
   driveGate(name, dir);
   driveHook(name, dir);
+  driveEditHooks(name, dir);
   expect(
     `${name}: a second run changes nothing`,
     initArgs(name, ["--harness", ALL_HARNESSES]),
@@ -269,15 +332,19 @@ function driveExisting() {
       ],
     },
   );
-  const commands = JSON.parse(readFileSync(join(dir, SETTINGS), "utf8")).hooks.Stop.map(
-    (group) => group.hooks[0].command,
-  );
+  const { hooks } = JSON.parse(readFileSync(join(dir, SETTINGS), "utf8"));
+  const commands = hooks.Stop.map((group) => group.hooks[0].command);
   const expected = ["node scripts/notify.mjs", `${CLI} hook stop --harness claude`];
+  const edit = hooks.PostToolUse?.map((group) => group.hooks[0].command) ?? [];
   if (
     readFileSync(join(dir, "AGENTS.md"), "utf8") !== ours ||
-    commands.join() !== expected.join()
+    commands.join() !== expected.join() ||
+    hooks.PreToolUse?.length !== 1 ||
+    edit.join() !== `${CLI} hook edit --harness claude`
   ) {
-    throw new DriveFailure("existing files: AGENTS.md changed, or the hook file lost a hook");
+    throw new DriveFailure(
+      "existing files: AGENTS.md changed, the hook file lost a hook, or it has no edit hook",
+    );
   }
   const rendered = run(
     "the written workflow is what gate workflow renders for the same command lines",

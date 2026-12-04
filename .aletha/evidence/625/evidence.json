@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 625,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The plan is unit-tested: fresh file, merge, entry present, unparsable file refused, each harness",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-hooks.test.ts packages/cli/src/init/hooks-plan.test.ts -t edit",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/625/P1.txt",
+      "sourceHash": "a57b1ba70268abb7ca0dad5d747e4ad518522e0357ab36ae59d83a3c43657886",
+      "changeHash": "e5a86f6c67687aaf4529b06ff0e94e0bebcb471718bf8605be1cdff7df2e8aa5"
+    },
+    {
+      "id": "P2",
+      "claim": "aletha init writes the stop and the edit entries into both hook files",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "hook edit --harness claude[\\s\\S]*drive init: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/625/P2.txt",
+      "sourceHash": "a57b1ba70268abb7ca0dad5d747e4ad518522e0357ab36ae59d83a3c43657886",
+      "changeHash": "e5a86f6c67687aaf4529b06ff0e94e0bebcb471718bf8605be1cdff7df2e8aa5"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/625/P3.txt",
+      "sourceHash": "a57b1ba70268abb7ca0dad5d747e4ad518522e0357ab36ae59d83a3c43657886",
+      "changeHash": "e5a86f6c67687aaf4529b06ff0e94e0bebcb471718bf8605be1cdff7df2e8aa5"
+    }
+  ]
+}
