@@ -108,6 +108,11 @@
       "reason": "stop hook of both harnesses (.claude/settings.json, .omp/hooks/pre/aletha.ts)"
     },
     {
+      "glob": "tools/hooks/edit.mjs",
+      "kind": "script",
+      "reason": "edit hook of both harnesses (.claude/settings.json PostToolUse, .omp/hooks/pre/aletha.ts tool_result)"
+    },
+    {
       "glob": "tools/identity/agent-session.mjs",
       "kind": "script",
       "reason": "the agent launcher: node tools/identity/agent-session.mjs -- <command>"

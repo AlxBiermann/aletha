@@ -1,11 +1,31 @@
-// Aletha adapter for omp: the same command guard and stop gate the Claude Code hooks use.
+// Aletha adapter for omp: the same command guard, edit feedback and stop gate the Claude Code
+// hooks use.
 import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import { checkCommand } from "../../../tools/hooks/command-guard.mjs";
 
 // The stop gate's entry; it runs the vendored `aletha hook stop` of this checkout.
 const STOP_SCRIPT = fileURLToPath(new URL("../../../tools/hooks/stop.mjs", import.meta.url));
+// The edit hook's entry; it runs the vendored `aletha hook edit` of this checkout.
+const EDIT_SCRIPT = fileURLToPath(new URL("../../../tools/hooks/edit.mjs", import.meta.url));
+/** The tools whose result the edit hook reads; `ast_edit` only previews, it writes nothing. */
+const EDIT_TOOLS = new Set(["edit", "write"]);
+
+/**
+ * `input` with its `path` and `paths` resolved against the session's `cwd`: the bundle runs in
+ * this checkout's top level and would resolve a relative path there.
+ */
+function absolutePaths(input: Record<string, unknown>, cwd: string): Record<string, unknown> {
+  const absolute = (path: unknown) => (typeof path === "string" ? resolve(cwd, path) : path);
+  const { path, paths } = input;
+  return {
+    ...input,
+    ...(path === undefined ? {} : { path: absolute(path) }),
+    ...(Array.isArray(paths) ? { paths: paths.map(absolute) } : {}),
+  };
+}
 
 type StopVerdict = { block: false } | { block: true; reason: string };
 
@@ -21,6 +41,16 @@ function parseVerdict(stdout: string): StopVerdict | null {
     // Not JSON: no verdict.
   }
   return null;
+}
+
+/** The launcher's `{"additionalContext":…}`, or null when it has nothing to say. */
+function parseContext(stdout: string): string | null {
+  try {
+    const value = JSON.parse(stdout) as { additionalContext?: unknown };
+    return typeof value.additionalContext === "string" ? value.additionalContext : null;
+  } catch {
+    return null;
+  }
 }
 
 export default function aletha(pi: ExtensionAPI): void {
@@ -57,5 +87,23 @@ export default function aletha(pi: ExtensionAPI): void {
       continue: true,
       additionalContext: `The Aletha stop gate (tools/hooks/stop.mjs) gave no verdict: ${cause}`,
     };
+  });
+
+  // After an edit or write: format, lint and ratchet on the edited files, as context for the agent.
+  // Synchronous like the stop gate; the launcher ends the bundle below this 30 s limit.
+  pi.on("tool_result", (event, ctx) => {
+    if (!EDIT_TOOLS.has(event.toolName)) return undefined;
+    const input = {
+      toolName: event.toolName,
+      input: absolutePaths(event.input, ctx.cwd),
+      isError: event.isError,
+    };
+    const result = spawnSync("node", [EDIT_SCRIPT, "--harness", "omp"], {
+      input: JSON.stringify(input),
+      encoding: "utf8",
+      timeout: 30_000,
+    });
+    const context = parseContext(result.stdout ?? "");
+    return context === null ? undefined : { additionalContext: context };
   });
 }

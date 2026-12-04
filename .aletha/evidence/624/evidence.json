@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 624,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The launcher, the omp handler and the pinned rows are tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/edit.test.mjs tools/hooks/omp-extension.test.mjs tools/gate/gate-json.test.mjs tools/gate/checks/ratchet.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/624/P1.txt",
+      "sourceHash": "5d71eac6a4b6f0dd82b58f01b5a69a9d6ab3d6f6987beed1091b281716133852",
+      "changeHash": "8efa8780a05575c12adb2cd540faa2beecbd68b1504918c112b97392d9b9ef37"
+    },
+    {
+      "id": "P2",
+      "claim": "The bundle is current: pnpm promote --check exits 0",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/624/P2.txt",
+      "sourceHash": "5d71eac6a4b6f0dd82b58f01b5a69a9d6ab3d6f6987beed1091b281716133852",
+      "changeHash": "8efa8780a05575c12adb2cd540faa2beecbd68b1504918c112b97392d9b9ef37"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/624/P3.txt",
+      "sourceHash": "5d71eac6a4b6f0dd82b58f01b5a69a9d6ab3d6f6987beed1091b281716133852",
+      "changeHash": "8efa8780a05575c12adb2cd540faa2beecbd68b1504918c112b97392d9b9ef37"
+    }
+  ]
+}

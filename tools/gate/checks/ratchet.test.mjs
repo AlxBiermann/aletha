@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BASE_REF } from "../../lib/bundle.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { BUNDLE, PLUGIN_BUNDLE } from "../../promote.mjs";
-import { BASELINE, RATCHET_CONFIG, check, configChanged, main } from "./ratchet.mjs";
+import { BASELINE, RATCHET_CONFIG, check, checkFiles, configChanged, main } from "./ratchet.mjs";
 
 const EMPTY = '{ "schema": 1, "counts": {} }\n';
 const SIMPLE = "export function f(a) {\n  return a;\n}\n";
@@ -395,6 +395,54 @@ describe("ratchet: the node preset from the judge's plugin bundle", () => {
     expect(red.output).toContain("exited 0 without its result lines");
     expect(judgedBy([ok, admitted, admitted, "ratchet base ok: b is within m"])).toEqual({
       status: "pass",
+    });
+  });
+});
+
+describe("ratchet.mjs check --files (per edit)", () => {
+  it("is red on a new violation in an edited file, naming file, rule and counts", () => {
+    const root = judged();
+    write(root, "tools/a.mjs", COMPLEX);
+    const result = checkFiles(root, ["tools/a.mjs"]);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain("tools/a.mjs: complexity 1 > 0 allowed\n");
+  });
+
+  it("judges the edited files only, each against its own baseline entries, without slack", () => {
+    const root = judged({
+      files: { "tools/a.mjs": COMPLEX, "tools/b.mjs": SIMPLE, "tools/c.mjs": SIMPLE },
+      baseline: baselineWith({
+        "tools/a.mjs": { complexity: 1 },
+        "tools/c.mjs": { complexity: 1 },
+      }),
+    });
+    write(root, "tools/d.mjs", COMPLEX);
+    // a.mjs is at its baseline, c.mjs below it (stop's whole-tree check judges slack), d.mjs
+    // over it but not edited.
+    expect(checkFiles(root, ["tools/a.mjs", "tools/b.mjs", "tools/c.mjs"])).toEqual({
+      status: "pass",
+    });
+  });
+
+  it("is green with nothing to lint: no source file, tools/vendor/, or a file ESLint ignores", () => {
+    const ignored = "packages/x/node_modules/a.mjs";
+    const root = judged({ files: { "tools/a.mjs": SIMPLE, "tools/vendor/x.mjs": COMPLEX } });
+    write(root, "README.md", "# x\n");
+    write(root, ignored, COMPLEX);
+    expect(checkFiles(root, ["README.md", "tools/vendor/x.mjs", ignored])).toEqual({
+      status: "pass",
+    });
+    write(root, "tools/a.mjs", COMPLEX);
+    const result = checkFiles(root, [ignored, "tools/a.mjs"]);
+    expect(result.output).toContain("tools/a.mjs: complexity 1 > 0 allowed\n");
+    expect(result.output).not.toContain(ignored);
+  });
+
+  it("is red without a baseline, as the whole-tree check", () => {
+    const root = judged({ baseline: null });
+    expect(checkFiles(root, ["tools/a.mjs"])).toEqual({
+      status: "fail",
+      output: `${BASELINE} is missing; create it: node tools/gate/checks/ratchet.mjs update --init`,
     });
   });
 });

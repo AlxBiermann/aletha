@@ -20,13 +20,18 @@
 // bundles of the checkout this script runs from, through `tool.mjs` (findings and exit 1, nothing
 // and exit 0, a usage error exit 2).
 //
+// `… check --root <dir> --files <path…>` is the row's `edit` (#624), run after each edit through
+// `aletha gate run --edited`: ESLint with the same config over the edited source files alone, then
+// the bundle's `ratchet check --files`, each file against its own baseline entries; no base
+// comparison and no slack, which the whole-tree `check` judges at stop.
+//
 // `node tools/gate/checks/ratchet.mjs update [--init]` runs the same ESLint call and the bundle's
 // `ratchet update`: it lowers the baseline's counts and, in schema 2, its measured values after
 // violations were fixed (`--init` creates it with both); on a branch whose config differs from the
 // merge base it admits the new rules' counts instead, and refuses when no rule is new.
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { checkRow, main as rowMain } from "./tool.mjs";
 import { BASE_REF, runBundle } from "../../lib/bundle.mjs";
 import { ROOT, run } from "../../lib/sh.mjs";
@@ -40,6 +45,9 @@ export const BASELINE = ".aletha/baseline.json";
 const PLUGIN_ENV = "ALETHA_ESLINT_PLUGIN";
 const ADMIT = "--admit-new-rules";
 const LINTED = ["packages", "tools"];
+/** A source file the threshold config lints: a JS or TS extension, outside `tools/vendor/`. */
+const SOURCE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
+const FILES_OK = /^ratchet check ok: /m;
 const OK =
   /^ratchet ok: .*\n(?:ratchet base: new rule .* admitted: .*\n)*(?:ratchet base ok: |ratchet base: no baseline at )/m;
 const SLACK = /^ratchet ok: .*; \d+ count\(s\) below it/m;
@@ -63,7 +71,12 @@ export function configChanged(root) {
  * checkout at `toolsRoot`. Returns `null` when ESLint judged (exit 0, or 1 for violations),
  * otherwise a failed check result naming the cause.
  */
-function lintInto(out, root, toolsRoot) {
+function lintInto(
+  out,
+  root,
+  toolsRoot,
+  targets = LINTED.filter((dir) => existsSync(join(root, dir))),
+) {
   const eslint = join(root, "node_modules", ".bin", "eslint");
   if (!existsSync(eslint)) {
     return { status: "fail", output: `${eslint} not found; run \`pnpm install\` in ${root}` };
@@ -72,8 +85,7 @@ function lintInto(out, root, toolsRoot) {
   if (!existsSync(plugin)) {
     return { status: "fail", output: `${plugin} not found; run \`pnpm promote\` in ${toolsRoot}` };
   }
-  const dirs = LINTED.filter((dir) => existsSync(join(root, dir)));
-  const args = ["--config", RATCHET_CONFIG, "--format", "json", "--output-file", out, ...dirs];
+  const args = ["--config", RATCHET_CONFIG, "--format", "json", "--output-file", out, ...targets];
   const env = { NO_COLOR: "1", FORCE_COLOR: "0", [PLUGIN_ENV]: plugin };
   const result = run(eslint, args, { cwd: root, env });
   if ((result.code === 0 || result.code === 1) && existsSync(out)) return null;
@@ -85,11 +97,11 @@ function lintInto(out, root, toolsRoot) {
  * Calls `use(<path of the ESLint JSON>)` in a scratch directory, or returns ESLint's failure. The
  * output names the scratch file `<eslint json>`: it is gone once this returns.
  */
-function withEslintJson(root, toolsRoot, use) {
+function withEslintJson(root, toolsRoot, use, targets = undefined) {
   const scratch = mkdtempSync(join(tmpdir(), "aletha-ratchet-"));
   try {
     const out = join(scratch, "eslint.json");
-    const result = lintInto(out, root, toolsRoot) ?? use(out);
+    const result = lintInto(out, root, toolsRoot, targets) ?? use(out);
     const output = result.output?.replaceAll(out, "<eslint json>");
     return output === undefined ? result : { ...result, output };
   } finally {
@@ -135,6 +147,67 @@ export function check(root = ROOT, toolsRoot = ROOT) {
   return withEslintJson(root, toolsRoot, (json) => judge(json, root, toolsRoot));
 }
 
+/**
+ * The files of `files` (repo-relative, as `gate run --edited` passes them) the threshold config
+ * lints: under `packages/` or `tools/`, not `tools/vendor/`, with a JS or TS extension.
+ */
+function sourceFiles(files) {
+  return files.filter(
+    (file) =>
+      LINTED.some((dir) => file.startsWith(`${dir}/`)) &&
+      !file.startsWith("tools/vendor/") &&
+      SOURCE.test(file),
+  );
+}
+
+/**
+ * The repo-relative POSIX paths ESLint reported in the JSON at `json`, run in `root`; ESLint
+ * writes resolved paths, so `root` is resolved too.
+ */
+function lintedPaths(json, root) {
+  const real = realpathSync(root);
+  const results = JSON.parse(readFileSync(json, "utf8"));
+  return new Set(results.map(({ filePath }) => relative(real, filePath).split(sep).join("/")));
+}
+
+/**
+ * The bundle's verdict on `files` alone (`ratchet check --files`): each against its own entries
+ * of the judged tree's baseline, only what is above it. A file the config ignores is not in the
+ * ESLint results and is left out, as the product refuses a listed file it was not given.
+ */
+function judgeFiles(json, files, root, toolsRoot) {
+  const linted = lintedPaths(json, root);
+  const judged = files.filter((file) => linted.has(file));
+  if (judged.length === 0) return { status: "pass" };
+  // An array literal, so tools/lib/bundle-callers.test.mjs reads the subcommand.
+  const ran = runBundle(
+    ["ratchet", "check", "--files", ...judged, "--eslint-json", json, "--baseline", BASELINE],
+    root,
+    toolsRoot,
+  );
+  if (ran.missing) return { status: "fail", output: ran.missing };
+  if (ran.code !== 0) return { status: "fail", output: ran.out };
+  if (!FILES_OK.test(ran.stdout)) {
+    const note = `${BUNDLE} exited 0 without its result line (${FILES_OK.source})`;
+    return { status: "fail", output: `${ran.out}${note}` };
+  }
+  return { status: "pass" };
+}
+
+/**
+ * The per-edit check (`check --root <dir> --files <path…>`, the `edit` of the `ratchet` row):
+ * ESLint with the threshold config over the edited source files of `files` only, an ignored one
+ * left out of its results (`--no-warn-ignored`), then `judgeFiles`. No base comparison and no
+ * slack: those judge the whole tree at stop. Nothing to lint (no source file among them) is green.
+ */
+export function checkFiles(root, files, toolsRoot = ROOT) {
+  if (!existsSync(join(root, BASELINE))) return missingBaseline(root);
+  const targets = sourceFiles(files);
+  if (targets.length === 0) return { status: "pass" };
+  const use = (json) => judgeFiles(json, targets, root, toolsRoot);
+  return withEslintJson(root, toolsRoot, use, ["--no-warn-ignored", ...targets]);
+}
+
 /** `update [--init]` in the repo at `root`; prints the bundle's output, returns its exit code. */
 export function main(argv, root = ROOT) {
   const [command, ...flags] = argv.filter((arg) => arg !== "--");
@@ -158,6 +231,11 @@ export function main(argv, root = ROOT) {
 
 if (import.meta.main) {
   const [command, ...rest] = process.argv.slice(2);
-  if (command === "check") rowMain("ratchet.mjs check", checkRow(check), { argv: rest });
+  const files = rest.indexOf("--files");
+  if (command === "check" && files !== -1) {
+    const edited = rest.slice(files + 1);
+    const row = checkRow((root) => checkFiles(root, edited));
+    rowMain("ratchet.mjs check", row, { argv: rest.slice(0, files) });
+  } else if (command === "check") rowMain("ratchet.mjs check", checkRow(check), { argv: rest });
   else process.exitCode = main(process.argv.slice(2));
 }

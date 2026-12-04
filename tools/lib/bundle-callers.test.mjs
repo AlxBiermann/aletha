@@ -15,9 +15,10 @@ import { ROOT } from "./sh.mjs";
 /**
  * The subcommands the gate runs through the vendored CLI: its Stage 0 checks and launchers, the
  * built-ins `gate run` runs for a `use` row, and `gate publish` in the job `publish` of
- * .github/workflows/gate.yml (#470), which reads only a results file; and the proof commands
+ * .github/workflows/gate.yml (#470), which reads only a results file; the proof commands
  * `tools/evidence.mjs` hands over (#402), which run the proof commands an agent gives or a record
- * holds and write the record, but judge no tree. Never `verify`.
+ * holds and write the record, but judge no tree; and `hook edit` (#624), which runs the `edit`
+ * commands of the gate config as `gate run --edited` does. Never `verify`.
  */
 const ALLOWED = [
   "correct check",
@@ -28,6 +29,7 @@ const ALLOWED = [
   "gate codeowners",
   "gate publish",
   "gate run",
+  "hook edit",
   "hook stop",
   "map drift",
   "map lint",
@@ -384,8 +386,10 @@ describe("callers of the vendored CLI", () => {
       "tools/evidence.mjs: evidence rerun",
       "tools/evidence.mjs: evidence summary",
       "tools/gate/checks/ratchet.mjs: ratchet check",
+      "tools/gate/checks/ratchet.mjs: ratchet check",
       "tools/gate/checks/ratchet.mjs: ratchet update",
       "tools/gate/launch.mjs: gate run",
+      "tools/hooks/edit.mjs: hook edit",
       "tools/hooks/stop.mjs: hook stop",
       ".github/workflows/gate.yml: gate publish",
     ]);
@@ -402,6 +406,7 @@ describe("callers of the vendored CLI", () => {
     expect(matching(/\bBUNDLE\b|vendor\/aletha\.mjs/)).toEqual([
       "tools/gate/checks/ratchet.mjs",
       "tools/gate/launch.mjs",
+      "tools/hooks/edit.mjs",
       "tools/hooks/stop.mjs",
       "tools/lib/bundle.mjs",
       "tools/lib/evidence-handover.mjs",
