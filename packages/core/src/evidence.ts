@@ -4,7 +4,8 @@ import { staleReason } from "./change-key.ts";
 // The evidence bundle of an issue: `.aletha/evidence/<N>/evidence.json`, one `P<n>.txt`
 // transcript per run, the optional `review.json` of the `review-pr` skill, the `criteria.json`
 // that `tools/ticket.mjs start` freezes and the agent's `summary.md` for the owner (both
-// validated by Stage 0 only). The reference
+// validated by Stage 0 only), and the `usage.jsonl` the stop hook appends the ticket sessions'
+// token usage to (#635, `usageFileIssues`). The reference
 // is the Stage 0 reader `tools/lib/evidence-bundle.mjs`: every bundle it accepts parses here
 // unchanged, with one deliberate difference: an unknown key is an error here (Stage 0 ignores it),
 // so a misspelt `expectOutput` fails closed instead of dropping its assertion.
@@ -26,8 +27,15 @@ const BUNDLE_FILE = "evidence.json";
 const REVIEW_FILE = "review.json";
 const CRITERIA_FILE = "criteria.json";
 const SUMMARY_FILE = "summary.md";
+const USAGE_FILE = "usage.jsonl";
 /** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
-const FOLDER_FILES: readonly string[] = [BUNDLE_FILE, REVIEW_FILE, CRITERIA_FILE, SUMMARY_FILE];
+const FOLDER_FILES: readonly string[] = [
+  BUNDLE_FILE,
+  REVIEW_FILE,
+  CRITERIA_FILE,
+  SUMMARY_FILE,
+  USAGE_FILE,
+];
 const PROOF_ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
 /** The issue number and the `-` after it, right after the branch prefix. */
@@ -46,6 +54,11 @@ export function evidenceBundlePath(issue: number, root = EVIDENCE_ROOT): string 
 /** Repo-relative POSIX path of a run's transcript under `root`. */
 export function evidenceTranscriptPath(issue: number, id: string, root = EVIDENCE_ROOT): string {
   return `${evidenceDir(issue, root)}${id}.txt`;
+}
+
+/** Repo-relative POSIX path of an issue's `usage.jsonl` under `root`. */
+export function evidenceUsagePath(issue: number, root = EVIDENCE_ROOT): string {
+  return `${evidenceDir(issue, root)}${USAGE_FILE}`;
 }
 
 /** Whether `id` is a proof id (`P1`, `P12`). */
@@ -217,8 +230,8 @@ function allowedEntry({ name, isFile }: EvidenceFolderEntry, ids: ReadonlySet<st
 
 /**
  * Problems with the bundle folder `dir`, given its entries and the proof ids of its runs: it holds
- * only `evidence.json`, `review.json`, `criteria.json`, `summary.md` and the `P<n>.txt`
- * transcripts of the runs, and every run's transcript.
+ * only `evidence.json`, `review.json`, `criteria.json`, `summary.md`, `usage.jsonl` and the
+ * `P<n>.txt` transcripts of the runs, and every run's transcript.
  */
 function folderIssues(
   entries: readonly EvidenceFolderEntry[],

@@ -151,6 +151,15 @@ describe("parsePolicy", () => {
     expect(issuesOf({ ...policy, identity: "app" })[0]).toMatch(/^identity: /);
   });
 
+  it("accepts usage commit or local, keeps it optional, and names it otherwise", () => {
+    expect(parsePolicy({ ...policy, usage: "local" }).usage).toBe("local");
+    expect(parsePolicy({ ...policy, usage: "commit" }).usage).toBe("commit");
+    expect(parsePolicy(policy).usage).toBeUndefined();
+    for (const usage of ["off", "", true]) {
+      expect(issuesOf({ ...policy, usage })[0]).toMatch(/^usage: /);
+    }
+  });
+
   describe("overrides", () => {
     const entry = {
       rule: "The required check gate.",

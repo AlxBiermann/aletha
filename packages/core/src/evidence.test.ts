@@ -12,12 +12,13 @@ import {
   upsertRun,
 } from "./evidence.ts";
 import type { EvidenceRun } from "./evidence.ts";
+import { usageFileIssues } from "./session-usage.ts";
 import { renderEvidenceSummary } from "./evidence-summary.ts";
 
 const HASH = "a".repeat(64);
 const FILE = ".aletha/evidence/7/evidence.json";
 const STRAY =
-  "a bundle folder holds only evidence.json, review.json, criteria.json, summary.md and the P<n>.txt transcripts";
+  "a bundle folder holds only evidence.json, review.json, criteria.json, summary.md, usage.jsonl and the P<n>.txt transcripts";
 const plain = (text: string) => text;
 const file = (name: string) => ({ name, isFile: true });
 
@@ -102,6 +103,22 @@ describe("parseEvidenceBundle", () => {
       1,
     );
     expect(issues.some((line) => line.includes("unexpected"))).toBe(false);
+  });
+
+  it("admits a usage file in the folder and names each line of an invalid one (usage)", () => {
+    const entries = [...folder("P1"), file("usage.jsonl")];
+    expect(parseEvidenceBundle(bundle([run("P1")]), 7, entries).runs).toHaveLength(1);
+    const valid =
+      '{"schema":1,"session":"s","harness":"claude","at":"2026-12-04T10:00:00.000Z","models":[]}\n';
+    expect(usageFileIssues(7, valid)).toEqual([]);
+    expect(usageFileIssues(7, `${valid}not json\n{"schema":2}\n`)).toEqual([
+      ".aletha/evidence/7/usage.jsonl: line 2: not JSON",
+      expect.stringMatching(/^\.aletha\/evidence\/7\/usage\.jsonl: line 3: schema: /),
+      expect.stringMatching(/^\.aletha\/evidence\/7\/usage\.jsonl: line 3: session: /),
+      expect.stringMatching(/^\.aletha\/evidence\/7\/usage\.jsonl: line 3: harness: /),
+      expect.stringMatching(/^\.aletha\/evidence\/7\/usage\.jsonl: line 3: at: /),
+      expect.stringMatching(/^\.aletha\/evidence\/7\/usage\.jsonl: line 3: models: /),
+    ]);
   });
 });
 

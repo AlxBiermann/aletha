@@ -92,6 +92,10 @@ const policySchema = z
     }),
     // Dated overrides of a rule, each with an end date (#356); `autoMerge.override` predates them.
     overrides: z.array(overrideEntry).optional(),
+    // Where `aletha hook stop` records the token usage of ticket sessions (#256, #635): in the
+    // ticket's evidence bundle, committed with it ("commit", also when the key is absent), or only
+    // on this machine under `.aletha/.cache/usage/` ("local", the owner's opt-out).
+    usage: z.enum(["commit", "local"]).optional(),
   })
   .superRefine((policy, ctx) => {
     if (policy.codeOwner !== undefined && policy.agentPaths === undefined) {

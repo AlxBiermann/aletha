@@ -121,6 +121,7 @@ export {
   evidenceDir,
   evidenceRunProblems,
   evidenceTranscriptPath,
+  evidenceUsagePath,
   isProofId,
   issueFromBranch,
   outputPatternError,
@@ -171,6 +172,7 @@ export {
   UsageFileError,
   parseUsageFile,
   sessionUsage,
+  usageFileIssues,
   usageLine,
 } from "./session-usage.ts";
 export type { ModelUsage, UsageHarness, UsageLine } from "./session-usage.ts";

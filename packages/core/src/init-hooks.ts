@@ -303,6 +303,8 @@ export default function aletha(pi: ExtensionAPI): void {
     const input = {
       stop_hook_active: event.stop_hook_active,
       session_id: ctx.sessionManager.getSessionId(),
+      // The session's file, where the stop hook reads its token usage (#635).
+      session_file: ctx.sessionManager.getSessionFile(),
     };
     const result = spawnSync(STOP_COMMAND, {
       shell: true,

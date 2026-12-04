@@ -316,7 +316,7 @@ describe("aletha evidence run", () => {
           `  ${BUNDLE}: runs.0.sourceHash: must be 64 hex characters`,
           `  ${BUNDLE}: runs.1.id: duplicate P1; each proof criterion has one run`,
           `  ${BUNDLE}: runs.1.transcript: must be ".aletha/evidence/1/P1.txt"`,
-          "  .aletha/evidence/1/notes.md: unexpected file; a bundle folder holds only evidence.json, review.json, criteria.json, summary.md and the P<n>.txt transcripts of its runs",
+          "  .aletha/evidence/1/notes.md: unexpected file; a bundle folder holds only evidence.json, review.json, criteria.json, summary.md, usage.jsonl and the P<n>.txt transcripts of its runs",
           "fix or remove the named entries, then capture again",
         ].join("\n"),
       );

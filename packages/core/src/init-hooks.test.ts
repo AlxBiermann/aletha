@@ -227,6 +227,7 @@ describe("planStopHook: omp", () => {
     expect(content).toContain('pi.on("session_stop", (event, ctx) => {');
     expect(content).toContain("stop_hook_active: event.stop_hook_active,");
     expect(content).toContain("session_id: ctx.sessionManager.getSessionId(),");
+    expect(content).toContain("session_file: ctx.sessionManager.getSessionFile(),");
     expect(content).toContain("return { continue: true, additionalContext: verdict.reason };");
     expect(content).not.toContain("tools/");
     expect(content).not.toContain("tool_call");

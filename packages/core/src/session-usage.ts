@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EVIDENCE_ROOT, evidenceUsagePath } from "./evidence.ts";
 import { issueLines } from "./github-snapshot.ts";
 
 // Token usage of an agent session (#256, #634): read from the harness's own session file as plain
@@ -270,4 +271,18 @@ export function parseUsageFile(text: string): UsageLine[] {
   });
   if (issues.length > 0) throw new UsageFileError(issues);
   return [...latest.values()];
+}
+
+/**
+ * Problems of the `usage.jsonl` text of `issue`'s bundle under `root`, each starting with its
+ * path: every line `parseUsageFile` refuses. None for a valid file.
+ */
+export function usageFileIssues(issue: number, text: string, root = EVIDENCE_ROOT): string[] {
+  try {
+    parseUsageFile(text);
+    return [];
+  } catch (error) {
+    if (!(error instanceof UsageFileError)) throw error;
+    return error.issues.map((problem) => `${evidenceUsagePath(issue, root)}: ${problem}`);
+  }
 }

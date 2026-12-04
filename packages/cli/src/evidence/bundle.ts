@@ -4,9 +4,11 @@ import {
   EvidenceError,
   evidenceBundlePath,
   evidenceDir,
+  evidenceUsagePath,
   parseEvidenceBundle,
   serializeEvidenceBundle,
   upsertRun,
+  usageFileIssues,
 } from "@aletha/core";
 import type { EvidenceBundle, EvidenceRun } from "@aletha/core";
 import { replaceFile, withEvidenceLock } from "./lock.ts";
@@ -19,10 +21,16 @@ function invalid(issues: readonly string[]): EvidenceFailure {
   );
 }
 
+/** Problems of the bundle's `usage.jsonl` (#635) at `root`; none when it is absent or valid. */
+function usageIssues(root: string, issue: number): string[] {
+  const file = join(root, evidenceUsagePath(issue));
+  return existsSync(file) ? usageFileIssues(issue, readFileSync(file, "utf8")) : [];
+}
+
 /**
  * Reads the bundle of `issue` from the repo at `root`, parsed once against the `core` schema and
- * folder rules. Null when `evidence.json` does not exist; an `EvidenceFailure` naming every
- * problem when it is invalid.
+ * folder rules, its `usage.jsonl` too. Null when `evidence.json` does not exist; an
+ * `EvidenceFailure` naming every problem when it is invalid.
  */
 export function readBundle(root: string, issue: number): EvidenceBundle | null {
   const file = join(root, evidenceBundlePath(issue));
@@ -37,12 +45,17 @@ export function readBundle(root: string, issue: number): EvidenceBundle | null {
   const entries = readdirSync(join(root, evidenceDir(issue)), { withFileTypes: true })
     .map((e) => ({ name: e.name, isFile: e.isFile() }))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  let bundle: EvidenceBundle | null = null;
+  let issues: readonly string[] = [];
   try {
-    return parseEvidenceBundle(input, issue, entries);
+    bundle = parseEvidenceBundle(input, issue, entries);
   } catch (error) {
     if (!(error instanceof EvidenceError)) throw error;
-    throw invalid(error.issues);
+    issues = error.issues;
   }
+  const all = [...issues, ...usageIssues(root, issue)];
+  if (bundle === null || all.length > 0) throw invalid(all);
+  return bundle;
 }
 
 /**

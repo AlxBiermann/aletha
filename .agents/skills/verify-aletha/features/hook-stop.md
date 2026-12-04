@@ -6,9 +6,11 @@ covers:
   - "packages/cli/src/hook/codecs.ts"
   - "packages/cli/src/hook/index.ts"
   - "packages/cli/src/hook/hook.test.ts"
+  - "packages/cli/src/hook/usage*"
   - "packages/core/src/stop-guard*"
   - "fixtures/hook/repo/**"
   - "fixtures/hook/input/**"
+  - "fixtures/usage/**"
 last_verified: 2026-12-04
 status: verified
 ---
@@ -97,6 +99,14 @@ status: verified
 - State file: one per work tree, `.aletha/.cache/stop-state.json` under its top level (git-ignored,
   so every worktree has its own), written as a temp file renamed over it; unreadable or invalid
   content counts as none. Outside a git work tree it lives under the working directory.
+- Token usage (#635, `docs/architecture/usage.md`): on a ticket branch every stop that is not an
+  abort appends the session's totals per model to `.aletha/evidence/<N>/usage.jsonl`, whatever the
+  verdict; with `"usage": "local"` in the policy to `.aletha/.cache/usage/<N>.jsonl`. Claude Code's
+  session file is the stdin's `transcript_path`, omp's the `session_file` its extension sends; the
+  session id is `session_id`. Cursor and Codex record nothing. No line is added when the
+  session's totals equal its last line, the session used no tokens, or stdin names no session
+  file; a session file that cannot be read or a broken usage file records nothing and adds one
+  stderr line such as `hook stop: token usage not recorded: line 1: not JSON`, the verdict unchanged.
 - Case table (`packages/cli/src/hook/hook.test.ts` proves every row; the driver drives the rows
   marked "driven"):
 
@@ -238,7 +248,10 @@ refusal `stop.skip.0: no check has the id "nope"`. After a red block (state `blo
 `cut-off.json` is allowed under Claude Code and omp with
 `hook stop: the gate's budget ended before waits, after finished and no check that finished is red, …`
 on stderr, and the state file still reads `blocks` 1; `red-cut-off.json` then blocks a fresh
-stop with `red-first`'s output and `waits` timed out, counted as round 1.
+stop with `red-first`'s output and `waits` timed out, counted as round 1. Last, with a copy of
+`fixtures/usage/claude-transcript.jsonl` named as `transcript_path`, a green stop on the ticket
+branch writes one line to `.aletha/evidence/7/usage.jsonl` (two models, opus first), and a second
+stop of the same session adds none.
 
 ## Gotchas
 

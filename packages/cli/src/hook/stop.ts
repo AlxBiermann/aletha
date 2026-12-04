@@ -28,6 +28,7 @@ import {
   unfinishedNote,
 } from "./reason.ts";
 import { readStopState, saveStopState } from "./state.ts";
+import { recordUsage } from "./usage.ts";
 
 export interface StopHookOptions {
   readonly harness: Harness;
@@ -283,8 +284,9 @@ function unguardedNote(outcome: Outcome): string | null {
  * anything is judged and clears the guard's state. A gate the budget cut off before any check that
  * finished was red is no verdict on the change: the stop is allowed with a note naming the checks
  * that did not finish, and the guard's state stays as it was (no round counted, none cleared).
- * Never rejects: any failure becomes a red report that the loop guard releases after its hand-over
- * round, like a red gate.
+ * On a ticket branch the session's token usage is appended to the ticket's usage file too
+ * (`recordUsage`, #635), whatever the verdict. Never rejects: any failure becomes a red report
+ * that the loop guard releases after its hand-over round, like a red gate.
  */
 export async function stopHook(
   options: StopHookOptions,
@@ -296,8 +298,10 @@ export async function stopHook(
     return { stdout: codec.render({ block: false }), stderr: endLoop(options) };
   }
   const { root, outcome } = await locate(options, runner);
+  const env = options.env ?? process.env;
+  const usage = recordUsage({ harness: options.harness, stdin: options.stdin, root, env });
   const note = unguardedNote(outcome);
-  if (note !== null) return { stdout: codec.render({ block: false }), stderr: note };
+  if (note !== null) return { stdout: codec.render({ block: false }), stderr: `${usage}${note}` };
   const red = outcome.kind === "red";
   const hash = red
     ? createHash("sha256").update(normalizeReport(outcome.report)).digest("hex")
@@ -306,5 +310,5 @@ export async function stopHook(
   const decision = guardStop(stop, { green: !red, hash }, readStopState(root), rounds);
   const unsaved = saveStopState(root, decision.next);
   const { verdict, stderr } = verdictOf(outcome, decision, unsaved, stop);
-  return { stdout: codec.render(verdict), stderr };
+  return { stdout: codec.render(verdict), stderr: `${usage}${stderr}` };
 }
