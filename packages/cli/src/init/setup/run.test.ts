@@ -74,9 +74,14 @@ function tree(dir: string): string {
 
 const read = (dir: string, path: string): string => readFileSync(join(dir, path), "utf8");
 
-/** The report lines of a run: everything between the five detection lines and `next:`. */
+/** The path and count lines of a run: between the five detection lines and `next:`, without `hooks:`. */
 function report(out: readonly string[]): string[] {
-  return out.slice(5, out.indexOf("next:"));
+  return out.slice(5, out.indexOf("next:")).filter((line) => !line.startsWith("hooks: "));
+}
+
+/** The `hooks:` lines of a run: which hooks each wired harness's file holds. */
+function hookReport(out: readonly string[]): string[] {
+  return out.filter((line) => line.startsWith("hooks: "));
 }
 
 function git(dir: string, args: readonly string[]): void {
@@ -116,6 +121,28 @@ describe("aletha init on a repository without any of its files", () => {
       "created: .gitignore",
       "init: 12 created, 0 updated, 0 kept",
     ]);
+  });
+
+  it("names the stop and edit hooks per harness, and that cursor and codex get no edit hook", () => {
+    expect(hookReport(first.out)).toEqual([
+      "hooks: claude: stop and edit hook in .claude/settings.json",
+      "hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex",
+      "hooks: cursor: stop hook in .cursor/hooks.json; per-edit feedback is not wired for cursor",
+      "hooks: omp: stop and edit hook in .omp/hooks/pre/aletha.ts",
+    ]);
+    expect(first.out.indexOf(hookReport(first.out)[0] ?? "")).toBe(
+      first.out.indexOf("init: 12 created, 0 updated, 0 kept") - 4,
+    );
+    const settings = JSON.parse(read(dir, ".claude/settings.json")) as {
+      hooks: { Stop: unknown[]; PostToolUse: { hooks: { command: string }[] }[] };
+    };
+    expect(settings.hooks.Stop).toHaveLength(1);
+    expect(settings.hooks.PostToolUse[0]?.hooks[0]?.command).toBe(
+      "npx aletha hook edit --harness claude",
+    );
+    expect(read(dir, ".omp/hooks/pre/aletha.ts")).toContain(
+      'const EDIT_COMMAND = "npx aletha hook edit --harness omp";',
+    );
   });
 
   it("writes files the product's own readers accept, with the detected command lines", () => {

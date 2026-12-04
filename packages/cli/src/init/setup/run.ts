@@ -5,7 +5,7 @@ import { resolveInputs } from "./inputs.ts";
 import type { InitOptions } from "./inputs.ts";
 import { planInit } from "./plan.ts";
 import type { Action } from "./plan.ts";
-import { nextSteps } from "./steps.ts";
+import { hookLines, nextSteps } from "./steps.ts";
 
 /** What `aletha init` prints, stdout before stderr, and its exit code. */
 export interface InitResult {
@@ -52,6 +52,7 @@ export function runInit(options: InitOptions): InitResult {
     return { code: 1, out, err: [...refusals([failure]), stopped] };
   }
   out.push(
+    ...hookLines(inputs.harnesses),
     `init: ${count(done, "created")}, ${count(done, "updated")}, ${count(done, "kept")}`,
     "next:",
     ...nextSteps({ root, inputs, actions: done, notes: plan.notes }),

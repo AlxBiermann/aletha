@@ -156,8 +156,11 @@ export { checkRunRequests } from "./check-run.ts";
 export type { CheckRunRequest } from "./check-run.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
 export {
+  EDIT_HOOK_HARNESSES,
   InitHookError,
   STOP_HOOK_HARNESSES,
+  hasEditHook,
+  planEditHook,
   planStopHook,
   stopHookPath,
   stopHookWired,

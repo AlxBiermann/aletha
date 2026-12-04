@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/setup/**"
   - "fixtures/init/hooks/**"
-last_verified: 2026-11-25
+last_verified: 2026-12-04
 status: verified
 ---
 
@@ -13,8 +13,9 @@ status: verified
 
 - `aletha init [--root DIR] [--harness NAMES] [--repo OWNER/REPO] [--cli COMMAND-LINE]` sets a
   repository up (PRD J1). It prints the five detection lines of `init detect`, then one line per
-  planned path (`created:`, `updated:` or `kept:` and the path), then
-  `init: A created, B updated, C kept` with the counts, `next:` and the numbered next steps. Exit 0.
+  planned path (`created:`, `updated:` or `kept:` and the path), one `hooks:` line per wired
+  harness, then `init: A created, B updated, C kept` with the counts, `next:` and the numbered next
+  steps. Exit 0.
 - Inputs: the harnesses are `--harness` (names of claude, omp, cursor, codex, separated by commas),
   else the detected ones, and none is allowed. The CLI's command line, written into every file
   that calls it, is `--cli`, else the package manager's (`pnpm exec aletha`, `npx aletha`). The
@@ -27,6 +28,12 @@ status: verified
   `.aletha/corrections.jsonl`; `eslint.config.ratchet.mjs`; with CI `github-actions`,
   `.github/workflows/aletha.yml`; `AGENTS.md` (at most 40 lines); `.gitignore` with the line
   `.aletha/.cache/`.
+- Each harness's hook file holds its stop hook; Claude Code's and omp's hold the edit hook too
+  (PRD J2 step 3): a `PostToolUse` group (matcher `Write|Edit|MultiEdit|NotebookEdit`, timeout 30)
+  running `<cli> hook edit --harness claude`, and in the omp module a `tool_result` handler for
+  `edit` and `write` running `<cli> hook edit --harness omp`. The `hooks:` line says
+  `hooks: claude: stop and edit hook in .claude/settings.json`, and for Cursor and Codex
+  `hooks: cursor: stop hook in .cursor/hooks.json; per-edit feedback is not wired for cursor`.
 - Nothing that exists is overwritten. A hook file is merged (`updated`, the hooks that are there
   stay) or `kept` when it already holds the entry. A policy and a gate config the product's own
   reader accepts are kept byte for byte, as are the ratchet config, the corrections file, the
@@ -76,10 +83,15 @@ fix. After a copy of `fixtures/verify-skill/verify-ok` is committed under `.agen
 rows `feature-map` and `map-drift` are green. The stop command read from the written
 `.claude/settings.json`, run through the shell with `{}` on stdin, prints nothing on `main` and on a
 ticket branch (the prefix read from the written policy, issue 1) Claude Code's block verdict whose
-report names `ratchet` red. A second `init` reports `0 created, 0 updated, 12 kept` and leaves the
+report names `ratchet` red. Both hook files hold the stop and the edit command (`.claude/settings.json`
+`Stop` and `PostToolUse` with matcher and timeout, the omp module's `STOP_COMMAND` and
+`EDIT_COMMAND` lines and its `tool_result` handler), and the written Claude Code edit command, run
+with a `PostToolUse` payload for `package.json`, exits 0 without output: the planned gate has no
+`edit` row. A second `init` reports `0 created, 0 updated, 12 kept` and leaves the
 work tree without a difference. Then on `next` with an `AGENTS.md`, the hook file of
 `fixtures/init/hooks/` and an empty workflow file: `AGENTS.md` is kept with the text to add, the
-hook file is `updated` and holds both stop hooks, and the written workflow equals the output of
+hook file is `updated` and holds both stop hooks, its `PreToolUse` group and the edit hook, and
+the written workflow equals the output of
 `gate workflow` for the same command lines. Last the refusals: a `.claude` that is a symlink to a
 folder elsewhere together with a `.cursor/hooks.json` holding `[]` (every line, and both folders
 as they were), a folder without `package.json`, a run without `--repo` and without a remote, and
@@ -103,3 +115,6 @@ the same run after `git remote add origin`.
   `verify install` (the bundle carries no template, #30); the drive runs the CLI from sources.
 - The fixture `fixtures/init/hooks/` holds no file named `AGENTS.md` (protected at any depth in
   this repo); the driver and the tests write that file at run time.
+- The edit hook is wired but says nothing in a repository `init` set up: its gate config has no
+  `edit` row. Findings after an edit are asserted in `packages/cli/src/init/hooks-plan.test.ts`
+  with the fixture `fixtures/hook/edit/`.
