@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  UsageFileError,
-  parseUsageFile,
-  sessionUsage,
-  usageLine,
-  withSessionLine,
-} from "./index.ts";
+import { UsageFileError, parseUsageFile, sessionUsage, usageLine } from "./index.ts";
 import type { UsageLine } from "./index.ts";
 
 /** A Claude Code transcript: one message in two lines, a synthetic error, a broken line, two models. */
@@ -84,6 +78,52 @@ describe("sessionUsage: Claude Code transcript", () => {
       { model: "x", input: 0, output: 0, cacheRead: 0, cacheWrite: 4, cost: null },
     ]);
   });
+
+  it("takes Claude Code's own totals and costs from a cost-state line after the last call", () => {
+    const state = JSON.stringify({
+      type: "cost-state",
+      hasUnknownModelCost: false,
+      modelUsage: {
+        "claude-opus-5-5": {
+          inputTokens: 11,
+          outputTokens: 27,
+          cacheReadInputTokens: 300,
+          cacheCreationInputTokens: 40,
+          thinkingTokens: 9,
+          costUSD: 0.25,
+        },
+        "claude-haiku-5-5": { inputTokens: 3542, outputTokens: 1205, costUSD: 0.0009567 },
+        "claude-unused": { inputTokens: 0, outputTokens: 0, costUSD: 0 },
+      },
+    });
+    expect(sessionUsage("claude", `${CLAUDE_TRANSCRIPT}\n${state}\n`)).toEqual([
+      {
+        model: "claude-opus-5-5",
+        input: 11,
+        output: 27,
+        cacheRead: 300,
+        cacheWrite: 40,
+        cost: 0.25,
+      },
+      {
+        model: "claude-haiku-5-5",
+        input: 3542,
+        output: 1205,
+        cacheRead: 0,
+        cacheWrite: 0,
+        cost: 0.0009567,
+      },
+    ]);
+    const unknown = state.replace('"hasUnknownModelCost":false', '"hasUnknownModelCost":true');
+    expect(sessionUsage("claude", `${CLAUDE_TRANSCRIPT}\n${unknown}`)[0]?.cost).toBeNull();
+  });
+
+  it("ignores a cost-state line that a later call follows: the session went on after it", () => {
+    const state = '{"type":"cost-state","modelUsage":{"old-model":{"inputTokens":5,"costUSD":1}}}';
+    expect(sessionUsage("claude", `${state}\n${CLAUDE_TRANSCRIPT}`)).toEqual(
+      sessionUsage("claude", CLAUDE_TRANSCRIPT),
+    );
+  });
 });
 
 describe("sessionUsage: omp session file", () => {
@@ -118,6 +158,20 @@ describe("sessionUsage: omp session file", () => {
       { model: "x", input: 2, output: 2, cacheRead: 0, cacheWrite: 0, cost: null },
     ]);
   });
+
+  it("leaves out what a forked or moved file copied from its parent session", () => {
+    const fork = [
+      '{"type":"session","id":"s-fork","parentSession":"s-omp","timestamp":"2026-12-04T10:00:00.000Z"}',
+      '{"type":"message","timestamp":"2026-12-04T09:59:00.000Z","message":{"role":"assistant","model":"x","usage":{"input":100,"output":100,"cost":{"total":1}}}}',
+      '{"type":"model_usage","timestamp":"2026-12-04T09:58:00.000Z","model":"x","usage":{"input":100,"cost":{"total":1}}}',
+      '{"type":"message","timestamp":"2026-12-04T10:01:00.000Z","message":{"role":"assistant","model":"x","usage":{"input":3,"output":4,"cost":{"total":0.5}}}}',
+    ].join("\n");
+    expect(sessionUsage("omp", fork)).toEqual([
+      { model: "x", input: 3, output: 4, cacheRead: 0, cacheWrite: 0, cost: 0.5 },
+    ]);
+    const own = fork.replace(',"parentSession":"s-omp"', "");
+    expect(sessionUsage("omp", own)[0]?.input).toBe(203);
+  });
 });
 
 describe("usage file", () => {
@@ -127,22 +181,20 @@ describe("usage file", () => {
     expect(parseUsageFile(text)).toEqual([line("s1")]);
   });
 
-  it("replaces a session's line in its place, appends a new session, keeps the others", () => {
-    const first = withSessionLine(null, line("s1"));
-    const both = withSessionLine(first, line("s2"));
-    const again = withSessionLine(both, line("s1", 9));
-    expect(parseUsageFile(again)).toEqual([line("s1", 9), line("s2")]);
-    expect(parseUsageFile(withSessionLine(again, line("s1", 9, "omp")))).toHaveLength(3);
+  it("keeps the last line of each session, in the order of its first line, across harnesses", () => {
+    const text = [line("s1"), line("s2"), line("s1", 9), line("s1", 5, "omp")]
+      .map(usageLine)
+      .join("");
+    expect(parseUsageFile(text)).toEqual([line("s1", 9), line("s2"), line("s1", 5, "omp")]);
   });
 
-  it("refuses a line that is no JSON, breaks the schema, or repeats a session, by line number", () => {
+  it("refuses a line that is no JSON or breaks the schema, by line number", () => {
     const good = usageLine(line("s1"));
     const bad = JSON.stringify({ ...line("s2"), harness: "cursor", extra: 1 });
     expect(issuesOf(() => parseUsageFile(`${good}{\n${bad}\n\n${good}`))).toEqual([
       "line 2: not JSON",
       expect.stringMatching(/^line 3: harness: /),
       "line 3: extra: unknown key",
-      "line 5: session s1 is listed twice",
     ]);
   });
 
@@ -155,6 +207,6 @@ describe("usage file", () => {
     expect(issuesOf(() => usageLine({ ...line("s1"), at: "yesterday" }))).toEqual([
       expect.stringMatching(/^at: /),
     ]);
-    expect(issuesOf(() => withSessionLine("not json\n", line("s1")))).toEqual(["line 1: not JSON"]);
+    expect(issuesOf(() => parseUsageFile("not json\n"))).toEqual(["line 1: not JSON"]);
   });
 });

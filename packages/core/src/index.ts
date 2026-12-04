@@ -172,7 +172,6 @@ export {
   parseUsageFile,
   sessionUsage,
   usageLine,
-  withSessionLine,
 } from "./session-usage.ts";
 export type { ModelUsage, UsageHarness, UsageLine } from "./session-usage.ts";
 export { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./feature-map.ts";
