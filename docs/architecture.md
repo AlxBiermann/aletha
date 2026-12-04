@@ -28,7 +28,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [gate.md](architecture/gate.md): Stage 0, Phases, Explicit config paths, Rule-table enforcers (`gate:agents-md`).
 - [gate-runner.md](architecture/gate-runner.md): The product runner judging another tree (`aletha gate run --root`).
 - [check-runs.md](architecture/check-runs.md): Check runs (H-2): groups `guardrails`, `evidence`, `feature-map` as data, the results file (`aletha gate run --results`), the conclusion rule.
-- [self-hosting.md](architecture/self-hosting.md): Self-hosting (#25): `.aletha/gate.json`, the stop hook (`aletha hook stop`), the steps to the product runner.
+- [self-hosting.md](architecture/self-hosting.md): Self-hosting (#25): `.aletha/gate.json`, the stop hook (`aletha hook stop`), the steps to the product runner, the edit hook of this repo (#624).
 - [init-hooks.md](architecture/init-hooks.md): Stop-hook files of the harnesses (`planStopHook`, J1): file and entry per harness, merge rules, refusals, what no test shows.
 - [hook-edit.md](architecture/hook-edit.md): The edit hook (`aletha hook edit`, J2 step 3): the `edit` rows over the edited files, a codec per harness, findings as context, never a block.
 - [security-checks.md](architecture/security-checks.md): Security checks: gate check or CI job (`gate:secrets`, `gate:actions-pinned`, `workflow-lint`, the root `audit` of `audit.yml`), Required checks, Which event runs which job.

@@ -1,4 +1,4 @@
-# Self-hosting: `.aletha/gate.json` and the stop hook
+# Self-hosting: `.aletha/gate.json`, the stop hook and the edit hook
 
 - **Self-hosting (#25).** This repo moves its own gate from Stage 0 to the product runner in
   steps, and every step keeps the rule that the judging job never runs the judged tree's code.

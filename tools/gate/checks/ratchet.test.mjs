@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BASE_REF } from "../../lib/bundle.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { BUNDLE, PLUGIN_BUNDLE } from "../../promote.mjs";
-import { BASELINE, RATCHET_CONFIG, check, configChanged, main } from "./ratchet.mjs";
+import { BASELINE, RATCHET_CONFIG, check, checkFiles, configChanged, main } from "./ratchet.mjs";
 
 const EMPTY = '{ "schema": 1, "counts": {} }\n';
 const SIMPLE = "export function f(a) {\n  return a;\n}\n";

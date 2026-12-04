@@ -1,7 +1,7 @@
 // The omp extension `.omp/hooks/pre/aletha.ts` as omp loads it: its handlers registered on a fake
-// `pi`, run against temp git repos. The stop launcher judges its own checkout, so each repo holds
-// copies of the extension, the launcher and the vendored bundle; the bundle's `hook stop` runs for
-// real over the repo's own `.aletha/gate.json`.
+// `pi`, run against temp git repos. The launchers judge their own checkout, so each repo holds
+// copies of the extension, the stop and edit launchers and the vendored bundle; the bundle's
+// `hook stop` and `hook edit` run for real over the repo's own `.aletha/gate.json`.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { writeFileSync } from "node:fs";
@@ -14,9 +14,11 @@ import { ROOT } from "../lib/sh.mjs";
 import { BUNDLE } from "../promote.mjs";
 
 const LAUNCHER = "tools/hooks/stop.mjs";
+const EDIT_LAUNCHER = "tools/hooks/edit.mjs";
 const COPIED = [
   ".omp/hooks/pre/aletha.ts",
   LAUNCHER,
+  EDIT_LAUNCHER,
   "tools/hooks/command-guard.mjs",
   "tools/hooks/command-guard-parse.mjs",
   "tools/hooks/command-guard-rules.mjs",
@@ -68,12 +70,17 @@ function git(...args) {
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
 }
 
-/** Writes a gate config whose only check runs `command`, with this test's `stop.next`. */
+/**
+ * Writes a gate config whose only check runs `command`, with this test's `stop.next`; per edit
+ * it reports each edited file that holds a TODO.
+ */
 function gateConfig(command) {
+  const todo =
+    "node -e \"const fs = require('node:fs'); let red = 0; for (const file of process.argv.slice(1)) if (fs.readFileSync(file, 'utf8').includes('TODO')) { console.log(file + ': a TODO'); red = 1; } process.exit(red)\" {files}";
   const config = {
     schema: 1,
     budgetSeconds: 60,
-    checks: [{ id: "probe", phase: "static", run: command }],
+    checks: [{ id: "probe", phase: "static", run: command, edit: todo }],
     stop: { next: NEXT },
   };
   writeFileSync(join(root, ".aletha/gate.json"), `${JSON.stringify(config)}\n`);
