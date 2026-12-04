@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 624,
+  "hash": "e2055f00902f1645f968add6e6b0156362820e9b36a2cf047add4730ecb0f203",
+  "criteria": "- [ ] **P1** The launcher, the omp handler and the pinned rows are tested: `pnpm exec vitest run --config vitest.config.ts tools/hooks/edit.test.mjs tools/hooks/omp-extension.test.mjs tools/gate/gate-json.test.mjs tools/gate/checks/ratchet.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The bundle is current: `pnpm promote --check` exits 0.\n- [ ] **P3** `pnpm gate --phase static` exits 0 (`gate:agents-md` resolves `hook:edit` to the wired entries of both harnesses).",
+  "frozenAt": "2026-12-04",
+  "changes": []
+}
