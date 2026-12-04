@@ -446,6 +446,12 @@ describe(`${CONFIG_FILE} is pinned row by row`, () => {
     const row = (id) => config.checks.find((check) => check.id === id);
     expect(editing.map(({ id }) => id)).toEqual(["format", "lint", "ratchet"]);
     expect(row("format").edit).toBe(row("format").run.replace(/ \.$/, " --ignore-unknown {files}"));
+    expect(row("lint").edit).toBe(
+      row("lint").run.replace(
+        / \. --max-warnings 0$/,
+        " --max-warnings 0 --no-warn-ignored {files}",
+      ),
+    );
     expect(row("ratchet").edit).toBe(`${row("ratchet").run} --files {files}`);
   });
 });

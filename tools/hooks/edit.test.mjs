@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -15,16 +16,18 @@ import { ROOT } from "../lib/sh.mjs";
 import { BUNDLE } from "../promote.mjs";
 import { BUNDLE_TIMEOUT_MS, answer } from "./edit.mjs";
 
-/** The bundle's own budget for an edit run (`aletha hook edit --budget`, its default). */
-const EDIT_BUDGET_MS = 20_000;
-
 describe("BUNDLE_TIMEOUT_MS", () => {
   it("lies above the bundle's edit budget and below both harnesses' limits for the hook", () => {
     const read = (file) => readFileSync(join(ROOT, file), "utf8");
+    // The budget as the vendored bundle states it: `--budget`'s default.
+    const help = spawnSync("node", [join(ROOT, BUNDLE), "hook", "edit", "--help"], {
+      encoding: "utf8",
+    }).stdout;
+    const budget = Number(/--budget <seconds>[\s\S]*?\(default: (\d+)\)/.exec(help)[1]) * 1000;
     const claude = JSON.parse(read(".claude/settings.json")).hooks.PostToolUse[0].hooks[0];
     const omp = read(".omp/hooks/pre/aletha.ts").split('pi.on("tool_result"')[1];
     const ompTimeout = Number(/timeout: ([\d_]+)/.exec(omp)[1].replaceAll("_", ""));
-    expect(EDIT_BUDGET_MS).toBeLessThan(BUNDLE_TIMEOUT_MS);
+    expect(budget).toBeLessThan(BUNDLE_TIMEOUT_MS);
     expect(BUNDLE_TIMEOUT_MS).toBeLessThan(claude.timeout * 1000);
     expect(BUNDLE_TIMEOUT_MS).toBeLessThan(ompTimeout);
   });
@@ -39,11 +42,18 @@ describe("answer", () => {
     });
   });
 
-  it("gives no context and one line on stderr when the bundle ran over", () => {
-    expect(answer("claude", { code: 124, stdout: "partial", stderr: "" })).toEqual({
+  it("gives no context and the end of the bundle's output on stderr when it ran over", () => {
+    const out = Array.from({ length: 25 }, (_, i) => `line ${String(i)}`).join("\n");
+    const lines = Array.from({ length: 20 }, (_, i) => `line ${String(i + 5)}`).join("\n");
+    expect(answer("claude", { code: 124, stdout: "partial", stderr: "", out })).toEqual({
       stdout: "",
-      stderr: `edit: node ${BUNDLE} hook edit --harness claude did not finish within 25 s\n`,
+      stderr: `edit: node ${BUNDLE} hook edit --harness claude did not finish within 25 s:\n${lines}\n`,
     });
+  });
+
+  it("ends the hook by a signal that ended the run, with no answer", () => {
+    const result = { code: 143, signal: "SIGTERM", stdout: "{}", stderr: "", out: "{}" };
+    expect(answer("omp", result)).toEqual({ signal: "SIGTERM" });
   });
 });
 
@@ -102,7 +112,7 @@ describe("the launcher in a checkout", () => {
     }
   });
 
-  it("gives no context, one line on stderr and exit 0 when the bundle is missing or fails", () => {
+  it("gives no context, its cause on stderr and exit 0 when the bundle is missing or fails", () => {
     checkout(null);
     const missing = launch(["--harness", "claude"], "{}");
     expect(missing).toEqual({ stdout: "", stderr: expect.any(String), status: 0 });
@@ -112,7 +122,7 @@ describe("the launcher in a checkout", () => {
     checkout('process.stdout.write(\'{"additionalContext":"half"}\'); process.exit(3);');
     expect(launch(["--harness", "omp"], "{}")).toEqual({
       stdout: "",
-      stderr: `edit: node ${BUNDLE} hook edit --harness omp failed (exit 3)\n`,
+      stderr: `edit: node ${BUNDLE} hook edit --harness omp failed (exit 3):\n{"additionalContext":"half"}\n`,
       status: 0,
     });
   });
@@ -123,5 +133,26 @@ describe("the launcher in a checkout", () => {
     for (const args of [[], ["--harness", "cursor"], ["--harness", "claude", "--nope"]]) {
       expect(launch(args, "{}")).toEqual({ stdout: "", stderr: usage, status: 0 });
     }
+  });
+
+  it("passes a SIGTERM it gets on to the bundle, prints nothing, and ends by SIGTERM", () => {
+    // The stand-in raises the signal in the hook once its own handler is installed, and marks in
+    // its checkout that the signal was passed on to it.
+    checkout(
+      [
+        'import { writeFileSync } from "node:fs";',
+        "const keep = setInterval(() => {}, 60_000);",
+        'process.on("SIGTERM", () => { writeFileSync("got-SIGTERM", ""); clearInterval(keep); });',
+        'process.stdout.write(\'{"additionalContext":"red"}\\n\');',
+        'process.kill(process.ppid, "SIGTERM");',
+      ].join("\n"),
+    );
+    const ran = spawnSync("node", [join(root, "tools/hooks/edit.mjs"), "--harness", "omp"], {
+      cwd: root,
+      input: "{}",
+      encoding: "utf8",
+    });
+    expect([ran.status, ran.signal, ran.stdout, ran.stderr]).toEqual([null, "SIGTERM", "", ""]);
+    expect(existsSync(join(root, "got-SIGTERM"))).toBe(true);
   });
 });

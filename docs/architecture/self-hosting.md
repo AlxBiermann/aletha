@@ -203,5 +203,8 @@
   | `tools/gate/checks/ratchet.mjs`    | 1.2–1.6 s   | 1.2–1.5 s |
   | `docs/architecture/ratchet.md`     | 0.6–0.9 s   | 0.7–0.8 s |
 
-  A TypeScript file costs most: typescript-eslint parses it for both `lint` and `ratchet`. A
-  Markdown file runs Prettier alone; ESLint and the ratchet have nothing to lint.
+  A TypeScript file costs most: typescript-eslint parses it for both `lint` and `ratchet`. For a
+  Markdown file all three rows run: Prettier checks it, ESLint starts but its config lints no
+  `.md` file (`--no-warn-ignored`, about 0.5 s), and the ratchet script returns before it starts
+  ESLint. The omp extension resolves `path` and `paths` against the session's working directory
+  before it hands them on, since the bundle runs in the checkout's top level.

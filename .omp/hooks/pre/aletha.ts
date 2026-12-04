@@ -1,6 +1,7 @@
 // Aletha adapter for omp: the same command guard, edit feedback and stop gate the Claude Code
 // hooks use.
 import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import { checkCommand } from "../../../tools/hooks/command-guard.mjs";
@@ -11,6 +12,20 @@ const STOP_SCRIPT = fileURLToPath(new URL("../../../tools/hooks/stop.mjs", impor
 const EDIT_SCRIPT = fileURLToPath(new URL("../../../tools/hooks/edit.mjs", import.meta.url));
 /** The tools whose result the edit hook reads; `ast_edit` only previews, it writes nothing. */
 const EDIT_TOOLS = new Set(["edit", "write"]);
+
+/**
+ * `input` with its `path` and `paths` resolved against the session's `cwd`: the bundle runs in
+ * this checkout's top level and would resolve a relative path there.
+ */
+function absolutePaths(input: Record<string, unknown>, cwd: string): Record<string, unknown> {
+  const absolute = (path: unknown) => (typeof path === "string" ? resolve(cwd, path) : path);
+  const { path, paths } = input;
+  return {
+    ...input,
+    ...(path === undefined ? {} : { path: absolute(path) }),
+    ...(Array.isArray(paths) ? { paths: paths.map(absolute) } : {}),
+  };
+}
 
 type StopVerdict = { block: false } | { block: true; reason: string };
 
@@ -78,9 +93,12 @@ export default function aletha(pi: ExtensionAPI): void {
   // Synchronous like the stop gate; the launcher ends the bundle below this 30 s limit.
   pi.on("tool_result", (event, ctx) => {
     if (!EDIT_TOOLS.has(event.toolName)) return undefined;
-    const input = { toolName: event.toolName, input: event.input, isError: event.isError };
+    const input = {
+      toolName: event.toolName,
+      input: absolutePaths(event.input, ctx.cwd),
+      isError: event.isError,
+    };
     const result = spawnSync("node", [EDIT_SCRIPT, "--harness", "omp"], {
-      cwd: ctx.cwd,
       input: JSON.stringify(input),
       encoding: "utf8",
       timeout: 30_000,

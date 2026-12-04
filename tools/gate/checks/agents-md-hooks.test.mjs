@@ -72,7 +72,7 @@ describe("nodeScript", () => {
 describe("claudeHookScripts", () => {
   it("reads the scripts of this repo's settings", () => {
     expect(claudeHookScripts(repoFile(".claude/settings.json"))).toEqual({
-      scripts: ["tools/hooks/stop.mjs", "tools/hooks/command-guard.mjs"],
+      scripts: ["tools/hooks/stop.mjs", "tools/hooks/command-guard.mjs", "tools/hooks/edit.mjs"],
       error: null,
     });
   });
@@ -140,6 +140,7 @@ describe("ompHookScripts", () => {
     expect(ompHookScripts(repoFile(".omp/hooks/pre/aletha.ts"))).toEqual([
       "tools/hooks/command-guard.mjs",
       "tools/hooks/stop.mjs",
+      "tools/hooks/edit.mjs",
     ]);
   });
 

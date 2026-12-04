@@ -179,8 +179,12 @@ function judgeFiles(json, files, root, toolsRoot) {
   const linted = lintedPaths(json, root);
   const judged = files.filter((file) => linted.has(file));
   if (judged.length === 0) return { status: "pass" };
-  const args = ["ratchet", "check", "--files", ...judged, "--eslint-json", json];
-  const ran = runBundle([...args, "--baseline", BASELINE], root, toolsRoot);
+  // An array literal, so tools/lib/bundle-callers.test.mjs reads the subcommand.
+  const ran = runBundle(
+    ["ratchet", "check", "--files", ...judged, "--eslint-json", json, "--baseline", BASELINE],
+    root,
+    toolsRoot,
+  );
   if (ran.missing) return { status: "fail", output: ran.missing };
   if (ran.code !== 0) return { status: "fail", output: ran.out };
   if (!FILES_OK.test(ran.stdout)) {

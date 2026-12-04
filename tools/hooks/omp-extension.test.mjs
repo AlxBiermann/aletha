@@ -213,4 +213,16 @@ describe("tool_result", () => {
     writeFileSync(join(root, "todo.txt"), "TODO\n");
     expect(edited(handlers, "edit", { path: "todo.txt" })).toBeUndefined();
   });
+
+  it("resolves the edited paths against the session's cwd, also below the top level", async () => {
+    const handlers = await repo({ branch: "main" });
+    mkdirSync(join(root, "sub"));
+    writeFileSync(join(root, "sub/todo.txt"), "TODO\n");
+    const event = { toolName: "edit", input: { path: "todo.txt", paths: ["todo.txt"] } };
+    const result = handlers.tool_result(
+      { ...event, toolCallId: "c1", content: [], isError: false },
+      { ...ctx(), cwd: join(root, "sub") },
+    );
+    expect(result?.additionalContext).toContain("sub/todo.txt: a TODO");
+  });
 });
