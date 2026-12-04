@@ -4,5 +4,11 @@
   "hash": "5476279d568e31f2ed90eb16abfb0ef36b322f68aff0deb4f90014af1a11748a",
   "criteria": "- [ ] **P1** The file-scoped comparison is unit-tested (a count above, at and below the file's entry; a file the baseline does not list; a value above; results of other files ignored; the refusals): `pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/ratchet.test.ts -t \"--files\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The driver runs `ratchet check --files` on a fixture whose one file grew past its baseline and another stayed under it, and asserts the whole output: `node .agents/skills/verify-aletha/scripts/drive.mjs ratchet` exits 0 and its output matches `ratchet check --files[\\s\\S]*drive ratchet: ok`.\n- [ ] **P3** `--files` with `--base` is refused: `node packages/cli/src/bin.ts ratchet check --files a.ts --eslint-json x.json --base main` exits 1 (`--expect-exit 1`) and its output matches `--files and --base`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
   "frozenAt": "2026-12-03",
-  "changes": []
+  "changes": [
+    {
+      "at": "2026-12-04",
+      "hash": "b6215bd41fd8db242b5820ad387cd51a4568adbbccf970f92f571f39d1fed819",
+      "reason": "P1 filtered with vitest -t \"--files\", which vitest reads as an option and crashes on; it now filters by the describe name \"ratchet check --files\""
+    }
+  ]
 }
