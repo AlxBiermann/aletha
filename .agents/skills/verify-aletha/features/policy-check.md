@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
-last_verified: 2026-11-25
+last_verified: 2026-12-04
 status: verified
 ---
 
@@ -24,6 +24,10 @@ status: verified
   `tracker.adapter`; a non-object `tracker` names `tracker`. `board.owner` and `board.number` are
   checked when present and required only with `"github-project"`, naming the missing key
   (`board.owner: required with tracker.adapter "github-project"`).
+- The optional `usage` key (#635) is `"commit"` (the stop hook records token usage in the
+  ticket's evidence bundle; also when the key is absent) or `"local"` (only under
+  `.aletha/.cache/usage/`). Any other value is invalid, naming `usage`. Stage 0's validator does
+  not check it until #637.
 - The optional `overrides` key (#356) is a list of dated overrides of a rule, each with `rule`,
   `grantedBy`, `grantedAt` and `until` (real `YYYY-MM-DD` dates), `reason` and `see`, all
   required. An entry without `until` is invalid, naming its index (`overrides.0.until`); so is one
