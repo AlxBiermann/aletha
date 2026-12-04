@@ -486,12 +486,50 @@ describe("planEditHook: the edit hook of claude", () => {
     );
   });
 
-  it("an entry that already runs hook edit is left as it is: the file comes back byte for byte", () => {
+  it("an entry already present: the same command comes back byte for byte, no second group", () => {
     const own = editPlan("claude", null);
     expect(editPlan("claude", own)).toBe(own);
     const byHand =
-      '{"hooks":{"PostToolUse":[{"matcher":"Write","hooks":[{"type":"command","command":"pnpm exec aletha hook edit --harness claude","timeout":9}]}]}}';
+      '{"hooks":{"PostToolUse":[{"matcher":"Write","hooks":[{"type":"command","command":"npx aletha hook edit --harness claude","timeout":9}]}]}}';
     expect(editPlan("claude", byHand)).toBe(byHand);
+  });
+
+  it("an entry with another CLI line gets the current one, as the stop hook does; matcher and timeout stay", () => {
+    const byHand = json({
+      hooks: {
+        PostToolUse: [
+          {
+            matcher: "Write",
+            hooks: [
+              {
+                type: "command",
+                command: "pnpm exec aletha hook edit --harness claude",
+                timeout: 9,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const updated = json({
+      hooks: {
+        PostToolUse: [
+          {
+            matcher: "Write",
+            hooks: [{ type: "command", command: `${CLI} hook edit --harness claude`, timeout: 9 }],
+          },
+        ],
+      },
+    });
+    expect(editPlan("claude", byHand)).toBe(updated);
+    const rerun = editPlan(
+      "claude",
+      plan("claude", editPlan("claude", plan("claude", null)), "pnpm exec aletha"),
+      "pnpm exec aletha",
+    );
+    expect(rerun).toContain('"pnpm exec aletha hook stop --harness claude"');
+    expect(rerun).toContain('"pnpm exec aletha hook edit --harness claude"');
+    expect(rerun).not.toContain("npx aletha");
   });
 
   it("refuses a file that does not parse, or hooks of another shape, naming the file", () => {

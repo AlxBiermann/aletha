@@ -278,7 +278,7 @@ function driveEditHooks(name, dir) {
       `$ <PostToolUse payload for package.json> | ${command}\n${ran.stdout}${ran.stderr}exit ${ran.status}`,
     ),
   );
-  if (ran.status !== 0 || ran.stdout !== "") {
+  if (ran.status !== 0 || ran.stdout !== "" || ran.stderr !== "") {
     throw new DriveFailure(
       `${name}: the edit hook did not exit 0 silently on a gate without edit rows`,
     );

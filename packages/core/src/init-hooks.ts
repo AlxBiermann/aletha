@@ -55,10 +55,7 @@ export class InitHookError extends Error {
  * for git and the hook itself, so the harness does not cut a gate short that is still in budget.
  */
 const TIMEOUT_SECONDS = DEFAULT_BUDGET_SECONDS + 60;
-/**
- * What a harness gives the edit hook, in seconds: above `aletha hook edit`'s own budget of 20 s,
- * and omp's limit for a synchronous handler's spawn too.
- */
+/** What a harness gives the edit hook, in seconds: above `aletha hook edit`'s own budget of 20 s. */
 const EDIT_TIMEOUT_SECONDS = 30;
 /** The Claude Code tools that write files, as the `PostToolUse` matcher names them. */
 const EDIT_MATCHER = "Write|Edit|MultiEdit|NotebookEdit";
@@ -402,7 +399,9 @@ export function planStopHook(request: StopHookRequest): StopHookPlan {
 /**
  * Merges the Claude Code `PostToolUse` group that runs `command` into `existing`: one matcher
  * group for the file-writing tools, after the groups the file has. A handler there whose command
- * ends with `suffix` already runs `hook edit` and is left as it is: the file comes back unchanged.
+ * ends with `suffix` already runs `hook edit`: no group is added, and as for the stop hook its
+ * command is set to `command` when the CLI line differs; its matcher, timeout and other keys stay.
+ * With every such handler on `command` the file comes back unchanged.
  */
 function planEditJson(command: string, suffix: string, existing: string | null): string {
   const group = {
@@ -412,11 +411,13 @@ function planEditJson(command: string, suffix: string, existing: string | null):
   if (existing === null) return serialize({ hooks: { [claudeEdit.event]: [group] } });
   const root = parseRoot(claudeEdit.path, existing);
   const list = hookList(claudeEdit, root);
-  const present = handlers(claudeEdit, list).some(
+  const ours = handlers(claudeEdit, list).filter(
     (handler) => typeof handler.command === "string" && handler.command.endsWith(suffix),
   );
-  if (present) return existing;
-  list.push(group);
+  const stale = ours.filter((handler) => handler.command !== command);
+  if (ours.length > 0 && stale.length === 0) return existing;
+  if (ours.length === 0) list.push(group);
+  for (const handler of stale) handler.command = command;
   return serialize(root);
 }
 
@@ -426,10 +427,11 @@ function planEditJson(command: string, suffix: string, existing: string | null):
  * `planStopHook` with its merge rules and refusals; `planStopHook`'s output is a valid `existing`.
  *
  * Claude Code: `.claude/settings.json` gets a `PostToolUse` group (matcher
- * `Write|Edit|MultiEdit|NotebookEdit`, timeout 30 s); every other key and hook stays. A file with
- * a handler that already runs `hook edit --harness claude` comes back byte for byte. omp: the
- * module `planStopHook` writes, which holds both handlers; `existing` is not read. Cursor and
- * Codex get no edit hook: their names are refused.
+ * `Write|Edit|MultiEdit|NotebookEdit`, timeout 30 s); every other key and hook stays. A handler
+ * that already runs `hook edit --harness claude` keeps its place, matcher and timeout and gets the
+ * current command line; with that one already, the file comes back byte for byte. omp: the module
+ * `planStopHook` writes, which holds both handlers; `existing` is not read. Cursor and Codex get
+ * no edit hook: their names are refused.
  */
 export function planEditHook(request: EditHookRequest): StopHookPlan {
   const { harness, existing } = request;
