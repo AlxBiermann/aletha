@@ -77,9 +77,41 @@ function checkSetting(spec, value, path) {
   }
 }
 
+// The Actions policy's rule types and the list each one's parameters hold
+// (https://docs.github.com/en/rest/actions/policies).
+const POLICY_RULES = {
+  restrict_action_events: "allowed_events",
+  restrict_actions_actors: "allowed_actors",
+};
+
+function isStringList(value) {
+  return value.every((item) => typeof item === "string");
+}
+
+/** What the shape cannot say: at least one workflow path, and only known rules. */
+function checkPolicy({ conditions, rules }) {
+  const where = "actions_policy.conditions.workflow_path";
+  const { include, exclude } = conditions.workflow_path;
+  const atLeastOne = include.length > 0 && isStringList(include);
+  requireSetting(atLeastOne, `${where}.include`, "must list at least one workflow path");
+  requireSetting(isStringList(exclude), `${where}.exclude`, "must list only workflow paths");
+  requireSetting(rules.length > 0, "actions_policy.rules", "must list at least one rule");
+  const types = Object.keys(POLICY_RULES).join(", ");
+  for (const [index, rule] of rules.entries()) {
+    const at = `actions_policy.rules.${index}`;
+    const typed = isObject(rule) && typeof rule.type === "string";
+    const known = typed && Object.hasOwn(POLICY_RULES, rule.type);
+    requireSetting(known, at, `must be an object whose type is one of ${types}`);
+    const list = POLICY_RULES[rule.type];
+    const ok = isObject(rule.parameters) && Array.isArray(rule.parameters[list]);
+    requireSetting(ok, `${at}.parameters`, `must be an object with the list ${list}`);
+  }
+}
+
 /** Validates the expected settings; throws naming the key path. */
 export function parseRepoSettings(json) {
   checkSetting(SETTINGS_SHAPE, json, "");
+  checkPolicy(json.actions_policy);
   return json;
 }
 

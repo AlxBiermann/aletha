@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ROOT } from "../lib/sh.mjs";
@@ -167,6 +168,17 @@ function fakeGitHub(options = {}) {
 
 function runSetup(fake, args = [], env = {}) {
   return setup({ args, gh: fake.gh, env, root: ROOT });
+}
+
+/** A temporary tree with this repo's ruleset file and policy and the given settings file. */
+function treeWith(settings) {
+  const root = mkdtempSync(join(tmpdir(), "setup-github-"));
+  for (const file of [".github/ruleset-main.json", ".aletha/policy.json"]) {
+    mkdirSync(join(root, file, ".."), { recursive: true });
+    cpSync(join(ROOT, file), join(root, file));
+  }
+  writeFileSync(join(root, SETTINGS_FILE), JSON.stringify(settings));
+  return root;
 }
 
 function withRule(type, parameters) {
@@ -640,13 +652,15 @@ describe("the Actions policy (#660)", () => {
   });
 
   it("the policy GitHub answers, in its own key order, is in sync", () => {
-    const fake = fakeGitHub({ policies: [livePolicy({ name: "other" }), livePolicy({ id: 7 })] });
+    const other = livePolicy({ name: "other", enforcement: "disabled" });
+    const fake = fakeGitHub({ policies: [other, livePolicy({ id: 7 })] });
     expect(runSetup(fake)).toEqual({ code: 0, lines: ["setup: in sync"] });
     expect(fake.calls.map((call) => call.endpoint)).toContain(`repos/${REPO}/actions/policies/7`);
   });
 
   it("a missing policy is a drift that --apply plans as a POST of the settings' policy", () => {
-    const fake = fakeGitHub({ policies: [livePolicy({ name: "other", id: 9 })] });
+    const other = livePolicy({ name: "other", id: 9, enforcement: "disabled" });
+    const fake = fakeGitHub({ policies: [other] });
     expect(runSetup(fake)).toEqual({
       code: 1,
       lines: [
@@ -674,8 +688,8 @@ describe("the Actions policy (#660)", () => {
     ],
     [
       "targets other workflows",
-      { conditions: { workflow_path: { include: ["~ALL"], exclude: [] } } },
-      `actions_policy.conditions: live {"workflow_path":{"include":["~ALL"],"exclude":[]}}, expected {"workflow_path":{"include":["${TARGET}"],"exclude":[]}}`,
+      { conditions: { workflow_path: { exclude: [], include: ["~ALL"] } } },
+      `actions_policy.conditions: live {"workflow_path":{"exclude":[],"include":["~ALL"]}}, expected {"workflow_path":{"include":["${TARGET}"],"exclude":[]}}`,
     ],
     [
       "targets every workflow by leaving out the condition",
@@ -727,6 +741,99 @@ describe("the Actions policy (#660)", () => {
     expect(() => parseRepoSettings(json)).toThrow(
       /"actions_policy\.enforcement" must be one of "active", "disabled", "evaluate", got "on"/,
     );
+  });
+
+  it.each([
+    [{ rules: [] }, /"actions_policy\.rules" must list at least one rule/],
+    [{ rules: [42] }, /"actions_policy\.rules\.0" must be an object whose type is one of/],
+    [
+      { rules: [{ type: "restrict_events", parameters: { allowed_events: [] } }] },
+      /"actions_policy\.rules\.0" must be an object whose type is one of/,
+    ],
+    [
+      { rules: [{ type: "restrict_action_events" }] },
+      /"actions_policy\.rules\.0\.parameters" must be an object with the list allowed_events/,
+    ],
+    [
+      { conditions: { workflow_path: { include: [], exclude: [] } } },
+      /"actions_policy\.conditions\.workflow_path\.include" must list at least one workflow path/,
+    ],
+  ])(
+    "rejects the policy contents %j naming the key, also in --offline-check",
+    (change, message) => {
+      const json = structuredClone(SETTINGS);
+      Object.assign(json.actions_policy, change);
+      expect(() => parseRepoSettings(json)).toThrow(message);
+      const root = treeWith(json);
+      try {
+        const result = setup({ args: ["--offline-check"], gh: () => failure, env: {}, root });
+        expect(result.code).toBe(1);
+        expect(result.lines).toHaveLength(1);
+        expect(result.lines[0]).toMatch(message);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it.each([
+    ["a glob over every workflow", { include: [".github/workflows/*.yml"], exclude: [] }],
+    ["~ALL", { include: ["~ALL"], exclude: [] }],
+    ["an empty include", { include: [], exclude: [] }],
+    ["no workflow condition", undefined],
+  ])("another active policy with %s over protected-paths is a drift --apply leaves", (_, path) => {
+    const other = livePolicy({
+      id: 8,
+      name: "lockdown",
+      conditions: path === undefined ? undefined : { workflow_path: path },
+      rules: EVENTS(["push"]),
+    });
+    const fake = fakeGitHub({ policies: [livePolicy(), other] });
+    const line = `actions_policy: policy "lockdown" (id 8) also applies to ${TARGET}; GitHub applies both, so it may block what this one allows: change or delete it by hand`;
+    expect(runSetup(fake)).toEqual({ code: 1, lines: [line, "setup: 1 difference(s)"] });
+    const result = runSetup(fake, ["--apply"]);
+    expect(result.code).toBe(1);
+    expect(result.lines.slice(-2)).toEqual([line, "setup: 1 difference(s)"]);
+    expect(fake.writes()).toEqual([]);
+  });
+
+  it.each([
+    ["disabled", { enforcement: "disabled" }],
+    ["in evaluate mode", { enforcement: "evaluate" }],
+    [
+      "over other workflows",
+      { conditions: { workflow_path: { include: ["a.yml"], exclude: [] } } },
+    ],
+    [
+      "excluding protected-paths",
+      { conditions: { workflow_path: { include: ["~ALL"], exclude: [TARGET] } } },
+    ],
+  ])("another policy %s is no drift", (_, change) => {
+    const other = livePolicy({ id: 8, name: "lockdown", rules: EVENTS(["push"]), ...change });
+    expect(runSetup(fakeGitHub({ policies: [other, livePolicy()] }))).toEqual({
+      code: 0,
+      lines: ["setup: in sync"],
+    });
+  });
+
+  it("a policy whose rules GitHub lists in another order is in sync", () => {
+    const actors = {
+      type: "restrict_actions_actors",
+      parameters: { allowed_actors: [{ id: 5, type: "RepositoryRole" }] },
+    };
+    const json = structuredClone(SETTINGS);
+    json.actions_policy.rules = [...EVENTS(["pull_request_target"]), actors];
+    const root = treeWith(json);
+    try {
+      const live = livePolicy({ rules: [actors, ...EVENTS(["pull_request_target"])] });
+      const fake = fakeGitHub({ policies: [live] });
+      expect(setup({ args: [], gh: fake.gh, env: {}, root })).toEqual({
+        code: 0,
+        lines: ["setup: in sync"],
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

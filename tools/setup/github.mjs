@@ -8,6 +8,7 @@
 // the repository and sees the rulesets' bypass actors, so the App's installation token and the
 // Actions token are refused before any write. Agents never run `--apply`
 // (tools/hooks/command-guard.mjs denies it); see docs/architecture/ruleset.md.
+import { posix } from "node:path";
 import { loadPolicy } from "../lib/policy.mjs";
 import { RULESET_BRANCH, bypassActors, rulesetIds, rulesetProblems } from "../lib/ruleset.mjs";
 import { ROOT } from "../lib/sh.mjs";
@@ -116,23 +117,28 @@ function readRuleset(gh, repo, id) {
   return json;
 }
 
+/** One full policy of the repository's list; the list leaves out conditions and rules. */
+function readOnePolicy(gh, endpoint, item) {
+  if (!isObject(item) || !Number.isSafeInteger(item.id)) {
+    throw new Error(`GET ${endpoint}: policy ${show(item?.name)} has no integer id`);
+  }
+  const policy = api(gh, "GET", `${endpoint}/${item.id}`);
+  return requireFields(policy, ["id", "name", "enforcement"], `GET ${endpoint}/${item.id}`);
+}
+
 /**
- * The repository's own Actions policy named `name` with its conditions and rules, which the list
- * leaves out, or null when there is none.
+ * The repository's own Actions policies, each read in full: the one named `name` (null when there
+ * is none) and the others. Policies of an organization or enterprise are not read.
  */
-function readPolicy(gh, repo, name) {
+function readPolicies(gh, repo, name) {
   const endpoint = `repos/${repo}/actions/policies`;
   const list = api(gh, "GET", `${endpoint}?has_parents=false&per_page=100`);
   if (!isObject(list) || !Array.isArray(list.policies)) {
     throw new Error(`GET ${endpoint} did not answer a list of policies`);
   }
-  const found = list.policies.find((policy) => isObject(policy) && policy.name === name);
-  if (found === undefined) return null;
-  if (!Number.isSafeInteger(found.id)) {
-    throw new Error(`GET ${endpoint}: policy "${name}" has no integer id`);
-  }
-  const policy = api(gh, "GET", `${endpoint}/${found.id}`);
-  return requireFields(policy, ["enforcement"], `GET ${endpoint}/${found.id}`);
+  const policies = list.policies.map((item) => readOnePolicy(gh, endpoint, item));
+  const policy = policies.find((item) => item.name === name) ?? null;
+  return { policy, others: policies.filter((item) => item !== policy) };
 }
 
 /** Everything but the repository: Actions settings and policy, Pages, branch rules and rulesets. */
@@ -140,7 +146,7 @@ function readRest(gh, repo, settings) {
   const actionsName = `GET repos/${repo}/actions/permissions/workflow`;
   const actions = api(gh, "GET", `repos/${repo}/actions/permissions/workflow`);
   requireFields(actions, Object.keys(settings.actions), actionsName);
-  const policy = readPolicy(gh, repo, settings.actions_policy.name);
+  const { policy, others } = readPolicies(gh, repo, settings.actions_policy.name);
   const pages = readPages(gh, repo);
   const rules = api(gh, "GET", `repos/${repo}/rules/branches/${RULESET_BRANCH}?per_page=100`);
   const applied = appliedIds(rules, `GET repos/${repo}/rules/branches/${RULESET_BRANCH}`);
@@ -150,14 +156,14 @@ function readRest(gh, repo, settings) {
   const rulesets = ids.map((id) => readRuleset(gh, repo, id));
   const mainRuleset = main === null ? null : rulesets[ids.indexOf(main.id)];
   const appliedRulesets = rulesets.slice(0, applied.length);
-  return { actions, policy, pages, rules, applied: appliedRulesets, main: mainRuleset };
+  return { actions, policy, others, pages, rules, applied: appliedRulesets, main: mainRuleset };
 }
 
-/** JSON with sorted object keys and sorted lists of strings, so GitHub's order is no difference. */
+/** JSON with sorted object keys and every list sorted, so GitHub's order is no difference. */
 function canonical(value) {
   if (Array.isArray(value)) {
-    const items = value.map(canonical);
-    return items.every((item) => typeof item === "string") ? items.sort() : items;
+    const items = value.map((item) => JSON.stringify(canonical(item)));
+    return items.sort().map((item) => JSON.parse(item));
   }
   if (!isObject(value)) return value;
   const keys = Object.keys(value).sort();
@@ -187,6 +193,34 @@ function pagesDiffs(expected, live) {
 function policyDiffs(expected, live) {
   if (live !== null) return settingDiffs("actions_policy", pick(expected, POLICY_KEYS), live);
   return [{ key: "name", line: `actions_policy: live none, expected ${show(expected.name)}` }];
+}
+
+/** Whether an active policy takes in the workflow `path`; no condition or no include takes in all. */
+function appliesTo(policy, path) {
+  if (policy.enforcement !== "active") return false;
+  const condition = isObject(policy.conditions?.workflow_path)
+    ? policy.conditions.workflow_path
+    : {};
+  const matches = (globs) =>
+    Array.isArray(globs) && globs.some((glob) => glob === "~ALL" || posix.matchesGlob(path, glob));
+  const include = condition.include ?? [];
+  return (include.length === 0 || matches(include)) && !matches(condition.exclude);
+}
+
+/**
+ * Other active policies that take in a workflow the expected policy targets. GitHub applies every
+ * matching policy, so one of them can block what the expected one allows; `--apply` leaves them be.
+ */
+function otherPolicyDiffs(expected, others) {
+  const paths = expected.conditions.workflow_path.include;
+  return others.flatMap((policy) =>
+    paths
+      .filter((path) => appliesTo(policy, path))
+      .map(
+        (path) =>
+          `actions_policy: policy ${show(policy.name)} (id ${policy.id}) also applies to ${path}; GitHub applies both, so it may block what this one allows: change or delete it by hand`,
+      ),
+  );
 }
 
 /** The bypass actors of `rulesets`, or the reason they are hidden from this token. */
@@ -244,7 +278,8 @@ function diffState(expected, live) {
   const pages = pagesDiffs(expected.settings.pages, live.pages);
   const ruleset = rulesetDiffs(expected.ruleset, live);
   const settings = [...repository, ...actions, ...policy, ...pages];
-  const lines = [...ruleset, ...settings.map((d) => d.line)];
+  const others = otherPolicyDiffs(expected.settings.actions_policy, live.others);
+  const lines = [...ruleset, ...settings.map((d) => d.line), ...others];
   const notes = rulesetNotes(expected.ruleset, live.rules);
   return { repository, actions, policy, pages, ruleset, lines, notes };
 }

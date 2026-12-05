@@ -78,8 +78,17 @@
     `restrict_action_events` with `allowed_events: ["pull_request_target"]`, no actor restriction.
     `node tools/setup/github.mjs` finds it by name and reports a missing policy, another
     enforcement, other workflows (another include, or no condition, which targets all of them)
-    and other events or rules as differences; `--apply` creates it (`POST …/actions/policies`)
-    or replaces them (`PUT …/actions/policies/{id}`). Other policies are not compared.
+    and other events or rules as differences (key and list order do not count); `--apply`
+    creates it (`POST …/actions/policies`) or replaces them (`PUT …/actions/policies/{id}`).
+    `--offline-check` refuses an `actions_policy` without a workflow path, without a rule, or with
+    a rule that is no `restrict_action_events` or `restrict_actions_actors` object with its list.
+    GitHub applies every policy that matches a workflow, so another active repository policy
+    over `protected-paths.yml` (its path, a glob such as `.github/workflows/*.yml`, `~ALL`, an
+    empty include or no condition, minus its excludes) could still block the event. The list
+    (`GET …/actions/policies?has_parents=false`) names each policy without its conditions, so the
+    command reads every repository policy in full and reports each such one as a difference that
+    `--apply` leaves to the owner, who changes or deletes it by hand. Organization and enterprise
+    policies are not read; a user-owned repository has none.
   - **Who can forge it.** A PR that edits the workflow, `.aletha/policy.json`, `tools/` or any
     `CODEOWNERS` is judged by `main`'s copies, is protected, and is owned in `main`'s CODEOWNERS:
     it cannot approve itself (a job test holds the verdict on exactly that list). Any workflow
