@@ -11,13 +11,17 @@
     `tools/vendor/aletha.mjs` ([promote.md](promote.md)), through the same `buildBundle` with the
     same entry and tsconfig (`CLI_BUNDLE` of `tools/promote.mjs`). `@aletha/core`, `commander` and
     `zod` are inlined, so the package has no dependencies; the bundle passes the same guard, which
-    refuses a load of anything but a Node builtin and the one admitted import.
+    refuses a load of anything but a Node builtin and the one admitted import. Its first line keeps
+    promote's banner, which ends `Verify: pnpm promote --check`, on
+    purpose: the published bin is the same bytes as a fresh promote of the same sources.
   - `template/`, a copy of `packages/cli/src/verify-skill/template/` without dotfiles. The CLI
     reads its templates relative to its own module (`import.meta.dirname`): `verify new` reads
     `template/verify-app`, the generator install of `aletha init` reads
     `template/create-verification-skill`. Next to the bundle they resolve to this folder; the
     vendored bundle under `tools/vendor/` has none, which is why it cannot run `init` elsewhere.
-  - `README.md`, `LICENSE` and `NOTICE` of the repo root, and a `package.json` with `name`,
+  - `README.md`, `LICENSE` and `NOTICE` of the repo root, copied when the package is built, so the
+    package's README is the root README of that commit. Its status and Local usage sections still
+    say the package is not published; #653 must change them before publishing. Then a `package.json` with `name`,
     `version`, `bin`, `type: "module"`, `engines`, `license: "Apache-2.0"`, `repository`,
     `homepage` and a `files` list naming exactly these entries (npm packs `package.json` itself).
 - **How it is tested.** `tools/package.test.mjs` packs the package with `npm pack`, installs the

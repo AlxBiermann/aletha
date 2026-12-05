@@ -33,11 +33,18 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-/** The environment of an `npm` child: no setting pnpm passed on, a cache of its own, no network. */
+/**
+ * The environment of an `npm` child: no setting pnpm passed on, no user or global npmrc (an empty
+ * file stands in for both), a cache of its own, no network.
+ */
 function npmEnv(cache) {
   const own = Object.entries(process.env).filter(([key]) => !/^npm_/i.test(key));
+  const npmrc = join(tempDir("aletha-package-npmrc-"), "npmrc");
+  writeFileSync(npmrc, "");
   return {
     ...Object.fromEntries(own),
+    npm_config_userconfig: npmrc,
+    npm_config_globalconfig: npmrc,
     npm_config_cache: cache,
     npm_config_offline: "true",
     npm_config_update_notifier: "false",

@@ -18,7 +18,7 @@ release ticket #653 does that from `v0.1.0`.
 
 ## After merge
 
-- Try the package locally: `node tools/package.mjs --out /tmp/aletha-pkg && npm pack /tmp/aletha-pkg/aletha`.
+- Try the package locally: `node tools/package.mjs --out /tmp/aletha-pkg && npm pack /tmp/aletha-pkg/aletha --pack-destination /tmp/aletha-pkg`.
 - Publishing stays with #653; no `npm publish` is needed now.
 
 ## Risks and deviations
