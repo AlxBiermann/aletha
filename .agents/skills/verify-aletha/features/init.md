@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/setup/**"
   - "fixtures/init/hooks/**"
-last_verified: 2026-12-04
+last_verified: 2026-12-05
 status: verified
 ---
 
@@ -34,6 +34,15 @@ status: verified
   `edit` and `write` running `<cli> hook edit --harness omp`. The `hooks:` line says
   `hooks: claude: stop and edit hook in .claude/settings.json`, and for Cursor and Codex
   `hooks: cursor: stop hook in .cursor/hooks.json; per-edit feedback is not wired for cursor`.
+- The written gate config gives only the `ratchet` row an `edit` command, the one the edit hook
+  runs: of the edited files it keeps those the ratchet config judges (its extensions, the
+  TypeScript ones only in a TypeScript repository, outside `node_modules`, `dist`, `build`, `out`,
+  `.next`, `coverage` and `.aletha`), lints them with `eslint.config.ratchet.mjs` and
+  `--no-warn-ignored` into a report of the run's own (`mktemp` under `.aletha/.cache/`, removed
+  on exit), then runs the CLI's
+  `ratchet check --files` over them with `--eslint-json` and that report. With no such file it
+  ends green.
+  The script rows run package scripts, which take no file list, and get no `edit`.
 - Nothing that exists is overwritten. A hook file is merged (`updated`, the hooks that are there
   stay) or `kept` when it already holds the entry. A policy and a gate config the product's own
   reader accepts are kept byte for byte, as are the ratchet config, the corrections file, the
@@ -86,8 +95,9 @@ ticket branch (the prefix read from the written policy, issue 1) Claude Code's b
 report names `ratchet` red. Both hook files hold the stop and the edit command (`.claude/settings.json`
 `Stop` and `PostToolUse` with matcher and timeout, the omp module's `STOP_COMMAND` and
 `EDIT_COMMAND` lines and its `tool_result` handler), and the written Claude Code edit command, run
-with a `PostToolUse` payload for `package.json`, exits 0 without output: the planned gate has no
-`edit` row. A second `init` reports `0 created, 0 updated, 12 kept` and leaves the
+with a `PostToolUse` payload for `package.json`, exits 0 without output: the `ratchet` row's
+`edit` leaves out a file its config does not judge. The rows of the written `.aletha/gate.json`
+with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 12 kept` and leaves the
 work tree without a difference. Then on `next` with an `AGENTS.md`, the hook file of
 `fixtures/init/hooks/` and an empty workflow file: `AGENTS.md` is kept with the text to add, the
 hook file is `updated` and holds both stop hooks, its `PreToolUse` group and the edit hook, and
@@ -115,6 +125,8 @@ the same run after `git remote add origin`.
   `verify install` (the bundle carries no template, #30); the drive runs the CLI from sources.
 - The fixture `fixtures/init/hooks/` holds no file named `AGENTS.md` (protected at any depth in
   this repo); the driver and the tests write that file at run time.
-- The edit hook is wired but says nothing in a repository `init` set up: its gate config has no
-  `edit` row. Findings after an edit are asserted in `packages/cli/src/init/hooks-plan.test.ts`
-  with the fixture `fixtures/hook/edit/`.
+- The ratchet config `init` writes has no size or complexity thresholds, only the plugin's
+  presets: the edit hook reports a new violation of a preset rule, and a complexity violation
+  only after the repository adds a threshold. `packages/cli/src/init/setup/run.test.ts` adds one,
+  links ESLint and the plugin, creates the baseline and asserts the findings of the written
+  `PostToolUse` command; the drive has no install, so it edits only `package.json`.

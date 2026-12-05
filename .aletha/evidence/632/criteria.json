@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 632,
+  "hash": "1ffca46ba831c43ff692b54b0ce73bd82560434a6539e3ef55bbd86e2eeabb68",
+  "criteria": "- [ ] **P1** `initialGateConfig` gives the ratchet row an `edit` with `{files}` and no `edit` to a row that cannot take files, and the product's gate-config reader accepts the result: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"edit\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** In a repo `aletha init` set up, the written edit command reports a new complexity violation in an edited file: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"edit\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-05",
+  "changes": []
+}

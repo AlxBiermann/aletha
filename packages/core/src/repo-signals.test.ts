@@ -272,6 +272,7 @@ describe("ratchet-baseline", () => {
     run: "pnpm run",
     cli: "pnpm exec aletha",
     eslint: "pnpm exec eslint",
+    typescript: false,
   });
   const baseline = serializeBaseline(new Map([["src/a.js", new Map([["complexity", 2]])]]));
   const ready = { [BASELINE_PATH]: baseline, [GATE_PATH]: json(gate) };
@@ -711,7 +712,13 @@ describe("the planners and the signals", () => {
   });
 
   it("the config name initialGateConfig passes to ESLint is one the signal looks for", () => {
-    const gate = initialGateConfig({ scripts: [], run: "npm run", cli: CLI, eslint: "npx eslint" });
+    const gate = initialGateConfig({
+      scripts: [],
+      run: "npm run",
+      cli: CLI,
+      eslint: "npx eslint",
+      typescript: false,
+    });
     const ratchet = gate.checks.find(({ id }) => id === "ratchet");
     expect(ratchet?.run).toContain(`--config ${RATCHET_ESLINT_CONFIG_PATH} `);
     const texts = { [BASELINE_PATH]: serializeBaseline(new Map()), [GATE_PATH]: json(gate) };

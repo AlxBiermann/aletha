@@ -89,7 +89,7 @@ function git(dir: string, ...args: string[]): void {
  */
 function writePlan(dir: string, stack: string, scripts: readonly string[]): void {
   mkdirSync(join(dir, ".aletha"), { recursive: true });
-  const config = initialGateConfig({ ...LINES, scripts });
+  const config = initialGateConfig({ ...LINES, scripts, typescript: true });
   writeFileSync(join(dir, GATE_CONFIG_PATH), `${JSON.stringify(config, null, 2)}\n`);
   const eslintConfig = { presets: presetsForStack(stack), typescript: true, plugin: PLUGIN };
   writeFileSync(join(dir, RATCHET_ESLINT_CONFIG_PATH), ratchetEslintConfig(eslintConfig));
@@ -152,7 +152,8 @@ function gate(dir: string, only?: readonly string[], config: string = GATE_CONFI
 
 /** The `fix` the plan gives the row `id`. */
 function plannedFix(id: string): string {
-  const row = initialGateConfig({ ...LINES, scripts: [] }).checks.find((check) => check.id === id);
+  const plan = initialGateConfig({ ...LINES, scripts: [], typescript: true });
+  const row = plan.checks.find((check) => check.id === id);
   return row?.fix ?? "";
 }
 
@@ -224,7 +225,12 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(disabled.report).toMatch(/^src\/effects\.jsx:1:1 no rule id: /m);
     writeFileSync(jsx, original);
 
-    const noEslint = initialGateConfig({ ...LINES, eslint: "false", scripts: [] });
+    const noEslint = initialGateConfig({
+      ...LINES,
+      eslint: "false",
+      scripts: [],
+      typescript: true,
+    });
     writeFileSync(join(dir, "no-eslint.json"), JSON.stringify(noEslint));
     const missing = await gate(dir, ["ratchet"], "no-eslint.json");
     expect(missing.green).toBe(false);

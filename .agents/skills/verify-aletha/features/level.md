@@ -5,7 +5,7 @@ covers:
   - "packages/core/src/repo-signals*"
   - "packages/cli/src/metrics/summary.ts"
   - "fixtures/level/**"
-last_verified: 2026-12-03
+last_verified: 2026-12-05
 status: verified
 ---
 
