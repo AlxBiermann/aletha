@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 640,
+  "hash": "1495487b788fe196cc7d45e946b579ee1bbb38c4da2060d3670a84eadecd5167",
+  "criteria": "- [ ] **P1** A ticket shipped from a session that never stopped before `ship` has that session's usage line in the merged `usage.jsonl`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/record.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-05",
+  "changes": []
+}

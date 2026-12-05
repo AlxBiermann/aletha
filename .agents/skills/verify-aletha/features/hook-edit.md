@@ -87,3 +87,5 @@ Claude Code's `Edit` (empty, the gate's `no config at .aletha/gate.json` on stde
   linted under neither name; and a call whose tool name is `apply_patch` (omp's wire name for that
   edit mode) is not read, because it is not confirmed that this name reaches `tool_result`.
 - stderr gets one line: a refusal that lists problems keeps its first, which names the file.
+- `packages/cli/src/hook/index.ts` also re-exports the stop hook's usage recording for
+  `aletha usage record` (#640); that changes nothing here, but a change to it drifts this map too.
