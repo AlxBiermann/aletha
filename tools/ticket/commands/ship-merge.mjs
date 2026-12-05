@@ -74,16 +74,12 @@ const FINISH_OPS = {
 export function finishMerged({ board, n, issueUrl, branch, prUrl, done }, ops = FINISH_OPS) {
   const plan = finishPlan({ linked: ops.linked(), merged: true });
   const here = ops.place();
-  const usage = usagePath(n);
-  if (discardUsageTail(usage, (args) => ops.gitIn(args, here.dir))) {
-    ops.say(
-      `ship: discarded the uncommitted changes to ${usage}: they cannot reach the merged bundle`,
-    );
-  }
+  const discarded = discardUsageTail(usagePath(n), (args) => ops.gitIn(args, here.dir));
+  if (discarded !== null) ops.say(discarded);
   if (plan.checkoutMain) ops.gitOk(["checkout", "main"]);
   if (plan.pullMain) ops.gitOk(["pull", "--ff-only", "origin", "main"]);
   if (plan.deleteBranch) ops.git(["branch", "-D", branch]);
-  const place = plan.removeWorktree ? { ...here, branch } : null;
+  const place = plan.removeWorktree ? { ...here, branch, n } : null;
   const note = board.ensureStatus(n, issueUrl, done);
   if (note) ops.say(note);
   ops.say(`merged: ${prUrl}`);

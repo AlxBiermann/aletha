@@ -19,7 +19,7 @@ This repo now records the token usage of its own ticket sessions, so its cost ta
 
 ## Risks and deviations
 
-- Outside the ticket's Scope, at the reviewer's request: `tools/ticket/commands/ship-merge.mjs`, `tools/ticket/worktree.mjs`, `tools/lib/evidence-bundle.mjs` (a `usagePath` helper) and the new test `tools/ticket/usage-tail.test.mjs`. Without them, every stop after `ship` would leave a changed `usage.jsonl` behind, and the second `ship` after your merge would keep the worktree, or fail to switch to `main` in the main checkout.
+- Outside the ticket's Scope, at the reviewer's request: `tools/ticket/commands/ship-merge.mjs`, `tools/ticket/worktree.mjs` with its test `tools/ticket/worktree.test.mjs`, `tools/lib/evidence-bundle.mjs` (a `usagePath` helper) and the new test `tools/ticket/usage-tail.test.mjs`. Without them, every stop after `ship` would leave a changed `usage.jsonl` behind, and the second `ship` after your merge would keep the worktree, or fail to switch to `main` in the main checkout. The removal commands `ship` prints for a kept worktree now first discard that file's uncommitted lines, so they work by hand too.
 - Also outside Scope: `.agents/skills/review-pr/references/checklist.md` item 13 now lists `usage.jsonl` among the files an evidence folder may hold.
 - Usage lines written after the last commit before the merge are discarded at the finish. They could never reach the merged bundle anyway.
 
