@@ -1,8 +1,8 @@
 // The npm package `aletha`: `node tools/package.mjs --out <dir>`.
 //
 // Writes the package into `<dir>/aletha/`, ready for `npm pack` or `npm publish`
-// (docs/architecture/release.md). Its bundle `aletha.mjs` is built as `pnpm promote` builds
-// `tools/vendor/aletha.mjs` (`CLI_BUNDLE` through `buildBundle`, with the same guard), so the
+// (docs/architecture/release.md). Its bundle `aletha.mjs` is built as `pnpm promote` builds the
+// vendored CLI (`CLI_BUNDLE` through `buildBundle`, with the same guard), so the
 // package has no dependency. Next to it lie the template folders the CLI reads relative to its own
 // module (`packages/cli/src/verify-skill/template/` as `template/`: `verify new`, the generator
 // install of `init`), the repo's `README.md`, `LICENSE` and `NOTICE`, and a `package.json` naming
