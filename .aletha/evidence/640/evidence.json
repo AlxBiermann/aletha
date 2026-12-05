@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "issue": 640,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A ticket shipped from a session that never stopped before ship has that session's usage line in the merged usage.jsonl",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/record.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/640/P1.txt",
+      "sourceHash": "8fffcf7d5ad8906ff54300db1216571e8d3b79efb2dbb0de2f261edf526c9fe1",
+      "changeHash": "8ad7eea7d3880b7b6e604c0555f127269eca76ecc4027382d11a8da527714507"
+    },
+    {
+      "id": "P2",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/640/P2.txt",
+      "sourceHash": "8fffcf7d5ad8906ff54300db1216571e8d3b79efb2dbb0de2f261edf526c9fe1",
+      "changeHash": "8ad7eea7d3880b7b6e604c0555f127269eca76ecc4027382d11a8da527714507"
+    }
+  ]
+}

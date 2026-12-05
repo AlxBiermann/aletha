@@ -11,7 +11,7 @@ covers:
   - "fixtures/hook/repo/**"
   - "fixtures/hook/input/**"
   - "fixtures/usage/**"
-last_verified: 2026-12-04
+last_verified: 2026-12-05
 status: verified
 ---
 
@@ -107,7 +107,9 @@ status: verified
   `--harness cursor` or `codex` nothing is recorded. No line is added when the session's totals
   equal its last line, the session used no tokens, or stdin names no session file; a session file
   that cannot be read or a broken usage file records nothing and adds one stderr line such as
-  `hook stop: token usage not recorded: line 1: not JSON`, the verdict unchanged.
+  `hook stop: token usage not recorded: line 1: not JSON`, the verdict unchanged. The hook module
+  exports this recording (`recordUsage`) for `aletha usage record` (#640), which records a ticket's
+  sessions the same way without a stop.
 - Case table (`packages/cli/src/hook/hook.test.ts` proves every row; the driver drives the rows
   marked "driven"):
 

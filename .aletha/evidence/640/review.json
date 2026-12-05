@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 640,
+  "reviewer": "omp task Review640",
+  "changedHash": "8ad7eea7d3880b7b6e604c0555f127269eca76ecc4027382d11a8da527714507",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/640/summary.md",
+      "line": null,
+      "summary": "Claim that subagent sessions still record through the hook is contradicted in this repo",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/640/summary.md",
+      "line": null,
+      "summary": "After merge asked the owner to file the follow-up without a ticket",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/usage/sessions.ts",
+      "line": null,
+      "summary": "claudeProjectDir missed Claude Code's 200-character cap and CLAUDE_CONFIG_DIR",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/usage/sessions.ts",
+      "line": null,
+      "summary": "Lossy Claude folder encoding could count another work tree's sessions",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/usage/record.ts",
+      "line": null,
+      "summary": "Exited 0 having recorded nothing",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/usage/sessions.ts",
+      "line": null,
+      "summary": "File-system errors escaped as stack traces",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/usage/record.test.ts",
+      "line": null,
+      "summary": "No rejecting tests for the no-reflog and policy refusals",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/usage/record.ts",
+      "line": null,
+      "summary": "Main checkout: every recent session counted with its whole-session totals",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/usage/record.ts",
+      "line": null,
+      "summary": "Oldest reflog entry is not always the branch's creation",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/usage/record.ts",
+      "line": null,
+      "summary": "git spawn inherited process.env",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/usage/sessions.ts",
+      "line": null,
+      "summary": "Only the first 64 KiB is read for a Claude transcript's cwd and timestamp",
+      "resolution": "wontfix: Claude Code writes the cwd on its first short lines; a first line above 64 KiB is not seen in any transcript here, and #657 revisits session discovery"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/usage/sessions.ts",
+      "line": null,
+      "summary": "An empty CLAUDE_CONFIG_DIR becomes a relative path",
+      "resolution": "wontfix: an empty CLAUDE_CONFIG_DIR is not a configuration Claude Code documents; #657 revisits session discovery"
+    }
+  ]
+}
