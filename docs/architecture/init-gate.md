@@ -35,6 +35,8 @@ Two more things the plan relies on are the wiring's to write, since they are not
 
 There is no `budgetSeconds` and no `stop`: the product's defaults apply.
 
+Only the `ratchet` row has an `edit` command, the one `gate run --edited` and the edit hook run (#632): it keeps the edited files `eslint.config.ratchet.mjs` judges, lints them alone into a report of the run's own (`mktemp` under `.aletha/.cache/`, removed on exit), then runs `<cli> ratchet check --files` over them. The script rows take no file list and the built-ins have no edit command. The filter, the per-run report and what a run over no judged file shows are in [the init-hooks section](init-hooks.md#the-edit-hook-planedithook-j2-step-3), "Which rows get an edit command".
+
 The built-ins' default `fix` texts are written for this repository (they name the `verify-aletha` skill and the `correct` skill). An adopter has neither, so `corrections`, `feature-map` and `map-drift` carry their own `fix`: `corrections` names the missing file and `<cli> correct add`, `feature-map` and `map-drift` say that a repository without a `verify-<app>` skill runs the `create-verification-skill` skill in its harness, and `map-drift` names `<cli> verify drive <feature> --record`. The default of `skills` fits any repository and stays.
 
 ## Red rows right after `init`

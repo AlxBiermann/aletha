@@ -233,9 +233,26 @@ function driveHook(name, dir) {
 }
 
 /**
+ * The written gate config gives exactly the `ratchet` row an `edit` command, and that command
+ * judges the edited files with `ratchet check --files`.
+ */
+function driveEditRows(name, dir) {
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  const rows = checks.filter((check) => check.edit !== undefined);
+  const ids = rows.map((check) => check.id);
+  console.log(masked(`## ${name}: rows of .aletha/gate.json with an edit\n${ids.join("\n")}`));
+  if (ids.join() !== "ratchet" || !rows[0].edit.includes(" ratchet check --files ")) {
+    throw new DriveFailure(
+      `${name}: expected exactly the ratchet row with an edit running ratchet check --files`,
+    );
+  }
+  console.log("ok\n");
+}
+
+/**
  * Both hook files of the harnesses with an edit hook hold the stop and the edit command, and the
- * written Claude Code edit command runs: exit 0 and silent, for the gate `init` writes has no
- * `edit` row yet.
+ * written Claude Code edit command runs: exit 0 and silent for `package.json`, which the `ratchet`
+ * row's `edit` leaves out because the ratchet config judges no JSON file.
  */
 function driveEditHooks(name, dir) {
   const { hooks } = JSON.parse(readFileSync(join(dir, SETTINGS), "utf8"));
@@ -280,7 +297,7 @@ function driveEditHooks(name, dir) {
   );
   if (ran.status !== 0 || ran.stdout !== "" || ran.stderr !== "") {
     throw new DriveFailure(
-      `${name}: the edit hook did not exit 0 silently on a gate without edit rows`,
+      `${name}: the edit hook did not exit 0 silently for a file the ratchet config does not judge`,
     );
   }
   console.log("ok\n");
@@ -292,6 +309,7 @@ function driveReference(name, stack) {
   driveGate(name, dir);
   driveHook(name, dir);
   driveEditHooks(name, dir);
+  driveEditRows(name, dir);
   expect(
     `${name}: a second run changes nothing`,
     initArgs(name, ["--harness", ALL_HARNESSES]),
