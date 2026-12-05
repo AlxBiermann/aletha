@@ -27,11 +27,11 @@ status: verified
 - omp (`tool_result`): `toolName` `edit` or `write`, the paths in `input.path` and `input.paths`
   (omp derives them for an `edit`), else the file headers of the `input.input` payload
   (`[PATH#TAG]` of hashline; `*** Add File:`, `*** Update File:`, `*** Edit File:` and the
-  `*** Move to:` destination of `apply_patch` and `sloppy`), each once;
-  `isError: true` runs nothing. A relative path, from a header or from `path`/`paths`, resolves
-  against the event's `cwd` (the session's working directory, #630) when that is a non-empty
-  absolute path; any other `cwd` is ignored and the paths stay as given. `ast_edit` is no edit here: its result is a staged preview with the
-  files unchanged, and the later `resolve` emits no `ast_edit` result. Findings:
+  `*** Move to:` destination of `apply_patch` and `sloppy`), each once; `isError: true` runs
+  nothing. A relative path, from a header or from `path`/`paths`, resolves against the event's
+  `cwd` (the session's working directory, #630) when that is a non-empty absolute path; any other
+  `cwd` is ignored and the paths stay as given. `ast_edit` is no edit here: its result is a staged
+  preview with the files unchanged, and the later `resolve` emits no `ast_edit` result. Findings:
   `{"additionalContext":"<context>"}`; nothing to say: `{}`.
 - The context of a red run: `aletha: format and lint on the files you just edited`, the gate
   report capped like the stop hook's reason (`capReport`), and, when every red row is one the
@@ -49,8 +49,9 @@ run`), a missing or invalid config, a refused run and any other failure say noth
 
 A harness calls it, not a person: in Claude Code a `PostToolUse` hook with matcher
 `Write|Edit|MultiEdit|NotebookEdit` running `aletha hook edit --harness claude`; in omp a
-`tool_result` handler that passes `{toolName, input, isError, cwd}` to `aletha hook edit --harness omp`
-and returns its JSON. By hand: `printf '%s' '{"tool_name":"Edit","tool_input":{"file_path":"src/a.ts"},"tool_response":{}}' | aletha hook edit --harness claude`.
+`tool_result` handler that passes `{toolName, input, isError, cwd}` to
+`aletha hook edit --harness omp` and returns its JSON. By hand:
+`printf '%s' '{"tool_name":"Edit","tool_input":{"file_path":"src/a.ts"},"tool_response":{}}' | aletha hook edit --harness claude`.
 This repo wires it in #624; `aletha init` writes it for other repos in #625. A repo whose
 `.aletha/gate.json` has no `edit` row gets silence.
 
@@ -63,7 +64,8 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs hook-edit`. It copies
 Claude Code's `Edit` of `src/todo.txt` (the context as `additionalContext`), `Write` of
 `src/clean.txt` (empty), a failed `Edit` (empty); omp's `edit` of both files (the report of
 `src/todo.txt` only), a failed `edit` (`{}`), a hashline `edit` that names `src/todo.txt` only in
-its payload's header (the report), and stdin that is no JSON (`{}`, the cause on stderr); then,
+its payload's header (the report), the header `todo.txt` with `cwd` the copy's `src` directory
+(the report), and stdin that is no JSON (`{}`, the cause on stderr); then,
 with a config of one row without `edit`, omp's `write` (`{}`, no stderr); and with no config,
 Claude Code's `Edit` (empty, the gate's `no config at .aletha/gate.json` on stderr).
 
@@ -74,10 +76,10 @@ Claude Code's `Edit` (empty, the gate's `no config at .aletha/gate.json` on stde
 - The working directory is the harness's: a session started in a subdirectory finds no
   `.aletha/gate.json` there and says so on stderr, not to the agent.
 - The unit tests (`packages/cli/src/hook/edit.test.ts`) pin the codecs (`ast_edit`, an
-  `apply_patch` payload, derived paths winning over the payload, relative paths resolved against an absolute `cwd`
-  and a relative one ignored), a run the budget cut off, a
-  failure that is no gate refusal, and a real run with an absolute path and `/etc/hosts`, which
-  `gate run --edited` drops.
+  `apply_patch` payload, derived paths winning over the payload, relative paths resolved against
+  an absolute `cwd` and a relative one ignored), a run the budget cut off, a failure that is no
+  gate refusal, and a real run with an absolute path and `/etc/hosts`, which `gate run --edited`
+  drops.
 - Changes an omp `resolve` writes (the apply of an `ast_edit`) are not seen per edit; the stop
   hook still judges them.
 - Only when omp gives no derived paths does the payload fallback matter, and two cases stay open

@@ -105,6 +105,16 @@ describe("hook edit: codecs", () => {
     }
   });
 
+  it("omp: a relative path and the same absolute path under cwd count once", () => {
+    const event = JSON.stringify({
+      toolName: "edit",
+      input: { path: "a.ts", paths: ["/r/a.ts"] },
+      isError: false,
+      cwd: "/r",
+    });
+    expect(EDIT_CODECS.omp.parse(event)).toEqual(["/r/a.ts"]);
+  });
+
   it("renders context in each harness's field, and silence as its empty answer", () => {
     expect(EDIT_CODECS.claude.render("ctx")).toBe(
       '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"ctx"}}\n',
