@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 652,
+  "hash": "8cd135b094732eef9d456d24964ff4f88dd85b0b44305b841649ae8629c9c96c",
+  "criteria": "- [ ] **P1** The installed plugin tarball works with ESLint: in a temp project with `eslint` and the tarball installed, a fixture of `fixtures/eslint-plugin/node/` linted with the `node` preset reports the same `aletha/…` rule ids as the sources. `pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t \"plugin\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `init` writes the ratchet config with `import aletha from \"eslint-plugin-aletha\"`, and no file `init` writes names `@aletha/eslint-plugin`. `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts packages/core/src/init-gate.test.ts -t \"plugin\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-05",
+  "changes": []
+}
