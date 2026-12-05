@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 632,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "initialGateConfig gives the ratchet row an edit and no edit to a row that cannot take files; the gate-config reader accepts it",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t edit",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/632/P1.txt",
+      "sourceHash": "181182eb5327a6c9f29ce6ecd0e996a4cd84ba8bf07b4d0a82e694356a0ed248",
+      "changeHash": "f646a86f598f2b36c2db7adef0c2e86fbef19e4d4477b667e09d15b37a655ad1"
+    },
+    {
+      "id": "P2",
+      "claim": "In a repo aletha init set up, the written edit command reports a new complexity violation in an edited file",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t edit",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/632/P2.txt",
+      "sourceHash": "181182eb5327a6c9f29ce6ecd0e996a4cd84ba8bf07b4d0a82e694356a0ed248",
+      "changeHash": "f646a86f598f2b36c2db7adef0c2e86fbef19e4d4477b667e09d15b37a655ad1"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/632/P3.txt",
+      "sourceHash": "181182eb5327a6c9f29ce6ecd0e996a4cd84ba8bf07b4d0a82e694356a0ed248",
+      "changeHash": "f646a86f598f2b36c2db7adef0c2e86fbef19e4d4477b667e09d15b37a655ad1"
+    }
+  ]
+}

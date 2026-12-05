@@ -179,6 +179,7 @@ function plannedFiles(): Files {
     run: "npm run",
     cli: CLI,
     eslint: "npx eslint",
+    typescript: false,
   });
   const hooks: Files = {};
   for (const harness of STOP_HOOK_HARNESSES) {

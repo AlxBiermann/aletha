@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 632,
+  "reviewer": "omp task Review632",
+  "changedHash": "f646a86f598f2b36c2db7adef0c2e86fbef19e4d4477b667e09d15b37a655ad1",
+  "verdict": "approve",
+  "findings": [
+    {"severity": "minor", "file": "packages/core/src/init-gate.ts", "line": null, "summary": "Fixed edit report path raced between concurrent edit runs", "resolution": "fixed"},
+    {"severity": "minor", "file": ".agents/skills/verify-aletha/drivers/init.mjs", "line": null, "summary": "Drive case for the new map claim already held before the change", "resolution": "fixed"},
+    {"severity": "minor", "file": "packages/core/src/init-gate.ts", "line": null, "summary": "Optional typescript input silently dropped TypeScript files when omitted", "resolution": "fixed"},
+    {"severity": "minor", "file": "docs/architecture/init-gate.md", "line": null, "summary": "Architecture doc of init-gate.ts not updated for the edit command", "resolution": "fixed"},
+    {"severity": "nit", "file": "packages/core/src/init-gate.ts", "line": null, "summary": "No judged file reports the ratchet row as passed, not skipped", "resolution": "fixed"},
+    {"severity": "minor", "file": ".agents/skills/verify-aletha/features/init.md", "line": null, "summary": "Feature map still named the old fixed edit report", "resolution": "fixed"},
+    {"severity": "nit", "file": "packages/core/src/init-gate.ts", "line": null, "summary": "A timed-out edit run leaves its temp report behind", "resolution": "wontfix: documented in init-hooks.md; the file sits in the gitignored cache and harms nothing"}
+  ]
+}

@@ -166,11 +166,15 @@ function planPolicy(root: string, { repo, cli }: InitInputs): Planned {
   });
 }
 
-function planGateConfig(root: string, { scripts, run, cli, eslint }: InitInputs): Planned {
+function planGateConfig(
+  root: string,
+  { scripts, run, cli, eslint, detection }: InitInputs,
+): Planned {
   const fix = "correct the file or move it away, then run again";
+  const typescript = detection.typescript.value;
   return planFile(root, {
     path: GATE_CONFIG_PATH,
-    content: () => json(initialGateConfig({ scripts, run, cli, eslint })),
+    content: () => json(initialGateConfig({ scripts, run, cli, eslint, typescript })),
     refusals: (text) => readerRefusals(text, parseGateConfig, fix),
   });
 }
