@@ -193,7 +193,7 @@ Aletha schreibt Code in fremde Repos und schaltet Merges frei. Sicherheit und Ko
 | Datenschutz | Das Cockpit speichert Metadaten, Kennzahlen und Belege, aber keinen Quellcode. Transkripte verlassen die Maschine nur per Opt-in. Telemetrie von Fremdtools ist standardmäßig aus, bei Chrome DevTools MCP etwa per `--no-usage-statistics` und `--no-performance-crux`. Es gibt eine EU-Hosting-Option. |
 | Browser-Isolation | Verifikationsläufe nutzen ein eigenes Browserprofil ohne echte Logins und Seed-Daten statt Produktionsdaten. |
 | Kosten | Token-Budget je Automation und je Tag, harte Abschaltung bei Überschreitung. Kosten je gemergtem PR sind sichtbar. Laut Tan geht der Großteil der Tokens in die Verifikation. |
-| Kompatibilität | Claude Code, Cursor und Codex über den Agent-Skills-Standard und AGENTS.md. GitHub ab MVP, GitLab ab GA. Node 20+ für die CLI. |
+| Kompatibilität | Claude Code, Cursor und Codex über den Agent-Skills-Standard und AGENTS.md. GitHub ab MVP, GitLab ab GA. Node 24+ für die CLI. |
 | Performance | Stop-Gate auf geänderten Dateien lokal in höchstens 2 Minuten, CI-Gates in höchstens 10 Minuten, Doctor in höchstens 30 Sekunden. |
 | Zuverlässigkeit | Gate-Flakes werden gezählt. Eine Flake-Rate über 2 % sperrt den Aufstieg in die nächste Stufe. |
 | Kein Lock-in | Der Open-Source-Kern funktioniert ohne Cockpit. Skills, Map, Regeln und Kennzahlen liegen als Dateien im Repo und lassen sich exportieren. |

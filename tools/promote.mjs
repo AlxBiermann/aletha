@@ -34,9 +34,18 @@ import { ROOT, run } from "./lib/sh.mjs";
 export const BUNDLE = "tools/vendor/aletha.mjs";
 /** Repo-relative path of the promoted ESLint plugin; a static check's ESLint config loads it. */
 export const PLUGIN_BUNDLE = "tools/vendor/eslint-plugin.mjs";
+/**
+ * The CLI build: `{ path, entry, tsconfig }`, repo-relative. `tools/package.mjs` builds the npm
+ * package's bundle with it through `buildBundle`, so both are the same bytes.
+ */
+export const CLI_BUNDLE = Object.freeze({
+  path: BUNDLE,
+  entry: "packages/cli/src/bin.ts",
+  tsconfig: "packages/cli/tsconfig.json",
+});
 /** Every bundle `promote` builds, in this order: `{ path, entry, tsconfig }`, repo-relative. */
 export const BUNDLES = [
-  { path: BUNDLE, entry: "packages/cli/src/bin.ts", tsconfig: "packages/cli/tsconfig.json" },
+  CLI_BUNDLE,
   {
     path: PLUGIN_BUNDLE,
     entry: "packages/eslint-plugin/src/index.ts",

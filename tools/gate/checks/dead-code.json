@@ -128,6 +128,11 @@
       "reason": "pnpm promote (package.json)"
     },
     {
+      "glob": "tools/package.mjs",
+      "kind": "script",
+      "reason": "node tools/package.mjs --out <dir>: the npm package aletha (docs/architecture/release.md), published by the release workflow (#653)"
+    },
+    {
       "glob": "tools/review.mjs",
       "kind": "script",
       "reason": "node tools/review.mjs: the review-pr skill; check --root: the review row of .aletha/gate.json (the judge's copy, #395)"
