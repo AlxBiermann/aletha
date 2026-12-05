@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/636/P1.txt",
-      "sourceHash": "9760d0d90ce609052b337f7e101c7a684879804e66bff78d7eb4fa5a9f910dfd",
-      "changeHash": "dab852ee52996d2ff75903c6a10af2104d72f9c85da9ec2c5363b3f3e193f779"
+      "sourceHash": "e4dfe2f29eccb09c36f5f566b6ee6ac542c204127c68ed1113bebab5772035c5",
+      "changeHash": "96308f926368565850fcdf248c23dd59dda33e94a63e1e78bc14c54320572350"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/636/P2.txt",
-      "sourceHash": "9760d0d90ce609052b337f7e101c7a684879804e66bff78d7eb4fa5a9f910dfd",
-      "changeHash": "dab852ee52996d2ff75903c6a10af2104d72f9c85da9ec2c5363b3f3e193f779"
+      "sourceHash": "e4dfe2f29eccb09c36f5f566b6ee6ac542c204127c68ed1113bebab5772035c5",
+      "changeHash": "96308f926368565850fcdf248c23dd59dda33e94a63e1e78bc14c54320572350"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "tokens_by_model[\\s\\S]*drive metrics-changes: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/636/P3.txt",
-      "sourceHash": "9760d0d90ce609052b337f7e101c7a684879804e66bff78d7eb4fa5a9f910dfd",
-      "changeHash": "dab852ee52996d2ff75903c6a10af2104d72f9c85da9ec2c5363b3f3e193f779"
+      "sourceHash": "e4dfe2f29eccb09c36f5f566b6ee6ac542c204127c68ed1113bebab5772035c5",
+      "changeHash": "96308f926368565850fcdf248c23dd59dda33e94a63e1e78bc14c54320572350"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/636/P4.txt",
-      "sourceHash": "d06e0d4d509382205cd38379e69b7b10b0b69b1fbd167bace12519dcaa87c8a7",
-      "changeHash": "dab852ee52996d2ff75903c6a10af2104d72f9c85da9ec2c5363b3f3e193f779"
+      "sourceHash": "e4dfe2f29eccb09c36f5f566b6ee6ac542c204127c68ed1113bebab5772035c5",
+      "changeHash": "96308f926368565850fcdf248c23dd59dda33e94a63e1e78bc14c54320572350"
     }
   ]
 }
