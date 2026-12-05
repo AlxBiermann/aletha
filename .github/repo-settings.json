@@ -13,6 +13,22 @@
     "default_workflow_permissions": "read",
     "can_approve_pull_request_reviews": true
   },
+  "actions_policy": {
+    "name": "protected-paths judge",
+    "enforcement": "active",
+    "conditions": {
+      "workflow_path": {
+        "include": [".github/workflows/protected-paths.yml"],
+        "exclude": []
+      }
+    },
+    "rules": [
+      {
+        "type": "restrict_action_events",
+        "parameters": { "allowed_events": ["pull_request_target"] }
+      }
+    ]
+  },
   "pages": {
     "build_type": "workflow"
   }
