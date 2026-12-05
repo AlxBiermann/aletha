@@ -6,7 +6,7 @@ import { evidenceUsagePath, issueFromBranch } from "@aletha/core";
 import { localUsagePath, recordUsage } from "../hook/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { findSessions } from "./sessions.ts";
-import type { SessionFile } from "./sessions.ts";
+import type { FoundSessions, SessionFile } from "./sessions.ts";
 
 // `aletha usage record` (#640): the token usage of a ticket's sessions recorded without a stop, so
 // that a command run right before the ticket's last commit (`ship`'s evidence commit) gets the
@@ -91,6 +91,22 @@ function recordEach(
   });
 }
 
+/** The command's output once the sessions are found and recorded; `failed`: stderr lines. */
+function outcome(
+  found: FoundSessions,
+  failed: readonly string[],
+  where: { root: string; since: Date; path: string; allowNone: boolean },
+): RecordSessionsOutput {
+  const { sessions, notes } = found;
+  const since = where.since.toISOString();
+  const count = `${String(sessions.length)} session${sessions.length === 1 ? "" : "s"}`;
+  const stdout = `usage record: ${count} since ${since} read into ${where.path}\n`;
+  const none = sessions.length === 0 ? [`no session of ${where.root} since ${since}`] : [];
+  const warnings = [...notes, ...none].map((note) => `usage record: ${note}\n`);
+  const ok = failed.length === 0 && (none.length === 0 || where.allowNone);
+  return { exitCode: ok ? 0 : 1, stdout, stderr: [...warnings, ...failed].join("") };
+}
+
 /**
  * Appends the token usage of every Claude Code and omp session that ran in the work tree's top
  * level and began at or after `since` to the ticket's usage file, as the stop hook would at a stop
@@ -105,18 +121,10 @@ export function recordSessions(options: RecordSessionsOptions): RecordSessionsOu
     const root = git(["rev-parse", "--show-toplevel"], options.cwd, env);
     const { issue, local, branch } = ticketOf(root, env);
     const since = options.since ?? branchCreated(root, branch, env);
-    const home = options.home ?? homedir();
-    const { sessions, notes } = findSessions({ home, root, since, env });
-    const failed = recordEach(sessions, root, { issue, local }, options.now ?? new Date());
+    const found = findSessions({ home: options.home ?? homedir(), root, since, env });
+    const failed = recordEach(found.sessions, root, { issue, local }, options.now ?? new Date());
     const path = local ? localUsagePath(issue) : evidenceUsagePath(issue);
-    const count = `${String(sessions.length)} session${sessions.length === 1 ? "" : "s"}`;
-    const stdout = `usage record: ${count} since ${since.toISOString()} read into ${path}\n`;
-    const none =
-      sessions.length === 0 ? [`no session of ${root} since ${since.toISOString()}`] : [];
-    const warnings = [...notes, ...none].map((note) => `usage record: ${note}\n`);
-    const stderr = [...warnings, ...failed].join("");
-    const ok = failed.length === 0 && (none.length === 0 || options.allowNone === true);
-    return { exitCode: ok ? 0 : 1, stdout, stderr };
+    return outcome(found, failed, { root, since, path, allowNone: options.allowNone === true });
   } catch (error) {
     if (!(error instanceof RecordRefusal)) throw error;
     return { exitCode: 1, stdout: "", stderr: `usage record: ${error.message}\n` };

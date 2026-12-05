@@ -101,7 +101,7 @@ function headObjects(file: string): Record<string, unknown>[] {
   return text.split("\n").flatMap((line) => {
     try {
       const value: unknown = JSON.parse(line);
-      return typeof value === "object" && value !== null ? [value as Record<string, unknown>] : [];
+      return typeof value === "object" && value !== null ? [value] : [];
     } catch {
       return [];
     }
@@ -141,7 +141,7 @@ function counts(head: Head, query: SessionQuery): boolean {
  * transcripts in a session's subfolder are not read.
  */
 function claudeSessions(query: SessionQuery, notes: string[]): SessionFile[] {
-  const config = query.env.CLAUDE_CONFIG_DIR || join(query.home, ".claude");
+  const config = query.env.CLAUDE_CONFIG_DIR ?? join(query.home, ".claude");
   const dir = join(config, "projects", claudeProjectDir(query.root));
   return recentFiles(dir, query.since, notes).flatMap((file) => {
     const head = attempt(notes, file, () => claudeHead(headObjects(file)));

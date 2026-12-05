@@ -283,7 +283,9 @@ describe("aletha usage record refuses and records nothing", () => {
   });
 
   it("without a reflog to date the branch", SLOW, () => {
-    const output = refused((root) => rmSync(join(root, ".git/logs/refs/heads", BRANCH)));
+    const output = refused((root) => {
+      rmSync(join(root, ".git/logs/refs/heads", BRANCH));
+    });
     expect(output).toEqual({
       exitCode: 1,
       stdout: "",
@@ -292,7 +294,9 @@ describe("aletha usage record refuses and records nothing", () => {
   });
 
   it("without a policy", SLOW, () => {
-    const output = refused((root) => rmSync(join(root, ".aletha/policy.json")));
+    const output = refused((root) => {
+      rmSync(join(root, ".aletha/policy.json"));
+    });
     expect(output).toEqual({
       exitCode: 1,
       stdout: "",
@@ -301,7 +305,9 @@ describe("aletha usage record refuses and records nothing", () => {
   });
 
   it("with a policy it cannot use", SLOW, () => {
-    const output = refused((root) => writeFileSync(join(root, ".aletha/policy.json"), "{}\n"));
+    const output = refused((root) => {
+      writeFileSync(join(root, ".aletha/policy.json"), "{}\n");
+    });
     expect(output.exitCode).toBe(1);
     expect(output.stderr).toMatch(/^usage record: \.aletha\/policy\.json cannot be used: .+\n$/);
   });
