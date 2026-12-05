@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "issue": 637,
+  "reviewer": "omp task Review637",
+  "changedHash": "5b555fb6f5915daf5712b44e138f370e7539d7fac03e2cb32ef139277b0394ea",
+  "verdict": "approve",
+  "findings": [
+    {"severity": "major", "file": "tools/ticket/worktree.mjs", "line": null, "summary": "Worktrees on the human path could not be removed after merge because of the uncommitted usage.jsonl tail", "resolution": "fixed"},
+    {"severity": "minor", "file": "tools/lib/evidence-bundle.mjs", "line": null, "summary": "Stage 0 admits usage.jsonl without reading its lines, unlike the product's readBundle", "resolution": "wontfix: the ticket asks only that Stage 0 admit the file; usage.md and summary.md now name the difference"},
+    {"severity": "nit", "file": ".agents/skills/review-pr/references/checklist.md", "line": null, "summary": "Checklist item 13 did not list usage.jsonl", "resolution": "fixed"},
+    {"severity": "minor", "file": "tools/ticket/worktree.mjs", "line": null, "summary": "Printed removal commands still failed on the usage tail", "resolution": "fixed"},
+    {"severity": "nit", "file": "tools/ticket/worktree.mjs", "line": null, "summary": "discardUsageTail did not check the exit codes of its git writes", "resolution": "fixed"},
+    {"severity": "nit", "file": "tools/ticket/worktree.mjs", "line": null, "summary": "Printed discard falls back to unstaging and deleting a tracked usage.jsonl when checkout fails for another reason", "resolution": "wontfix: only that one path can be affected, its lines cannot reach the merged bundle anyway, and worktree remove then refuses visibly"}
+  ]
+}
