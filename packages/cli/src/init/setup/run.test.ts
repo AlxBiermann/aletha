@@ -485,16 +485,17 @@ describe("aletha init: the edit command of the gate it writes", () => {
     };
     const command = settings.hooks.PostToolUse[0]?.hooks[0]?.command ?? "";
     expect(command).toBe(`${CLI} hook edit --harness claude`);
-    const edited = (path: string) =>
-      shell(
-        command,
-        dir,
-        JSON.stringify({
-          hook_event_name: "PostToolUse",
-          tool_name: "Write",
-          tool_input: { file_path: join(dir, path) },
-          tool_response: { success: true },
-        }),
+    const payload = (path: string) =>
+      JSON.stringify({
+        hook_event_name: "PostToolUse",
+        tool_name: "Write",
+        tool_input: { file_path: join(dir, path) },
+        tool_response: { success: true },
+      });
+    const edited = (path: string) => shell(command, dir, payload(path));
+    const editReports = () =>
+      readdirSync(join(dir, ".aletha/.cache")).filter((name) =>
+        name.startsWith("ratchet-eslint-edit"),
       );
 
     writeFileSync(join(dir, "src/app.js"), GRADE);
@@ -505,6 +506,20 @@ describe("aletha init: the edit command of the gate it writes", () => {
     };
     expect(output.hookSpecificOutput.additionalContext).toContain("ratchet");
     expect(output.hookSpecificOutput.additionalContext).toMatch(/src\/app\.js.*complexity/);
+    expect(editReports()).toEqual([]);
+
+    // Two edit runs at the same time each judge their own file with a report of their own.
+    writeFileSync(join(dir, "src/other.js"), GRADE);
+    writeFileSync(join(dir, "app.json"), payload("src/app.js"));
+    writeFileSync(join(dir, "other.json"), payload("src/other.js"));
+    const both = shell(
+      `${command} < app.json > app.out & ${command} < other.json > other.out & wait`,
+      dir,
+    );
+    expect(both.status, both.stderr).toBe(0);
+    expect(read(dir, "app.out")).toMatch(/src\/app\.js.*complexity/);
+    expect(read(dir, "other.out")).toMatch(/src\/other\.js.*complexity/);
+    expect(editReports()).toEqual([]);
 
     writeFileSync(join(dir, "src/clean.js"), "export const two = 2;\n");
     for (const path of ["src/clean.js", "package.json"]) {

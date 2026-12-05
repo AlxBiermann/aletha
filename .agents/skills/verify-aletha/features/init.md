@@ -95,7 +95,8 @@ report names `ratchet` red. Both hook files hold the stop and the edit command (
 `Stop` and `PostToolUse` with matcher and timeout, the omp module's `STOP_COMMAND` and
 `EDIT_COMMAND` lines and its `tool_result` handler), and the written Claude Code edit command, run
 with a `PostToolUse` payload for `package.json`, exits 0 without output: the `ratchet` row's
-`edit` leaves out a file its config does not judge. A second `init` reports `0 created, 0 updated, 12 kept` and leaves the
+`edit` leaves out a file its config does not judge. The rows of the written `.aletha/gate.json`
+with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 12 kept` and leaves the
 work tree without a difference. Then on `next` with an `AGENTS.md`, the hook file of
 `fixtures/init/hooks/` and an empty workflow file: `AGENTS.md` is kept with the text to add, the
 hook file is `updated` and holds both stop hooks, its `PreToolUse` group and the edit hook, and

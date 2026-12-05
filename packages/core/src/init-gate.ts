@@ -16,9 +16,6 @@ export const RATCHET_ESLINT_CONFIG_PATH = "eslint.config.ratchet.mjs";
  */
 const ESLINT_REPORT = ".aletha/.cache/ratchet-eslint.json";
 
-/** The report of the row's `edit` command, apart from the whole tree's, which a stop hook may write meanwhile. */
-const EDIT_ESLINT_REPORT = ".aletha/.cache/ratchet-eslint-edit.json";
-
 const JS_EXTENSIONS = ["js", "mjs", "cjs", "jsx"];
 const TS_EXTENSIONS = ["ts", "mts", "cts", "tsx"];
 const IGNORED = ["node_modules", "dist", "build", "out", ".next", "coverage"];
@@ -65,8 +62,8 @@ export interface InitialGateInput extends RatchetCommandLines {
   readonly scripts: readonly string[];
   /** The prefix that runs a package script, for example `pnpm run`. */
   readonly run: string;
-  /** Whether the ratchet config judges TypeScript files too (`RatchetEslintInput.typescript`); absent: no. */
-  readonly typescript?: boolean | undefined;
+  /** Whether the ratchet config judges TypeScript files too (`RatchetEslintInput.typescript`). */
+  readonly typescript: boolean;
 }
 
 export interface RatchetEslintInput {
@@ -131,15 +128,22 @@ function sourceExtensions(typescript: boolean): readonly string[] {
 }
 
 /**
- * ESLint with the ratchet config over `targets` into a fresh `report`. The old report goes first,
- * so an earlier run's is never read. ESLint's exit 1 (it found violations) passes on, the ratchet
- * judges them; any other failure (exit 2: a crash, a config that does not load) ends the command
- * red. An exit 1 that left no report (an `eslint` that is not installed) is red in the ratchet,
- * which finds none.
+ * ESLint with the ratchet config over `targets` into `report`. ESLint's exit 1 (it found
+ * violations) passes on, the ratchet judges them; any other failure (exit 2: a crash, a config
+ * that does not load) ends the command red.
  */
-function lintIntoReport(eslint: string, report: string, targets: string): string {
+function eslintInto(eslint: string, report: string, targets: string): string {
   const lint = `${eslint} --config ${RATCHET_ESLINT_CONFIG_PATH} --format json --output-file ${report} ${targets}`;
-  return `mkdir -p .aletha/.cache && rm -f ${report} && { ${lint} || [ "$?" -eq 1 ]; }`;
+  return `{ ${lint} || [ "$?" -eq 1 ]; }`;
+}
+
+/**
+ * `eslintInto` over the whole tree into a fresh `ESLINT_REPORT`. The old report goes first, so an
+ * earlier run's is never read. An exit 1 that left no report (an `eslint` that is not installed)
+ * is red in the ratchet, which finds none.
+ */
+function lintIntoReport(eslint: string): string {
+  return `mkdir -p .aletha/.cache && rm -f ${ESLINT_REPORT} && ${eslintInto(eslint, ESLINT_REPORT, ".")}`;
 }
 
 /**
@@ -150,7 +154,7 @@ function lintIntoReport(eslint: string, report: string, targets: string): string
  */
 export function ratchetCommands({ cli, eslint }: RatchetCommandLines): RatchetCommands {
   refuse(lineIssues({ cli, eslint }));
-  const lint = lintIntoReport(eslint.trim(), ESLINT_REPORT, ".");
+  const lint = lintIntoReport(eslint.trim());
   const ratchet = `${cli.trim()} ratchet`;
   return {
     check: `${lint} && ${ratchet} check --eslint-json ${ESLINT_REPORT} --base ${DEFAULT_BASE}`,
@@ -162,20 +166,24 @@ export function ratchetCommands({ cli, eslint }: RatchetCommandLines): RatchetCo
 /**
  * The `edit` of the `ratchet` row, run by `gate run --edited` and the edit hook: the edited files
  * the ratchet config judges (an existing file with one of its extensions, outside the folders it
- * ignores) become the positional parameters; with none it ends green. Otherwise ESLint lints them
- * alone (`--no-warn-ignored`: a file the config ignores leaves no result) and `ratchet check
- * --files` judges each against its own baseline entries. The filter matters: `ratchet check
- * --files` refuses a listed file ESLint did not report, so a file the config does not judge would
- * turn the row red.
+ * ignores) become the positional parameters; with none it ends green, nothing judged. Otherwise
+ * ESLint lints them alone (`--no-warn-ignored`: a file the config ignores leaves no result) into
+ * a report of this run's own (`mktemp`, removed on exit), so edit runs at the same time cannot
+ * read or delete each other's, and `ratchet check --files` judges each file against its own
+ * baseline entries. An `eslint` that is not installed leaves the report empty, which the ratchet
+ * refuses. The filter matters: `ratchet check --files` refuses a listed file ESLint did not
+ * report, so a file the config does not judge would turn the row red.
  */
 function ratchetEdit({ cli, eslint }: RatchetCommandLines, typescript: boolean): string {
   const ignored = [...IGNORED.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]), ".aletha/*"];
   const sources = sourceExtensions(typescript).map((extension) => `*.${extension}`);
   const select = `set -- && for f in {files}; do [ -f "$f" ] || continue; case "$f" in ${ignored.join("|")}) ;; ${sources.join("|")}) set -- "$@" "$f" ;; esac; done`;
-  const lint = lintIntoReport(`${eslint.trim()} --no-warn-ignored`, EDIT_ESLINT_REPORT, '"$@"');
-  const check = `${cli.trim()} ratchet check --files "$@" --eslint-json ${EDIT_ESLINT_REPORT}`;
-  return `${select} && if [ "$#" -gt 0 ]; then ${lint} && ${check}; fi`;
+  const report = `mkdir -p .aletha/.cache && r=$(mktemp .aletha/.cache/ratchet-eslint-edit.XXXXXX) && trap 'rm -f "$r"' EXIT`;
+  const lint = eslintInto(`${eslint.trim()} --no-warn-ignored`, '"$r"', '"$@"');
+  const check = `${cli.trim()} ratchet check --files "$@" --eslint-json "$r"`;
+  return `${select} && if [ "$#" -gt 0 ]; then ${report} && ${lint} && ${check}; fi`;
 }
+
 const NO_VERIFY_SKILL =
   "a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness";
 
@@ -216,7 +224,7 @@ export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
   const ratchet: InitialGateCheck = {
     id: "ratchet",
     run: commands.check,
-    edit: ratchetEdit({ cli, eslint }, typescript === true),
+    edit: ratchetEdit({ cli, eslint }, typescript),
     phase: "static",
     fix: `ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports; no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with \`${commands.update}\``,
   };
