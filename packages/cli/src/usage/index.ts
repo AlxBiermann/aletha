@@ -9,24 +9,27 @@ function sinceArg(value: string): Date {
 }
 
 /**
- * `aletha usage record [--since <date-time>]`: on a ticket branch, appends the token usage of the
- * work tree's Claude Code and omp sessions to the ticket's usage file without waiting for a stop.
+ * `aletha usage record [--since <date-time>] [--allow-none]`: on a ticket branch, appends the token
+ * usage of the work tree's Claude Code and omp sessions to the ticket's usage file without waiting
+ * for a stop.
  */
 export function usageCommand(): Command {
   const usage = new Command("usage").description("token usage of a ticket's agent sessions");
   usage
     .command("record")
     .description(
-      "on a ticket branch, append the token usage of each Claude Code and omp session of this work tree written since the branch was created to the ticket's usage file",
+      "on a ticket branch, append the token usage of each Claude Code and omp session that ran in this work tree since the branch was created to the ticket's usage file",
     )
     .option(
       "--since <date-time>",
-      "leave out sessions written before (default: branch creation)",
+      "leave out sessions that began before (default: branch creation)",
       sinceArg,
     )
-    .action(({ since }: { since?: Date }) => {
+    .option("--allow-none", "exit 0 when no session is found (the warning stays on stderr)")
+    .action(({ since, allowNone }: { since?: Date; allowNone?: boolean }) => {
       const output = recordSessions({
         cwd: process.cwd(),
+        allowNone: allowNone === true,
         ...(since === undefined ? {} : { since }),
       });
       process.stdout.write(output.stdout);
