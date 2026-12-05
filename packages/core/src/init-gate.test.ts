@@ -3,8 +3,10 @@ import {
   InitGateError,
   RATCHET_ESLINT_CONFIG_PATH,
   checkPhase,
+  hasEdit,
   initialGateConfig,
   parseGateConfig,
+  planCheck,
   presetsForStack,
   ratchetCommands,
   ratchetEslintConfig,
@@ -13,6 +15,9 @@ import {
 const PNPM = { run: "pnpm run", cli: "pnpm exec aletha", eslint: "pnpm exec eslint" };
 const REPORT = ".aletha/.cache/ratchet-eslint.json";
 const LINT = `mkdir -p .aletha/.cache && rm -f ${REPORT} && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file ${REPORT} . || [ "$?" -eq 1 ]; }`;
+const EDIT_REPORT = ".aletha/.cache/ratchet-eslint-edit.json";
+const IGNORED =
+  "node_modules/*|*/node_modules/*|dist/*|*/dist/*|build/*|*/build/*|out/*|*/out/*|.next/*|*/.next/*|coverage/*|*/coverage/*|.aletha/*";
 
 function issuesOf(plan: () => unknown): readonly string[] {
   try {
@@ -93,6 +98,32 @@ describe("initialGateConfig", () => {
       "cli: must be one line",
       "eslint: must not be blank",
     ]);
+  });
+
+  it("gives the ratchet row an edit command over {files} and the script rows none, as the parser reads it", () => {
+    const planned = initialGateConfig({ ...PNPM, scripts: ["lint", "typecheck", "test"] });
+    const parsed = parseGateConfig(JSON.parse(JSON.stringify(planned)));
+    expect(parsed.checks.filter(hasEdit).map((check) => check.id)).toEqual(["ratchet"]);
+    const ratchet = parsed.checks.find((check) => check.id === "ratchet");
+    if (ratchet === undefined) throw new Error("expected the ratchet row");
+    expect(planCheck(ratchet, { editedFiles: ["src/a.js", "-b.js"] })).toEqual({
+      command: `set -- && for f in './-b.js' 'src/a.js'; do [ -f "$f" ] || continue; case "$f" in ${IGNORED}) ;; *.js|*.mjs|*.cjs|*.jsx) set -- "$@" "$f" ;; esac; done && if [ "$#" -gt 0 ]; then mkdir -p .aletha/.cache && rm -f ${EDIT_REPORT} && { pnpm exec eslint --no-warn-ignored --config eslint.config.ratchet.mjs --format json --output-file ${EDIT_REPORT} "$@" || [ "$?" -eq 1 ]; } && pnpm exec aletha ratchet check --files "$@" --eslint-json ${EDIT_REPORT}; fi`,
+    });
+    for (const check of parsed.checks.filter((row) => row.id !== "ratchet")) {
+      expect(planCheck(check, { editedFiles: ["src/a.js"] })).toEqual({ skip: "no edit command" });
+    }
+  });
+
+  it("selects for the ratchet edit the extensions the ratchet config judges, TypeScript only with typescript", () => {
+    const edit = (typescript: boolean) =>
+      initialGateConfig({ ...PNPM, scripts: [], typescript }).checks.find(
+        (check) => check.id === "ratchet",
+      )?.edit ?? "";
+    expect(edit(false)).toContain(") ;; *.js|*.mjs|*.cjs|*.jsx) set --");
+    expect(edit(true)).toContain(") ;; *.js|*.mjs|*.cjs|*.jsx|*.ts|*.mts|*.cts|*.tsx) set --");
+    const config = ratchetEslintConfig({ presets: [], typescript: true, plugin: "p" });
+    expect(config).toContain('const SOURCE_FILES = ["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"];');
+    expect(config).toContain('"**/.next/**",');
   });
 });
 

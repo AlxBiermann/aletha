@@ -234,8 +234,8 @@ function driveHook(name, dir) {
 
 /**
  * Both hook files of the harnesses with an edit hook hold the stop and the edit command, and the
- * written Claude Code edit command runs: exit 0 and silent, for the gate `init` writes has no
- * `edit` row yet.
+ * written Claude Code edit command runs: exit 0 and silent for `package.json`, which the `ratchet`
+ * row's `edit` leaves out because the ratchet config judges no JSON file.
  */
 function driveEditHooks(name, dir) {
   const { hooks } = JSON.parse(readFileSync(join(dir, SETTINGS), "utf8"));
@@ -280,7 +280,7 @@ function driveEditHooks(name, dir) {
   );
   if (ran.status !== 0 || ran.stdout !== "" || ran.stderr !== "") {
     throw new DriveFailure(
-      `${name}: the edit hook did not exit 0 silently on a gate without edit rows`,
+      `${name}: the edit hook did not exit 0 silently for a file the ratchet config does not judge`,
     );
   }
   console.log("ok\n");

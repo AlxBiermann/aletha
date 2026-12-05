@@ -9,16 +9,19 @@ import {
   readlinkSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
+  RATCHET_ESLINT_CONFIG_PATH,
   STOP_HOOK_HARNESSES,
   detectRepo,
   parseGateConfig,
   parsePolicy,
   protectedFiles,
+  ratchetCommands,
   renderGateWorkflow,
 } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
@@ -411,4 +414,102 @@ describe("aletha init: the inputs", () => {
     expect(result.err[0]).toMatch(/^init: \.aletha\/policy\.json: .*pass --repo <owner>\/<repo>$/);
     expect(readdirSync(join(outer, "inner"))).toEqual(["package.json"]);
   });
+});
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../../..");
+/** This checkout's CLI as the written files call it; quoted, so a path with spaces works. */
+const CLI = `node ${JSON.stringify(join(REPO_ROOT, "packages/cli/src/bin.ts"))}`;
+/** Inherited `GIT_*` and `ALETHA_*` variables would point git elsewhere or change what the hook does. */
+const HOOK_ENV = Object.fromEntries(
+  Object.entries(process.env).filter(
+    ([key]) => !key.startsWith("GIT_") && !key.startsWith("ALETHA_"),
+  ),
+);
+
+/** Runs `command` through the shell in `dir`, as a harness runs a hook's command line. */
+function shell(command: string, dir: string, stdin = "") {
+  return spawnSync(command, {
+    shell: true,
+    cwd: dir,
+    input: stdin,
+    encoding: "utf8",
+    env: HOOK_ENV,
+  });
+}
+
+/**
+ * The install `init` names as its first next step, without a package manager: ESLint and the
+ * plugin linked from this checkout into the repository's `node_modules`, so `npx eslint` and the
+ * written config's `import aletha from "@aletha/eslint-plugin"` resolve.
+ */
+function linkInstall(dir: string): void {
+  mkdirSync(join(dir, "node_modules/.bin"), { recursive: true });
+  mkdirSync(join(dir, "node_modules/@aletha"));
+  symlinkSync(join(REPO_ROOT, "node_modules/eslint"), join(dir, "node_modules/eslint"));
+  symlinkSync("../eslint/bin/eslint.js", join(dir, "node_modules/.bin/eslint"));
+  symlinkSync(
+    join(REPO_ROOT, "packages/eslint-plugin"),
+    join(dir, "node_modules/@aletha/eslint-plugin"),
+  );
+}
+
+const GRADE = `export function grade(score) {
+  if (score > 90) return "a";
+  if (score > 80) return "b";
+  if (score > 70) return "c";
+  return "d";
+}
+`;
+
+describe("aletha init: the edit command of the gate it writes", () => {
+  it("reports a new complexity violation of an edited file through the edit hook, nothing for a clean edit", () => {
+    const dir = repo({
+      "package.json": JSON.stringify({ name: "app" }),
+      "src/app.js": "export const one = 1;\n",
+    });
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "claude", cli: CLI });
+    expect(result.code).toBe(0);
+    linkInstall(dir);
+    // The ratchet config init writes has no size or complexity thresholds, only the plugin's
+    // presets; a repository adds a threshold, as this one does, and creates its baseline after.
+    const written = read(dir, RATCHET_ESLINT_CONFIG_PATH);
+    const anchor = "    rules: {\n      ...aletha.configs.node.rules,";
+    expect(written).toContain(anchor);
+    const threshold = anchor.replace("{\n", '{\n      complexity: ["error", 3],\n');
+    writeFileSync(join(dir, RATCHET_ESLINT_CONFIG_PATH), written.replace(anchor, threshold));
+    const baseline = shell(ratchetCommands({ cli: CLI, eslint: "npx eslint" }).init, dir);
+    expect(baseline.status, baseline.stdout + baseline.stderr).toBe(0);
+
+    const settings = JSON.parse(read(dir, ".claude/settings.json")) as {
+      hooks: { PostToolUse: { hooks: { command: string }[] }[] };
+    };
+    const command = settings.hooks.PostToolUse[0]?.hooks[0]?.command ?? "";
+    expect(command).toBe(`${CLI} hook edit --harness claude`);
+    const edited = (path: string) =>
+      shell(
+        command,
+        dir,
+        JSON.stringify({
+          hook_event_name: "PostToolUse",
+          tool_name: "Write",
+          tool_input: { file_path: join(dir, path) },
+          tool_response: { success: true },
+        }),
+      );
+
+    writeFileSync(join(dir, "src/app.js"), GRADE);
+    const red = edited("src/app.js");
+    expect(red.status, red.stderr).toBe(0);
+    const output = JSON.parse(red.stdout) as {
+      hookSpecificOutput: { additionalContext: string };
+    };
+    expect(output.hookSpecificOutput.additionalContext).toContain("ratchet");
+    expect(output.hookSpecificOutput.additionalContext).toMatch(/src\/app\.js.*complexity/);
+
+    writeFileSync(join(dir, "src/clean.js"), "export const two = 2;\n");
+    for (const path of ["src/clean.js", "package.json"]) {
+      const clean = edited(path);
+      expect([clean.status, clean.stdout, clean.stderr]).toEqual([0, "", ""]);
+    }
+  }, 60_000);
 });
