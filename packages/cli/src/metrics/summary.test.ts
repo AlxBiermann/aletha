@@ -11,7 +11,7 @@ const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const READER = pathToFileURL(join(REPO_ROOT, "packages/cli/src/metrics/summary.ts")).href;
 const HEADER =
-  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change";
+  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd";
 
 const temps: string[] = [];
 afterEach(() => {
@@ -137,11 +137,11 @@ describe("aletha metrics summary", () => {
     expect(stdout).toBe(
       [
         HEADER,
-        "2026-11-04,5,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,",
-        "2026-11-05,5,2,1,0,0.5000,1,0.5000,0,0.0000,,,,,,,,,",
-        "2026-11-06,5,2,1,1,0.5000,1,0.5000,0,0.0000,,,,,,,,,",
-        "2026-11-07,5,1,0,1,0.0000,0,0.0000,0,0.0000,,,,,,,,,",
-        "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,",
+        "2026-11-04,5,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,",
+        "2026-11-05,5,2,1,0,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,",
+        "2026-11-06,5,2,1,1,0.5000,1,0.5000,0,0.0000,,,,,,,,,,0,",
+        "2026-11-07,5,1,0,1,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,",
+        "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,",
         "",
       ].join("\n"),
     );
@@ -212,10 +212,10 @@ describe("aletha metrics summary", () => {
     git(dir, ["tag", "early", "HEAD~3"]);
     const args = ["--until", "2026-11-08", "--window", "10", "--format", "csv"];
     expect(summary(dir, [...args, "--min-sample", "3"]).stdout.split("\n")[1]).toBe(
-      "2026-11-08,10,2,0,1,,1,,0,,,,,,,,,,",
+      "2026-11-08,10,2,0,1,,1,,0,,,,,,,,,,,0,",
     );
     expect(summary(dir, [...args, "--ref", "early"]).stdout.split("\n")[1]).toBe(
-      "2026-11-08,10,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,",
+      "2026-11-08,10,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,",
     );
   });
 
@@ -230,6 +230,37 @@ describe("aletha metrics summary", () => {
     expect([code, stdout]).toEqual([1, ""]);
     expect(stderr.startsWith(`metrics summary: ${message}`)).toBe(true);
     expect(stderr).toContain(`, got ${JSON.stringify(args[1])}\n`);
+  });
+
+  it("fills token_changes, tokens_per_change and cost_per_change_usd from the bundles' usage files", () => {
+    const dir = history();
+    const usage = (issue: number, input: number, cost: number) => ({
+      ...bundle(issue),
+      [`.aletha/evidence/${String(issue)}/usage.jsonl`]: `${JSON.stringify({
+        schema: 1,
+        session: `s${String(issue)}`,
+        harness: "claude",
+        at: "2026-11-08T08:00:00.000Z",
+        models: [{ model: "opus", input, output: 0, cacheRead: 0, cacheWrite: 0, cost }],
+      })}\n`,
+    });
+    commit(dir, "feat: c (#3)", "2026-11-08T09:00:00Z", usage(3, 300, 0.6));
+    commit(dir, "feat: d (#4)", "2026-11-08T10:00:00Z", usage(4, 101, 0.2));
+    commit(dir, "feat: e (#5)", "2026-11-08T11:00:00Z", bundle(5));
+    const day = ["--until", "2026-11-08", "--window", "1", "--days", "1"];
+    const csv = summary(dir, [...day, "--format", "csv", "--min-sample", "2"]).stdout;
+    expect(csv.split("\n")[1]?.split(",").slice(-3)).toEqual(["201", "2", "0.4000"]);
+    const text = (sample: string) =>
+      summary(dir, [...day, "--min-sample", sample])
+        .stdout.split("\n")
+        .at(-2);
+    expect(text("2")).toBe("  tokens per change 201, cost per change 0.4000 USD (2 of 3 changes)");
+    expect(text("3")).toBe(
+      "  tokens per change - (2 of 3 changes: below the minimum sample of 3 changes)",
+    );
+    expect(
+      summary(dir, ["--until", "2026-11-07", "--window", "1", "--days", "1"]).stdout,
+    ).toContain("  not measured: tokens (no change in the window has a usage file)\n");
   });
 
   it("refuses an unknown format, an unknown ref, a shallow clone and a directory outside git", () => {
@@ -394,7 +425,7 @@ describe("aletha metrics summary --github", () => {
     ];
     const file = writeSnapshot({ runs });
     const csv = summary(dir, [...range, "--format", "csv", "--github", file]);
-    expect(csvCells(csv.stdout).map((cells) => cells.slice(16))).toEqual([
+    expect(csvCells(csv.stdout).map((cells) => cells.slice(16, 19))).toEqual([
       ["", "", ""],
       ["4.0", "2.0", ""],
       ["2.0", "2.0", ""],
@@ -402,11 +433,11 @@ describe("aletha metrics summary --github", () => {
     const text = summary(dir, [...range, "--github", file]).stdout.split("\n");
     expect(text.filter((line) => / CI minutes|tokens/.test(line))).toEqual([
       "  not measured: CI minutes (the snapshot starts 2026-11-02)",
-      "  not measured: tokens (no data source; see #256)",
+      "  not measured: tokens (no change in the window has a usage file)",
       "  CI minutes 4.0, per change 2.0 (2 changes)",
-      "  not measured: tokens (no data source; see #256)",
+      "  not measured: tokens (no change in the window has a usage file)",
       "  CI minutes 2.0, per change 2.0 (1 changes)",
-      "  not measured: tokens (no data source; see #256)",
+      "  not measured: tokens (no change in the window has a usage file)",
     ]);
     const json = summary(dir, [...range, "--github", file, "--format", "json"]);
     const { rows } = JSON.parse(json.stdout) as { rows: Record<string, unknown>[] };
@@ -425,7 +456,7 @@ describe("aletha metrics summary --github", () => {
       expect(stdout).not.toMatch(/flake rate \d|"ci_runs": \d/);
     }
     expect(summary(dir, [...range, "--format", "csv"]).stdout.split("\n")[2]).toBe(
-      "2026-11-03,2,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,",
+      "2026-11-03,2,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,,0,",
     );
     expect(summary(dir, ["--until", "2026-11-03", "--window", "2"]).stdout).toBe(
       [
@@ -438,7 +469,7 @@ describe("aletha metrics summary --github", () => {
         "  not measured: flake rate (needs a GitHub snapshot)",
         "  not measured: lead time (needs a GitHub snapshot)",
         "  not measured: CI minutes (needs a GitHub snapshot)",
-        "  not measured: tokens (no data source; see #256)",
+        "  not measured: tokens (no change in the window has a usage file)",
         "",
       ].join("\n"),
     );

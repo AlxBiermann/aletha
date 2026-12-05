@@ -336,6 +336,21 @@ describe("parseLevelTable", () => {
       "demotion.when.0.reads: no level criterion reads token cost (#256)",
     ],
     [
+      "a criterion that reads the cost per change",
+      changed((draft) => {
+        revertMeasure(draft).reads = "cost_per_change_usd";
+      }),
+      "levels.3.criteria.0.measure.reads: no level criterion reads token cost (#256)",
+    ],
+    [
+      "a demotion trigger that reads the changes with tokens",
+      changed((draft) => {
+        const trigger = draft.demotion.when[0];
+        if (trigger) trigger.reads = "token_changes";
+      }),
+      "demotion.when.0.reads: no level criterion reads token cost (#256)",
+    ],
+    [
       "a demotion target that is no level of the table",
       changed((draft) => {
         draft.demotion.to = 7;

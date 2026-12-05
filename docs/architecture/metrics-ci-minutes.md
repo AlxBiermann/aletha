@@ -3,8 +3,8 @@
 `--github <file>` on `metrics changes` and `metrics summary` (core:
 `packages/core/src/metrics-ci.ts`, pure; the jobs come from `metrics fetch`,
 `packages/cli/src/metrics/jobs.ts`). PRD: cost per merged PR is "tokens plus compute"; this is the
-compute part, and only the compute that ran on GitHub Actions. Tokens have no data source (#256):
-`tokens` and `tokens_per_change` stay empty.
+compute part, and only the compute that ran on GitHub Actions. The token part comes from the
+bundles' usage files (#636; [Metrics](metrics.md), [Usage](usage.md)).
 
 - **CI minute**: runner time, not billed time. A job counts `completedAt − startedAt` in whole
   seconds (a fraction of a second is dropped; a job that completed before it started counts 0);

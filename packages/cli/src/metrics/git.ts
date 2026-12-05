@@ -137,16 +137,22 @@ function treeEntry(line: string, dir: string): (BundleEntry & { oid: string }) |
 
 /**
  * The bundle in folder `dir` (`<root><N>/`) at commit `sha`: the entries of the folder
- * (`git ls-tree`) and the text of its `evidence.json` (`git cat-file blob`, which never runs a
- * textconv or filter); null without one.
+ * (`git ls-tree`), the text of its `evidence.json` and of its `usage.jsonl` when it has one (#636;
+ * `git cat-file blob`, which never runs a textconv or filter); null without `evidence.json`.
  */
 export function readBundleAt(sha: string, dir: string, cwd: string): BundleFiles | null {
   const listing = git(["ls-tree", "-z", "--full-tree", sha, "--", dir], cwd) ?? "";
   const found = listing.split("\0").flatMap((line) => treeEntry(line, dir) ?? []);
-  const bundle = found.find(({ name, isFile }) => name === "evidence.json" && isFile);
+  const file = (name: string) => found.find((entry) => entry.name === name && entry.isFile);
+  const bundle = file("evidence.json");
   if (bundle === undefined) return null;
+  const usage = file("usage.jsonl");
   const entries = found.map(({ name, isFile }) => ({ name, isFile }));
-  return { text: git(["cat-file", "blob", bundle.oid], cwd) ?? "", entries };
+  return {
+    text: git(["cat-file", "blob", bundle.oid], cwd) ?? "",
+    entries,
+    usage: usage === undefined ? null : (git(["cat-file", "blob", usage.oid], cwd) ?? null),
+  };
 }
 
 /** One regular file in the tree of a commit: its repo-relative path, blob id and size in bytes. */

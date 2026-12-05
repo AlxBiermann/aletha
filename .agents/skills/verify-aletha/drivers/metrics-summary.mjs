@@ -21,12 +21,12 @@ export const fixtures = [
 ];
 
 const HEADER =
-  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change";
+  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd";
 const NOT_MEASURED = [
   "  not measured: flake rate (needs a GitHub snapshot)",
   "  not measured: lead time (needs a GitHub snapshot)",
   "  not measured: CI minutes (needs a GitHub snapshot)",
-  "  not measured: tokens (no data source; see #256)",
+  "  not measured: tokens (no change in the window has a usage file)",
 ];
 const SNAPSHOT_LINE =
   "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z; not compared: no GitHub origin remote";
@@ -34,9 +34,11 @@ const TOKENS = NOT_MEASURED[3];
 
 /**
  * A CSV row: the ten git columns, the three flake-rate, three lead-time and two CI-minutes
- * columns, then the empty `tokens_per_change`.
+ * columns, then the token columns of a window without usage files: `tokens_per_change` empty,
+ * `token_changes` 0, `cost_per_change_usd` empty.
  */
-const csvRow = (git, ci, lead, minutes) => [...git, ...ci, ...lead, ...minutes, ""].join(",");
+const csvRow = (git, ci, lead, minutes) =>
+  [...git, ...ci, ...lead, ...minutes, "", "0", ""].join(",");
 
 /** Copies the fixture bundle of `issue` into `.aletha/evidence/<issue>/` of `repo`. */
 function addBundle(repo, issue) {
@@ -89,11 +91,11 @@ export default function drive() {
     exit: 0,
     out: [
       HEADER,
-      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,",
-      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,",
-      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,",
-      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,",
-      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,",
+      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,",
+      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,",
+      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,",
+      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,,0,",
+      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,",
       "",
     ].join("\n"),
   });
@@ -179,6 +181,8 @@ export default function drive() {
             ci_minutes: null,
             ci_minutes_per_change: null,
             tokens_per_change: null,
+            token_changes: 0,
+            cost_per_change_usd: null,
           },
         ],
       },
@@ -375,6 +379,8 @@ function driveGithub(repo, head) {
             ci_minutes: 53.1,
             ci_minutes_per_change: 53.1,
             tokens_per_change: null,
+            token_changes: 0,
+            cost_per_change_usd: null,
           },
         ],
       },
