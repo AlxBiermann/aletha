@@ -143,6 +143,12 @@ type OmpHandler = (
 ) => OmpResult;
 type OmpExtension = (pi: { on: (event: string, handler: OmpHandler) => void }) => void;
 
+/** What the planned omp module's `tool_result` handler takes and returns. */
+type OmpEditHandler = (
+  event: { toolName: string; input: unknown; isError: boolean },
+  ctx: { cwd: string },
+) => { additionalContext: string } | undefined;
+
 /** Loads the module at `file` as omp does and returns the handlers it registers, by event. */
 async function ompHandlers(file: string): Promise<Map<string, OmpHandler>> {
   // Dynamic on purpose: the module is the file this test wrote, loaded the way omp loads it.
@@ -189,25 +195,108 @@ describe("planStopHook: the planned omp module", () => {
     const usage = readFileSync(join(dir, ".aletha/evidence/7/usage.jsonl"), "utf8");
     expect(JSON.parse(usage)).toMatchObject({ session: "s1", harness: "omp" });
   });
+});
 
-  it("holds a fresh stop when the command gives no verdict, and lets a continued one end", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "aletha-init-hooks-"));
-    dirs.push(dir);
-    const plan = planStopHook({ harness: "omp", cli: "exit 3 #", existing: null });
-    const file = join(dir, "aletha.ts");
-    writeFileSync(file, plan.content);
-    const handler = await ompStopHandler(file);
-    const ctx = {
-      cwd: dir,
-      sessionManager: { getSessionId: () => "s1", getSessionFile: () => undefined },
-    };
+/** More than a pipe holds: a command that never reads its stdin leaves the write to fail (EPIPE). */
+const LARGE = "x".repeat(1 << 20);
 
-    expect(handler({ stop_hook_active: false }, ctx)).toEqual({
+/**
+ * The omp module planned for `cli`, written to a fresh directory; `limit` cuts the named timeout
+ * to a few milliseconds so a run that outlasts it ends without a status. Returns its handlers.
+ */
+async function plannedHandlers(
+  cli: string,
+  limit?: "TIMEOUT_MS" | "EDIT_TIMEOUT_MS",
+): Promise<{ dir: string; stop: OmpHandler; edit: OmpEditHandler }> {
+  const dir = mkdtempSync(join(tmpdir(), "aletha-init-hooks-"));
+  dirs.push(dir);
+  let content = planStopHook({ harness: "omp", cli, existing: null }).content;
+  if (limit !== undefined) {
+    const line = new RegExp(`^const ${limit} = \\d+;$`, "m");
+    expect(content).toMatch(line);
+    content = content.replace(line, `const ${limit} = 200;`);
+  }
+  const file = join(dir, "aletha.ts");
+  writeFileSync(file, content);
+  const handlers = await ompHandlers(file);
+  const stop = handlers.get("session_stop");
+  const edit = handlers.get("tool_result");
+  if (stop === undefined || edit === undefined) throw new Error(`${file}: a handler is missing`);
+  return { dir, stop, edit: edit as unknown as OmpEditHandler };
+}
+
+describe("the planned omp module: a run that gives no verdict", () => {
+  const session = (dir: string, file = LARGE) => ({
+    cwd: dir,
+    sessionManager: { getSessionId: () => "s1", getSessionFile: () => file },
+  });
+  const gate = (cli: string) =>
+    `The Aletha stop gate (${cli} hook stop --harness omp) gave no verdict: `;
+  const editHook = (cli: string) =>
+    `The Aletha edit hook (${cli} hook edit --harness omp) gave no answer: `;
+
+  it("stop without a verdict: a fresh stop is held with the exit code and output, never EPIPE; a continued one ends", async () => {
+    const cli = "echo broken >&2; exit 3 #";
+    const { dir, stop } = await plannedHandlers(cli);
+    // The command exits without reading the megabyte of input: writing the rest of it fails.
+    expect(stop({ stop_hook_active: false }, session(dir))).toEqual({
       continue: true,
-      additionalContext:
-        "The Aletha stop gate (exit 3 # hook stop --harness omp) gave no verdict: exit 3\n(no output)",
+      additionalContext: `${gate(cli)}exit 3\nbroken`,
     });
-    expect(handler({ stop_hook_active: true }, ctx)).toBeUndefined();
+    expect(stop({ stop_hook_active: true }, session(dir))).toBeUndefined();
+    const quiet = await plannedHandlers("exit 3 #");
+    expect(quiet.stop({ stop_hook_active: false }, session(quiet.dir, "s.jsonl"))).toEqual({
+      continue: true,
+      additionalContext: `${gate("exit 3 #")}exit 3\n(no output)`,
+    });
+  });
+
+  it("stop without a verdict and without a status: the error of a timeout or a failed spawn, the signal of a kill", async () => {
+    const slow = await plannedHandlers("exec sleep 5 #", "TIMEOUT_MS");
+    expect(slow.stop({ stop_hook_active: false }, session(slow.dir))?.additionalContext).toBe(
+      `${gate("exec sleep 5 #")}spawnSync /bin/sh ETIMEDOUT`,
+    );
+    const { dir, stop } = await plannedHandlers("exit 3 #");
+    expect(
+      stop({ stop_hook_active: false }, session(join(dir, "missing")))?.additionalContext,
+    ).toBe(`${gate("exit 3 #")}spawnSync /bin/sh ENOENT`);
+  });
+
+  it("stop without a verdict, killed while its input is written: the signal, not the EPIPE beside it", async () => {
+    const { dir, stop } = await plannedHandlers("kill -9 $$ #");
+    expect(stop({ stop_hook_active: false }, session(dir))?.additionalContext).toBe(
+      `${gate("kill -9 $$ #")}killed by SIGKILL`,
+    );
+  });
+
+  it("edit and stop without a verdict: the cause keeps the last 20 lines and 2000 characters of the output", async () => {
+    const lines = "seq 30; exit 3 #";
+    const many = await plannedHandlers(lines);
+    const event = { toolName: "edit", input: { path: "a.ts" }, isError: false };
+    const last = Array.from({ length: 20 }, (_, i) => String(i + 11)).join("\n");
+    expect(many.edit(event, { cwd: many.dir })?.additionalContext).toBe(
+      `${editHook(lines)}exit 3\n[earlier output cut]\n${last}`,
+    );
+    const wide = "printf '%3000s' | tr ' ' y; exit 3 #";
+    const long = await plannedHandlers(wide);
+    expect(long.stop({ stop_hook_active: false }, session(long.dir))?.additionalContext).toBe(
+      `${gate(wide)}exit 3\n[earlier output cut]\n${"y".repeat(2000)}`,
+    );
+  });
+
+  it("edit without a verdict: the exit code and output, never EPIPE; a timeout's error; nothing for exit 0", async () => {
+    const cli = "echo broken >&2; exit 3 #";
+    const { dir, edit } = await plannedHandlers(cli);
+    const event = { toolName: "edit", input: { path: LARGE }, isError: false };
+    expect(edit(event, { cwd: dir })).toEqual({
+      additionalContext: `${editHook(cli)}exit 3\nbroken`,
+    });
+    const slow = await plannedHandlers("exec sleep 5 #", "EDIT_TIMEOUT_MS");
+    expect(slow.edit(event, { cwd: slow.dir })).toEqual({
+      additionalContext: `${editHook("exec sleep 5 #")}spawnSync /bin/sh ETIMEDOUT`,
+    });
+    const clean = await plannedHandlers("true #");
+    expect(clean.edit(event, { cwd: clean.dir })).toBeUndefined();
   });
 });
 
@@ -274,10 +363,7 @@ describe("planEditHook: the planned omp module's edit handler", () => {
 
   it("hands back the findings of an edit or write, nothing for a clean file, a failed edit or another tool", async () => {
     const { dir, file } = editRepo("omp");
-    const handler = (await ompHandlers(file)).get("tool_result") as unknown as (
-      event: { toolName: string; input: unknown; isError: boolean },
-      ctx: { cwd: string },
-    ) => { additionalContext: string } | undefined;
+    const handler = (await ompHandlers(file)).get("tool_result") as unknown as OmpEditHandler;
     const ctx = { cwd: dir };
     const edited = (toolName: string, path: string, isError = false) =>
       handler({ toolName, input: { path }, isError }, ctx);
