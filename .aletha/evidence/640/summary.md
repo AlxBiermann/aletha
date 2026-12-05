@@ -17,7 +17,7 @@ Ticket sessions recorded their token usage only when they stopped, and a session
 
 ## Risks and deviations
 
-- Outside Scope, unavoidable: `packages/cli/src/hook/index.ts` re-exports `recordUsage` and `localUsagePath`, because the `cli-module-entry` boundary lets `usage/` reach `hook/` only through its `index.ts`; so the `hook-stop` feature map (`.agents/skills/verify-aletha/features/hook-stop.md`) changed too and was driven again.
+- Outside Scope, unavoidable: `packages/cli/src/hook/index.ts` re-exports `recordUsage` and `localUsagePath`, because the `cli-module-entry` boundary lets `usage/` reach `hook/` only through its `index.ts`; so the feature maps covering it, `hook-stop.md` and `hook-edit.md` in `.agents/skills/verify-aletha/features/`, changed too and both were driven again.
 - `program.ts` gets an import line besides its one registration line.
 - No feature map or driver covers `aletha usage record` yet: a new map would need a driver under `.agents/skills/verify-aletha/drivers/`, outside Scope.
 - In the main checkout every session of that directory written in the window counts, also one that began earlier for other work or an orchestrator's; linked worktrees are not affected. Subagent session files (stored in a session's subfolder) are not read; they still record through the hook.
