@@ -1,3 +1,4 @@
+import { isAbsolute, resolve } from "node:path";
 import { GATE_CONFIG_PATH, hasEdit } from "@aletha/core";
 import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
 import { hookObject } from "./codecs.ts";
@@ -87,11 +88,18 @@ function payloadPaths(payload: unknown): string[] {
   );
 }
 
+/** The session's working directory in an omp event: `cwd` when it is an absolute path, else none. */
+function sessionCwd(input: Readonly<Record<string, unknown>>): string | undefined {
+  const [cwd] = stringAt(input, "cwd");
+  return cwd !== undefined && isAbsolute(cwd) ? cwd : undefined;
+}
+
 /**
  * omp's `tool_result` event as `.omp/hooks/pre/aletha.ts` passes it on: `toolName`, `isError`,
  * and the paths in `input.path` and `input.paths` (omp derives them for an `edit`, hooks.md),
- * else the file headers of the `input.input` payload. Context is `{ additionalContext }`; `{}`
- * says nothing.
+ * else the file headers of the `input.input` payload. Relative paths resolve against `cwd`, the
+ * session's working directory, when it is an absolute path; else they stay as given. Context is
+ * `{ additionalContext }`; `{}` says nothing.
  */
 const omp: EditCodec = {
   parse(stdin) {
@@ -104,7 +112,9 @@ const omp: EditCodec = {
     const listed = Array.isArray(args.paths) ? args.paths : [];
     const paths = listed.filter((path): path is string => typeof path === "string" && path !== "");
     const named = [...stringAt(args, "path"), ...paths];
-    return [...new Set(named.length > 0 ? named : payloadPaths(args.input))];
+    const cwd = sessionCwd(input);
+    const edited = named.length > 0 ? named : payloadPaths(args.input);
+    return [...new Set(cwd === undefined ? edited : edited.map((path) => resolve(cwd, path)))];
   },
   render: (context) =>
     `${JSON.stringify(context === null ? {} : { additionalContext: context })}\n`,

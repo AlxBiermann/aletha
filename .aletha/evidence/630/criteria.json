@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 630,
+  "hash": "c36f87be64f31feef7041bfd2962c0a6ee63892ce1925a056a0bc0f3615be380",
+  "criteria": "- [ ] **P1** A relative header path with a subdirectory `cwd` gets the findings of the file in that subdirectory, and a `cwd` that is no absolute path is ignored: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/edit.test.ts -t \"cwd\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The module `aletha init` writes sends the session's cwd to the edit hook: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-hooks.test.ts -t \"edit\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-05",
+  "changes": []
+}

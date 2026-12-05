@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "issue": 630,
+  "reviewer": "omp task Review630",
+  "changedHash": "2c76a6247322e3da7657ba8f6360ca11596dd5a66c553e8ec0b9cd197441b44c",
+  "verdict": "approve",
+  "findings": [
+    {"severity": "minor", "file": ".aletha/evidence/630/summary.md", "line": null, "summary": "Summary claimed a fix no live wiring delivers after merge", "resolution": "fixed"},
+    {"severity": "minor", "file": "docs/architecture/hook-edit.md", "line": null, "summary": "Doc implied the init module hits the cwd mismatch", "resolution": "fixed"},
+    {"severity": "nit", "file": ".agents/skills/verify-aletha/features/hook-edit.md", "line": null, "summary": "New map claim without a driver case; edited lines not re-wrapped", "resolution": "fixed"},
+    {"severity": "nit", "file": "packages/cli/src/hook/edit.test.ts", "line": null, "summary": "Collapsing duplicates after resolving was untested", "resolution": "fixed"}
+  ]
+}

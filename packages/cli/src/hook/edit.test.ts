@@ -90,6 +90,31 @@ describe("hook edit: codecs", () => {
     expect(parse(ompInput("edit", { input: "PUT 1.=1:\n+[not#ABCD] a header\n" }))).toEqual([]);
   });
 
+  it("omp: resolves relative header and derived paths against an absolute cwd; ignores a cwd that is no absolute path", () => {
+    const { parse } = EDIT_CODECS.omp;
+    const event = (input: object, cwd: unknown) =>
+      JSON.stringify({ toolName: "edit", input, isError: false, cwd });
+    const hashline = "[src/a.ts#1A2B]\nPUT 1.=1:\n+x\n[/abs/b.ts#C3D4]\nCUT 2.=3\n";
+    expect(parse(event({ input: hashline }, "/r/pkg"))).toEqual(["/r/pkg/src/a.ts", "/abs/b.ts"]);
+    expect(parse(event({ path: "a.ts", paths: ["/x/b.ts"] }, "/r"))).toEqual([
+      "/r/a.ts",
+      "/x/b.ts",
+    ]);
+    for (const cwd of ["pkg", "", 3, null, ["/r"]]) {
+      expect(parse(event({ input: hashline }, cwd))).toEqual(["src/a.ts", "/abs/b.ts"]);
+    }
+  });
+
+  it("omp: a relative path and the same absolute path under cwd count once", () => {
+    const event = JSON.stringify({
+      toolName: "edit",
+      input: { path: "a.ts", paths: ["/r/a.ts"] },
+      isError: false,
+      cwd: "/r",
+    });
+    expect(EDIT_CODECS.omp.parse(event)).toEqual(["/r/a.ts"]);
+  });
+
   it("renders context in each harness's field, and silence as its empty answer", () => {
     expect(EDIT_CODECS.claude.render("ctx")).toBe(
       '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"ctx"}}\n',
@@ -202,5 +227,20 @@ describe("hook edit: the case table", () => {
       stdout: "",
       stderr: "",
     });
+  });
+
+  it("omp: a relative header path with a subdirectory cwd gets the findings of the file in that subdirectory", async () => {
+    const dir = repo();
+    const edit = (cwd: unknown) =>
+      JSON.stringify({
+        toolName: "edit",
+        input: { input: "[todo.txt#1A2B]\nPUT 1.=1:\n+x\n" },
+        isError: false,
+        cwd,
+      });
+    const out = await hook("omp", edit(join(dir, "src")), undefined, dir);
+    expect(out.stdout).toContain("src/todo.txt: a TODO");
+    // A relative cwd is ignored: `todo.txt` names no file under the hook's directory.
+    expect(await hook("omp", edit("src"), undefined, dir)).toEqual({ stdout: "{}\n", stderr: "" });
   });
 });

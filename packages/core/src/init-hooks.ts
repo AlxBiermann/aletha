@@ -330,7 +330,13 @@ export default function aletha(pi: ExtensionAPI): void {
   // After an edit or write: the findings on the edited files as context; never a block.
   pi.on("tool_result", (event, ctx) => {
     if (!EDIT_TOOLS.has(event.toolName)) return undefined;
-    const input = { toolName: event.toolName, input: event.input, isError: event.isError };
+    const input = {
+      toolName: event.toolName,
+      input: event.input,
+      isError: event.isError,
+      // The session's directory, where the relative paths of the edit payload resolve (#630).
+      cwd: ctx.cwd,
+    };
     const result = spawnSync(EDIT_COMMAND, {
       shell: true,
       cwd: ctx.cwd,
