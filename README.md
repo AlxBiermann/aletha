@@ -87,7 +87,7 @@ The MVP covers levels 0 to 2. Everything below runs from the sources in this rep
 | Module     | What it does                                                                                                                                                                                      | Commands and packages                                                             |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | Verify     | A generated `verify-<app>` skill launches the app, drives real user paths in a browser and collects evidence. A feature map says what each path covers and goes red when code changes without it. | `aletha verify`, `aletha drive`, `aletha map`, `aletha evidence`, `aletha skills` |
-| Guardrails | Lint presets for React, Electron, Node and tests whose messages name the fix; a baseline of existing violations that may only shrink.                                                             | `@aletha/eslint-plugin`, `aletha ratchet`                                         |
+| Guardrails | Lint presets for React, Electron, Node and tests whose messages name the fix; a baseline of existing violations that may only shrink.                                                             | `eslint-plugin-aletha`, `aletha ratchet`                                          |
 | Loop       | The correction queue: record mistakes, collect them from history and GitHub reviews, find classes, prove a proposed check.                                                                        | `aletha correct`                                                                  |
 | Gates      | Sets a repository up, runs the checks of `.aletha/gate.json`, stop hooks for Claude Code, Cursor, Codex and omp, the pull-request workflow, protected paths.                                      | `aletha init`, `aletha gate`, `aletha hook`, `aletha policy`                      |
 | Cockpit    | Levels and metrics on the command line: revert rate, evidence share, flake rate, lead time, CI minutes.                                                                                           | `aletha level`, `aletha metrics`                                                  |
@@ -139,8 +139,10 @@ package ends them (#653):
   default the package manager's form (`pnpm exec aletha`), which needs a package. `--cli aletha`
   writes `aletha` instead (stop hook `aletha hook stop --harness claude`); those hooks and checks
   then work only on machines with this launcher, not in CI.
-- `@aletha/eslint-plugin` cannot be installed elsewhere without a package, so the guardrail
-  presets, and the `ratchet` check `init` sets up with them, do not run there.
+- The ESLint plugin is prepared as the npm package `eslint-plugin-aletha` (the workspace package
+  `@aletha/eslint-plugin`; `node tools/package.mjs --out <dir>` writes it) but not published yet,
+  and `aletha init` writes a ratchet config that imports it by that name. Until #653 publishes it,
+  the guardrail presets, and the `ratchet` check `init` sets up with them, do not run elsewhere.
 
 ## Repository layout
 

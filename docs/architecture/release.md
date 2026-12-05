@@ -33,8 +33,11 @@
   at all; the same `README.md`, `LICENSE` and `NOTICE`; and a `package.json` with `name`, the
   CLI's `version`, `type: "module"`, `exports: "./index.mjs"`, `peerDependencies`
   `{ "eslint": ">=10" }`, `engines`, `license`, `repository`, `homepage` and a `files` list naming
-  exactly these entries. The bundle inlines the workspace manifest, so the plugin's `meta` still
-  says `@aletha/eslint-plugin` `0.0.0`, as the vendored bundle does.
+  exactly these entries. The plugin's `meta` is `name: "eslint-plugin-aletha"` (a constant in
+  `packages/eslint-plugin/src/index.ts`) and the `version` of `packages/eslint-plugin/package.json`,
+  inlined by the bundle. ESLint 10 puts `meta.name@meta.version` into its `--cache` key, so that
+  version must be the CLI's: `tools/package.mjs` refuses to build when the two differ, and the test
+  imports the built `index.mjs` and holds its `meta` to the published name and version.
 - **How it is tested.** `tools/package.test.mjs` packs the package with `npm pack`, installs the
   tarball with `npm install --offline` into an empty temp project (an npm cache of its own, no
   network: the tarball has no dependency to fetch), and runs the installed `aletha`:

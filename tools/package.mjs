@@ -136,15 +136,27 @@ function writeOne(dir, pkg, version, root) {
   writeFileSync(join(dir, "package.json"), `${JSON.stringify(pkg.manifest(version), null, 2)}\n`);
 }
 
+/** The `version` of the workspace manifest `packages/<name>/package.json` of the repo at `root`. */
+const versionOf = (root, name) =>
+  JSON.parse(readFileSync(join(root, "packages", name, "package.json"), "utf8")).version;
+
 /**
  * Writes the packages of the repo at `root` into `<out>/aletha/` and `<out>/eslint-plugin-aletha/`:
- * `{ dirs, version }` (`dirs` in that order), or `{ error }` with nothing written.
+ * `{ dirs, version }` (`dirs` in that order), or `{ error }` with nothing written. Both carry the
+ * CLI's version; the plugin's workspace manifest must say the same, since its bundle reports that
+ * one as `meta.version`, which ESLint puts into its cache key.
  */
 export function writePackage(out, root = ROOT) {
   const dirs = PACKAGES.map(({ name }) => join(out, name));
   const taken = dirs.find((dir) => existsSync(dir));
   if (taken !== undefined) return { error: `${taken} exists; remove it or choose another --out` };
-  const { version } = JSON.parse(readFileSync(join(root, "packages/cli/package.json"), "utf8"));
+  const version = versionOf(root, "cli");
+  const plugin = versionOf(root, "eslint-plugin");
+  if (plugin !== version) {
+    return {
+      error: `packages/eslint-plugin/package.json: version ${plugin} is not the CLI's ${version}; set it to ${version}`,
+    };
+  }
   const { built, error } = buildAll(root);
   if (error !== undefined) return { error };
   built.forEach((pkg, index) => writeOne(dirs[index], pkg, version, root));

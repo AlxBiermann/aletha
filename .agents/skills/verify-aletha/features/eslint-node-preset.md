@@ -7,7 +7,7 @@ covers:
   - "packages/eslint-plugin/src/rules/no-imperative-timers*"
   - "fixtures/eslint-plugin/node/**"
   - "fixtures/eslint-plugin/node-preset.config.mjs"
-last_verified: 2026-11-23
+last_verified: 2026-12-05
 status: verified
 ---
 
@@ -15,8 +15,9 @@ status: verified
 
 ## Sub-features
 
-- `@aletha/eslint-plugin` (`packages/eslint-plugin/src/index.ts`, default export) is an ESLint 10
-  plugin: `meta` (`name`, `version` from its `package.json`), `rules`, `configs.node`,
+- `@aletha/eslint-plugin` (`packages/eslint-plugin/src/index.ts`, default export; published as
+  `eslint-plugin-aletha`) is an ESLint 10 plugin: `meta` (`name` `eslint-plugin-aletha`, the
+  npm name, and `version` from its `package.json`), `rules`, `configs.node`,
   `configs.react` (feature `eslint-react-preset`), `configs.electron` (feature
   `eslint-electron-preset`) and `configs.test` (feature `eslint-test-preset`). `configs.node` is
   a flat config named `aletha/node` that registers the plugin as `aletha` and sets

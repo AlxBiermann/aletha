@@ -4,12 +4,13 @@ The ESLint plugin can now be published as `eslint-plugin-aletha`, because the np
 
 ## Changes
 
-- `tools/package.mjs` writes a second package, `eslint-plugin-aletha` (the CLI's version, `type: "module"`, `exports: "./index.mjs"`, `peerDependencies` `eslint >=10`, `engines.node >=24`, license, repository, and a `files` list naming exactly its entries). An existing folder of either package is refused, and a failed build writes neither.
-- `tools/promote.mjs` exports the plugin build as `PLUGIN_BUILD`, the same way #651 exported `CLI_BUNDLE`. The bytes don't change: a fresh build with it matches `tools/vendor/eslint-plugin.mjs` exactly.
+- `tools/package.mjs` writes a second package, `eslint-plugin-aletha` (the CLI's version, `type: "module"`, `exports: "./index.mjs"`, `peerDependencies` `eslint >=10`, `engines.node >=24`, license, repository, and a `files` list naming exactly its entries). An existing folder of either package is refused, and so is a plugin workspace version other than the CLI's; a failed build writes neither.
+- The plugin's `meta` is now `{ name: "eslint-plugin-aletha", version: "0.1.0" }`: a name constant in `packages/eslint-plugin/src/index.ts`, and `packages/eslint-plugin/package.json` bumped to the CLI's `0.1.0`. ESLint 10 keys its `--cache` on `meta.name@meta.version`, so a user's cache now goes stale on every upgrade. The test imports the built `index.mjs` and checks its `meta` against the published manifest.
+- `tools/promote.mjs` exports the plugin build as `PLUGIN_BUILD`, the same way #651 exported `CLI_BUNDLE`.
 - `tools/package.test.mjs` packs the plugin and checks its tarball's files and manifest. It then installs the tarball offline next to this repo's own `eslint`, linked in. ESLint there lints `fixtures/eslint-plugin/node/` with the `node` preset and must report the same messages, rule ids and positions as the sources.
 - `aletha init` imports the plugin as `eslint-plugin-aletha` (`PLUGIN` in `packages/cli/src/init/setup/plan.ts`). A new test checks that no file `init` writes, and none of its output, names `@aletha/eslint-plugin`.
 - The init driver checks the ratchet config's import line, and the feature map `init` describes it.
-- Docs: `release.md` describes the plugin package, `eslint-plugin.md` the published name, and `init.md` and `init-gate.md` the new import.
+- Docs: `release.md` describes the plugin package, `eslint-plugin.md` the published name, and `init.md` and `init-gate.md` the new import. `README.md`, which npm shows for both packages, names `eslint-plugin-aletha` as the npm package.
 
 ## After merge
 
@@ -18,9 +19,13 @@ The ESLint plugin can now be published as `eslint-plugin-aletha`, because the np
 
 ## Risks and deviations
 
-- `tools/promote.mjs` is outside the ticket's Scope. The plugin package can only reuse promote's build by exporting it there (`PLUGIN_BUILD`), so this file could not be left out. No bundle byte changes.
-- The plugin bundle inlines the workspace manifest, so the published plugin's `meta` says `@aletha/eslint-plugin` `0.0.0`, the same as the vendored bundle. ESLint does not use `meta.name` to resolve the plugin.
-- `tools/vendor/aletha.mjs` is not re-promoted, so the vendored CLI still writes `@aletha/eslint-plugin` until the next promote. It was already behind the sources on `main` (#651).
+- Outside the ticket's Scope:
+  - `tools/promote.mjs`: exporting `PLUGIN_BUILD` is the only way to reuse promote's build. The export itself changes no bundle byte.
+  - `packages/eslint-plugin/src/index.ts`, `packages/eslint-plugin/src/plugin.test.ts` and `packages/eslint-plugin/package.json`: the plugin's `meta`, at review request.
+  - `README.md`: it becomes the npm readme of both packages.
+  - The feature maps `eslint-node-preset` (it covers the changed plugin files) and `eslint-test-preset` (its consumer example now imports `eslint-plugin-aletha`). Both drives pass.
+- `tools/vendor/eslint-plugin.mjs` is not re-promoted (#655 promotes). Until then it still reports `meta` `@aletha/eslint-plugin` `0.0.0`. `pnpm promote --check` names both vendored bundles, and the drive `eslint-plugin-bundle` fails on `exports` (only `meta` differs; every fixture's messages are identical), as its map says a bundle that lags the sources does. The driver was left as it is, so the comparison stays strict.
+- `tools/vendor/aletha.mjs` is not re-promoted either, so the vendored CLI still writes `@aletha/eslint-plugin` until the next promote. It was already behind the sources on `main` (#651).
 - The workspace package keeps its name `@aletha/eslint-plugin`, and this repo's own ESLint config still loads the vendored bundle.
 - `tools/` is protected, so this PR waits for a human merge.
 

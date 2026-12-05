@@ -3,7 +3,7 @@ covers:
   - "packages/eslint-plugin/src/rules/no-flake-workarounds*"
   - "fixtures/eslint-plugin/test/**"
   - "fixtures/eslint-plugin/test-preset.config.mjs"
-last_verified: 2026-11-24
+last_verified: 2026-12-05
 status: verified
 ---
 
@@ -93,7 +93,7 @@ status: verified
 A consumer's flat config adds the preset for its test files and runner configs:
 
     import tseslint from "typescript-eslint";
-    import aletha from "@aletha/eslint-plugin";
+    import aletha from "eslint-plugin-aletha";
 
     export default [
       { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } },
