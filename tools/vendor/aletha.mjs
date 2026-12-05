@@ -2964,6 +2964,7 @@ var package_default = {
 	name: "@aletha/cli",
 	version: "0.0.0",
 	"private": true,
+	license: "Apache-2.0",
 	type: "module",
 	exports: { ".": "./src/index.ts" },
 	bin: { "aletha": "./src/bin.ts" },
@@ -13246,7 +13247,13 @@ export default function aletha(pi: ExtensionAPI): void {
   // After an edit or write: the findings on the edited files as context; never a block.
   pi.on("tool_result", (event, ctx) => {
     if (!EDIT_TOOLS.has(event.toolName)) return undefined;
-    const input = { toolName: event.toolName, input: event.input, isError: event.isError };
+    const input = {
+      toolName: event.toolName,
+      input: event.input,
+      isError: event.isError,
+      // The session's directory, where the relative paths of the edit payload resolve (#630).
+      cwd: ctx.cwd,
+    };
     const result = spawnSync(EDIT_COMMAND, {
       shell: true,
       cwd: ctx.cwd,
@@ -22505,6 +22512,11 @@ function payloadPaths(payload) {
 	if (typeof payload !== "string") return [];
 	return [...payload.matchAll(PAYLOAD_PATHS)].flatMap(([, hashline, patch]) => [hashline, patch].filter((path) => path !== void 0 && path.trim() !== ""));
 }
+/** The session's working directory in an omp event: `cwd` when it is an absolute path, else none. */
+function sessionCwd(input) {
+	const [cwd] = stringAt(input, "cwd");
+	return cwd !== void 0 && isAbsolute(cwd) ? cwd : void 0;
+}
 /** The post-edit codec of each harness. */
 const EDIT_CODECS = {
 	claude,
@@ -22516,7 +22528,9 @@ const EDIT_CODECS = {
 			const args = objectOf(input.input);
 			const paths = (Array.isArray(args.paths) ? args.paths : []).filter((path) => typeof path === "string" && path !== "");
 			const named = [...stringAt(args, "path"), ...paths];
-			return [...new Set(named.length > 0 ? named : payloadPaths(args.input))];
+			const cwd = sessionCwd(input);
+			const edited = named.length > 0 ? named : payloadPaths(args.input);
+			return [...new Set(cwd === void 0 ? edited : edited.map((path) => resolve(cwd, path)))];
 		},
 		render: (context) => `${JSON.stringify(context === null ? {} : { additionalContext: context })}\n`
 	}
