@@ -147,8 +147,8 @@ export interface BundleEntry {
 export interface BundleFiles {
   readonly text: string;
   readonly entries: readonly BundleEntry[];
-  /** The folder's `usage.jsonl` text (#635), when it has one. */
-  readonly usage?: string | null;
+  /** Reads the folder's usage file (#635) on demand; null without one. Called for passing bundles. */
+  readonly usage?: () => string | null;
 }
 
 /** A ticket's bundle in a commit's tree: its issue `N` and the root (`EVIDENCE_ROOTS`) it sits under. */
@@ -382,7 +382,7 @@ function evidenceOf(commit: LoggedCommit, read: BundleReader, roots: readonly st
   );
   const checked = changed.map((bundle) => {
     const files = read(commit.sha, evidenceDir(bundle.issue, bundle.root));
-    return { issue: bundle.issue, usage: files?.usage ?? null, ...checkBundle(bundle, files) };
+    return { issue: bundle.issue, usage: files?.usage, ...checkBundle(bundle, files) };
   });
   const passing = checked.filter(({ passes }) => passes);
   const evidence: EvidenceState =
@@ -391,7 +391,7 @@ function evidenceOf(commit: LoggedCommit, read: BundleReader, roots: readonly st
     evidence,
     evidenceIssues: passing.map(({ issue }) => issue),
     mediaEvidence: passing.some(({ media }) => media),
-    tokens: changeTokens(passing.flatMap(({ usage }) => (usage === null ? [] : [usage]))),
+    tokens: changeTokens(passing.flatMap(({ usage }) => usage?.() ?? [])),
   };
 }
 

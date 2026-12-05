@@ -122,6 +122,7 @@ export {
   evidenceRunProblems,
   evidenceTranscriptPath,
   evidenceUsagePath,
+  USAGE_FILE,
   isProofId,
   issueFromBranch,
   outputPatternError,

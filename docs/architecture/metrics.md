@@ -33,16 +33,18 @@ the CSVs as artifacts ([Daily metrics run](metrics-daily-run.md)).
   from the `transcript` paths) is not the commit's evidence.
 - **Totals** (text output): changes, with evidence, with media evidence and reverted count `kind`
   `change` only; unresolved reverts count reverts.
-- **Tokens** ([Usage](usage.md), #636): from the usage files (`usage.jsonl`) of the passing
-  bundles the commit adds or modifies, read at the commit. Per file each session's last line
-  counts (the file is only appended to); `tokens` is `input + output + cacheRead + cacheWrite`
-  over every model of every session, `tokens_by_model` the same per model as
-  `<model>=<tokens>` joined by `;` (models in order of first use), `cost_usd` the sum of the
-  reported costs with four decimals, empty when one model of one session reported none. A
-  change without a usage file, or whose only one is invalid, has all three empty. The text adds
-  `tokens=<n>` to a change line that has tokens, and after the totals a line
+- **Tokens** ([Usage](usage.md), #636): from the usage files (`usage.jsonl`, up to 16 MiB each)
+  of the passing bundles the commit adds or modifies, read at the commit. Per file each session's
+  last line counts (the file is only appended to); `tokens` is
+  `input + output + cacheRead + cacheWrite` over every model of every session, `tokens_by_model`
+  the same per model as `<model>=<tokens>` joined by `;` (models in the order the sessions first
+  appear, each session's in the order of its last line), `cost_usd` the reported costs summed
+  and rounded half up to four decimals, empty when one model of one session reported none. A
+  change without a usage file, or whose only one is invalid or larger, has all three empty. The
+  text adds `tokens=<n>` to a change line that has tokens, and after the totals a line
   `tokens: <k> of <n> changes, <sum> tokens, <cost> USD` (or why the cost or every token count is
-  missing).
+  missing). A usage file holds every session of its ticket so far, so a later commit that
+  modifies the same bundle (a second PR for the ticket, a re-land) counts those sessions again.
 
 CSV contract (RFC 4180: comma separator, LF line ends, a field quoted only when it holds a comma, a
 quote or a line break; header first, rows in merge order). Columns are never renamed, reordered
@@ -59,7 +61,8 @@ and `ci_minutes` ([CI minutes](metrics-ci-minutes.md)); the text then ends with 
 CI-minutes totals. Without it the output is as without a snapshot.
 
 Safety and determinism: the command runs only reading git commands (`rev-parse`, `config`, one
-`log`, then one `ls-tree` and one `cat-file blob` per changed bundle) with the pager, replace
+`log`, then per changed bundle one `ls-tree` and one `cat-file blob`, and for a passing bundle
+with a usage file a second `cat-file blob`) with the pager, replace
 objects, signature display, external diff, textconv, fsmonitor and lazy fetch
 (`GIT_NO_LAZY_FETCH=1`) off, so it stays offline and no config of the repository it reads can
 start a program. Dates are UTC, independent of locale and time zone. A shallow clone is refused
@@ -115,6 +118,6 @@ sum over their number, rounded to a whole number; `cost_per_change_usd`, their c
 number with four decimals, empty when one of them has no cost. Both per-change columns are empty
 below `--min-sample` changes with tokens; the text reads
 `tokens per change <n>, cost per change <c> USD (<k> of <n> changes)`, the reason when empty, or
-`not measured: tokens (no change in the window has a usage file)`. A ticket that fills a group
+`not measured: tokens (no change in the window has a valid usage file in a passing bundle)`. A ticket that fills a group
 sets its columns in `summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place
 of the `not measured:` line (`SNAPSHOT_LINES` for a group a snapshot fills).

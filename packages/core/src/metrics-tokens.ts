@@ -15,10 +15,24 @@ export interface ModelTokens {
 /** A change's tokens: the total, per model, and the cost when every session reported one. */
 export interface ChangeTokens {
   readonly total: number;
-  /** Models in the order of their first use across the files, sessions and lines. */
+  /**
+   * Models in the order the sessions first appear (file by file), each session's models in the
+   * order of its last line.
+   */
   readonly byModel: readonly ModelTokens[];
-  /** USD; null unless every model of every session's line has a cost. */
+  /** USD rounded half up to `COST_DECIMALS`; null unless every model of every session has one. */
   readonly cost: number | null;
+}
+
+/** USD with 4 decimals, as the `cost_usd` and `cost_per_change_usd` cells print it. */
+export const COST_DECIMALS = 4;
+const COST_SCALE = 10 ** COST_DECIMALS;
+/** A reported cost is read in whole 1e-10 USD, which drops the float noise of its decimal text. */
+const REPORTED_SCALE = 10 ** 10;
+
+/** `a / b` rounded half up, for whole `a ≥ 0` and `b > 0`, in whole numbers. */
+function halfUp(a: number, b: number): number {
+  return Math.floor((2 * a + b) / (2 * b));
 }
 
 /** The sessions of a usage file's `text` (each its last line); none for a file that is invalid. */
@@ -40,15 +54,20 @@ export function changeTokens(texts: readonly string[]): ChangeTokens | null {
   const lines = texts.flatMap(sessions);
   if (lines.length === 0) return null;
   const byModel = new Map<string, number>();
-  let cost: number | null = 0;
+  let costUnits: number | null = 0;
   for (const { models } of lines) {
     for (const usage of models) {
       const tokens = usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
       byModel.set(usage.model, (byModel.get(usage.model) ?? 0) + tokens);
-      cost = cost === null || usage.cost === null ? null : cost + usage.cost;
+      costUnits =
+        costUnits === null || usage.cost === null
+          ? null
+          : costUnits + Math.round(usage.cost * REPORTED_SCALE);
     }
   }
   const models = [...byModel].map(([model, tokens]) => ({ model, tokens }));
+  const cost =
+    costUnits === null ? null : halfUp(costUnits, REPORTED_SCALE / COST_SCALE) / COST_SCALE;
   return { total: models.reduce((sum, { tokens }) => sum + tokens, 0), byModel: models, cost };
 }
 
@@ -59,9 +78,6 @@ export function tokensByModelCell(tokens: ChangeTokens | null): string {
     : tokens.byModel.map(({ model, tokens: n }) => `${model}=${String(n)}`).join(";");
 }
 
-/** USD with 4 decimals, as the `cost_usd` and `cost_per_change_usd` cells print it. */
-export const COST_DECIMALS = 4;
-
 /** The `tokens`, `tokens_by_model` and `cost_usd` cells of `metrics changes`; empty without. */
 export function tokenCells(tokens: ChangeTokens | null) {
   return {
@@ -71,20 +87,27 @@ export function tokenCells(tokens: ChangeTokens | null) {
   };
 }
 
-/**
- * The tokens line of `metrics changes --format text` over the `tokens` of its changes (`kind`
- * `change`): how many have a usage file, their token sum, and the cost when each of them has one.
- */
-export function tokensLine(tokens: readonly (ChangeTokens | null)[]): string {
+/** The measured among `tokens`, their token sum, and their cost in 1e-4 USD (null if one lacks it). */
+function measuredTokens(tokens: readonly (ChangeTokens | null)[]) {
   const measured = tokens.filter((entry): entry is ChangeTokens => entry !== null);
-  const head = `tokens: ${String(measured.length)} of ${String(tokens.length)} changes`;
-  if (measured.length === 0) return `${head} (none has a usage file in its bundle)`;
   const sum = measured.reduce((total, { total: n }) => total + n, 0);
   const costs = measured.flatMap(({ cost }) => (cost === null ? [] : [cost]));
+  const units = costs.reduce((total, value) => total + Math.round(value * COST_SCALE), 0);
+  return { n: measured.length, sum, costUnits: costs.length === measured.length ? units : null };
+}
+
+/**
+ * The tokens line of `metrics changes --format text` over the `tokens` of its changes (`kind`
+ * `change`): how many have tokens, their token sum, and the cost when each of them has one.
+ */
+export function tokensLine(tokens: readonly (ChangeTokens | null)[]): string {
+  const { n, sum, costUnits } = measuredTokens(tokens);
+  const head = `tokens: ${String(n)} of ${String(tokens.length)} changes`;
+  if (n === 0) return `${head} (none has a valid usage file in a passing bundle)`;
   const cost =
-    costs.length === measured.length
-      ? `, ${costs.reduce((total, value) => total + value, 0).toFixed(COST_DECIMALS)} USD`
-      : ", cost not measured (a session without one)";
+    costUnits === null
+      ? ", cost not measured (a session without one)"
+      : `, ${(costUnits / COST_SCALE).toFixed(COST_DECIMALS)} USD`;
   return `${head}, ${String(sum)} tokens${cost}`;
 }
 
@@ -92,9 +115,9 @@ export function tokensLine(tokens: readonly (ChangeTokens | null)[]): string {
 export interface WindowTokens {
   /** The window's changes with tokens. */
   readonly token_changes: number;
-  /** Their token sum over their number, rounded; null below `--min-sample` of them. */
+  /** Their token sum over their number, rounded half up; null below `--min-sample` of them. */
   readonly tokens_per_change: number | null;
-  /** Their cost over their number; null below `--min-sample` or when one of them has none. */
+  /** Their cost over their number, half up to `COST_DECIMALS`; null below it or if one lacks one. */
   readonly cost_per_change_usd: number | null;
 }
 
@@ -103,15 +126,11 @@ export function windowTokens(
   tokens: readonly (ChangeTokens | null)[],
   minSample: number,
 ): WindowTokens {
-  const measured = tokens.filter((entry): entry is ChangeTokens => entry !== null);
-  const n = measured.length;
+  const { n, sum, costUnits } = measuredTokens(tokens);
   const enough = n >= Math.max(1, minSample);
-  const sum = measured.reduce((total, { total: t }) => total + t, 0);
-  const costs = measured.flatMap(({ cost }) => (cost === null ? [] : [cost]));
-  const cost = costs.reduce((total, value) => total + value, 0);
   return {
     token_changes: n,
-    tokens_per_change: enough ? Math.round(sum / n) : null,
-    cost_per_change_usd: enough && costs.length === n ? cost / n : null,
+    tokens_per_change: enough ? halfUp(sum, n) : null,
+    cost_per_change_usd: enough && costUnits !== null ? halfUp(costUnits, n) / COST_SCALE : null,
   };
 }

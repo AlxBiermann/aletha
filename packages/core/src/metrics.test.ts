@@ -385,7 +385,7 @@ describe("CSV", () => {
       [
         `${at(1)} 0000000 #1 change evidence=no media=no reverted_by=-`,
         "1 changes, 0 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
-        "tokens: 0 of 1 changes (none has a usage file in its bundle)",
+        "tokens: 0 of 1 changes (none has a valid usage file in a passing bundle)",
         CHANGES_NOT_MEASURED,
         "",
       ].join("\n"),

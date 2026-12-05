@@ -271,7 +271,7 @@ describe("the CI columns of metrics changes", () => {
       "2026-11-03T09:00:00Z 9999999 #1 change evidence=no media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=- ci_minutes=14.5",
       "2026-11-03T09:00:00Z 8888888 - change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-",
       "2 changes, 0 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
-      "tokens: 0 of 2 changes (none has a usage file in its bundle)",
+      "tokens: 0 of 2 changes (none has a valid usage file in a passing bundle)",
       "lead time: 0 of 2 changes; 2 without a snapshot PR, 0 without a first commit, 0 skipped (started after the merge)",
       "ci minutes: 1 of 2 changes; 1 without their runs in the snapshot, 0 with a run without job data",
       "",
@@ -548,7 +548,8 @@ describe("the CI-minutes columns of metrics summary", () => {
   });
 
   it("words CI minutes and tokens in text", () => {
-    const tokens = "  not measured: tokens (no change in the window has a usage file)";
+    const tokens =
+      "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)";
     expect(text("2026-11-02", 2)).toEqual(["  CI minutes 5.6, per change 2.8 (2 changes)", tokens]);
     expect(text("2026-11-02", 2, 3)[0]).toBe(
       "  CI minutes 5.6, per change - (2 changes: below the minimum sample of 3 changes)",

@@ -176,7 +176,7 @@ describe("the lead-time columns of metrics changes", () => {
       "2026-11-02T09:00:00Z 4444444 - change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-",
       "2026-11-02T09:00:00Z 5555555 #5 revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-",
       "4 changes, 0 with evidence, 0 with media evidence, 0 reverted, 1 unresolved reverts",
-      "tokens: 0 of 4 changes (none has a usage file in its bundle)",
+      "tokens: 0 of 4 changes (none has a valid usage file in a passing bundle)",
       "lead time: 1 of 4 changes; 1 without a snapshot PR, 1 without a first commit, 1 skipped (started after the merge)",
     ]);
   });

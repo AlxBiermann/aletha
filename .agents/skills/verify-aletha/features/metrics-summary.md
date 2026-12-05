@@ -10,6 +10,8 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
+  - "fixtures/metrics/usage/**"
+  - "packages/core/src/metrics-tokens*"
 last_verified: 2026-12-05
 status: verified
 ---
@@ -45,7 +47,7 @@ status: verified
   has no cost. Both per-change columns are empty below `--min-sample` changes with tokens. Text
   prints `tokens per change 201, cost per change 0.4000 USD (2 of 3 changes)` (no cost part
   without one), `tokens per change -` with why, or
-  `not measured: tokens (no change in the window has a usage file)`.
+  `not measured: tokens (no change in the window has a valid usage file in a passing bundle)`.
 - `--github <file>`, a snapshot of `aletha metrics fetch` checked before git, fills `ci_runs`
   (counted CI attempts whose day is in the window), `ci_flaky_runs` and `flake_rate`
   (`ci_flaky_runs / ci_runs`, four decimals, empty below `--min-sample` attempts and for none);
@@ -117,7 +119,11 @@ lead time and CI minutes.
 
 ## Driving it with the CLI harness
 
-Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary`. It makes an empty temp
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary`. It first drives tokens
+in a temp repo of its own: two changes on 11-02 whose passing bundles (`fixtures/metrics/history/1/`
+and `/4/`) each hold a copy of `fixtures/metrics/usage/usage.jsonl`. It asserts the CSV row ending
+`9565,2,0.2110` and, with `--min-sample 3`, the line
+`tokens per change - (2 of 2 changes: below the minimum sample of 3 changes)`. Then it makes an empty temp
 repo and commits, with fixed dates and identity, a root; `feat: a (#1)` on 11-02 with the passing
 bundle `fixtures/metrics/history/1/`; `feat: b (#4)` on 11-03 with
 `fixtures/metrics/history/4/` (a `screenshot` artifact); `feat: c (#3)` at 11-03 23:59:59Z
@@ -173,8 +179,7 @@ it has no lead time.
   billed figure, so billed minutes are not available from this data. Cost per merged PR is
   "tokens plus compute" in the PRD: `ci_minutes_per_change` is the compute part,
   `tokens_per_change` and `cost_per_change_usd` the token part, as far as usage files reached the
-  merged bundles (`docs/architecture/usage.md`, #640). The driver's history has no usage file, so
-  it drives only the `not measured: tokens` line; the unit tests (`-t "token"`) drive the rest.
+  merged bundles (`docs/architecture/usage.md`, #640).
 - A job is counted on the day it started, so a job that started before the snapshot's `since`
   (of a run created the day before) is missing from the first window the snapshot covers. A run
   without job data blocks every window that holds its attempt's day and the window that starts

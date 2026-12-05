@@ -27,7 +27,7 @@ describe("the tokens of a change", () => {
         { model: "sonnet", tokens: 10 },
         { model: "haiku", tokens: 7 },
       ],
-      cost: expect.closeTo(1.25 + 0.1 + 0.05 + 0.001, 10) as number,
+      cost: 1.401,
     });
   });
 
@@ -53,6 +53,20 @@ describe("the tokens of a change", () => {
     expect(changeTokens([line("s1", [])])).toEqual({ total: 0, byModel: [], cost: 0 });
   });
 
+  it("token cost: summed without float noise, rounded half up to four decimals", () => {
+    const cost = (...costs: number[]) =>
+      changeTokens([
+        line(
+          "s1",
+          costs.map((value, i) => model(`m${String(i)}`, 1, value)),
+        ),
+      ])?.cost;
+    expect(cost(0.1, 0.2)).toBe(0.3);
+    expect(cost(0.00015)).toBe(0.0002);
+    expect(cost(0.00014999)).toBe(0.0001);
+    expect(cost(1.00005, 0.00004)).toBe(1.0001);
+  });
+
   it("token cells: model=tokens joined by ;, empty without tokens", () => {
     const tokens = changeTokens([line("s1", [model("opus", 3, null), model("haiku", 1, null)])]);
     expect(tokensByModelCell(tokens)).toBe("opus=3;haiku=1");
@@ -71,7 +85,7 @@ describe("tokens over many changes", () => {
       "tokens: 2 of 2 changes, 150 tokens, cost not measured (a session without one)",
     );
     expect(tokensLine([null, null])).toBe(
-      "tokens: 0 of 2 changes (none has a usage file in its bundle)",
+      "tokens: 0 of 2 changes (none has a valid usage file in a passing bundle)",
     );
   });
 
@@ -97,5 +111,13 @@ describe("tokens over many changes", () => {
       tokens_per_change: null,
       cost_per_change_usd: null,
     });
+    expect(windowTokens([priced(1, 0.0001), priced(2, 0.0002)], 1)).toEqual({
+      token_changes: 2,
+      tokens_per_change: 2,
+      cost_per_change_usd: 0.0002,
+    });
+    expect(
+      windowTokens([priced(1, 0.1), priced(1, 0.2), priced(1, 0)], 1).cost_per_change_usd,
+    ).toBe(0.1);
   });
 });

@@ -349,20 +349,23 @@ const SUMMARY_UNMEASURED_GROUPS: readonly {
   },
 ];
 
+/** Why a window has no token columns. */
+const NO_TOKENS = "no change in the window has a valid usage file in a passing bundle";
+
 /**
- * The tokens line of `row`: tokens and cost per change with the changes that have a usage file,
- * `-` and why, or that no change in the window has one.
+ * The tokens line of `row`: tokens and cost per change over the changes with tokens, `-` and why,
+ * or that no change in the window has any.
  */
 function tokensLine(row: SummaryRow, spec: SummarySpec): string {
   const n = row.token_changes ?? 0;
-  if (n === 0) return "  not measured: tokens (no change in the window has a usage file)";
+  if (n === 0) return `  not measured: tokens (${NO_TOKENS})`;
   const fraction = `${String(n)} of ${String(row.changes)} changes`;
   if (row.tokens_per_change === null) {
     return `  tokens per change - (${fraction}: below the minimum sample of ${String(spec.minSample)} changes)`;
   }
   const cost =
     row.cost_per_change_usd === null
-      ? ""
+      ? ", cost not measured (a change without one)"
       : `, cost per change ${cell(row, "cost_per_change_usd")} USD`;
   return `  tokens per change ${cell(row, "tokens_per_change")}${cost} (${fraction})`;
 }

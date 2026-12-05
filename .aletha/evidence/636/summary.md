@@ -26,7 +26,7 @@ Nothing to do. The numbers grow as tickets merge with a `usage.jsonl` in their b
 - `token_changes` is a column beyond the ticket. It gives the text its "k of n changes" and makes `--min-sample` visible.
 - Text output of `metrics changes` changes for every repo: a new `tokens:` line after the totals. CSV and JSON only gain appended columns.
 - Only usage written before a ticket's last commit reaches its merged bundle, so tokens undercount until #640.
-- `cost_usd` is what the harness reports. Claude Code reports none, so a change with a Claude session has no cost.
+- `cost_usd` is what the harness reports. Claude Code usually reports none, so a change with a Claude session mostly has no cost.
 
 ## Untested until merge
 

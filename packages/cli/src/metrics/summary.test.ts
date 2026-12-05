@@ -244,23 +244,33 @@ describe("aletha metrics summary", () => {
         models: [{ model: "opus", input, output: 0, cacheRead: 0, cacheWrite: 0, cost }],
       })}\n`,
     });
-    commit(dir, "feat: c (#3)", "2026-11-08T09:00:00Z", usage(3, 300, 0.6));
+    commit(dir, "feat: c (#3)", "2026-11-08T09:00:00Z", usage(3, 300, 0.1));
     commit(dir, "feat: d (#4)", "2026-11-08T10:00:00Z", usage(4, 101, 0.2));
     commit(dir, "feat: e (#5)", "2026-11-08T11:00:00Z", bundle(5));
     const day = ["--until", "2026-11-08", "--window", "1", "--days", "1"];
     const csv = summary(dir, [...day, "--format", "csv", "--min-sample", "2"]).stdout;
-    expect(csv.split("\n")[1]?.split(",").slice(-3)).toEqual(["201", "2", "0.4000"]);
+    expect(csv.split("\n")[1]?.split(",").slice(-3)).toEqual(["201", "2", "0.1500"]);
+    const json = JSON.parse(summary(dir, [...day, "--format", "json"]).stdout) as {
+      rows: Record<string, unknown>[];
+    };
+    expect(json.rows[0]).toMatchObject({
+      tokens_per_change: 201,
+      token_changes: 2,
+      cost_per_change_usd: 0.15,
+    });
     const text = (sample: string) =>
       summary(dir, [...day, "--min-sample", sample])
         .stdout.split("\n")
         .at(-2);
-    expect(text("2")).toBe("  tokens per change 201, cost per change 0.4000 USD (2 of 3 changes)");
+    expect(text("2")).toBe("  tokens per change 201, cost per change 0.1500 USD (2 of 3 changes)");
     expect(text("3")).toBe(
       "  tokens per change - (2 of 3 changes: below the minimum sample of 3 changes)",
     );
     expect(
       summary(dir, ["--until", "2026-11-07", "--window", "1", "--days", "1"]).stdout,
-    ).toContain("  not measured: tokens (no change in the window has a usage file)\n");
+    ).toContain(
+      "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)\n",
+    );
   });
 
   it("refuses an unknown format, an unknown ref, a shallow clone and a directory outside git", () => {
@@ -433,11 +443,11 @@ describe("aletha metrics summary --github", () => {
     const text = summary(dir, [...range, "--github", file]).stdout.split("\n");
     expect(text.filter((line) => / CI minutes|tokens/.test(line))).toEqual([
       "  not measured: CI minutes (the snapshot starts 2026-11-02)",
-      "  not measured: tokens (no change in the window has a usage file)",
+      "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
       "  CI minutes 4.0, per change 2.0 (2 changes)",
-      "  not measured: tokens (no change in the window has a usage file)",
+      "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
       "  CI minutes 2.0, per change 2.0 (1 changes)",
-      "  not measured: tokens (no change in the window has a usage file)",
+      "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
     ]);
     const json = summary(dir, [...range, "--github", file, "--format", "json"]);
     const { rows } = JSON.parse(json.stdout) as { rows: Record<string, unknown>[] };
@@ -469,7 +479,7 @@ describe("aletha metrics summary --github", () => {
         "  not measured: flake rate (needs a GitHub snapshot)",
         "  not measured: lead time (needs a GitHub snapshot)",
         "  not measured: CI minutes (needs a GitHub snapshot)",
-        "  not measured: tokens (no change in the window has a usage file)",
+        "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
         "",
       ].join("\n"),
     );

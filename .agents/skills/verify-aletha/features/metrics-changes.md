@@ -43,14 +43,16 @@ status: verified
 - `tokens` (#636): from the usage files (`usage.jsonl`) of the passing bundles the commit added
   or modified, read at the commit; per file each session's last line counts. `tokens` is
   `input + output + cacheRead + cacheWrite` over every model of every session,
-  `tokens_by_model` the same per model (`<model>=<tokens>` joined by `;`, in order of first use),
-  `cost_usd` the reported costs summed with four decimals, empty when one model of one session
-  has none. No usage file, or an invalid one only: all three empty.
+  `tokens_by_model` the same per model (`<model>=<tokens>` joined by `;`, models in the order the
+  sessions first appear, each session's in the order of its last line), `cost_usd` the reported
+  costs summed and rounded half up to four decimals, empty when one model of one session has
+  none. No usage file, or an invalid or larger (over 16 MiB) one only: all three empty. A later
+  commit that modifies the same bundle counts the file's sessions again.
 - `text` prints one line per change (`tokens=<n>` appended when it has tokens), the totals line
   `<n> changes, <e> with evidence, <m> with media evidence, <r> reverted, <u> unresolved reverts`
   (all but the last count `kind` `change` only), the line
   `tokens: <k> of <n> changes, <sum> tokens, <cost> USD` (`, cost not measured (…)` when a
-  session has no cost; `tokens: 0 of <n> changes (none has a usage file in its bundle)`) and a
+  session has no cost; `tokens: 0 of <n> changes (none has a valid usage file in a passing bundle)`) and a
   `not measured:` line naming the columns that need the GitHub API.
 - `csv` prints the contract header
   `merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd`
