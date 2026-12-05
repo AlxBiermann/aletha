@@ -17,7 +17,11 @@ edit that caused them, while the agent still holds the change in mind.
   and edits nothing. omp's `tool_result` names the files in `input.path` and `input.paths`, which
   omp derives for an `edit` (omp's hooks documentation, "Tool events"), with `isError` for a failed call; without them the
   codec reads the file headers of the edit payload itself (`[PATH#TAG]` in hashline mode, the
-  `*** … File:` and `*** Move to:` headers in `apply_patch` and `sloppy` mode). omp's `ast_edit` is left out: its result is a staged
+  `*** … File:` and `*** Move to:` headers in `apply_patch` and `sloppy` mode). Those headers are
+  relative to the session's working directory, which need not be the hook's, so omp's codec
+  resolves them, and a relative `path` or `paths`, against the event's `cwd` (#630), which the
+  module `aletha init` writes sends as `ctx.cwd`; a `cwd` that is no absolute path is ignored and
+  the paths stay as given. omp's `ast_edit` is left out: its result is a staged
   preview with the files unchanged, and the write that `resolve` does later emits no `ast_edit`
   result, so linting it would judge the old content; the stop hook still judges what `resolve`
   wrote. Both harnesses take the findings as context next to the tool result
