@@ -63,11 +63,13 @@ export default function aletha(pi: ExtensionAPI): void {
 
   // Synchronous on purpose: an async handler is abandoned after omp's 30 s handler budget, while
   // the gate may need its 150 s budget (`.aletha/gate.json`). Advisory continuations, capped at 8
-  // by omp, give a loop a second end next to the Aletha loop guard.
+  // by omp, give a loop a second end next to the Aletha loop guard. The session file lets the stop
+  // hook record the session's token usage on a ticket branch (docs/architecture/usage.md).
   pi.on("session_stop", (event, ctx) => {
     const input = {
       stop_hook_active: event.stop_hook_active,
       session_id: ctx.sessionManager.getSessionId(),
+      session_file: ctx.sessionManager.getSessionFile(),
     };
     const result = spawnSync("node", [STOP_SCRIPT, "--harness", "omp"], {
       cwd: ctx.cwd,

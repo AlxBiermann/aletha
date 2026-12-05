@@ -114,6 +114,14 @@ function trackerModel(policy) {
   }
 }
 
+/**
+ * The optional `usage` (#256, #635): where `aletha hook stop` records the token usage of ticket
+ * sessions, "commit" (with the evidence, the default) or "local" (only on this machine).
+ */
+function usageModel(policy) {
+  if (Object.hasOwn(policy, "usage")) oneOf("commit", "local")(policy.usage, "usage");
+}
+
 /** PRD "Override": an override expires after 14 days at the latest. */
 const MAX_OVERRIDE_DAYS = 14;
 const DAY_MS = 86_400_000;
@@ -206,6 +214,7 @@ export function validatePolicy(policy) {
   identityModel(policy);
   trackerModel(policy);
   overridesModel(policy);
+  usageModel(policy);
   return policy;
 }
 

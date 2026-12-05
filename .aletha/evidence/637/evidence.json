@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 637,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The extension sends the session file, the bundle reader admits usage.jsonl, and both policy readers check usage",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/omp-extension.test.mjs tools/lib/evidence-bundle.test.mjs tools/lib/policy.test.mjs packages/cli/src/policy/policy-cases.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/637/P1.txt",
+      "sourceHash": "0bd1fbc3aaf39548dd4214ff767e68ad64627fc340d56e301b915430bffafda1",
+      "changeHash": "8e8a9a0077485e09aec8b961ca029df049d4c9cd012f04c7347edeb3aa11a69c"
+    },
+    {
+      "id": "P2",
+      "claim": "The bundle is current",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/637/P2.txt",
+      "sourceHash": "0bd1fbc3aaf39548dd4214ff767e68ad64627fc340d56e301b915430bffafda1",
+      "changeHash": "8e8a9a0077485e09aec8b961ca029df049d4c9cd012f04c7347edeb3aa11a69c"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/637/P3.txt",
+      "sourceHash": "0bd1fbc3aaf39548dd4214ff767e68ad64627fc340d56e301b915430bffafda1",
+      "changeHash": "8e8a9a0077485e09aec8b961ca029df049d4c9cd012f04c7347edeb3aa11a69c"
+    }
+  ]
+}

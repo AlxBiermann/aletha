@@ -254,7 +254,7 @@ describe("finish plan", () => {
     git(repo, "worktree", "add", "-q", "-b", branch, dir);
     mkdirSync(join(dir, "node_modules", "x"), { recursive: true });
     writeFileSync(join(dir, "node_modules", "x", "index.js"), "");
-    const lines = removeTicketWorktree({ main: repo, dir, branch }, gitResult);
+    const lines = removeTicketWorktree({ main: repo, dir, branch, n: 7 }, gitResult);
     expect(lines).toEqual([
       `worktree removed: ${dir} (branch ${branch} deleted)`,
       `  the session that worked here has lost its directory, and with it its stop hook and command guard: end it; new work starts in a new session from the main checkout ${repo}`,
@@ -269,18 +269,19 @@ describe("finish plan", () => {
     const branch = `${PREFIX}7-probe`;
     git(repo, "worktree", "add", "-q", "-b", branch, dir);
     writeFileSync(join(dir, "a.txt"), "changed\n");
-    const dirty = removeTicketWorktree({ main: repo, dir, branch }, gitResult);
+    const dirty = removeTicketWorktree({ main: repo, dir, branch, n: 7 }, gitResult);
     expect(dirty[0]).toMatch(
       new RegExp(`^worktree kept: ${dir}: fatal: .*contains modified or untracked files`),
     );
+    const usage = ".aletha/evidence/7/usage.jsonl";
     expect(dirty[1]).toBe(
-      `  check it, then remove it: git -C ${repo} worktree remove ${dir} && git -C ${repo} branch -D ${branch}`,
+      `  check it, then remove it: { git -C ${dir} checkout -q HEAD -- ${usage} 2>/dev/null || { git -C ${dir} rm -q --cached --ignore-unmatch -- ${usage} && rm -f ${dir}/${usage}; }; } && git -C ${repo} worktree remove ${dir} && git -C ${repo} branch -D ${branch}`,
     );
     expect(existsSync(join(dir, "a.txt"))).toBe(true);
 
     git(dir, "checkout", "-q", "--", "a.txt");
     git(repo, "worktree", "lock", "--reason", "in use", dir);
-    const locked = removeTicketWorktree({ main: repo, dir, branch }, gitResult);
+    const locked = removeTicketWorktree({ main: repo, dir, branch, n: 7 }, gitResult);
     expect(locked[0]).toContain(
       `worktree kept: ${dir}: fatal: cannot remove a locked working tree, lock reason: in use`,
     );
@@ -298,7 +299,7 @@ describe("finish plan", () => {
     expect(lines).toEqual([
       "worktree kept: /w/aletha-worktrees/7",
       "  after the merge, run node tools/ticket.mjs ship there again: it marks #7 Done and removes the worktree and agent/7-x",
-      "  or by hand: git -C /w/aletha worktree remove /w/aletha-worktrees/7 && git -C /w/aletha branch -D agent/7-x",
+      "  or by hand: { git -C /w/aletha-worktrees/7 checkout -q HEAD -- .aletha/evidence/7/usage.jsonl 2>/dev/null || { git -C /w/aletha-worktrees/7 rm -q --cached --ignore-unmatch -- .aletha/evidence/7/usage.jsonl && rm -f /w/aletha-worktrees/7/.aletha/evidence/7/usage.jsonl; }; } && git -C /w/aletha worktree remove /w/aletha-worktrees/7 && git -C /w/aletha branch -D agent/7-x",
     ]);
   });
 });

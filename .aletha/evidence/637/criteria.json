@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 637,
+  "hash": "8bd8f17ea555ef01c575ee78047776b86bcd3d87bfb335ce2f75e237a0397570",
+  "criteria": "- [ ] **P1** The extension sends the session file, the bundle reader admits `usage.jsonl`, and both policy readers check `usage`: `pnpm exec vitest run --config vitest.config.ts tools/hooks/omp-extension.test.mjs tools/lib/evidence-bundle.test.mjs tools/lib/policy.test.mjs packages/cli/src/policy/policy-cases.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The bundle is current: `pnpm promote --check` exits 0.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-05",
+  "changes": []
+}

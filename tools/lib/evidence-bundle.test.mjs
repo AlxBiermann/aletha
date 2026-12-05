@@ -207,6 +207,20 @@ describe("evidence bundle folder", () => {
       errors: [`${summaryPath(7)}: must be a regular file`],
     });
   });
+
+  it("admits the stop hook's usage.jsonl and names it among the files a stray entry may be", () => {
+    const usage = '{"schema":1}\n';
+    writeFolder({
+      "evidence.json": JSON.stringify(bundle()),
+      "P1.txt": "ok\n",
+      "usage.jsonl": usage,
+    });
+    expect(readBundle(root, 7)).toEqual({ bundle: bundle(), errors: [] });
+    writeFileSync(join(root, bundleDir(7), "notes.md"), "stray\n");
+    expect(readBundle(root, 7).errors).toEqual([
+      `${bundleDir(7)}notes.md: unexpected file; a bundle folder holds only evidence.json, review.json, criteria.json, summary.md, usage.jsonl and the P<n>.txt transcripts of its runs`,
+    ]);
+  });
 });
 
 describe("evidence bundle run outcome", () => {
