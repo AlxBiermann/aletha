@@ -43,15 +43,17 @@ export const CLI_BUNDLE = Object.freeze({
   entry: "packages/cli/src/bin.ts",
   tsconfig: "packages/cli/tsconfig.json",
 });
+/**
+ * The ESLint plugin build: `{ path, entry, tsconfig }`, repo-relative. `tools/package.mjs` builds
+ * the npm package's plugin bundle with it through `buildBundle`, so both are the same bytes.
+ */
+export const PLUGIN_BUILD = Object.freeze({
+  path: PLUGIN_BUNDLE,
+  entry: "packages/eslint-plugin/src/index.ts",
+  tsconfig: "packages/eslint-plugin/tsconfig.json",
+});
 /** Every bundle `promote` builds, in this order: `{ path, entry, tsconfig }`, repo-relative. */
-export const BUNDLES = [
-  CLI_BUNDLE,
-  {
-    path: PLUGIN_BUNDLE,
-    entry: "packages/eslint-plugin/src/index.ts",
-    tsconfig: "packages/eslint-plugin/tsconfig.json",
-  },
-];
+export const BUNDLES = [CLI_BUNDLE, PLUGIN_BUILD];
 const USAGE = "usage: pnpm promote [--check]";
 
 // Each pattern consumes only where its candidate starts and looks ahead for the rest, so every

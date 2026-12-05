@@ -17,3 +17,11 @@
   the `node` preset's rules to source files and only the `test` preset's rules to vitest's test
   files (#380, [The `test` preset](ratchet.md)); `react` and `electron` are proven on fixtures
   only. `eslint.config.js` (`lint`) does not load the plugin.
+- **Published package (#652).** The plugin publishes as `eslint-plugin-aletha`, a package without a
+  scope after ESLint's naming convention (the npm org `aletha` belongs to someone else, so
+  `@aletha/eslint-plugin` cannot be published). `node tools/package.mjs --out <dir>` writes it
+  into `<dir>/eslint-plugin-aletha/`: the same bundle promote builds (`PLUGIN_BUILD` of
+  `tools/promote.mjs` through `buildBundle`) as `index.mjs`, with `eslint` `>=10` as its only peer
+  ([release.md](release.md)). `aletha init` writes `import aletha from "eslint-plugin-aletha"` into
+  the ratchet config it creates. The workspace package keeps its name `@aletha/eslint-plugin`, and
+  this repo's own ESLint config keeps loading the vendored bundle.

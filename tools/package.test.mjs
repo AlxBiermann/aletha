@@ -10,14 +10,36 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ROOT, run } from "./lib/sh.mjs";
-import { BIN, FILES, PACKAGE, main, manifest, writePackage } from "./package.mjs";
+import {
+  BIN,
+  FILES,
+  PACKAGE,
+  PLUGIN_FILES,
+  PLUGIN_MAIN,
+  PLUGIN_PACKAGE,
+  main,
+  manifest,
+  pluginManifest,
+  writePackage,
+} from "./package.mjs";
 
 const VERSION = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8")).version;
 const SOURCES_BIN = join(ROOT, "packages/cli/src/bin.ts");
 const TEMPLATE = join(ROOT, "packages/cli/src/verify-skill/template");
+const NODE_FIXTURES = join(ROOT, "fixtures/eslint-plugin/node");
+const NODE_PRESET_CONFIG = "fixtures/eslint-plugin/node-preset.config.mjs";
+/** A consumer's flat config, as `node-preset.config.mjs` but with the plugin imported by its name. */
+const PLUGIN_CONSUMER = `import tseslint from "typescript-eslint";
+import aletha from "eslint-plugin-aletha";
+
+export default [
+  { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } },
+  aletha.configs.node,
+];
+`;
 const BUILD_MS = 120_000;
 
 const dirs = [];
@@ -118,8 +140,9 @@ describe("the package's contents", () => {
     () => {
       const out = tempDir("aletha-package-out-");
       const result = writePackage(out);
-      expect(result).toEqual({ dir: join(out, PACKAGE), version: VERSION });
-      const files = packed(result.dir);
+      const dir = join(out, PACKAGE);
+      expect(result).toEqual({ dirs: [dir, join(out, PLUGIN_PACKAGE)], version: VERSION });
+      const files = packed(dir);
       const template = readdirSync(TEMPLATE, { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
         .map((entry) => join("template", relative(TEMPLATE, join(entry.parentPath, entry.name))));
@@ -127,7 +150,7 @@ describe("the package's contents", () => {
       expect(files).toEqual(
         [...template, "LICENSE", "NOTICE", "README.md", BIN, "package.json"].sort(),
       );
-      const json = JSON.parse(readFileSync(join(result.dir, "package.json"), "utf8"));
+      const json = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
       expect(json).toEqual(manifest(VERSION));
       expect(json).toMatchObject({
         name: "aletha",
@@ -140,12 +163,8 @@ describe("the package's contents", () => {
       expect(FILES).toEqual(json.files);
       const keys = Object.keys(json);
       expect(keys.filter((key) => /dependencies$/i.test(key))).toEqual([]);
-      expect(readFileSync(join(result.dir, BIN), "utf8").split("\n")[0]).toBe(
-        "#!/usr/bin/env node",
-      );
-      expect(readFileSync(join(result.dir, "LICENSE"))).toEqual(
-        readFileSync(join(ROOT, "LICENSE")),
-      );
+      expect(readFileSync(join(dir, BIN), "utf8").split("\n")[0]).toBe("#!/usr/bin/env node");
+      expect(readFileSync(join(dir, "LICENSE"))).toEqual(readFileSync(join(ROOT, "LICENSE")));
     },
   );
 
@@ -160,6 +179,7 @@ describe("the package's contents", () => {
         /^packages\/cli\/src\/bin\.ts: the bundle loads code from outside itself: import\(<expression>\) on line \d+$/,
       );
       expect(existsSync(join(out, PACKAGE))).toBe(false);
+      expect(existsSync(join(out, PLUGIN_PACKAGE))).toBe(false);
     },
   );
 
@@ -183,7 +203,7 @@ describe("the installed package", () => {
     { timeout: BUILD_MS },
     () => {
       const out = tempDir("aletha-package-out-");
-      const { dir } = writePackage(out);
+      const [dir] = writePackage(out).dirs;
       const cache = tempDir("aletha-package-cache-");
       const [{ filename }] = JSON.parse(npm(["pack", dir, "--json"], out, cache));
       const project = tempDir("aletha-package-project-");
@@ -198,6 +218,104 @@ describe("the installed package", () => {
         `.agents/skills/create-verification-skill/SKILL.md\n${generator}`,
       );
       expect(fromPackage).toEqual(scaffold([process.execPath, SOURCES_BIN]));
+    },
+  );
+});
+
+/** `<file> <line>:<column> <rule> <message>` per message of an ESLint JSON report, sorted. */
+function eslintMessages(stdout) {
+  return JSON.parse(stdout)
+    .flatMap(({ filePath, messages }) =>
+      messages.map((m) => `${basename(filePath)} ${m.line}:${m.column} ${m.ruleId} ${m.message}`),
+    )
+    .sort();
+}
+
+/** ESLint's messages on `files` with `config`, run by the ESLint at `eslint` in `cwd`; exit 1 expected. */
+function lint(eslint, config, files, cwd) {
+  const args = [join(eslint, "bin/eslint.js"), "--config", config, "--format", "json", ...files];
+  const result = run(process.execPath, args, { cwd });
+  expect(result.code, result.out).toBe(1);
+  return eslintMessages(result.stdout);
+}
+
+describe("the plugin package", () => {
+  it(
+    "holds exactly index.mjs, package.json and the docs, with eslint as its only peer",
+    { timeout: BUILD_MS },
+    () => {
+      const out = tempDir("aletha-package-out-");
+      const [, dir] = writePackage(out).dirs;
+      expect(dir).toBe(join(out, "eslint-plugin-aletha"));
+      expect(packed(dir)).toEqual(["LICENSE", "NOTICE", "README.md", "index.mjs", "package.json"]);
+      const json = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+      expect(json).toEqual(pluginManifest(VERSION));
+      expect(json).toMatchObject({
+        name: "eslint-plugin-aletha",
+        version: VERSION,
+        type: "module",
+        exports: "./index.mjs",
+        peerDependencies: { eslint: ">=10" },
+        engines: { node: ">=24" },
+        license: "Apache-2.0",
+        repository: { type: "git", url: "git+https://github.com/AlxBiermann/aletha.git" },
+        files: ["index.mjs", "README.md", "LICENSE", "NOTICE"],
+      });
+      expect(PLUGIN_FILES).toEqual(json.files);
+      expect(Object.keys(json).filter((key) => /dependencies$/i.test(key))).toEqual([
+        "peerDependencies",
+      ]);
+      expect(readFileSync(join(dir, PLUGIN_MAIN), "utf8").split("\n")[0]).toBe(
+        "// Generated by `pnpm promote` from packages/eslint-plugin; do not edit. Verify: `pnpm promote --check`.",
+      );
+    },
+  );
+
+  it("refuses an existing plugin folder and writes neither package", () => {
+    const out = tempDir("aletha-package-out-");
+    mkdirSync(join(out, PLUGIN_PACKAGE));
+    expect(writePackage(out)).toEqual({
+      error: `${join(out, PLUGIN_PACKAGE)} exists; remove it or choose another --out`,
+    });
+    expect(readdirSync(out)).toEqual([PLUGIN_PACKAGE]);
+    expect(readdirSync(join(out, PLUGIN_PACKAGE))).toEqual([]);
+  });
+
+  it(
+    "installed from the tarball next to eslint, reports on the node fixtures what the sources report",
+    { timeout: BUILD_MS },
+    () => {
+      const out = tempDir("aletha-package-out-");
+      const [, dir] = writePackage(out).dirs;
+      const cache = tempDir("aletha-package-cache-");
+      const [{ filename }] = JSON.parse(npm(["pack", dir, "--json"], out, cache));
+      const project = tempDir("aletha-package-project-");
+      writeFileSync(join(project, "package.json"), '{ "name": "probe", "private": true }\n');
+      // The peer `eslint` and the TypeScript parser are this repo's own, linked in: no download.
+      const install = ["install", "--offline", "--no-audit", "--no-fund", "--legacy-peer-deps"];
+      npm([...install, join(out, filename)], project, cache);
+      for (const name of ["eslint", "typescript-eslint"]) {
+        symlinkSync(join(ROOT, "node_modules", name), join(project, "node_modules", name));
+      }
+      writeFileSync(join(project, "eslint.config.mjs"), PLUGIN_CONSUMER);
+      const fixtures = readdirSync(NODE_FIXTURES).sort();
+      for (const file of fixtures)
+        writeFileSync(join(project, file), readFileSync(join(NODE_FIXTURES, file)));
+      const installed = lint(
+        join(project, "node_modules/eslint"),
+        "eslint.config.mjs",
+        fixtures,
+        project,
+      );
+      const sources = lint(
+        join(ROOT, "node_modules/eslint"),
+        NODE_PRESET_CONFIG,
+        fixtures.map((file) => join(NODE_FIXTURES, file)),
+        ROOT,
+      );
+      expect(installed).toEqual(sources);
+      const rules = new Set(installed.map((line) => line.split(" ")[2]));
+      expect([...rules].sort()).toEqual(["aletha/no-comments", "aletha/no-imperative-timers"]);
     },
   );
 });

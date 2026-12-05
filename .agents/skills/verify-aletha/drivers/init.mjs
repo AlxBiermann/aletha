@@ -138,7 +138,7 @@ function driveSetup(name, stack, dir) {
       exit: 0,
       includes: [
         `${stack}\npackage manager: pnpm (packageManager ${packageManager})\ntypescript: no\nharness: none\nci: none\n`,
-        `${CREATED.map((path) => `created: ${path}\n`).join("")}${HOOK_LINES.map((line) => `${line}\n`).join("")}init: ${CREATED.length} created, 0 updated, 0 kept\nnext:\n1. Install eslint, @aletha/eslint-plugin as dev dependencies`,
+        `${CREATED.map((path) => `created: ${path}\n`).join("")}${HOOK_LINES.map((line) => `${line}\n`).join("")}init: ${CREATED.length} created, 0 updated, 0 kept\nnext:\n1. Install eslint, eslint-plugin-aletha as dev dependencies`,
         " ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json\n",
         " verify lint .agents/skills/verify-<app> --require-verified\n",
         " gate run\n",
@@ -150,6 +150,10 @@ function driveSetup(name, stack, dir) {
   }
   if (existsSync(join(dir, ".github")) || existsSync(join(dir, "node_modules"))) {
     throw new DriveFailure(`${name}: init wrote a workflow without CI, or installed something`);
+  }
+  const ratchet = readFileSync(join(dir, "eslint.config.ratchet.mjs"), "utf8");
+  if (!ratchet.startsWith('import aletha from "eslint-plugin-aletha";\n')) {
+    throw new DriveFailure(`${name}: the ratchet config does not import eslint-plugin-aletha`);
   }
   expect(`${name}: the written policy is valid`, ["policy", "check", POLICY], dir, {
     exit: 0,

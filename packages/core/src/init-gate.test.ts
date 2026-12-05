@@ -167,13 +167,13 @@ describe("presetsForStack", () => {
 });
 
 describe("ratchetEslintConfig", () => {
-  const PLUGIN = "@aletha/eslint-plugin";
+  const PLUGIN = "eslint-plugin-aletha";
 
   it("applies node alone to JavaScript sources and test to test files", () => {
     const text = ratchetEslintConfig({ presets: [], typescript: false, plugin: PLUGIN });
     expect(text).toBe(
       [
-        'import aletha from "@aletha/eslint-plugin";',
+        'import aletha from "eslint-plugin-aletha";',
         "",
         'const SOURCE_FILES = ["**/*.{js,mjs,cjs,jsx}"];',
         'const TEST_FILES = ["**/*.{test,spec}.{js,mjs,cjs,jsx}"];',

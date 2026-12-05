@@ -188,7 +188,7 @@ describe("aletha init on a repository without any of its files", () => {
 
   it("names as next steps the baseline command, the generator skill, the workflow and the gate", () => {
     const steps = first.out.slice(first.out.indexOf("next:") + 1).join("\n");
-    expect(steps).toMatch(/^1\. Install eslint, @aletha\/eslint-plugin as dev dependencies/);
+    expect(steps).toMatch(/^1\. Install eslint, eslint-plugin-aletha as dev dependencies/);
     expect(steps).toContain("npx aletha ratchet update --init --eslint-json");
     expect(steps).toContain(
       "npx aletha verify lint .agents/skills/verify-<app> --require-verified",
@@ -200,6 +200,14 @@ describe("aletha init on a repository without any of its files", () => {
     expect(steps).toMatch(/\n {3}npx aletha gate run$/);
     expect(steps).not.toContain("init --harness");
     expect(steps).not.toContain("AGENTS.md is yours");
+  });
+
+  it("imports the plugin by its npm name eslint-plugin-aletha, and no written file names the workspace package", () => {
+    expect(read(dir, "eslint.config.ratchet.mjs").split("\n")[0]).toBe(
+      'import aletha from "eslint-plugin-aletha";',
+    );
+    expect(tree(dir)).not.toContain("@aletha/eslint-plugin");
+    expect(first.out.join("\n")).not.toContain("@aletha/eslint-plugin");
   });
 
   it("protects every path it wrote with the policy it wrote, but for the three it need not", () => {
@@ -263,7 +271,7 @@ describe("aletha init on a repository that has some of the files", () => {
     ]);
     expect(read(dir, "eslint.config.ratchet.mjs")).toContain("parser: tseslint.parser");
     const steps = result.out.slice(result.out.indexOf("next:") + 1).join("\n");
-    expect(steps).toContain("Install eslint, @aletha/eslint-plugin, typescript-eslint as dev");
+    expect(steps).toContain("Install eslint, eslint-plugin-aletha, typescript-eslint as dev");
   });
 
   it("never touches an AGENTS.md that exists and prints the text to add", () => {
@@ -439,17 +447,16 @@ function shell(command: string, dir: string, stdin = "") {
 
 /**
  * The install `init` names as its first next step, without a package manager: ESLint and the
- * plugin linked from this checkout into the repository's `node_modules`, so `npx eslint` and the
- * written config's `import aletha from "@aletha/eslint-plugin"` resolve.
+ * plugin's sources linked from this checkout into the repository's `node_modules`, so `npx eslint`
+ * and the written config's `import aletha from "eslint-plugin-aletha"` resolve.
  */
 function linkInstall(dir: string): void {
   mkdirSync(join(dir, "node_modules/.bin"), { recursive: true });
-  mkdirSync(join(dir, "node_modules/@aletha"));
   symlinkSync(join(REPO_ROOT, "node_modules/eslint"), join(dir, "node_modules/eslint"));
   symlinkSync("../eslint/bin/eslint.js", join(dir, "node_modules/.bin/eslint"));
   symlinkSync(
     join(REPO_ROOT, "packages/eslint-plugin"),
-    join(dir, "node_modules/@aletha/eslint-plugin"),
+    join(dir, "node_modules/eslint-plugin-aletha"),
   );
 }
 
