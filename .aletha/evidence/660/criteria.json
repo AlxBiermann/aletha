@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 660,
+  "hash": "3aa07cfeff0be31f6353d89174d373cd52dba8e38b4e82e62b75fd2d04622eab",
+  "criteria": "- [ ] **P1** `tools/setup/github.mjs` plans the policy from `.github/repo-settings.json` and reports a drift when the live policy is missing or allows other events. `pnpm exec vitest run --config vitest.config.ts tools/setup/github.test.mjs -t \"policy\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-05",
+  "changes": []
+}
