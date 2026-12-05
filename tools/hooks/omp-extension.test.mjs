@@ -31,6 +31,9 @@ const COPIED = [
   POLICY_FILE,
 ];
 const STATE = ".aletha/.cache/stop-state.json";
+/** An omp session file with two models' calls; omp names none for a session it keeps in memory. */
+const SESSION_FILE = join(ROOT, "fixtures/usage/omp-session.jsonl");
+const USAGE = ".aletha/evidence/7/usage.jsonl";
 const SESSION = "omp-session-1";
 const NEXT = "Fix it, then ship #{issue}.";
 const ISSUE = 7;
@@ -109,8 +112,12 @@ async function repo({ command = "false", branch = TICKET_BRANCH, omit = [] } = {
   return handlers;
 }
 
-const ctx = () => ({ cwd: root, sessionManager: { getSessionId: () => SESSION } });
-const stop = (handlers, active) => handlers.session_stop({ stop_hook_active: active }, ctx());
+const ctx = (sessionFile) => ({
+  cwd: root,
+  sessionManager: { getSessionId: () => SESSION, getSessionFile: () => sessionFile },
+});
+const stop = (handlers, active, sessionFile) =>
+  handlers.session_stop({ stop_hook_active: active }, ctx(sessionFile));
 
 describe("session_stop", () => {
   it("holds a red ticket branch with the report and the configured next step", async () => {
@@ -121,6 +128,39 @@ describe("session_stop", () => {
     expect(result.additionalContext).toMatch(/gate: RED \(probe\)\n\nFix it, then ship #7\.$/);
     const state = JSON.parse(readFileSync(join(root, STATE), "utf8"));
     expect(state).toEqual({ session: SESSION, hash: null, blocks: 1, handoff: false });
+    expect(existsSync(join(root, USAGE))).toBe(false);
+  });
+
+  it("records the token usage of the session file on a red ticket branch", async () => {
+    const handlers = await repo();
+    expect(stop(handlers, false, SESSION_FILE)?.continue).toBe(true);
+    const lines = readFileSync(join(root, USAGE), "utf8").trimEnd().split("\n");
+    expect(lines.map((line) => JSON.parse(line))).toEqual([
+      {
+        schema: 1,
+        session: SESSION,
+        harness: "omp",
+        at: expect.any(String),
+        models: [
+          {
+            model: "claude-opus-5-5",
+            input: 4,
+            output: 227,
+            cacheRead: 32150,
+            cacheWrite: 11494,
+            cost: 0.102938,
+          },
+          {
+            model: "claude-haiku-4-5",
+            input: 911,
+            output: 6,
+            cacheRead: 0,
+            cacheWrite: 0,
+            cost: 0.000941,
+          },
+        ],
+      },
+    ]);
   });
 
   it("lets a session go off a ticket branch, with the blocked marker, and on a green gate", async () => {

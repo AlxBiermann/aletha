@@ -3,7 +3,7 @@
 import { EventEmitter } from "node:events";
 import childProcess, { spawn, spawnSync } from "node:child_process";
 import path, { basename, delimiter, dirname, isAbsolute, join, parse, posix, relative, resolve, sep } from "node:path";
-import fs, { accessSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, { accessSync, appendFileSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import process$1 from "node:process";
 import { stripVTControlCharacters } from "node:util";
 import { constants as constants$1, tmpdir } from "node:os";
@@ -2964,6 +2964,7 @@ var package_default = {
 	name: "@aletha/cli",
 	version: "0.0.0",
 	"private": true,
+	license: "Apache-2.0",
 	type: "module",
 	exports: { ".": "./src/index.ts" },
 	bin: { "aletha": "./src/bin.ts" },
@@ -3091,7 +3092,7 @@ function slugify(input) {
 	return input.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
 }
 const captureStackTrace = "captureStackTrace" in Error ? Error.captureStackTrace : (..._args) => {};
-function isObject$1(data) {
+function isObject$2(data) {
 	return typeof data === "object" && data !== null && !Array.isArray(data);
 }
 const allowsEval = /* @__PURE__*/ cached(() => {
@@ -3105,12 +3106,12 @@ const allowsEval = /* @__PURE__*/ cached(() => {
 	}
 });
 function isPlainObject(o) {
-	if (isObject$1(o) === false) return false;
+	if (isObject$2(o) === false) return false;
 	const ctor = o.constructor;
 	if (ctor === void 0) return true;
 	if (typeof ctor !== "function") return true;
 	const prot = ctor.prototype;
-	if (isObject$1(prot) === false) return false;
+	if (isObject$2(prot) === false) return false;
 	if (Object.prototype.hasOwnProperty.call(prot, "isPrototypeOf") === false) return false;
 	return true;
 }
@@ -4998,7 +4999,7 @@ const $ZodObject = /*@__PURE__*/ $constructor("$ZodObject", (inst, def) => {
 		}
 		return propValues;
 	});
-	const isObject = isObject$1;
+	const isObject = isObject$2;
 	const catchall = def.catchall;
 	let value;
 	const memo = globalConfig.memoizer;
@@ -5136,7 +5137,7 @@ const $ZodObjectJIT = /*@__PURE__*/ $constructor("$ZodObjectJIT", (inst, def) =>
 		return doc.compile();
 	};
 	let fastpass;
-	const isObject = isObject$1;
+	const isObject = isObject$2;
 	const jit = !globalConfig.jitless;
 	const fastEnabled = jit && allowsEval.value;
 	const catchall = def.catchall;
@@ -5255,7 +5256,7 @@ const $ZodDiscriminatedUnion = /*@__PURE__*/ $constructor("$ZodDiscriminatedUnio
 	const disc = cached(() => discriminatorMap(def));
 	inst._zod.parse = (payload, ctx) => {
 		const input = payload.value;
-		if (!isObject$1(input)) {
+		if (!isObject$2(input)) {
 			payload.issues.push({
 				code: "invalid_type",
 				expected: "object",
@@ -9159,12 +9160,17 @@ const EVIDENCE_ROOT = ".aletha/evidence/";
 */
 const EVIDENCE_ROOTS = [EVIDENCE_ROOT, ".trellis/evidence/"];
 const BUNDLE_FILE = "evidence.json";
+const REVIEW_FILE$1 = "review.json";
+const CRITERIA_FILE = "criteria.json";
+const SUMMARY_FILE = "summary.md";
+const USAGE_FILE = "usage.jsonl";
 /** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
 const FOLDER_FILES = [
 	BUNDLE_FILE,
-	"review.json",
-	"criteria.json",
-	"summary.md"
+	REVIEW_FILE$1,
+	CRITERIA_FILE,
+	SUMMARY_FILE,
+	USAGE_FILE
 ];
 const PROOF_ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
@@ -9181,6 +9187,10 @@ function evidenceBundlePath(issue, root = EVIDENCE_ROOT) {
 /** Repo-relative POSIX path of a run's transcript under `root`. */
 function evidenceTranscriptPath(issue, id, root = EVIDENCE_ROOT) {
 	return `${evidenceDir(issue, root)}${id}.txt`;
+}
+/** Repo-relative POSIX path of an issue's `usage.jsonl` under `root`. */
+function evidenceUsagePath(issue, root = EVIDENCE_ROOT) {
+	return `${evidenceDir(issue, root)}${USAGE_FILE}`;
 }
 /** Whether `id` is a proof id (`P1`, `P12`). */
 function isProofId(id) {
@@ -9304,8 +9314,8 @@ function allowedEntry({ name, isFile }, ids) {
 }
 /**
 * Problems with the bundle folder `dir`, given its entries and the proof ids of its runs: it holds
-* only `evidence.json`, `review.json`, `criteria.json`, `summary.md` and the `P<n>.txt`
-* transcripts of the runs, and every run's transcript.
+* only `evidence.json`, `review.json`, `criteria.json`, `summary.md`, `usage.jsonl` and the
+* `P<n>.txt` transcripts of the runs, and every run's transcript.
 */
 function folderIssues(entries, ids, dir) {
 	const present = /* @__PURE__ */ new Set();
@@ -10314,6 +10324,26 @@ const RATCHET_ESLINT_CONFIG_PATH = "eslint.config.ratchet.mjs";
 * runs at the same time in one tree can delete each other's report, and one of them is red.
 */
 const ESLINT_REPORT = ".aletha/.cache/ratchet-eslint.json";
+const JS_EXTENSIONS = [
+	"js",
+	"mjs",
+	"cjs",
+	"jsx"
+];
+const TS_EXTENSIONS = [
+	"ts",
+	"mts",
+	"cts",
+	"tsx"
+];
+const IGNORED = [
+	"node_modules",
+	"dist",
+	"build",
+	"out",
+	".next",
+	"coverage"
+];
 /** The package scripts that become a check when the repository has them, in the gate's order. */
 const SCRIPT_CHECKS = [
 	"lint",
@@ -10356,14 +10386,27 @@ function presetsForStack(stack) {
 	return Object.hasOwn(PRESETS_OF_STACK, stack) ? PRESETS_OF_STACK[stack] ?? [] : [];
 }
 /**
-* ESLint with the ratchet config into a fresh report. The old report goes first, so an earlier
-* run's is never read. ESLint's exit 1 (it found violations) passes on, the ratchet judges them;
-* any other failure (exit 2: a crash, a config that does not load) ends the command red. An exit 1
-* that left no report (an `eslint` that is not installed) is red in the ratchet, which finds none.
+* The extensions of the files the ratchet config judges; its `files` and the `edit` command's
+* filter must agree, or `ratchet check --files` refuses a file ESLint did not lint.
+*/
+function sourceExtensions(typescript) {
+	return [...JS_EXTENSIONS, ...typescript ? TS_EXTENSIONS : []];
+}
+/**
+* ESLint with the ratchet config over `targets` into `report`. ESLint's exit 1 (it found
+* violations) passes on, the ratchet judges them; any other failure (exit 2: a crash, a config
+* that does not load) ends the command red.
+*/
+function eslintInto(eslint, report, targets) {
+	return `{ ${`${eslint} --config ${RATCHET_ESLINT_CONFIG_PATH} --format json --output-file ${report} ${targets}`} || [ "$?" -eq 1 ]; }`;
+}
+/**
+* `eslintInto` over the whole tree into a fresh `ESLINT_REPORT`. The old report goes first, so an
+* earlier run's is never read. An exit 1 that left no report (an `eslint` that is not installed)
+* is red in the ratchet, which finds none.
 */
 function lintIntoReport(eslint) {
-	const lint = `${eslint} --config ${RATCHET_ESLINT_CONFIG_PATH} --format json --output-file ${ESLINT_REPORT} .`;
-	return `mkdir -p .aletha/.cache && rm -f ${ESLINT_REPORT} && { ${lint} || [ "$?" -eq 1 ]; }`;
+	return `mkdir -p .aletha/.cache && rm -f ${ESLINT_REPORT} && ${eslintInto(eslint, ESLINT_REPORT, ".")}`;
 }
 /**
 * The commands of baseline mode for a repository whose CLI and ESLint run as `cli` and `eslint`:
@@ -10383,6 +10426,22 @@ function ratchetCommands({ cli, eslint }) {
 		init: `${lint} && ${ratchet} update --init --eslint-json ${ESLINT_REPORT}`,
 		update: `${lint} && ${ratchet} update --eslint-json ${ESLINT_REPORT}`
 	};
+}
+/**
+* The `edit` of the `ratchet` row, run by `gate run --edited` and the edit hook: the edited files
+* the ratchet config judges (an existing file with one of its extensions, outside the folders it
+* ignores) become the positional parameters; with none it ends green, nothing judged. Otherwise
+* ESLint lints them alone (`--no-warn-ignored`: a file the config ignores leaves no result) into
+* a report of this run's own (`mktemp`, removed on exit), so edit runs at the same time cannot
+* read or delete each other's, and `ratchet check --files` judges each file against its own
+* baseline entries. An `eslint` that is not installed leaves the report empty, which the ratchet
+* refuses. The filter matters: `ratchet check --files` refuses a listed file ESLint did not
+* report, so a file the config does not judge would turn the row red.
+*/
+function ratchetEdit({ cli, eslint }, typescript) {
+	const ignored = [...IGNORED.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]), ".aletha/*"];
+	const sources = sourceExtensions(typescript).map((extension) => `*.${extension}`);
+	return `${`set -- && for f in {files}; do [ -f "$f" ] || continue; case "$f" in ${ignored.join("|")}) ;; ${sources.join("|")}) set -- "$@" "$f" ;; esac; done`} && if [ "$#" -gt 0 ]; then mkdir -p .aletha/.cache && r=\$(mktemp .aletha/.cache/ratchet-eslint-edit.XXXXXX) && trap 'rm -f "\$r"' EXIT && ${eslintInto(`${eslint.trim()} --no-warn-ignored`, "\"$r\"", "\"$@\"")} && ${`${cli.trim()} ratchet check --files "$@" --eslint-json "$r"`}; fi`;
 }
 const NO_VERIFY_SKILL = "a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness";
 /** The built-in rows, each with a `fix` an adopting repository can follow where the default cannot. */
@@ -10412,12 +10471,13 @@ function builtinChecks(cli) {
 /**
 * The first `.aletha/gate.json` of a repository: one row per script among `lint`, `typecheck` and
 * `test` it has (phase `exec`: they run its code), the `ratchet` row (`static`), then the
-* built-ins `skills`, `corrections`, `feature-map` and `map-drift`. No `budgetSeconds` and no
-* `stop`: the product's defaults apply. Throws an `InitGateError` for a blank or multi-line `run`,
-* `cli` or `eslint`.
+* built-ins `skills`, `corrections`, `feature-map` and `map-drift`. Only the `ratchet` row has an
+* `edit` command (`ratchetEdit`): a package script takes no file list, and a built-in has none.
+* No `budgetSeconds` and no `stop`: the product's defaults apply. Throws an `InitGateError` for a
+* blank or multi-line `run`, `cli` or `eslint`.
 */
 function initialGateConfig(input) {
-	const { scripts, run, cli, eslint } = input;
+	const { scripts, run, cli, eslint, typescript } = input;
 	refuse$6(lineIssues({
 		run,
 		cli,
@@ -10430,6 +10490,10 @@ function initialGateConfig(input) {
 	const ratchet = {
 		id: "ratchet",
 		run: commands.check,
+		edit: ratchetEdit({
+			cli,
+			eslint
+		}, typescript),
 		phase: "static",
 		fix: `ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports; no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with \`${commands.update}\``
 	};
@@ -10445,26 +10509,6 @@ function initialGateConfig(input) {
 		]
 	};
 }
-const JS_EXTENSIONS = [
-	"js",
-	"mjs",
-	"cjs",
-	"jsx"
-];
-const TS_EXTENSIONS = [
-	"ts",
-	"mts",
-	"cts",
-	"tsx"
-];
-const IGNORED = [
-	"node_modules",
-	"dist",
-	"build",
-	"out",
-	".next",
-	"coverage"
-];
 function isInitPreset(preset) {
 	return STACK_PRESETS.includes(preset);
 }
@@ -10493,7 +10537,7 @@ function arrayLines(indent, key, entries) {
 function ratchetEslintConfig({ presets, typescript, plugin }) {
 	refuse$6(lineIssues({ plugin }));
 	const stack = stackPresets(presets);
-	const extensions = [...JS_EXTENSIONS, ...typescript ? TS_EXTENSIONS : []].join(",");
+	const extensions = sourceExtensions(typescript).join(",");
 	const ignores = [...IGNORED.map((dir) => `**/${dir}/**`), ".aletha/**"];
 	return [
 		...typescript ? ["import tseslint from \"typescript-eslint\";"] : [],
@@ -10749,7 +10793,8 @@ const policySchema = object({
 		]),
 		override: autoMergeOverride.optional()
 	}),
-	overrides: array(overrideEntry).optional()
+	overrides: array(overrideEntry).optional(),
+	usage: _enum(["commit", "local"]).optional()
 }).superRefine((policy, ctx) => {
 	if (policy.codeOwner !== void 0 && policy.agentPaths === void 0) ctx.addIssue({
 		code: "custom",
@@ -12998,6 +13043,15 @@ const STOP_HOOK_HARNESSES = [
 	"cursor",
 	"codex"
 ];
+/**
+* The harnesses `planEditHook` plans an edit hook for: those `aletha hook edit` speaks to. Cursor
+* and Codex get none.
+*/
+const EDIT_HOOK_HARNESSES = ["claude", "omp"];
+/** Whether `harness` gets an edit hook from `planEditHook`. */
+function hasEditHook(harness) {
+	return EDIT_HOOK_HARNESSES.includes(harness);
+}
 /** A hook file that cannot be planned; `issues` holds one `<path>: <problem>; <fix>` line each. */
 var InitHookError = class extends Error {
 	issues;
@@ -13012,13 +13066,35 @@ var InitHookError = class extends Error {
 * for git and the hook itself, so the harness does not cut a gate short that is still in budget.
 */
 const TIMEOUT_SECONDS = 180;
+/** What a harness gives the edit hook, in seconds: above `aletha hook edit`'s own budget of 20 s. */
+const EDIT_TIMEOUT_SECONDS = 30;
+/** The Claude Code tools that write files, as the `PostToolUse` matcher names them. */
+const EDIT_MATCHER = "Write|Edit|MultiEdit|NotebookEdit";
+/**
+* Claude Code (https://code.claude.com/docs/en/hooks, "Hook locations", "Configuration", "Common
+* fields"): the project file `.claude/settings.json`; `hooks.Stop` is a list of matcher groups
+* (`Stop` takes no matcher), each with `hooks`: handlers `{"type":"command","command":…}` with an
+* optional `timeout` in seconds (default 600).
+*/
+const claude$2 = {
+	path: ".claude/settings.json",
+	event: "Stop",
+	grouped: true,
+	versioned: false
+};
+/**
+* Claude Code's post-tool hooks (https://code.claude.com/docs/en/hooks, "PostToolUse"): the same
+* file; `hooks.PostToolUse` is a list of matcher groups, each with a `matcher` of tool names and
+* its `hooks`.
+*/
+const claudeEdit = {
+	path: ".claude/settings.json",
+	event: "PostToolUse",
+	grouped: true,
+	versioned: false
+};
 const JSON_LAYOUTS = {
-	claude: {
-		path: ".claude/settings.json",
-		event: "Stop",
-		grouped: true,
-		versioned: false
-	},
+	claude: claude$2,
 	cursor: {
 		path: ".cursor/hooks.json",
 		event: "stop",
@@ -13034,7 +13110,7 @@ const JSON_LAYOUTS = {
 };
 /** omp loads every module under `.omp/hooks/pre/`; this one is Aletha's own. */
 const OMP_PATH = ".omp/hooks/pre/aletha.ts";
-function isObject(value) {
+function isObject$1(value) {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 /** A JSON value's kind as a refusal names it. */
@@ -13054,14 +13130,14 @@ function parseRoot(path, existing) {
 	} catch (error) {
 		refuse$5(path, `is not valid JSON (${error instanceof Error ? error.message : String(error)}); correct it by hand (plain JSON: no comments, no trailing commas, no byte-order mark) or delete it, then run again`);
 	}
-	if (!isObject(value)) refuse$5(path, `holds ${kind(value)}, not a JSON object; make it an object such as {} or delete it, then run again`);
+	if (!isObject$1(value)) refuse$5(path, `holds ${kind(value)}, not a JSON object; make it an object such as {} or delete it, then run again`);
 	return value;
 }
 /** The list `hooks.<event>` of `root`, created where a level is absent; another type is refused. */
-function stopList(layout, root) {
+function hookList(layout, root) {
 	if (!Object.hasOwn(root, "hooks")) root.hooks = {};
 	const hooks = root.hooks;
-	if (!isObject(hooks)) refuse$5(layout.path, `"hooks" is ${kind(hooks)}, not an object; make it an object of hook lists by event, then run again`);
+	if (!isObject$1(hooks)) refuse$5(layout.path, `"hooks" is ${kind(hooks)}, not an object; make it an object of hook lists by event, then run again`);
 	if (!Object.hasOwn(hooks, layout.event)) hooks[layout.event] = [];
 	const list = hooks[layout.event];
 	if (!Array.isArray(list)) refuse$5(layout.path, `"hooks.${layout.event}" is ${kind(list)}, not a list; make it a list of hooks, then run again`);
@@ -13069,9 +13145,9 @@ function stopList(layout, root) {
 }
 /** Every handler object in a stop list; an item of another shape is left alone and not read. */
 function handlers(layout, list) {
-	const items = list.filter(isObject);
+	const items = list.filter(isObject$1);
 	if (!layout.grouped) return items;
-	return items.flatMap((group) => Array.isArray(group.hooks) ? group.hooks.filter(isObject) : []);
+	return items.flatMap((group) => Array.isArray(group.hooks) ? group.hooks.filter(isObject$1) : []);
 }
 /** The item a stop list gets for `command`: a handler, in its own matcher group where grouped. */
 function entry(layout, command) {
@@ -13099,7 +13175,7 @@ function longEnough(timeout) {
 * the list, after the hooks the repo already has.
 */
 function wire(layout, root, command, suffix) {
-	const list = stopList(layout, root);
+	const list = hookList(layout, root);
 	const ours = handlers(layout, list).filter((handler) => typeof handler.command === "string" && handler.command.endsWith(suffix));
 	const stale = ours.filter((handler) => handler.command !== command || !longEnough(handler.timeout));
 	const versionMissing = layout.versioned && !Object.hasOwn(root, "version");
@@ -13124,20 +13200,24 @@ function planJson(layout, command, suffix, existing) {
 	return wire(layout, root, command, suffix) ? serialize(root) : existing;
 }
 /**
-* The omp extension module that runs `command` at `session_stop`: the stop part of this repo's
-* `.omp/hooks/pre/aletha.ts`, with the command line run through the shell instead of a launcher
-* under `tools/`. The handler is synchronous on purpose: omp abandons an async handler after its
-* 30 s handler budget.
+* The head of the omp extension module for the CLI line `cli`: imports, the two command lines,
+* their timeouts and the parsers of their output.
 */
-function ompModule(command) {
-	return `// Aletha stop gate for omp. Generated by \`aletha init\`: a rerun replaces this file.
+function ompHead(cli) {
+	return `// Aletha stop gate and edit feedback for omp. Generated by \`aletha init\`: a rerun replaces this file.
 import { spawnSync } from "node:child_process";
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 
 // The stop gate's command line; the shell runs it in the session's working directory.
-const STOP_COMMAND = ${JSON.stringify(command)};
+const STOP_COMMAND = ${JSON.stringify(`${cli} hook stop --harness omp`)};
 // The gate's default budget plus a minute, so a gate still in budget is not cut short.
 const TIMEOUT_MS = ${String(TIMEOUT_SECONDS * 1e3)};
+// The edit hook's command line: the gate's edit commands over the files a tool just edited.
+const EDIT_COMMAND = ${JSON.stringify(`${cli} hook edit --harness omp`)};
+// Above the edit run's own budget of 20 s.
+const EDIT_TIMEOUT_MS = ${String(EDIT_TIMEOUT_SECONDS * 1e3)};
+// The tools whose result the edit hook reads; ast_edit only previews, it writes nothing.
+const EDIT_TOOLS = new Set(["edit", "write"]);
 
 type StopVerdict = { block: false } | { block: true; reason: string };
 
@@ -13155,12 +13235,27 @@ function parseVerdict(stdout: string): StopVerdict | null {
   return null;
 }
 
+/** The edit command's {"additionalContext":…}, or null when it has nothing to say. */
+function parseContext(stdout: string): string | null {
+  try {
+    const value = JSON.parse(stdout) as { additionalContext?: unknown };
+    return typeof value.additionalContext === "string" ? value.additionalContext : null;
+  } catch {
+    return null;
+  }
+}
+`;
+}
+/** The handlers of the omp extension module: the stop gate and the edit feedback. */
+const OMP_HANDLERS = `
 export default function aletha(pi: ExtensionAPI): void {
   // Synchronous on purpose: omp abandons an async handler after 30 s, the gate may need longer.
   pi.on("session_stop", (event, ctx) => {
     const input = {
       stop_hook_active: event.stop_hook_active,
       session_id: ctx.sessionManager.getSessionId(),
+      // The session's file, where the stop hook reads its token usage (#635).
+      session_file: ctx.sessionManager.getSessionFile(),
     };
     const result = spawnSync(STOP_COMMAND, {
       shell: true,
@@ -13182,8 +13277,44 @@ export default function aletha(pi: ExtensionAPI): void {
       additionalContext: "The Aletha stop gate (" + STOP_COMMAND + ") gave no verdict: " + cause,
     };
   });
+
+  // After an edit or write: the findings on the edited files as context; never a block.
+  pi.on("tool_result", (event, ctx) => {
+    if (!EDIT_TOOLS.has(event.toolName)) return undefined;
+    const input = {
+      toolName: event.toolName,
+      input: event.input,
+      isError: event.isError,
+      // The session's directory, where the relative paths of the edit payload resolve (#630).
+      cwd: ctx.cwd,
+    };
+    const result = spawnSync(EDIT_COMMAND, {
+      shell: true,
+      cwd: ctx.cwd,
+      input: JSON.stringify(input),
+      encoding: "utf8",
+      timeout: EDIT_TIMEOUT_MS,
+    });
+    const context = parseContext(result.stdout ?? "");
+    return context === null ? undefined : { additionalContext: context };
+  });
 }
 `;
+/**
+* The omp extension module for the CLI line `cli`: this repo's `.omp/hooks/pre/aletha.ts` without
+* its command guard, the command lines run through the shell instead of launchers under `tools/`.
+* `session_stop` runs `<cli> hook stop --harness omp`, `tool_result` of `edit` and `write` runs
+* `<cli> hook edit --harness omp`. Both handlers are synchronous on purpose: omp abandons an async
+* handler after its 30 s handler budget.
+*/
+function ompModule(cli) {
+	return `${ompHead(cli)}${OMP_HANDLERS}`;
+}
+/** `request.cli` without the blanks around it; a blank or multi-line one is refused for `path`. */
+function oneLineCli(path, request) {
+	const cli = request.cli.trim();
+	if (cli === "" || /[\r\n]/.test(cli)) refuse$5(path, `the CLI command line ${JSON.stringify(request.cli)} is blank or has more than one line; pass the one line that runs the CLI in this repo, such as "npx aletha"`);
+	return cli;
 }
 /**
 * Plans the file that makes `harness` call `<cli> hook stop --harness <harness>` when a session
@@ -13198,24 +13329,76 @@ export default function aletha(pi: ExtensionAPI): void {
 * as JavaScript prints it). Text that is no JSON object (comments included), or a
 * `hooks` or stop list of another type, throws an `InitHookError` that names the file and the fix.
 *
-* The omp module is Aletha's own file: `existing` is not read and the module is written whole.
-* `cli` is used without the blanks around it.
+* The omp module is Aletha's own file: `existing` is not read and the module is written whole,
+* with the edit hook's `tool_result` handler too (`planEditHook` plans the same module). `cli` is
+* used without the blanks around it.
 */
 function planStopHook(request) {
 	const { harness, existing } = request;
 	if (!STOP_HOOK_HARNESSES.includes(harness)) throw new InitHookError([`harness: ${JSON.stringify(harness)} is not a harness a stop hook is planned for; pass one of ${STOP_HOOK_HARNESSES.join(", ")}`]);
-	const cli = request.cli.trim();
 	const path = harness === "omp" ? OMP_PATH : JSON_LAYOUTS[harness].path;
-	if (cli === "" || /[\r\n]/.test(cli)) refuse$5(path, `the CLI command line ${JSON.stringify(request.cli)} is blank or has more than one line; pass the one line that runs the CLI in this repo, such as "npx aletha"`);
-	const suffix = ` hook stop --harness ${harness}`;
-	const command = `${cli}${suffix}`;
+	const cli = oneLineCli(path, request);
 	if (harness === "omp") return {
 		path,
-		content: ompModule(command)
+		content: ompModule(cli)
 	};
+	const suffix = ` hook stop --harness ${harness}`;
 	return {
 		path,
-		content: planJson(JSON_LAYOUTS[harness], command, suffix, existing)
+		content: planJson(JSON_LAYOUTS[harness], `${cli}${suffix}`, suffix, existing)
+	};
+}
+/**
+* Merges the Claude Code `PostToolUse` group that runs `command` into `existing`: one matcher
+* group for the file-writing tools, after the groups the file has. A handler there whose command
+* ends with `suffix` already runs `hook edit`: no group is added, and as for the stop hook its
+* command is set to `command` when the CLI line differs; its matcher, timeout and other keys stay.
+* With every such handler on `command` the file comes back unchanged.
+*/
+function planEditJson(command, suffix, existing) {
+	const group = {
+		matcher: EDIT_MATCHER,
+		hooks: [{
+			type: "command",
+			command,
+			timeout: EDIT_TIMEOUT_SECONDS
+		}]
+	};
+	if (existing === null) return serialize({ hooks: { [claudeEdit.event]: [group] } });
+	const root = parseRoot(claudeEdit.path, existing);
+	const list = hookList(claudeEdit, root);
+	const ours = handlers(claudeEdit, list).filter((handler) => typeof handler.command === "string" && handler.command.endsWith(suffix));
+	const stale = ours.filter((handler) => handler.command !== command);
+	if (ours.length > 0 && stale.length === 0) return existing;
+	if (ours.length === 0) list.push(group);
+	for (const handler of stale) handler.command = command;
+	return serialize(root);
+}
+/**
+* Plans the file that makes `harness` call `<cli> hook edit --harness <harness>` after a tool
+* edited files: its repo-relative path and complete new text. Pure, and a sibling of
+* `planStopHook` with its merge rules and refusals; `planStopHook`'s output is a valid `existing`.
+*
+* Claude Code: `.claude/settings.json` gets a `PostToolUse` group (matcher
+* `Write|Edit|MultiEdit|NotebookEdit`, timeout 30 s); every other key and hook stays. A handler
+* that already runs `hook edit --harness claude` keeps its place, matcher and timeout and gets the
+* current command line; with that one already, the file comes back byte for byte. omp: the module
+* `planStopHook` writes, which holds both handlers; `existing` is not read. Cursor and Codex get
+* no edit hook: their names are refused.
+*/
+function planEditHook(request) {
+	const { harness, existing } = request;
+	if (!EDIT_HOOK_HARNESSES.includes(harness)) throw new InitHookError([`harness: ${JSON.stringify(harness)} is not a harness an edit hook is planned for; pass one of ${EDIT_HOOK_HARNESSES.join(", ")}`]);
+	const path = harness === "omp" ? OMP_PATH : claudeEdit.path;
+	const cli = oneLineCli(path, request);
+	if (harness === "omp") return {
+		path,
+		content: ompModule(cli)
+	};
+	const suffix = " hook edit --harness claude";
+	return {
+		path,
+		content: planEditJson(`${cli}${suffix}`, suffix, existing)
 	};
 }
 /** The hook file `planStopHook` writes for `harness`, relative to the repo root. */
@@ -13234,7 +13417,7 @@ function stopHandlers(layout, text) {
 	} catch {
 		return [];
 	}
-	if (!isObject(root) || !isObject(root.hooks)) return [];
+	if (!isObject$1(root) || !isObject$1(root.hooks)) return [];
 	if (layout.versioned && !Object.hasOwn(root, "version")) return [];
 	const list = Object.hasOwn(root.hooks, layout.event) ? root.hooks[layout.event] : null;
 	return Array.isArray(list) ? handlers(layout, list) : [];
@@ -16470,6 +16653,241 @@ function renderEvidenceSummary(runs, transcriptOf, strip) {
 	});
 	return `${out.join("\n")}\n`;
 }
+// packages/core/src/session-usage.ts
+/** The harnesses whose session files `sessionUsage` reads. */
+const USAGE_HARNESSES = ["claude", "omp"];
+const count$1 = int().nonnegative();
+const modelUsageSchema = strictObject({
+	model: string().min(1),
+	input: count$1,
+	output: count$1,
+	cacheRead: count$1,
+	cacheWrite: count$1,
+	/** USD as the harness reported it; null when it reported none (Claude Code never does). */
+	cost: number().nonnegative().nullable()
+});
+const usageLineSchema = strictObject({
+	schema: literal(1),
+	session: string().min(1),
+	harness: _enum(USAGE_HARNESSES),
+	/** When the totals were read: an ISO 8601 date-time in UTC. */
+	at: datetime(),
+	models: array(modelUsageSchema)
+});
+/**
+* Invalid usage file or line; `issues` holds one problem each: `line <n>: <key>: <message>` from
+* `parseUsageFile`, `<key>: <message>` from `usageLine`.
+*/
+var UsageFileError = class extends Error {
+	issues;
+	constructor(issues) {
+		super(issues.join("\n"));
+		this.name = "UsageFileError";
+		this.issues = issues;
+	}
+};
+function isObject(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+/** The JSON objects among the lines of `text`; a line that is no JSON object is skipped. */
+function jsonLines(text) {
+	return text.split("\n").flatMap((line) => {
+		if (line.trim() === "") return [];
+		try {
+			const value = JSON.parse(line);
+			return isObject(value) ? [value] : [];
+		} catch {
+			return [];
+		}
+	});
+}
+/** `value` when it is a non-negative integer, else 0. */
+function tokens(value) {
+	return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+}
+/**
+* Claude Code's transcript: each `type: "assistant"` line with `message.usage`. It writes one line
+* per content block of a message, each with the message's `id` and usage; the last line of an id
+* counts, once. The transcript reports no money per call.
+*/
+function claudeCalls(lines) {
+	const byId = /* @__PURE__ */ new Map();
+	let unnamed = 0;
+	for (const line of lines) {
+		const message = line.message;
+		if (line.type !== "assistant" || !isObject(message) || !isObject(message.usage)) continue;
+		if (typeof message.model !== "string" || message.model === "") continue;
+		const { usage } = message;
+		const id = typeof message.id === "string" ? message.id : `#${String(unnamed += 1)}`;
+		byId.set(id, {
+			model: message.model,
+			input: tokens(usage.input_tokens),
+			output: tokens(usage.output_tokens),
+			cacheRead: tokens(usage.cache_read_input_tokens),
+			cacheWrite: tokens(usage.cache_creation_input_tokens),
+			cost: null
+		});
+	}
+	return [...byId.values()];
+}
+/** A cost in USD when `value` is a finite non-negative number, else null. */
+function usd(value) {
+	return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+/**
+* Claude Code's own totals: the last `type: "cost-state"` line, which it writes when a session
+* ends, with `modelUsage[model]` (`inputTokens`, `outputTokens`, `cacheReadInputTokens`,
+* `cacheCreationInputTokens`, `costUSD`) for every model, also those of calls the transcript holds
+* no line for. It counts only when no assistant line follows it: a session that went on after it
+* (a resumed one) has calls it does not cover. With `hasUnknownModelCost` no cost is trusted.
+* Null when there is no such line.
+*/
+function claudeCostState(lines) {
+	const at = lines.map((line) => line.type).lastIndexOf("cost-state");
+	const state = lines[at];
+	if (state === void 0 || !isObject(state.modelUsage)) return null;
+	if (lines.slice(at + 1).some((line) => line.type === "assistant")) return null;
+	const unknownCost = state.hasUnknownModelCost === true;
+	return Object.entries(state.modelUsage).flatMap(([model, usage]) => {
+		if (model === "" || !isObject(usage)) return [];
+		return [{
+			model,
+			input: tokens(usage.inputTokens),
+			output: tokens(usage.outputTokens),
+			cacheRead: tokens(usage.cacheReadInputTokens),
+			cacheWrite: tokens(usage.cacheCreationInputTokens),
+			cost: unknownCost ? null : usd(usage.costUSD)
+		}];
+	});
+}
+/** An omp `usage` object's counts and its `cost.total` (null when that is no number). */
+function ompCall(model, usage) {
+	return {
+		model,
+		input: tokens(usage.input),
+		output: tokens(usage.output),
+		cacheRead: tokens(usage.cacheRead),
+		cacheWrite: tokens(usage.cacheWrite),
+		cost: usd(isObject(usage.cost) ? usage.cost.total : void 0)
+	};
+}
+/**
+* When an omp session file began as a copy of another session (a fork, or a move after another
+* process held its lease: the header has `parentSession`), the header's `timestamp` in ms; the
+* copied entries are older and were counted in the session they came from. Else null.
+*/
+function copiedBefore(lines) {
+	const header = lines.find((line) => line.type === "session");
+	if (header?.parentSession === void 0) return null;
+	const at = typeof header.timestamp === "string" ? Date.parse(header.timestamp) : NaN;
+	return Number.isNaN(at) ? null : at;
+}
+/** The model call an omp entry records: an assistant message or a `model_usage` entry; else null. */
+function ompCallOf(line) {
+	const source = line.type === "message" ? line.message : line;
+	if (!isObject(source) || !isObject(source.usage)) return null;
+	if (line.type === "message" && source.role !== "assistant") return null;
+	if (line.type !== "message" && line.type !== "model_usage") return null;
+	if (typeof source.model !== "string" || source.model === "") return null;
+	return ompCall(source.model, source.usage);
+}
+/** Whether an entry is older than `before` (null: the file copied nothing). */
+function olderThan(line, before) {
+	return before !== null && typeof line.timestamp === "string" && Date.parse(line.timestamp) < before;
+}
+/**
+* omp's session file (`omp://session.md`): each `type: "message"` entry whose `message.role` is
+* `assistant`, and each `type: "model_usage"` entry (model calls outside the transcript: titles,
+* compaction, judgments). Entries of branches the session left count too: their tokens were
+* spent. In a file copied from another session, entries older than its header are that session's.
+*/
+function ompCalls(lines) {
+	const before = copiedBefore(lines);
+	return lines.flatMap((line) => {
+		const call = ompCallOf(line);
+		return call === null || olderThan(line, before) ? [] : [call];
+	});
+}
+const used = (call) => call.input + call.output + call.cacheRead + call.cacheWrite > 0 || (call.cost ?? 0) > 0;
+/** The calls of a session file of `harness`; for Claude Code its own totals when they cover all. */
+function callsOf(harness, lines) {
+	if (harness === "omp") return ompCalls(lines);
+	return claudeCostState(lines) ?? claudeCalls(lines);
+}
+/**
+* The totals of one session file of `harness` per model, in the order of each model's first call
+* that used tokens. A call without tokens and cost (Claude Code's `<synthetic>` error messages) is
+* left out; a line of another shape is skipped, never thrown on. A model's `cost` is the sum of
+* its calls' costs, or null when one of them reported none.
+*/
+function sessionUsage(harness, text) {
+	const calls = callsOf(harness, jsonLines(text)).filter(used);
+	const totals = /* @__PURE__ */ new Map();
+	for (const call of calls) {
+		const sum = totals.get(call.model);
+		if (sum === void 0) {
+			totals.set(call.model, { ...call });
+			continue;
+		}
+		totals.set(call.model, {
+			model: call.model,
+			input: sum.input + call.input,
+			output: sum.output + call.output,
+			cacheRead: sum.cacheRead + call.cacheRead,
+			cacheWrite: sum.cacheWrite + call.cacheWrite,
+			cost: sum.cost === null || call.cost === null ? null : sum.cost + call.cost
+		});
+	}
+	return [...totals.values()];
+}
+/** `line` as the text of one usage-file line, validated; throws `UsageFileError` when invalid. */
+function usageLine(line) {
+	const result = usageLineSchema.safeParse(line);
+	if (!result.success) throw new UsageFileError(issueLines$1(result.error.issues));
+	return `${JSON.stringify(result.data)}\n`;
+}
+/**
+* The sessions of a usage file: per harness and session its last line, in the order of each
+* session's first line. The file is only ever appended to (a session that stops again appends its
+* new totals), so writers that stop at the same time never lose a line. Throws `UsageFileError`
+* naming each bad line by number: a line that is no JSON or does not match the line schema.
+*/
+function parseUsageFile(text) {
+	const latest = /* @__PURE__ */ new Map();
+	const issues = [];
+	text.split("\n").forEach((raw, index) => {
+		if (raw.trim() === "") return;
+		const where = `line ${String(index + 1)}`;
+		let value;
+		try {
+			value = JSON.parse(raw);
+		} catch {
+			issues.push(`${where}: not JSON`);
+			return;
+		}
+		const result = usageLineSchema.safeParse(value);
+		if (!result.success) {
+			issues.push(...issueLines$1(result.error.issues).map((issue) => `${where}: ${issue}`));
+			return;
+		}
+		latest.set(`${result.data.harness}\0${result.data.session}`, result.data);
+	});
+	if (issues.length > 0) throw new UsageFileError(issues);
+	return [...latest.values()];
+}
+/**
+* Problems of the `usage.jsonl` text of `issue`'s bundle under `root`, each starting with its
+* path: every line `parseUsageFile` refuses. None for a valid file.
+*/
+function usageFileIssues(issue, text, root = EVIDENCE_ROOT) {
+	try {
+		parseUsageFile(text);
+		return [];
+	} catch (error) {
+		if (!(error instanceof UsageFileError)) throw error;
+		return error.issues.map((problem) => `${evidenceUsagePath(issue, root)}: ${problem}`);
+	}
+}
 // packages/core/src/gate-result.ts
 const id = string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "expected a kebab-case id (a-z, 0-9, -)");
 const seconds = number().nonnegative("must not be negative");
@@ -19556,7 +19974,7 @@ function currentBranch$1(cwd, env) {
 * `branchPrefix` of the policy in `dir`, the prefix of every ticket branch; a missing or invalid
 * policy is an `EvidenceFailure` with each problem, naming the file as `shown`.
 */
-function branchPrefix$1(dir, shown = DEFAULT_POLICY_PATH) {
+function branchPrefix(dir, shown = DEFAULT_POLICY_PATH) {
 	const result = readPolicyFile(join(dir, DEFAULT_POLICY_PATH));
 	if ("policy" in result) return result.policy.branchPrefix;
 	throw new EvidenceFailure([
@@ -19575,7 +19993,7 @@ function branchPrefix$1(dir, shown = DEFAULT_POLICY_PATH) {
 function ticketBranch(cwd, env, policyRoot) {
 	const branch = currentBranch$1(cwd, env);
 	const root = repoRoot(cwd);
-	const prefix = policyRoot === void 0 ? branchPrefix$1(root) : branchPrefix$1(policyRoot, join(policyRoot, DEFAULT_POLICY_PATH));
+	const prefix = policyRoot === void 0 ? branchPrefix(root) : branchPrefix(policyRoot, join(policyRoot, DEFAULT_POLICY_PATH));
 	return {
 		root,
 		branch,
@@ -19739,10 +20157,15 @@ function replaceFile$1(root, issue, path, text) {
 function invalid(issues) {
 	return new EvidenceFailure(`the evidence bundle is invalid:\n${issues.map((i) => `  ${i}`).join("\n")}\nfix or remove the named entries, then capture again`);
 }
+/** Problems of the bundle's `usage.jsonl` (#635) at `root`; none when it is absent or valid. */
+function usageIssues(root, issue) {
+	const file = join(root, evidenceUsagePath(issue));
+	return existsSync(file) ? usageFileIssues(issue, readFileSync(file, "utf8")) : [];
+}
 /**
 * Reads the bundle of `issue` from the repo at `root`, parsed once against the `core` schema and
-* folder rules. Null when `evidence.json` does not exist; an `EvidenceFailure` naming every
-* problem when it is invalid.
+* folder rules, its `usage.jsonl` too. Null when `evidence.json` does not exist; an
+* `EvidenceFailure` naming every problem when it is invalid.
 */
 function readBundle(root, issue) {
 	const file = join(root, evidenceBundlePath(issue));
@@ -19758,12 +20181,17 @@ function readBundle(root, issue) {
 		name: e.name,
 		isFile: e.isFile()
 	})).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+	let bundle = null;
+	let issues = [];
 	try {
-		return parseEvidenceBundle(input, issue, entries);
+		bundle = parseEvidenceBundle(input, issue, entries);
 	} catch (error) {
 		if (!(error instanceof EvidenceError)) throw error;
-		throw invalid(error.issues);
+		issues = error.issues;
 	}
+	const all = [...issues, ...usageIssues(root, issue)];
+	if (bundle === null || all.length > 0) throw invalid(all);
+	return bundle;
 }
 /**
 * Replaces `evidence.json` of `issue` with `runs`, sorted by id, through a temp file and a rename,
@@ -22118,6 +22546,11 @@ function payloadPaths(payload) {
 	if (typeof payload !== "string") return [];
 	return [...payload.matchAll(PAYLOAD_PATHS)].flatMap(([, hashline, patch]) => [hashline, patch].filter((path) => path !== void 0 && path.trim() !== ""));
 }
+/** The session's working directory in an omp event: `cwd` when it is an absolute path, else none. */
+function sessionCwd(input) {
+	const [cwd] = stringAt(input, "cwd");
+	return cwd !== void 0 && isAbsolute(cwd) ? cwd : void 0;
+}
 /** The post-edit codec of each harness. */
 const EDIT_CODECS = {
 	claude,
@@ -22129,7 +22562,9 @@ const EDIT_CODECS = {
 			const args = objectOf(input.input);
 			const paths = (Array.isArray(args.paths) ? args.paths : []).filter((path) => typeof path === "string" && path !== "");
 			const named = [...stringAt(args, "path"), ...paths];
-			return [...new Set(named.length > 0 ? named : payloadPaths(args.input))];
+			const cwd = sessionCwd(input);
+			const edited = named.length > 0 ? named : payloadPaths(args.input);
+			return [...new Set(cwd === void 0 ? edited : edited.map((path) => resolve(cwd, path)))];
 		},
 		render: (context) => `${JSON.stringify(context === null ? {} : { additionalContext: context })}\n`
 	}
@@ -22237,6 +22672,78 @@ function removeQuietly(path) {
 		rmSync(path, { force: true });
 	} catch {}
 }
+// packages/cli/src/hook/usage.ts
+/**
+* The stop-input field that names a session file, and the format it is read in: Claude Code's
+* transcript (`transcript_path`) or omp's session file (`session_file`, which the extension
+* sends). Chosen by the field, not by `--harness`, so a launcher that forwards Claude Code's input
+* in omp's verdict format still records it.
+*/
+const SESSION_FILES = [["transcript_path", "claude"], ["session_file", "omp"]];
+/** The local usage file of `issue`, for a policy with `"usage": "local"`; git ignores the folder. */
+function localUsagePath(issue) {
+	return `.aletha/.cache/usage/${String(issue)}.jsonl`;
+}
+/** The session the stop input names: its id, its file and the file's format; null for none. */
+function sessionOf(stdin) {
+	const input = hookObject(stdin);
+	const id = input.session_id;
+	if (typeof id !== "string" || id === "") return null;
+	for (const [key, format] of SESSION_FILES) {
+		const file = input[key];
+		if (typeof file === "string" && file !== "") return {
+			id,
+			file,
+			format
+		};
+	}
+	return null;
+}
+/** The models of the session's last line in the usage file at `file`, or null when it has none. */
+function lastModels(file, format, session) {
+	if (!existsSync(file)) return null;
+	return parseUsageFile(readFileSync(file, "utf8")).find((entry) => entry.harness === format && entry.session === session)?.models ?? null;
+}
+function message(error) {
+	if (error instanceof UsageFileError) return error.issues.join("; ");
+	return error instanceof Error ? error.message : String(error);
+}
+/**
+* Appends the session's usage to the usage file of `ticket`: the bundle's `usage.jsonl`, or with
+* a local policy `.aletha/.cache/usage/<N>.jsonl`. Claude Code and omp only (Cursor's and Codex's
+* transcripts are not read). Nothing is written without the session id and its file, for a session
+* that used no tokens, or when the session's totals equal its last line. One append per stop:
+* sessions that stop at the same time keep their lines. Returns the stderr note: "" when it
+* recorded or had nothing to record, else one line.
+*/
+function recordUsage(options) {
+	const { root, ticket } = options;
+	if (options.harness !== "claude" && options.harness !== "omp") return "";
+	const session = sessionOf(options.stdin);
+	if (session === null) return "";
+	try {
+		const text = readFileSync(resolve(options.cwd, session.file), "utf8");
+		const models = sessionUsage(session.format, text);
+		if (models.length === 0) return "";
+		const path = ticket.local ? localUsagePath(ticket.issue) : evidenceUsagePath(ticket.issue);
+		const file = join(root, path);
+		const last = lastModels(file, session.format, session.id);
+		if (JSON.stringify(last) === JSON.stringify(models)) return "";
+		const at = (options.now ?? /* @__PURE__ */ new Date()).toISOString();
+		const harness = session.format;
+		mkdirSync(dirname(file), { recursive: true });
+		appendFileSync(file, usageLine({
+			schema: 1,
+			session: session.id,
+			harness,
+			at,
+			models
+		}));
+		return "";
+	} catch (error) {
+		return `hook stop: token usage not recorded: ${message(error)}\n`;
+	}
+}
 // packages/cli/src/hook/stop.ts
 /**
 * The steps of a failure without a ticket number (policy, git, an internal error): `next` on every
@@ -22289,12 +22796,12 @@ function currentBranch(root, env) {
 	if (head.status === 1 && head.err === "") return null;
 	throw new HookFailure(`hook stop: \`git symbolic-ref HEAD\` failed: ${head.err}`);
 }
-/** `branchPrefix` of the work tree's policy; a missing or invalid policy fails with its problems. */
-function branchPrefix(root) {
+/** The work tree's policy; a missing or invalid policy fails with its problems. */
+function policyOf(root) {
 	const path = join(root, DEFAULT_POLICY_PATH);
 	if (!existsSync(path)) throw new HookFailure(`hook stop: ${DEFAULT_POLICY_PATH} is missing`, POLICY_NEXT);
 	const read = readPolicyFile(path);
-	if ("policy" in read) return read.policy.branchPrefix;
+	if ("policy" in read) return read.policy;
 	const problems = read.problems.map((problem) => `  ${problem}`);
 	throw new HookFailure([`hook stop: ${DEFAULT_POLICY_PATH} cannot be used:`, ...problems].join("\n"), POLICY_NEXT);
 }
@@ -22367,16 +22874,30 @@ async function gateOutcome(root, issue, options, runner) {
 }
 /**
 * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker
-* (`gateOutcome`); any other branch passes.
+* (`gateOutcome`); any other branch passes. `ticket`: the checked-out ticket and where its token
+* usage goes (`recordUsage`), null off a ticket branch.
 */
 async function judge(root, options, runner) {
 	const env = options.env ?? process.env;
-	const prefix = branchPrefix(root);
+	const policy = policyOf(root);
 	const branch = currentBranch(root, env);
-	const issue = branch === null ? null : issueFromBranch(branch, prefix);
-	if (issue === null) return { kind: "pass" };
-	if (existsSync(join(root, blockedMarkerPath(issue)))) return { kind: "pass" };
-	return gateOutcome(root, issue, options, runner);
+	const issue = branch === null ? null : issueFromBranch(branch, policy.branchPrefix);
+	if (issue === null) return {
+		outcome: { kind: "pass" },
+		ticket: null
+	};
+	const ticket = {
+		issue,
+		local: policy.usage === "local"
+	};
+	if (existsSync(join(root, blockedMarkerPath(issue)))) return {
+		outcome: { kind: "pass" },
+		ticket
+	};
+	return {
+		outcome: await gateOutcome(root, issue, options, runner),
+		ticket
+	};
 }
 /** Any failure as a red outcome: an expected one with its message, anything else as internal. */
 function failed(error) {
@@ -22391,19 +22912,23 @@ function failed(error) {
 		steps: failureSteps(ERROR_NEXT)
 	};
 }
-/** The work tree (the cwd when there is none, for the state file) and the session's outcome. */
+/**
+* The work tree (the cwd when there is none, for the state file), the session's outcome, and the
+* ticket when the branch is one (null after a failure).
+*/
 async function locate(options, runner) {
 	let root = options.cwd ?? process.cwd();
 	try {
 		root = workTree(root, options.env ?? process.env);
 		return {
 			root,
-			outcome: await judge(root, options, runner)
+			...await judge(root, options, runner)
 		};
 	} catch (error) {
 		return {
 			root,
-			outcome: failed(error)
+			outcome: failed(error),
+			ticket: null
 		};
 	}
 }
@@ -22472,8 +22997,9 @@ function unguardedNote(outcome) {
 * anything is judged and clears the guard's state. A gate the budget cut off before any check that
 * finished was red is no verdict on the change: the stop is allowed with a note naming the checks
 * that did not finish, and the guard's state stays as it was (no round counted, none cleared).
-* Never rejects: any failure becomes a red report that the loop guard releases after its hand-over
-* round, like a red gate.
+* On a ticket branch the session's token usage is appended to the ticket's usage file too
+* (`recordUsage`, #635), whatever the verdict. Never rejects: any failure becomes a red report
+* that the loop guard releases after its hand-over round, like a red gate.
 */
 async function stopHook(options, runner = runGate) {
 	const codec = CODECS[options.harness];
@@ -22482,11 +23008,18 @@ async function stopHook(options, runner = runGate) {
 		stdout: codec.render({ block: false }),
 		stderr: endLoop(options)
 	};
-	const { root, outcome } = await locate(options, runner);
+	const { root, outcome, ticket } = await locate(options, runner);
+	const cwd = options.cwd ?? process.cwd();
+	const usage = ticket === null ? "" : recordUsage({
+		...options,
+		cwd,
+		root,
+		ticket
+	});
 	const note = unguardedNote(outcome);
 	if (note !== null) return {
 		stdout: codec.render({ block: false }),
-		stderr: note
+		stderr: `${usage}${note}`
 	};
 	const red = outcome.kind === "red";
 	const hash = red ? createHash("sha256").update(normalizeReport(outcome.report)).digest("hex") : "";
@@ -22498,7 +23031,7 @@ async function stopHook(options, runner = runGate) {
 	const { verdict, stderr } = verdictOf(outcome, decision, saveStopState(root, decision.next), stop);
 	return {
 		stdout: codec.render(verdict),
-		stderr
+		stderr: `${usage}${stderr}`
 	};
 }
 // packages/cli/src/hook/index.ts
@@ -25135,15 +25668,17 @@ function planPolicy(root, { repo, cli }) {
 		refusals: (text) => readerRefusals(text, parsePolicy, fix)
 	});
 }
-function planGateConfig(root, { scripts, run, cli, eslint }) {
+function planGateConfig(root, { scripts, run, cli, eslint, detection }) {
 	const fix = "correct the file or move it away, then run again";
+	const typescript = detection.typescript.value;
 	return planFile(root, {
 		path: GATE_CONFIG_PATH,
 		content: () => json(initialGateConfig({
 			scripts,
 			run,
 			cli,
-			eslint
+			eslint,
+			typescript
 		})),
 		refusals: (text) => readerRefusals(text, parseGateConfig, fix)
 	});
@@ -25170,24 +25705,33 @@ function planWorkflow(root, { detection, cli, install }) {
 	})];
 }
 /**
-* The stop-hook file of `harness`: created, or merged by `planStopHook` with the text that is
-* there (`updated` when that changes it, `kept` when not); a file it cannot merge is refused.
+* The hook file of `harness` for the text that is there (`existing`, null for none): the stop hook
+* by `planStopHook`, and for a harness with an edit hook (Claude Code, omp) the edit hook by
+* `planEditHook` on top, both in the one file.
+*/
+function planHooks(harness, cli, existing) {
+	const stop = planStopHook({
+		harness,
+		cli,
+		existing
+	});
+	return hasEditHook(harness) ? planEditHook({
+		harness,
+		cli,
+		existing: stop.content
+	}) : stop;
+}
+/**
+* The hook file of `harness`: created, or merged by `planHooks` with the text that is there
+* (`updated` when that changes it, `kept` when not); a file it cannot merge is refused.
 */
 function planHook(root, harness, cli) {
 	try {
-		const fresh = planStopHook({
-			harness,
-			cli,
-			existing: null
-		});
+		const fresh = planHooks(harness, cli, null);
 		const entry = inspect(root, fresh.path);
 		if (entry.kind === "absent") return created(fresh.path, fresh.content);
 		if (entry.kind !== "file") return noFile(fresh.path, entry);
-		const merged = planStopHook({
-			harness,
-			cli,
-			existing: entry.text
-		});
+		const merged = planHooks(harness, cli, entry.text);
 		return merged.content === entry.text ? kept(merged.path) : replaced(merged.path, merged.content);
 	} catch (error) {
 		if (!(error instanceof InitHookError)) throw error;
@@ -25369,6 +25913,17 @@ function gateStep({ inputs }) {
 	return ["Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:", `${inputs.cli} gate run`];
 }
 /**
+* One line per wired harness, after the paths: which hooks its file holds. A harness without an
+* edit hook (Cursor, Codex) says that per-edit feedback is not wired for it.
+*/
+function hookLines(harnesses) {
+	return harnesses.map((harness) => {
+		const path = stopHookPath(harness);
+		if (hasEditHook(harness)) return `hooks: ${harness}: stop and edit hook in ${path}`;
+		return `hooks: ${harness}: stop hook in ${path}; per-edit feedback is not wired for ${harness}`;
+	});
+}
+/**
 * The numbered lines after `next:`: what only the user can do, each with its real command. A step
 * that no longer applies (a baseline that exists, a wired harness, nothing written) is left out.
 */
@@ -25430,7 +25985,7 @@ function runInit(options) {
 			err: [...refusals([failure]), stopped]
 		};
 	}
-	out.push(`init: ${count(done, "created")}, ${count(done, "updated")}, ${count(done, "kept")}`, "next:", ...nextSteps({
+	out.push(...hookLines(inputs.harnesses), `init: ${count(done, "created")}, ${count(done, "updated")}, ${count(done, "kept")}`, "next:", ...nextSteps({
 		root,
 		inputs,
 		actions: done,

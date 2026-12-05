@@ -59,7 +59,7 @@ workspace links into it (#102).
     Is it free of colour, TTY, time and shared temp directories, and does it leave tracked files
     untouched?
 13. Does the evidence folder hold only `evidence.json`, `P<n>.txt`, `review.json`,
-    `criteria.json` and `summary.md`, with no secrets in transcripts? Does a change of
+    `criteria.json`, `summary.md` and `usage.jsonl`, with no secrets in transcripts? Does a change of
     `criteria.json` come only from `start` or `ship --criteria-changed`, never from a hand edit?
 
 ## Boundaries

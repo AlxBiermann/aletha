@@ -1,6 +1,7 @@
 // Steps 6 to 10 of `ticket.mjs ship`: the pull request, its plan (`shipPlan`), auto-merge armed
 // or cancelled, the wait for checks and the merge, a human merge, and the ticket Done.
 import { BASE_REF } from "../../lib/bundle.mjs";
+import { usagePath } from "../../lib/evidence-bundle.mjs";
 import { mergeKeepsKey } from "../../lib/change-key.mjs";
 import { POLICY_FILE, validatePolicy } from "../../lib/policy.mjs";
 import { EXPECTED_RULESET_FILE, expectedRulesetFromText } from "../../lib/ruleset.mjs";
@@ -37,7 +38,7 @@ import {
   shipProtectedHits,
 } from "../plan.mjs";
 import { OVERLAP_COMMENT, overlapAuthors, overlapTodo } from "../summary.mjs";
-import { finishPlan, keptLines, removeTicketWorktree } from "../worktree.mjs";
+import { discardUsageTail, finishPlan, keptLines, removeTicketWorktree } from "../worktree.mjs";
 import { launchGate, rerunEvidence, shipEvidence } from "./ship-evidence.mjs";
 
 /** The PR's `reviewDecision`, or null when it cannot be read: the line it feeds is a hint only. */
@@ -62,19 +63,23 @@ const FINISH_OPS = {
 };
 
 /**
- * Step 10 of ship, ticket Done. In the main checkout: back on an up-to-date main, ticket branch
- * deleted. In a linked worktree (`finishPlan`): `main` stays where the main checkout has it, and the
- * worktree and its branch are removed through the main checkout as the very last step, since
- * every later git or gh call would run in the removed directory. A line the tracker returns for
- * the Done write (GitHub closed the issue first, #268) is printed before `merged:`. `ops`:
- * `FINISH_OPS`.
+ * Step 10 of ship, ticket Done. First the uncommitted tail of the ticket's `usage.jsonl` is
+ * discarded (`discardUsageTail`), so neither step below refuses over it. In the main checkout: back
+ * on an up-to-date main, ticket branch deleted. In a linked worktree (`finishPlan`): `main` stays
+ * where the main checkout has it, and the worktree and its branch are removed through the main
+ * checkout as the very last step, since every later git or gh call would run in the removed
+ * directory. A line the tracker returns for the Done write (GitHub closed the issue first, #268)
+ * is printed before `merged:`. `ops`: `FINISH_OPS`.
  */
 export function finishMerged({ board, n, issueUrl, branch, prUrl, done }, ops = FINISH_OPS) {
   const plan = finishPlan({ linked: ops.linked(), merged: true });
+  const here = ops.place();
+  const discarded = discardUsageTail(usagePath(n), (args) => ops.gitIn(args, here.dir));
+  if (discarded !== null) ops.say(discarded);
   if (plan.checkoutMain) ops.gitOk(["checkout", "main"]);
   if (plan.pullMain) ops.gitOk(["pull", "--ff-only", "origin", "main"]);
   if (plan.deleteBranch) ops.git(["branch", "-D", branch]);
-  const place = plan.removeWorktree ? { ...ops.place(), branch } : null;
+  const place = plan.removeWorktree ? { ...here, branch, n } : null;
   const note = board.ensureStatus(n, issueUrl, done);
   if (note) ops.say(note);
   ops.say(`merged: ${prUrl}`);
