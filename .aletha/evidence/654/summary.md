@@ -11,9 +11,13 @@ page, and states on the install page that anyone can clone the repository while 
 - `index.html`: the status band says the repository is public and anyone can clone it.
 - `install.html`: the status list says the repository is public under Apache-2.0 and cloneable,
   and that `aletha` (#651) and `eslint-plugin-aletha` (#652), released by a tag workflow (#653),
-  are planned, so there is still no npm install command.
-- `what-is.html`: "All three are private today" now says none is published yet and names the two
-  planned npm packages.
+  are planned, so there is still no npm install command. It also warns that both names are held
+  by placeholder packages with no CLI, which nobody should install before #653's first release.
+- `what-is.html`: "All three are private today" now says none is published yet and maps the
+  workspace packages to the npm names: the CLI with core bundled in becomes `aletha` (#651), the
+  presets `eslint-plugin-aletha` (#652).
+- `first-day.html` and `cli.html`: the guardrail presets are named `eslint-plugin-aletha` and
+  linked to #652 instead of #30.
 
 ## After merge
 
