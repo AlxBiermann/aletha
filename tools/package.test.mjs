@@ -35,16 +35,16 @@ afterEach(() => {
 
 /**
  * The environment of an `npm` child: no setting pnpm passed on, no user or global npmrc (an empty
- * file stands in for both), a cache of its own, no network.
+ * file stands in for each; npm refuses one file for both), a cache of its own, no network.
  */
 function npmEnv(cache) {
   const own = Object.entries(process.env).filter(([key]) => !/^npm_/i.test(key));
-  const npmrc = join(tempDir("aletha-package-npmrc-"), "npmrc");
-  writeFileSync(npmrc, "");
+  const config = tempDir("aletha-package-npmrc-");
+  for (const name of ["user", "global"]) writeFileSync(join(config, name), "");
   return {
     ...Object.fromEntries(own),
-    npm_config_userconfig: npmrc,
-    npm_config_globalconfig: npmrc,
+    npm_config_userconfig: join(config, "user"),
+    npm_config_globalconfig: join(config, "global"),
     npm_config_cache: cache,
     npm_config_offline: "true",
     npm_config_update_notifier: "false",
