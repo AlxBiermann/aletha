@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 638,
+  "reviewer": "omp task Review638",
+  "changedHash": "74ca1abd5b6feafc2994e1d6f6d33951f0cc456fc07bb7de1d795e6034445a04",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "README.md",
+      "line": 176,
+      "summary": "Section 6 paraphrase omits the descriptive-use exception",
+      "resolution": "wontfix: the README follows the ticket's owner-approved wording; the full section 6 text is in LICENSE"
+    }
+  ]
+}

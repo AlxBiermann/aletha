@@ -170,3 +170,10 @@ Work arrives as GitHub issues and is done by agents: [AGENTS.md](AGENTS.md) says
   [principles](docs/architecture/principles.md).
 - [Agent workflow](AGENTS.md): how work moves from ticket to merged PR in this repo.
 - [Issues](https://github.com/AlxBiermann/aletha/issues): the tickets in flight.
+
+## License
+
+Aletha is licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`). A
+redistribution or derivative work must carry the [NOTICE](NOTICE) file with it. The license
+covers the code, not the name: "Aletha" and its logo are not licensed (Apache-2.0, section 6),
+so a fork uses a name of its own.

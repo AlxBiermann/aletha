@@ -101,6 +101,18 @@ export default function drive() {
       out: `${JSON.stringify({ additionalContext: RED })}\n`,
     });
     expectEdit({
+      label: "omp: a relative header path resolves against the session's cwd, a subdirectory",
+      args: ["--harness", "omp"],
+      dir,
+      stdin: JSON.stringify({
+        toolName: "edit",
+        input: { input: "[todo.txt#1A2B]\nPUT 1.=1:\n+a TODO here\n" },
+        isError: false,
+        cwd: join(dir, "src"),
+      }),
+      out: `${JSON.stringify({ additionalContext: RED })}\n`,
+    });
+    expectEdit({
       label: "omp: stdin that is no JSON says nothing to the agent and names the cause on stderr",
       args: ["--harness", "omp"],
       dir,
