@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "issue": 652,
+  "reviewer": "omp task Review652",
+  "changedHash": "95ae4a49565bd1e5015f2ba759945d949f52fe832bd04480dcf98acfb4100500",
+  "verdict": "approve",
+  "findings": [
+    {"severity": "major", "file": "packages/eslint-plugin/src/index.ts", "line": null, "summary": "Published plugin meta stayed @aletha/eslint-plugin@0.0.0, a stale ESLint --cache key", "resolution": "fixed"},
+    {"severity": "minor", "file": "README.md", "line": null, "summary": "README (the npm readme of both packages) named the plugin @aletha/eslint-plugin", "resolution": "fixed"},
+    {"severity": "minor", "file": ".aletha/evidence/652/summary.md", "line": null, "summary": "'#655 promotes' depended on an order no ticket enforced", "resolution": "fixed"},
+    {"severity": "nit", "file": "packages/cli/src/level/level.test.ts", "line": null, "summary": "A level fixture still passes the old plugin name to ratchetEslintConfig", "resolution": "wontfix: the string is opaque to that test (it only stands in for an init-written config); outside this ticket's Scope"}
+  ]
+}
