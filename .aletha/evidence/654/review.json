@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "issue": 654,
+  "reviewer": "omp task Review654",
+  "changedHash": "8167cf4efc141952e8bbdea8a3534b877705bdb1a35f047c953ab226049893d4",
+  "verdict": "approve",
+  "findings": [
+    {"severity": "minor", "file": "docs/site/first-day.html", "line": null, "summary": "Stale package name and ticket link (#30, @aletha/eslint-plugin) left in docs/site", "resolution": "fixed"},
+    {"severity": "minor", "file": "docs/site/install.html", "line": null, "summary": "'No package is published yet' left out the placeholders already on npm", "resolution": "fixed"},
+    {"severity": "nit", "file": "docs/site/what-is.html", "line": null, "summary": "Workspace names and npm names were not linked to each other", "resolution": "fixed"},
+    {"severity": "nit", "file": "docs/site/first-day.html", "line": null, "summary": "The ratchet unblocks with the release (#653), not with #652", "resolution": "fixed"}
+  ]
+}

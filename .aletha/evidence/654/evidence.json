@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "issue": 654,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every page's footer names and links the license",
+      "command": "sh -c 'for f in docs/site/*.html; do grep -q \"href=\\\"https://github.com/AlxBiermann/aletha/blob/main/LICENSE\\\">Apache-2.0</a>\" \"$f\" || { echo \"$f\"; exit 1; }; done'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/654/P1.txt",
+      "sourceHash": "e34ffe11139c4f77d403efd4f047009591669f7124a0b613404b97378e6559a5",
+      "changeHash": "8167cf4efc141952e8bbdea8a3534b877705bdb1a35f047c953ab226049893d4"
+    },
+    {
+      "id": "P2",
+      "claim": "No page calls the repository private",
+      "command": "sh -c '! grep -rniE '\\''repository is private|which is private for now|are private today'\\'' docs/site'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/654/P2.txt",
+      "sourceHash": "e34ffe11139c4f77d403efd4f047009591669f7124a0b613404b97378e6559a5",
+      "changeHash": "8167cf4efc141952e8bbdea8a3534b877705bdb1a35f047c953ab226049893d4"
+    },
+    {
+      "id": "P3",
+      "claim": "The install page names the planned packages and their tickets",
+      "command": "sh -c 'grep -q '\\''eslint-plugin-aletha'\\'' docs/site/install.html && grep -q '\\''issues/651'\\'' docs/site/install.html'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/654/P3.txt",
+      "sourceHash": "e34ffe11139c4f77d403efd4f047009591669f7124a0b613404b97378e6559a5",
+      "changeHash": "8167cf4efc141952e8bbdea8a3534b877705bdb1a35f047c953ab226049893d4"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/654/P4.txt",
+      "sourceHash": "e34ffe11139c4f77d403efd4f047009591669f7124a0b613404b97378e6559a5",
+      "changeHash": "8167cf4efc141952e8bbdea8a3534b877705bdb1a35f047c953ab226049893d4"
+    }
+  ]
+}
