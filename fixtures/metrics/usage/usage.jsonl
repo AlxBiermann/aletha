@@ -1,0 +1,3 @@
+{"schema":1,"session":"s1","harness":"omp","at":"2026-11-02T08:00:00.000Z","models":[{"model":"opus","input":1000,"output":200,"cacheRead":3000,"cacheWrite":500,"cost":0.1}]}
+{"schema":1,"session":"s2","harness":"omp","at":"2026-11-02T08:10:00.000Z","models":[{"model":"sonnet","input":100,"output":50,"cacheRead":0,"cacheWrite":0,"cost":0.01}]}
+{"schema":1,"session":"s1","harness":"omp","at":"2026-11-02T08:30:00.000Z","models":[{"model":"opus","input":2000,"output":400,"cacheRead":6000,"cacheWrite":1000,"cost":0.2},{"model":"haiku","input":10,"output":5,"cacheRead":0,"cacheWrite":0,"cost":0.001}]}

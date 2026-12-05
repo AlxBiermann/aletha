@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "issue": 636,
+  "reviewer": "omp task Review636",
+  "changedHash": "96308f926368565850fcdf248c23dd59dda33e94a63e1e78bc14c54320572350",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/metrics-tokens.ts",
+      "line": null,
+      "summary": "cost_per_change_usd was stored unrounded, so JSON and CSV disagreed; cost rounding was not half up",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/metrics.md",
+      "line": null,
+      "summary": "Safety paragraph counted one cat-file blob per changed bundle",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/metrics/git.ts",
+      "line": null,
+      "summary": "usage.jsonl was read with no size bound and also for failing bundles",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/metrics-tokens.ts",
+      "line": null,
+      "summary": "An invalid usage file was dropped silently while the text said there was none",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/metrics.ts",
+      "line": null,
+      "summary": "A later commit that touches bundle N counts the cumulative usage file again",
+      "resolution": "wontfix: documented in metrics.md and the metrics-changes map; counting only changed lines needs the parent's file and is not asked by the ticket"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/metrics/changes.test.ts",
+      "line": null,
+      "summary": "CLI token tests missed summing across bundles, null cost, invalid files and JSON cost",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/metrics-summary.md",
+      "line": null,
+      "summary": "metrics-summary map did not cover metrics-tokens* or the usage fixture; its driver asserted no token value",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/metrics.md",
+      "line": null,
+      "summary": "'models in order of first use' described the order wrongly",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/metrics/git.ts",
+      "line": null,
+      "summary": "usage.jsonl was hard-coded although evidence.ts defines USAGE_FILE",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/metrics-summary.ts",
+      "line": null,
+      "summary": "The summary text dropped the cost part without saying why",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/636/summary.md",
+      "line": null,
+      "summary": "'Claude Code reports none' overstated",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/metrics-tokens.ts",
+      "line": null,
+      "summary": "cost_per_change_usd averages costs already rounded per change",
+      "resolution": "wontfix: the window mean is taken over the per-change costs as metrics changes prints them, so the two outputs agree; the difference stays below 0.0001 USD"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/metrics/git.ts",
+      "line": null,
+      "summary": "No test for the 16 MiB skip",
+      "resolution": "wontfix: a test needs a usage blob above 16 MiB in a temp repo; the skip is one size comparison and a larger file holds far more sessions than any ticket"
+    }
+  ]
+}

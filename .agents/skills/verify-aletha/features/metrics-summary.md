@@ -10,7 +10,9 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
-last_verified: 2026-12-03
+  - "fixtures/metrics/usage/**"
+  - "packages/core/src/metrics-tokens*"
+last_verified: 2026-12-05
 status: verified
 ---
 
@@ -34,9 +36,18 @@ status: verified
   rounded half up to four decimals from the exact fraction; empty when `changes` is below
   `--min-sample` (always for no changes), never `0`.
 - `csv` prints the contract header
-  `date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change`
-  and one RFC 4180 row per day (LF line ends); the columns from `ci_runs` on stay empty: not
-  measured, except the flake-rate, lead-time and CI-minutes groups with `--github`.
+  `date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd`
+  and one RFC 4180 row per day (LF line ends); the columns from `ci_runs` to
+  `ci_minutes_per_change` stay empty: not measured, except the flake-rate, lead-time and
+  CI-minutes groups with `--github`.
+- The token columns come from git (#636): `token_changes`, the window's changes whose passing
+  bundles hold a usage file with a session (as `metrics changes` gives `tokens`);
+  `tokens_per_change`, their token sum over their number rounded to a whole number;
+  `cost_per_change_usd`, their cost over their number with four decimals, empty when one of them
+  has no cost. Both per-change columns are empty below `--min-sample` changes with tokens. Text
+  prints `tokens per change 201, cost per change 0.4000 USD (2 of 3 changes)` (no cost part
+  without one), `tokens per change -` with why, or
+  `not measured: tokens (no change in the window has a valid usage file in a passing bundle)`.
 - `--github <file>`, a snapshot of `aletha metrics fetch` checked before git, fills `ci_runs`
   (counted CI attempts whose day is in the window), `ci_flaky_runs` and `flake_rate`
   (`ci_flaky_runs / ci_runs`, four decimals, empty below `--min-sample` attempts and for none);
@@ -75,7 +86,7 @@ status: verified
   with its fraction (`revert rate 0.0000 (0 of 71)`; an empty rate as `-` with the reason: no
   changes in the window, or below the minimum sample), the unresolved reverts, and one
   `not measured:` line per empty group (flake rate, lead time, CI minutes: needs a GitHub
-  snapshot; tokens: no data source; see #256).
+  snapshot), then the tokens line.
 - Text, CSV and JSON render the same computed rows. `readSummary` in
   `packages/cli/src/metrics/summary.ts` returns those rows; the module entry exports it, with
   `MetricsFailure`, the two readers of a commit's tree in `git.ts` (`readTreeFiles`,
@@ -108,7 +119,11 @@ lead time and CI minutes.
 
 ## Driving it with the CLI harness
 
-Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary`. It makes an empty temp
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary`. It first drives tokens
+in a temp repo of its own: two changes on 11-02 whose passing bundles (`fixtures/metrics/history/1/`
+and `/4/`) each hold a copy of `fixtures/metrics/usage/usage.jsonl`. It asserts the CSV row ending
+`9565,2,0.2110` and, with `--min-sample 3`, the line
+`tokens per change - (2 of 2 changes: below the minimum sample of 3 changes)`. Then it makes an empty temp
 repo and commits, with fixed dates and identity, a root; `feat: a (#1)` on 11-02 with the passing
 bundle `fixtures/metrics/history/1/`; `feat: b (#4)` on 11-03 with
 `fixtures/metrics/history/4/` (a `screenshot` artifact); `feat: c (#3)` at 11-03 23:59:59Z
@@ -162,8 +177,9 @@ it has no lead time.
 - `ci_minutes` is runner time, not billed minutes: GitHub bills private repositories per job
   rounded up to the whole minute and weighted by the runner's OS; the jobs listing carries no
   billed figure, so billed minutes are not available from this data. Cost per merged PR is
-  "tokens plus compute" in the PRD: `tokens_per_change` stays empty (no data source; #256), so
-  `ci_minutes_per_change` is only the compute part.
+  "tokens plus compute" in the PRD: `ci_minutes_per_change` is the compute part,
+  `tokens_per_change` and `cost_per_change_usd` the token part, as far as usage files reached the
+  merged bundles (`docs/architecture/usage.md`, #640).
 - A job is counted on the day it started, so a job that started before the snapshot's `since`
   (of a run created the day before) is missing from the first window the snapshot covers. A run
   without job data blocks every window that holds its attempt's day and the window that starts

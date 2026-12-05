@@ -33,24 +33,36 @@ the CSVs as artifacts ([Daily metrics run](metrics-daily-run.md)).
   from the `transcript` paths) is not the commit's evidence.
 - **Totals** (text output): changes, with evidence, with media evidence and reverted count `kind`
   `change` only; unresolved reverts count reverts.
+- **Tokens** ([Usage](usage.md), #636): from the usage files (`usage.jsonl`, up to 16 MiB each)
+  of the passing bundles the commit adds or modifies, read at the commit. Per file each session's
+  last line counts (the file is only appended to); `tokens` is
+  `input + output + cacheRead + cacheWrite` over every model of every session, `tokens_by_model`
+  the same per model as `<model>=<tokens>` joined by `;` (models in the order the sessions first
+  appear, each session's in the order of its last line), `cost_usd` the reported costs summed
+  and rounded half up to four decimals, empty when one model of one session reported none. A
+  change without a usage file, or whose only one is invalid or larger, has all three empty. The
+  text adds `tokens=<n>` to a change line that has tokens, and after the totals a line
+  `tokens: <k> of <n> changes, <sum> tokens, <cost> USD` (or why the cost or every token count is
+  missing). A usage file holds every session of its ticket so far, so a later commit that
+  modifies the same bundle (a second PR for the ticket, a re-land) counts those sessions again.
 
 CSV contract (RFC 4180: comma separator, LF line ends, a field quoted only when it holds a comma, a
 quote or a line break; header first, rows in merge order). Columns are never renamed, reordered
 or removed, only appended; an empty cell means "not measured", never zero:
 
-    merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens
+    merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd
 
 Git cannot fill `started_at`, `opened_at`, `lead_time_hours`, `ci_runs`, `ci_flaky_runs` and
 `ci_minutes`: they need the GitHub API (a squash merge leaves no branch commits on `main`; CI runs
-exist only there); `tokens` has no data source (#256). They stay empty, and the text output ends
-with a `not measured:` line saying so. With `--github <file>` a snapshot fills `ci_runs` and
+exist only there). They stay empty, and the text output ends with a `not measured:` line saying
+so. With `--github <file>` a snapshot fills `ci_runs` and
 `ci_flaky_runs` ([Flake rate](metrics-flake-rate.md)), `started_at`, `opened_at`, `lead_time_hours` ([Lead time](metrics-lead-time.md))
-and `ci_minutes` ([CI minutes](metrics-ci-minutes.md)); the text then ends with
-`not measured: tokens (no data source; see #256)`. Without it the output is as without a
-snapshot.
+and `ci_minutes` ([CI minutes](metrics-ci-minutes.md)); the text then ends with the lead-time and
+CI-minutes totals. Without it the output is as without a snapshot.
 
 Safety and determinism: the command runs only reading git commands (`rev-parse`, `config`, one
-`log`, then one `ls-tree` and one `cat-file blob` per changed bundle) with the pager, replace
+`log`, then per changed bundle one `ls-tree` and one `cat-file blob`, and for a passing bundle
+with a usage file a second `cat-file blob`) with the pager, replace
 objects, signature display, external diff, textconv, fsmonitor and lazy fetch
 (`GIT_NO_LAZY_FETCH=1`) off, so it stays offline and no config of the repository it reads can
 start a program. Dates are UTC, independent of locale and time zone. A shallow clone is refused
@@ -94,12 +106,18 @@ min-sample 1, format text.
 
 CSV contract of the summary; columns are never renamed, reordered or removed, only appended:
 
-    date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change
+    date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd
 
-The groups from `ci_runs` on are empty until a GitHub snapshot fills them: flake rate (`ci_runs`,
-`ci_flaky_runs`, `flake_rate`; [Flake rate](metrics-flake-rate.md)), lead time (`lead_time_n`,
-`lead_time_p50_hours`, `lead_time_p90_hours`; [Lead time](metrics-lead-time.md)) and CI minutes (`ci_minutes`,
-`ci_minutes_per_change`; [CI minutes](metrics-ci-minutes.md)), each filled with `--github`; `tokens_per_change`
-has no data source (#256). A ticket that fills a group sets its columns in `summaryRows`, its
-decimals in `SUMMARY_DECIMALS`, and its text line in place of the `not measured:` line
-(`SNAPSHOT_LINES` for a group a snapshot fills).
+The groups from `ci_runs` to `ci_minutes_per_change` are empty until a GitHub snapshot fills
+them: flake rate (`ci_runs`, `ci_flaky_runs`, `flake_rate`; [Flake rate](metrics-flake-rate.md)),
+lead time (`lead_time_n`, `lead_time_p50_hours`, `lead_time_p90_hours`;
+[Lead time](metrics-lead-time.md)) and CI minutes (`ci_minutes`, `ci_minutes_per_change`;
+[CI minutes](metrics-ci-minutes.md)), each filled with `--github`. The token columns come from
+git (#636): `token_changes`, the window's changes with tokens; `tokens_per_change`, their token
+sum over their number, rounded to a whole number; `cost_per_change_usd`, their cost over their
+number with four decimals, empty when one of them has no cost. Both per-change columns are empty
+below `--min-sample` changes with tokens; the text reads
+`tokens per change <n>, cost per change <c> USD (<k> of <n> changes)`, the reason when empty, or
+`not measured: tokens (no change in the window has a valid usage file in a passing bundle)`. A ticket that fills a group
+sets its columns in `summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place
+of the `not measured:` line (`SNAPSHOT_LINES` for a group a snapshot fills).

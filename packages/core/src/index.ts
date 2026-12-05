@@ -122,6 +122,7 @@ export {
   evidenceRunProblems,
   evidenceTranscriptPath,
   evidenceUsagePath,
+  USAGE_FILE,
   isProofId,
   issueFromBranch,
   outputPatternError,
@@ -238,7 +239,6 @@ export * from "./init-detect.ts";
 export {
   CHANGES_COLUMNS,
   CHANGES_NOT_MEASURED,
-  CHANGES_NOT_MEASURED_WITH_GITHUB,
   CHANGE_LOG_FORMAT,
   MetricsError,
   NO_JOB_DATA,

@@ -27,7 +27,8 @@ const BUNDLE_FILE = "evidence.json";
 const REVIEW_FILE = "review.json";
 const CRITERIA_FILE = "criteria.json";
 const SUMMARY_FILE = "summary.md";
-const USAGE_FILE = "usage.jsonl";
+/** The usage file of a bundle folder (#635): one line per agent session's token totals. */
+export const USAGE_FILE = "usage.jsonl";
 /** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
 const FOLDER_FILES: readonly string[] = [
   BUNDLE_FILE,

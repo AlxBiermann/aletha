@@ -364,7 +364,7 @@ describe("CSV", () => {
 
   it("pins the header and leaves the unmeasured columns empty", () => {
     const header =
-      "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens";
+      "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd";
     expect(CHANGES_COLUMNS.join(",")).toBe(header);
     const rows = changeRows(
       [
@@ -375,7 +375,7 @@ describe("CSV", () => {
       () => bundle(4),
     );
     expect(changesCsv(rows)).toBe(
-      `${header}\n${at(1)},${sha(1)},1,change,yes,4,no,,,,,,,,\n${at(2)},${sha(2)},,change,no,,no,,,,,,,,\n`,
+      `${header}\n${at(1)},${sha(1)},1,change,yes,4,no,,,,,,,,,,\n${at(2)},${sha(2)},,change,no,,no,,,,,,,,,,\n`,
     );
   });
 
@@ -385,12 +385,13 @@ describe("CSV", () => {
       [
         `${at(1)} 0000000 #1 change evidence=no media=no reverted_by=-`,
         "1 changes, 0 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
+        "tokens: 0 of 1 changes (none has a valid usage file in a passing bundle)",
         CHANGES_NOT_MEASURED,
         "",
       ].join("\n"),
     );
     expect(CHANGES_NOT_MEASURED).toBe(
-      "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source; see #256)",
+      "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API)",
     );
     expect(changesTotals(rows)).toEqual({
       changes: 1,

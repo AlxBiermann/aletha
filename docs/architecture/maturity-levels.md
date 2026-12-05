@@ -67,8 +67,9 @@ table has no `null`:
   [`aletha level`](#aletha-level).
 - **Level 4** has no criteria. A level without criteria is never met, so level 4 is not reached,
   also not when level 3 is.
-- **Token cost:** no criterion and no demotion trigger reads `tokens_per_change`; the schema
-  refuses it. Cost per PR is compute only in the MVP (#256).
+- **Token cost:** no criterion and no demotion trigger reads `tokens_per_change` or
+  `cost_per_change_usd`; the schema refuses them. `metrics summary` fills them from usage files
+  (#636), but a level does not judge cost (#256).
 
 ## `aletha level`
 

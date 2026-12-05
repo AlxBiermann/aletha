@@ -211,8 +211,12 @@ describe("summaryRows", () => {
 
   it("leaves every column git cannot fill null", () => {
     const [row] = summaryRows([], spec("2026-11-10", 30));
-    const unmeasured = SUMMARY_COLUMNS.slice(SUMMARY_COLUMNS.indexOf("ci_runs"));
+    const unmeasured = SUMMARY_COLUMNS.slice(
+      SUMMARY_COLUMNS.indexOf("ci_runs"),
+      SUMMARY_COLUMNS.indexOf("token_changes"),
+    );
     expect(unmeasured.map((column) => row?.[column])).toEqual(unmeasured.map(() => null));
+    expect([row?.token_changes, row?.cost_per_change_usd]).toEqual([0, null]);
   });
 });
 
@@ -225,10 +229,10 @@ describe("rendering", () => {
   it("csv: the contract header, rates with four decimals, empty cells for null", () => {
     expect(summaryCsv(rows)).toBe(
       [
-        "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change",
-        "2026-11-09,1,0,0,0,,0,,0,,,,,,,,,,",
-        "2026-11-10,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,",
-        "2026-11-11,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,",
+        "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd",
+        "2026-11-09,1,0,0,0,,0,,0,,,,,,,,,,,0,",
+        "2026-11-10,1,1,0,0,0.0000,1,1.0000,0,0.0000,,,,,,,,,,0,",
+        "2026-11-11,1,1,0,0,0.0000,0,0.0000,0,0.0000,,,,,,,,,,0,",
         "",
       ].join("\n"),
     );
@@ -265,7 +269,7 @@ describe("rendering", () => {
         "  not measured: flake rate (needs a GitHub snapshot)",
         "  not measured: lead time (needs a GitHub snapshot)",
         "  not measured: CI minutes (needs a GitHub snapshot)",
-        "  not measured: tokens (no data source; see #256)",
+        "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
         "",
         "2026-11-10: 1 day, 2026-11-10 to 2026-11-10",
         "  changes 1",
@@ -276,7 +280,7 @@ describe("rendering", () => {
         "  not measured: flake rate (needs a GitHub snapshot)",
         "  not measured: lead time (needs a GitHub snapshot)",
         "  not measured: CI minutes (needs a GitHub snapshot)",
-        "  not measured: tokens (no data source; see #256)",
+        "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
         "",
       ].join("\n"),
     );

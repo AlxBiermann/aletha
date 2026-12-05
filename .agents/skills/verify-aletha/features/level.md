@@ -144,6 +144,9 @@ of:
 - A refusal says `metrics summary:`, not `level:`: the reader's lines are printed unchanged.
 - Every value is counted in the window, `evidence_changes` included: "first PR with evidence
   merged" is open for a window without such a change, whatever came before it.
+- No criterion and no demotion trigger reads the token columns of `metrics summary`
+  (`tokens_per_change`, `token_changes`, `cost_per_change_usd`, #636): the level table's schema
+  refuses each with `no level criterion reads token cost (#256)`.
 - `--window` changes the period every value is counted in, not the criterion's text: with
   `--window 5` the line still reads `revert rate ≤ 2 % over 30 days`. Only the first output line
   shows the window used; the level table's period is the default.

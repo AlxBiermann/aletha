@@ -18,15 +18,16 @@ export const fixtures = [
   "metrics/history/4/evidence.json",
   "metrics/history/4/P1.txt",
   "metrics/github/snapshot.json",
+  "metrics/usage/usage.jsonl",
 ];
 
 const HEADER =
-  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change";
+  "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change,token_changes,cost_per_change_usd";
 const NOT_MEASURED = [
   "  not measured: flake rate (needs a GitHub snapshot)",
   "  not measured: lead time (needs a GitHub snapshot)",
   "  not measured: CI minutes (needs a GitHub snapshot)",
-  "  not measured: tokens (no data source; see #256)",
+  "  not measured: tokens (no change in the window has a valid usage file in a passing bundle)",
 ];
 const SNAPSHOT_LINE =
   "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z; not compared: no GitHub origin remote";
@@ -34,9 +35,11 @@ const TOKENS = NOT_MEASURED[3];
 
 /**
  * A CSV row: the ten git columns, the three flake-rate, three lead-time and two CI-minutes
- * columns, then the empty `tokens_per_change`.
+ * columns, then the token columns of a window without usage files: `tokens_per_change` empty,
+ * `token_changes` 0, `cost_per_change_usd` empty.
  */
-const csvRow = (git, ci, lead, minutes) => [...git, ...ci, ...lead, ...minutes, ""].join(",");
+const csvRow = (git, ci, lead, minutes) =>
+  [...git, ...ci, ...lead, ...minutes, "", "0", ""].join(",");
 
 /** Copies the fixture bundle of `issue` into `.aletha/evidence/<issue>/` of `repo`. */
 function addBundle(repo, issue) {
@@ -67,7 +70,56 @@ function buildHistory(repo) {
   return gitAt(["rev-parse", "HEAD"], repo, "2026-11-07T09:00:00Z");
 }
 
+/**
+ * Two changes on 2026-11-02, each with a passing bundle that holds a copy of
+ * fixtures/metrics/usage/usage.jsonl (9565 tokens, 0.2110 USD each): the token columns and line.
+ */
+function driveTokens() {
+  const repo = makeTempDir();
+  initRepo(repo, [OWNER_MARKER]);
+  commitAt(repo, "chore: root", "2026-11-01T09:00:00Z", { "README.md": "widgets\n" });
+  for (const [issue, at] of [
+    [1, "2026-11-02T09:00:00Z"],
+    [4, "2026-11-02T10:00:00Z"],
+  ]) {
+    addBundle(repo, issue);
+    cpSync(
+      join(FIXTURES, "metrics/usage/usage.jsonl"),
+      join(repo, `.aletha/evidence/${String(issue)}/usage.jsonl`),
+    );
+    commitAt(repo, `feat: ${String(issue)} (#${String(issue)})`, at, {
+      [`${String(issue)}.txt`]: "x\n",
+    });
+  }
+  const day = ["metrics", "summary", "--until", "2026-11-02", "--window", "1"];
+  expectExact({
+    label: "csv: tokens_per_change, token_changes and cost_per_change_usd from the usage files",
+    args: [...day, "--format", "csv"],
+    cwd: repo,
+    exit: 0,
+    out: `${HEADER}\n2026-11-02,1,2,0,0,0.0000,2,1.0000,1,0.5000,,,,,,,,,9565,2,0.2110\n`,
+  });
+  expectExact({
+    label: "text: the tokens line, then '-' below --min-sample changes with tokens",
+    args: [...day, "--min-sample", "3"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      "2026-11-02: 1 day, 2026-11-02 to 2026-11-02",
+      "  changes 2",
+      "  revert rate - (0 of 2: below the minimum sample of 3 changes)",
+      "  unresolved reverts 0",
+      "  evidence share - (2 of 2: below the minimum sample of 3 changes)",
+      "  media evidence share - (1 of 2: below the minimum sample of 3 changes)",
+      ...NOT_MEASURED.slice(0, 3),
+      "  tokens per change - (2 of 2 changes: below the minimum sample of 3 changes)",
+      "",
+    ].join("\n"),
+  });
+}
+
 export default function drive() {
+  driveTokens();
   const repo = makeTempDir();
   const head = buildHistory(repo);
   expectExact({
@@ -89,11 +141,11 @@ export default function drive() {
     exit: 0,
     out: [
       HEADER,
-      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,",
-      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,",
-      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,",
-      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,",
-      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,",
+      "2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,,0,",
+      "2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,",
+      "2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,,0,",
+      "2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,,0,",
+      "2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,,0,",
       "",
     ].join("\n"),
   });
@@ -179,6 +231,8 @@ export default function drive() {
             ci_minutes: null,
             ci_minutes_per_change: null,
             tokens_per_change: null,
+            token_changes: 0,
+            cost_per_change_usd: null,
           },
         ],
       },
@@ -375,6 +429,8 @@ function driveGithub(repo, head) {
             ci_minutes: 53.1,
             ci_minutes_per_change: 53.1,
             tokens_per_change: null,
+            token_changes: 0,
+            cost_per_change_usd: null,
           },
         ],
       },

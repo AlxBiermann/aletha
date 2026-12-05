@@ -12,13 +12,13 @@ import type { RepoSignal } from "./repo-signals.ts";
 /** Columns of `metrics summary` that are no measured value of the repository. */
 const NOT_A_MEASUREMENT = ["date", "window_days"] as const;
 
-/** The column of token cost: no level depends on it (#256, cost per PR is compute only). */
-const TOKEN_COST = "tokens_per_change";
+/** The columns of token cost: no level depends on them (#256; filled from usage files, #636). */
+const TOKEN_COST = ["tokens_per_change", "token_changes", "cost_per_change_usd"] as const;
 
 /** A column a criterion or a demotion trigger may read. */
 export type LevelColumn = Exclude<
   SummaryColumn,
-  (typeof NOT_A_MEASUREMENT)[number] | typeof TOKEN_COST
+  (typeof NOT_A_MEASUREMENT)[number] | (typeof TOKEN_COST)[number]
 >;
 
 /** A text `levelText` prints on one line: not blank, no line break, no blanks around it. */
@@ -31,7 +31,9 @@ const readsSchema = z.string().transform((value, context): LevelColumn => {
     context.addIssue({ code: "custom", message });
     return z.NEVER;
   };
-  if (value === TOKEN_COST) return refuse("no level criterion reads token cost (#256)");
+  if ((TOKEN_COST as readonly string[]).includes(value)) {
+    return refuse("no level criterion reads token cost (#256)");
+  }
   if ((NOT_A_MEASUREMENT as readonly string[]).includes(value)) {
     return refuse(`\`${value}\` is no measured value of \`metrics summary\``);
   }

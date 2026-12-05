@@ -31,6 +31,8 @@ function row(extra: Partial<SummaryRow> = {}): SummaryRow {
     ci_minutes: null,
     ci_minutes_per_change: null,
     tokens_per_change: null,
+    token_changes: 0,
+    cost_per_change_usd: null,
     ...extra,
   };
 }

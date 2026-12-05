@@ -17,7 +17,7 @@ import { readChanges } from "./changes.ts";
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const HEADER =
-  "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens";
+  "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd";
 
 const temps: string[] = [];
 afterEach(() => {
@@ -126,6 +126,17 @@ function squashHistory(dir: string) {
   return { a, b, revert, reland };
 }
 
+/** One usage file line: session `session`, one model with `input` tokens plus 110 more. */
+function usage(session: string, input: number, cost: number | null, model = "opus") {
+  return `${JSON.stringify({
+    schema: 1,
+    session,
+    harness: "omp",
+    at: "2026-11-01T08:00:00.000Z",
+    models: [{ model, input, output: 10, cacheRead: 100, cacheWrite: 0, cost }],
+  })}\n`;
+}
+
 describe("aletha metrics changes", () => {
   it("prints a squash history as CSV, re-landing a reverted revert", () => {
     const dir = tempRepo();
@@ -136,12 +147,64 @@ describe("aletha metrics changes", () => {
     expect(stdout).toBe(
       [
         HEADER,
-        `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,,,,,,,`,
-        `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,,,,,,`,
-        `2026-11-03T09:00:00Z,${revert},,revert,no,,no,${reland},,,,,,,`,
-        `2026-11-04T09:00:00Z,${reland},,revert,invalid,,no,,,,,,,,`,
+        `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,,,,,,,,,`,
+        `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,,,,,,,,`,
+        `2026-11-03T09:00:00Z,${revert},,revert,no,,no,${reland},,,,,,,,,`,
+        `2026-11-04T09:00:00Z,${reland},,revert,invalid,,no,,,,,,,,,,`,
         "",
       ].join("\n"),
+    );
+  });
+
+  it("fills tokens, tokens_by_model and cost_usd from the usage files of passing bundles", () => {
+    const dir = tempRepo();
+    const file = ".aletha/evidence/1/usage.jsonl";
+    commit(dir, "root", "2026-10-31T23:00:00Z");
+    const a = commit(dir, "feat: a (#1)", "2026-11-01T09:00:00Z", {
+      ...bundle(1),
+      [file]: usage("s1", 1, 0.5) + usage("s2", 2, 0.25) + usage("s1", 3, 0.75),
+    });
+    const b = commit(dir, "feat: b (#2)", "2026-11-02T09:00:00Z", {
+      ...bundle(2, {}, ["notes.md"]),
+      ".aletha/evidence/2/usage.jsonl": usage("s3", 5, 1),
+    });
+    const c = commit(dir, "feat: c (#3)", "2026-11-03T09:00:00Z", bundle(3));
+    const csv = metrics(dir, ["--format", "csv"]).stdout.split("\n");
+    expect(csv.slice(1, 4)).toEqual([
+      `2026-11-01T09:00:00Z,${a},1,change,yes,1,no,,,,,,,,225,opus=225,1.0000`,
+      `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,,,,,,,,`,
+      `2026-11-03T09:00:00Z,${c},3,change,yes,3,no,,,,,,,,,,`,
+    ]);
+    const text = metrics(dir).stdout.split("\n");
+    expect(text[0]).toMatch(/ reverted_by=- tokens=225$/);
+    expect(text[1]).toMatch(/ reverted_by=-$/);
+    expect(text[4]).toBe("tokens: 1 of 3 changes, 225 tokens, 1.0000 USD");
+  });
+
+  it("sums tokens over the passing bundles of one commit; a session without cost; an invalid file", () => {
+    const dir = tempRepo();
+    commit(dir, "root", "2026-10-31T23:00:00Z");
+    const a = commit(dir, "feat: a and b (#1)", "2026-11-01T09:00:00Z", {
+      ...bundle(1),
+      ".aletha/evidence/1/usage.jsonl": usage("s1", 1, 0.1),
+      ...bundle(2),
+      ".aletha/evidence/2/usage.jsonl": usage("s2", 2, 0.2, "sonnet"),
+    });
+    const b = commit(dir, "feat: c (#3)", "2026-11-02T09:00:00Z", {
+      ...bundle(3),
+      ".aletha/evidence/3/usage.jsonl": usage("s3", 3, null),
+    });
+    const c = commit(dir, "feat: d (#4)", "2026-11-03T09:00:00Z", {
+      ...bundle(4),
+      ".aletha/evidence/4/usage.jsonl": "not json\n",
+    });
+    expect(metrics(dir, ["--format", "csv"]).stdout.split("\n").slice(1, 4)).toEqual([
+      `2026-11-01T09:00:00Z,${a},1,change,yes,1 2,no,,,,,,,,223,opus=111;sonnet=112,0.3000`,
+      `2026-11-02T09:00:00Z,${b},3,change,yes,3,no,,,,,,,,113,opus=113,`,
+      `2026-11-03T09:00:00Z,${c},4,change,yes,4,no,,,,,,,,,,`,
+    ]);
+    expect(metrics(dir).stdout.split("\n")[4]).toBe(
+      "tokens: 2 of 3 changes, 336 tokens, cost not measured (a session without one)",
     );
   });
 
@@ -355,10 +418,10 @@ describe("aletha metrics changes --github", () => {
     expect(csv.stdout).toBe(
       [
         HEADER,
-        `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,2026-11-01T06:30:00Z,2026-11-01T07:00:00Z,1.5,2,1,,`,
-        `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,2026-11-01T12:00:00Z,,1,0,,`,
-        `2026-11-03T09:00:00Z,${revert},,revert,no,,no,${reland},,,,,,,`,
-        `2026-11-04T09:00:00Z,${reland},,revert,invalid,,no,,,,,,,,`,
+        `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,2026-11-01T06:30:00Z,2026-11-01T07:00:00Z,1.5,2,1,,,,`,
+        `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,2026-11-01T12:00:00Z,,1,0,,,,`,
+        `2026-11-03T09:00:00Z,${revert},,revert,no,,no,${reland},,,,,,,,,`,
+        `2026-11-04T09:00:00Z,${reland},,revert,invalid,,no,,,,,,,,,,`,
         "",
       ].join("\n"),
     );
@@ -372,9 +435,9 @@ describe("aletha metrics changes --github", () => {
       "ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-",
     ]);
     expect(text.slice(-4)).toEqual([
+      "tokens: 0 of 2 changes (none has a valid usage file in a passing bundle)",
       "lead time: 1 of 2 changes; 0 without a snapshot PR, 1 without a first commit, 0 skipped (started after the merge)",
       "not measured: ci_minutes (the snapshot holds no job data; write it again with `aletha metrics fetch`)",
-      "not measured: tokens (no data source; see #256)",
       "",
     ]);
   });
@@ -385,18 +448,18 @@ describe("aletha metrics changes --github", () => {
     const file = writeSnapshot(a, 90);
     const csv = metrics(dir, ["--format", "csv", "--github", file]).stdout.split("\n");
     expect(csv.slice(1, 3)).toEqual([
-      `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,2026-11-01T06:30:00Z,2026-11-01T07:00:00Z,1.5,2,1,3.0,`,
-      `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,2026-11-01T12:00:00Z,,1,0,1.5,`,
+      `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,2026-11-01T06:30:00Z,2026-11-01T07:00:00Z,1.5,2,1,3.0,,,`,
+      `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,2026-11-01T12:00:00Z,,1,0,1.5,,,`,
     ]);
     const text = metrics(dir, ["--github", file]).stdout.split("\n");
     expect(text[1]).toMatch(/ ci_minutes=3\.0$/);
-    expect(text.slice(-3, -1)).toEqual([
+    expect(text.slice(-2)).toEqual([
       "ci minutes: 2 of 2 changes; 0 without their runs in the snapshot, 0 with a run without job data",
-      "not measured: tokens (no data source; see #256)",
+      "",
     ]);
   });
 
-  it("prints byte for byte what it printed before when --github is absent", () => {
+  it("prints the tokens line and no tokens in the not-measured line when --github is absent", () => {
     const dir = tempRepo();
     const { a } = squashHistory(dir);
     const { stdout } = metrics(dir, ["--ref", a]);
@@ -404,7 +467,8 @@ describe("aletha metrics changes --github", () => {
       [
         `2026-11-01T08:00:00Z ${a.slice(0, 7)} #1 change evidence=yes media=no reverted_by=-`,
         "1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
-        "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source; see #256)",
+        "tokens: 0 of 1 changes (none has a valid usage file in a passing bundle)",
+        "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API)",
         "",
       ].join("\n"),
     );

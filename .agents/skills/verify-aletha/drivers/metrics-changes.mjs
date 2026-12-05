@@ -23,14 +23,18 @@ export const fixtures = [
   "metrics/github/invalid-attempts.json",
   "metrics/github/invalid-first-commit.json",
   "metrics/github/invalid-job.json",
+  "metrics/usage/usage.jsonl",
 ];
 
 const NOT_MEASURED =
-  "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source; see #256)";
+  "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API)";
 const HEADER =
-  "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens";
-const NOT_MEASURED_WITH_GITHUB = "not measured: tokens (no data source; see #256)";
+  "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd";
 const SNAPSHOT_LINE = "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z";
+// fixtures/metrics/usage/usage.jsonl in bundle 1: session s1's last line (opus 9400, haiku 15)
+// and s2 (sonnet 150); s1's first line is superseded. Cost 0.2 + 0.001 + 0.01.
+const TOKENS_CELLS = "9565,opus=9400;haiku=15;sonnet=150,0.2110";
+const tokensLine = (changes) => `tokens: 1 of ${String(changes)} changes, 9565 tokens, 0.2110 USD`;
 
 /** Copies the fixture bundle of `issue` into `.aletha/evidence/<issue>/` of `repo`. */
 function addBundle(repo, issue) {
@@ -53,6 +57,7 @@ function buildHistory(repo) {
   initRepo(repo, [OWNER_MARKER]);
   commitAt(repo, "chore: root", "2026-11-01T09:00:00Z", { "README.md": "widgets\n" });
   addBundle(repo, 1);
+  cpSync(join(FIXTURES, "metrics/usage/usage.jsonl"), join(repo, ".aletha/evidence/1/usage.jsonl"));
   const a = commitAt(repo, "feat: a (#1)", "2026-11-02T10:00:00+01:00", { "a.txt": "a\n" });
   addBundle(repo, 2);
   const b = commitAt(repo, "feat: b (#2)", "2026-11-03T09:00:00Z", { "b.txt": "b\n" });
@@ -90,12 +95,13 @@ export default function drive() {
   const { a, b, c, d, e, f, g, h } = buildHistory(repo);
   const s = (sha) => sha.slice(0, 7);
   expectExact({
-    label: "text: one line per change; reverts resolved by SHA, by PR and by subject; totals",
+    label:
+      "text: one line per change, tokens where a bundle has a usage file; reverts resolved by SHA, by PR and by subject; totals",
     args: ["metrics", "changes"],
     cwd: repo,
     exit: 0,
     out: [
-      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=-`,
+      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=- tokens=9565`,
       `2026-11-03T09:00:00Z ${s(b)} #2 change evidence=invalid media=no reverted_by=-`,
       `2026-11-04T09:00:00Z ${s(c)} #3 change evidence=no media=no reverted_by=${s(e)}`,
       `2026-11-05T09:00:00Z ${s(d)} #4 change evidence=yes media=yes reverted_by=-`,
@@ -104,25 +110,27 @@ export default function drive() {
       `2026-11-08T09:00:00Z ${s(g)} #7 revert evidence=invalid media=no reverted_by=-`,
       `2026-11-09T09:00:00Z ${s(h)} - revert evidence=no media=no reverted_by=-`,
       "4 changes, 2 with evidence, 1 with media evidence, 1 reverted, 1 unresolved reverts",
+      tokensLine(4),
       NOT_MEASURED,
       "",
     ].join("\n"),
   });
   expectExact({
-    label: "csv: the contract header, full SHAs, the unmeasured columns empty",
+    label:
+      "csv: the contract header, full SHAs, tokens_by_model and cost_usd from the usage file, the unmeasured columns empty",
     args: ["metrics", "changes", "--format", "csv"],
     cwd: repo,
     exit: 0,
     out: [
       HEADER,
-      `2026-11-02T09:00:00Z,${a},1,change,yes,1,no,,,,,,,,`,
-      `2026-11-03T09:00:00Z,${b},2,change,invalid,,no,,,,,,,,`,
-      `2026-11-04T09:00:00Z,${c},3,change,no,,no,${e},,,,,,,`,
-      `2026-11-05T09:00:00Z,${d},4,change,yes,4,yes,,,,,,,,`,
-      `2026-11-06T09:00:00Z,${e},,revert,no,,no,,,,,,,,`,
-      `2026-11-07T09:00:00Z,${f},6,revert,no,,no,${g},,,,,,,`,
-      `2026-11-08T09:00:00Z,${g},7,revert,invalid,,no,,,,,,,,`,
-      `2026-11-09T09:00:00Z,${h},,revert,no,,no,,,,,,,,`,
+      `2026-11-02T09:00:00Z,${a},1,change,yes,1,no,,,,,,,,${TOKENS_CELLS}`,
+      `2026-11-03T09:00:00Z,${b},2,change,invalid,,no,,,,,,,,,,`,
+      `2026-11-04T09:00:00Z,${c},3,change,no,,no,${e},,,,,,,,,`,
+      `2026-11-05T09:00:00Z,${d},4,change,yes,4,yes,,,,,,,,,,`,
+      `2026-11-06T09:00:00Z,${e},,revert,no,,no,,,,,,,,,,`,
+      `2026-11-07T09:00:00Z,${f},6,revert,no,,no,${g},,,,,,,,,`,
+      `2026-11-08T09:00:00Z,${g},7,revert,invalid,,no,,,,,,,,,,`,
+      `2026-11-09T09:00:00Z,${h},,revert,no,,no,,,,,,,,,,`,
       "",
     ].join("\n"),
   });
@@ -132,11 +140,12 @@ export default function drive() {
     cwd: repo,
     exit: 0,
     out: [
-      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=-`,
+      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=- tokens=9565`,
       `2026-11-03T09:00:00Z ${s(b)} #2 change evidence=invalid media=no reverted_by=-`,
       `2026-11-04T09:00:00Z ${s(c)} #3 change evidence=no media=no reverted_by=-`,
       `2026-11-05T09:00:00Z ${s(d)} #4 change evidence=yes media=yes reverted_by=-`,
       "4 changes, 2 with evidence, 1 with media evidence, 0 reverted, 0 unresolved reverts",
+      tokensLine(4),
       NOT_MEASURED,
       "",
     ].join("\n"),
@@ -194,7 +203,7 @@ function driveGithub(repo, { a, b, c, d, e, f, g, h }) {
     exit: 0,
     out: [
       `${SNAPSHOT_LINE}; not compared: no GitHub origin remote`,
-      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5 ci_minutes=14.5`,
+      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=- tokens=9565 ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5 ci_minutes=14.5`,
       `2026-11-03T09:00:00Z ${s(b)} #2 change evidence=invalid media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.0 ci_minutes=13.1`,
       `2026-11-04T09:00:00Z ${s(c)} #3 change evidence=no media=no reverted_by=${s(e)} ci_runs=1 ci_flaky_runs=0 lead_time_hours=25.3 ci_minutes=-`,
       `2026-11-05T09:00:00Z ${s(d)} #4 change evidence=yes media=yes reverted_by=- ci_runs=1 ci_flaky_runs=0 lead_time_hours=- ci_minutes=4.5`,
@@ -203,9 +212,9 @@ function driveGithub(repo, { a, b, c, d, e, f, g, h }) {
       `2026-11-08T09:00:00Z ${s(g)} #7 revert evidence=invalid media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-`,
       `2026-11-09T09:00:00Z ${s(h)} - revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-`,
       "4 changes, 2 with evidence, 1 with media evidence, 1 reverted, 1 unresolved reverts",
+      tokensLine(4),
       "lead time: 3 of 4 changes; 0 without a snapshot PR, 1 without a first commit, 0 skipped (started after the merge)",
       "ci minutes: 3 of 4 changes; 0 without their runs in the snapshot, 1 with a run without job data",
-      NOT_MEASURED_WITH_GITHUB,
       "",
     ].join("\n"),
   });
@@ -222,14 +231,14 @@ function driveGithub(repo, { a, b, c, d, e, f, g, h }) {
     exit: 0,
     out: [
       HEADER,
-      `2026-11-02T09:00:00Z,${a},1,change,yes,1,no,,2026-11-01T11:30:00Z,2026-11-01T12:00:00Z,21.5,2,1,14.5,`,
-      `2026-11-03T09:00:00Z,${b},2,change,invalid,,no,,2026-11-02T12:00:00Z,2026-11-02T12:00:00Z,21.0,2,1,13.1,`,
-      `2026-11-04T09:00:00Z,${c},3,change,no,,no,${e},2026-11-03T07:45:00Z,2026-11-03T08:00:00Z,25.3,1,0,,`,
-      `2026-11-05T09:00:00Z,${d},4,change,yes,4,yes,,,2026-11-02T20:00:00Z,,1,0,4.5,`,
-      `2026-11-06T09:00:00Z,${e},,revert,no,,no,,,,,,,,`,
-      `2026-11-07T09:00:00Z,${f},6,revert,no,,no,${g},,,,,,,`,
-      `2026-11-08T09:00:00Z,${g},7,revert,invalid,,no,,,,,,,,`,
-      `2026-11-09T09:00:00Z,${h},,revert,no,,no,,,,,,,,`,
+      `2026-11-02T09:00:00Z,${a},1,change,yes,1,no,,2026-11-01T11:30:00Z,2026-11-01T12:00:00Z,21.5,2,1,14.5,${TOKENS_CELLS}`,
+      `2026-11-03T09:00:00Z,${b},2,change,invalid,,no,,2026-11-02T12:00:00Z,2026-11-02T12:00:00Z,21.0,2,1,13.1,,,`,
+      `2026-11-04T09:00:00Z,${c},3,change,no,,no,${e},2026-11-03T07:45:00Z,2026-11-03T08:00:00Z,25.3,1,0,,,,`,
+      `2026-11-05T09:00:00Z,${d},4,change,yes,4,yes,,,2026-11-02T20:00:00Z,,1,0,4.5,,,`,
+      `2026-11-06T09:00:00Z,${e},,revert,no,,no,,,,,,,,,,`,
+      `2026-11-07T09:00:00Z,${f},6,revert,no,,no,${g},,,,,,,,,`,
+      `2026-11-08T09:00:00Z,${g},7,revert,invalid,,no,,,,,,,,,,`,
+      `2026-11-09T09:00:00Z,${h},,revert,no,,no,,,,,,,,,,`,
       "",
     ].join("\n"),
   });
@@ -240,11 +249,11 @@ function driveGithub(repo, { a, b, c, d, e, f, g, h }) {
     exit: 0,
     out: [
       SNAPSHOT_LINE,
-      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5 ci_minutes=14.5`,
+      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=- tokens=9565 ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5 ci_minutes=14.5`,
       "1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
+      tokensLine(1),
       "lead time: 1 of 1 changes; 0 without a snapshot PR, 0 without a first commit, 0 skipped (started after the merge)",
       "ci minutes: 1 of 1 changes; 0 without their runs in the snapshot, 0 with a run without job data",
-      NOT_MEASURED_WITH_GITHUB,
       "",
     ].join("\n"),
   });
@@ -310,11 +319,11 @@ function driveWithoutJobs(repo, a) {
     exit: 0,
     out: [
       SNAPSHOT_LINE,
-      `2026-11-02T09:00:00Z ${a.slice(0, 7)} #1 change evidence=yes media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5 ci_minutes=-`,
+      `2026-11-02T09:00:00Z ${a.slice(0, 7)} #1 change evidence=yes media=no reverted_by=- tokens=9565 ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5 ci_minutes=-`,
       "1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
+      tokensLine(1),
       "lead time: 1 of 1 changes; 0 without a snapshot PR, 0 without a first commit, 0 skipped (started after the merge)",
       "not measured: ci_minutes (the snapshot holds no job data; write it again with `aletha metrics fetch`)",
-      NOT_MEASURED_WITH_GITHUB,
       "",
     ].join("\n"),
   });

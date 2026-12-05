@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 636,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Tokens, tokens per model and cost are summed per change from the usage files at its commit; a change without one stays empty",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-tokens.test.ts packages/cli/src/metrics/changes.test.ts -t token",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/636/P1.txt",
+      "sourceHash": "e4dfe2f29eccb09c36f5f566b6ee6ac542c204127c68ed1113bebab5772035c5",
+      "changeHash": "96308f926368565850fcdf248c23dd59dda33e94a63e1e78bc14c54320572350"
+    },
+    {
+      "id": "P2",
+      "claim": "The summary divides by the changes with tokens",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/summary.test.ts -t token",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/636/P2.txt",
+      "sourceHash": "e4dfe2f29eccb09c36f5f566b6ee6ac542c204127c68ed1113bebab5772035c5",
+      "changeHash": "96308f926368565850fcdf248c23dd59dda33e94a63e1e78bc14c54320572350"
+    },
+    {
+      "id": "P3",
+      "claim": "The drivers show a change with tokens",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-changes",
+      "expectExit": 0,
+      "expectOutput": "tokens_by_model[\\s\\S]*drive metrics-changes: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/636/P3.txt",
+      "sourceHash": "e4dfe2f29eccb09c36f5f566b6ee6ac542c204127c68ed1113bebab5772035c5",
+      "changeHash": "96308f926368565850fcdf248c23dd59dda33e94a63e1e78bc14c54320572350"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/636/P4.txt",
+      "sourceHash": "e4dfe2f29eccb09c36f5f566b6ee6ac542c204127c68ed1113bebab5772035c5",
+      "changeHash": "96308f926368565850fcdf248c23dd59dda33e94a63e1e78bc14c54320572350"
+    }
+  ]
+}

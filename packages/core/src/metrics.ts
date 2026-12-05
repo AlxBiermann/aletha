@@ -6,6 +6,8 @@ import {
   parseEvidenceBundle,
   sameMovedRecord,
 } from "./evidence.ts";
+import { changeTokens, tokenCells, tokensLine } from "./metrics-tokens.ts";
+import type { ChangeTokens } from "./metrics-tokens.ts";
 
 // K-2 metrics, the per-change table: one row per first-parent commit of a branch, from git alone.
 // The definitions are in `docs/architecture/metrics.md`. Everything here is pure: the CLI module
@@ -40,16 +42,15 @@ export const CHANGES_COLUMNS = [
   "ci_flaky_runs",
   "ci_minutes",
   "tokens",
+  "tokens_by_model",
+  "cost_usd",
 ] as const;
 
 export type ChangesColumn = (typeof CHANGES_COLUMNS)[number];
 
-/** What git alone cannot tell; the text output ends with it. */
+/** What git alone cannot tell; the text output ends with it without a GitHub snapshot. */
 export const CHANGES_NOT_MEASURED =
-  "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source; see #256)";
-
-/** The last line of the text output with a GitHub snapshot (`--github`), which fills the CI and lead-time columns. */
-export const CHANGES_NOT_MEASURED_WITH_GITHUB = "not measured: tokens (no data source; see #256)";
+  "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API)";
 
 /** Why no CI minutes come from a snapshot without any job data (written before fetch recorded jobs). */
 export const NO_JOB_DATA =
@@ -132,6 +133,8 @@ export interface ChangeRow {
   readonly revertedBy: string | null;
   /** For a revert: full SHA of the commit it reverts, null when unresolved; null for a change. */
   readonly reverts: string | null;
+  /** Tokens of the passing bundles' usage files (`changeTokens`); absent or null: not measured. */
+  readonly tokens?: ChangeTokens | null;
 }
 
 /** One entry of a bundle folder, as `git ls-tree` reports it. */
@@ -140,10 +143,12 @@ export interface BundleEntry {
   readonly isFile: boolean;
 }
 
-/** An `evidence.json` read at a commit: its text and the entries of its folder. */
+/** An `evidence.json` read at a commit: its text, the entries of its folder, its usage file. */
 export interface BundleFiles {
   readonly text: string;
   readonly entries: readonly BundleEntry[];
+  /** Reads the folder's usage file (#635) on demand; null without one. Called for passing bundles. */
+  readonly usage?: () => string | null;
 }
 
 /** A ticket's bundle in a commit's tree: its issue `N` and the root (`EVIDENCE_ROOTS`) it sits under. */
@@ -375,10 +380,10 @@ function evidenceOf(commit: LoggedCommit, read: BundleReader, roots: readonly st
   const changed = changedBundles(commit.changedPaths, roots).filter(
     (bundle) => !onlyMoved(commit, bundle, removed, read),
   );
-  const checked = changed.map((bundle) => ({
-    issue: bundle.issue,
-    ...checkBundle(bundle, read(commit.sha, evidenceDir(bundle.issue, bundle.root))),
-  }));
+  const checked = changed.map((bundle) => {
+    const files = read(commit.sha, evidenceDir(bundle.issue, bundle.root));
+    return { issue: bundle.issue, usage: files?.usage, ...checkBundle(bundle, files) };
+  });
   const passing = checked.filter(({ passes }) => passes);
   const evidence: EvidenceState =
     passing.length > 0 ? "yes" : changed.length > 0 ? "invalid" : "no";
@@ -386,6 +391,7 @@ function evidenceOf(commit: LoggedCommit, read: BundleReader, roots: readonly st
     evidence,
     evidenceIssues: passing.map(({ issue }) => issue),
     mediaEvidence: passing.some(({ media }) => media),
+    tokens: changeTokens(passing.flatMap(({ usage }) => usage?.() ?? [])),
   };
 }
 
@@ -474,6 +480,7 @@ function changeCells(row: ChangeRow, github: ChangesGithub | null): string[] {
     evidence_issues: row.evidenceIssues.join(" "),
     media_evidence: row.mediaEvidence ? "yes" : "no",
     reverted_by: row.revertedBy ?? "",
+    ...tokenCells(row.tokens ?? null),
     ...githubCells(row, github),
   };
   return CHANGES_COLUMNS.map((column) => measured[column] ?? "");
@@ -503,9 +510,12 @@ export function changesTotals(rows: readonly ChangeRow[]): ChangesTotals {
   };
 }
 
-/** The text line of `row`; with `github`, its CI counts and lead time (`-` when not measured). */
+/**
+ * The text line of `row`; its `tokens=` when it has tokens; with `github`, its CI counts and lead
+ * time (`-` when not measured).
+ */
 function changeLine(row: ChangeRow, github: ChangesGithub | null): string {
-  const line = `${row.mergedAt} ${row.commit.slice(0, 7)} ${row.pr === null ? "-" : `#${String(row.pr)}`} ${row.kind} evidence=${row.evidence} media=${row.mediaEvidence ? "yes" : "no"} reverted_by=${row.revertedBy === null ? "-" : row.revertedBy.slice(0, 7)}`;
+  const line = `${row.mergedAt} ${row.commit.slice(0, 7)} ${row.pr === null ? "-" : `#${String(row.pr)}`} ${row.kind} evidence=${row.evidence} media=${row.mediaEvidence ? "yes" : "no"} reverted_by=${row.revertedBy === null ? "-" : row.revertedBy.slice(0, 7)}${row.tokens ? ` tokens=${String(row.tokens.total)}` : ""}`;
   if (github === null) return line;
   const cells = githubCells(row, github);
   const appended = GITHUB_TEXT_COLUMNS.map((column) => {
@@ -541,9 +551,9 @@ function ciMinutesTotals(rows: readonly ChangeRow[], github: ChangesGithub): str
 }
 
 /**
- * `aletha metrics changes --format text`: a line per row, the totals, what is not measured;
- * `github` (from a GitHub snapshot) adds each change's CI counts, lead time and CI minutes, and
- * the lead-time and CI-minutes totals.
+ * `aletha metrics changes --format text`: a line per row, the totals, the tokens line, what is not
+ * measured; `github` (from a GitHub snapshot) adds each change's CI counts, lead time and CI
+ * minutes, and the lead-time and CI-minutes totals.
  */
 export function changesText(
   rows: readonly ChangeRow[],
@@ -553,14 +563,9 @@ export function changesText(
   const t = changesTotals(rows);
   lines.push(
     `${String(t.changes)} changes, ${String(t.withEvidence)} with evidence, ${String(t.withMediaEvidence)} with media evidence, ${String(t.reverted)} reverted, ${String(t.unresolvedReverts)} unresolved reverts`,
+    tokensLine(rows.filter(({ kind }) => kind === "change").map(({ tokens }) => tokens ?? null)),
   );
   if (github === null) lines.push(CHANGES_NOT_MEASURED);
-  else {
-    lines.push(
-      leadTimeTotals(rows, github.leadTimes),
-      ciMinutesTotals(rows, github),
-      CHANGES_NOT_MEASURED_WITH_GITHUB,
-    );
-  }
+  else lines.push(leadTimeTotals(rows, github.leadTimes), ciMinutesTotals(rows, github));
   return `${lines.join("\n")}\n`;
 }

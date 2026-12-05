@@ -1,6 +1,7 @@
 import { ciCounts, ciGap, ciMinutes, ciMinutesGap, windowSeconds } from "./metrics-ci.ts";
 import type { CiData } from "./metrics-ci.ts";
 import { changesLeadTime, nearestRank } from "./metrics-lead-time.ts";
+import { COST_DECIMALS, windowTokens } from "./metrics-tokens.ts";
 import { MetricsError, formatCsv } from "./metrics.ts";
 import type { ChangeLeadTime, ChangeRow, ChangesLeadTime } from "./metrics.ts";
 
@@ -33,6 +34,8 @@ export const SUMMARY_COLUMNS = [
   "ci_minutes",
   "ci_minutes_per_change",
   "tokens_per_change",
+  "token_changes",
+  "cost_per_change_usd",
 ] as const;
 
 export type SummaryColumn = (typeof SUMMARY_COLUMNS)[number];
@@ -52,6 +55,7 @@ export const SUMMARY_DECIMALS: Partial<Record<SummaryColumn, number>> = {
   lead_time_p90_hours: 1,
   ci_minutes: 1,
   ci_minutes_per_change: 1,
+  cost_per_change_usd: COST_DECIMALS,
 };
 
 /** The largest `--window` and `--days`: ten years of days. */
@@ -181,7 +185,7 @@ function measuredRow(history: History, first: string, day: string, minSample: nu
   };
 }
 
-/** The columns git cannot fill: null until a GitHub snapshot (or a token source) fills them. */
+/** The columns git cannot fill: null until a GitHub snapshot fills them. */
 const UNMEASURED = {
   ci_runs: null,
   ci_flaky_runs: null,
@@ -191,8 +195,18 @@ const UNMEASURED = {
   lead_time_p90_hours: null,
   ci_minutes: null,
   ci_minutes_per_change: null,
-  tokens_per_change: null,
 } as const;
+
+/** The token columns of the window `[first, day]` from its changes' usage files (#636). */
+function tokenColumns(history: History, first: string, day: string, minSample: number) {
+  const changes = history.rows.filter(
+    (row) => row.kind === "change" && first <= dayOf(row) && dayOf(row) <= day,
+  );
+  return windowTokens(
+    changes.map(({ tokens }) => tokens ?? null),
+    minSample,
+  );
+}
 
 /**
  * The flake-rate columns of the window `[first, day]` from `ci`; none (they stay null) when the
@@ -272,6 +286,7 @@ export function summaryRows(
       window_days: spec.window,
       ...measured,
       ...UNMEASURED,
+      ...tokenColumns(history, first, date, spec.minSample),
       ...flakeColumns(ci, first, date, spec.minSample),
       ...leadTimeColumns(history, ci, { first, day: date }, spec.minSample),
       ...minutesColumns(ci, { first, day: date }, measured.changes, spec.minSample),
@@ -332,8 +347,28 @@ const SUMMARY_UNMEASURED_GROUPS: readonly {
     columns: ["ci_minutes", "ci_minutes_per_change"],
     why: "needs a GitHub snapshot",
   },
-  { name: "tokens", columns: ["tokens_per_change"], why: "no data source; see #256" },
 ];
+
+/** Why a window has no token columns. */
+const NO_TOKENS = "no change in the window has a valid usage file in a passing bundle";
+
+/**
+ * The tokens line of `row`: tokens and cost per change over the changes with tokens, `-` and why,
+ * or that no change in the window has any.
+ */
+function tokensLine(row: SummaryRow, spec: SummarySpec): string {
+  const n = row.token_changes ?? 0;
+  if (n === 0) return `  not measured: tokens (${NO_TOKENS})`;
+  const fraction = `${String(n)} of ${String(row.changes)} changes`;
+  if (row.tokens_per_change === null) {
+    return `  tokens per change - (${fraction}: below the minimum sample of ${String(spec.minSample)} changes)`;
+  }
+  const cost =
+    row.cost_per_change_usd === null
+      ? ", cost not measured (a change without one)"
+      : `, cost per change ${cell(row, "cost_per_change_usd")} USD`;
+  return `  tokens per change ${cell(row, "tokens_per_change")}${cost} (${fraction})`;
+}
 
 /** What a snapshot covers (its first and last UTC day) and its runs. */
 type Coverage = Pick<CiData, "since" | "until" | "runs" | "jobData">;
@@ -443,6 +478,7 @@ function rowLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): stri
     rateLine("evidence share", row.evidence_share, row.evidence_changes),
     rateLine("media evidence share", row.media_evidence_share, row.media_evidence_changes),
     ...groupLines(row, spec, ci),
+    tokensLine(row, spec),
   ];
 }
 
