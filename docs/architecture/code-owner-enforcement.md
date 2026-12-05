@@ -80,14 +80,22 @@
     enforcement, other workflows (another include, or no condition, which targets all of them)
     and other events or rules as differences (key and list order do not count); `--apply`
     creates it (`POST …/actions/policies`) or replaces them (`PUT …/actions/policies/{id}`).
-    `--offline-check` refuses an `actions_policy` without a workflow path, without a rule, or with
-    a rule that is no `restrict_action_events` or `restrict_actions_actors` object with its list.
+    `--offline-check` refuses an `actions_policy` without a workflow path or with an empty one,
+    without a rule, or with a rule that is not a `restrict_action_events` or
+    `restrict_actions_actors` object holding only `type` and `parameters`, whose parameters hold
+    only a non-empty `allowed_events` of GitHub's event names or `allowed_actors` of objects with
+    an integer `id` and a known `type`.
     GitHub applies every policy that matches a workflow, so another active repository policy
-    over `protected-paths.yml` (its path, a glob such as `.github/workflows/*.yml`, `~ALL`, an
-    empty include or no condition, minus its excludes) could still block the event. The list
-    (`GET …/actions/policies?has_parents=false`) names each policy without its conditions, so the
-    command reads every repository policy in full and reports each such one as a difference that
-    `--apply` leaves to the owner, who changes or deletes it by hand. Organization and enterprise
+    over `protected-paths.yml` could still block the event: its path, a glob (`**`, `**/*.yml`,
+    `.github/workflows/*.yml`), `~ALL`, an empty include or no condition, minus its excludes. The
+    list (`GET …/actions/policies?has_parents=false`) names each policy without its conditions,
+    so the command reads every repository policy in full and reports each such one as a
+    difference that `--apply` leaves to the owner, who changes or deletes it by hand
+    (`tools/setup/other-policies.mjs`). Globs go through `tools/lib/glob.mjs`, whose `**` and `*`
+    cross `.github` (`path.matchesGlob` does not); each choice fails closed: includes ignore
+    case, excludes keep it, and an include with a character that matcher does not read
+    (`{}[]!`) counts as a match. A policy whose rules all restrict events and allow every event
+    the declared policy allows cannot block it and is not reported. Organization and enterprise
     policies are not read; a user-owned repository has none.
   - **Who can forge it.** A PR that edits the workflow, `.aletha/policy.json`, `tools/` or any
     `CODEOWNERS` is judged by `main`'s copies, is protected, and is owned in `main`'s CODEOWNERS:

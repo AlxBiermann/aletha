@@ -752,11 +752,49 @@ describe("the Actions policy (#660)", () => {
     ],
     [
       { rules: [{ type: "restrict_action_events" }] },
-      /"actions_policy\.rules\.0\.parameters" must be an object with the list allowed_events/,
+      /"actions_policy\.rules\.0\.parameters" must hold only the list allowed_events/,
+    ],
+    [
+      { rules: [{ ...EVENTS(["pull_request_target"])[0], enforcement: "active" }] },
+      /"actions_policy\.rules\.0\.enforcement" is not a known key/,
+    ],
+    [
+      { rules: EVENTS([]) },
+      /"actions_policy\.rules\.0\.parameters\.allowed_events" must not be empty/,
+    ],
+    [
+      { rules: EVENTS(["pull_request_target", "pull_request_targets"]) },
+      /"actions_policy\.rules\.0\.parameters\.allowed_events\.1" must be one of GitHub's event names, got "pull_request_targets"/,
+    ],
+    [
+      {
+        rules: [
+          {
+            type: "restrict_actions_actors",
+            parameters: { allowed_actors: [{ id: "5", type: "User" }] },
+          },
+        ],
+      },
+      /"actions_policy\.rules\.0\.parameters\.allowed_actors\.0" must be an object of an integer id/,
+    ],
+    [
+      {
+        rules: [
+          {
+            type: "restrict_actions_actors",
+            parameters: { allowed_actors: [{ id: 5, type: "Robot" }] },
+          },
+        ],
+      },
+      /"actions_policy\.rules\.0\.parameters\.allowed_actors\.0" must be an object of an integer id/,
     ],
     [
       { conditions: { workflow_path: { include: [], exclude: [] } } },
       /"actions_policy\.conditions\.workflow_path\.include" must list at least one workflow path/,
+    ],
+    [
+      { conditions: { workflow_path: { include: [TARGET, ""], exclude: [] } } },
+      /"actions_policy\.conditions\.workflow_path\.include" must list at least one workflow path, none empty/,
     ],
   ])(
     "rejects the policy contents %j naming the key, also in --offline-check",
@@ -778,6 +816,16 @@ describe("the Actions policy (#660)", () => {
 
   it.each([
     ["a glob over every workflow", { include: [".github/workflows/*.yml"], exclude: [] }],
+    ["**", { include: ["**"], exclude: [] }],
+    ["**/*.yml", { include: ["**/*.yml"], exclude: [] }],
+    ["**/protected-paths.yml", { include: ["**/protected-paths.yml"], exclude: [] }],
+    ["*/workflows/*.yml", { include: ["*/workflows/*.yml"], exclude: [] }],
+    ["another case", { include: [".GitHub/Workflows/*.yml"], exclude: [] }],
+    ["an exclude in another case", { include: ["**"], exclude: [TARGET.toUpperCase()] }],
+    [
+      "a pattern this matcher cannot read",
+      { include: [".github/workflows/{a,b}.yml"], exclude: [] },
+    ],
     ["~ALL", { include: ["~ALL"], exclude: [] }],
     ["an empty include", { include: [], exclude: [] }],
     ["no workflow condition", undefined],
@@ -797,6 +845,19 @@ describe("the Actions policy (#660)", () => {
     expect(fake.writes()).toEqual([]);
   });
 
+  it("another active policy that restricts actors over protected-paths is a drift", () => {
+    const actors = {
+      type: "restrict_actions_actors",
+      parameters: { allowed_actors: [{ id: 5, type: "RepositoryRole" }] },
+    };
+    const other = livePolicy({ id: 8, name: "lockdown", rules: [actors] });
+    const fake = fakeGitHub({ policies: [livePolicy(), other] });
+    expect(runSetup(fake).lines).toEqual([
+      `actions_policy: policy "lockdown" (id 8) also applies to ${TARGET}; GitHub applies both, so it may block what this one allows: change or delete it by hand`,
+      "setup: 1 difference(s)",
+    ]);
+  });
+
   it.each([
     ["disabled", { enforcement: "disabled" }],
     ["in evaluate mode", { enforcement: "evaluate" }],
@@ -807,6 +868,13 @@ describe("the Actions policy (#660)", () => {
     [
       "excluding protected-paths",
       { conditions: { workflow_path: { include: ["~ALL"], exclude: [TARGET] } } },
+    ],
+    [
+      "over every workflow that allows pull_request_target among other events",
+      {
+        conditions: { workflow_path: { include: ["**"], exclude: [] } },
+        rules: EVENTS(["push", "pull_request_target"]),
+      },
     ],
   ])("another policy %s is no drift", (_, change) => {
     const other = livePolicy({ id: 8, name: "lockdown", rules: EVENTS(["push"]), ...change });

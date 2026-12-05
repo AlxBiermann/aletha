@@ -77,35 +77,125 @@ function checkSetting(spec, value, path) {
   }
 }
 
-// The Actions policy's rule types and the list each one's parameters hold
-// (https://docs.github.com/en/rest/actions/policies).
+// The values GitHub accepts in an Actions policy's rules
+// (https://docs.github.com/en/rest/actions/policies, "Create a repository Actions policy").
+const EVENTS = [
+  "branch_protection_rule",
+  "check_run",
+  "check_suite",
+  "create",
+  "delete",
+  "deployment",
+  "deployment_status",
+  "discussion",
+  "discussion_comment",
+  "fork",
+  "gollum",
+  "image_version",
+  "issue_comment",
+  "issues",
+  "label",
+  "merge_group",
+  "milestone",
+  "page_build",
+  "project",
+  "project_card",
+  "project_column",
+  "public",
+  "pull_request",
+  "pull_request_review",
+  "pull_request_review_comment",
+  "pull_request_target",
+  "push",
+  "registry_package",
+  "release",
+  "repository_dispatch",
+  "schedule",
+  "status",
+  "watch",
+  "workflow_call",
+  "workflow_dispatch",
+  "workflow_run",
+];
+const ACTOR_TYPES = [
+  "User",
+  "Bot",
+  "Team",
+  "BusinessTeam",
+  "EnterpriseTeam",
+  "IntegrationInstallation",
+  "App",
+  "RepositoryRole",
+];
+
+function isActor(actor) {
+  const keys = isObject(actor) ? Object.keys(actor) : ["?"];
+  const known = keys.every((key) => key === "id" || key === "type");
+  return known && Number.isSafeInteger(actor.id) && ACTOR_TYPES.includes(actor.type);
+}
+
+// Each rule type: the one list its parameters hold, and what an item of that list must be.
 const POLICY_RULES = {
-  restrict_action_events: "allowed_events",
-  restrict_actions_actors: "allowed_actors",
+  restrict_action_events: {
+    list: "allowed_events",
+    item: (event) => EVENTS.includes(event),
+    what: "one of GitHub's event names",
+  },
+  restrict_actions_actors: {
+    list: "allowed_actors",
+    item: isActor,
+    what: `an object of an integer id and a type of ${ACTOR_TYPES.join(", ")}`,
+  },
 };
 
-function isStringList(value) {
-  return value.every((item) => typeof item === "string");
+function isPathList(value) {
+  return value.every((item) => typeof item === "string" && item !== "");
+}
+
+/** One rule: a known type, no other key, and parameters holding exactly its non-empty list. */
+function checkRule(rule, at) {
+  const typed = isObject(rule) && typeof rule.type === "string";
+  const known = typed && Object.hasOwn(POLICY_RULES, rule.type);
+  const types = Object.keys(POLICY_RULES).join(", ");
+  requireSetting(known, at, `must be an object whose type is one of ${types}`);
+  const extra = Object.keys(rule).find((key) => key !== "type" && key !== "parameters");
+  requireSetting(extra === undefined, keyPath(at, extra), "is not a known key");
+  const { list, item, what } = POLICY_RULES[rule.type];
+  const parameters = rule.parameters;
+  const only = isObject(parameters) && Object.keys(parameters).join() === list;
+  requireSetting(
+    only && Array.isArray(parameters[list]),
+    `${at}.parameters`,
+    `must hold only the list ${list}`,
+  );
+  const values = parameters[list];
+  requireSetting(values.length > 0, `${at}.parameters.${list}`, "must not be empty");
+  for (const [index, value] of values.entries()) {
+    requireSetting(
+      item(value),
+      `${at}.parameters.${list}.${index}`,
+      `must be ${what}, got ${show(value)}`,
+    );
+  }
 }
 
 /** What the shape cannot say: at least one workflow path, and only known rules. */
 function checkPolicy({ conditions, rules }) {
   const where = "actions_policy.conditions.workflow_path";
   const { include, exclude } = conditions.workflow_path;
-  const atLeastOne = include.length > 0 && isStringList(include);
-  requireSetting(atLeastOne, `${where}.include`, "must list at least one workflow path");
-  requireSetting(isStringList(exclude), `${where}.exclude`, "must list only workflow paths");
+  const atLeastOne = include.length > 0 && isPathList(include);
+  requireSetting(
+    atLeastOne,
+    `${where}.include`,
+    "must list at least one workflow path, none empty",
+  );
+  requireSetting(
+    isPathList(exclude),
+    `${where}.exclude`,
+    "must list only workflow paths, none empty",
+  );
   requireSetting(rules.length > 0, "actions_policy.rules", "must list at least one rule");
-  const types = Object.keys(POLICY_RULES).join(", ");
-  for (const [index, rule] of rules.entries()) {
-    const at = `actions_policy.rules.${index}`;
-    const typed = isObject(rule) && typeof rule.type === "string";
-    const known = typed && Object.hasOwn(POLICY_RULES, rule.type);
-    requireSetting(known, at, `must be an object whose type is one of ${types}`);
-    const list = POLICY_RULES[rule.type];
-    const ok = isObject(rule.parameters) && Array.isArray(rule.parameters[list]);
-    requireSetting(ok, `${at}.parameters`, `must be an object with the list ${list}`);
-  }
+  for (const [index, rule] of rules.entries()) checkRule(rule, `actions_policy.rules.${index}`);
 }
 
 /** Validates the expected settings; throws naming the key path. */

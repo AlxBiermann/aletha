@@ -8,12 +8,12 @@
 // the repository and sees the rulesets' bypass actors, so the App's installation token and the
 // Actions token are refused before any write. Agents never run `--apply`
 // (tools/hooks/command-guard.mjs denies it); see docs/architecture/ruleset.md.
-import { posix } from "node:path";
 import { loadPolicy } from "../lib/policy.mjs";
 import { RULESET_BRANCH, bypassActors, rulesetIds, rulesetProblems } from "../lib/ruleset.mjs";
 import { ROOT } from "../lib/sh.mjs";
 import { gh as runGh } from "../ticket/github.mjs";
 import { isObject, readExpected, show } from "./expected.mjs";
+import { otherPolicyDiffs } from "./other-policies.mjs";
 
 const RULESET_NAME = "main";
 const CHECKS = "required_status_checks";
@@ -193,34 +193,6 @@ function pagesDiffs(expected, live) {
 function policyDiffs(expected, live) {
   if (live !== null) return settingDiffs("actions_policy", pick(expected, POLICY_KEYS), live);
   return [{ key: "name", line: `actions_policy: live none, expected ${show(expected.name)}` }];
-}
-
-/** Whether an active policy takes in the workflow `path`; no condition or no include takes in all. */
-function appliesTo(policy, path) {
-  if (policy.enforcement !== "active") return false;
-  const condition = isObject(policy.conditions?.workflow_path)
-    ? policy.conditions.workflow_path
-    : {};
-  const matches = (globs) =>
-    Array.isArray(globs) && globs.some((glob) => glob === "~ALL" || posix.matchesGlob(path, glob));
-  const include = condition.include ?? [];
-  return (include.length === 0 || matches(include)) && !matches(condition.exclude);
-}
-
-/**
- * Other active policies that take in a workflow the expected policy targets. GitHub applies every
- * matching policy, so one of them can block what the expected one allows; `--apply` leaves them be.
- */
-function otherPolicyDiffs(expected, others) {
-  const paths = expected.conditions.workflow_path.include;
-  return others.flatMap((policy) =>
-    paths
-      .filter((path) => appliesTo(policy, path))
-      .map(
-        (path) =>
-          `actions_policy: policy ${show(policy.name)} (id ${policy.id}) also applies to ${path}; GitHub applies both, so it may block what this one allows: change or delete it by hand`,
-      ),
-  );
 }
 
 /** The bypass actors of `rulesets`, or the reason they are hidden from this token. */
