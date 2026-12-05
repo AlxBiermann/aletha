@@ -14,7 +14,7 @@
 
 ## After merge
 
-Nothing to do. The numbers grow as tickets merge with a `usage.jsonl` in their bundle. This repo records them only after #637.
+- Nothing to do: the numbers grow as tickets merge with a `usage.jsonl` in their bundle; this repo writes them only after #637.
 
 ## Risks and deviations
 
