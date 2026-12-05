@@ -53,6 +53,11 @@ export function summaryPath(issue) {
   return `${bundleDir(issue)}${SUMMARY_FILE}`;
 }
 
+/** Repo-relative POSIX path of the token usage file in an issue's bundle folder. */
+export function usagePath(issue) {
+  return `${bundleDir(issue)}${USAGE_FILE}`;
+}
+
 /** Lowercase hex sha256 of a UTF-8 text: the `hash` of a criteria text. */
 export function textHash(text) {
   return createHash("sha256").update(text, "utf8").digest("hex");

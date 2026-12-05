@@ -236,6 +236,27 @@ export function keptLines({ main, dir, branch, n }) {
 }
 
 /**
+ * Discards the uncommitted changes to the merged ticket's usage file `path` (repo-relative) in the
+ * checkout `git(args)` runs in, at its top level: the stop hook appends to it at every stop on the
+ * ticket branch, also after the evidence commit, and that tail would block `git checkout main` and
+ * `git worktree remove`. It cannot reach the merged bundle anyway. A tracked file is restored from
+ * `HEAD`, an untracked or newly added one deleted; no other path is touched. Returns whether it
+ * discarded anything.
+ */
+export function discardUsageTail(path, git) {
+  const changed = git(["diff", "--quiet", "HEAD", "--", path]).code !== 0;
+  const untracked = git(["ls-files", "--others", "--error-unmatch", "--", path]).code === 0;
+  if (!changed && !untracked) return false;
+  if (git(["cat-file", "-e", `HEAD:${path}`]).code === 0) {
+    git(["checkout", "HEAD", "--", path]);
+  } else {
+    git(["rm", "-q", "--cached", "--ignore-unmatch", "--", path]);
+    git(["clean", "-q", "-f", "--", path]);
+  }
+  return true;
+}
+
+/**
  * Removes worktree `dir` and then its `branch` through the main checkout `main`, never with
  * `--force`: git refuses a worktree with changes, untracked files or a lock, which is then kept
  * and named. `git(args, cwd)` → `{ code, out }`. Returns the lines `ship` prints.
