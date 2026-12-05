@@ -296,18 +296,33 @@ function parseContext(stdout: string): string | null {
 }
 
 /**
- * The cause the omp module names for a run that gave no answer: its exit status and output
- * whenever it has a status, also when writing its stdin failed with EPIPE because the command
- * exited without reading it; its error only without a status (a timeout, a failed spawn).
+ * The cause the omp module names for a run that gave no answer: its exit status and the end of its
+ * output whenever it has a status, also when writing its stdin failed with EPIPE because the
+ * command exited without reading it. Without a status: its error (a timeout, a failed spawn), but
+ * for an EPIPE the signal that killed it. The output is cut to its last 20 lines and 2000
+ * characters, so a crashing CLI does not flood the session on every edit.
  */
 const OMP_CAUSE = `
-/** Why the run gave no answer: "exit <status>" and its output, or its error without a status. */
+// The most of a failed run's output a cause carries: its last lines, then its last characters.
+const CAUSE_LINES = 20;
+const CAUSE_CHARS = 2000;
+
+/** The end of \`output\`, with a marker when its start was cut. */
+function outputTail(output: string): string {
+  const tail = output.split("\\n").slice(-CAUSE_LINES).join("\\n").slice(-CAUSE_CHARS);
+  return tail === output ? output : "[earlier output cut]\\n" + tail;
+}
+
+/** Why the run gave no answer: "exit <status>" and its output, else its error or its signal. */
 function runCause(result: SpawnSyncReturns<string>): string {
   if (result.status !== null) {
     const output = ((result.stdout ?? "") + (result.stderr ?? "")).trim();
-    return "exit " + String(result.status) + "\\n" + (output || "(no output)");
+    return "exit " + String(result.status) + "\\n" + (output ? outputTail(output) : "(no output)");
   }
-  return result.error?.message ?? "killed by " + String(result.signal);
+  // A command killed while its input was written leaves EPIPE beside the signal, which says more.
+  const error = result.error as (Error & { code?: string }) | undefined;
+  if (error !== undefined && (error.code !== "EPIPE" || result.signal === null)) return error.message;
+  return "killed by " + String(result.signal);
 }
 `;
 

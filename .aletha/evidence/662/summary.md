@@ -4,7 +4,7 @@ The omp module that `aletha init` writes reported "gave no verdict: spawnSync /b
 
 ## Changes
 
-- The generated omp module has one `runCause` function: `exit <status>` plus stdout and stderr whenever the run has a status, even with an `EPIPE` on stdin; the error message only without a status.
+- The generated omp module has one `runCause` function: `exit <status>` plus the last 20 lines (at most 2000 characters, behind `[earlier output cut]`) of stdout and stderr whenever the run has a status, even with an `EPIPE` on stdin; without a status the error message, or `killed by <signal>` when the error is only the `EPIPE` of a killed command.
 - The `session_stop` handler holds a fresh stop with that cause when the command gives no verdict.
 - The `tool_result` handler returns `The Aletha edit hook (<command>) gave no answer: <cause>` as context when the run gives no context and does not exit 0; a clean edit (exit 0, no context) stays silent.
 - New "verdict" tests in `packages/cli/src/init/hooks-plan.test.ts` make the race certain: the command never reads stdin and the handler sends a megabyte, so both handlers must show `exit 3` and the output; a module with its limit cut to 200 ms shows the timeout's error, a missing working directory the failed spawn's. The flaky test is replaced by them.

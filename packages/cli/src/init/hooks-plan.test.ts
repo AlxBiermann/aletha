@@ -251,7 +251,7 @@ describe("the planned omp module: a run that gives no verdict", () => {
     });
   });
 
-  it("stop without a verdict and without a status: the cause is the error of a timeout or a failed spawn", async () => {
+  it("stop without a verdict and without a status: the error of a timeout or a failed spawn, the signal of a kill", async () => {
     const slow = await plannedHandlers("exec sleep 5 #", "TIMEOUT_MS");
     expect(slow.stop({ stop_hook_active: false }, session(slow.dir))?.additionalContext).toBe(
       `${gate("exec sleep 5 #")}spawnSync /bin/sh ETIMEDOUT`,
@@ -260,6 +260,28 @@ describe("the planned omp module: a run that gives no verdict", () => {
     expect(
       stop({ stop_hook_active: false }, session(join(dir, "missing")))?.additionalContext,
     ).toBe(`${gate("exit 3 #")}spawnSync /bin/sh ENOENT`);
+  });
+
+  it("stop without a verdict, killed while its input is written: the signal, not the EPIPE beside it", async () => {
+    const { dir, stop } = await plannedHandlers("kill -9 $$ #");
+    expect(stop({ stop_hook_active: false }, session(dir))?.additionalContext).toBe(
+      `${gate("kill -9 $$ #")}killed by SIGKILL`,
+    );
+  });
+
+  it("edit and stop without a verdict: the cause keeps the last 20 lines and 2000 characters of the output", async () => {
+    const lines = "seq 30; exit 3 #";
+    const many = await plannedHandlers(lines);
+    const event = { toolName: "edit", input: { path: "a.ts" }, isError: false };
+    const last = Array.from({ length: 20 }, (_, i) => String(i + 11)).join("\n");
+    expect(many.edit(event, { cwd: many.dir })?.additionalContext).toBe(
+      `${editHook(lines)}exit 3\n[earlier output cut]\n${last}`,
+    );
+    const wide = "printf '%3000s' | tr ' ' y; exit 3 #";
+    const long = await plannedHandlers(wide);
+    expect(long.stop({ stop_hook_active: false }, session(long.dir))?.additionalContext).toBe(
+      `${gate(wide)}exit 3\n[earlier output cut]\n${"y".repeat(2000)}`,
+    );
   });
 
   it("edit without a verdict: the exit code and output, never EPIPE; a timeout's error; nothing for exit 0", async () => {
