@@ -61,6 +61,42 @@
     merged `main` newly protects is owned in `main`'s CODEOWNERS too (`gate:codeowners`), so the
     code-owner review still holds the PR (a case variant inside `agentPaths`, which no
     CODEOWNERS line owns, is red in `gate:codeowners` instead).
+  - **`pull_request_target` and its Actions policy (#660).** The job keeps `pull_request_target`
+    because that event runs the workflow, `.aletha/policy.json` and `tools/` of the base branch:
+    its checkout takes the base branch's commit (no `ref:`, `persist-credentials: false`) and it
+    never checks out or runs the PR's code, so a PR cannot weaken the judge that approves it, and
+    the token may still write the review and the label for a fork's PR. `pull_request` would run
+    the PR's own copy of the workflow and tools. Since the repository is public, GitHub's
+    [default policy](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)
+    blocks every `pull_request_target` workflow (enforced since 2026-12-02); without an allowing
+    policy the job ends in `startup_failure` (first on #645, #658 and #659), and with the check
+    missing no PR gets the bot approval. So `.github/repo-settings.json` declares a repository
+    Actions policy under `actions_policy`
+    ([REST: Actions policies](https://docs.github.com/en/rest/actions/policies)): named
+    `protected-paths judge`, enforcement `active`, the condition
+    `workflow_path.include: [".github/workflows/protected-paths.yml"]` and one rule
+    `restrict_action_events` with `allowed_events: ["pull_request_target"]`, no actor restriction.
+    `node tools/setup/github.mjs` finds it by name and reports a missing policy, another
+    enforcement, other workflows (another include, or no condition, which targets all of them)
+    and other events or rules as differences (key and list order do not count); `--apply`
+    creates it (`POST …/actions/policies`) or replaces them (`PUT …/actions/policies/{id}`).
+    `--offline-check` refuses an `actions_policy` without a workflow path or with an empty one,
+    without a rule, or with a rule that is not a `restrict_action_events` or
+    `restrict_actions_actors` object holding only `type` and `parameters`, whose parameters hold
+    only a non-empty `allowed_events` of GitHub's event names or `allowed_actors` of objects with
+    an integer `id` and a known `type`.
+    GitHub applies every policy that matches a workflow, so another active repository policy
+    over `protected-paths.yml` could still block the event: its path, a glob (`**`, `**/*.yml`,
+    `.github/workflows/*.yml`), `~ALL`, an empty include or no condition, minus its excludes. The
+    list (`GET …/actions/policies?has_parents=false`) names each policy without its conditions,
+    so the command reads every repository policy in full and reports each such one as a
+    difference that `--apply` leaves to the owner, who changes or deletes it by hand
+    (`tools/setup/other-policies.mjs`). Globs go through `tools/lib/glob.mjs`, whose `**` and `*`
+    cross `.github` (`path.matchesGlob` does not); each choice fails closed: includes ignore
+    case, excludes keep it, and an include with a character that matcher does not read
+    (`{}[]!`) counts as a match. A policy whose rules all restrict events and allow every event
+    the declared policy allows cannot block it and is not reported. Organization and enterprise
+    policies are not read; a user-owned repository has none.
   - **Who can forge it.** A PR that edits the workflow, `.aletha/policy.json`, `tools/` or any
     `CODEOWNERS` is judged by `main`'s copies, is protected, and is owned in `main`'s CODEOWNERS:
     it cannot approve itself (a job test holds the verdict on exactly that list). Any workflow

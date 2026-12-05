@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "issue": 662,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A command that exits 3 without reading stdin is reported with its exit code and output, also when stdin gets EPIPE; a timed-out run reports its error",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/hooks-plan.test.ts packages/core/src/init-hooks.test.ts -t verdict",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/662/P1.txt",
+      "sourceHash": "61997f5025ebd0f6ff101501432b991f788f9023fee5d155955c9a46fb851930",
+      "changeHash": "7f145fb7636900555c8a5732b16ab296a80a4b7f971f9dd0408c2bd8418f1cba"
+    },
+    {
+      "id": "P2",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/662/P2.txt",
+      "sourceHash": "61997f5025ebd0f6ff101501432b991f788f9023fee5d155955c9a46fb851930",
+      "changeHash": "7f145fb7636900555c8a5732b16ab296a80a4b7f971f9dd0408c2bd8418f1cba"
+    }
+  ]
+}

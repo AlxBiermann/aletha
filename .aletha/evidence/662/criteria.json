@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 662,
+  "hash": "16e36e1f9a34499785be759b8eb58e652009e23021d3ee7845b027357ebc865b",
+  "criteria": "- [ ] **P1** A command that exits 3 without reading stdin is reported with its exit code and output, also when stdin gets EPIPE. A run that timed out still reports its error: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/hooks-plan.test.ts packages/core/src/init-hooks.test.ts -t \"verdict\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-05",
+  "changes": []
+}

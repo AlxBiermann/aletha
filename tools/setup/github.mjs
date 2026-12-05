@@ -2,27 +2,19 @@
 //   node tools/setup/github.mjs                  diff the live state against the expected files
 //   node tools/setup/github.mjs --apply          apply the expected files, then diff again
 //   node tools/setup/github.mjs --offline-check  validate the expected files, no network
-// Expected: `.github/ruleset-main.json` (compared through tools/lib/ruleset.mjs) and
-// `.github/repo-settings.json` (repository, Actions and Pages settings). Live: REST through
-// `gh api` with the caller's login. `--apply` writes only with a user token that administers the
-// repository and sees the rulesets' bypass actors, so the App's installation token and the Actions
-// token are refused before any write. Agents never run `--apply` (tools/hooks/command-guard.mjs
-// denies it); see docs/architecture/ruleset.md.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+// Expected: `.github/ruleset-main.json` and `.github/repo-settings.json` (repository, Actions,
+// Actions policy and Pages settings), read and validated by tools/setup/expected.mjs. Live: REST
+// through `gh api` with the caller's login. `--apply` writes only with a user token that administers
+// the repository and sees the rulesets' bypass actors, so the App's installation token and the
+// Actions token are refused before any write. Agents never run `--apply`
+// (tools/hooks/command-guard.mjs denies it); see docs/architecture/ruleset.md.
 import { loadPolicy } from "../lib/policy.mjs";
-import {
-  EXPECTED_RULESET_FILE,
-  RULESET_BRANCH,
-  bypassActors,
-  expectedRulesetFromText,
-  rulesetIds,
-  rulesetProblems,
-} from "../lib/ruleset.mjs";
+import { RULESET_BRANCH, bypassActors, rulesetIds, rulesetProblems } from "../lib/ruleset.mjs";
 import { ROOT } from "../lib/sh.mjs";
 import { gh as runGh } from "../ticket/github.mjs";
+import { isObject, readExpected, show } from "./expected.mjs";
+import { otherPolicyDiffs } from "./other-policies.mjs";
 
-export const SETTINGS_FILE = ".github/repo-settings.json";
 const RULESET_NAME = "main";
 const CHECKS = "required_status_checks";
 const USAGE = "usage: node tools/setup/github.mjs [--apply | --offline-check]";
@@ -33,90 +25,10 @@ const MODES = new Map([
   ["--offline-check", "offline"],
 ]);
 
-// The settings file: every key required, no other key allowed. A string names a JSON type, an
-// array lists the allowed values.
-const SETTINGS_SHAPE = {
-  schema: [1],
-  repository: {
-    allow_auto_merge: "boolean",
-    allow_squash_merge: "boolean",
-    allow_merge_commit: "boolean",
-    allow_rebase_merge: "boolean",
-    delete_branch_on_merge: "boolean",
-    squash_merge_commit_title: ["PR_TITLE", "COMMIT_OR_PR_TITLE"],
-    squash_merge_commit_message: ["PR_BODY", "COMMIT_MESSAGES", "BLANK"],
-  },
-  actions: {
-    default_workflow_permissions: ["read", "write"],
-    can_approve_pull_request_reviews: "boolean",
-  },
-  // The website in docs/site/ is deployed by .github/workflows/pages.yml, so Pages builds from a
-  // workflow, not from a branch.
-  pages: {
-    build_type: ["workflow"],
-  },
-};
 // GitHub accepts the squash commit title and message only as a valid pair, so both are sent.
 const SQUASH_PAIR = ["squash_merge_commit_title", "squash_merge_commit_message"];
-
-function typeOf(value) {
-  if (value === null) return "null";
-  if (Array.isArray(value)) return "array";
-  return typeof value;
-}
-
-function isObject(value) {
-  return typeOf(value) === "object";
-}
-
-function requireSetting(ok, path, problem) {
-  if (!ok) throw new Error(`${SETTINGS_FILE}: "${path}" ${problem}`);
-}
-
-function keyPath(path, key) {
-  return path === "" ? key : `${path}.${key}`;
-}
-
-function checkSetting(spec, value, path) {
-  if (Array.isArray(spec)) {
-    const allowed = spec.map((item) => JSON.stringify(item)).join(", ");
-    requireSetting(spec.includes(value), path, `must be one of ${allowed}, got ${show(value)}`);
-  } else if (typeof spec === "string") {
-    requireSetting(typeOf(value) === spec, path, `must be a ${spec}, got ${typeOf(value)}`);
-  } else {
-    requireSetting(isObject(value), path || "(root)", `must be an object, got ${typeOf(value)}`);
-    for (const key of Object.keys(value)) {
-      requireSetting(Object.hasOwn(spec, key), keyPath(path, key), "is not a known key");
-    }
-    for (const [key, inner] of Object.entries(spec)) {
-      requireSetting(Object.hasOwn(value, key), keyPath(path, key), "is missing");
-      checkSetting(inner, value[key], keyPath(path, key));
-    }
-  }
-}
-
-/** Validates the expected settings; throws naming the key path. */
-export function parseRepoSettings(json) {
-  checkSetting(SETTINGS_SHAPE, json, "");
-  return json;
-}
-
-function show(value) {
-  return value === undefined ? "none" : JSON.stringify(value);
-}
-
-/** Both expected files from the tree at `root`; throws naming the file and the key path. */
-export function readExpected(root = ROOT) {
-  const ruleset = expectedRulesetFromText(readFileSync(join(root, EXPECTED_RULESET_FILE), "utf8"));
-  const text = readFileSync(join(root, SETTINGS_FILE), "utf8");
-  let json;
-  try {
-    json = JSON.parse(text);
-  } catch (error) {
-    throw new Error(`${SETTINGS_FILE} is not JSON: ${error.message}`, { cause: error });
-  }
-  return { ruleset, settings: parseRepoSettings(json) };
-}
+// What decides what the Actions policy allows; its name finds it, the rest is GitHub's.
+const POLICY_KEYS = ["enforcement", "conditions", "rules"];
 
 function lastLines(text) {
   return text.trim().split("\n").slice(-3).join(" ");
@@ -205,11 +117,36 @@ function readRuleset(gh, repo, id) {
   return json;
 }
 
-/** Everything but the repository: Actions and Pages settings, the branch rules and the rulesets. */
+/** One full policy of the repository's list; the list leaves out conditions and rules. */
+function readOnePolicy(gh, endpoint, item) {
+  if (!isObject(item) || !Number.isSafeInteger(item.id)) {
+    throw new Error(`GET ${endpoint}: policy ${show(item?.name)} has no integer id`);
+  }
+  const policy = api(gh, "GET", `${endpoint}/${item.id}`);
+  return requireFields(policy, ["id", "name", "enforcement"], `GET ${endpoint}/${item.id}`);
+}
+
+/**
+ * The repository's own Actions policies, each read in full: the one named `name` (null when there
+ * is none) and the others. Policies of an organization or enterprise are not read.
+ */
+function readPolicies(gh, repo, name) {
+  const endpoint = `repos/${repo}/actions/policies`;
+  const list = api(gh, "GET", `${endpoint}?has_parents=false&per_page=100`);
+  if (!isObject(list) || !Array.isArray(list.policies)) {
+    throw new Error(`GET ${endpoint} did not answer a list of policies`);
+  }
+  const policies = list.policies.map((item) => readOnePolicy(gh, endpoint, item));
+  const policy = policies.find((item) => item.name === name) ?? null;
+  return { policy, others: policies.filter((item) => item !== policy) };
+}
+
+/** Everything but the repository: Actions settings and policy, Pages, branch rules and rulesets. */
 function readRest(gh, repo, settings) {
   const actionsName = `GET repos/${repo}/actions/permissions/workflow`;
   const actions = api(gh, "GET", `repos/${repo}/actions/permissions/workflow`);
   requireFields(actions, Object.keys(settings.actions), actionsName);
+  const { policy, others } = readPolicies(gh, repo, settings.actions_policy.name);
   const pages = readPages(gh, repo);
   const rules = api(gh, "GET", `repos/${repo}/rules/branches/${RULESET_BRANCH}?per_page=100`);
   const applied = appliedIds(rules, `GET repos/${repo}/rules/branches/${RULESET_BRANCH}`);
@@ -218,12 +155,28 @@ function readRest(gh, repo, settings) {
   const ids = main === null || applied.includes(main.id) ? applied : [...applied, main.id];
   const rulesets = ids.map((id) => readRuleset(gh, repo, id));
   const mainRuleset = main === null ? null : rulesets[ids.indexOf(main.id)];
-  return { actions, pages, rules, applied: rulesets.slice(0, applied.length), main: mainRuleset };
+  const appliedRulesets = rulesets.slice(0, applied.length);
+  return { actions, policy, others, pages, rules, applied: appliedRulesets, main: mainRuleset };
+}
+
+/** JSON with sorted object keys and every list sorted, so GitHub's order is no difference. */
+function canonical(value) {
+  if (Array.isArray(value)) {
+    const items = value.map((item) => JSON.stringify(canonical(item)));
+    return items.sort().map((item) => JSON.parse(item));
+  }
+  if (!isObject(value)) return value;
+  const keys = Object.keys(value).sort();
+  return Object.fromEntries(keys.map((key) => [key, canonical(value[key])]));
+}
+
+function sameValue(a, b) {
+  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 }
 
 function settingDiffs(section, expected, live) {
   return Object.entries(expected)
-    .filter(([key, value]) => live[key] !== value)
+    .filter(([key, value]) => !sameValue(live[key], value))
     .map(([key, value]) => ({
       key,
       line: `${section}.${key}: live ${show(live[key])}, expected ${show(value)}`,
@@ -234,6 +187,12 @@ function settingDiffs(section, expected, live) {
 function pagesDiffs(expected, live) {
   if (live !== null) return settingDiffs("pages", expected, live);
   return [{ key: "build_type", line: `pages: live off, expected ${show(expected.build_type)}` }];
+}
+
+/** A missing policy is one difference; otherwise what it allows compares key by key. */
+function policyDiffs(expected, live) {
+  if (live !== null) return settingDiffs("actions_policy", pick(expected, POLICY_KEYS), live);
+  return [{ key: "name", line: `actions_policy: live none, expected ${show(expected.name)}` }];
 }
 
 /** The bypass actors of `rulesets`, or the reason they are hidden from this token. */
@@ -287,11 +246,14 @@ function rulesetNotes(expected, rules) {
 function diffState(expected, live) {
   const repository = settingDiffs("repository", expected.settings.repository, live.repository);
   const actions = settingDiffs("actions", expected.settings.actions, live.actions);
+  const policy = policyDiffs(expected.settings.actions_policy, live.policy);
   const pages = pagesDiffs(expected.settings.pages, live.pages);
   const ruleset = rulesetDiffs(expected.ruleset, live);
-  const lines = [...ruleset, ...[...repository, ...actions, ...pages].map((d) => d.line)];
+  const settings = [...repository, ...actions, ...policy, ...pages];
+  const others = otherPolicyDiffs(expected.settings.actions_policy, live.others);
+  const lines = [...ruleset, ...settings.map((d) => d.line), ...others];
   const notes = rulesetNotes(expected.ruleset, live.rules);
-  return { repository, actions, pages, ruleset, lines, notes };
+  return { repository, actions, policy, pages, ruleset, lines, notes };
 }
 
 function mergedChecks(live, expected) {
@@ -350,6 +312,16 @@ function repositoryKeys(diffs) {
     : keys;
 }
 
+/** POST creates the Actions policy, PUT replaces the enforcement, conditions and rules of one. */
+function policyWrite(settings, live, repo) {
+  const endpoint = `repos/${repo}/actions/policies`;
+  const write =
+    live === null
+      ? { method: "POST", endpoint }
+      : { method: "PUT", endpoint: `${endpoint}/${live.id}` };
+  return { item: "actions_policy", ...write, body: settings.actions_policy };
+}
+
 /** The writes that bring the differing items to the expected state, in order; none in sync. */
 function planWrites(expected, live, diff, repo) {
   const writes = [];
@@ -361,6 +333,7 @@ function planWrites(expected, live, diff, repo) {
     const endpoint = `repos/${repo}/actions/permissions/workflow`;
     writes.push({ item: "actions", method: "PUT", endpoint, body: expected.settings.actions });
   }
+  if (diff.policy.length > 0) writes.push(policyWrite(expected.settings, live.policy, repo));
   if (diff.ruleset.length > 0) {
     const body = rulesetBody(expected.ruleset, live.main);
     const write =
