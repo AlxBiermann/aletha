@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 630,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A relative header path with a subdirectory cwd gets the findings of the file in that subdirectory; a cwd that is no absolute path is ignored",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/edit.test.ts -t cwd",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/630/P1.txt",
+      "sourceHash": "188029b6aa4cc38ca227ac5a061e0f4261c113ed78f844e72554291b39ca48d6",
+      "changeHash": "2c76a6247322e3da7657ba8f6360ca11596dd5a66c553e8ec0b9cd197441b44c"
+    },
+    {
+      "id": "P2",
+      "claim": "The module aletha init writes sends the session's cwd to the edit hook",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-hooks.test.ts -t edit",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/630/P2.txt",
+      "sourceHash": "188029b6aa4cc38ca227ac5a061e0f4261c113ed78f844e72554291b39ca48d6",
+      "changeHash": "2c76a6247322e3da7657ba8f6360ca11596dd5a66c553e8ec0b9cd197441b44c"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/630/P3.txt",
+      "sourceHash": "188029b6aa4cc38ca227ac5a061e0f4261c113ed78f844e72554291b39ca48d6",
+      "changeHash": "2c76a6247322e3da7657ba8f6360ca11596dd5a66c553e8ec0b9cd197441b44c"
+    }
+  ]
+}

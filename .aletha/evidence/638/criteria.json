@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 638,
+  "hash": "730dc436efe2f53ce90dc5dc1226f82422b91d2e80778acb2f1c1b6a5a73d177",
+  "criteria": "- [ ] **P1** `LICENSE` is the unmodified Apache-2.0 text: `echo \"cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  LICENSE\" | shasum -a 256 -c -` exits 0.\n- [ ] **P2** `NOTICE` names the project and the copyright holder: `grep -qx 'Aletha' NOTICE && grep -qx 'Copyright 2026 Alexander Biermann' NOTICE` exits 0.\n- [ ] **P3** Every workspace manifest declares Apache-2.0: `node -e 'const fs=require(\"fs\");for(const f of [\"package.json\",\"packages/core/package.json\",\"packages/cli/package.json\",\"packages/eslint-plugin/package.json\"])if(JSON.parse(fs.readFileSync(f,\"utf8\")).license!==\"Apache-2.0\"){console.error(f);process.exit(1)}'` exits 0.\n- [ ] **P4** `README.md` has the license section: `grep -q '^## License' README.md && grep -q 'Apache-2.0' README.md && grep -q 'NOTICE' README.md` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-05",
+  "changes": []
+}

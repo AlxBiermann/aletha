@@ -571,6 +571,15 @@ describe("planEditHook: the edit hook of each harness", () => {
     expect(editPlan("omp", "export default function other() {}\n")).toBe(content);
   });
 
+  it("omp: the edit hook's stdin carries the session's cwd", () => {
+    const { content } = planEditHook({ harness: "omp", cli: CLI, existing: null });
+    const handler = content.slice(content.indexOf('pi.on("tool_result"'));
+    expect(handler).toMatch(
+      /const input = \{[^}]*\n\s+cwd: ctx\.cwd,\n\s+\};\n\s+const result = spawnSync\(EDIT_COMMAND/,
+    );
+    expect(handler).toContain("input: JSON.stringify(input),");
+  });
+
   it.each(EDIT_HOOK_HARNESSES)(
     "%s: refuses a blank or multi-line cli for the edit hook",
     (name) => {
