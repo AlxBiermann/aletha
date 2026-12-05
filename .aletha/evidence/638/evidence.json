@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "issue": 638,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "LICENSE is the unmodified Apache-2.0 text",
+      "command": "sh -c 'echo \"cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  LICENSE\" | shasum -a 256 -c -'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/638/P1.txt",
+      "sourceHash": "49c54cb87e6da880ef2b38e922ab6a663811f192fb22e2583fac253b6802ac7d",
+      "changeHash": "74ca1abd5b6feafc2994e1d6f6d33951f0cc456fc07bb7de1d795e6034445a04"
+    },
+    {
+      "id": "P2",
+      "claim": "NOTICE names the project and the copyright holder",
+      "command": "sh -c 'grep -qx '\\''Aletha'\\'' NOTICE && grep -qx '\\''Copyright 2026 Alexander Biermann'\\'' NOTICE'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/638/P2.txt",
+      "sourceHash": "49c54cb87e6da880ef2b38e922ab6a663811f192fb22e2583fac253b6802ac7d",
+      "changeHash": "74ca1abd5b6feafc2994e1d6f6d33951f0cc456fc07bb7de1d795e6034445a04"
+    },
+    {
+      "id": "P3",
+      "claim": "Every workspace manifest declares Apache-2.0",
+      "command": "node -e 'const fs=require(\"fs\");for(const f of [\"package.json\",\"packages/core/package.json\",\"packages/cli/package.json\",\"packages/eslint-plugin/package.json\"])if(JSON.parse(fs.readFileSync(f,\"utf8\")).license!==\"Apache-2.0\"){console.error(f);process.exit(1)}'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/638/P3.txt",
+      "sourceHash": "49c54cb87e6da880ef2b38e922ab6a663811f192fb22e2583fac253b6802ac7d",
+      "changeHash": "74ca1abd5b6feafc2994e1d6f6d33951f0cc456fc07bb7de1d795e6034445a04"
+    },
+    {
+      "id": "P4",
+      "claim": "README.md has the license section",
+      "command": "sh -c 'grep -q '\\''^## License'\\'' README.md && grep -q '\\''Apache-2.0'\\'' README.md && grep -q '\\''NOTICE'\\'' README.md'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/638/P4.txt",
+      "sourceHash": "49c54cb87e6da880ef2b38e922ab6a663811f192fb22e2583fac253b6802ac7d",
+      "changeHash": "74ca1abd5b6feafc2994e1d6f6d33951f0cc456fc07bb7de1d795e6034445a04"
+    },
+    {
+      "id": "P5",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/638/P5.txt",
+      "sourceHash": "49c54cb87e6da880ef2b38e922ab6a663811f192fb22e2583fac253b6802ac7d",
+      "changeHash": "74ca1abd5b6feafc2994e1d6f6d33951f0cc456fc07bb7de1d795e6034445a04"
+    }
+  ]
+}
