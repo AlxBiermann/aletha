@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "issue": 662,
+  "reviewer": "omp task Review662",
+  "changedHash": "7f145fb7636900555c8a5732b16ab296a80a4b7f971f9dd0408c2bd8418f1cba",
+  "verdict": "approve",
+  "findings": [
+    {"severity": "minor", "file": "packages/core/src/init-hooks.ts", "line": null, "summary": "A command killed by a signal while large input is written was still reported as EPIPE", "resolution": "fixed"},
+    {"severity": "nit", "file": "packages/core/src/init-hooks.ts", "line": null, "summary": "The cause included all output, uncapped, on every edit", "resolution": "fixed"}
+  ]
+}
