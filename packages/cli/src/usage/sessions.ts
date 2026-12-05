@@ -88,6 +88,10 @@ function recentFiles(dir: string, since: Date, notes: string[]): string[] {
     });
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 /** The JSON objects among the first `HEAD_BYTES` of `file`; a cut last line is skipped. */
 function headObjects(file: string): Record<string, unknown>[] {
   const fd = openSync(file, "r");
@@ -101,7 +105,7 @@ function headObjects(file: string): Record<string, unknown>[] {
   return text.split("\n").flatMap((line) => {
     try {
       const value: unknown = JSON.parse(line);
-      return typeof value === "object" && value !== null ? [value] : [];
+      return isObject(value) ? [value] : [];
     } catch {
       return [];
     }
