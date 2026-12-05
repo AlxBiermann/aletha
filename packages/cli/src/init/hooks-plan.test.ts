@@ -219,8 +219,10 @@ async function plannedHandlers(
   const file = join(dir, "aletha.ts");
   writeFileSync(file, content);
   const handlers = await ompHandlers(file);
-  const stop = handlers.get("session_stop") as OmpHandler;
-  return { dir, stop, edit: handlers.get("tool_result") as unknown as OmpEditHandler };
+  const stop = handlers.get("session_stop");
+  const edit = handlers.get("tool_result");
+  if (stop === undefined || edit === undefined) throw new Error(`${file}: a handler is missing`);
+  return { dir, stop, edit: edit as unknown as OmpEditHandler };
 }
 
 describe("the planned omp module: a run that gives no verdict", () => {
