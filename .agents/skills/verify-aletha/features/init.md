@@ -38,7 +38,8 @@ status: verified
   runs: of the edited files it keeps those the ratchet config judges (its extensions, the
   TypeScript ones only in a TypeScript repository, outside `node_modules`, `dist`, `build`, `out`,
   `.next`, `coverage` and `.aletha`), lints them with `eslint.config.ratchet.mjs` and
-  `--no-warn-ignored` into `.aletha/.cache/ratchet-eslint-edit.json`, then runs the CLI's
+  `--no-warn-ignored` into a report of the run's own (`mktemp` under `.aletha/.cache/`, removed
+  on exit), then runs the CLI's
   `ratchet check --files` over them with `--eslint-json` and that report. With no such file it
   ends green.
   The script rows run package scripts, which take no file list, and get no `edit`.
