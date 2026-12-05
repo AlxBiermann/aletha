@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 660,
+  "reviewer": "omp task Review660",
+  "changedHash": "e0794c04c6e87a708967fa58dda82665754d8e72e0bf1ff7daff21ed8c6ae106",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/code-owner-enforcement.md",
+      "line": null,
+      "summary": "Other policies could still block the job while setup printed in sync",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/setup/expected.mjs",
+      "line": null,
+      "summary": "--offline-check did not check the policy's rules and include lists",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.mjs",
+      "line": null,
+      "summary": "Rule order counted as drift",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.test.mjs",
+      "line": null,
+      "summary": "Fixture used include-first key order, not GitHub's",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/setup/github.mjs",
+      "line": null,
+      "summary": "posix.matchesGlob missed globs over .github, so a blocking policy reported in sync",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.mjs",
+      "line": null,
+      "summary": "A policy over the workflow was reported even when it allows pull_request_target",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/setup/expected.mjs",
+      "line": null,
+      "summary": "Offline validation stopped at the list types",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/setup/other-policies.mjs",
+      "line": null,
+      "summary": "`*` not crossing `/` may under-report if GitHub's matcher lets it cross",
+      "resolution": "wontfix: GitHub documents no pattern syntax for workflow_path; its workflow path filters treat * as not crossing /, which this follows; ** and ~ALL, the common forms, are matched"
+    }
+  ]
+}

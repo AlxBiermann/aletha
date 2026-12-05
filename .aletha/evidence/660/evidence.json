@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "issue": 660,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "tools/setup/github.mjs plans the policy from repo-settings.json and reports a drift when the live policy is missing or allows other events",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/setup/github.test.mjs -t policy",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/660/P1.txt",
+      "sourceHash": "d83070e3ff819e9c548bda77fa1ef6e3d0f039a2af49ea51652a538f51b498cd",
+      "changeHash": "e0794c04c6e87a708967fa58dda82665754d8e72e0bf1ff7daff21ed8c6ae106"
+    },
+    {
+      "id": "P2",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/660/P2.txt",
+      "sourceHash": "d83070e3ff819e9c548bda77fa1ef6e3d0f039a2af49ea51652a538f51b498cd",
+      "changeHash": "e0794c04c6e87a708967fa58dda82665754d8e72e0bf1ff7daff21ed8c6ae106"
+    }
+  ]
+}
