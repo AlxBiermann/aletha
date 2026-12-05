@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 651,
+  "reviewer": "omp task Review651",
+  "changedHash": "0b8bc4b82a38a1fcccc0f68abc9bf2f20371de74fa2ecf15d55c4b26e23c6337",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/package.test.mjs",
+      "line": null,
+      "summary": "npm child still read the user's and global npmrc",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/651/summary.md",
+      "line": null,
+      "summary": "After-merge npm pack step left a tarball in the checkout",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/release.md",
+      "line": null,
+      "summary": "Published bin carries the promote banner without explanation",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/release.md",
+      "line": null,
+      "summary": "Packaged README is copied from the root README at build time",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/release.md",
+      "line": null,
+      "summary": "Banner sentence named the wrong line and quoted it wrongly",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/release.md",
+      "line": null,
+      "summary": "One line wider than 100 characters",
+      "resolution": "fixed"
+    }
+  ]
+}

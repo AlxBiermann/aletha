@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 651,
+  "hash": "21d007e8d9d5b5bd979314fa1655546993477561e8cd0c71961fa324d48a879b",
+  "criteria": "- [ ] **P1** The installed tarball runs: `aletha --version` prints the version, and `verify new` and `init` write the same files from the installed package as from the sources. `pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t \"installed\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The package holds exactly the bundle, `template/`, `package.json`, `README.md`, `LICENSE` and `NOTICE`, declares `engines.node` `>=24` and no dependencies. A bundle that loads a module other than a Node builtin is refused, as `promote` refuses it. `pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t \"contents\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-05",
+  "changes": []
+}

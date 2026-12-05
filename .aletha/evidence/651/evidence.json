@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 651,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The installed tarball runs: --version prints the version; verify new and init write the same files as from the sources",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t installed",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/651/P1.txt",
+      "sourceHash": "fde62545c08a633913147cc5b80b7f5fe6f0e2388f7aa5e47f4c690d6109e165",
+      "changeHash": "0b8bc4b82a38a1fcccc0f68abc9bf2f20371de74fa2ecf15d55c4b26e23c6337"
+    },
+    {
+      "id": "P2",
+      "claim": "The package holds exactly the bundle, template/, package.json, README.md, LICENSE and NOTICE; engines >=24, no dependencies; a foreign load is refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t contents",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/651/P2.txt",
+      "sourceHash": "fde62545c08a633913147cc5b80b7f5fe6f0e2388f7aa5e47f4c690d6109e165",
+      "changeHash": "0b8bc4b82a38a1fcccc0f68abc9bf2f20371de74fa2ecf15d55c4b26e23c6337"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/651/P3.txt",
+      "sourceHash": "fde62545c08a633913147cc5b80b7f5fe6f0e2388f7aa5e47f4c690d6109e165",
+      "changeHash": "0b8bc4b82a38a1fcccc0f68abc9bf2f20371de74fa2ecf15d55c4b26e23c6337"
+    }
+  ]
+}

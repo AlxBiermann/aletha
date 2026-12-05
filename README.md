@@ -8,9 +8,10 @@ by a setting.
 Aletha has no model and no agent of its own. It works with the harness a team already uses (Claude
 Code, Cursor, Codex, omp) and keeps everything it decides on as files in the repository.
 
-> **Status: pre-release.** No package is published yet
-> ([#30](https://github.com/AlxBiermann/aletha/issues/30)); the CLI runs from a checkout, see
-> [Local usage](#local-usage). This repository is built by agents under the process it ships.
+> **Status: pre-release.** The npm package `aletha` is prepared but not published yet: it is
+> published from `v0.1.0` by [#653](https://github.com/AlxBiermann/aletha/issues/653). Until then
+> the CLI runs from a checkout, see [Local usage](#local-usage). This repository is built by agents
+> under the process it ships.
 
 ## Why
 
@@ -94,9 +95,12 @@ The MVP covers levels 0 to 2. Everything below runs from the sources in this rep
 
 ## Local usage
 
-No package is published yet ([#30](https://github.com/AlxBiermann/aletha/issues/30)); a checkout
-of this repository gives you an `aletha` command in every directory. It needs `pnpm install` run
-once in the checkout and Node 24 or newer (`.nvmrc`, `engines`): it runs the TypeScript sources.
+The npm package `aletha` is prepared (`node tools/package.mjs --out <dir>` writes it; Node 24 or
+newer, no dependencies; [docs/architecture/release.md](docs/architecture/release.md)) but not
+published yet: it is published from `v0.1.0` by
+[#653](https://github.com/AlxBiermann/aletha/issues/653). Until then a checkout of this repository
+gives you an `aletha` command in every directory. It needs `pnpm install` run once in the checkout
+and Node 24 or newer (`.nvmrc`, `engines`): it runs the TypeScript sources.
 
 Save this file as `aletha` in a directory on your `PATH` (here `~/.local/bin`), with
 `/path/to/aletha` replaced by the path of your checkout:
@@ -120,14 +124,15 @@ chmod +x ~/.local/bin/aletha
 command -v aletha
 ```
 
-In another repository, `aletha --version` prints `0.0.0` today, and `aletha init detect` prints
+In another repository, `aletha --version` prints `0.1.0` today, and `aletha init detect` prints
 five lines and writes nothing: `stack:`, `package manager:`, `typescript:`, `harness:` and `ci:`,
 each with its value and the fact it rests on, such as
 `package manager: pnpm (packageManager pnpm@11.25.0)`.
 
 Why not the bundle `tools/vendor/aletha.mjs`: it has no `template/` beside it, so its `init` in
 another repository stops with `no template at …/tools/vendor/template/create-verification-skill`
-and writes nothing; from the sources `init` finds the template. Limits, until #30 ends them:
+and writes nothing; from the sources `init` finds the template. Limits, until the published
+package ends them (#653):
 
 - `aletha` is whatever the checkout's current branch is; switch or pull, and it changes.
 - `aletha init` writes into hooks and `.aletha/gate.json` how the repository calls the CLI, by

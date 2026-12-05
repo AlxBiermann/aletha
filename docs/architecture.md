@@ -22,6 +22,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [correction-loop.md](architecture/correction-loop.md): Correction loop: signal, `unclassified` entry, class, proposal; Occurrences, Proposal file, Proving the check.
 - [correction-github.md](architecture/correction-github.md): GitHub review signals (`aletha correct fetch`), Collecting the snapshot (`collect --github`).
 - [ticket-tracker.md](architecture/ticket-tracker.md): Ticket tracker: adapters, labels, Ticket `## Scope`, Migration, API cost.
+- [release.md](architecture/release.md): Release: the npm package `aletha` (`tools/package.mjs`), what it holds, how the packed tarball is tested, what publishing leaves to #653.
 
 ## Gate architecture
 
