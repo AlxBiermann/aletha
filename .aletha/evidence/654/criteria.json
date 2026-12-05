@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 654,
+  "hash": "4e4a3e6e9687b9ccc51fbd6c6ad7d1290f99e185dd2e7f7ebc1e02c82062efd3",
+  "criteria": "- [ ] **P1** Every page's footer names and links the license: `for f in docs/site/*.html; do grep -q 'href=\"https://github.com/AlxBiermann/aletha/blob/main/LICENSE\">Apache-2.0</a>' \"$f\" || { echo \"$f\"; exit 1; }; done` exits 0.\n- [ ] **P2** No page calls the repository private: `! grep -rniE 'repository is private|which is private for now|are private today' docs/site` exits 0.\n- [ ] **P3** The install page names the planned packages and their tickets: `grep -q 'eslint-plugin-aletha' docs/site/install.html && grep -q 'issues/651' docs/site/install.html` exits 0.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-05",
+  "changes": []
+}
