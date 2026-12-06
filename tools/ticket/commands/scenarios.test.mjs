@@ -117,6 +117,10 @@ if (process.argv[2] === "evidence") {
   if (stub.line !== undefined) appendFileSync(stub.file, stub.line + "\\n");
   process.stderr.write(stub.stderr ?? "");
   process.exitCode = stub.code;
+} else if (args.endsWith(" --phase exec\\n")) {
+  // The second of the plain gate's two runs (launch.mjs, #670): a report that is only its verdict,
+  // so the merged report is the answer of the first run, \`--phase static\`.
+  process.stdout.write("gate: GREEN\\n");
 } else {
   appendFileSync(new URL("gate-calls.log", dir), args);
   const { stdout, code } = JSON.parse(readFileSync(new URL("gate-stub.json", dir), "utf8"));
@@ -756,7 +760,7 @@ describe("ship runs the product gate through the launcher against a stub gh", ()
       expect(git("ls-remote", "origin", branch)).toContain(git("rev-parse", "HEAD").trim());
       // The stub gh knows no PR: ship stops right after the push.
       expect(green.stderr).toContain("stub gh: unexpected call: pr create");
-      expect(scratch.gateCalls()).toEqual(Array(3).fill("gate run --budget 1200"));
+      expect(scratch.gateCalls()).toEqual(Array(3).fill("gate run --budget 1200 --phase static"));
     } finally {
       scratch.cleanup();
     }
