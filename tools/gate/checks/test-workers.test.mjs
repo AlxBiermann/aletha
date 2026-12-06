@@ -169,10 +169,8 @@ describe("the test row: node tools/gate/checks/test.mjs --root <dir>", () => {
     const rows = await Promise.all(
       [treeWith(script), treeWith(script)].map((root) => testRowAsync(root, { TMPDIR: shared })),
     );
-    expect(rows).toEqual([
-      { code: 0, stderr: expect.any(String) },
-      { code: 0, stderr: expect.any(String) },
-    ]);
+    // What a waiting row says is pinned by the next test, which holds the lock itself.
+    expect(rows.map(({ code }) => code)).toEqual([0, 0]);
     expect(readFileSync(order, "utf8").trim()).toBe("start end start end");
   });
 
