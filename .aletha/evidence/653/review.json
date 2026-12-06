@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "issue": 653,
+  "reviewer": "omp task Review653",
+  "changedHash": "4e6068cd0e57c956880709cf2a53179c50e60ed4106ee4c2d7a66ebbb55bd412",
+  "verdict": "approve",
+  "findings": [
+    {"severity": "major", "file": "docs/architecture/release.md", "line": null, "summary": "Owner steps missed the 'Allowed actions: npm publish' setting and the 2-day first-publish window", "resolution": "fixed"},
+    {"severity": "minor", "file": "tools/ci/release-version.mjs", "line": null, "summary": "npm floor was 11.5.0; npm documents 11.5.1", "resolution": "fixed"},
+    {"severity": "minor", "file": "README.md", "line": null, "summary": "Install step named fewer dev dependencies than init asks for", "resolution": "fixed"}
+  ]
+}

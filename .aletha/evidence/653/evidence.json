@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 653,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The release workflow runs only for v* tags with id-token: write and contents: read, has no npm token, refuses a mismatched tag, and runs the pack tests before both publishes",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/release-workflow.test.mjs -t release",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/653/P1.txt",
+      "sourceHash": "10e0e24fb6adeaf337ec98995e4c4f35c6630b55e71e46b973bc5aa1747e792f",
+      "changeHash": "4e6068cd0e57c956880709cf2a53179c50e60ed4106ee4c2d7a66ebbb55bd412"
+    },
+    {
+      "id": "P2",
+      "claim": "The install page and the README name the npm install",
+      "command": "sh -c 'grep -q '\\''npx aletha init'\\'' docs/site/install.html && grep -q '\\''npx aletha init'\\'' README.md && ! grep -q '\\''No package is published'\\'' docs/site/install.html'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/653/P2.txt",
+      "sourceHash": "10e0e24fb6adeaf337ec98995e4c4f35c6630b55e71e46b973bc5aa1747e792f",
+      "changeHash": "4e6068cd0e57c956880709cf2a53179c50e60ed4106ee4c2d7a66ebbb55bd412"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/653/P3.txt",
+      "sourceHash": "10e0e24fb6adeaf337ec98995e4c4f35c6630b55e71e46b973bc5aa1747e792f",
+      "changeHash": "4e6068cd0e57c956880709cf2a53179c50e60ed4106ee4c2d7a66ebbb55bd412"
+    }
+  ]
+}
