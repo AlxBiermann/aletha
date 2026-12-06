@@ -1,7 +1,7 @@
 // Test harness of `aletha drive web`, shared by its test files: a fake Playwright executable, a
 // temp git top level, a runner of the real CLI, and a fake DevTools endpoint for `attach`. Never
 // starts a browser. Not a test file itself.
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Duplex } from "node:stream";
 import { expect } from "vitest";
+import { runCli } from "../testing/index.ts";
 
 const BIN = resolve(import.meta.dirname, "../bin.ts");
 
@@ -163,14 +164,13 @@ function driveCall(ws: Workspace, args: readonly string[], options: DriveOptions
     FAKE_PW_REPLIES: JSON.stringify(options.replies ?? {}),
     ...options.env,
   };
-  return { argv: [BIN, "drive", "web", ...args], spawnOptions: { cwd: ws.cwd, env } };
+  return { args: ["drive", "web", ...args], spawnOptions: { cwd: ws.cwd, env } };
 }
 
 /** Runs `aletha drive web <args>` in `ws` against the fake Playwright. */
 export function drive(ws: Workspace, args: readonly string[], options: DriveOptions = {}) {
-  const { argv, spawnOptions } = driveCall(ws, args, options);
-  const result = spawnSync(process.execPath, argv, { ...spawnOptions, encoding: "utf8" });
-  if (result.error) throw result.error;
+  const { args: cliArgs, spawnOptions } = driveCall(ws, args, options);
+  const result = runCli(cliArgs, spawnOptions);
   return { code: result.status, out: result.stdout + result.stderr };
 }
 
@@ -183,8 +183,8 @@ export function driveAsync(
   args: readonly string[],
   options: DriveOptions = {},
 ): Promise<{ code: number | null; out: string }> {
-  const { argv, spawnOptions } = driveCall(ws, args, options);
-  const child = spawn(process.execPath, argv, spawnOptions);
+  const { args: cliArgs, spawnOptions } = driveCall(ws, args, options);
+  const child = spawn(process.execPath, [BIN, ...cliArgs], spawnOptions);
   const output = { out: "", err: "" };
   child.stdout.on("data", (chunk: Buffer) => (output.out += chunk.toString()));
   child.stderr.on("data", (chunk: Buffer) => (output.err += chunk.toString()));

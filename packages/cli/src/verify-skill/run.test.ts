@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -14,6 +13,7 @@ import type { FSWatcher } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { runCli } from "../testing/index.ts";
 import type { Clock } from "./process.ts";
 import { printVerdict, runVerify } from "./run.ts";
 import { resolveTarget } from "./target.ts";
@@ -55,11 +55,7 @@ function setup(files: Record<string, string> = {}): Run {
 
 /** Runs `aletha verify <args>` in `cwd` with `env` added; the whole output, stdout then stderr. */
 function verify(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}) {
-  const result = spawnSync(process.execPath, [BIN, "verify", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: { ...process.env, ...env },
-  });
+  const result = runCli(["verify", ...args], { cwd, env: { ...process.env, ...env } });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 

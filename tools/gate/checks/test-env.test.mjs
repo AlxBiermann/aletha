@@ -1,7 +1,15 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative } from "node:path";
+import { basename, delimiter, join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ROOT } from "../../lib/sh.mjs";
 
@@ -105,5 +113,40 @@ describe("the tests' compile cache", () => {
     expect(start(dir, cache)).toBe(changed);
     for (const file of entries(cache)) writeFileSync(file, "damaged");
     expect(start(dir, cache)).toBe(changed);
+  });
+});
+
+// `vitest.config.ts` puts a link to the git binary in front of the tests' PATH on macOS when the
+// first `git` there is xcrun's shim (#670). These tests pin that the shim is not what a test
+// starts, and that the link runs the same git as the binary.
+const GIT_LINK_DIR = join(tmpdir(), "aletha-test-git");
+
+describe("the tests' git", () => {
+  it.runIf(process.platform === "darwin")("is not xcrun's shim", () => {
+    const result = spawnSync("/bin/sh", ["-c", "command -v git"], {
+      encoding: "utf8",
+      env: process.env,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim()).not.toBe("/usr/bin/git");
+  });
+
+  it.runIf(process.platform === "darwin")(
+    "is, through the link, the binary xcrun names, with the same exec path",
+    () => {
+      const linkedFirst = (process.env.PATH ?? "").startsWith(GIT_LINK_DIR);
+      const found = spawnSync("/usr/bin/xcrun", ["-f", "git"], { encoding: "utf8" });
+      expect(found.status).toBe(0);
+      const binary = found.stdout.trim();
+      const link = linkedFirst ? join(GIT_LINK_DIR, "git") : binary;
+      expect(realpathSync(link)).toBe(realpathSync(binary));
+      const execPath = (git) => spawnSync(git, ["--exec-path"], { encoding: "utf8" }).stdout;
+      expect(execPath(link)).toBe(execPath(binary));
+    },
+  );
+
+  it.runIf(process.platform !== "darwin")("is the PATH's own git: no link dir on PATH", () => {
+    const dirs = (process.env.PATH ?? "").split(delimiter);
+    expect(dirs.filter((dir) => dir.endsWith("aletha-test-git"))).toEqual([]);
   });
 });

@@ -18,7 +18,11 @@ import {
   RESTORE,
   bundleArgs,
   launch as launchOutput,
+  launchSplit,
+  mergeOutcomes,
+  mergeReports,
   readOutcome,
+  splits,
 } from "./launch.mjs";
 
 const COMMAND = "`node tools/vendor/aletha.mjs gate run`";
@@ -117,6 +121,145 @@ describe("readOutcome", () => {
   });
 });
 
+describe("splits", () => {
+  it.each([
+    [[]],
+    [["--durations"]],
+    [["--"]],
+    [["--budget", "300"]],
+    [["--root", "pr"]],
+    [["--budget=300"]],
+    [["--root=pr"]],
+    [["--durations", "--root", "pr", "--budget=300", "--"]],
+  ])("runs the plain gate as its two phases: %j", (args) => {
+    expect(splits(args)).toBe(true);
+  });
+
+  it.each([
+    [["--phase", "static"]],
+    [["--only", "lint"]],
+    [["--changed"]],
+    [["--base", "main"]],
+    [["--edited", "a.ts"]],
+    [["--fix"]],
+    [["--results", "r.json"]],
+    [["--config", "gate.json"]],
+    [["-h"]],
+    [["--help"]],
+    [["--nope"]],
+    [["--durations", "--only", "lint"]],
+    [["--budget"]],
+    [["--root"]],
+  ])("keeps a gate that selects or changes checks one run: %j", (args) => {
+    expect(splits(args)).toBe(false);
+  });
+});
+
+describe("mergeReports", () => {
+  it("lists both phases' rows over one green verdict", () => {
+    expect(mergeReports("✔ format\n✔ lint\n\ngate: GREEN\n", "✔ test\n\ngate: GREEN\n")).toBe(
+      "✔ format\n✔ lint\n✔ test\n\ngate: GREEN\n",
+    );
+  });
+
+  it("keeps a red static row's detail block and names its id", () => {
+    const red = "✔ format\n✖ lint\n\n✖ lint\nbad\nfix: run eslint\n\ngate: RED (lint)\n";
+    expect(mergeReports(red, "✔ test\n\ngate: GREEN\n")).toBe(
+      "✔ format\n✖ lint\n✔ test\n\n✖ lint\nbad\nfix: run eslint\n\ngate: RED (lint)\n",
+    );
+  });
+
+  it("names the red ids of both, static first, after both detail blocks", () => {
+    const statics = "✖ format\n✖ lint\n\n✖ format\nx\n\n✖ lint\ny\n\ngate: RED (format, lint)\n";
+    const exec = "✖ test\n\n✖ test\nz\n\ngate: RED (test)\n";
+    expect(mergeReports(statics, exec)).toBe(
+      "✖ format\n✖ lint\n✖ test\n\n✖ format\nx\n\n✖ lint\ny\n\n✖ test\nz\n\ngate: RED (format, lint, test)\n",
+    );
+  });
+
+  it("keeps the seconds of --durations on each row", () => {
+    expect(mergeReports("✔ lint (1.2 s)\n\ngate: GREEN\n", "✔ test (61.0 s)\n\ngate: GREEN")).toBe(
+      "✔ lint (1.2 s)\n✔ test (61.0 s)\n\ngate: GREEN\n",
+    );
+  });
+
+  it("merges a report that is only its verdict line", () => {
+    expect(mergeReports("gate: GREEN\n", "✔ test\n\ngate: GREEN\n")).toBe(
+      "✔ test\n\ngate: GREEN\n",
+    );
+    expect(mergeReports("gate: GREEN\n", "gate: GREEN\n")).toBe("gate: GREEN\n");
+  });
+});
+
+describe("mergeOutcomes", () => {
+  const stdout = (text) => ({ stream: "stdout", text });
+  const stderr = (text) => ({ stream: "stderr", text });
+  /** An `outcome` with a verdict, as `launch` returns it: the bundle's stderr, then its report. */
+  const judged = (code, report, warning = "") => ({
+    code,
+    output: [stderr(warning), stdout(report)],
+  });
+  const GREEN_EXEC = judged(0, "✔ test\n\ngate: GREEN\n");
+
+  it("merges two verdicts: both stderr entries first, exit 0 only when both are green", () => {
+    const statics = judged(0, "✔ lint\n\ngate: GREEN\n", "a warning\n");
+    expect(mergeOutcomes(statics, judged(0, "✔ test\n\ngate: GREEN\n", "another\n"))).toEqual({
+      code: 0,
+      output: [
+        stderr("a warning\n"),
+        stderr("another\n"),
+        stdout("✔ lint\n✔ test\n\ngate: GREEN\n"),
+      ],
+    });
+    const red = judged(1, "✖ lint\n\n✖ lint\nbad\n\ngate: RED (lint)\n");
+    expect(mergeOutcomes(red, GREEN_EXEC)).toEqual({
+      code: 1,
+      output: [stdout("✖ lint\n✔ test\n\n✖ lint\nbad\n\ngate: RED (lint)\n")],
+    });
+  });
+
+  it("ends by the signal one run names, with both outputs in order", () => {
+    const note = stderr("gate: ended by SIGTERM, passed on; no verdict\n");
+    const ended = { code: 143, signal: "SIGTERM", output: [stderr(""), stdout("✔ test\n"), note] };
+    expect(mergeOutcomes(judged(0, "✔ lint\n\ngate: GREEN\n"), ended)).toEqual({
+      code: 143,
+      signal: "SIGTERM",
+      output: [stdout("✔ lint\n\ngate: GREEN\n"), stdout("✔ test\n"), note],
+    });
+  });
+
+  it("ends with a refusal on one side and exit 1, beside a green run on the other without its verdict", () => {
+    const refusal = stderr("error: unknown option '--nope'\n");
+    const refused = { code: 1, output: [refusal, stdout("")] };
+    for (const merged of [mergeOutcomes(refused, GREEN_EXEC), mergeOutcomes(GREEN_EXEC, refused)]) {
+      expect(merged).toEqual({ code: 1, output: [stdout("✔ test\n"), refusal] });
+    }
+    // A red verdict beside a refusal stays: it is true, and the cause still comes last.
+    const red = { code: 1, output: [stderr(""), stdout("✖ lint\n\ngate: RED (lint)\n")] };
+    expect(mergeOutcomes(red, refused)).toEqual({
+      code: 1,
+      output: [stdout("✖ lint\n\ngate: RED (lint)\n"), refusal],
+    });
+    // A report that is only a green verdict leaves nothing.
+    const bare = { code: 0, output: [stderr(""), stdout("gate: GREEN\n")] };
+    expect(mergeOutcomes(refused, bare)).toEqual({ code: 1, output: [refusal] });
+  });
+
+  it("is exit 1 with the cause as last line when one run exits 0 without a verdict", () => {
+    const cause = stderr(`gate: ${COMMAND} exited 0 without "gate: GREEN" as its last line\n`);
+    const silent = { code: 1, output: [stdout("✔ lint\n"), stderr(""), cause] };
+    const merged = mergeOutcomes(silent, GREEN_EXEC);
+    expect(merged.code).toBe(1);
+    expect(merged.output.at(-1)).toEqual(cause);
+    expect(merged.output).toContainEqual(stdout("✔ lint\n"));
+  });
+
+  it("prints the same failure of both runs once", () => {
+    const missing = { code: 1, output: [stderr("gate: tools/vendor/aletha.mjs is missing\n")] };
+    expect(mergeOutcomes(missing, missing)).toEqual(missing);
+  });
+});
+
 /** A bundle stand-in that prints its arguments and working directory, then `last`, and exits `code`. */
 const echoBundle = (last, code) =>
   [
@@ -127,6 +270,11 @@ const echoBundle = (last, code) =>
   ].join("\n");
 const GREEN_BUNDLE = echoBundle("\ngate: GREEN\n", 0);
 const RED_BUNDLE = echoBundle("\n✖ lint\nbad\n\ngate: RED (lint)\n", 1);
+/** A bundle stand-in that prints the row `✔ <phase>-row` of the `--phase` it got, then GREEN. */
+const PHASE_BUNDLE = [
+  'const phase = process.argv[process.argv.indexOf("--phase") + 1];',
+  "process.stdout.write(`✔ ${phase}-row\\n\\ngate: GREEN\\n`);",
+].join("\n");
 
 // The launcher and the pre-push hook as their callers run them, in a temp checkout whose bundle is
 // a stand-in.
@@ -174,7 +322,43 @@ describe("the launcher in a checkout", () => {
       stderr: "",
     });
     const below = launch(["--root", "pr"], join(root, "pr")).stdout;
-    expect(below).toContain(`args gate run --budget 1200 --root ${root}/pr/pr\ncwd ${root}\n`);
+    expect(below).toContain(
+      `args gate run --budget 1200 --root ${root}/pr/pr --phase static\ncwd ${root}\n`,
+    );
+  });
+
+  it("runs a plain gate as both phases at once, one report and one verdict; a phase as one run", async () => {
+    checkout(PHASE_BUNDLE);
+    expect(launch([])).toEqual({
+      status: 0,
+      stdout: "✔ static-row\n✔ exec-row\n\ngate: GREEN\n",
+      stderr: "",
+    });
+    expect(launch(["--durations"]).stdout).toBe("✔ static-row\n✔ exec-row\n\ngate: GREEN\n");
+    expect(launch(["--phase", "static"])).toEqual({
+      status: 0,
+      stdout: "✔ static-row\n\ngate: GREEN\n",
+      stderr: "",
+    });
+    expect(await launchSplit([], root, root)).toEqual({
+      code: 0,
+      output: [{ stream: "stdout", text: "✔ static-row\n✔ exec-row\n\ngate: GREEN\n" }],
+    });
+  });
+
+  it("ends red with a refusal of one phase as last line beside a green other phase", () => {
+    checkout(
+      [
+        'if (process.argv.includes("static")) {',
+        "  process.stderr.write('static refused\\n'); process.exitCode = 1;",
+        "} else process.stdout.write('✔ test\\n\\ngate: GREEN\\n');",
+      ].join("\n"),
+    );
+    expect(launch([])).toEqual({
+      status: 1,
+      stdout: "✔ test\n",
+      stderr: "static refused\n",
+    });
   });
 
   it("passes a red report and a refusal through unchanged", () => {
@@ -272,7 +456,8 @@ describe("the launcher in a checkout", () => {
       ].join("\n"),
     );
     const env = { PATH: process.env.PATH, HOME: root };
-    const ran = spawnSync(process.execPath, [join(root, "tools/gate/launch.mjs")], {
+    const launcher = [join(root, "tools/gate/launch.mjs"), "--phase", "static"];
+    const ran = spawnSync(process.execPath, launcher, {
       cwd: root,
       env,
       encoding: "utf8",
@@ -296,11 +481,14 @@ describe("the launcher in a checkout", () => {
       checkout(GREEN_BUNDLE);
       const green = prePush(pushTo("agent/1-x"));
       expect(green.status).toBe(0);
-      expect(green.stdout).toBe(`args gate run --budget 1200\ncwd ${root}\n\ngate: GREEN\n`);
+      expect(green.stdout).toBe(
+        `args gate run --budget 1200 --phase static\ncwd ${root}\n` +
+          `args gate run --budget 1200 --phase exec\ncwd ${root}\n\ngate: GREEN\n`,
+      );
       checkout(RED_BUNDLE);
       const red = prePush(pushTo("agent/1-x"));
       expect(red.status).toBe(1);
-      expect(red.stdout).toMatch(/\ngate: RED \(lint\)\n$/);
+      expect(red.stdout).toMatch(/\ngate: RED \(lint, lint\)\n$/);
     });
 
     it("holds the push when the bundle is missing", () => {
@@ -323,14 +511,23 @@ describe("the launcher in a checkout", () => {
     });
 
     it("ends the gate on a Ctrl-C to its process group: the bundle gets the SIGINT once, passed on", async () => {
-      // The hook leads its own group, as a terminal's foreground job does; the stand-in sends
-      // SIGINT to that group by event, once its own handler is installed, and counts what arrives.
+      // The hook leads its own group, as a terminal's foreground job does; once both phases'
+      // stand-ins have their handlers, the exec one sends SIGINT to that group, and each counts
+      // what arrives.
       checkout(
         [
-          'import { appendFileSync } from "node:fs";',
+          'import { appendFileSync, existsSync, writeFileSync } from "node:fs";',
+          'const phase = process.argv[process.argv.indexOf("--phase") + 1];',
           "const keep = setInterval(() => {}, 60_000);",
-          'process.on("SIGINT", () => { appendFileSync("sigint", "1\\n"); clearInterval(keep); });',
-          'process.kill(-process.ppid, "SIGINT");',
+          'process.on("SIGINT", () => { appendFileSync("sigint", `${phase}\\n`); clearInterval(keep); });',
+          "writeFileSync(`ready-${phase}`, '');",
+          'if (phase === "exec") {',
+          "  const poll = setInterval(() => {",
+          '    if (!existsSync("ready-static")) return;',
+          "    clearInterval(poll);",
+          '    process.kill(-process.ppid, "SIGINT");',
+          "  }, 10);",
+          "}",
         ].join("\n"),
       );
       const env = { PATH: process.env.PATH, HOME: root };
@@ -342,7 +539,8 @@ describe("the launcher in a checkout", () => {
           hook.on("close", (code, signal) => resolve({ code, signal }));
         });
         expect(ended).toEqual({ code: null, signal: "SIGINT" });
-        expect(readFileSync(join(root, "sigint"), "utf8")).toBe("1\n");
+        const counted = readFileSync(join(root, "sigint"), "utf8").split("\n").filter(Boolean);
+        expect(counted.sort()).toEqual(["exec", "static"]);
       } finally {
         try {
           process.kill(-hook.pid, "SIGKILL");

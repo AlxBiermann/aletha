@@ -163,6 +163,11 @@
       "reason": "vitest runs it (vitest.config.ts include)"
     },
     {
+      "glob": "packages/cli/src/testing/*.ts",
+      "kind": "support",
+      "reason": "the CLI in the test process (runCli) and its worker thread, shared by the CLI's test files"
+    },
+    {
       "glob": "packages/cli/src/verify/drive-web-harness.ts",
       "kind": "support",
       "reason": "test harness of aletha drive web, shared by its test files"

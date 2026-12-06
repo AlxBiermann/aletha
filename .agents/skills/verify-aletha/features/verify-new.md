@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/verify-skill/new*"
   - "packages/cli/src/verify-skill/template/verify-app/**"
-last_verified: 2026-11-26
+last_verified: 2026-12-06
 status: verified
 ---
 

@@ -1,11 +1,13 @@
 // `shipWait` and `syncBranch` (#157) against a stub `gh` and real git: a bare `origin`, the ship's
 // checkout (`local`), a clone that moves `main` (`seed`) and one that plays GitHub's update-branch
-// merge (`server`). The clock is fake: no test sleeps. Each test spawns git and node for a few
-// seconds (about 3 s alone); `vitest.config.ts` gives every test 60 s under load (#200).
+// merge (`server`). The clock is fake: no test sleeps. Each test spawns git for a few seconds;
+// `vitest.config.ts` gives every test 60 s under load (#200).
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { compileFunction } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BASE_REF } from "../lib/bundle.mjs";
 import { changeKey, mergeKeepsKey } from "../lib/change-key.mjs";
@@ -15,6 +17,55 @@ import { shipWait, syncBranch } from "./catch-up.mjs";
 import { disarmAutoMerge } from "./disarm.mjs";
 import { ArmedRefusal, Refusal, gh } from "./github.mjs";
 import { ghPermission } from "./identity.mjs";
+
+// The stub `gh` of a test's world, answered in this process: `run("gh", …)` of tools/lib/sh.mjs
+// (the one way the ticket tools start `gh`) runs the stub's script here instead of as a Node
+// process per call. One test (`ghAsProcess`) keeps `gh` as a process on PATH.
+const stub = vi.hoisted(() => ({ bin: null, script: "" }));
+vi.mock("../lib/sh.mjs", async (importOriginal) => {
+  const actual = await importOriginal();
+  const run = (cmd, args, opts) =>
+    cmd === "gh" && stub.bin !== null ? ghInProcess(args) : actual.run(cmd, args, opts);
+  return { ...actual, run };
+});
+
+const stubRequire = createRequire(import.meta.url);
+class StubExit extends Error {
+  constructor(code) {
+    super(`stub gh: exit ${String(code)}`);
+    this.code = code;
+  }
+}
+
+/** The stub's script run for `args`, as `run` reports a child: `{ code, stdout, stderr, out }`. */
+function ghInProcess(args) {
+  const printed = { stdout: "", stderr: "" };
+  const stubProcess = {
+    argv: [process.execPath, join(stub.bin, "gh"), ...args],
+    stdout: { write: (text) => (printed.stdout += text) },
+    stderr: { write: (text) => (printed.stderr += text) },
+    exit: (code) => {
+      throw new StubExit(code);
+    },
+  };
+  try {
+    const script = compileFunction(stub.script, ["require", "process", "__dirname"]);
+    script(stubRequire, stubProcess, stub.bin);
+  } catch (error) {
+    if (!(error instanceof StubExit)) throw error;
+    return { code: error.code, ...printed, out: printed.stdout + printed.stderr };
+  }
+  throw new Error(`stub gh: no exit for ${args.join(" ")}`);
+}
+
+/** Puts the installed stub on PATH as an executable and stops answering it in this process. */
+function ghAsProcess() {
+  const file = join(stub.bin, "gh");
+  writeFileSync(file, STUB_GH);
+  chmodSync(file, 0o755);
+  vi.stubEnv("PATH", `${stub.bin}${delimiter}${process.env.PATH}`);
+  stub.bin = null;
+}
 
 const REPO = "o/r";
 const PR = 12;
@@ -109,12 +160,11 @@ function world() {
   git(dir, "clone", "-q", origin, server);
   const bin = join(dir, "bin");
   mkdirSync(bin);
-  writeFileSync(join(bin, "gh"), STUB_GH);
-  chmodSync(join(bin, "gh"), 0o755);
+  stub.bin = bin;
+  stub.script = STUB_GH.replace(/^#!.*\n/, "");
   const stateFile = join(bin, "state.json");
   const initial = { origin, server, branch: BRANCH, pr: PR, armed: true, merged: false };
   writeFileSync(stateFile, JSON.stringify({ ...initial, green: [], calls: [], lagViews: 0 }));
-  vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH}`);
   const read = () => JSON.parse(readFileSync(stateFile, "utf8"));
   let moves = 0;
   return {
@@ -206,6 +256,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  stub.bin = null;
   w.cleanup();
   vi.unstubAllEnvs();
 });
@@ -382,6 +433,8 @@ describe("shipWait: catch-up on the auto-merge path", () => {
   });
 
   it("the update call refused with 403: refused, local and remote branch unchanged", () => {
+    // The one test of this file with `gh` as a process on PATH: a refusal's exit code and stderr.
+    ghAsProcess();
     w.moveMain();
     w.state(
       (state) => (state.updateError = "gh: Resource not accessible by integration (HTTP 403)"),

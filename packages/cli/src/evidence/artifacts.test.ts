@@ -14,10 +14,10 @@ import { dirname, join, resolve } from "node:path";
 import { serializeEvidenceBundle } from "@aletha/core";
 import type { EvidenceArtifact, EvidenceRun } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { readBundle } from "./bundle.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const BUNDLE = ".aletha/evidence/1/evidence.json";
 const DIR = ".aletha/.cache/drive/demo";
 const CHAPTERS = { schema: 1, video: "walk.webm", chapters: [{ title: "open", atMs: 0 }] };
@@ -103,11 +103,7 @@ function seed(
 }
 
 function artifacts(repo: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, "evidence", "artifacts", ...args], {
-    cwd: repo,
-    encoding: "utf8",
-    env: ENV,
-  });
+  const result = runCli(["evidence", "artifacts", ...args], { cwd: repo, env: ENV });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 

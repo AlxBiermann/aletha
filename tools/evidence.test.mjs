@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  constants,
   cpSync,
   existsSync,
   mkdirSync,
@@ -12,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { EVIDENCE_RUN_ENV, NO_APP_CONFIG, proofEnv, shellJoin } from "./evidence.mjs";
 import { parseWorkflowYaml } from "./ci/workflow-yaml.mjs";
 import { changeKey } from "./lib/change-key.mjs";
@@ -127,14 +128,8 @@ const VOLATILE = `n=$(cat "$COUNTER"); echo $((n + 1)) > "$COUNTER"; echo "Durat
 /** The line every fail-closed hand-over ends with (#402). */
 const RESTORE = "restore it: git checkout origin/main -- tools/vendor/aletha.mjs";
 
-/**
- * A scratch git repo with this repo's `tools/` (the vendored CLI `run`, `rerun` and `summary` hand
- * over to included) and policy on a ticket branch of #7, holding a committed bundle: P1 asserts its
- * output (`^ok$`), P2 only its exit code. Git reads no global config; the environment is minimal,
- * so CI's GITHUB_HEAD_REF never names the branch.
- */
-function scratchBundle() {
-  const dir = mkdtempSync(join(tmpdir(), "aletha-rerun-"));
+/** Builds the scratch fixture in `dir`: `repo/` with the committed bundle, and `counter`. */
+function buildScratch(dir) {
   const repo = join(dir, "repo");
   const source = join(import.meta.dirname, "..");
   const skip = /[\\/]fixtures$|\.test\.mjs$/;
@@ -143,8 +138,28 @@ function scratchBundle() {
     filter: (path) => !skip.test(path),
   });
   cpSync(join(source, POLICY_FILE), join(repo, POLICY_FILE));
+  const scratch = scratchAt(dir);
+  writeFileSync(join(dir, "counter"), "0");
+  scratch.git("init", "-q", "-b", "main");
+  scratch.git("config", "user.name", "probe");
+  scratch.git("config", "user.email", "probe@example.invalid");
+  scratch.git("add", "-A");
+  scratch.git("commit", "-qm", "main");
+  scratch.git("update-ref", "refs/remotes/origin/main", "HEAD");
+  scratch.git("checkout", "-qb", `${loadPolicy(repo).branchPrefix}7-probe`);
+  const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
+  for (const args of [asserted, ["run", "P2", "exit only", "--", VOLATILE]]) {
+    const run = scratch.evidence(args);
+    if (run.status !== 0) throw new Error(`evidence ${args.join(" ")}: ${run.stdout}${run.stderr}`);
+  }
+  scratch.git("add", "-A");
+  scratch.git("commit", "-qm", "chore(evidence): #7");
+}
+
+/** The scratch fixture at `dir`, as its tests use it. */
+function scratchAt(dir) {
+  const repo = join(dir, "repo");
   const counter = join(dir, "counter");
-  writeFileSync(counter, "0");
   const env = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
@@ -153,13 +168,6 @@ function scratchBundle() {
     COUNTER: counter,
   };
   const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env });
-  git("init", "-q", "-b", "main");
-  git("config", "user.name", "probe");
-  git("config", "user.email", "probe@example.invalid");
-  git("add", "-A");
-  git("commit", "-qm", "main");
-  git("update-ref", "refs/remotes/origin/main", "HEAD");
-  git("checkout", "-qb", `${loadPolicy(repo).branchPrefix}7-probe`);
   const evidence = (args, extra = {}) =>
     spawnSync(process.execPath, [join(repo, "tools", "evidence.mjs"), ...args], {
       cwd: repo,
@@ -172,11 +180,6 @@ function scratchBundle() {
     P1: file(transcriptPath(7, "P1")),
     P2: file(transcriptPath(7, "P2")),
   });
-  const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
-  expect(evidence(asserted).status).toBe(0);
-  expect(evidence(["run", "P2", "exit only", "--", VOLATILE]).status).toBe(0);
-  git("add", "-A");
-  git("commit", "-qm", "chore(evidence): #7");
   return {
     repo,
     git,
@@ -186,6 +189,36 @@ function scratchBundle() {
     runs: () => JSON.parse(file(bundlePath(7))).runs,
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   };
+}
+
+let scratchTemplate = null;
+afterAll(() => {
+  if (scratchTemplate !== null) rmSync(scratchTemplate, { recursive: true, force: true });
+});
+
+/**
+ * A scratch git repo with this repo's `tools/` (the vendored CLI `run`, `rerun` and `summary` hand
+ * over to included) and policy on a ticket branch of #7, holding a committed bundle: P1 asserts its
+ * output (`^ok$`), P2 only its exit code. Git reads no global config; the environment is minimal,
+ * so CI's GITHUB_HEAD_REF never names the branch. Built once per file, cloned per test.
+ */
+function scratchBundle() {
+  if (scratchTemplate === null) {
+    const base = mkdtempSync(join(tmpdir(), "aletha-rerun-template-"));
+    buildScratch(base);
+    scratchTemplate = base;
+  }
+  const dir = mkdtempSync(join(tmpdir(), "aletha-rerun-"));
+  cpSync(scratchTemplate, dir, {
+    recursive: true,
+    mode: constants.COPYFILE_FICLONE,
+    verbatimSymlinks: true,
+    preserveTimestamps: true,
+  });
+  const scratch = scratchAt(dir);
+  // The copy's files have new inodes: one refresh, or every later git call hashes the tree again.
+  scratch.git("update-index", "-q", "--refresh");
+  return scratch;
 }
 
 describe("rerun keeps unchanged runs", () => {

@@ -14,13 +14,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { parseGateResult } from "@aletha/core";
 import type { GateResult } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { GateRefusal, runGate } from "./index.ts";
-
-const BIN = resolve(import.meta.dirname, "../bin.ts");
 
 const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-gate-result-")));
 afterAll(() => {
@@ -92,11 +91,7 @@ async function refusalOf(dir: string, options: Parameters<typeof runGate>[1]): P
 
 /** Runs `aletha gate run <args>` in `cwd`. */
 function gateRun(args: string[], cwd: string) {
-  const result = spawnSync(process.execPath, [BIN, "gate", "run", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: ENV,
-  });
+  const result = runCli(["gate", "run", ...args], { cwd, env: ENV });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 

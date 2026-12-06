@@ -16,6 +16,7 @@ import { stripVTControlCharacters } from "node:util";
 import { evidenceDir, evidenceRunProblems } from "@aletha/core";
 import type { EvidenceRun } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { readBundle } from "./bundle.ts";
 
 // `aletha evidence check` on throwaway repositories: every rule it keeps from Stage 0's former gate
@@ -23,7 +24,6 @@ import { readBundle } from "./bundle.ts";
 // record, the run and the fix, and its verdict per run on the shared bundles.
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const DIR = ".aletha/evidence/1/";
 const BUNDLE = `${DIR}evidence.json`;
 const RERUN = "re-run: aletha evidence rerun";
@@ -90,11 +90,7 @@ function tempRepo(branch = "agent/1-probe", prefix = "agent/"): string {
 }
 
 function evidence(cwd: string, args: string[], env: NodeJS.ProcessEnv = ENV) {
-  const result = spawnSync(process.execPath, [BIN, "evidence", ...args], {
-    cwd,
-    encoding: "utf8",
-    env,
-  });
+  const result = runCli(["evidence", ...args], { cwd, env });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 

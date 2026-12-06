@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/baseline*"
   - "packages/cli/src/ratchet/**"
-last_verified: 2026-12-04
+last_verified: 2026-12-06
 status: verified
 ---
 

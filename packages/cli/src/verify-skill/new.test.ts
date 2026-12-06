@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import {
   cpSync,
   mkdirSync,
@@ -13,17 +12,17 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { newCommand } from "./new.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const TEMPLATE = join(import.meta.dirname, "template/verify-app");
 const FIXTURE = join(REPO_ROOT, "fixtures/verify-skill/verify-ok");
 const SKILL = ".agents/skills/verify-demo";
 const NOT_WRITTEN = "app.mjs is not written yet: write doctor and launch for this app";
 
 function aletha(cwd: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8" });
+  const result = runCli(args, { cwd });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 

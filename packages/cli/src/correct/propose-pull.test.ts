@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 
 const BIN = join(resolve(import.meta.dirname, "../../../.."), "packages/cli/src/bin.ts");
 const QUEUE = ".aletha/corrections.jsonl";
@@ -56,12 +57,10 @@ function git(cwd: string, ...args: string[]): string {
 
 /** `aletha correct propose <file> [args]` in `cwd`, its temp directories under `tmp`. */
 function propose(cwd: string, tmp: string, file: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, "correct", "propose", file, ...args], {
+  const result = runCli(["correct", "propose", file, ...args], {
     cwd,
-    encoding: "utf8",
     env: { ...ENV, TMPDIR: tmp },
   });
-  if (result.error) throw result.error;
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
