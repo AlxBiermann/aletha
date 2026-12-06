@@ -54,24 +54,39 @@
     `node tools/ticket.mjs keep-current` once he has approved and armed them.
   - **Gates side by side (#200).** Each session runs the gate on its own: every stop (the
     `static` rows only since #561), the pre-push hook, and up to three test-suite runs per `ship`
-    (proof re-run, a whole-gate proof, the pre-push gate; #206 cuts that down). vitest alone
-    starts cores − 1 workers per run, so outside CI the gate's `test` check passes `--maxWorkers`
-    with half the cores, at least 2
-    (`tools/gate/checks/test-workers.mjs`; 5 on the 10-core machine). CI is recognised by
+    (proof re-run, a whole-gate proof, the pre-push gate; #206 cuts that down). Until #670 the
+    gate's `test` check answered that with a cap: vitest alone starts cores − 1 workers per run,
+    so outside CI it passed `--maxWorkers` with half the cores, at least 2 (5 on the 10-core
+    machine). Since #670 the suites of several gates no longer run side by side: outside CI the
+    `test` row holds a machine-wide lock while vitest runs, the directory
+    `<os.tmpdir()>/aletha-test-lock` (`tools/gate/checks/test-lock.mjs`; `mkdir` makes it in one
+    step, its file `pid` names the holder, the row removes it when vitest ends). A row that finds
+    it waits, polling every 250 ms, and takes it over when the holder's process is gone, or when
+    the directory has had no `pid` for 5 s (a holder that died between the two writes); there is
+    no wait limit, the gate's budget ends a waiting row. `os.tmpdir()` is per user on macOS, so
+    two users or two containers do not queue on each other. The one suite that runs gets 70 % of
+    the cores as workers, at least 2 (`tools/gate/checks/test-workers.mjs`; 7 on the 10-core
+    machine), not vitest's own cores − 1: measured for #670 on 4 performance and 6 efficiency
+    cores, the whole gate took 66.5 to 87.6 s with 7 workers (six runs, median 73 s; the static
+    rows beside the suite 46 to 64 s) and 71.5 to 92.8 s with 9 (nine runs, median 84 s; the
+    static rows 74 to 87 s instead of 24 s alone, so they and not the suite ended the gate),
+    82.5 to 94.8 s with 10 and 12, 100.1 s with 5; and a timing test failed in 3 of 21 full runs
+    with 9 or more workers (`process/group.test.ts`, and a 60 s timeout each in
+    `verify-skill/run.test.ts` and `gate/run.test.ts`), in none of 14 runs with 7 or fewer
+    ([`gate-exec` time](gate-exec-time.md) has the runs). CI is recognised by
     `GITHUB_ACTIONS=true`, as `tools/lib/git.mjs` does (`CI=true` is set in agent shells too);
-    there vitest keeps its default. `ALETHA_TEST_WORKERS=<n>`, a positive whole number,
-    overrides the cap in and outside CI (a lone session on a quiet machine:
-    `ALETHA_TEST_WORKERS=9`); any other value turns `test` red before vitest starts.
+    there the row takes no lock and vitest keeps its default. `ALETHA_TEST_WORKERS=<n>`, a
+    positive whole number, overrides the count in and outside CI; any other value turns `test`
+    red before vitest starts.
     `vitest.config.ts` gives every test and hook 60 s (vitest's defaults: 5 s and 10 s), since
-    many of them spawn `git` and `node`. Measured once on 2026-11-22 on the 10-core machine
-    beside other agents (load average 10 to 75), each suite's time and the slowest test,
-    uncapped → capped: alone 54–57 s → 75–82 s (about 40 % slower); two suites at once
-    95 s → 107 s, slowest test 18 s → 10 s; three 128 s → 153–155 s, 23 s → 15 s; four
-    197–199 s → 180–182 s, 36 s → 17 s. The other agents' load rose between the uncapped and the
-    capped runs of two and three suites, which weighs against the cap there. So the cap trades
-    suite time for headroom against timeouts and is faster only from four suites on. What one
-    machine carries: four gates' test suites at once, with the slowest test at less than a
-    third of its timeout; one fixed 5 s wait in `packages/cli/src/gate/run.test.ts` still fails
+    many of them spawn `git` and `node`. The cap's measurement, once on 2026-11-22 on the
+    10-core machine beside other agents (load average 10 to 75), each suite's time and the
+    slowest test, uncapped → capped at half: alone 54–57 s → 75–82 s (about 40 % slower); two
+    suites at once 95 s → 107 s, slowest test 18 s → 10 s; three 128 s → 153–155 s,
+    23 s → 15 s; four 197–199 s → 180–182 s, 36 s → 17 s. The other agents' load rose between
+    the uncapped and the capped runs of two and three suites, which weighs against the cap
+    there. So the cap traded suite time for headroom against timeouts and was faster only from
+    four suites on; one fixed 5 s wait in `packages/cli/src/gate/run.test.ts` still failed
     under that load (#210).
     The stop hook's gate has a budget of 150 s (`budgetSeconds` in `.aletha/gate.json`); three
     capped suites at once took 153–155 s (128 s uncapped, at lower load), so a stop while two

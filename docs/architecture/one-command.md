@@ -2,7 +2,22 @@
 
 - **One command.** `pnpm gate` (`node tools/gate/launch.mjs`, #385) without flags runs every check
   of both phases. It runs that way in `.githooks/pre-push` and locally, and as
-  `pnpm gate --phase exec --durations` in `gate-exec`. The launcher keeps no gate logic: it runs
+  `pnpm gate --phase exec --durations` in `gate-exec`. Since #670 such a plain gate (also the
+  pre-push hook's and `ship`'s own run) is two runs of the bundle side by side, one with
+  `--phase static` and one with `--phase exec`: the product's runner takes one child at a time,
+  so the static rows would otherwise wait for the suite, or the suite for them. The launcher
+  merges the two reports into one: the status lines of the static rows, then `test`'s, then the
+  red rows' detail blocks in that order, and one verdict, `gate: GREEN` or `gate: RED (<ids>)`
+  with the static ids first (before #670 the rows came in the config's order, `test` fourth).
+  `--durations`, `--budget`, `--root` and a bare `--` leave the gate plain; any other flag
+  (`--phase`, `--only`, `--changed`, `--base`, `--edited`, `--fix`, `--results`, `--config`,
+  `--help`, an unknown one) keeps it one run, and `--budget` holds for each of the two runs. The
+  merged run exits 0 only when both runs do; when one of them gives no verdict (a refusal, a
+  missing bundle, a crash), it exits 1 with that run's cause as the last line, after the other
+  run's report, never a green verdict; two runs that print the same cause print it once; a
+  signal is passed on to both. Measured on the 10-core machine with 7 workers, three runs each
+  in turn: the phases one after the other 83.4 to 86.4 s (static 23 to 24 s, then `test` 59 to
+  63 s), side by side 66.5 to 69.4 s. The launcher keeps no gate logic: each run is
   `node tools/vendor/aletha.mjs gate run <flags>` of its own checkout, with that checkout's top
   level as working directory, so bundle, `.aletha/gate.json` and the Stage 0 scripts the rows
   call all come from the judge; `--root <dir>` is resolved against the caller's directory and

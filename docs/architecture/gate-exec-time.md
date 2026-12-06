@@ -99,3 +99,69 @@
   45203149144, 2026-11-23, 14:36 to 15:15 UTC; #281's two-worker runs left out). The runner's
   own spread is large (the ten runs vary by half), but both runs are below the fastest of the ten:
   36 and 51 % less than the median.
+
+  Since #670 the suite does about half the process starts' work, and the pre-push gate takes
+  about 60 % less time. What changed, each measured on the 10-core arm64 machine (4 performance
+  and 6 efficiency cores, macOS, Node 24.14.1, vitest 5.1.0) on 2026-12-06 against `main` at
+  `fe5ed430` (6117 tests in 194 files):
+
+  | What                                               | Before                           | After                    |
+  | -------------------------------------------------- | -------------------------------- | ------------------------ |
+  | One CLI call in a test                             | 362 ms (`node bin.ts --version`) | 3.9 ms (`runCli`)        |
+  | One `git rev-parse HEAD`                           | 12.9 ms (`/usr/bin/git`)         | 6.0 ms (the binary)      |
+  | `tools/evidence.test.mjs`, 68 tests, alone         | 48.7 s                           | 23.5 s                   |
+  | `tools/ticket/keep-current-run.test.mjs`, 26 tests | 47 to 57 s                       | 19.9 s                   |
+  | The suite alone, summed file time                  | 856 s (5 workers)                | 468 s (9 workers)        |
+  | The suite alone, wall                              | 148 to 182 s (5 workers)         | 57 to 63 s (7 and 9)     |
+  | The whole gate, quiet machine (load 1 to 7)        | 171.0 s                          | 66.5, 68.3, 69.4, 77.0 s |
+  | The whole gate, load 4 to 13 at the start          | 202.0, 205.2 s                   | 82.0, 87.6 s             |
+  - **The CLI in the test process.** `packages/cli/src/testing` holds `runCli(args, { cwd, env })`:
+    it runs `aletha <args>` in a worker thread of the test file's process, which keeps the
+    command tree loaded, and blocks until the command has ended, so a test calls it like
+    `spawnSync(process.execPath, [BIN, ...args], { cwd, env })` and gets `status`, `stdout`,
+    `stderr` and `output` (both streams in the order written). The thread shares the process's
+    environment and working directory; a call sets both for its duration (vitest runs each test
+    file in a process of its own, so `process.chdir` is safe), sets `process.argv[1]` to
+    `bin.ts` for commands that start the CLI again, answers also for a command that ends the
+    thread, and throws after 120 s. `cli.test.ts` pins that eight invocations end and print as
+    a process of their own does. 28 test files and the harness of `drive web` call it wherever
+    they passed only `cwd` and `env`. A real process stays for the bin's own start
+    (`bin.test.ts`), stdin (`hook/hook.test.ts`), signals and kills (`correct/propose*.test.ts`,
+    `gate/run.test.ts`, `verify-skill/cleanup.test.ts`, `verify-skill/start.test.ts`), async
+    `spawn`, and every program that is not the CLI.
+  - **The tests' git.** On macOS `/usr/bin/git` is xcrun's shim, which looks the binary up on
+    every start; the suite starts git more than 15 000 times. `vitest.config.ts` puts a
+    directory with one symlink, `git`, to the binary `xcrun -f git` names in front of the tests'
+    `PATH` (`aletha-test-git` under the OS temp dir, beside the compile cache), only when the
+    first `git` on `PATH` is the shim (`tools/gate/checks/test-env.test.mjs`).
+  - **Fixtures built once.** `tools/evidence.test.mjs` builds its scratch repository once per
+    file and gives each test a copy (`cpSync` with `COPYFILE_FICLONE`, then one
+    `git update-index -q --refresh`, since the copy's files have new inodes); the same in
+    `tools/ticket/commands/scenarios.test.mjs` (which also points `origin` and `FETCH_HEAD` at
+    the copy), `evidence/change-key.test.ts`, `correct/correct.test.ts`, `level/level.test.ts`
+    and `metrics/summary.test.ts`.
+  - **The stub `gh` in the test process.** `tools/ticket/keep-current-run.test.mjs`,
+    `keep-current.test.mjs` and `catch-up.test.mjs` mock `run` of `tools/lib/sh.mjs` so that a
+    `gh` call runs the stub's script in the test process (790 Node starts in the first file
+    alone); one test in each of the last two keeps `gh` as a process on `PATH`.
+  - **One suite at a time, 7 workers, both phases at once.** The `test` row's machine-wide lock
+    and worker count are in [Gates side by side](parallel-work.md), the plain gate's two runs in
+    [One command](one-command.md).
+
+  The ticket's target was 61 s (−70 %), at most 71 s; the gate reaches 66.5 to 69.4 s on a quiet
+  machine against 171.0 s there (−60 %), and 82.0 to 87.6 s against 202.0 to 205.2 s with other
+  work on the machine (−58 %). The projection that vitest's own 9 workers give 1.45 times the
+  throughput of 5 did not hold: the machine has about as much room as 6 to 7 performance cores,
+  most tests start `git` and `node` with threads of their own, and beside 9 workers the static
+  rows took 74 to 87 s instead of 24 s and ended the gate after the suite. All full-gate runs,
+  `node tools/gate/launch.mjs --durations`, in seconds: 9 workers 75.9, 84.2, 87.1, 71.5, 89.7,
+  78.3, 92.8, 74.4, 84.5; 7 workers 82.0, 87.6, 66.5, 68.3, 69.4, 77.0; 5 workers 100.1;
+  10 workers 85.8, 82.5; 12 workers 94.8, 86.9; the two phases one after the other 81.2 with 9
+  workers and 83.4, 84.9, 86.4 with 7. A first run beside another agent's lint and typecheck
+  loop and a virtual machine (load average 12 to 55) took 177.7 s. What is left in the suite's
+  468 s of summed file time: `tools/ticket` 104 s, `packages/cli/src/gate` 43 s, `tools/gate`
+  42 s (`checks/ratchet.test.mjs` alone 25 s), `packages/cli/src/evidence` 40 s,
+  `packages/cli/src/verify-skill` 38 s, `tools/evidence.test.mjs` 31 s; and git starts
+  `git maintenance run --auto --detach` after every commit, fetch and merge of a test unless
+  the repository or the environment sets `maintenance.auto=false`, which most test helpers
+  cannot inherit because they drop `GIT_*` variables.
