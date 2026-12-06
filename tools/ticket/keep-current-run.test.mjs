@@ -111,6 +111,11 @@ beforeEach(() => {
   }
   vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+  // git starts `git maintenance run --auto --detach` after a commit, fetch or merge: a process
+  // that may still write into a world `afterEach` is removing (ENOTEMPTY, seen once for #670).
+  vi.stubEnv("GIT_CONFIG_COUNT", "1");
+  vi.stubEnv("GIT_CONFIG_KEY_0", "maintenance.auto");
+  vi.stubEnv("GIT_CONFIG_VALUE_0", "false");
   for (const role of ["AUTHOR", "COMMITTER"]) {
     vi.stubEnv(`GIT_${role}_NAME`, "probe");
     vi.stubEnv(`GIT_${role}_EMAIL`, "probe@example.invalid");
