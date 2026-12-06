@@ -114,8 +114,13 @@
       whole table is pinned by its sha256, and so is how often `BUILTINS` occurs in the module.
       Any change to the table therefore fails this test, which is protected, so the change waits
       for a human.
-    - Each subcommand must be on an allow-list: `gate run`, `hook stop`, `ratchet check`,
-      `ratchet update`, and the built-ins `map lint`, `map drift`, `correct check`,
+    - Each subcommand must be on an allow-list: `gate run`, `gate publish` (the job `publish`
+      of the gate workflow; it reads only a results file), `hook stop`, `hook edit` (the `edit`
+      commands of the gate config), `ratchet check`, `ratchet update`, `evidence run`,
+      `evidence rerun` and `evidence summary` (`tools/evidence.mjs` hands them over; they run
+      the proof commands an agent gives or a record holds, but judge no tree), `usage record`
+      (`ticket.mjs ship` before the evidence commit; it reads the policy JSON and the harnesses'
+      session files, no code), and the built-ins `map lint`, `map drift`, `correct check`,
       `skills lint`, `gate codeowners` and `evidence check` (it reads the record and asks git;
       it runs no proof). `verify` fails with the reason that judged-tree code
       would run inside the judge. So does any use of the runner function other than a named
