@@ -99,15 +99,26 @@ process.exit(1);
 
 // A stub product bundle (`tools/vendor/aletha.mjs`) for the real launcher in a scratch repo: logs
 // its arguments to `gate-calls.log` and answers with `gate-stub.json` (`{ stdout, code }`), both in
-// the scratch directory, outside the repo, so switching answers leaves the tree clean. `evidence`
-// goes to the real bundle beside it (`tools/evidence.mjs` hands `run`, `rerun` and `summary` to it,
-// #402); imported only then, since the stub answers every other call itself.
-const STUB_BUNDLE = `import { appendFileSync, readFileSync } from "node:fs";
+// the scratch directory, outside the repo, so switching answers leaves the tree clean. `usage`
+// logs to `usage-calls.log` and answers with `usage-stub.json` (`{ file, line, stderr, code }`,
+// exit 0 without it): `line` is appended to `file` in the working directory, as `usage record`
+// appends to the usage file. `evidence` goes to the real bundle beside it (`tools/evidence.mjs`
+// hands `run`, `rerun` and `summary` to it, #402); imported only then, since the stub answers
+// every other call itself.
+const STUB_BUNDLE = `import { appendFileSync, existsSync, readFileSync } from "node:fs";
+const dir = new URL("../../../", import.meta.url);
+const args = process.argv.slice(2).join(" ") + "\\n";
 if (process.argv[2] === "evidence") {
   await import("./aletha-product.mjs");
+} else if (process.argv[2] === "usage") {
+  appendFileSync(new URL("usage-calls.log", dir), args);
+  const answer = new URL("usage-stub.json", dir);
+  const stub = existsSync(answer) ? JSON.parse(readFileSync(answer, "utf8")) : { code: 0 };
+  if (stub.line !== undefined) appendFileSync(stub.file, stub.line + "\\n");
+  process.stderr.write(stub.stderr ?? "");
+  process.exitCode = stub.code;
 } else {
-  const dir = new URL("../../../", import.meta.url);
-  appendFileSync(new URL("gate-calls.log", dir), process.argv.slice(2).join(" ") + "\\n");
+  appendFileSync(new URL("gate-calls.log", dir), args);
   const { stdout, code } = JSON.parse(readFileSync(new URL("gate-stub.json", dir), "utf8"));
   process.stdout.write(stdout);
   process.exitCode = code;
@@ -222,6 +233,10 @@ function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
       writeFileSync(join(dir, "gate-stub.json"), JSON.stringify({ stdout, code })),
     /** The stub bundle's calls so far, one line of arguments each. */
     gateCalls: () => readFileSync(join(dir, "gate-calls.log"), "utf8").trimEnd().split("\n"),
+    /** The stub bundle's next `usage` answer (`STUB_BUNDLE`). */
+    usage: (answer) => writeFileSync(join(dir, "usage-stub.json"), JSON.stringify(answer)),
+    /** The stub bundle's `usage` calls so far, one line of arguments each. */
+    usageCalls: () => readFileSync(join(dir, "usage-calls.log"), "utf8").trimEnd().split("\n"),
     /** `node --input-type=module -e <code>` in the scratch repo. */
     module: (code) =>
       spawnSync(process.execPath, ["--input-type=module", "-e", code], {
@@ -742,6 +757,51 @@ describe("ship runs the product gate through the launcher against a stub gh", ()
       // The stub gh knows no PR: ship stops right after the push.
       expect(green.stderr).toContain("stub gh: unexpected call: pr create");
       expect(scratch.gateCalls()).toEqual(Array(3).fill("gate run --budget 1200"));
+    } finally {
+      scratch.cleanup();
+    }
+  });
+
+  it("records the sessions' usage before the evidence commit, which holds its line; a failing usage record warns and ship goes on", () => {
+    const scratch = scratchRepo({ bundle: true });
+    const { git, ticket } = scratch;
+    const usageFile = ".aletha/evidence/7/usage.jsonl";
+    const model = { model: "m", input: 1, output: 2, cacheRead: 0, cacheWrite: 0, cost: null };
+    const at = "2026-12-06T00:00:00.000Z";
+    const line = JSON.stringify({ schema: 1, session: "s1", harness: "omp", at, models: [model] });
+    const subject = () => git("log", "-1", "--format=%s").trim();
+    try {
+      scratch.state((s) => {
+        s.issues[7] = scratchIssue(7);
+        s.items = [{ number: 7, status: "Ready" }];
+      });
+      expect(ticket("start", "7").status).toBe(0);
+      for (const id of ["P1", "P2"]) {
+        expect(scratch.evidence("run", id, "probe", "--", "true").status).toBe(0);
+      }
+      scratch.gate(RED, 1);
+
+      const none = `usage record: no session of ${scratch.repo} since ${at}`;
+      scratch.usage({ stderr: `${none}\n`, code: 1 });
+      const failed = ticket("ship");
+      expect(failed.stdout).toContain(`ship: usage: ${none}\n`);
+      expect(failed.stdout).toContain(`ship: running the gate\n${RED}`);
+      expect(failed.stderr).toContain("ticket ship: gate is red\n");
+      expect(subject()).toBe("chore(evidence): #7");
+      const first = git("rev-parse", "HEAD").trim();
+      expect(existsSync(join(scratch.repo, usageFile))).toBe(false);
+
+      // The recorded line alone makes a new evidence commit, and it is in that commit.
+      scratch.usage({ file: usageFile, line, code: 0 });
+      const recorded = ticket("ship");
+      expect(recorded.stdout).not.toContain("ship: usage:");
+      expect(recorded.stdout).toContain(`ship: running the gate\n${RED}`);
+      expect(subject()).toBe("chore(evidence): #7");
+      expect(git("rev-parse", "HEAD~1").trim()).toBe(first);
+      expect(git("show", "--name-only", "--format=", "HEAD").trim()).toBe(usageFile);
+      expect(git("show", `HEAD:${usageFile}`)).toBe(`${line}\n`);
+      expect(git("status", "--porcelain")).toBe("");
+      expect(scratch.usageCalls()).toEqual(Array(2).fill("usage record --allow-none"));
     } finally {
       scratch.cleanup();
     }

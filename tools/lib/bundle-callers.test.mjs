@@ -18,7 +18,9 @@ import { ROOT } from "./sh.mjs";
  * .github/workflows/gate.yml (#470), which reads only a results file; the proof commands
  * `tools/evidence.mjs` hands over (#402), which run the proof commands an agent gives or a record
  * holds and write the record, but judge no tree; and `hook edit` (#624), which runs the `edit`
- * commands of the gate config as `gate run --edited` does. Never `verify`.
+ * commands of the gate config as `gate run --edited` does; and `usage record` (#656), which
+ * `ticket.mjs ship` runs before the evidence commit and which reads the policy JSON and the
+ * harnesses' session files, no code. Never `verify`.
  */
 const ALLOWED = [
   "correct check",
@@ -36,6 +38,7 @@ const ALLOWED = [
   "ratchet check",
   "ratchet update",
   "skills lint",
+  "usage record",
 ];
 const WHY =
   "`aletha verify` imports a skill's code (app.mjs, drivers) from the tree it runs in, so on a gate path judged-tree code would run inside the judge; promote admits that import only because no gate path runs `verify` (docs/architecture/promote.md)";
@@ -391,6 +394,7 @@ describe("callers of the vendored CLI", () => {
       "tools/gate/launch.mjs: gate run",
       "tools/hooks/edit.mjs: hook edit",
       "tools/hooks/stop.mjs: hook stop",
+      "tools/ticket/commands/ship-evidence.mjs: usage record",
       ".github/workflows/gate.yml: gate publish",
     ]);
     expect([...problems(sites), ...extra]).toEqual([]);
