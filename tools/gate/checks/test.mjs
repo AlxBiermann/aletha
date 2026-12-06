@@ -5,14 +5,14 @@
 // other. The row runs this file of the judge (`$ALETHA_GATE_JUDGE`), so a judged tree that
 // rewrites it is still judged by its tests.
 // Usage: node tools/gate/checks/test.mjs --root <dir>
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { LOCK_NAME, acquire } from "./test-lock.mjs";
 import { vitestArgs } from "./test-workers.mjs";
 import { main, runTool } from "./tool.mjs";
 
 main("test.mjs", (root) => {
-  const vitest = vitestArgs(process.env);
+  const vitest = vitestArgs(process.env, availableParallelism());
   if (vitest.error !== undefined) return { green: false, output: vitest.error };
   // A CI runner runs one gate; `tools/lib/git.mjs` detects CI the same way (`CI=true` is set in
   // agent shells too).
