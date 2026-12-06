@@ -17,7 +17,14 @@ main("test.mjs", (root) => {
   // A CI runner runs one gate; `tools/lib/git.mjs` detects CI the same way (`CI=true` is set in
   // agent shells too).
   if (process.env.GITHUB_ACTIONS === "true") return runTool("vitest", vitest.args, root);
-  const release = acquire(join(tmpdir(), LOCK_NAME));
+  const lock = join(tmpdir(), LOCK_NAME);
+  // Said at once and not with the row's output: a row the gate's budget ends while it waits has
+  // then named what it waited for.
+  const waiting = (holder) =>
+    process.stderr.write(
+      `test: waiting for the suite of another gate on this machine (lock ${lock}, holder pid ${String(holder)})\n`,
+    );
+  const release = acquire(lock, { waiting });
   try {
     return runTool("vitest", vitest.args, root);
   } finally {

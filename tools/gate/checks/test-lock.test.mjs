@@ -53,6 +53,19 @@ describe("the test row's lock", () => {
     expect(holder(dir)).toBe("222");
   });
 
+  it("tells once whom it waits for, before the first sleep", () => {
+    const dir = lockDir();
+    const first = acquire(dir, { pid: 111 });
+    const events = [];
+    const sleep = () => {
+      events.push("sleep");
+      if (events.filter((event) => event === "sleep").length === 2) first();
+    };
+    const waiting = (holder) => events.push(`waiting for ${String(holder)}`);
+    acquire(dir, { pid: 222, alive: () => true, sleep, waiting });
+    expect(events).toEqual(["waiting for 111", "sleep", "sleep"]);
+  });
+
   it("takes a dead holder's lock without waiting", () => {
     const dir = lockDir();
     acquire(dir, { pid: 111 });

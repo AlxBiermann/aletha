@@ -2,7 +2,10 @@
 // `aletha <args>` in a worker thread that keeps the command tree loaded and blocks until the
 // command is done, so a test calls it like `spawnSync(process.execPath, [BIN, ...args], { cwd,
 // env })` without a Node start per call (362 ms against 4 ms, measured for #670). A call that
-// needs a process of its own (stdin, a signal, a timeout, a shell) keeps `spawnSync`.
+// needs a process of its own (stdin, a signal, a timeout, a shell) keeps `spawnSync`, and so does
+// one that depends on a fresh process: the thread keeps its modules loaded from call to call, so
+// what a module read when it was loaded (an environment variable) and what a command leaves
+// behind (a timer, an open handle, module state) live on into the next call of the same test file.
 import { MessageChannel, SHARE_ENV, Worker, receiveMessageOnPort } from "node:worker_threads";
 
 /** How a call ended: what `spawnSync` reports, plus both streams in the order written. */

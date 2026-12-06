@@ -61,10 +61,15 @@
     `test` row holds a machine-wide lock while vitest runs, the directory
     `<os.tmpdir()>/aletha-test-lock` (`tools/gate/checks/test-lock.mjs`; `mkdir` makes it in one
     step, its file `pid` names the holder, the row removes it when vitest ends). A row that finds
-    it waits, polling every 250 ms, and takes it over when the holder's process is gone, or when
-    the directory has had no `pid` for 5 s (a holder that died between the two writes); there is
-    no wait limit, the gate's budget ends a waiting row. `os.tmpdir()` is per user on macOS, so
-    two users or two containers do not queue on each other. The one suite that runs gets 70 % of
+    it says so once on stderr (`test: waiting for the suite of another gate on this machine`, with
+    the lock's path and the holder's pid), waits, polling every 250 ms, and takes it over when the
+    holder's process is gone, or when the directory has had no `pid` for 5 s (a holder that died
+    between the two writes); there is no wait limit, the gate's budget ends a waiting row. Two
+    waiters that judge the same dead lock at the same moment may both take it and run side by
+    side: that costs time, not a verdict. `os.tmpdir()` is per user on macOS, so two users or two
+    containers do not queue on each other; under a `/tmp` shared between users a waiter cannot
+    remove another user's dead lock, and its row fails with that error. The one suite that runs
+    gets 70 % of
     the cores as workers, at least 2 (`tools/gate/checks/test-workers.mjs`; 7 on the 10-core
     machine), not vitest's own cores − 1: measured for #670 on 4 performance and 6 efficiency
     cores, the whole gate took 66.5 to 87.6 s with 7 workers (six runs, median 73 s; the static

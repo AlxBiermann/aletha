@@ -184,12 +184,21 @@ function verdictReport({ output }) {
 /** `output` without the entries that print nothing. */
 const printed = (output) => output.filter(({ text }) => text !== "");
 
+/** `output` without a `gate: GREEN` line at its end: beside a run without a verdict none holds. */
+function withoutGreen(output) {
+  const last = output.at(-1);
+  if (last?.stream !== "stdout" || lastLine(last.text) !== GREEN) return output;
+  const body = last.text.trimEnd().split("\n").slice(0, -1).join("\n").trimEnd();
+  return [...output.slice(0, -1), { stream: "stdout", text: body === "" ? "" : `${body}\n` }];
+}
+
 /**
  * One `outcome` for the two runs of `launchSplit`, static first. A run ended by a signal: its code
  * and signal, both outputs in order. Two verdicts: both stderr entries, then the merged report,
  * exit 0 only when both are 0. Otherwise (a refusal, a missing bundle, a crash) exit 1 with the
- * side that gave a verdict first and the other last, so the last line is the cause and never a
- * green verdict; two runs that printed the same print it once. Pure.
+ * side that gave a verdict first, without that verdict when it is green, and the other last: the
+ * last line is the cause, and no stream ends in a green verdict; two runs that printed the same
+ * print it once. Pure.
  */
 export function mergeOutcomes(first, second) {
   const signalled = [first, second].find(({ signal }) => signal !== undefined);
@@ -205,7 +214,7 @@ export function mergeOutcomes(first, second) {
     return { code, output: printed([...stderr, stdout]) };
   }
   const [given, other] = reports[0] === null ? [second, first] : [first, second];
-  const shown = printed(given.output);
+  const shown = printed(withoutGreen(given.output));
   const cause = printed(other.output);
   const same = JSON.stringify(shown) === JSON.stringify(cause);
   return { code: 1, output: same ? cause : [...shown, ...cause] };

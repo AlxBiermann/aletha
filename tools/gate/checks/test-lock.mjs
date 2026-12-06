@@ -54,25 +54,37 @@ function abandoned(dir, alive, now) {
   }
 }
 
+/** Makes `dir`, the lock, in one step: whether this call made it (false: it is there already). */
+function make(dir) {
+  try {
+    mkdirSync(dir);
+    return true;
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    return false;
+  }
+}
+
 /**
  * Takes the lock at `dir`, waiting while a live holder has it, and returns `release()`, which
  * removes `dir` only while it still names this holder (a waiter that took it over keeps it).
- * `hooks` replace the holder's `pid`, `alive(pid)`, `sleep(ms)` and `now()` (tests).
+ * `hooks` replace the holder's `pid`, `alive(pid)`, `sleep(ms)` and `now()` (tests);
+ * `waiting(holder)` is called once, before the first sleep, with the holder's pid or null.
  */
 export function acquire(dir, hooks = {}) {
   const { pid = process.pid, alive = isAlive, sleep = pause, now = Date.now } = hooks;
-  for (;;) {
-    try {
-      mkdirSync(dir);
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      if (abandoned(dir, alive, now)) rmSync(dir, { recursive: true, force: true });
-      else sleep(RETRY_MS);
-      continue;
+  let tell = hooks.waiting;
+  while (!make(dir)) {
+    if (abandoned(dir, alive, now)) {
+      rmSync(dir, { recursive: true, force: true });
+    } else {
+      tell?.(owner(dir));
+      tell = undefined;
+      sleep(RETRY_MS);
     }
-    writeFileSync(join(dir, "pid"), String(pid));
-    return () => {
-      if (owner(dir) === pid) rmSync(dir, { recursive: true, force: true });
-    };
   }
+  writeFileSync(join(dir, "pid"), String(pid));
+  return () => {
+    if (owner(dir) === pid) rmSync(dir, { recursive: true, force: true });
+  };
 }

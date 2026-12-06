@@ -46,10 +46,12 @@ const ENV = Object.fromEntries(
 );
 
 function run(cwd: string, file: string, args: readonly string[], env = ENV) {
-  const result =
-    file === BIN
-      ? runCli(args, { cwd, env })
-      : spawnSync(process.execPath, [file, ...args], { cwd, encoding: "utf8", env });
+  if (file === BIN) {
+    const result = runCli(args, { cwd, env });
+    return { code: result.status, out: result.stdout + result.stderr };
+  }
+  const result = spawnSync(process.execPath, [file, ...args], { cwd, encoding: "utf8", env });
+  if (result.error) throw result.error;
   return { code: result.status, out: result.stdout + result.stderr };
 }
 

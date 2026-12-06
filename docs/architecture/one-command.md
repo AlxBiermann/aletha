@@ -14,7 +14,8 @@
   `--help`, an unknown one) keeps it one run, and `--budget` holds for each of the two runs. The
   merged run exits 0 only when both runs do; when one of them gives no verdict (a refusal, a
   missing bundle, a crash), it exits 1 with that run's cause as the last line, after the other
-  run's report, never a green verdict; two runs that print the same cause print it once; a
+  run's report without its verdict line when that is green, so that no stream ends in a green
+  verdict; two runs that print the same cause print it once; a
   signal is passed on to both. Measured on the 10-core machine with 7 workers, three runs each
   in turn: the phases one after the other 83.4 to 86.4 s (static 23 to 24 s, then `test` 59 to
   63 s), side by side 66.5 to 69.4 s. The launcher keeps no gate logic: each run is

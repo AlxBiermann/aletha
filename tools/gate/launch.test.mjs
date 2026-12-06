@@ -228,12 +228,21 @@ describe("mergeOutcomes", () => {
     });
   });
 
-  it("ends with a refusal on one side and exit 1, beside a green run on the other", () => {
+  it("ends with a refusal on one side and exit 1, beside a green run on the other without its verdict", () => {
     const refusal = stderr("error: unknown option '--nope'\n");
     const refused = { code: 1, output: [refusal, stdout("")] };
     for (const merged of [mergeOutcomes(refused, GREEN_EXEC), mergeOutcomes(GREEN_EXEC, refused)]) {
-      expect(merged).toEqual({ code: 1, output: [stdout("✔ test\n\ngate: GREEN\n"), refusal] });
+      expect(merged).toEqual({ code: 1, output: [stdout("✔ test\n"), refusal] });
     }
+    // A red verdict beside a refusal stays: it is true, and the cause still comes last.
+    const red = { code: 1, output: [stderr(""), stdout("✖ lint\n\ngate: RED (lint)\n")] };
+    expect(mergeOutcomes(red, refused)).toEqual({
+      code: 1,
+      output: [stdout("✖ lint\n\ngate: RED (lint)\n"), refusal],
+    });
+    // A report that is only a green verdict leaves nothing.
+    const bare = { code: 0, output: [stderr(""), stdout("gate: GREEN\n")] };
+    expect(mergeOutcomes(refused, bare)).toEqual({ code: 1, output: [refusal] });
   });
 
   it("is exit 1 with the cause as last line when one run exits 0 without a verdict", () => {
@@ -347,7 +356,7 @@ describe("the launcher in a checkout", () => {
     );
     expect(launch([])).toEqual({
       status: 1,
-      stdout: "✔ test\n\ngate: GREEN\n",
+      stdout: "✔ test\n",
       stderr: "static refused\n",
     });
   });
