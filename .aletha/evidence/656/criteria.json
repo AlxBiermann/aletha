@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 656,
+  "hash": "745d09c15af8af8839b6fea047f99766247907e72417198a841f10c4c9137d67",
+  "criteria": "- [ ] **P1** `ship` runs `usage record` before the evidence commit, and that commit holds the recorded line. A failing `usage record` is printed as a warning and `ship` continues: `pnpm exec vitest run --config vitest.config.ts tools/ticket/commands/ship-gate.test.mjs tools/ticket/commands/scenarios.test.mjs -t \"usage\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-06",
+  "changes": []
+}
