@@ -101,15 +101,19 @@ describe("the test row: node tools/gate/checks/test.mjs --root <dir>", () => {
     });
   }
 
-  /** `testRow` as a child that runs beside others; resolves with its exit code. */
+  /** `testRow` as a child that runs beside others; resolves with its exit code and its stderr. */
   function testRowAsync(root, extra) {
     return new Promise((done, failed) => {
       const child = spawn(process.execPath, [SCRIPT, "--root", root], {
         env: rowEnv(root, extra),
-        stdio: "ignore",
+        stdio: ["ignore", "ignore", "pipe"],
       });
+      let stderr = "";
+      child.stderr.setEncoding("utf8").on("data", (text) => (stderr += text));
       child.on("error", failed);
-      child.on("close", done);
+      child.on("close", (code) => {
+        done({ code, stderr });
+      });
     });
   }
 
@@ -155,10 +159,17 @@ describe("the test row: node tools/gate/checks/test.mjs --root <dir>", () => {
     const shared = temp("aletha-test-lock-");
     const order = join(shared, "order");
     const script = `printf 'start ' >> "${order}"\nsleep 1\nprintf 'end ' >> "${order}"`;
-    const codes = await Promise.all(
+    const rows = await Promise.all(
       [treeWith(script), treeWith(script)].map((root) => testRowAsync(root, { TMPDIR: shared })),
     );
-    expect(codes).toEqual([0, 0]);
+    expect(rows.map(({ code }) => code)).toEqual([0, 0]);
     expect(readFileSync(order, "utf8").trim()).toBe("start end start end");
+    // The row that waited said so, once; the other said nothing.
+    const lock = join(shared, "aletha-test-lock");
+    const start = `test: waiting for the suite of another gate on this machine (lock ${lock}, holder pid `;
+    const [quiet, said] = rows.map(({ stderr }) => stderr).sort();
+    expect(quiet).toBe("");
+    expect(said.slice(0, start.length)).toBe(start);
+    expect(said.slice(start.length)).toMatch(/^([1-9][0-9]*|unknown)\)\n$/);
   });
 });

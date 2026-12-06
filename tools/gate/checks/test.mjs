@@ -22,7 +22,7 @@ main("test.mjs", (root) => {
   // then named what it waited for.
   const waiting = (holder) =>
     process.stderr.write(
-      `test: waiting for the suite of another gate on this machine (lock ${lock}, holder pid ${String(holder)})\n`,
+      `test: waiting for the suite of another gate on this machine (lock ${lock}, holder pid ${String(holder ?? "unknown")})\n`,
     );
   const release = acquire(lock, { waiting });
   try {
