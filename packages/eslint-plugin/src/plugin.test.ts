@@ -41,8 +41,8 @@ function eslintValueImports(source: string): string[] {
 }
 
 describe("plugin", () => {
-  it("names itself after its package", () => {
-    expect(plugin.meta).toEqual({ name: "@aletha/eslint-plugin", version: packageJson.version });
+  it("names itself after its npm package eslint-plugin-aletha, with its package's version", () => {
+    expect(plugin.meta).toEqual({ name: "eslint-plugin-aletha", version: packageJson.version });
   });
 
   it("the node preset registers the plugin as aletha and turns its rules on", () => {

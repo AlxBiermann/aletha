@@ -35,8 +35,8 @@ const WORKFLOW_PATH = ".github/workflows/aletha.yml";
 const GITIGNORE_PATH = ".gitignore";
 /** Where `.claude/skills` points: the folder every other harness reads by itself. */
 const SKILLS_LINK_TARGET = "../.agents/skills";
-/** The ESLint plugin the ratchet config imports; the publishable build decides the name (#30). */
-export const PLUGIN = "@aletha/eslint-plugin";
+/** The ESLint plugin the ratchet config imports: the npm package `eslint-plugin-aletha` (#652). */
+export const PLUGIN = "eslint-plugin-aletha";
 /** Stop-hook state, the ratchet's ESLint report and driver output: never committed. */
 const CACHE_IGNORE = ".aletha/.cache/";
 const CACHE_IGNORE_LINES = [CACHE_IGNORE, ".aletha/.cache", `/${CACHE_IGNORE}`, "/.aletha/.cache"];

@@ -1,6 +1,6 @@
 # The first gate of a repository (`aletha init`)
 
-PRD J1 step 5: the guardrail presets start in baseline mode. New code must satisfy the rules; what exists sits on a list that may only shrink. `packages/core/src/init-gate.ts` plans the two files that connect the gate runner (H-1), the presets of `@aletha/eslint-plugin` (G-1) and the ratchet (G-2) in a repository that has none of them yet. The planners are pure: they read and write no file. The wiring of `aletha init` (#468) reads the repository, calls them and writes the results. The planners see no file and never merge into one: what happens when `.aletha/gate.json` or `eslint.config.ratchet.mjs` already exists is the wiring's to refuse.
+PRD J1 step 5: the guardrail presets start in baseline mode. New code must satisfy the rules; what exists sits on a list that may only shrink. `packages/core/src/init-gate.ts` plans the two files that connect the gate runner (H-1), the presets of `eslint-plugin-aletha` (G-1) and the ratchet (G-2) in a repository that has none of them yet. The planners are pure: they read and write no file. The wiring of `aletha init` (#468) reads the repository, calls them and writes the results. The planners see no file and never merge into one: what happens when `.aletha/gate.json` or `eslint.config.ratchet.mjs` already exists is the wiring's to refuse.
 
 ## What the planners take
 
@@ -14,7 +14,7 @@ The planners take plain values, not the detection result, so they do not depend 
 | `eslint`      | `<exec> eslint`                                                                 |
 | `presets`     | `presetsForStack(stack.value)`                                                  |
 | `typescript`  | `typescript.value`                                                              |
-| `plugin`      | `@aletha/eslint-plugin`                                                         |
+| `plugin`      | `eslint-plugin-aletha`                                                          |
 
 `run`, `cli`, `eslint` and `plugin` are each one line and not blank; anything else is refused with an `InitGateError` that names the key. `presetsForStack` maps `vite-react` and `next` to `react`, `electron` to `electron`, and every other stack to no preset on top of `node`. `ratchetEslintConfig` refuses a preset other than `react` and `electron` by name.
 
@@ -50,7 +50,7 @@ Three rows are red on purpose until the adopter has done what only they can do (
 
 `ratchetCommands({ cli, eslint })` returns the three commands; all three start with the same ESLint call, which writes its JSON report to `.aletha/.cache/ratchet-eslint.json`.
 
-1. `init` writes `eslint.config.ratchet.mjs` and the `ratchet` row. The adopter installs ESLint and `@aletha/eslint-plugin` (and `typescript-eslint` for a TypeScript repository); `init` changes no manifest and no lockfile.
+1. `init` writes `eslint.config.ratchet.mjs` and the `ratchet` row. The adopter installs ESLint and `eslint-plugin-aletha` (and `typescript-eslint` for a TypeScript repository); `init` changes no manifest and no lockfile.
 2. The adopter runs the command `init` prints (`ratchetCommands(…).init`): the ESLint call, then `<cli> ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json`. It writes `.aletha/baseline.json` with the count of every rule in every file as it is now. The adopter commits it.
 3. From then on the `ratchet` row is green while no count is above the baseline, and the baseline on a branch may not be above the one at `refs/remotes/origin/main`. A new violation is red; the report shows the rule's message, which names the fix.
 4. After a violation was removed, the adopter lowers the baseline with the second command (`ratchetCommands(…).update`): the same ESLint call, then `<cli> ratchet update --eslint-json .aletha/.cache/ratchet-eslint.json`.

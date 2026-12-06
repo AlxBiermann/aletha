@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 652,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The installed plugin tarball works with ESLint: a node-preset fixture reports the same aletha/ rule ids as the sources",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t plugin",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/652/P1.txt",
+      "sourceHash": "e78d68286cb3e41b73430512483c98dd10f08b8ccef9761f6764164506512bc7",
+      "changeHash": "95ae4a49565bd1e5015f2ba759945d949f52fe832bd04480dcf98acfb4100500"
+    },
+    {
+      "id": "P2",
+      "claim": "init writes import aletha from eslint-plugin-aletha; no file init writes names @aletha/eslint-plugin",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts packages/core/src/init-gate.test.ts -t plugin",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/652/P2.txt",
+      "sourceHash": "e78d68286cb3e41b73430512483c98dd10f08b8ccef9761f6764164506512bc7",
+      "changeHash": "95ae4a49565bd1e5015f2ba759945d949f52fe832bd04480dcf98acfb4100500"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/652/P3.txt",
+      "sourceHash": "e78d68286cb3e41b73430512483c98dd10f08b8ccef9761f6764164506512bc7",
+      "changeHash": "95ae4a49565bd1e5015f2ba759945d949f52fe832bd04480dcf98acfb4100500"
+    }
+  ]
+}

@@ -66,7 +66,9 @@ status: verified
   an owner and a name with one slash.
 - A second run on the result changes nothing and reports `0 created, 0 updated`; a later run with
   one more harness creates only that harness's file.
-- The next steps name real commands: the install of ESLint and the plugin with the command that
+- The next steps name real commands: the install of ESLint and the plugin `eslint-plugin-aletha`
+  (the npm name the written ratchet config imports, `import aletha from "eslint-plugin-aletha"`;
+  no written file names the workspace package `@aletha/eslint-plugin`) with the command that
   creates the baseline (`ratchetCommands`' `init`), left out once `.aletha/baseline.json` exists;
   the `create-verification-skill` skill and `verify lint` with `--require-verified`; without a
   harness, `init --harness`; without GitHub Actions, `gate workflow` with the command lines to
@@ -86,7 +88,8 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs init`. For each referen
 `refs/remotes/origin/main` at it, copied without install and build output, and runs `init` with all
 four harnesses and this checkout's CLI as `--cli`; every command there runs with pnpm's
 install-before-run off. It asserts the detection lines, the twelve `created:` lines and the counts,
-the link, that no workflow and no install appeared, `policy check` and `skills lint` on what was
+the link, that no workflow and no install appeared, the ratchet config's first line
+`import aletha from "eslint-plugin-aletha";`, `policy check` and `skills lint` on what was
 written, `gate run --only skills,corrections` green and `--only feature-map` red with the row's own
 fix. After a copy of `fixtures/verify-skill/verify-ok` is committed under `.agents/skills/`, the
 rows `feature-map` and `map-drift` are green. The stop command read from the written

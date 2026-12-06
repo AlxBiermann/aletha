@@ -41,8 +41,11 @@ const test: Linter.Config = {
   },
 };
 
+/** The name the plugin is published under on npm (#652): its `meta.name`, part of ESLint's cache key. */
+const NAME = "eslint-plugin-aletha";
+
 const plugin = {
-  meta: { name: packageJson.name, version: packageJson.version },
+  meta: { name: NAME, version: packageJson.version },
   rules: {
     "no-comments": noComments,
     "no-flake-workarounds": noFlakeWorkarounds,
