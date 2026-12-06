@@ -8,10 +8,10 @@ by a setting.
 Aletha has no model and no agent of its own. It works with the harness a team already uses (Claude
 Code, Cursor, Codex, omp) and keeps everything it decides on as files in the repository.
 
-> **Status: pre-release.** The npm package `aletha` is prepared but not published yet: it is
-> published from `v0.1.0` by [#653](https://github.com/AlxBiermann/aletha/issues/653). Until then
-> the CLI runs from a checkout, see [Local usage](#local-usage). This repository is built by agents
-> under the process it ships.
+> **Status: pre-release.** From `v0.1.0` on, Aletha installs from npm: `npx aletha init` in your
+> repository (see [Install](#install)). A version tag publishes the packages `aletha` and
+> `eslint-plugin-aletha`; until `v0.1.0` is on npm, the CLI runs from a checkout, see
+> [Local usage](#local-usage). This repository is built by agents under the process it ships.
 
 ## Why
 
@@ -93,14 +93,30 @@ The MVP covers levels 0 to 2. Everything below runs from the sources in this rep
 | Cockpit    | Levels and metrics on the command line: revert rate, evidence share, flake rate, lead time, CI minutes.                                                                                           | `aletha level`, `aletha metrics`                                                  |
 | Factory    | Not built: auto-revert, signal automations and release fuzzing come after the MVP.                                                                                                                | –                                                                                 |
 
+## Install
+
+From `v0.1.0` on, one command in the repository Aletha should set up installs it (Node 24 or
+newer):
+
+```sh
+npx aletha init
+```
+
+The files `init` writes call the CLI the package manager's way (`pnpm exec aletha`) and its ratchet
+config imports `eslint-plugin-aletha`, so add the dev dependencies `init` prints in its next steps:
+`aletha`, `eslint` and `eslint-plugin-aletha`, and `typescript-eslint` in a TypeScript repository,
+for example `pnpm add -D aletha eslint eslint-plugin-aletha typescript-eslint`. A tag `v<version>`
+on `main` publishes both
+packages from GitHub Actions with npm provenance
+([docs/architecture/release.md](docs/architecture/release.md)). Until `npm view aletha version`
+prints `0.1.0` or newer, the names hold placeholder packages: use Local usage below.
+
 ## Local usage
 
-The npm package `aletha` is prepared (`node tools/package.mjs --out <dir>` writes it; Node 24 or
-newer, no dependencies; [docs/architecture/release.md](docs/architecture/release.md)) but not
-published yet: it is published from `v0.1.0` by
-[#653](https://github.com/AlxBiermann/aletha/issues/653). Until then a checkout of this repository
-gives you an `aletha` command in every directory. It needs `pnpm install` run once in the checkout
-and Node 24 or newer (`.nvmrc`, `engines`): it runs the TypeScript sources.
+Before `v0.1.0` is on npm, and to run the CLI of a branch, a checkout of this repository gives you
+an `aletha` command in every directory (`node tools/package.mjs --out <dir>` writes the packages
+themselves). It needs `pnpm install` run once in the checkout and Node 24 or newer (`.nvmrc`,
+`engines`): it runs the TypeScript sources.
 
 Save this file as `aletha` in a directory on your `PATH` (here `~/.local/bin`), with
 `/path/to/aletha` replaced by the path of your checkout:
@@ -131,18 +147,18 @@ each with its value and the fact it rests on, such as
 
 Why not the bundle `tools/vendor/aletha.mjs`: it has no `template/` beside it, so its `init` in
 another repository stops with `no template at …/tools/vendor/template/create-verification-skill`
-and writes nothing; from the sources `init` finds the template. Limits, until the published
-package ends them (#653):
+and writes nothing; from the sources `init` finds the template. Limits of a checkout, which the
+npm packages do not have:
 
 - `aletha` is whatever the checkout's current branch is; switch or pull, and it changes.
 - `aletha init` writes into hooks and `.aletha/gate.json` how the repository calls the CLI, by
   default the package manager's form (`pnpm exec aletha`), which needs a package. `--cli aletha`
   writes `aletha` instead (stop hook `aletha hook stop --harness claude`); those hooks and checks
   then work only on machines with this launcher, not in CI.
-- The ESLint plugin is prepared as the npm package `eslint-plugin-aletha` (the workspace package
-  `@aletha/eslint-plugin`; `node tools/package.mjs --out <dir>` writes it) but not published yet,
-  and `aletha init` writes a ratchet config that imports it by that name. Until #653 publishes it,
-  the guardrail presets, and the `ratchet` check `init` sets up with them, do not run elsewhere.
+- The ESLint plugin is the npm package `eslint-plugin-aletha` (the workspace package
+  `@aletha/eslint-plugin`), and `aletha init` writes a ratchet config that imports it by that name.
+  Without the published package, the guardrail presets, and the `ratchet` check `init` sets up with
+  them, do not run elsewhere.
 
 ## Repository layout
 

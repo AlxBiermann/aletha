@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 653,
+  "hash": "c524744b4274316ee66ea18148d1157414da810b815f7ab593b33f80dc735c57",
+  "criteria": "- [ ] **P1** The workflow:\n  - runs only for `v*` tags;\n  - grants `id-token: write` and `contents: read`, and nothing else;\n  - has no npm token secret;\n  - refuses a tag that differs from the package version (exit 1, naming both versions);\n  - runs the pack tests before `npm publish --provenance --access public` for both packages.\n\n  Proof: `pnpm exec vitest run --config vitest.config.ts tools/ci/release-workflow.test.mjs -t \"release\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The install page and the README name the npm install: `grep -q 'npx aletha init' docs/site/install.html && grep -q 'npx aletha init' README.md && ! grep -q 'No package is published' docs/site/install.html` exits 0.\n- [ ] **P3** `pnpm gate --phase static` exits 0. This includes `actions-pinned` for the new workflow.",
+  "frozenAt": "2026-12-06",
+  "changes": []
+}

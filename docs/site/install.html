@@ -6,7 +6,7 @@
     <title>Install (pre-release): Aletha docs</title>
     <meta
       name="description"
-      content="Aletha is pre-release: no package is published. How to run the CLI from a checkout, how to check it, and its limits."
+      content="Aletha installs from npm with npx aletha init from v0.1.0 on. Before that release: how to run the CLI from a checkout, how to check it, and its limits."
     />
     <meta name="theme-color" content="#000000" />
     <link
@@ -76,11 +76,12 @@
         <h2 id="toc-title">On this page</h2>
         <ol>
           <li><a href="#status">Status</a></li>
+          <li><a href="#npm">From npm</a></li>
           <li><a href="#requirements">Requirements</a></li>
           <li><a href="#launcher">The launcher</a></li>
           <li><a href="#check">Check it</a></li>
           <li><a href="#bundle">Why not the bundled file</a></li>
-          <li><a href="#limits">Limits until a package exists</a></li>
+          <li><a href="#limits">Limits of a checkout</a></li>
         </ol>
       </nav>
 
@@ -88,9 +89,10 @@
         <header class="doc__head">
           <h1>Install (pre-release)</h1>
           <p class="doc__lead">
-            There is nothing to install from a registry yet. Aletha runs from a checkout of its
-            repository, through a small launcher script that gives you an <code>aletha</code>
-            command in every directory.
+            From version <code>0.1.0</code> on, Aletha installs from npm: run
+            <code>npx aletha init</code> in your repository. Until that release is published, it
+            runs from a checkout of its repository, through a small launcher script that gives you
+            an <code>aletha</code> command in every directory.
           </p>
         </header>
 
@@ -102,26 +104,39 @@
               <a href="https://github.com/AlxBiermann/aletha">GitHub</a>.
             </li>
             <li>
-              No release is published yet. Two npm packages are planned: the CLI as
-              <code>aletha</code>, in
-              <a href="https://github.com/AlxBiermann/aletha/issues/651">issue #651</a>, and the
-              guardrail presets as <code>eslint-plugin-aletha</code>, in
-              <a href="https://github.com/AlxBiermann/aletha/issues/652">issue #652</a>. A version
-              tag will publish both, in
-              <a href="https://github.com/AlxBiermann/aletha/issues/653">issue #653</a>. Until then,
-              there is no install command for npm, pnpm, Yarn or Bun.
+              Two npm packages make up a release: the CLI as <code>aletha</code> and the guardrail
+              presets as <code>eslint-plugin-aletha</code>. A version tag on <code>main</code>
+              publishes both from GitHub Actions with npm provenance, starting with
+              <code>v0.1.0</code>
+              (<a href="https://github.com/AlxBiermann/aletha/issues/653">issue #653</a>).
             </li>
             <li>
-              Both names are reserved on npm by placeholder packages that contain no CLI and no
-              presets. Do not install them until
-              <a href="https://github.com/AlxBiermann/aletha/issues/653">issue #653</a> publishes
-              the first release.
+              Until <code>v0.1.0</code> is on npm, both names hold placeholder packages that contain
+              no CLI and no presets: check that <code>npm view aletha version</code> prints
+              <code>0.1.0</code> or newer before you install.
             </li>
-            <li>The version is <code>0.0.0</code>.</li>
+            <li>The version is <code>0.1.0</code>.</li>
           </ul>
           <p>
-            What follows runs the CLI in any other repository today, with limits that the last
-            section lists.
+            The next section is the install from npm. The sections after it run the CLI from a
+            checkout, the pre-release path, with limits that the last section lists.
+          </p>
+        </section>
+
+        <section class="dsec" id="npm" aria-labelledby="npm-title">
+          <h2 id="npm-title">From npm</h2>
+          <p>
+            In the repository Aletha should set up, with Node 24 or newer, one command installs it:
+          </p>
+          <pre class="term-block"><code><span class="prompt">$</span> npx aletha init</code></pre>
+          <p>
+            The files <code>init</code> writes call the CLI the package manager's way, such as
+            <code>pnpm exec aletha</code>, and its ratchet config imports
+            <code>eslint-plugin-aletha</code>. Add the dev dependencies <code>init</code> prints in
+            its next steps so hooks and CI find them: <code>aletha</code>, <code>eslint</code> and
+            <code>eslint-plugin-aletha</code>, and <code>typescript-eslint</code> in a TypeScript
+            repository, for example
+            <code>pnpm add -D aletha eslint eslint-plugin-aletha typescript-eslint</code>.
           </p>
         </section>
 
@@ -176,7 +191,7 @@ exec node "$BIN" "$@"</code></pre>
             In another repository, two commands show that the launcher works. Neither writes a file.
           </p>
           <pre class="term-block"><code><span class="prompt">$</span> aletha --version
-<span class="out">0.0.0</span>
+<span class="out">0.1.0</span>
 <span class="prompt">$</span> aletha init detect
 <span class="out">stack: next (dependency next)</span>
 <span class="out">package manager: pnpm (packageManager pnpm@11.25.0)</span>
@@ -204,7 +219,7 @@ exec node "$BIN" "$@"</code></pre>
         </section>
 
         <section class="dsec" id="limits" aria-labelledby="limits-title">
-          <h2 id="limits-title">Limits until a package exists</h2>
+          <h2 id="limits-title">Limits of a checkout</h2>
           <ul class="rests">
             <li>
               <strong><code>aletha</code> is whatever the checkout's branch is.</strong> Switch
@@ -218,10 +233,10 @@ exec node "$BIN" "$@"</code></pre>
               checks then work only on machines with this launcher, not in CI.
             </li>
             <li>
-              <strong>The guardrail presets do not run elsewhere.</strong>
-              <code>@aletha/eslint-plugin</code> cannot be installed in another repository without a
-              package, so the presets, and the <code>ratchet</code> check <code>init</code> sets up
-              with them, stay red there.
+              <strong>The guardrail presets do not run elsewhere.</strong> Without the published
+              <code>eslint-plugin-aletha</code>, another repository cannot load the presets, so
+              they, and the <code>ratchet</code> check <code>init</code> sets up with them, stay red
+              there.
             </li>
           </ul>
         </section>
