@@ -151,13 +151,13 @@ describe("tools/ci/release-version.mjs", () => {
     }
   });
 
-  it("release: npmProblem passes npm 11.5.0 and newer and refuses older or unreadable ones", () => {
-    for (const version of ["11.5.0", "11.5.1", "11.6.2", "11.14.1", "12.0.0"]) {
+  it("release: npmProblem passes npm 11.5.1 and newer and refuses older or unreadable ones", () => {
+    for (const version of ["11.5.1", "11.5.2", "11.6.2", "11.14.1", "12.0.0"]) {
       expect(npmProblem(version), version).toBeNull();
     }
-    for (const version of ["11.4.2", "10.9.3", "9.99.99", "", "npm"]) {
+    for (const version of ["11.5.0", "11.4.2", "10.9.3", "9.99.99", "", "npm"]) {
       expect(npmProblem(version), version).toBe(
-        `npm ${version} cannot publish with Trusted Publishing, which needs npm 11.5.0 or newer`,
+        `npm ${version} cannot publish with Trusted Publishing, which needs npm 11.5.1 or newer`,
       );
     }
   });
