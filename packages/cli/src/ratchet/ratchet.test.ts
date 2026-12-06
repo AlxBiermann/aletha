@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parseBaseline, serializeBaseline } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
@@ -45,6 +46,10 @@ const ENV = Object.fromEntries(
 );
 
 function run(cwd: string, file: string, args: readonly string[], env = ENV) {
+  if (file === BIN) {
+    const result = runCli(args, { cwd, env });
+    return { code: result.status, out: result.stdout + result.stderr };
+  }
   const result = spawnSync(process.execPath, [file, ...args], { cwd, encoding: "utf8", env });
   if (result.error) throw result.error;
   return { code: result.status, out: result.stdout + result.stderr };

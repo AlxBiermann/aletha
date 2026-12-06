@@ -6,9 +6,11 @@
 // date merges, and every other open PR reads `UNKNOWN` twice after a merge, as measured on
 // 2026-11-23.
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
+import { compileFunction } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run } from "../lib/sh.mjs";
 import {
@@ -23,6 +25,47 @@ import {
   updateVerdict,
   viewVerdict,
 } from "./keep-current-run.mjs";
+
+// The stub `gh` of a test's world, answered in this process: `run("gh", …)` of tools/lib/sh.mjs
+// (the one way the ticket tools start `gh`) runs the stub's script here instead of as a Node
+// process per call, 790 of them in this file. `gh` as a process on PATH stays covered by
+// catch-up.test.mjs and keep-current.test.mjs.
+const stub = vi.hoisted(() => ({ bin: null, script: "" }));
+vi.mock("../lib/sh.mjs", async (importOriginal) => {
+  const actual = await importOriginal();
+  const run = (cmd, args, opts) =>
+    cmd === "gh" && stub.bin !== null ? ghInProcess(args) : actual.run(cmd, args, opts);
+  return { ...actual, run };
+});
+
+const stubRequire = createRequire(import.meta.url);
+class StubExit extends Error {
+  constructor(code) {
+    super(`stub gh: exit ${String(code)}`);
+    this.code = code;
+  }
+}
+
+/** The stub's script run for `args`, as `run` reports a child: `{ code, stdout, stderr, out }`. */
+function ghInProcess(args) {
+  const printed = { stdout: "", stderr: "" };
+  const stubProcess = {
+    argv: [process.execPath, join(stub.bin, "gh"), ...args],
+    stdout: { write: (text) => (printed.stdout += text) },
+    stderr: { write: (text) => (printed.stderr += text) },
+    exit: (code) => {
+      throw new StubExit(code);
+    },
+  };
+  try {
+    const script = compileFunction(stub.script, ["require", "process", "__dirname"]);
+    script(stubRequire, stubProcess, stub.bin);
+  } catch (error) {
+    if (!(error instanceof StubExit)) throw error;
+    return { code: error.code, ...printed, out: printed.stdout + printed.stderr };
+  }
+  throw new Error(`stub gh: no exit for ${args.join(" ")}`);
+}
 
 const OWNER = "AlxBiermann";
 const REPO = "o/r";
@@ -68,6 +111,11 @@ beforeEach(() => {
   }
   vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+  // git starts `git maintenance run --auto --detach` after a commit, fetch or merge: a process
+  // that may still write into a world `afterEach` is removing (ENOTEMPTY, seen once for #670).
+  vi.stubEnv("GIT_CONFIG_COUNT", "1");
+  vi.stubEnv("GIT_CONFIG_KEY_0", "maintenance.auto");
+  vi.stubEnv("GIT_CONFIG_VALUE_0", "false");
   for (const role of ["AUTHOR", "COMMITTER"]) {
     vi.stubEnv(`GIT_${role}_NAME`, "probe");
     vi.stubEnv(`GIT_${role}_EMAIL`, "probe@example.invalid");
@@ -75,6 +123,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  stub.bin = null;
   vi.unstubAllEnvs();
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -264,8 +313,8 @@ function github(w, prs, { move = true, ...state } = {}) {
     "const file =",
     `const CI_ROUND = ${JSON.stringify(CI_ROUND)};\nconst file =`,
   );
-  writeFileSync(join(bin, "gh"), script);
-  chmodSync(join(bin, "gh"), 0o755);
+  stub.bin = bin;
+  stub.script = script.replace(/^#!.*\n/, "");
   const file = join(bin, "state.json");
   const rules = [{ type: "pull_request", parameters: { required_review_thread_resolution: true } }];
   const initial = {
@@ -285,7 +334,6 @@ function github(w, prs, { move = true, ...state } = {}) {
     sim,
   };
   writeFileSync(file, JSON.stringify({ ...initial, ...state }));
-  vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH}`);
   const read = () => JSON.parse(readFileSync(file, "utf8"));
   const write = (next) => writeFileSync(file, JSON.stringify(next));
   return { read, write };

@@ -4,7 +4,7 @@ covers:
   - "packages/cli/src/metrics/hotspots*"
   - "packages/cli/src/metrics/index.ts"
   - "packages/cli/src/metrics/git.ts"
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 status: verified
 ---
 

@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/verify-skill/record*"
   - "packages/cli/src/verify-skill/skill-dir*"
   - "fixtures/verify-skill/verify-ok/**"
-last_verified: 2026-12-03
+last_verified: 2026-12-06
 status: verified
 ---
 

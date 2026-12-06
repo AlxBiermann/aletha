@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/gate-workflow*"
   - "packages/cli/src/gate/workflow*"
-last_verified: 2026-11-25
+last_verified: 2026-12-06
 status: verified
 ---
 

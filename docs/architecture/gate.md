@@ -11,8 +11,11 @@
   tree's `node_modules/.bin/prettier`, `eslint` and `depcruise` themselves, `typecheck` and `test`
   run the judge's scripts `tools/gate/checks/typecheck.mjs` (one `tsc --noEmit -p` per
   `packages/*/tsconfig.json`, each red config's output after `<config>:`) and
-  `tools/gate/checks/test.mjs` (vitest with the worker cap of `tools/gate/checks/test-workers.mjs`;
-  a bad `ALETHA_TEST_WORKERS` is red before vitest starts). `dead-code`, `repo-files`, `secrets`
+  `tools/gate/checks/test.mjs` (vitest with the worker count of
+  `tools/gate/checks/test-workers.mjs`, outside CI under the machine-wide lock of
+  `tools/gate/checks/test-lock.mjs`, so one suite runs at a time
+  ([Gates side by side](parallel-work.md)); a bad `ALETHA_TEST_WORKERS` is red before vitest
+  starts). `dead-code`, `repo-files`, `secrets`
   and `actions-pinned` left it in #394: their rows run the judge's
   `tools/gate/checks/<id>.mjs --root "$ALETHA_GATE_ROOT"` on its own, which calls the same
   `check(root)` and prints what `--row` printed ([Security checks](security-checks.md)).

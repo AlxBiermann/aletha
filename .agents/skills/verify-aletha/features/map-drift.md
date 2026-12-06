@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/feature-map*"
   - "packages/cli/src/map/**"
-last_verified: 2026-12-03
+last_verified: 2026-12-06
 status: verified
 ---
 

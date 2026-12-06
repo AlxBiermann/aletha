@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "issue": 670,
+  "reviewer": "omp task (default agent), five rounds: Review670 to Review670Round5",
+  "changedHash": "84daa546706a6e260fc0948a89d5869d1957a6e0aaa88c33065d0f833ac1924f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/test-lock.mjs",
+      "line": 359,
+      "summary": "Two waiters can both take over the same dead holder's lock: the second one, having already judged the lock abandoned, runs `rmSync` on the live lock the first just made, so two suites run side by side (reproduced with injected hooks: both `acquire` calls returned a release); fix by renaming the stale directory to a unique name in one step, going on only if that rename succeeded, then re-checking the pid it held, instead of `rmSync` after a separate check.",
+      "resolution": "wontfix: the window is the microseconds between a waiter's check and its rmSync, the cost is two suites side by side once (time, not a verdict), and a rename with a re-check opens a put-back race of its own; written under Risks in summary.md and in docs/architecture/parallel-work.md"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/test-lock.mjs",
+      "line": 360,
+      "summary": "A row waiting on a live holder prints nothing, so a gate held up behind a hung suite in another worktree ends after 1200 s as a plain `test` timeout with no clue why; fix by writing one line such as `test: waiting for <tmpdir>/aletha-test-lock held by pid N` before the first sleep, so a timed-out row's output names the cause.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/launch.mjs",
+      "line": 207,
+      "summary": "When one phase refuses and the other is green, `mergeOutcomes` exits 1 but stdout still ends in `gate: GREEN` (pinned in launch.test.mjs: stdout `✔ test\\n\\ngate: GREEN\\n`, status 1). Only the combined stream ends with the cause, so `pnpm gate > log` and `gateVerdict`'s `line` show a green verdict for a red run, against the one-command.md claim 'never a green verdict'; fix by leaving out the green side's verdict line, or adding a `gate: RED (<phase>)` line on stdout, on this path.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/cleanup.test.ts",
+      "line": 239,
+      "summary": "`runCli` keeps the CLI's modules loaded across calls. `verify-skill/ps.ts` reads `PS_ENV.PATH` once, when the worker loads it during a file's first `runCli` call, so 'refuses … when ps cannot list the processes' (PATH \"\") passes only because it is the file's first and only `runCli` call: an earlier call would make it fail, and a later call would inherit PATH \"\"; fix by reading PATH when `processTable` runs in ps.ts, or by putting this case back on `spawnSync`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/testing/index.ts",
+      "line": 1805,
+      "summary": "The harness doc says a call sees what a fresh child would, but module-level state, timers and handles left by one command live on into the next call in the same worker. A command that leaves a handle open now returns at once instead of hanging the process, and its late writes or exit code could reach the next call's result; fix by stating this limit in the header, and by having the worker reject or flag a call whose command leaves async work pending, or by starting a fresh worker when the command passed `env`.",
+      "resolution": "wontfix: the header of index.ts now states the limit; a worker that flags pending work or a fresh worker for a call with `env` is not built: nearly every call passes `env`, so that would bring the Node start per call back"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/ratchet.test.ts",
+      "line": 1526,
+      "summary": "The kept `spawnSync` branch for the Stage 0 script lost `if (result.error) throw result.error;`, so a spawn failure there would show up as code null with empty output instead of the error; fix by restoring the throw on that branch only.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/test-lock.mjs",
+      "line": 359,
+      "summary": "On a non-CI Linux machine `os.tmpdir()` is usually the shared sticky `/tmp`: taking over a dead holder's lock that belongs to another user throws `EPERM` from `rmSync`, and the row crashes with a stack trace; fix by putting the user id in the lock name, or by documenting that the lock is per user only on macOS.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/670/summary.md",
+      "line": null,
+      "summary": "The summary says P4 and the Goal 'were reworded (`--criteria-changed`)', but criteria.json still holds the frozen P4 text 'no worker cap' with `changes: []`; fix by saying the change will be recorded by `node tools/ticket.mjs ship --criteria-changed`, and make sure ship is run with that flag.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/test.mjs",
+      "line": 23,
+      "summary": "When the lock directory has no `pid` file yet (a holder between its `mkdir` and its write), the waiting line says `holder pid null`; I reproduced this with a young directory that had no pid. Fix: print `holder pid unknown` (or leave the pid out) when `holder` is null.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/test-workers.test.mjs",
+      "line": 159,
+      "summary": "No test checks that the row itself prints the waiting line. `test-lock.test.mjs` only checks the `waiting` hook, and the test with two rows at once spawns them with `stdio: \"ignore\"`, so dropping the `waiting` callback from `test.mjs` would not fail any test. Fix: capture the two children's stderr in that test and expect exactly one of them to match `^test: waiting for the suite of another gate`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate-exec-time.md",
+      "line": 127,
+      "summary": "This line, and the summary's Changes bullet, still say 28 CLI test files call `runCli`. Since `verify-skill/cleanup.test.ts` went back to `spawnSync`, only 27 test files import `testing/index.ts` (plus `drive-web-harness.ts`). Fix: change the number to 27 in both places.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/test-workers.test.mjs",
+      "line": 168,
+      "summary": "The new check that exactly one row printed the waiting line only holds if the second child reaches `acquire` while the first still holds the lock, a window of about 1 s plus shell start. The older `start end start end` assertion held even without that overlap, so a very slow child start under heavy load could fail this test with no real defect. Fix: make the fake `vitest` wait until the lock directory holds a second waiter, for example by polling for a marker file the test writes after it sees the waiting line, or at least lengthen `sleep 1`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/test-workers.test.mjs",
+      "line": 172,
+      "summary": "In the two-rows test, `{ code: 0, stderr: expect.any(String) }` checks nothing beyond the old `rows.map(({ code }) => code)` assertion, because `stderr` is always a string. Go back to asserting only the codes `[0, 0]`, or say in a comment that the waiting line is pinned by the next test.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -14,9 +13,9 @@ import { join, resolve } from "node:path";
 import { verifyRecordMapText, verifyRunRecordSchema } from "@aletha/core";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import packageJson from "../../package.json" with { type: "json" };
+import { runCli } from "../testing/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const FIXTURES = join(REPO_ROOT, "fixtures/verify-skill");
 const MAP = "features/counter.md";
 const RECORD = "features/counter.run.json";
@@ -61,7 +60,7 @@ function write(parent: string, file: string, text: string): void {
 
 /** Runs `aletha verify <args>` in `cwd`; the whole output, stdout then stderr. */
 function verify(cwd: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, "verify", ...args], { cwd, encoding: "utf8" });
+  const result = runCli(["verify", ...args], { cwd });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 

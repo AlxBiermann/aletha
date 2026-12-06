@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { GateRefusal, runGate } from "./index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -44,11 +45,7 @@ const BUDGET_FIX =
 
 /** Runs `aletha gate run <args>` in `cwd` (default: the repo root). */
 function gateRun(args: string[], cwd = REPO_ROOT) {
-  const result = spawnSync(process.execPath, [BIN, "gate", "run", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: ENV,
-  });
+  const result = runCli(["gate", "run", ...args], { cwd, env: ENV });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 

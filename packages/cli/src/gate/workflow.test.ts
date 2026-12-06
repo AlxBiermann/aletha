@@ -1,12 +1,11 @@
-import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { renderGateWorkflow } from "@aletha/core";
 import { describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = resolve(import.meta.dirname, "../bin.ts");
 const CLI = "node tools/vendor/aletha.mjs";
 const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
 const RESULTS = '"$RUNNER_TEMP/aletha-gate.json"';
@@ -111,10 +110,9 @@ function pullRequestReaches(steps: Step[]): string[] {
 
 /** Runs `aletha gate workflow <args>` from sources; stdout and stderr apart. */
 function workflowCommand(...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, "gate", "workflow", ...args], {
+  const result = runCli(["gate", "workflow", ...args], {
     cwd: REPO_ROOT,
     env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
-    encoding: "utf8",
   });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }

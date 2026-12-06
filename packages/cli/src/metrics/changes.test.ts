@@ -9,13 +9,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { EVIDENCE_ROOT } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { readChanges } from "./changes.ts";
 
-const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const HEADER =
   "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd";
 
@@ -104,11 +103,7 @@ function bundle(issue: number, run: Record<string, unknown> = {}, extra: string[
 }
 
 function metrics(cwd: string, args: readonly string[] = []) {
-  const result = spawnSync(process.execPath, [BIN, "metrics", "changes", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: ENV,
-  });
+  const result = runCli(["metrics", "changes", ...args], { cwd, env: ENV });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 

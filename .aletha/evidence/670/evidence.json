@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 670,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "runCli ends and prints as a process of its own does, also for a command that ends the thread or throws",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/testing/cli.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/670/P1.txt",
+      "sourceHash": "a9a95044c3836389968a1a737f40afe3e2742e2b9c9e06974f84ba0cd5369016",
+      "changeHash": "84daa546706a6e260fc0948a89d5869d1957a6e0aaa88c33065d0f833ac1924f"
+    },
+    {
+      "id": "P2",
+      "claim": "converted CLI tests pass by path",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/ratchet.test.ts packages/cli/src/correct/correct.test.ts packages/cli/src/gate/run-builtin.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/670/P2.txt",
+      "sourceHash": "a9a95044c3836389968a1a737f40afe3e2742e2b9c9e06974f84ba0cd5369016",
+      "changeHash": "84daa546706a6e260fc0948a89d5869d1957a6e0aaa88c33065d0f833ac1924f"
+    },
+    {
+      "id": "P3",
+      "claim": "the test row refuses a bad worker count before anything runs",
+      "command": "ALETHA_TEST_WORKERS=zero node tools/gate/checks/test.mjs --root .",
+      "expectExit": 1,
+      "expectOutput": "^ALETHA_TEST_WORKERS=\"zero\" is not a positive whole number",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/670/P3.txt",
+      "sourceHash": "a9a95044c3836389968a1a737f40afe3e2742e2b9c9e06974f84ba0cd5369016",
+      "changeHash": "84daa546706a6e260fc0948a89d5869d1957a6e0aaa88c33065d0f833ac1924f"
+    },
+    {
+      "id": "P4",
+      "claim": "one suite at a time, 70 % of the cores as workers, real git for the tests",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/test-workers.test.mjs tools/gate/checks/test-lock.test.mjs tools/gate/checks/test-env.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/670/P4.txt",
+      "sourceHash": "a9a95044c3836389968a1a737f40afe3e2742e2b9c9e06974f84ba0cd5369016",
+      "changeHash": "84daa546706a6e260fc0948a89d5869d1957a6e0aaa88c33065d0f833ac1924f"
+    },
+    {
+      "id": "P5",
+      "claim": "the launcher merges the two phases into one report and fails closed",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/launch.test.mjs tools/lib/bundle-callers.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/670/P5.txt",
+      "sourceHash": "a9a95044c3836389968a1a737f40afe3e2742e2b9c9e06974f84ba0cd5369016",
+      "changeHash": "84daa546706a6e260fc0948a89d5869d1957a6e0aaa88c33065d0f833ac1924f"
+    },
+    {
+      "id": "P6",
+      "claim": "the two tools fixtures keep their tests",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/evidence.test.mjs tools/ticket/keep-current-run.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/670/P6.txt",
+      "sourceHash": "a9a95044c3836389968a1a737f40afe3e2742e2b9c9e06974f84ba0cd5369016",
+      "changeHash": "84daa546706a6e260fc0948a89d5869d1957a6e0aaa88c33065d0f833ac1924f"
+    },
+    {
+      "id": "P7",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/670/P7.txt",
+      "sourceHash": "a9a95044c3836389968a1a737f40afe3e2742e2b9c9e06974f84ba0cd5369016",
+      "changeHash": "84daa546706a6e260fc0948a89d5869d1957a6e0aaa88c33065d0f833ac1924f"
+    }
+  ]
+}

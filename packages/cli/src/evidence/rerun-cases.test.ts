@@ -16,6 +16,7 @@ import { pathToFileURL } from "node:url";
 import { serializeEvidenceBundle } from "@aletha/core";
 import type { EvidenceRun } from "@aletha/core";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { branchChangeKey } from "./change-key.ts";
 
 // `node tools/evidence.mjs rerun`, the command agents and CI type, and the product's
@@ -204,7 +205,10 @@ function written(before: Snapshot, after: Snapshot): string[] {
 /** One `rerun` in `repo` by `argv` (Stage 0's or the product's), with what it wrote. */
 function rerun(repo: string, argv: readonly string[]) {
   const before = snapshot(repo);
-  const result = spawnSync(process.execPath, argv, { cwd: repo, encoding: "utf8" });
+  const result =
+    argv[0] === BIN
+      ? runCli(argv.slice(1), { cwd: repo })
+      : spawnSync(process.execPath, argv, { cwd: repo, encoding: "utf8" });
   return {
     code: result.status,
     stdout: result.stdout,

@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { checkQueueFile } from "./check.ts";
 
 // `aletha correct check` on every shared case of `fixtures/corrections/cases.json`, each run on a
@@ -19,7 +20,6 @@ import { checkQueueFile } from "./check.ts";
 // Stage 0's words (`REFUSALS`), which the command kept when #593 swapped the gate row
 // `corrections` to it and deleted Stage 0's check.
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const QUEUE = ".aletha/corrections.jsonl";
 
 interface LineCase {
@@ -179,12 +179,7 @@ function repoWithQueue(content: string | null): string {
 }
 
 function check(cwd: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, "correct", "check", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: ENV,
-  });
-  if (result.error) throw result.error;
+  const result = runCli(["correct", "check", ...args], { cwd, env: ENV });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -281,11 +276,7 @@ describe("correct check: which queue the command reads", () => {
 
   it("correct check refuses when git cannot run, instead of reading the working directory", () => {
     const dir = repoWithQueue(`${line()}\n`);
-    const result = spawnSync(process.execPath, [BIN, "correct", "check"], {
-      cwd: dir,
-      encoding: "utf8",
-      env: { ...ENV, PATH: dir },
-    });
+    const result = runCli(["correct", "check"], { cwd: dir, env: { ...ENV, PATH: dir } });
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toMatch(/^correct: cannot run git: /);

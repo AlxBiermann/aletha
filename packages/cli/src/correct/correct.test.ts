@@ -1,6 +1,8 @@
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  constants,
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -22,11 +24,11 @@ import {
   newCorrections,
   parseCorrectionQueue,
 } from "@aletha/core";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { collectFromHistory } from "./correct.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const QUEUE = ".aletha/corrections.jsonl";
 const [HACK, WORKAROUND, XXX, FIXME] = WORKAROUND_TAGS;
 
@@ -89,13 +91,61 @@ function git(cwd: string, args: readonly string[], date?: string): string {
   return result.stdout.trim();
 }
 
+/**
+ * Repos built once per file by key, with what their builder returned: a test gets a private
+ * clone (`fromTemplate`) instead of running the builder's git commands again.
+ */
+const templates = new Map<string, { dir: string; value: unknown }>();
+afterAll(() => {
+  for (const { dir } of templates.values()) rmSync(dir, { recursive: true, force: true });
+});
+
+/**
+ * Copies the template `key` into the empty dir `dir` and returns its builder's value; on first
+ * use `build(template)` makes the template in a fresh dir.
+ */
+function fromTemplate<T>(key: string, dir: string, build: (template: string) => T): T {
+  let template = templates.get(key);
+  if (template === undefined) {
+    const made = realpathSync(mkdtempSync(join(tmpdir(), "aletha-correct-template-")));
+    template = { dir: made, value: build(made) };
+    templates.set(key, template);
+  }
+  cpSync(template.dir, dir, {
+    recursive: true,
+    mode: constants.COPYFILE_FICLONE,
+    verbatimSymlinks: true,
+    preserveTimestamps: true,
+  });
+  // The copy's files have new inodes: one refresh, or git takes every tracked file as changed.
+  if (existsSync(join(dir, ".git", "index"))) git(dir, ["update-index", "-q", "--refresh"]);
+  return structuredClone(template.value) as T;
+}
+
+/** A temp git repo on `branch` with auto-maintenance off, built in `dir`. */
+function initRepo(dir: string, branch = "main"): void {
+  fromTemplate(`repo:${branch}`, dir, (template) => {
+    git(template, ["init", "-q", "-b", branch]);
+    git(template, ["config", "gc.auto", "0"]);
+    git(template, ["config", "maintenance.auto", "false"]);
+  });
+}
+
 /** A temp git repo on `branch` with auto-maintenance off. */
 function tempRepo(branch = "main"): string {
   const dir = tempDir();
-  git(dir, ["init", "-q", "-b", branch]);
-  git(dir, ["config", "gc.auto", "0"]);
-  git(dir, ["config", "maintenance.auto", "false"]);
+  initRepo(dir, branch);
   return dir;
+}
+
+/** A temp repo cloned from the template `key`, which `build(dir)` makes in a fresh repo. */
+function templateRepo<T>(key: string, build: (dir: string) => T): { dir: string; value: T } {
+  const dir = tempDir();
+  const value = fromTemplate(key, dir, (template) => {
+    initRepo(template);
+    return build(template);
+  });
+  return { dir, value };
 }
 
 /** Writes `files` (path → content) in `dir`, commits them all at `date`, returns the SHA. */
@@ -116,12 +166,7 @@ function revert(dir: string, sha: string, date: string): string {
 }
 
 function aletha(cwd: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, "correct", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: ENV,
-  });
-  if (result.error) throw result.error;
+  const result = runCli(["correct", ...args], { cwd, env: ENV });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -293,13 +338,17 @@ describe("aletha correct add", () => {
 describe("aletha correct collect: reverts", () => {
   /** base and change in 2020, their revert in 2020; change and its revert in 2026. */
   function revertRepo() {
-    const repo = tempRepo();
-    commit(repo, "base", "2020-01-01T10:00:00Z", { "src/app.js": "a\n" });
-    const old = commit(repo, "old change", "2020-01-02T10:00:00Z", { "src/app.js": "a\nb\n" });
-    const oldRevert = revert(repo, old, "2020-01-03T10:00:00Z");
-    const change = commit(repo, "feat: change", "2026-11-01T10:00:00Z", { "src/app.js": "a\nc\n" });
-    const newRevert = revert(repo, change, "2026-11-02T10:00:00Z");
-    return { repo, oldRevert, newRevert };
+    const { dir: repo, value } = templateRepo("reverts", (dir) => {
+      commit(dir, "base", "2020-01-01T10:00:00Z", { "src/app.js": "a\n" });
+      const old = commit(dir, "old change", "2020-01-02T10:00:00Z", { "src/app.js": "a\nb\n" });
+      const oldRevert = revert(dir, old, "2020-01-03T10:00:00Z");
+      const change = commit(dir, "feat: change", "2026-11-01T10:00:00Z", {
+        "src/app.js": "a\nc\n",
+      });
+      const newRevert = revert(dir, change, "2026-11-02T10:00:00Z");
+      return { oldRevert, newRevert };
+    });
+    return { repo, ...value };
   }
 
   it("P2: adds exactly one entry for the revert since the date, and none on a second run", () => {
@@ -479,25 +528,27 @@ describe("aletha correct collect: workaround comments", () => {
    * (one trailing code) and a line that only mentions a tag; then a reverted unrelated change.
    */
   function commentRepo() {
-    const repo = tempRepo();
-    commit(repo, "base", "2020-01-01T10:00:00Z", {
-      "src/app.js": `const a = 1;\n// ${FIXME}: old\n`,
-      "docs/read me.md": "# Title\n",
+    const { dir: repo, value } = templateRepo("comments", (dir) => {
+      commit(dir, "base", "2020-01-01T10:00:00Z", {
+        "src/app.js": `const a = 1;\n// ${FIXME}: old\n`,
+        "docs/read me.md": "# Title\n",
+      });
+      const added = commit(dir, "feat: add workarounds", "2026-11-01T10:00:00Z", {
+        "src/app.js": [
+          "const a = 1;",
+          `  run(); // ${HACK}: retry twice`,
+          `/* ${WORKAROUND} for the old parser */`,
+          `const label = "${XXX} is a mentioned word";`,
+          "",
+        ].join("\n"),
+        "docs/read me.md": `# Title\n<!-- ${XXX}: rewrite -->\n`,
+        "run.sh": `#!/bin/sh\n# ${FIXME} quote the path\n`,
+      });
+      const other = commit(dir, "feat: other", "2026-11-02T10:00:00Z", { "other.txt": "x\n" });
+      const reverted = revert(dir, other, "2026-11-03T10:00:00Z");
+      return { added, reverted };
     });
-    const added = commit(repo, "feat: add workarounds", "2026-11-01T10:00:00Z", {
-      "src/app.js": [
-        "const a = 1;",
-        `  run(); // ${HACK}: retry twice`,
-        `/* ${WORKAROUND} for the old parser */`,
-        `const label = "${XXX} is a mentioned word";`,
-        "",
-      ].join("\n"),
-      "docs/read me.md": `# Title\n<!-- ${XXX}: rewrite -->\n`,
-      "run.sh": `#!/bin/sh\n# ${FIXME} quote the path\n`,
-    });
-    const other = commit(repo, "feat: other", "2026-11-02T10:00:00Z", { "other.txt": "x\n" });
-    const reverted = revert(repo, other, "2026-11-03T10:00:00Z");
-    return { repo, added, reverted };
+    return { repo, ...value };
   }
 
   it("P4: adds one entry per added tagged comment line, sources <sha>:<path>:<line>, and none on a second run", () => {
@@ -627,12 +678,13 @@ describe("aletha correct collect: review record", () => {
 
   /** base (2020), then on 2026-11-22 a record with a major, a nit and a blocker, an unparsable one and a tagged transcript line. */
   function reviewRepo() {
-    const repo = tempRepo();
-    commit(repo, "base", "2020-01-01T10:00:00Z", { "src/a.ts": "a\n" });
-    const added = commit(repo, "feat: a (#7)", "2026-11-22T10:00:00Z", {
-      [RECORD]: review(7, [major, nit, blocker]),
-      ".aletha/evidence/8/review.json": review(8, [unresolved]),
-      ".aletha/evidence/7/P1.txt": `x(); // ${HACK}: quoted in a transcript\n`,
+    const { dir: repo, value: added } = templateRepo("review", (dir) => {
+      commit(dir, "base", "2020-01-01T10:00:00Z", { "src/a.ts": "a\n" });
+      return commit(dir, "feat: a (#7)", "2026-11-22T10:00:00Z", {
+        [RECORD]: review(7, [major, nit, blocker]),
+        ".aletha/evidence/8/review.json": review(8, [unresolved]),
+        ".aletha/evidence/7/P1.txt": `x(); // ${HACK}: quoted in a transcript\n`,
+      });
     });
     return { repo, added };
   }
@@ -758,20 +810,32 @@ describe("aletha correct collect: former evidence root", () => {
 
   /** Two tickets' records under the former root, a commit that moves the root, one ticket after. */
   function movedHistory() {
-    const dir = tempRepo();
-    commit(dir, "root", "2026-11-02T09:00:00Z", { "a.txt": "a\n" });
-    const one = commit(dir, "feat: a (#1)", "2026-11-03T09:00:00Z", recordUnder(FORMER, 1));
-    const two = commit(dir, "feat: b (#2)", "2026-11-04T09:00:00Z", recordUnder(FORMER, 2));
-    const queuedBefore = collectFromHistory(dir, SINCE, {
-      github: null,
-      skipPaths: new Set(),
-      roots: [FORMER],
-    }).entries;
-    rmSync(join(dir, ".former"), { recursive: true });
-    const moved = { ...recordUnder(EVIDENCE_ROOT, 1), ...recordUnder(EVIDENCE_ROOT, 2) };
-    const move = commit(dir, "chore: move the evidence root (#3)", "2026-11-05T09:00:00Z", moved);
-    const four = commit(dir, "feat: d (#4)", "2026-11-06T09:00:00Z", recordUnder(EVIDENCE_ROOT, 4));
-    return { dir, one, two, move, four, queuedBefore };
+    const { dir, value } = templateRepo("moved", (template) => {
+      commit(template, "root", "2026-11-02T09:00:00Z", { "a.txt": "a\n" });
+      const one = commit(template, "feat: a (#1)", "2026-11-03T09:00:00Z", recordUnder(FORMER, 1));
+      const two = commit(template, "feat: b (#2)", "2026-11-04T09:00:00Z", recordUnder(FORMER, 2));
+      const queuedBefore = collectFromHistory(template, SINCE, {
+        github: null,
+        skipPaths: new Set(),
+        roots: [FORMER],
+      }).entries;
+      rmSync(join(template, ".former"), { recursive: true });
+      const moved = { ...recordUnder(EVIDENCE_ROOT, 1), ...recordUnder(EVIDENCE_ROOT, 2) };
+      const move = commit(
+        template,
+        "chore: move the evidence root (#3)",
+        "2026-11-05T09:00:00Z",
+        moved,
+      );
+      const four = commit(
+        template,
+        "feat: d (#4)",
+        "2026-11-06T09:00:00Z",
+        recordUnder(EVIDENCE_ROOT, 4),
+      );
+      return { one, two, move, four, queuedBefore };
+    });
+    return { dir, ...value };
   }
 
   it("former evidence root: a move queues nothing, findings stay with the commits that added them", () => {
@@ -942,12 +1006,14 @@ describe("aletha correct collect --github", () => {
    * the snapshot nor the policy is committed: `collect` reads them from the working tree.
    */
   function fixtureRepo(origin = "git@github.com:acme/widgets.git") {
-    const repo = tempRepo();
-    commit(repo, "base", "2026-11-01T10:00:00Z", { "src/app.js": "a\n" });
-    const change = commit(repo, "feat: change", "2026-11-11T10:00:00Z", { "src/app.js": "b\n" });
-    const reverted = revert(repo, change, "2026-11-11T11:00:00Z");
-    git(repo, ["remote", "add", "origin", origin]);
-    withFixture(repo);
+    const { dir: repo, value: reverted } = templateRepo(`fixture:${origin}`, (dir) => {
+      commit(dir, "base", "2026-11-01T10:00:00Z", { "src/app.js": "a\n" });
+      const change = commit(dir, "feat: change", "2026-11-11T10:00:00Z", { "src/app.js": "b\n" });
+      const sha = revert(dir, change, "2026-11-11T11:00:00Z");
+      git(dir, ["remote", "add", "origin", origin]);
+      withFixture(dir);
+      return sha;
+    });
     return { repo, reverted };
   }
 
@@ -1076,10 +1142,11 @@ describe("aletha correct collect --github", () => {
    * main`) holding the fixture and a one-line queue; `change` edits it first.
    */
   function refusingRepo(change: (dir: string) => void, origin = "git@github.com:acme/widgets.git") {
-    const repo = tempRepo();
-    git(repo, ["remote", "add", "origin", origin]);
-    withFixture(repo);
-    writeFileSync(join(repo, QUEUE), `${entry("flaky-test", SOURCE)}\n`);
+    const { dir: repo } = templateRepo(`refusing:${origin}`, (dir) => {
+      git(dir, ["remote", "add", "origin", origin]);
+      withFixture(dir);
+      writeFileSync(join(dir, QUEUE), `${entry("flaky-test", SOURCE)}\n`);
+    });
     change(repo);
     return repo;
   }

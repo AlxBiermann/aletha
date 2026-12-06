@@ -3,13 +3,64 @@
 // pattern of `tools/ticket/catch-up.test.mjs`) that logs every call.
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
+import { compileFunction } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { changeKey } from "../lib/change-key.mjs";
 import { run } from "../lib/sh.mjs";
 import { Refusal } from "./github.mjs";
 import { catchUpOf, keepCurrent, keepCurrentArgs, qualify } from "./keep-current.mjs";
+
+// The stub `gh` of a test's world, answered in this process: `run("gh", …)` of tools/lib/sh.mjs
+// (the one way the ticket tools start `gh`) runs the stub's script here instead of as a Node
+// process per call. One test (`ghAsProcess`) keeps `gh` as a process on PATH.
+const stub = vi.hoisted(() => ({ bin: null, script: "" }));
+vi.mock("../lib/sh.mjs", async (importOriginal) => {
+  const actual = await importOriginal();
+  const run = (cmd, args, opts) =>
+    cmd === "gh" && stub.bin !== null ? ghInProcess(args) : actual.run(cmd, args, opts);
+  return { ...actual, run };
+});
+
+const stubRequire = createRequire(import.meta.url);
+class StubExit extends Error {
+  constructor(code) {
+    super(`stub gh: exit ${String(code)}`);
+    this.code = code;
+  }
+}
+
+/** The stub's script run for `args`, as `run` reports a child: `{ code, stdout, stderr, out }`. */
+function ghInProcess(args) {
+  const printed = { stdout: "", stderr: "" };
+  const stubProcess = {
+    argv: [process.execPath, join(stub.bin, "gh"), ...args],
+    stdout: { write: (text) => (printed.stdout += text) },
+    stderr: { write: (text) => (printed.stderr += text) },
+    exit: (code) => {
+      throw new StubExit(code);
+    },
+  };
+  try {
+    const script = compileFunction(stub.script, ["require", "process", "__dirname"]);
+    script(stubRequire, stubProcess, stub.bin);
+  } catch (error) {
+    if (!(error instanceof StubExit)) throw error;
+    return { code: error.code, ...printed, out: printed.stdout + printed.stderr };
+  }
+  throw new Error(`stub gh: no exit for ${args.join(" ")}`);
+}
+
+/** Puts the installed stub on PATH as an executable and stops answering it in this process. */
+function ghAsProcess() {
+  const file = join(stub.bin, "gh");
+  writeFileSync(file, STUB_GH);
+  chmodSync(file, 0o755);
+  vi.stubEnv("PATH", `${stub.bin}${delimiter}${process.env.PATH}`);
+  stub.bin = null;
+}
 
 const OWNER = "AlxBiermann";
 const REPO = "o/r";
@@ -70,6 +121,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  stub.bin = null;
   vi.unstubAllEnvs();
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -405,13 +457,12 @@ done(1, "", "stub gh: unexpected call: " + args.join(" "));
 function stubGh(w, state) {
   const bin = join(w.dir, "bin");
   mkdirSync(bin);
-  writeFileSync(join(bin, "gh"), STUB_GH);
-  chmodSync(join(bin, "gh"), 0o755);
+  stub.bin = bin;
+  stub.script = STUB_GH.replace(/^#!.*\n/, "");
   const file = join(bin, "state.json");
   const initial = { redIssues: [], views: {}, unknownReads: {}, checks: {}, reviews: {} };
   const rules = [{ type: "pull_request", parameters: { required_review_thread_resolution: true } }];
   writeFileSync(file, JSON.stringify({ ...initial, rules, threads: {}, calls: [], ...state }));
-  vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH}`);
   return () => JSON.parse(readFileSync(file, "utf8"));
 }
 
@@ -576,6 +627,8 @@ describe("dry run: reads only, in a fixed order", () => {
   it("a read that fails stops the whole run and prints no PR line", () => {
     const w = world();
     fivePrs(w);
+    // The one test of this file with `gh` as a process on PATH: reads, then a failing one.
+    ghAsProcess();
     const { said, error } = command(w, ["--dry-run", "3", "404"]);
     expect(error).toBeInstanceOf(Refusal);
     expect(error.message).toMatch(/^gh pr view 404 -R o\/r --json number,state/);
