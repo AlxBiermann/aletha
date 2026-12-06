@@ -1,10 +1,18 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  constants,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { runCli } from "../testing/index.ts";
 import {
   RATCHET_ESLINT_CONFIG_PATH,
@@ -108,29 +116,63 @@ function bundle(issue: number): Files {
   };
 }
 
-/** An empty repository on `main` with its root commit on 11-01. */
-function repo(): string {
-  const dir = tempDir();
+/** Makes `dir` an empty repository on `main` with its root commit on 11-01. */
+function buildRepo(dir: string): void {
   git(dir, ["init", "-q", "-b", "main"]);
   git(dir, ["config", "gc.auto", "0"]);
   git(dir, ["config", "maintenance.auto", "false"]);
   commit(dir, "root", "2026-11-01T09:00:00Z");
-  return dir;
 }
 
-/**
- * Root; `feat: a (#1)` with a passing bundle on 11-02; `feat: b (#2)` without one on 11-03; its
- * revert on 11-05; the re-land of b on 11-07.
- */
-function history(): string {
-  const dir = repo();
+/** Builds `history()`'s repository in `dir`. */
+function buildHistory(dir: string): void {
+  buildRepo(dir);
   commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", bundle(1));
   const b = commit(dir, "feat: b (#2)", "2026-11-03T23:59:59Z", { "b.txt": "b\n" });
   git(dir, ["revert", "--no-edit", b], "2026-11-05T00:00:00Z");
   const revert = git(dir, ["rev-parse", "HEAD"]);
   git(dir, ["revert", "--no-edit", revert], "2026-11-07T09:00:00Z");
-  return dir;
 }
+
+const templates: string[] = [];
+afterAll(() => {
+  for (const dir of templates.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+/**
+ * A builder that runs `build` once per file into a template and gives each call a private copy
+ * of it: the git starts of a build are most of a test's time.
+ */
+function templated(build: (dir: string) => void): () => string {
+  let template: string | undefined;
+  return () => {
+    if (template === undefined) {
+      const base = realpathSync(mkdtempSync(join(tmpdir(), "aletha-level-template-")));
+      templates.push(base);
+      build(base);
+      template = base;
+    }
+    const dir = tempDir();
+    cpSync(template, dir, {
+      recursive: true,
+      mode: constants.COPYFILE_FICLONE,
+      verbatimSymlinks: true,
+      preserveTimestamps: true,
+    });
+    // The copy's files have new inodes: one refresh, or every later git call hashes the tree again.
+    git(dir, ["update-index", "-q", "--refresh"]);
+    return dir;
+  };
+}
+
+/** An empty repository on `main` with its root commit on 11-01. */
+const repo = templated(buildRepo);
+
+/**
+ * Root; `feat: a (#1)` with a passing bundle on 11-02; `feat: b (#2)` without one on 11-03; its
+ * revert on 11-05; the re-land of b on 11-07.
+ */
+const history = templated(buildHistory);
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;

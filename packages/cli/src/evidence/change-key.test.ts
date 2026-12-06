@@ -1,6 +1,8 @@
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  constants,
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -12,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { staleReason } from "@aletha/core";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { branchChangeKey } from "./change-key.ts";
 
 // The product's change key against Stage 0's (`tools/lib/change-key.mjs`, #263) on small git
@@ -60,6 +62,18 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
+/** Built repos by their `files`: each `repo` call with the same files clones one. */
+const templates = new Map<string, string>();
+afterAll(() => {
+  for (const dir of templates.values()) rmSync(dir, { recursive: true, force: true });
+});
+const CLONE = {
+  recursive: true,
+  mode: constants.COPYFILE_FICLONE,
+  verbatimSymlinks: true,
+  preserveTimestamps: true,
+} as const;
+
 function git(...args: string[]): { status: number | null; stdout: string } {
   const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
   return { status: result.status, stdout: result.stdout };
@@ -94,12 +108,27 @@ function replace(path: string, at: number, row: string): void {
 function repo(files: Record<string, string | Buffer>): void {
   root = mkdtempSync(join(tmpdir(), "aletha-change-key-"));
   dirs.push(root);
+  const key = JSON.stringify(
+    Object.entries(files).map(([path, content]) =>
+      typeof content === "string" ? [path, content] : [path, null, content.toString("base64")],
+    ),
+  );
+  const template = templates.get(key);
+  if (template !== undefined) {
+    cpSync(template, root, CLONE);
+    // The copy's files have new inodes: one refresh, or git takes every file as changed.
+    gitOk("update-index", "-q", "--refresh");
+    return;
+  }
   gitOk("init", "-q", "-b", "main");
   for (const [path, content] of Object.entries(files)) write(path, content);
   gitOk("add", "-A");
   gitOk("commit", "-q", "-m", "base");
   gitOk("update-ref", ORIGIN_MAIN, "main");
   gitOk("switch", "-q", "-c", "agent/1-probe");
+  const copy = mkdtempSync(join(tmpdir(), "aletha-change-key-template-"));
+  cpSync(root, copy, CLONE);
+  templates.set(key, copy);
 }
 
 /** Commits what `edit()` writes (an empty commit when it changes nothing). */

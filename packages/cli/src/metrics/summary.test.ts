@@ -1,9 +1,17 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  constants,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { SUMMARY_DECIMALS } from "@aletha/core";
 import type { SummaryColumn } from "@aletha/core";
 import { runCli } from "../testing/index.ts";
@@ -86,12 +94,8 @@ function bundle(issue: number) {
   };
 }
 
-/**
- * Root; `feat: a (#1)` with a passing bundle on 11-02; `feat: b (#2)` without one on 11-03; its
- * revert on 11-05; an unresolved `Revert "feat: z"` on 11-06; the re-land of b on 11-07.
- */
-function history(): string {
-  const dir = tempDir();
+/** Builds `history()`'s repository in `dir`. */
+function buildHistory(dir: string): void {
   git(dir, ["init", "-q", "-b", "main"]);
   git(dir, ["config", "gc.auto", "0"]);
   git(dir, ["config", "maintenance.auto", "false"]);
@@ -102,6 +106,33 @@ function history(): string {
   const revert = git(dir, ["rev-parse", "HEAD"]);
   commit(dir, 'Revert "feat: z"', "2026-11-06T09:00:00Z", { "z.txt": "z\n" });
   git(dir, ["revert", "--no-edit", revert], "2026-11-07T09:00:00Z");
+}
+
+/** Built once per file by the first `history()`; each call gets a private copy. */
+let historyTemplate: string | undefined;
+afterAll(() => {
+  if (historyTemplate !== undefined) rmSync(historyTemplate, { recursive: true, force: true });
+});
+
+/**
+ * Root; `feat: a (#1)` with a passing bundle on 11-02; `feat: b (#2)` without one on 11-03; its
+ * revert on 11-05; an unresolved `Revert "feat: z"` on 11-06; the re-land of b on 11-07.
+ */
+function history(): string {
+  if (historyTemplate === undefined) {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), "aletha-summary-template-")));
+    buildHistory(base);
+    historyTemplate = base;
+  }
+  const dir = tempDir();
+  cpSync(historyTemplate, dir, {
+    recursive: true,
+    mode: constants.COPYFILE_FICLONE,
+    verbatimSymlinks: true,
+    preserveTimestamps: true,
+  });
+  // The copy's files have new inodes: one refresh, or every later git call hashes the tree again.
+  git(dir, ["update-index", "-q", "--refresh"]);
   return dir;
 }
 
