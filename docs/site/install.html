@@ -132,9 +132,11 @@
           <p>
             The files <code>init</code> writes call the CLI the package manager's way, such as
             <code>pnpm exec aletha</code>, and its ratchet config imports
-            <code>eslint-plugin-aletha</code>. Add both packages as development dependencies so
-            hooks and CI find them, for example
-            <code>pnpm add -D aletha eslint-plugin-aletha</code>.
+            <code>eslint-plugin-aletha</code>. Add the dev dependencies <code>init</code> prints in
+            its next steps so hooks and CI find them: <code>aletha</code>, <code>eslint</code> and
+            <code>eslint-plugin-aletha</code>, and <code>typescript-eslint</code> in a TypeScript
+            repository, for example
+            <code>pnpm add -D aletha eslint eslint-plugin-aletha typescript-eslint</code>.
           </p>
         </section>
 

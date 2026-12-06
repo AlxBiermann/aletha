@@ -3,7 +3,7 @@
 // Reads the pushed tag from `GITHUB_REF_NAME` and refuses (exit 1, `::error::release: …`) a tag
 // that is not `v<major>.<minor>.<patch>`, a tag whose version differs from
 // `packages/cli/package.json`'s (naming both), a checked-out commit that is not on `origin/main`
-// (fetched first), and an npm older than 11.5, which cannot publish with Trusted Publishing.
+// (fetched first), and an npm older than 11.5.1, which cannot publish with Trusted Publishing.
 // Exit 0 with one `release:` line otherwise.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,8 +11,8 @@ import { ROOT, run } from "../lib/sh.mjs";
 
 const MANIFEST = "packages/cli/package.json";
 const TAG = /^v(\d+\.\d+\.\d+)$/;
-/** The first npm that publishes with an OIDC token instead of an npm token (11.5.0). */
-const TRUSTED_NPM = "11.5.0";
+/** The first npm that publishes with an OIDC token instead of an npm token (docs.npmjs.com/trusted-publishers). */
+const TRUSTED_NPM = "11.5.1";
 /** A version `major.minor.patch` as one comparable number. Pure. */
 const rank = ([major, minor, patch]) => (major * 1000 + minor) * 1000 + patch;
 

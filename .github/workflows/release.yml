@@ -41,7 +41,7 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile --ignore-scripts
       # Exit 1 naming both versions for a tag other than v<packages/cli/package.json's version>,
-      # and for a commit that is not on origin/main or an npm older than 11.5.
+      # and for a commit that is not on origin/main or an npm older than 11.5.1.
       - name: Refuse a tag that is not the package version on main
         run: node tools/ci/release-version.mjs
       - name: Build both packages

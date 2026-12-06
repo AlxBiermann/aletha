@@ -52,13 +52,13 @@
   `.github/workflows/release.yml`, and nothing else does (`on: push: tags: ["v*"]`). Its one job
   has `contents: read` and `id-token: write` and no other permission, and the repository holds no
   npm token: npm Trusted Publishing exchanges the job's OIDC token for the publish, which needs
-  npm 11.5 or newer (the npm of Node 24 from `.nvmrc`). The job checks out the tagged commit with
+  npm 11.5.1 or newer (the npm of Node 24 from `.nvmrc`). The job checks out the tagged commit with
   its history, installs with `pnpm install --frozen-lockfile --ignore-scripts` (no dependency
   cache), then:
   1. `node tools/ci/release-version.mjs` refuses (exit 1, `::error::release: …`) a tag that is not
      `v<major>.<minor>.<patch>`, a tag whose version differs from `packages/cli/package.json`'s
      (naming both), a commit that is not on `origin/main` (fetched first), and an npm older than
-     11.5. Nothing is built then.
+     11.5.1. Nothing is built then.
   2. `node tools/package.mjs --out dist/npm` builds both packages, and the pack tests
      (`pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs`) run.
   3. `npm publish --provenance --access public` in `dist/npm/aletha`, then in
@@ -70,14 +70,20 @@
   and runs `release-version.mjs` in a scratch git repository with an `origin`. Every action is
   pinned to the commit `gate.yml` uses.
 
-- **Owner steps for the first release.** Once, on npmjs.com, for each of `aletha` and
-  `eslint-plugin-aletha`: the package's Settings, Trusted Publisher, GitHub Actions, with
-  organization or user `AlxBiermann`, repository `aletha`, workflow filename `release.yml` and no
-  environment. Then, on an up-to-date `main` whose `packages/cli/package.json` says `0.1.0`:
+- **Owner steps for the first release** ([npm's trusted publishing](https://docs.npmjs.com/trusted-publishers)).
+  1. On npmjs.com, for `aletha`: the package's Settings, section Trusted Publisher, under "Select
+     your publisher" the GitHub Actions button, with organization or user `AlxBiermann`,
+     repository `aletha`, workflow filename `release.yml`, environment name left empty, and under
+     Allowed actions `npm publish` ticked. A configuration created after 2026-09-03 allows only
+     `npm stage publish` unless that box is ticked, and the workflow runs `npm publish`.
+  2. The same for `eslint-plugin-aletha`, `npm publish` ticked again.
+  3. Within 2 days of step 1: npm lets a new trusted publisher configuration expire when its first
+     successful publish does not come within 2 days (then delete it and create it again). On an
+     up-to-date `main` whose `packages/cli/package.json` says `0.1.0`:
 
-  ```sh
-  git tag v0.1.0 && git push origin v0.1.0
-  ```
+     ```sh
+     git tag v0.1.0 && git push origin v0.1.0
+     ```
 
   The run's log names both published versions; `npm view aletha version` prints `0.1.0` after it.
 

@@ -103,8 +103,10 @@ npx aletha init
 ```
 
 The files `init` writes call the CLI the package manager's way (`pnpm exec aletha`) and its ratchet
-config imports `eslint-plugin-aletha`, so add both packages as development dependencies, for
-example `pnpm add -D aletha eslint-plugin-aletha`. A tag `v<version>` on `main` publishes both
+config imports `eslint-plugin-aletha`, so add the dev dependencies `init` prints in its next steps:
+`aletha`, `eslint` and `eslint-plugin-aletha`, and `typescript-eslint` in a TypeScript repository,
+for example `pnpm add -D aletha eslint eslint-plugin-aletha typescript-eslint`. A tag `v<version>`
+on `main` publishes both
 packages from GitHub Actions with npm provenance
 ([docs/architecture/release.md](docs/architecture/release.md)). Until `npm view aletha version`
 prints `0.1.0` or newer, the names hold placeholder packages: use Local usage below.
