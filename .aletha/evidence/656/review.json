@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "issue": 656,
+  "reviewer": "omp task Review656",
+  "changedHash": "37e54fd5386ecb187756845bf2b4203de690a7cc94728c1547ede654f95f5c02",
+  "verdict": "approve",
+  "findings": [
+    {"severity": "minor", "file": "tools/ticket/commands/ship-evidence.mjs", "line": null, "summary": "usage record ran with no timeout, and a timeout or spawn error lost its reason", "resolution": "fixed"},
+    {"severity": "nit", "file": "tools/ticket/commands/scenarios.test.mjs", "line": null, "summary": "Stub's no-session case used exit 1; two warning branches were untested", "resolution": "fixed"},
+    {"severity": "nit", "file": "docs/architecture/promote.md", "line": null, "summary": "The allow-list in promote.md did not list usage record and was incomplete", "resolution": "fixed"}
+  ]
+}

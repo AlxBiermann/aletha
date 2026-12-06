@@ -2,6 +2,7 @@
 // recorded criteria change, the owner's summary, the PR's evidence section, and the gate.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { runBundle } from "../../lib/bundle.mjs";
 import { criteriaPath, readBundle, readSummary, runFailure } from "../../lib/evidence-bundle.mjs";
 import { changedFiles } from "../../lib/git.mjs";
 import { ROOT, run } from "../../lib/sh.mjs";
@@ -110,7 +111,34 @@ function recordChange(n, body, reason) {
   say(`ship: criteria change recorded in ${criteriaPath(n)}: ${reason}`);
 }
 
-/** (3) evidence re-run, a criteria change recorded, both committed */
+/** How long `usage record` may take before `ship` ends it (exit 124) and goes on. */
+const USAGE_TIMEOUT_MS = 30_000;
+
+/**
+ * The warning lines of a `usage record` run (the bundle runner's result): its stderr lines; with empty
+ * stderr and a non-zero exit, its output with the runner's note (a timeout, a spawn error), or
+ * the exit code; the missing bundle. Pure.
+ */
+export function usageWarnings(usage) {
+  if ("missing" in usage) return [usage.missing];
+  const exited = usage.code === 0 ? "" : usage.out.trim() || `exited ${String(usage.code)}`;
+  return (usage.stderr.trimEnd() || exited).split("\n").filter(Boolean);
+}
+
+/**
+ * Records the token usage of this work tree's sessions since their last stop into the ticket's
+ * usage file with the vendored `usage record` (#640, #656), so the evidence commit carries it.
+ * A missing usage line must not block a merge: each warning line is printed as `ship: usage: `
+ * and `ship` goes on whatever the exit code.
+ */
+function recordUsage() {
+  const usage = runBundle(["usage", "record", "--allow-none"], ROOT, ROOT, {
+    timeout: USAGE_TIMEOUT_MS,
+  });
+  for (const line of usageWarnings(usage)) say(`ship: usage: ${line}`);
+}
+
+/** (3) evidence re-run, a criteria change recorded, the sessions' usage, all committed */
 export function rerunEvidence(s, criteriaChange) {
   const { n, evidenceDir } = s;
   say("ship: re-running evidence");
@@ -123,6 +151,7 @@ export function rerunEvidence(s, criteriaChange) {
     );
   }
   if (criteriaChange !== undefined) recordChange(n, s.issue.body ?? "", criteriaChange);
+  recordUsage();
   if (gitOk(["status", "--porcelain", "-uall", "--", evidenceDir]).trim()) {
     gitOk(["add", "-A", "--", evidenceDir]);
     gitOk(["commit", "-m", `chore(evidence): #${n}`, "--", evidenceDir]);

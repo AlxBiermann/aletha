@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "issue": 656,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "ship runs usage record before the evidence commit and that commit holds the line; a failing usage record warns and ship continues",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/commands/ship-gate.test.mjs tools/ticket/commands/scenarios.test.mjs -t usage",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/656/P1.txt",
+      "sourceHash": "5f70899e0827bd29ae0e3182a124e1ac7f349bae0ef88f1ca68c9a3ae5a26947",
+      "changeHash": "37e54fd5386ecb187756845bf2b4203de690a7cc94728c1547ede654f95f5c02"
+    },
+    {
+      "id": "P2",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/656/P2.txt",
+      "sourceHash": "5f70899e0827bd29ae0e3182a124e1ac7f349bae0ef88f1ca68c9a3ae5a26947",
+      "changeHash": "37e54fd5386ecb187756845bf2b4203de690a7cc94728c1547ede654f95f5c02"
+    }
+  ]
+}
