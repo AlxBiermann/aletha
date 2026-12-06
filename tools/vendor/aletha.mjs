@@ -6,7 +6,7 @@ import path, { basename, delimiter, dirname, isAbsolute, join, parse, posix, rel
 import fs, { accessSync, appendFileSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import process$1 from "node:process";
 import { stripVTControlCharacters } from "node:util";
-import { constants as constants$1, tmpdir } from "node:os";
+import { constants as constants$1, homedir, tmpdir } from "node:os";
 import { createHash, randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { request } from "node:http";
@@ -2962,7 +2962,7 @@ new Command();
 // packages/cli/package.json
 var package_default = {
 	name: "@aletha/cli",
-	version: "0.0.0",
+	version: "0.1.0",
 	"private": true,
 	license: "Apache-2.0",
 	type: "module",
@@ -3092,7 +3092,7 @@ function slugify(input) {
 	return input.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
 }
 const captureStackTrace = "captureStackTrace" in Error ? Error.captureStackTrace : (..._args) => {};
-function isObject$2(data) {
+function isObject$3(data) {
 	return typeof data === "object" && data !== null && !Array.isArray(data);
 }
 const allowsEval = /* @__PURE__*/ cached(() => {
@@ -3106,12 +3106,12 @@ const allowsEval = /* @__PURE__*/ cached(() => {
 	}
 });
 function isPlainObject(o) {
-	if (isObject$2(o) === false) return false;
+	if (isObject$3(o) === false) return false;
 	const ctor = o.constructor;
 	if (ctor === void 0) return true;
 	if (typeof ctor !== "function") return true;
 	const prot = ctor.prototype;
-	if (isObject$2(prot) === false) return false;
+	if (isObject$3(prot) === false) return false;
 	if (Object.prototype.hasOwnProperty.call(prot, "isPrototypeOf") === false) return false;
 	return true;
 }
@@ -3978,7 +3978,7 @@ const dateSource = `(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468
 function anchor(source) {
 	return new RegExp(`^${source}$`);
 }
-const date$1 = /*@__PURE__*/ anchor(dateSource);
+const date$2 = /*@__PURE__*/ anchor(dateSource);
 function timeSource(args) {
 	const hhmm = `(?:[01]\\d|2[0-3]):[0-5]\\d`;
 	return typeof args.precision === "number" ? args.precision === -1 ? `${hhmm}` : args.precision === 0 ? `${hhmm}:[0-5]\\d` : `${hhmm}:[0-5]\\d\\.\\d{${args.precision}}` : args.seconds ? `${hhmm}:[0-5]\\d(?:\\.\\d+)?` : `${hhmm}(?::[0-5]\\d(?:\\.\\d+)?)?`;
@@ -4636,7 +4636,7 @@ const $ZodISODateTime = /*@__PURE__*/ $constructor("$ZodISODateTime", (inst, def
 	$ZodStringFormat.init(inst, def);
 });
 const $ZodISODate = /*@__PURE__*/ $constructor("$ZodISODate", (inst, def) => {
-	def.pattern ?? (def.pattern = date$1);
+	def.pattern ?? (def.pattern = date$2);
 	$ZodStringFormat.init(inst, def);
 });
 const $ZodISOTime = /*@__PURE__*/ $constructor("$ZodISOTime", (inst, def) => {
@@ -4999,7 +4999,7 @@ const $ZodObject = /*@__PURE__*/ $constructor("$ZodObject", (inst, def) => {
 		}
 		return propValues;
 	});
-	const isObject = isObject$2;
+	const isObject = isObject$3;
 	const catchall = def.catchall;
 	let value;
 	const memo = globalConfig.memoizer;
@@ -5137,7 +5137,7 @@ const $ZodObjectJIT = /*@__PURE__*/ $constructor("$ZodObjectJIT", (inst, def) =>
 		return doc.compile();
 	};
 	let fastpass;
-	const isObject = isObject$2;
+	const isObject = isObject$3;
 	const jit = !globalConfig.jitless;
 	const fastEnabled = jit && allowsEval.value;
 	const catchall = def.catchall;
@@ -5256,7 +5256,7 @@ const $ZodDiscriminatedUnion = /*@__PURE__*/ $constructor("$ZodDiscriminatedUnio
 	const disc = cached(() => discriminatorMap(def));
 	inst._zod.parse = (payload, ctx) => {
 		const input = payload.value;
-		if (!isObject$2(input)) {
+		if (!isObject$3(input)) {
 			payload.issues.push({
 				code: "invalid_type",
 				expected: "object",
@@ -8559,7 +8559,7 @@ function superRefine(fn, params) {
 function datetime(params) {
 	return /* @__PURE__ */ _isoDateTime(ZodISODateTime, params);
 }
-function date(params) {
+function date$1(params) {
 	return /* @__PURE__ */ _isoDate(ZodISODate, params);
 }
 // packages/core/src/baseline-values.ts
@@ -9163,6 +9163,7 @@ const BUNDLE_FILE = "evidence.json";
 const REVIEW_FILE$1 = "review.json";
 const CRITERIA_FILE = "criteria.json";
 const SUMMARY_FILE = "summary.md";
+/** The usage file of a bundle folder (#635): one line per agent session's token totals. */
 const USAGE_FILE = "usage.jsonl";
 /** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
 const FOLDER_FILES = [
@@ -9990,9 +9991,9 @@ const FILES_PLACEHOLDER = "{files}";
 */
 const DEFAULT_BASE = "refs/remotes/origin/main";
 /** Non-blank text without a NUL byte, which no shell command or report line can carry. */
-const text = string().regex(/\S/, "must not be blank").regex(/^[^\0]*$/, "must not contain a NUL byte");
+const text$1 = string().regex(/\S/, "must not be blank").regex(/^[^\0]*$/, "must not contain a NUL byte");
 /** A command that receives files: `text` with the placeholder `{files}` (`changed`, `edit`). */
-const withFilesPlaceholder = text.refine((command) => command.includes(FILES_PLACEHOLDER), { message: `must contain the placeholder ${FILES_PLACEHOLDER}` });
+const withFilesPlaceholder = text$1.refine((command) => command.includes(FILES_PLACEHOLDER), { message: `must contain the placeholder ${FILES_PLACEHOLDER}` });
 /** A path glob with the grammar of `agentPaths` (`policy.ts`): only `*`, `?` and `**`. */
 const glob = string().min(1).regex(/^[^{}[\]!]*$/, "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported");
 /**
@@ -10148,13 +10149,13 @@ function toCheck(parsed) {
 	};
 }
 /** A built-in check's option: an argument of the CLI command, so never one that reads as a flag. */
-const option = text.regex(/^[^-]/, "must not start with -");
+const option = text$1.regex(/^[^-]/, "must not start with -");
 const checkSchema$1 = strictObject({
 	id: string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "expected a kebab-case id (a-z, 0-9, -)"),
-	run: text.optional(),
+	run: text$1.optional(),
 	use: string().optional(),
-	fix: text.optional(),
-	autofix: text.optional(),
+	fix: text$1.optional(),
+	autofix: text$1.optional(),
 	files: array(glob).min(1, "must list at least one glob").optional(),
 	changed: withFilesPlaceholder.optional(),
 	edit: withFilesPlaceholder.optional(),
@@ -10733,7 +10734,7 @@ const TRACKER_ADAPTERS = ["github-labels", "github-project"];
 /** PRD "Override": an override expires after 14 days at the latest. */
 const MAX_OVERRIDE_DAYS = 14;
 const DAY_MS$1 = 864e5;
-const isoDate = date();
+const isoDate = date$1();
 /**
 * One dated override of a rule (`overrides` in `.aletha/policy.json`): what it overrides, who
 * granted it, when, until when, why, and where the procedure that replaces the rule is written.
@@ -10765,7 +10766,7 @@ const overrideEntry = object({
 /** `autoMerge.override`: who switched auto-merge on before the level that unlocks it, and why. */
 const autoMergeOverride = object({
 	grantedBy: string().min(1),
-	grantedAt: date(),
+	grantedAt: date$1(),
 	reason: string().min(1)
 });
 /** Schema of `.aletha/policy.json`, schema version 1. */
@@ -12110,6 +12111,328 @@ strictObject({
 	renderer: pattern,
 	shared: pattern.optional()
 }, { error: "expected an object with the keys main, preload, renderer and optionally shared" });
+// packages/core/src/session-usage.ts
+/** The harnesses whose session files `sessionUsage` reads. */
+const USAGE_HARNESSES = ["claude", "omp"];
+const count$1 = int().nonnegative();
+const modelUsageSchema = strictObject({
+	model: string().min(1),
+	input: count$1,
+	output: count$1,
+	cacheRead: count$1,
+	cacheWrite: count$1,
+	/** USD as the harness reported it; null when it reported none (Claude Code never does). */
+	cost: number().nonnegative().nullable()
+});
+const usageLineSchema = strictObject({
+	schema: literal(1),
+	session: string().min(1),
+	harness: _enum(USAGE_HARNESSES),
+	/** When the totals were read: an ISO 8601 date-time in UTC. */
+	at: datetime(),
+	models: array(modelUsageSchema)
+});
+/**
+* Invalid usage file or line; `issues` holds one problem each: `line <n>: <key>: <message>` from
+* `parseUsageFile`, `<key>: <message>` from `usageLine`.
+*/
+var UsageFileError = class extends Error {
+	issues;
+	constructor(issues) {
+		super(issues.join("\n"));
+		this.name = "UsageFileError";
+		this.issues = issues;
+	}
+};
+function isObject$2(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+/** The JSON objects among the lines of `text`; a line that is no JSON object is skipped. */
+function jsonLines(text) {
+	return text.split("\n").flatMap((line) => {
+		if (line.trim() === "") return [];
+		try {
+			const value = JSON.parse(line);
+			return isObject$2(value) ? [value] : [];
+		} catch {
+			return [];
+		}
+	});
+}
+/** `value` when it is a non-negative integer, else 0. */
+function tokens(value) {
+	return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+}
+/**
+* Claude Code's transcript: each `type: "assistant"` line with `message.usage`. It writes one line
+* per content block of a message, each with the message's `id` and usage; the last line of an id
+* counts, once. The transcript reports no money per call.
+*/
+function claudeCalls(lines) {
+	const byId = /* @__PURE__ */ new Map();
+	let unnamed = 0;
+	for (const line of lines) {
+		const message = line.message;
+		if (line.type !== "assistant" || !isObject$2(message) || !isObject$2(message.usage)) continue;
+		if (typeof message.model !== "string" || message.model === "") continue;
+		const { usage } = message;
+		const id = typeof message.id === "string" ? message.id : `#${String(unnamed += 1)}`;
+		byId.set(id, {
+			model: message.model,
+			input: tokens(usage.input_tokens),
+			output: tokens(usage.output_tokens),
+			cacheRead: tokens(usage.cache_read_input_tokens),
+			cacheWrite: tokens(usage.cache_creation_input_tokens),
+			cost: null
+		});
+	}
+	return [...byId.values()];
+}
+/** A cost in USD when `value` is a finite non-negative number, else null. */
+function usd(value) {
+	return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+/**
+* Claude Code's own totals: the last `type: "cost-state"` line, which it writes when a session
+* ends, with `modelUsage[model]` (`inputTokens`, `outputTokens`, `cacheReadInputTokens`,
+* `cacheCreationInputTokens`, `costUSD`) for every model, also those of calls the transcript holds
+* no line for. It counts only when no assistant line follows it: a session that went on after it
+* (a resumed one) has calls it does not cover. With `hasUnknownModelCost` no cost is trusted.
+* Null when there is no such line.
+*/
+function claudeCostState(lines) {
+	const at = lines.map((line) => line.type).lastIndexOf("cost-state");
+	const state = lines[at];
+	if (state === void 0 || !isObject$2(state.modelUsage)) return null;
+	if (lines.slice(at + 1).some((line) => line.type === "assistant")) return null;
+	const unknownCost = state.hasUnknownModelCost === true;
+	return Object.entries(state.modelUsage).flatMap(([model, usage]) => {
+		if (model === "" || !isObject$2(usage)) return [];
+		return [{
+			model,
+			input: tokens(usage.inputTokens),
+			output: tokens(usage.outputTokens),
+			cacheRead: tokens(usage.cacheReadInputTokens),
+			cacheWrite: tokens(usage.cacheCreationInputTokens),
+			cost: unknownCost ? null : usd(usage.costUSD)
+		}];
+	});
+}
+/** An omp `usage` object's counts and its `cost.total` (null when that is no number). */
+function ompCall(model, usage) {
+	return {
+		model,
+		input: tokens(usage.input),
+		output: tokens(usage.output),
+		cacheRead: tokens(usage.cacheRead),
+		cacheWrite: tokens(usage.cacheWrite),
+		cost: usd(isObject$2(usage.cost) ? usage.cost.total : void 0)
+	};
+}
+/**
+* When an omp session file began as a copy of another session (a fork, or a move after another
+* process held its lease: the header has `parentSession`), the header's `timestamp` in ms; the
+* copied entries are older and were counted in the session they came from. Else null.
+*/
+function copiedBefore(lines) {
+	const header = lines.find((line) => line.type === "session");
+	if (header?.parentSession === void 0) return null;
+	const at = typeof header.timestamp === "string" ? Date.parse(header.timestamp) : NaN;
+	return Number.isNaN(at) ? null : at;
+}
+/** The model call an omp entry records: an assistant message or a `model_usage` entry; else null. */
+function ompCallOf(line) {
+	const source = line.type === "message" ? line.message : line;
+	if (!isObject$2(source) || !isObject$2(source.usage)) return null;
+	if (line.type === "message" && source.role !== "assistant") return null;
+	if (line.type !== "message" && line.type !== "model_usage") return null;
+	if (typeof source.model !== "string" || source.model === "") return null;
+	return ompCall(source.model, source.usage);
+}
+/** Whether an entry is older than `before` (null: the file copied nothing). */
+function olderThan(line, before) {
+	return before !== null && typeof line.timestamp === "string" && Date.parse(line.timestamp) < before;
+}
+/**
+* omp's session file (`omp://session.md`): each `type: "message"` entry whose `message.role` is
+* `assistant`, and each `type: "model_usage"` entry (model calls outside the transcript: titles,
+* compaction, judgments). Entries of branches the session left count too: their tokens were
+* spent. In a file copied from another session, entries older than its header are that session's.
+*/
+function ompCalls(lines) {
+	const before = copiedBefore(lines);
+	return lines.flatMap((line) => {
+		const call = ompCallOf(line);
+		return call === null || olderThan(line, before) ? [] : [call];
+	});
+}
+const used = (call) => call.input + call.output + call.cacheRead + call.cacheWrite > 0 || (call.cost ?? 0) > 0;
+/** The calls of a session file of `harness`; for Claude Code its own totals when they cover all. */
+function callsOf(harness, lines) {
+	if (harness === "omp") return ompCalls(lines);
+	return claudeCostState(lines) ?? claudeCalls(lines);
+}
+/**
+* The totals of one session file of `harness` per model, in the order of each model's first call
+* that used tokens. A call without tokens and cost (Claude Code's `<synthetic>` error messages) is
+* left out; a line of another shape is skipped, never thrown on. A model's `cost` is the sum of
+* its calls' costs, or null when one of them reported none.
+*/
+function sessionUsage(harness, text) {
+	const calls = callsOf(harness, jsonLines(text)).filter(used);
+	const totals = /* @__PURE__ */ new Map();
+	for (const call of calls) {
+		const sum = totals.get(call.model);
+		if (sum === void 0) {
+			totals.set(call.model, { ...call });
+			continue;
+		}
+		totals.set(call.model, {
+			model: call.model,
+			input: sum.input + call.input,
+			output: sum.output + call.output,
+			cacheRead: sum.cacheRead + call.cacheRead,
+			cacheWrite: sum.cacheWrite + call.cacheWrite,
+			cost: sum.cost === null || call.cost === null ? null : sum.cost + call.cost
+		});
+	}
+	return [...totals.values()];
+}
+/** `line` as the text of one usage-file line, validated; throws `UsageFileError` when invalid. */
+function usageLine(line) {
+	const result = usageLineSchema.safeParse(line);
+	if (!result.success) throw new UsageFileError(issueLines$1(result.error.issues));
+	return `${JSON.stringify(result.data)}\n`;
+}
+/**
+* The sessions of a usage file: per harness and session its last line, in the order of each
+* session's first line. The file is only ever appended to (a session that stops again appends its
+* new totals), so writers that stop at the same time never lose a line. Throws `UsageFileError`
+* naming each bad line by number: a line that is no JSON or does not match the line schema.
+*/
+function parseUsageFile(text) {
+	const latest = /* @__PURE__ */ new Map();
+	const issues = [];
+	text.split("\n").forEach((raw, index) => {
+		if (raw.trim() === "") return;
+		const where = `line ${String(index + 1)}`;
+		let value;
+		try {
+			value = JSON.parse(raw);
+		} catch {
+			issues.push(`${where}: not JSON`);
+			return;
+		}
+		const result = usageLineSchema.safeParse(value);
+		if (!result.success) {
+			issues.push(...issueLines$1(result.error.issues).map((issue) => `${where}: ${issue}`));
+			return;
+		}
+		latest.set(`${result.data.harness}\0${result.data.session}`, result.data);
+	});
+	if (issues.length > 0) throw new UsageFileError(issues);
+	return [...latest.values()];
+}
+/**
+* Problems of the `usage.jsonl` text of `issue`'s bundle under `root`, each starting with its
+* path: every line `parseUsageFile` refuses. None for a valid file.
+*/
+function usageFileIssues(issue, text, root = EVIDENCE_ROOT) {
+	try {
+		parseUsageFile(text);
+		return [];
+	} catch (error) {
+		if (!(error instanceof UsageFileError)) throw error;
+		return error.issues.map((problem) => `${evidenceUsagePath(issue, root)}: ${problem}`);
+	}
+}
+const COST_SCALE = 1e4;
+/** A reported cost is read in whole 1e-10 USD, which drops the float noise of its decimal text. */
+const REPORTED_SCALE = 10 ** 10;
+/** `a / b` rounded half up, for whole `a ≥ 0` and `b > 0`, in whole numbers. */
+function halfUp(a, b) {
+	return Math.floor((2 * a + b) / (2 * b));
+}
+/** The sessions of a usage file's `text` (each its last line); none for a file that is invalid. */
+function sessions(text) {
+	try {
+		return parseUsageFile(text);
+	} catch (error) {
+		if (error instanceof UsageFileError) return [];
+		throw error;
+	}
+}
+/**
+* The tokens of a change from the texts of its bundles' usage files: per session its last line
+* (`parseUsageFile`), summed over every session of every file. Null when no file holds a session:
+* not measured, never zero. A file that `parseUsageFile` refuses counts as none.
+*/
+function changeTokens(texts) {
+	const lines = texts.flatMap(sessions);
+	if (lines.length === 0) return null;
+	const byModel = /* @__PURE__ */ new Map();
+	let costUnits = 0;
+	for (const { models } of lines) for (const usage of models) {
+		const tokens = usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
+		byModel.set(usage.model, (byModel.get(usage.model) ?? 0) + tokens);
+		costUnits = costUnits === null || usage.cost === null ? null : costUnits + Math.round(usage.cost * REPORTED_SCALE);
+	}
+	const models = [...byModel].map(([model, tokens]) => ({
+		model,
+		tokens
+	}));
+	const cost = costUnits === null ? null : halfUp(costUnits, REPORTED_SCALE / COST_SCALE) / COST_SCALE;
+	return {
+		total: models.reduce((sum, { tokens }) => sum + tokens, 0),
+		byModel: models,
+		cost
+	};
+}
+/** The `tokens_by_model` cell: `<model>=<tokens>` joined by `;`, empty without tokens. */
+function tokensByModelCell(tokens) {
+	return tokens === null ? "" : tokens.byModel.map(({ model, tokens: n }) => `${model}=${String(n)}`).join(";");
+}
+/** The `tokens`, `tokens_by_model` and `cost_usd` cells of `metrics changes`; empty without. */
+function tokenCells(tokens) {
+	return {
+		tokens: tokens === null ? "" : String(tokens.total),
+		tokens_by_model: tokensByModelCell(tokens),
+		cost_usd: tokens?.cost?.toFixed(4) ?? ""
+	};
+}
+/** The measured among `tokens`, their token sum, and their cost in 1e-4 USD (null if one lacks it). */
+function measuredTokens(tokens) {
+	const measured = tokens.filter((entry) => entry !== null);
+	const sum = measured.reduce((total, { total: n }) => total + n, 0);
+	const costs = measured.flatMap(({ cost }) => cost === null ? [] : [cost]);
+	const units = costs.reduce((total, value) => total + Math.round(value * COST_SCALE), 0);
+	return {
+		n: measured.length,
+		sum,
+		costUnits: costs.length === measured.length ? units : null
+	};
+}
+/**
+* The tokens line of `metrics changes --format text` over the `tokens` of its changes (`kind`
+* `change`): how many have tokens, their token sum, and the cost when each of them has one.
+*/
+function tokensLine$1(tokens) {
+	const { n, sum, costUnits } = measuredTokens(tokens);
+	const head = `tokens: ${String(n)} of ${String(tokens.length)} changes`;
+	if (n === 0) return `${head} (none has a valid usage file in a passing bundle)`;
+	const cost = costUnits === null ? ", cost not measured (a session without one)" : `, ${(costUnits / COST_SCALE).toFixed(4)} USD`;
+	return `${head}, ${String(sum)} tokens${cost}`;
+}
+/** The token columns over the `tokens` of a window's changes (`kind` `change`). */
+function windowTokens(tokens, minSample) {
+	const { n, sum, costUnits } = measuredTokens(tokens);
+	const enough = n >= Math.max(1, minSample);
+	return {
+		token_changes: n,
+		tokens_per_change: enough ? halfUp(sum, n) : null,
+		cost_per_change_usd: enough && costUnits !== null ? halfUp(costUnits, n) / COST_SCALE : null
+	};
+}
 // packages/core/src/metrics.ts
 /**
 * The `git log --format` whose output `parseChangeLog` reads, with `-z --name-status`: the record
@@ -12138,12 +12461,12 @@ const CHANGES_COLUMNS = [
 	"ci_runs",
 	"ci_flaky_runs",
 	"ci_minutes",
-	"tokens"
+	"tokens",
+	"tokens_by_model",
+	"cost_usd"
 ];
-/** What git alone cannot tell; the text output ends with it. */
-const CHANGES_NOT_MEASURED = "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source; see #256)";
-/** The last line of the text output with a GitHub snapshot (`--github`), which fills the CI and lead-time columns. */
-const CHANGES_NOT_MEASURED_WITH_GITHUB = "not measured: tokens (no data source; see #256)";
+/** What git alone cannot tell; the text output ends with it without a GitHub snapshot. */
+const CHANGES_NOT_MEASURED = "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API)";
 /** Why no CI minutes come from a snapshot without any job data (written before fetch recorded jobs). */
 const NO_JOB_DATA = "the snapshot holds no job data; write it again with `aletha metrics fetch`";
 /** A git log record `parseChangeLog` cannot read. */
@@ -12321,14 +12644,19 @@ function onlyMoved(commit, bundle, removed, read) {
 function evidenceOf(commit, read, roots) {
 	const removed = changedBundles(commit.removedPaths, roots);
 	const changed = changedBundles(commit.changedPaths, roots).filter((bundle) => !onlyMoved(commit, bundle, removed, read));
-	const passing = changed.map((bundle) => ({
-		issue: bundle.issue,
-		...checkBundle$1(bundle, read(commit.sha, evidenceDir(bundle.issue, bundle.root)))
-	})).filter(({ passes }) => passes);
+	const passing = changed.map((bundle) => {
+		const files = read(commit.sha, evidenceDir(bundle.issue, bundle.root));
+		return {
+			issue: bundle.issue,
+			usage: files?.usage,
+			...checkBundle$1(bundle, files)
+		};
+	}).filter(({ passes }) => passes);
 	return {
 		evidence: passing.length > 0 ? "yes" : changed.length > 0 ? "invalid" : "no",
 		evidenceIssues: passing.map(({ issue }) => issue),
-		mediaEvidence: passing.some(({ media }) => media)
+		mediaEvidence: passing.some(({ media }) => media),
+		tokens: changeTokens(passing.flatMap(({ usage }) => usage?.() ?? []))
 	};
 }
 /**
@@ -12403,6 +12731,7 @@ function changeCells(row, github) {
 		evidence_issues: row.evidenceIssues.join(" "),
 		media_evidence: row.mediaEvidence ? "yes" : "no",
 		reverted_by: row.revertedBy ?? "",
+		...tokenCells(row.tokens ?? null),
 		...githubCells(row, github)
 	};
 	return CHANGES_COLUMNS.map((column) => measured[column] ?? "");
@@ -12425,9 +12754,12 @@ function changesTotals(rows) {
 		unresolvedReverts: rows.filter(({ kind, reverts }) => kind === "revert" && reverts === null).length
 	};
 }
-/** The text line of `row`; with `github`, its CI counts and lead time (`-` when not measured). */
+/**
+* The text line of `row`; its `tokens=` when it has tokens; with `github`, its CI counts and lead
+* time (`-` when not measured).
+*/
 function changeLine(row, github) {
-	const line = `${row.mergedAt} ${row.commit.slice(0, 7)} ${row.pr === null ? "-" : `#${String(row.pr)}`} ${row.kind} evidence=${row.evidence} media=${row.mediaEvidence ? "yes" : "no"} reverted_by=${row.revertedBy === null ? "-" : row.revertedBy.slice(0, 7)}`;
+	const line = `${row.mergedAt} ${row.commit.slice(0, 7)} ${row.pr === null ? "-" : `#${String(row.pr)}`} ${row.kind} evidence=${row.evidence} media=${row.mediaEvidence ? "yes" : "no"} reverted_by=${row.revertedBy === null ? "-" : row.revertedBy.slice(0, 7)}${row.tokens ? ` tokens=${String(row.tokens.total)}` : ""}`;
 	if (github === null) return line;
 	const cells = githubCells(row, github);
 	return [line, ...GITHUB_TEXT_COLUMNS.map((column) => {
@@ -12459,16 +12791,16 @@ function ciMinutesTotals(rows, github) {
 	return `ci minutes: ${String(measured)} of ${String(changes.length)} changes; ${String(changes.length - ci.length)} without their runs in the snapshot, ${String(ci.length - measured)} with a run without job data`;
 }
 /**
-* `aletha metrics changes --format text`: a line per row, the totals, what is not measured;
-* `github` (from a GitHub snapshot) adds each change's CI counts, lead time and CI minutes, and
-* the lead-time and CI-minutes totals.
+* `aletha metrics changes --format text`: a line per row, the totals, the tokens line, what is not
+* measured; `github` (from a GitHub snapshot) adds each change's CI counts, lead time and CI
+* minutes, and the lead-time and CI-minutes totals.
 */
 function changesText(rows, github = null) {
 	const lines = rows.map((row) => changeLine(row, github));
 	const t = changesTotals(rows);
-	lines.push(`${String(t.changes)} changes, ${String(t.withEvidence)} with evidence, ${String(t.withMediaEvidence)} with media evidence, ${String(t.reverted)} reverted, ${String(t.unresolvedReverts)} unresolved reverts`);
+	lines.push(`${String(t.changes)} changes, ${String(t.withEvidence)} with evidence, ${String(t.withMediaEvidence)} with media evidence, ${String(t.reverted)} reverted, ${String(t.unresolvedReverts)} unresolved reverts`, tokensLine$1(rows.filter(({ kind }) => kind === "change").map(({ tokens }) => tokens ?? null)));
 	if (github === null) lines.push(CHANGES_NOT_MEASURED);
-	else lines.push(leadTimeTotals(rows, github.leadTimes), ciMinutesTotals(rows, github), CHANGES_NOT_MEASURED_WITH_GITHUB);
+	else lines.push(leadTimeTotals(rows, github.leadTimes), ciMinutesTotals(rows, github));
 	return `${lines.join("\n")}\n`;
 }
 // packages/core/src/metrics-ci.ts
@@ -12729,7 +13061,9 @@ const SUMMARY_COLUMNS = [
 	"lead_time_p90_hours",
 	"ci_minutes",
 	"ci_minutes_per_change",
-	"tokens_per_change"
+	"tokens_per_change",
+	"token_changes",
+	"cost_per_change_usd"
 ];
 /** Decimals of the columns printed with a fixed number of them; the others are whole numbers. */
 const SUMMARY_DECIMALS = {
@@ -12740,7 +13074,8 @@ const SUMMARY_DECIMALS = {
 	lead_time_p50_hours: 1,
 	lead_time_p90_hours: 1,
 	ci_minutes: 1,
-	ci_minutes_per_change: 1
+	ci_minutes_per_change: 1,
+	cost_per_change_usd: 4
 };
 /** The largest `--window` and `--days`: ten years of days. */
 const SUMMARY_MAX_DAYS = 3660;
@@ -12817,7 +13152,7 @@ function measuredRow(history, first, day, minSample) {
 		media_evidence_share: rate(media)
 	};
 }
-/** The columns git cannot fill: null until a GitHub snapshot (or a token source) fills them. */
+/** The columns git cannot fill: null until a GitHub snapshot fills them. */
 const UNMEASURED = {
 	ci_runs: null,
 	ci_flaky_runs: null,
@@ -12826,9 +13161,12 @@ const UNMEASURED = {
 	lead_time_p50_hours: null,
 	lead_time_p90_hours: null,
 	ci_minutes: null,
-	ci_minutes_per_change: null,
-	tokens_per_change: null
+	ci_minutes_per_change: null
 };
+/** The token columns of the window `[first, day]` from its changes' usage files (#636). */
+function tokenColumns(history, first, day, minSample) {
+	return windowTokens(history.rows.filter((row) => row.kind === "change" && first <= dayOf(row) && dayOf(row) <= day).map(({ tokens }) => tokens ?? null), minSample);
+}
 /**
 * The flake-rate columns of the window `[first, day]` from `ci`; none (they stay null) when the
 * snapshot does not cover the whole window. `--min-sample` applies to `ci_runs`.
@@ -12892,6 +13230,7 @@ function summaryRows(rows, spec, ci = null) {
 			window_days: spec.window,
 			...measured,
 			...UNMEASURED,
+			...tokenColumns(history, first, date, spec.minSample),
 			...flakeColumns(ci, first, date, spec.minSample),
 			...leadTimeColumns(history, ci, {
 				first,
@@ -12954,13 +13293,22 @@ const SUMMARY_UNMEASURED_GROUPS = [
 		name: "CI minutes",
 		columns: ["ci_minutes", "ci_minutes_per_change"],
 		why: "needs a GitHub snapshot"
-	},
-	{
-		name: "tokens",
-		columns: ["tokens_per_change"],
-		why: "no data source; see #256"
 	}
 ];
+/** Why a window has no token columns. */
+const NO_TOKENS = "no change in the window has a valid usage file in a passing bundle";
+/**
+* The tokens line of `row`: tokens and cost per change over the changes with tokens, `-` and why,
+* or that no change in the window has any.
+*/
+function tokensLine(row, spec) {
+	const n = row.token_changes ?? 0;
+	if (n === 0) return `  not measured: tokens (${NO_TOKENS})`;
+	const fraction = `${String(n)} of ${String(row.changes)} changes`;
+	if (row.tokens_per_change === null) return `  tokens per change - (${fraction}: below the minimum sample of ${String(spec.minSample)} changes)`;
+	const cost = row.cost_per_change_usd === null ? ", cost not measured (a change without one)" : `, cost per change ${cell$2(row, "cost_per_change_usd")} USD`;
+	return `  tokens per change ${cell$2(row, "tokens_per_change")}${cost} (${fraction})`;
+}
 /** The first day of `row`'s window. */
 const windowFirst = (row, spec) => addDays(row.date, 1 - (row.window_days ?? spec.window));
 /**
@@ -13025,7 +13373,8 @@ function rowLines(row, spec, ci) {
 		`  unresolved reverts ${String(row.reverts_unresolved)}`,
 		rateLine("evidence share", row.evidence_share, row.evidence_changes),
 		rateLine("media evidence share", row.media_evidence_share, row.media_evidence_changes),
-		...groupLines(row, spec, ci)
+		...groupLines(row, spec, ci),
+		tokensLine(row, spec)
 	];
 }
 /**
@@ -13203,9 +13552,9 @@ function planJson(layout, command, suffix, existing) {
 * The head of the omp extension module for the CLI line `cli`: imports, the two command lines,
 * their timeouts and the parsers of their output.
 */
-function ompHead(cli) {
+function ompHead$1(cli) {
 	return `// Aletha stop gate and edit feedback for omp. Generated by \`aletha init\`: a rerun replaces this file.
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 
 // The stop gate's command line; the shell runs it in the session's working directory.
@@ -13246,6 +13595,36 @@ function parseContext(stdout: string): string | null {
 }
 `;
 }
+/**
+* The cause the omp module names for a run that gave no answer: its exit status and the end of its
+* output whenever it has a status, also when writing its stdin failed with EPIPE because the
+* command exited without reading it. Without a status: its error (a timeout, a failed spawn), but
+* for an EPIPE the signal that killed it. The output is cut to its last 20 lines and 2000
+* characters, so a crashing CLI does not flood the session on every edit.
+*/
+const OMP_CAUSE = `
+// The most of a failed run's output a cause carries: its last lines, then its last characters.
+const CAUSE_LINES = 20;
+const CAUSE_CHARS = 2000;
+
+/** The end of \`output\`, with a marker when its start was cut. */
+function outputTail(output: string): string {
+  const tail = output.split("\\n").slice(-CAUSE_LINES).join("\\n").slice(-CAUSE_CHARS);
+  return tail === output ? output : "[earlier output cut]\\n" + tail;
+}
+
+/** Why the run gave no answer: "exit <status>" and its output, else its error or its signal. */
+function runCause(result: SpawnSyncReturns<string>): string {
+  if (result.status !== null) {
+    const output = ((result.stdout ?? "") + (result.stderr ?? "")).trim();
+    return "exit " + String(result.status) + "\\n" + (output ? outputTail(output) : "(no output)");
+  }
+  // A command killed while its input was written leaves EPIPE beside the signal, which says more.
+  const error = result.error as (Error & { code?: string }) | undefined;
+  if (error !== undefined && (error.code !== "EPIPE" || result.signal === null)) return error.message;
+  return "killed by " + String(result.signal);
+}
+`;
 /** The handlers of the omp extension module: the stop gate and the edit feedback. */
 const OMP_HANDLERS = `
 export default function aletha(pi: ExtensionAPI): void {
@@ -13269,16 +13648,15 @@ export default function aletha(pi: ExtensionAPI): void {
     if (verdict !== null) return { continue: true, additionalContext: verdict.reason };
     // No verdict: hold a fresh stop with the cause; a continued one may end.
     if (event.stop_hook_active === true) return undefined;
-    const output = ((result.stdout ?? "") + (result.stderr ?? "")).trim();
-    const cause =
-      result.error?.message ?? "exit " + String(result.status) + "\\n" + (output || "(no output)");
     return {
       continue: true,
-      additionalContext: "The Aletha stop gate (" + STOP_COMMAND + ") gave no verdict: " + cause,
+      additionalContext:
+        "The Aletha stop gate (" + STOP_COMMAND + ") gave no verdict: " + runCause(result),
     };
   });
 
-  // After an edit or write: the findings on the edited files as context; never a block.
+  // After an edit or write: the findings on the edited files as context, or the cause of a run
+  // that ended other than with exit 0; never a block.
   pi.on("tool_result", (event, ctx) => {
     if (!EDIT_TOOLS.has(event.toolName)) return undefined;
     const input = {
@@ -13296,7 +13674,13 @@ export default function aletha(pi: ExtensionAPI): void {
       timeout: EDIT_TIMEOUT_MS,
     });
     const context = parseContext(result.stdout ?? "");
-    return context === null ? undefined : { additionalContext: context };
+    if (context !== null) return { additionalContext: context };
+    // A clean edit exits 0 without context; any other end is reported, so a broken hook is seen.
+    if (result.status === 0) return undefined;
+    return {
+      additionalContext:
+        "The Aletha edit hook (" + EDIT_COMMAND + ") gave no answer: " + runCause(result),
+    };
   });
 }
 `;
@@ -13304,11 +13688,11 @@ export default function aletha(pi: ExtensionAPI): void {
 * The omp extension module for the CLI line `cli`: this repo's `.omp/hooks/pre/aletha.ts` without
 * its command guard, the command lines run through the shell instead of launchers under `tools/`.
 * `session_stop` runs `<cli> hook stop --harness omp`, `tool_result` of `edit` and `write` runs
-* `<cli> hook edit --harness omp`. Both handlers are synchronous on purpose: omp abandons an async
-* handler after its 30 s handler budget.
+* `<cli> hook edit --harness omp`. A run without an answer is reported with `runCause`. Both
+* handlers are synchronous on purpose: omp abandons an async handler after its 30 s budget.
 */
 function ompModule(cli) {
-	return `${ompHead(cli)}${OMP_HANDLERS}`;
+	return `${ompHead$1(cli)}${OMP_CAUSE}${OMP_HANDLERS}`;
 }
 /** `request.cli` without the blanks around it; a blank or multi-line one is refused for `path`. */
 function oneLineCli(path, request) {
@@ -13564,7 +13948,7 @@ function parseScalar(raw, inFlow) {
 /** Frontmatter of a feature-map file under `.agents/skills/verify-<app>/features/`. */
 const frontmatterSchema = object({
 	covers: array(string().min(1)).min(1),
-	last_verified: date(),
+	last_verified: date$1(),
 	status: _enum([
 		"verified",
 		"draft",
@@ -13976,7 +14360,7 @@ const verifyRunRecordSchema = strictObject({
 	schema: literal(1),
 	feature: string().min(1),
 	verdict: literal("ok", { error: "must be \"ok\": only a passing run is recorded" }),
-	date: date(),
+	date: date$1(),
 	aletha: string().min(1),
 	files: record$1(string(), string().regex(/^[0-9a-f]{64}$/, { error: "must be a sha256 in lowercase hex" }))
 });
@@ -15336,8 +15720,12 @@ function repoSignals(files, sha256) {
 // packages/core/src/level-table.ts
 /** Columns of `metrics summary` that are no measured value of the repository. */
 const NOT_A_MEASUREMENT = ["date", "window_days"];
-/** The column of token cost: no level depends on it (#256, cost per PR is compute only). */
-const TOKEN_COST = "tokens_per_change";
+/** The columns of token cost: no level depends on them (#256; filled from usage files, #636). */
+const TOKEN_COST = [
+	"tokens_per_change",
+	"token_changes",
+	"cost_per_change_usd"
+];
 /** A text `levelText` prints on one line: not blank, no line break, no blanks around it. */
 const oneLine$1 = string().regex(/^\S(.*\S)?$/u, "must be one line of text without blanks around it");
 const readsSchema = string().transform((value, context) => {
@@ -15348,7 +15736,7 @@ const readsSchema = string().transform((value, context) => {
 		});
 		return NEVER;
 	};
-	if (value === TOKEN_COST) return refuse("no level criterion reads token cost (#256)");
+	if (TOKEN_COST.includes(value)) return refuse("no level criterion reads token cost (#256)");
 	if (NOT_A_MEASUREMENT.includes(value)) return refuse(`\`${value}\` is no measured value of \`metrics summary\``);
 	if (!SUMMARY_COLUMNS.includes(value)) return refuse(`\`${value}\` is no column of \`metrics summary\``);
 	return value;
@@ -16653,241 +17041,6 @@ function renderEvidenceSummary(runs, transcriptOf, strip) {
 	});
 	return `${out.join("\n")}\n`;
 }
-// packages/core/src/session-usage.ts
-/** The harnesses whose session files `sessionUsage` reads. */
-const USAGE_HARNESSES = ["claude", "omp"];
-const count$1 = int().nonnegative();
-const modelUsageSchema = strictObject({
-	model: string().min(1),
-	input: count$1,
-	output: count$1,
-	cacheRead: count$1,
-	cacheWrite: count$1,
-	/** USD as the harness reported it; null when it reported none (Claude Code never does). */
-	cost: number().nonnegative().nullable()
-});
-const usageLineSchema = strictObject({
-	schema: literal(1),
-	session: string().min(1),
-	harness: _enum(USAGE_HARNESSES),
-	/** When the totals were read: an ISO 8601 date-time in UTC. */
-	at: datetime(),
-	models: array(modelUsageSchema)
-});
-/**
-* Invalid usage file or line; `issues` holds one problem each: `line <n>: <key>: <message>` from
-* `parseUsageFile`, `<key>: <message>` from `usageLine`.
-*/
-var UsageFileError = class extends Error {
-	issues;
-	constructor(issues) {
-		super(issues.join("\n"));
-		this.name = "UsageFileError";
-		this.issues = issues;
-	}
-};
-function isObject(value) {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-/** The JSON objects among the lines of `text`; a line that is no JSON object is skipped. */
-function jsonLines(text) {
-	return text.split("\n").flatMap((line) => {
-		if (line.trim() === "") return [];
-		try {
-			const value = JSON.parse(line);
-			return isObject(value) ? [value] : [];
-		} catch {
-			return [];
-		}
-	});
-}
-/** `value` when it is a non-negative integer, else 0. */
-function tokens(value) {
-	return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
-}
-/**
-* Claude Code's transcript: each `type: "assistant"` line with `message.usage`. It writes one line
-* per content block of a message, each with the message's `id` and usage; the last line of an id
-* counts, once. The transcript reports no money per call.
-*/
-function claudeCalls(lines) {
-	const byId = /* @__PURE__ */ new Map();
-	let unnamed = 0;
-	for (const line of lines) {
-		const message = line.message;
-		if (line.type !== "assistant" || !isObject(message) || !isObject(message.usage)) continue;
-		if (typeof message.model !== "string" || message.model === "") continue;
-		const { usage } = message;
-		const id = typeof message.id === "string" ? message.id : `#${String(unnamed += 1)}`;
-		byId.set(id, {
-			model: message.model,
-			input: tokens(usage.input_tokens),
-			output: tokens(usage.output_tokens),
-			cacheRead: tokens(usage.cache_read_input_tokens),
-			cacheWrite: tokens(usage.cache_creation_input_tokens),
-			cost: null
-		});
-	}
-	return [...byId.values()];
-}
-/** A cost in USD when `value` is a finite non-negative number, else null. */
-function usd(value) {
-	return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
-}
-/**
-* Claude Code's own totals: the last `type: "cost-state"` line, which it writes when a session
-* ends, with `modelUsage[model]` (`inputTokens`, `outputTokens`, `cacheReadInputTokens`,
-* `cacheCreationInputTokens`, `costUSD`) for every model, also those of calls the transcript holds
-* no line for. It counts only when no assistant line follows it: a session that went on after it
-* (a resumed one) has calls it does not cover. With `hasUnknownModelCost` no cost is trusted.
-* Null when there is no such line.
-*/
-function claudeCostState(lines) {
-	const at = lines.map((line) => line.type).lastIndexOf("cost-state");
-	const state = lines[at];
-	if (state === void 0 || !isObject(state.modelUsage)) return null;
-	if (lines.slice(at + 1).some((line) => line.type === "assistant")) return null;
-	const unknownCost = state.hasUnknownModelCost === true;
-	return Object.entries(state.modelUsage).flatMap(([model, usage]) => {
-		if (model === "" || !isObject(usage)) return [];
-		return [{
-			model,
-			input: tokens(usage.inputTokens),
-			output: tokens(usage.outputTokens),
-			cacheRead: tokens(usage.cacheReadInputTokens),
-			cacheWrite: tokens(usage.cacheCreationInputTokens),
-			cost: unknownCost ? null : usd(usage.costUSD)
-		}];
-	});
-}
-/** An omp `usage` object's counts and its `cost.total` (null when that is no number). */
-function ompCall(model, usage) {
-	return {
-		model,
-		input: tokens(usage.input),
-		output: tokens(usage.output),
-		cacheRead: tokens(usage.cacheRead),
-		cacheWrite: tokens(usage.cacheWrite),
-		cost: usd(isObject(usage.cost) ? usage.cost.total : void 0)
-	};
-}
-/**
-* When an omp session file began as a copy of another session (a fork, or a move after another
-* process held its lease: the header has `parentSession`), the header's `timestamp` in ms; the
-* copied entries are older and were counted in the session they came from. Else null.
-*/
-function copiedBefore(lines) {
-	const header = lines.find((line) => line.type === "session");
-	if (header?.parentSession === void 0) return null;
-	const at = typeof header.timestamp === "string" ? Date.parse(header.timestamp) : NaN;
-	return Number.isNaN(at) ? null : at;
-}
-/** The model call an omp entry records: an assistant message or a `model_usage` entry; else null. */
-function ompCallOf(line) {
-	const source = line.type === "message" ? line.message : line;
-	if (!isObject(source) || !isObject(source.usage)) return null;
-	if (line.type === "message" && source.role !== "assistant") return null;
-	if (line.type !== "message" && line.type !== "model_usage") return null;
-	if (typeof source.model !== "string" || source.model === "") return null;
-	return ompCall(source.model, source.usage);
-}
-/** Whether an entry is older than `before` (null: the file copied nothing). */
-function olderThan(line, before) {
-	return before !== null && typeof line.timestamp === "string" && Date.parse(line.timestamp) < before;
-}
-/**
-* omp's session file (`omp://session.md`): each `type: "message"` entry whose `message.role` is
-* `assistant`, and each `type: "model_usage"` entry (model calls outside the transcript: titles,
-* compaction, judgments). Entries of branches the session left count too: their tokens were
-* spent. In a file copied from another session, entries older than its header are that session's.
-*/
-function ompCalls(lines) {
-	const before = copiedBefore(lines);
-	return lines.flatMap((line) => {
-		const call = ompCallOf(line);
-		return call === null || olderThan(line, before) ? [] : [call];
-	});
-}
-const used = (call) => call.input + call.output + call.cacheRead + call.cacheWrite > 0 || (call.cost ?? 0) > 0;
-/** The calls of a session file of `harness`; for Claude Code its own totals when they cover all. */
-function callsOf(harness, lines) {
-	if (harness === "omp") return ompCalls(lines);
-	return claudeCostState(lines) ?? claudeCalls(lines);
-}
-/**
-* The totals of one session file of `harness` per model, in the order of each model's first call
-* that used tokens. A call without tokens and cost (Claude Code's `<synthetic>` error messages) is
-* left out; a line of another shape is skipped, never thrown on. A model's `cost` is the sum of
-* its calls' costs, or null when one of them reported none.
-*/
-function sessionUsage(harness, text) {
-	const calls = callsOf(harness, jsonLines(text)).filter(used);
-	const totals = /* @__PURE__ */ new Map();
-	for (const call of calls) {
-		const sum = totals.get(call.model);
-		if (sum === void 0) {
-			totals.set(call.model, { ...call });
-			continue;
-		}
-		totals.set(call.model, {
-			model: call.model,
-			input: sum.input + call.input,
-			output: sum.output + call.output,
-			cacheRead: sum.cacheRead + call.cacheRead,
-			cacheWrite: sum.cacheWrite + call.cacheWrite,
-			cost: sum.cost === null || call.cost === null ? null : sum.cost + call.cost
-		});
-	}
-	return [...totals.values()];
-}
-/** `line` as the text of one usage-file line, validated; throws `UsageFileError` when invalid. */
-function usageLine(line) {
-	const result = usageLineSchema.safeParse(line);
-	if (!result.success) throw new UsageFileError(issueLines$1(result.error.issues));
-	return `${JSON.stringify(result.data)}\n`;
-}
-/**
-* The sessions of a usage file: per harness and session its last line, in the order of each
-* session's first line. The file is only ever appended to (a session that stops again appends its
-* new totals), so writers that stop at the same time never lose a line. Throws `UsageFileError`
-* naming each bad line by number: a line that is no JSON or does not match the line schema.
-*/
-function parseUsageFile(text) {
-	const latest = /* @__PURE__ */ new Map();
-	const issues = [];
-	text.split("\n").forEach((raw, index) => {
-		if (raw.trim() === "") return;
-		const where = `line ${String(index + 1)}`;
-		let value;
-		try {
-			value = JSON.parse(raw);
-		} catch {
-			issues.push(`${where}: not JSON`);
-			return;
-		}
-		const result = usageLineSchema.safeParse(value);
-		if (!result.success) {
-			issues.push(...issueLines$1(result.error.issues).map((issue) => `${where}: ${issue}`));
-			return;
-		}
-		latest.set(`${result.data.harness}\0${result.data.session}`, result.data);
-	});
-	if (issues.length > 0) throw new UsageFileError(issues);
-	return [...latest.values()];
-}
-/**
-* Problems of the `usage.jsonl` text of `issue`'s bundle under `root`, each starting with its
-* path: every line `parseUsageFile` refuses. None for a valid file.
-*/
-function usageFileIssues(issue, text, root = EVIDENCE_ROOT) {
-	try {
-		parseUsageFile(text);
-		return [];
-	} catch (error) {
-		if (!(error instanceof UsageFileError)) throw error;
-		return error.issues.map((problem) => `${evidenceUsagePath(issue, root)}: ${problem}`);
-	}
-}
 // packages/core/src/gate-result.ts
 const id = string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "expected a kebab-case id (a-z, 0-9, -)");
 const seconds = number().nonnegative("must not be negative");
@@ -17808,7 +17961,7 @@ const WRITES = {
 	consequence: "nothing written"
 };
 /** Runs git in `cwd`; returns stdout, or `null` on a non-zero exit when `allowFailure` is set. */
-function git$9(args, cwd, allowFailure = false) {
+function git$10(args, cwd, allowFailure = false) {
 	const result = runGit("correct", args, cwd);
 	if (result.status === 0) return result.stdout;
 	if (allowFailure) return null;
@@ -17909,7 +18062,7 @@ function add(options) {
 * The record's text is read at that commit only when asked for.
 */
 function reviewsAddedOn(ref, root, roots) {
-	const added = parseReviewAdditions(git$9([
+	const added = parseReviewAdditions(git$10([
 		"-c",
 		"log.showSignature=false",
 		"-c",
@@ -17926,7 +18079,7 @@ function reviewsAddedOn(ref, root, roots) {
 	], root) ?? "", roots);
 	return (sha) => (added.get(sha) ?? []).map((path) => ({
 		path,
-		text: git$9([
+		text: git$10([
 			"cat-file",
 			"blob",
 			`${sha}:${path}`
@@ -17938,7 +18091,7 @@ function collect$1({ since, file, github: snapshotFile }) {
 	const root = repoRoot$1("correct", "collect reads the history of a repository's main branch");
 	const queue = queueAt(file, root);
 	const { text, entries } = readQueue(queue, WRITES);
-	const remote = git$9([
+	const remote = git$10([
 		"remote",
 		"get-url",
 		"origin"
@@ -17967,13 +18120,13 @@ function collect$1({ since, file, github: snapshotFile }) {
 */
 function collectFromHistory(root, since, scope) {
 	const ref = `refs/heads/${BRANCH}`;
-	if (git$9([
+	if (git$10([
 		"rev-parse",
 		"--verify",
 		"--quiet",
 		`${ref}^{commit}`
 	], root, true) === null) throw new CorrectFailure([`correct collect: no branch ${BRANCH} in this repository`]);
-	const log = git$9([
+	const log = git$10([
 		"-c",
 		"log.showSignature=false",
 		"log",
@@ -17984,7 +18137,7 @@ function collectFromHistory(root, since, scope) {
 		"--format=%H%x1f%cs%x1f%s%x1f%b",
 		"--"
 	], root);
-	const diffOf = (sha) => git$9([
+	const diffOf = (sha) => git$10([
 		"-c",
 		"core.quotePath=false",
 		"diff-tree",
@@ -18578,7 +18731,7 @@ function writeSnapshot$1(out, snapshot) {
 	writeSnapshotFile(CALLER$2, out, serializeCorrectionSnapshot(snapshot));
 }
 /** `<p> pull requests (<r> reviews, <t> review threads)`. */
-function counts$1(snapshot) {
+function counts$2(snapshot) {
 	const reviews = snapshot.pulls.reduce((sum, pull) => sum + pull.reviews.length, 0);
 	const threads = snapshot.pulls.reduce((sum, pull) => sum + pull.threads.length, 0);
 	return `${String(snapshot.pulls.length)} pull requests (${String(reviews)} reviews, ${String(threads)} review threads)`;
@@ -18607,7 +18760,7 @@ function stopAtRateLimit$1(limit, plan, calls, progress) {
 	if (from === null) refuse$3(first, `nothing written: no whole day was complete; ${plan.out.shown} stays as it was; run the same command again after ${after}`);
 	const snapshot = snapshotOf$1(plan, from, progress.pulls);
 	writeSnapshot$1(plan.out, snapshot);
-	refuse$3(first, `wrote ${plan.out.shown} for pull requests updated from ${from} to ${today} only (${counts$1(snapshot)}); run the same command again after ${after} for the range from ${plan.since}`);
+	refuse$3(first, `wrote ${plan.out.shown} for pull requests updated from ${from} to ${today} only (${counts$2(snapshot)}); run the same command again after ${after} for the range from ${plan.since}`);
 }
 function defaultContext$2() {
 	return {
@@ -18652,7 +18805,7 @@ async function runCorrectFetch(options, context = defaultContext$2()) {
 		}
 		const snapshot = snapshotOf$1(plan, plan.since, progress.pulls);
 		writeSnapshot$1(plan.out, snapshot);
-		context.log(`fetched ${counts$1(snapshot)} of ${snapshot.repo} since ${snapshot.since}: ${plan.out.shown}`);
+		context.log(`fetched ${counts$2(snapshot)} of ${snapshot.repo} since ${snapshot.since}: ${plan.out.shown}`);
 		context.log(`${String(api.calls)} API calls`);
 		return 0;
 	} catch (error) {
@@ -19001,7 +19154,7 @@ async function runGrouped(command, args, options, guard) {
 * Runs a git command in `cwd` that writes nothing to the repository; the caller judges the exit.
 * Synchronous: only before the signal handlers are installed (`guardSignals`).
 */
-function git$8(args, cwd, env = process.env) {
+function git$9(args, cwd, env = process.env) {
 	return runGit("correct propose", args, cwd, env);
 }
 /**
@@ -19056,7 +19209,7 @@ function makeCopyRoot(guard) {
 }
 /** The working tree's files git would commit: tracked and untracked, not ignored; repo-relative. */
 function committableFiles(root) {
-	const result = git$8([
+	const result = git$9([
 		"ls-files",
 		"-z",
 		"--cached",
@@ -19692,7 +19845,7 @@ function queueEntries(file, root) {
 /** Why `sha` cannot be the failing commit: not a commit here, HEAD itself, or not before HEAD. */
 function commitProblems(root, sha) {
 	const at = "failsAt.commit";
-	const commit = git$8([
+	const commit = git$9([
 		"rev-parse",
 		"--verify",
 		"--quiet",
@@ -19701,7 +19854,7 @@ function commitProblems(root, sha) {
 	if (commit.status !== 0) return [`${at}: ${sha} is not a commit of this repository`];
 	const peeled = commit.stdout.trim();
 	if (peeled !== sha) return [`${at}: ${sha} is not a commit but an object pointing to commit ${peeled}; cite that`];
-	const head = git$8([
+	const head = git$9([
 		"rev-parse",
 		"--verify",
 		"--quiet",
@@ -19709,7 +19862,7 @@ function commitProblems(root, sha) {
 	], root);
 	if (head.status !== 0) return [`${at}: this repository has no HEAD commit`];
 	if (head.stdout.trim() === sha) return [`${at}: ${sha} is HEAD itself, not a strict ancestor of HEAD`];
-	const ancestor = git$8([
+	const ancestor = git$9([
 		"merge-base",
 		"--is-ancestor",
 		sha,
@@ -19925,7 +20078,7 @@ function parseRunArgs(argv) {
 /** A refusal with its reason and next step; the command prints it and exits 1. */
 var EvidenceFailure = class extends Error {};
 /** Runs git in `cwd`; returns stdout or throws an `EvidenceFailure` with git's message. */
-function git$7(args, cwd, input) {
+function git$8(args, cwd, input) {
 	const result = spawnSync("git", args, {
 		cwd,
 		input,
@@ -19938,11 +20091,11 @@ function git$7(args, cwd, input) {
 }
 /** Root of the git repository that contains `cwd`. */
 function repoRoot(cwd) {
-	return git$7(["rev-parse", "--show-toplevel"], cwd).trim();
+	return git$8(["rev-parse", "--show-toplevel"], cwd).trim();
 }
 /** `git rev-parse --short HEAD` of the repo at `root`: the commit the evidence page names. */
 function shortHead(root) {
-	return git$7([
+	return git$8([
 		"rev-parse",
 		"--short",
 		"HEAD"
@@ -20017,7 +20170,7 @@ function entryKind(path) {
 * `sourceHash()` of `tools/lib/source-hash.mjs`.
 */
 function sourceHash(root) {
-	const listed = git$7([
+	const listed = git$8([
 		"ls-files",
 		"-co",
 		"--exclude-standard",
@@ -20032,11 +20185,11 @@ function sourceHash(root) {
 	}
 	const oids = /* @__PURE__ */ new Map();
 	if (files.length > 0) {
-		const hashes = git$7(["hash-object", "--stdin-paths"], root, `${files.join("\n")}\n`).split("\n").filter((line) => line !== "");
+		const hashes = git$8(["hash-object", "--stdin-paths"], root, `${files.join("\n")}\n`).split("\n").filter((line) => line !== "");
 		if (hashes.length !== files.length) throw new EvidenceFailure(`git hash-object returned ${String(hashes.length)} ids for ${String(files.length)} files`);
 		files.forEach((path, i) => oids.set(path, hashes[i] ?? ""));
 	}
-	for (const path of links) oids.set(path, git$7(["hash-object", "--stdin"], root, readlinkSync(join(root, path))).trim());
+	for (const path of links) oids.set(path, git$8(["hash-object", "--stdin"], root, readlinkSync(join(root, path))).trim());
 	const hash = createHash("sha256");
 	for (const path of [...oids.keys()].sort()) hash.update(`${path}\0${oids.get(path) ?? ""}\n`);
 	return hash.digest("hex");
@@ -20417,7 +20570,7 @@ function pinnedEnv() {
 	return env;
 }
 /** Runs git at `root`; returns stdout (UTF-8) or throws an `EvidenceFailure` with git's message. */
-function git$6(root, args, call = { pinned: true }) {
+function git$7(root, args, call = { pinned: true }) {
 	const result = spawnSync("git", call.pinned ? [...GIT_OPTIONS, ...args] : args, {
 		cwd: root,
 		input: call.input,
@@ -20442,7 +20595,7 @@ function sha256$1(text) {
 */
 function mergeBase$1(root) {
 	try {
-		return git$6(root, [
+		return git$7(root, [
 			"merge-base",
 			DEFAULT_BASE,
 			"HEAD"
@@ -20458,13 +20611,13 @@ function mergeBase$1(root) {
 */
 function branchFiles(root, base) {
 	const plain = { pinned: false };
-	return [.../* @__PURE__ */ new Set([...splitZ(git$6(root, [
+	return [.../* @__PURE__ */ new Set([...splitZ(git$7(root, [
 		"diff",
 		"--name-only",
 		"--no-renames",
 		"-z",
 		base
-	], plain)), ...splitZ(git$6(root, [
+	], plain)), ...splitZ(git$7(root, [
 		"ls-files",
 		"--others",
 		"--exclude-standard",
@@ -20483,7 +20636,7 @@ function treeSides(root, treeish, paths) {
 			"--",
 			...paths.slice(i, i + BATCH)
 		];
-		for (const line of splitZ(git$6(root, args))) {
+		for (const line of splitZ(git$7(root, args))) {
 			const tab = line.indexOf("	");
 			const [mode = "", type, oid = ""] = line.slice(0, tab).split(" ");
 			if (type !== "tree") sides.set(line.slice(tab + 1), {
@@ -20509,7 +20662,7 @@ function writeBlobs(root, paths) {
 	const oids = [];
 	for (let i = 0; i < paths.length; i += BATCH) {
 		const batch = paths.slice(i, i + BATCH);
-		const out = git$6(root, [
+		const out = git$7(root, [
 			"hash-object",
 			"-w",
 			"--",
@@ -20546,7 +20699,7 @@ const LOCAL_ENV_VARS = [
 * (`tools/lib/source-hash.mjs`), so a trial merge's tree and the working tree key it alike (#430).
 */
 function gitlinkSide(root, path) {
-	const entry = splitZ(git$6(root, [
+	const entry = splitZ(git$7(root, [
 		"ls-files",
 		"-s",
 		"-z",
@@ -20590,7 +20743,7 @@ function worktreeSides(root, paths) {
 	for (const path of paths) {
 		const stat = lstatOrNull$1(join(root, path));
 		if (stat?.isSymbolicLink()) {
-			const oid = git$6(root, ["hash-object", "--stdin"], {
+			const oid = git$7(root, ["hash-object", "--stdin"], {
 				pinned: true,
 				input: readlinkSync(join(root, path))
 			}).trim();
@@ -20626,12 +20779,12 @@ function branchChangeKey(root) {
 	const before = treeSides(root, base, paths);
 	const after = worktreeSides(root, paths);
 	const reader = {
-		blob: (oid) => git$6(root, [
+		blob: (oid) => git$7(root, [
 			"cat-file",
 			"blob",
 			oid
 		]),
-		diff: (from, to) => git$6(root, [
+		diff: (from, to) => git$7(root, [
 			"diff",
 			...DIFF_OPTIONS,
 			from,
@@ -21521,7 +21674,7 @@ function addPublishCommand(gate) {
 	});
 }
 // packages/cli/src/gate/run-changed.ts
-function git$5(args, cwd, env) {
+function git$6(args, cwd, env) {
 	const result = spawnSync("git", args, {
 		cwd,
 		env,
@@ -21542,18 +21695,18 @@ function nulList(out) {
 }
 /** The commit `--changed` diffs against, or the refusal: no work tree, not its top level, bad base. */
 function mergeBase(cwd, base, env, { where, within }) {
-	const inside = git$5(["rev-parse", "--is-inside-work-tree"], cwd, env);
+	const inside = git$6(["rev-parse", "--is-inside-work-tree"], cwd, env);
 	if (!inside.ok || inside.out.trim() !== "true") return { refusal: `gate: --changed needs a git work tree; ${where} is not in one` };
-	const prefix = git$5(["rev-parse", "--show-prefix"], cwd, env).out.trim();
+	const prefix = git$6(["rev-parse", "--show-prefix"], cwd, env).out.trim();
 	if (prefix !== "") return { refusal: `gate: --changed runs from the work tree's top level; ${where} is ${prefix} below it` };
-	const resolved = base.startsWith("-") ? void 0 : git$5([
+	const resolved = base.startsWith("-") ? void 0 : git$6([
 		"rev-parse",
 		"--verify",
 		"--quiet",
 		`${base}^{commit}`
 	], cwd, env);
 	if (resolved?.ok !== true) return { refusal: `gate: base ${base} does not resolve to a commit${within}; run git fetch or pass --base <ref>` };
-	const found = git$5([
+	const found = git$6([
 		"merge-base",
 		resolved.out.trim(),
 		"HEAD"
@@ -21576,7 +21729,7 @@ function listChangedFiles(cwd, base, env, root) {
 		within: ` in --root ${root}`
 	});
 	if (typeof since !== "string") return since;
-	const diff = git$5([
+	const diff = git$6([
 		"diff",
 		"--name-only",
 		"-z",
@@ -21585,7 +21738,7 @@ function listChangedFiles(cwd, base, env, root) {
 		since,
 		"--"
 	], cwd, env);
-	const untracked = git$5([
+	const untracked = git$6([
 		"ls-files",
 		"-o",
 		"--exclude-standard",
@@ -22764,7 +22917,7 @@ var HookFailure = class extends Error {
 		this.next = next;
 	}
 };
-function git$4(args, cwd, env) {
+function git$5(args, cwd, env) {
 	const result = spawnSync("git", args, {
 		cwd,
 		env,
@@ -22780,13 +22933,13 @@ function git$4(args, cwd, env) {
 }
 /** The top level of the git work tree at `cwd`. */
 function workTree(cwd, env) {
-	const top = git$4(["rev-parse", "--show-toplevel"], cwd, env);
+	const top = git$5(["rev-parse", "--show-toplevel"], cwd, env);
 	if (top.status === 0 && top.out !== "") return top.out;
 	throw new HookFailure(`hook stop: the working directory is not in a git work tree (${top.err.split("\n")[0] ?? ""})`);
 }
 /** The checked-out branch, or null on a detached HEAD. */
 function currentBranch(root, env) {
-	const head = git$4([
+	const head = git$5([
 		"symbolic-ref",
 		"--quiet",
 		"--short",
@@ -25420,7 +25573,7 @@ function write(root, path, change) {
 	return null;
 }
 /** The refusal of the write at `path`, a file system error included. */
-function attempt(root, action) {
+function attempt$1(root, action) {
 	if (action.change === "kept") return null;
 	try {
 		return write(root, action.path, action.write);
@@ -25436,7 +25589,7 @@ function attempt(root, action) {
 function applyPlan(root, actions) {
 	const done = [];
 	for (const action of actions) {
-		const refusal = attempt(root, action);
+		const refusal = attempt$1(root, action);
 		if (refusal !== null) return {
 			done,
 			failure: `${action.path}: ${refusal}`
@@ -25450,7 +25603,7 @@ function applyPlan(root, actions) {
 }
 // packages/cli/src/init/setup/inputs.ts
 /** Runs git in `root` without inherited `GIT_*` variables; its trimmed stdout, null on failure. */
-function git$3(root, args) {
+function git$4(root, args) {
 	const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
 	const result = spawnSync("git", args, {
 		cwd: root,
@@ -25465,8 +25618,8 @@ function git$3(root, args) {
 * the repository's own config holds it, without a rewrite (`url.<base>.insteadOf`) of the user's.
 */
 function originRepo(root) {
-	if (git$3(root, ["rev-parse", "--show-cdup"]) !== "") return null;
-	const url = git$3(root, [
+	if (git$4(root, ["rev-parse", "--show-cdup"]) !== "") return null;
+	const url = git$4(root, [
 		"config",
 		"--local",
 		"--get",
@@ -25584,8 +25737,8 @@ const WORKFLOW_PATH = ".github/workflows/aletha.yml";
 const GITIGNORE_PATH = ".gitignore";
 /** Where `.claude/skills` points: the folder every other harness reads by itself. */
 const SKILLS_LINK_TARGET = "../.agents/skills";
-/** The ESLint plugin the ratchet config imports; the publishable build decides the name (#30). */
-const PLUGIN = "@aletha/eslint-plugin";
+/** The ESLint plugin the ratchet config imports: the npm package `eslint-plugin-aletha` (#652). */
+const PLUGIN = "eslint-plugin-aletha";
 /** Stop-hook state, the ratchet's ESLint report and driver output: never committed. */
 const CACHE_IGNORE = ".aletha/.cache/";
 const CACHE_IGNORE_LINES = [
@@ -26051,7 +26204,7 @@ const SAFE = [
 * `GIT_NO_LAZY_FETCH`: no fetch of a missing object from a promisor remote (it would go online
 * and run ssh).
 */
-function git$2(args, cwd, allowFailure = false) {
+function git$3(args, cwd, allowFailure = false) {
 	const result = spawnSync("git", [...SAFE, ...args], {
 		cwd,
 		encoding: "utf8",
@@ -26068,8 +26221,8 @@ function git$2(args, cwd, allowFailure = false) {
 }
 /** Refuses a clone whose history or objects are incomplete: a shallow or a partial clone. */
 function refuseIncomplete(command, cwd) {
-	if (git$2(["rev-parse", "--is-shallow-repository"], cwd)?.trim() === "true") throw new MetricsFailure([`${command}: this repository is a shallow clone; its history is cut off, so every count would be wrong`, "fix: run `git fetch --unshallow`, then try again"]);
-	if (git$2([
+	if (git$3(["rev-parse", "--is-shallow-repository"], cwd)?.trim() === "true") throw new MetricsFailure([`${command}: this repository is a shallow clone; its history is cut off, so every count would be wrong`, "fix: run `git fetch --unshallow`, then try again"]);
+	if (git$3([
 		"config",
 		"--get-regexp",
 		"^(extensions\\.partialclone|remote\\..*\\.promisor)$"
@@ -26080,9 +26233,9 @@ function refuseIncomplete(command, cwd) {
 * a shallow or partial clone and a ref that names no commit.
 */
 function resolveRef(command, ref, cwd) {
-	if (git$2(["rev-parse", "--git-dir"], cwd, true) === null) throw new MetricsFailure([`${command}: not inside a git repository; run it in the clone whose history to read`]);
+	if (git$3(["rev-parse", "--git-dir"], cwd, true) === null) throw new MetricsFailure([`${command}: not inside a git repository; run it in the clone whose history to read`]);
 	refuseIncomplete(command, cwd);
-	const sha = ref.startsWith("-") ? null : git$2([
+	const sha = ref.startsWith("-") ? null : git$3([
 		"rev-parse",
 		"--verify",
 		"--quiet",
@@ -26093,7 +26246,7 @@ function resolveRef(command, ref, cwd) {
 }
 /** The URL of the `origin` remote of the repository at `cwd`; null without one or outside git. */
 function originUrl(cwd) {
-	return git$2([
+	return git$3([
 		"remote",
 		"get-url",
 		"origin"
@@ -26101,7 +26254,7 @@ function originUrl(cwd) {
 }
 /** The first-parent history of `sha`, oldest first, with the paths each commit added or modified. */
 function readFirstParentLog(sha, cwd) {
-	const log = git$2([
+	const log = git$3([
 		"log",
 		"--first-parent",
 		"--diff-merges=first-parent",
@@ -26124,48 +26277,60 @@ function readFirstParentLog(sha, cwd) {
 		throw new MetricsFailure([`metrics: cannot read the first-parent log of ${sha}: ${error.message}`, "fix: git printed a log this command cannot read; report it with the output of `git --version`"]);
 	}
 }
-/** One `git ls-tree -z` line: `<mode> <type> <oid>\t<path>`. */
-const TREE_ENTRY = /^(\d+) (\w+) ([0-9a-f]+)\t(.*)$/s;
-/** The entry of a `git ls-tree -z` line under `dir`, with its object id; null for another line. */
+/** One `git ls-tree -z -l` line: `<mode> <type> <oid> <size or ->\t<path>`. */
+const TREE_ENTRY = /^(\d+) (\w+) ([0-9a-f]+) +(\d+|-)\t(.*)$/s;
+/** The entry of a `git ls-tree -z -l` line under `dir`; null for another line. */
 function treeEntry(line, dir) {
 	const match = TREE_ENTRY.exec(line);
 	if (match === null) return null;
-	const [, mode, type, oid = "", path = ""] = match;
+	const [, mode, type, oid = "", size = "", path = ""] = match;
 	if (!path.startsWith(dir)) return null;
 	const isFile = type === "blob" && (mode === "100644" || mode === "100755");
 	return {
 		name: path.slice(dir.length),
 		isFile,
-		oid
+		oid,
+		size: size === "-" ? 0 : Number(size)
 	};
 }
+/** The largest usage file read (#636): a line per session is far below it; a larger one is skipped. */
+const USAGE_MAX_BYTES = 16777216;
 /**
 * The bundle in folder `dir` (`<root><N>/`) at commit `sha`: the entries of the folder
-* (`git ls-tree`) and the text of its `evidence.json` (`git cat-file blob`, which never runs a
-* textconv or filter); null without one.
+* (`git ls-tree`), the text of its `evidence.json`, and a reader of its usage file (#636) that
+* reads the blob only when called, and only up to `USAGE_MAX_BYTES` (null without one or above);
+* both with `git cat-file blob`, which never runs a textconv or filter. Null without
+* `evidence.json`.
 */
 function readBundleAt(sha, dir, cwd) {
-	const found = (git$2([
+	const found = (git$3([
 		"ls-tree",
 		"-z",
+		"-l",
 		"--full-tree",
 		sha,
 		"--",
 		dir
 	], cwd) ?? "").split("\0").flatMap((line) => treeEntry(line, dir) ?? []);
-	const bundle = found.find(({ name, isFile }) => name === "evidence.json" && isFile);
+	const file = (name) => found.find((entry) => entry.name === name && entry.isFile);
+	const bundle = file("evidence.json");
 	if (bundle === void 0) return null;
-	const entries = found.map(({ name, isFile }) => ({
-		name,
-		isFile
-	}));
+	const usage = file(USAGE_FILE);
 	return {
-		text: git$2([
+		text: git$3([
 			"cat-file",
 			"blob",
 			bundle.oid
 		], cwd) ?? "",
-		entries
+		entries: found.map(({ name, isFile }) => ({
+			name,
+			isFile
+		})),
+		usage: () => usage === void 0 || usage.size > USAGE_MAX_BYTES ? null : git$3([
+			"cat-file",
+			"blob",
+			usage.oid
+		], cwd)
 	};
 }
 /** One `git ls-tree -l -z` line: `<mode> <type> <oid> <size or ->\t<path>`. */
@@ -26186,7 +26351,7 @@ function treeFile(line) {
 * nothing is followed out of the tree.
 */
 function readTreeFiles(sha, cwd) {
-	return (git$2([
+	return (git$3([
 		"ls-tree",
 		"-r",
 		"-z",
@@ -26224,7 +26389,7 @@ function readTreeTexts(files, paths, cwd, bounds) {
 		if (file === void 0 || file.size > bounds.fileBytes) continue;
 		if (tried >= bounds.files || bytes + file.size > bounds.totalBytes) continue;
 		tried += 1;
-		const text = git$2([
+		const text = git$3([
 			"cat-file",
 			"blob",
 			file.oid
@@ -26532,7 +26697,7 @@ function writeSnapshot(out, snapshot) {
 /** The runs of `snapshot` without job data: unfinished, or not reached before a rate limit. */
 const withoutJobs = (snapshot) => snapshot.runs.filter(({ attempts }) => attempts[0]?.jobs === void 0).length;
 /** `<p> merged PRs and <r> workflow runs (<a> attempts, jobs of <j> runs)`. */
-function counts(snapshot) {
+function counts$1(snapshot) {
 	const attempts = snapshot.runs.reduce((sum, run) => sum + run.attempts.length, 0);
 	const jobs = snapshot.runs.length - withoutJobs(snapshot);
 	return `${String(snapshot.pulls.length)} merged PRs and ${String(snapshot.runs.length)} workflow runs (${String(attempts)} attempts, jobs of ${String(jobs)} runs)`;
@@ -26579,7 +26744,7 @@ function stopAtRateLimit(limit, plan, calls, progress) {
 	if (progress.pulls === null || from === null) refuse$1(first, `nothing written: no part of the range was complete; ${plan.out.shown} stays as it was; ${again}`);
 	const snapshot = snapshotOf(plan, from, progress.pulls, progress);
 	writeSnapshot(plan.out, snapshot);
-	refuse$1(first, `wrote ${plan.out.shown} for ${from} to ${plan.fetchedAt.slice(0, 10)} only (${counts(snapshot)}); ${again} for the range from ${plan.since}`);
+	refuse$1(first, `wrote ${plan.out.shown} for ${from} to ${plan.fetchedAt.slice(0, 10)} only (${counts$1(snapshot)}); ${again} for the range from ${plan.since}`);
 }
 /** The last line after a stop in the jobs calls: how many runs lack jobs and how to go on. */
 function jobsStopLine(limit, snapshot) {
@@ -26677,7 +26842,7 @@ async function runFetch(options, context = defaultContext()) {
 		const previous = previousRuns(plan.out.path, `${plan.owner}/${plan.name}`);
 		const { snapshot, reused, limit, skipped } = await fetchSnapshot(api, plan, previous.runs);
 		writeSnapshot(plan.out, snapshot);
-		context.log(`fetched ${counts(snapshot)} of ${snapshot.repo} since ${snapshot.since}: ${plan.out.shown}`);
+		context.log(`fetched ${counts$1(snapshot)} of ${snapshot.repo} since ${snapshot.since}: ${plan.out.shown}`);
 		const note = previous.note === null ? "" : ` (${plan.out.shown} ${previous.note})`;
 		context.log(`reused ${String(reused)} runs${note}`);
 		context.log(`${String(api.calls)} API calls`);
@@ -26928,7 +27093,7 @@ function defaultFeatureFiles(root = ".") {
 const FIX = "fix: update the map, drive the feature again, set `last_verified`";
 var DriftError = class extends Error {};
 /** Runs git in `cwd`; returns stdout or throws a `DriftError` with git's message. */
-function git$1(args, cwd) {
+function git$2(args, cwd) {
 	const result = spawnSync("git", args, {
 		cwd,
 		encoding: "utf8"
@@ -26954,8 +27119,8 @@ function readCoverage(root) {
 */
 function driftMaps(base) {
 	try {
-		const root = git$1(["rev-parse", "--show-toplevel"]).trim();
-		const changed = git$1([
+		const root = git$2(["rev-parse", "--show-toplevel"]).trim();
+		const changed = git$2([
 			"diff",
 			"--name-only",
 			"--no-renames",
@@ -27153,7 +27318,7 @@ const FIX_BASE = "fix: the baseline only shrinks: restore these counts from the 
 const FIX_FORGOTTEN = "fix: keep every rule the base knows; a rule without counts stays under \"cleared\", where `aletha ratchet update` puts it";
 const REGULAR_FILE = ["100644", "100755"];
 /** Runs git in the working directory; `{ ok, stdout, stderr }`, or a refusal if git cannot run. */
-function git(args) {
+function git$1(args) {
 	const result = spawnSync("git", args, {
 		encoding: "utf8",
 		maxBuffer: 268435456
@@ -27188,7 +27353,7 @@ function belowRoot(baselinePath, root) {
 * and none may be a symlink (which would point the comparison at a different file).
 */
 function repoRelative(baselinePath) {
-	const top = git(["rev-parse", "--show-toplevel"]);
+	const top = git$1(["rev-parse", "--show-toplevel"]);
 	if (!top.ok) throw new RatchetFailure([`ratchet: --base needs a git repository: ${top.stderr}`]);
 	const root = realpathSync(top.stdout.trim());
 	const parts = belowRoot(baselinePath, root);
@@ -27203,7 +27368,7 @@ function repoRelative(baselinePath) {
 }
 /** The commit `ref` names; a refusal when it names none. */
 function resolveCommit(ref) {
-	const sha = ref.startsWith("-") ? null : git([
+	const sha = ref.startsWith("-") ? null : git$1([
 		"rev-parse",
 		"--verify",
 		"--quiet",
@@ -27218,7 +27383,7 @@ function resolveCommit(ref) {
 * listing without the entry means the base has no baseline.
 */
 function baseBlob(commit, path, spec) {
-	const tree = git([
+	const tree = git$1([
 		"--literal-pathspecs",
 		"ls-tree",
 		"--full-tree",
@@ -27295,7 +27460,7 @@ function compareWithBase(baselinePath, branch, ref, admit) {
 		failed: false,
 		lines: [`ratchet base: no baseline at ${spec}, nothing to compare`]
 	};
-	const blob = git([
+	const blob = git$1([
 		"cat-file",
 		"blob",
 		oid
@@ -27839,6 +28004,293 @@ function skillsCommand() {
 		process.exitCode = result.code;
 	});
 	return skills;
+}
+// packages/cli/src/usage/sessions.ts
+/** How much of a session file is read to find where it ran and when it began. */
+const HEAD_BYTES = 65536;
+/** Claude Code's longest folder name before it cuts the name and appends a hash (2.1.334). */
+const CLAUDE_NAME_MAX = 200;
+/** Claude Code's 32-bit string hash of a working directory (2.1.334). */
+function claudeHash(text) {
+	let hash = 0;
+	for (let i = 0; i < text.length; i += 1) hash = (hash << 5) - hash + text.charCodeAt(i) | 0;
+	return hash;
+}
+/**
+* Claude Code's folder name for a working directory: every character but A-Z, a-z, 0-9 as `-`;
+* a name over 200 characters is cut there and gets `-` and the path's hash in base 36.
+*/
+function claudeProjectDir(cwd) {
+	const name = cwd.replace(/[^A-Za-z0-9]/g, "-");
+	if (name.length <= CLAUDE_NAME_MAX) return name;
+	return `${name.slice(0, CLAUDE_NAME_MAX)}-${Math.abs(claudeHash(cwd)).toString(36)}`;
+}
+/** `read()`, or null with a note naming `path` when the file system refuses it. */
+function attempt(notes, path, read) {
+	try {
+		return read();
+	} catch (error) {
+		notes.push(`skipped ${path}: ${error instanceof Error ? error.message : String(error)}`);
+		return null;
+	}
+}
+/** The entries of `dir`, by name; none for no folder, a note for one that cannot be read. */
+function entries(dir, notes) {
+	if (!existsSync(dir)) return [];
+	return (attempt(notes, dir, () => readdirSync(dir, { withFileTypes: true })) ?? []).sort((a, b) => a.name < b.name ? -1 : 1);
+}
+/** The `*.jsonl` files directly in `dir` last written at or after `since`. */
+function recentFiles(dir, since, notes) {
+	return entries(dir, notes).filter(({ name }) => name.endsWith(".jsonl")).map(({ name }) => join(dir, name)).filter((file) => {
+		const stat = attempt(notes, file, () => statSync(file));
+		return stat?.isFile() === true && stat.mtimeMs >= since.getTime();
+	});
+}
+function isObject(value) {
+	return typeof value === "object" && value !== null;
+}
+/** The JSON objects among the first `HEAD_BYTES` of `file`; a cut last line is skipped. */
+function headObjects(file) {
+	const fd = openSync(file, "r");
+	let text;
+	try {
+		const buffer = Buffer.alloc(HEAD_BYTES);
+		text = buffer.toString("utf8", 0, readSync(fd, buffer, 0, HEAD_BYTES, 0));
+	} finally {
+		closeSync(fd);
+	}
+	return text.split("\n").flatMap((line) => {
+		try {
+			const value = JSON.parse(line);
+			return isObject(value) ? [value] : [];
+		} catch {
+			return [];
+		}
+	});
+}
+const text = (value) => typeof value === "string" && value !== "" ? value : null;
+function date(value) {
+	const time = typeof value === "string" ? Date.parse(value) : NaN;
+	return Number.isNaN(time) ? null : new Date(time);
+}
+/** A Claude Code transcript's head: the first line's `cwd` and the first line's `timestamp`. */
+function claudeHead(objects) {
+	return {
+		id: null,
+		cwd: objects.map((line) => text(line.cwd)).find((value) => value !== null) ?? null,
+		start: objects.map((line) => date(line.timestamp)).find((value) => value !== null) ?? null
+	};
+}
+/** An omp session file's head: its `session` header's `id`, `cwd` and `timestamp`. */
+function ompHead(objects) {
+	const header = objects.find((line) => line.type === "session");
+	if (header === void 0) return {
+		id: null,
+		cwd: null,
+		start: null
+	};
+	return {
+		id: text(header.id),
+		cwd: text(header.cwd),
+		start: date(header.timestamp)
+	};
+}
+/** Whether a session with this head ran in `query.root` and began at or after `query.since`. */
+function counts(head, query) {
+	return head.cwd === query.root && head.start !== null && head.start >= query.since;
+}
+/**
+* Claude Code's transcripts of the work tree: `<config>/projects/<claudeProjectDir(root)>/<id>.jsonl`,
+* `<config>` being `CLAUDE_CONFIG_DIR` or `~/.claude`, the file name the session id. The folder name
+* is lossy (`/a/b-c` and `/a/b.c` share one), so the transcript's own `cwd` decides. Subagent
+* transcripts in a session's subfolder are not read.
+*/
+function claudeSessions(query, notes) {
+	const config = query.env.CLAUDE_CONFIG_DIR ?? join(query.home, ".claude");
+	const dir = join(config, "projects", claudeProjectDir(query.root));
+	return recentFiles(dir, query.since, notes).flatMap((file) => {
+		const head = attempt(notes, file, () => claudeHead(headObjects(file)));
+		if (head === null || !counts(head, query)) return [];
+		return [{
+			id: file.slice(dir.length + 1, -6),
+			file,
+			format: "claude"
+		}];
+	});
+}
+/**
+* omp's session files of the work tree: `~/.omp/agent/sessions/<folder>/<time>_<id>.jsonl`. omp
+* names the folder after the working directory in more than one way (relative to the home folder,
+* hashed), so every folder is looked in and the `session` header decides; its `id` is the session
+* id the omp hook sends. Subagent sessions in a session's subfolder are not read.
+*/
+function ompSessions(query, notes) {
+	const sessions = join(query.home, ".omp", "agent", "sessions");
+	return entries(sessions, notes).filter((entry) => entry.isDirectory()).flatMap(({ name: folder }) => recentFiles(join(sessions, folder), query.since, notes).flatMap((file) => {
+		const head = attempt(notes, file, () => ompHead(headObjects(file)));
+		if (head?.id == null || !counts(head, query)) return [];
+		return [{
+			id: head.id,
+			file,
+			format: "omp"
+		}];
+	}));
+}
+/**
+* The Claude Code and omp sessions that ran in the work tree's top level and began at or after
+* `since`, Claude Code's first. A file or folder the file system refuses (gone since it was
+* listed, no permission) is skipped with a note.
+*/
+function findSessions(query) {
+	const notes = [];
+	return {
+		sessions: [...claudeSessions(query, notes), ...ompSessions(query, notes)],
+		notes
+	};
+}
+// packages/cli/src/usage/record.ts
+/** A refusal: nothing was recorded, for the reason in the message. */
+var RecordRefusal = class extends Error {};
+function git(args, cwd, env) {
+	const result = spawnSync("git", args, {
+		cwd,
+		env,
+		encoding: "utf8"
+	});
+	if (result.status === 0) return result.stdout.trim();
+	const cause = (result.error?.message ?? result.stderr).trim().split("\n")[0] ?? "";
+	throw new RecordRefusal(`\`git ${args.join(" ")}\` failed: ${cause || `exit ${String(result.status)}`}`);
+}
+/**
+* When `branch` was created: the time of the oldest entry of its reflog (`git worktree add -b`,
+* `git switch -c`). Refused without a reflog, which would leave the window open to every older
+* session of the work tree.
+*/
+function branchCreated(root, branch, env) {
+	const oldest = git([
+		"reflog",
+		"show",
+		"--date=unix",
+		"--format=%gd",
+		`refs/heads/${branch}`
+	], root, env).split("\n").at(-1) ?? "";
+	const seconds = /@\{([0-9]+)\}$/.exec(oldest)?.[1];
+	if (seconds === void 0) throw new RecordRefusal(`branch ${branch} has no reflog to date its creation; pass --since`);
+	return /* @__PURE__ */ new Date(Number(seconds) * 1e3);
+}
+/** The checked-out ticket of the work tree at `root` and whether its usage stays local. */
+function ticketOf(root, env) {
+	const path = join(root, DEFAULT_POLICY_PATH);
+	if (!existsSync(path)) throw new RecordRefusal(`${DEFAULT_POLICY_PATH} is missing`);
+	const read = readPolicyFile(path);
+	if (!("policy" in read)) throw new RecordRefusal(`${DEFAULT_POLICY_PATH} cannot be used: ${read.problems.join("; ")}`);
+	const branch = git([
+		"symbolic-ref",
+		"--quiet",
+		"--short",
+		"HEAD"
+	], root, env);
+	const issue = issueFromBranch(branch, read.policy.branchPrefix);
+	if (issue === null) throw new RecordRefusal(`${branch} is no ticket branch (${read.policy.branchPrefix}<N>-…)`);
+	return {
+		issue,
+		local: read.policy.usage === "local",
+		branch
+	};
+}
+/** Records each session as a stop of it would; one stderr line per session it could not record. */
+function recordEach(sessions, root, ticket, now) {
+	return sessions.flatMap(({ id, file, format }) => {
+		const note = recordUsage({
+			harness: format,
+			stdin: JSON.stringify({
+				session_id: id,
+				[format === "claude" ? "transcript_path" : "session_file"]: file
+			}),
+			cwd: root,
+			root,
+			ticket,
+			now
+		});
+		return note === "" ? [] : [note.replace(/^hook stop: /, `usage record: ${file}: `)];
+	});
+}
+/** The command's output once the sessions are found and recorded; `failed`: stderr lines. */
+function outcome(found, failed, where) {
+	const { sessions, notes } = found;
+	const since = where.since.toISOString();
+	const stdout = `usage record: ${`${String(sessions.length)} session${sessions.length === 1 ? "" : "s"}`} since ${since} read into ${where.path}\n`;
+	const none = sessions.length === 0 ? [`no session of ${where.root} since ${since}`] : [];
+	const warnings = [...notes, ...none].map((note) => `usage record: ${note}\n`);
+	return {
+		exitCode: failed.length === 0 && (none.length === 0 || where.allowNone) ? 0 : 1,
+		stdout,
+		stderr: [...warnings, ...failed].join("")
+	};
+}
+/**
+* Appends the token usage of every Claude Code and omp session that ran in the work tree's top
+* level and began at or after `since` to the ticket's usage file, as the stop hook would at a stop
+* of each (`recordUsage`): a session whose totals equal its last line gets no new one. Files the
+* file system refuses are skipped with a stderr line. Exit 1 when it refuses (no ticket branch, no
+* usable policy, no reflog), finds no session (unless `allowNone`), or a session could not be
+* recorded; the other sessions are recorded all the same.
+*/
+function recordSessions(options) {
+	const env = options.env ?? process.env;
+	try {
+		const root = git(["rev-parse", "--show-toplevel"], options.cwd, env);
+		const { issue, local, branch } = ticketOf(root, env);
+		const since = options.since ?? branchCreated(root, branch, env);
+		const found = findSessions({
+			home: options.home ?? homedir(),
+			root,
+			since,
+			env
+		});
+		return outcome(found, recordEach(found.sessions, root, {
+			issue,
+			local
+		}, options.now ?? /* @__PURE__ */ new Date()), {
+			root,
+			since,
+			path: local ? localUsagePath(issue) : evidenceUsagePath(issue),
+			allowNone: options.allowNone === true
+		});
+	} catch (error) {
+		if (!(error instanceof RecordRefusal)) throw error;
+		return {
+			exitCode: 1,
+			stdout: "",
+			stderr: `usage record: ${error.message}\n`
+		};
+	}
+}
+// packages/cli/src/usage/index.ts
+/** `--since` as a date-time; refused when `Date` cannot read it. */
+function sinceArg(value) {
+	const date = new Date(value);
+	if (!Number.isNaN(date.getTime())) return date;
+	throw new InvalidArgumentError("an ISO 8601 date-time, e.g. 2026-12-05T09:00:00Z");
+}
+/**
+* `aletha usage record [--since <date-time>] [--allow-none]`: on a ticket branch, appends the token
+* usage of the work tree's Claude Code and omp sessions to the ticket's usage file without waiting
+* for a stop.
+*/
+function usageCommand() {
+	const usage = new Command("usage").description("token usage of a ticket's agent sessions");
+	usage.command("record").description("on a ticket branch, append the token usage of each Claude Code and omp session that ran in this work tree since the branch was created to the ticket's usage file").option("--since <date-time>", "leave out sessions that began before (default: branch creation)", sinceArg).option("--allow-none", "exit 0 when no session is found (the warning stays on stderr)").action(({ since, allowNone }) => {
+		const output = recordSessions({
+			cwd: process.cwd(),
+			allowNone: allowNone === true,
+			...since === void 0 ? {} : { since }
+		});
+		process.stdout.write(output.stdout);
+		process.stderr.write(output.stderr);
+		process.exitCode = output.exitCode;
+	});
+	return usage;
 }
 // packages/cli/src/verify/failure.ts
 /** A refusal of `aletha drive web`: printed as one line `drive web: <message>`, exit 1. */
@@ -29170,7 +29622,7 @@ function driveCommand() {
 /** Builds the `aletha` command tree. Options are positional, so `evidence run` gets `--` as is. */
 function createProgram() {
 	const { version } = package_default;
-	return new Command("aletha").description("Trust layer between coding harness and merge button").version(version).enablePositionalOptions().addCommand(correctCommand()).addCommand(driveCommand()).addCommand(evidenceCommand()).addCommand(gateCommand()).addCommand(hookCommand()).addCommand(initCommand()).addCommand(levelCommand()).addCommand(mapCommand()).addCommand(metricsCommand()).addCommand(policyCommand()).addCommand(ratchetCommand()).addCommand(skillsCommand()).addCommand(verifyCommand());
+	return new Command("aletha").description("Trust layer between coding harness and merge button").version(version).enablePositionalOptions().addCommand(correctCommand()).addCommand(driveCommand()).addCommand(evidenceCommand()).addCommand(gateCommand()).addCommand(hookCommand()).addCommand(initCommand()).addCommand(levelCommand()).addCommand(mapCommand()).addCommand(metricsCommand()).addCommand(policyCommand()).addCommand(ratchetCommand()).addCommand(skillsCommand()).addCommand(usageCommand()).addCommand(verifyCommand());
 }
 // packages/cli/src/bin.ts
 await createProgram().parseAsync();
