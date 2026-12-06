@@ -2,6 +2,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
+  constants,
   cpSync,
   existsSync,
   mkdirSync,
@@ -16,7 +17,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { textHash } from "../../lib/evidence-bundle.mjs";
 import { loadPolicy } from "../../lib/policy.mjs";
 import { SECTIONS, body } from "../body-fixture.mjs";
@@ -129,17 +130,32 @@ if (process.argv[2] === "evidence") {
 }
 `;
 
-/**
- * A scratch clone of this repo's `tools/` (the vendored bundles included) and policy with a bare
- * `origin` and the stub `gh` first on PATH. `oldJudge`: origin/main's evidence-bundle module
- * predates `criteria.json` (its working tree copy is the current one, uncommitted). `pnpm`: main
- * also holds a dependency-free `package.json` with its `pnpm-lock.yaml` and ignores
- * `node_modules/`, so `pnpm install --frozen-lockfile` passes in its checkouts. `bundle`: main holds
- * `STUB_BUNDLE` as the vendored bundle the real launcher runs, the real one beside it as
- * `aletha-product.mjs`. Git reads no global or system config.
- */
-function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "aletha-scratch-"));
+/** Git with no global or system config, the stub `gh` in `bin` first on PATH. */
+function scratchEnv(bin) {
+  return {
+    PATH: `${bin}${delimiter}${process.env.PATH}`,
+    HOME: process.env.HOME,
+    NO_COLOR: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    // Never the owner's App config: a scratch policy that says "app" must refuse, not mint.
+    ALETHA_APP_CONFIG: "/nonexistent/agent-app.json",
+  };
+}
+
+/** The stub's state before any test edits it. */
+function initialState(policy) {
+  return {
+    repo: policy.board.repo,
+    project: policy.board.number,
+    issues: {},
+    items: [],
+    red: [],
+  };
+}
+
+/** Builds the scratch fixture of `scratchRepo` in `dir`: `repo/`, `origin.git/` and `bin/`. */
+function buildScratch(dir, { oldJudge, pnpm, bundle }) {
   const repo = join(dir, "repo");
   const bin = join(dir, "bin");
   mkdirSync(bin);
@@ -162,16 +178,7 @@ function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
     join(repo, ".aletha", "policy.json"),
     `${JSON.stringify(scratchPolicy, null, 2)}\n`,
   );
-  const policy = loadPolicy(repo);
-  const env = {
-    PATH: `${bin}${delimiter}${process.env.PATH}`,
-    HOME: process.env.HOME,
-    NO_COLOR: "1",
-    GIT_CONFIG_GLOBAL: "/dev/null",
-    GIT_CONFIG_NOSYSTEM: "1",
-    // Never the owner's App config: a scratch policy that says "app" must refuse, not mint.
-    ALETHA_APP_CONFIG: "/nonexistent/agent-app.json",
-  };
+  const env = scratchEnv(bin);
   const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env });
   git("init", "-q", "-b", "main");
   git("config", "user.name", "probe");
@@ -198,15 +205,18 @@ function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
   git("fetch", "-q", "origin");
   writeFileSync(join(bin, "gh"), STUB_GH);
   chmodSync(join(bin, "gh"), 0o755);
-  const state = {
-    repo: policy.board.repo,
-    project: policy.board.number,
-    issues: {},
-    items: [],
-    red: [],
-  };
+  writeFileSync(join(bin, "state.json"), JSON.stringify(initialState(loadPolicy(repo))));
+}
+
+/** The scratch fixture at `dir`, as its tests use it. */
+function scratchAt(dir) {
+  const repo = join(dir, "repo");
+  const bin = join(dir, "bin");
+  const policy = loadPolicy(repo);
+  const env = scratchEnv(bin);
+  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env });
+  const state = initialState(policy);
   const save = () => writeFileSync(join(bin, "state.json"), JSON.stringify(state));
-  save();
   const node = (script, args) =>
     spawnSync(process.execPath, [join(repo, "tools", script), ...args], {
       cwd: repo,
@@ -250,6 +260,57 @@ function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
       }),
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   };
+}
+
+/** Templates of `scratchRepo` by option set, each built on first use. */
+const scratchTemplates = new Map();
+afterAll(() => {
+  for (const template of scratchTemplates.values()) {
+    rmSync(template, { recursive: true, force: true });
+  }
+});
+
+/**
+ * A scratch clone of this repo's `tools/` (the vendored bundles included) and policy with a bare
+ * `origin` and the stub `gh` first on PATH. `oldJudge`: origin/main's evidence-bundle module
+ * predates `criteria.json` (its working tree copy is the current one, uncommitted). `pnpm`: main
+ * also holds a dependency-free `package.json` with its `pnpm-lock.yaml` and ignores
+ * `node_modules/`, so `pnpm install --frozen-lockfile` passes in its checkouts. `bundle`: main holds
+ * `STUB_BUNDLE` as the vendored bundle the real launcher runs, the real one beside it as
+ * `aletha-product.mjs`. Git reads no global or system config.
+ *
+ * Option sets used by several tests are built once into a template and cloned per test. `pnpm`
+ * and `oldJudge` are built per test: pnpm's workspace state in `node_modules` names the absolute
+ * path it was installed at, and `oldJudge` serves one test only.
+ */
+function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
+  if (oldJudge || pnpm) {
+    const dir = mkdtempSync(join(tmpdir(), "aletha-scratch-"));
+    buildScratch(dir, { oldJudge, pnpm, bundle });
+    return scratchAt(dir);
+  }
+  let template = scratchTemplates.get(bundle);
+  if (template === undefined) {
+    template = mkdtempSync(join(tmpdir(), "aletha-scratch-template-"));
+    buildScratch(template, { oldJudge, pnpm, bundle });
+    scratchTemplates.set(bundle, template);
+  }
+  const dir = mkdtempSync(join(tmpdir(), "aletha-scratch-"));
+  cpSync(template, dir, {
+    recursive: true,
+    mode: constants.COPYFILE_FICLONE,
+    verbatimSymlinks: true,
+    preserveTimestamps: true,
+  });
+  const scratch = scratchAt(dir);
+  // The template's origin is its own `origin.git`: the copy pushes to and fetches from its own,
+  // and its last fetch names it, as a build in `dir` would have.
+  scratch.git("remote", "set-url", "origin", join(dir, "origin.git"));
+  const fetched = join(dir, "repo", ".git", "FETCH_HEAD");
+  writeFileSync(fetched, readFileSync(fetched, "utf8").replaceAll(template, dir));
+  // The copy's files have new inodes: one refresh, or every later git call hashes the tree again.
+  scratch.git("update-index", "-q", "--refresh");
+  return scratch;
 }
 
 function scratchIssue(n, overrides = {}) {
