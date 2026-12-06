@@ -12,7 +12,7 @@ covers:
   - "fixtures/metrics/github/**"
   - "fixtures/metrics/usage/**"
   - "packages/core/src/metrics-tokens*"
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 status: verified
 ---
 
