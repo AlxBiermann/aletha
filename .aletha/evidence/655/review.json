@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "issue": 655,
+  "reviewer": "omp task Review655",
+  "changedHash": "d4d729758a15f6916e697b4c152fc8ecb024124d6c42b565d55f495cb984e720",
+  "verdict": "approve",
+  "findings": [
+    {"severity": "minor", "file": ".aletha/evidence/655/summary.md", "line": null, "summary": "Summary named PR numbers instead of the tickets the changes come from", "resolution": "fixed"}
+  ]
+}

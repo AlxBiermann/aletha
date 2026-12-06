@@ -4,13 +4,13 @@
 
 ## Changes
 
-- `tools/vendor/aletha.mjs` gets the source changes since the last promote (#647, at 997e6f73):
-  - #645: token columns in `metrics changes` and `metrics summary`;
-  - #659: the new command `aletha usage record`;
-  - #661: version 0.1.0;
-  - #663: the omp hook module reports the exit code instead of EPIPE, with capped output;
-  - #664: `init` imports `eslint-plugin-aletha`.
-- `tools/vendor/eslint-plugin.mjs` gets #664's plugin `meta`: it now reads `eslint-plugin-aletha` 0.1.0 instead of `@aletha/eslint-plugin` 0.0.0. The presets' rules and messages are unchanged.
+- `tools/vendor/aletha.mjs` gets the source changes since the last promote (ticket #637, PR #647, at 997e6f73):
+  - #636 (PR #645): token columns in `metrics changes` and `metrics summary`;
+  - #640 (PR #659): the new command `aletha usage record`;
+  - #651 (PR #661): version 0.1.0;
+  - #662 (PR #663): the omp hook module reports the exit code instead of EPIPE, with capped output;
+  - #652 (PR #664): `init` imports `eslint-plugin-aletha`.
+- `tools/vendor/eslint-plugin.mjs` gets #652's plugin `meta` (PR #664): it now reads `eslint-plugin-aletha` 0.1.0 instead of `@aletha/eslint-plugin` 0.0.0. The presets' rules and messages are unchanged.
 - The feature map `eslint-plugin-bundle` was driven again (`drive eslint-plugin-bundle: ok`; it failed before this promote because of the meta lag) and gets `last_verified: 2026-12-06`.
 
 ## After merge
