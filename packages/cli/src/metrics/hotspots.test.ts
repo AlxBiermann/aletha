@@ -1,10 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-
-const BIN = join(resolve(import.meta.dirname, "../../../.."), "packages/cli/src/bin.ts");
+import { runCli } from "../testing/index.ts";
 
 const temps: string[] = [];
 afterEach(() => {
@@ -69,11 +68,7 @@ function history(baseline: string | null): { dir: string; head: string } {
 }
 
 function hotspots(cwd: string, args: readonly string[] = []) {
-  const result = spawnSync(process.execPath, [BIN, "metrics", "hotspots", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: ENV,
-  });
+  const result = runCli(["metrics", "hotspots", ...args], { cwd, env: ENV });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 

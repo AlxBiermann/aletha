@@ -15,9 +15,9 @@ import { dirname, join, resolve } from "node:path";
 import { serializeEvidenceBundle } from "@aletha/core";
 import type { EvidenceArtifact, EvidenceRun } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const BUNDLE = ".aletha/evidence/1/evidence.json";
 const PAGE = ".aletha/.cache/evidence/1/evidence-1.html";
 const DIR = ".aletha/.cache/drive/demo";
@@ -125,11 +125,7 @@ function mediaRepo(): string {
 }
 
 function page(repo: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, "evidence", "page", ...args], {
-    cwd: repo,
-    encoding: "utf8",
-    env: ENV,
-  });
+  const result = runCli(["evidence", "page", ...args], { cwd: repo, env: ENV });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 

@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parsePolicy, renderCodeowners, unownedProtectedFiles } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = resolve(import.meta.dirname, "../bin.ts");
 const POLICY = "fixtures/codeowners/policy.json";
 const POLICY_FILE = join(REPO_ROOT, POLICY);
 const EXPECTED = readFileSync(join(REPO_ROOT, "fixtures/codeowners/CODEOWNERS"), "utf8");
@@ -42,11 +42,7 @@ function workTree(name: string): string {
 
 /** Runs `aletha gate codeowners <args>` in `cwd` (default: the repo root), `extra` added to its environment. */
 function codeowners(args: string[], cwd = REPO_ROOT, extra: NodeJS.ProcessEnv = {}) {
-  const result = spawnSync(process.execPath, [BIN, "gate", "codeowners", ...args], {
-    cwd,
-    env: { ...ENV, ...extra },
-    encoding: "utf8",
-  });
+  const result = runCli(["gate", "codeowners", ...args], { cwd, env: { ...ENV, ...extra } });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 

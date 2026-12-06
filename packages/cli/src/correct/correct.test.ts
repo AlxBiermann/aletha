@@ -23,10 +23,10 @@ import {
   parseCorrectionQueue,
 } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { collectFromHistory } from "./correct.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const QUEUE = ".aletha/corrections.jsonl";
 const [HACK, WORKAROUND, XXX, FIXME] = WORKAROUND_TAGS;
 
@@ -116,12 +116,7 @@ function revert(dir: string, sha: string, date: string): string {
 }
 
 function aletha(cwd: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, "correct", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: ENV,
-  });
-  if (result.error) throw result.error;
+  const result = runCli(["correct", ...args], { cwd, env: ENV });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 

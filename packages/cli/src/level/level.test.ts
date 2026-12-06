@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 import {
   RATCHET_ESLINT_CONFIG_PATH,
   SIGNAL_LIMITS,
@@ -23,7 +24,6 @@ import {
 import type { SummaryRow } from "@aletha/core";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const METRICS = pathToFileURL(join(REPO_ROOT, "packages/cli/src/metrics/index.ts")).href;
 const SNAPSHOT = join(REPO_ROOT, "fixtures/metrics/github/snapshot.json");
 const SNAPSHOT_LINE =
@@ -208,11 +208,7 @@ function plannedFiles(): Files {
 }
 
 function level(cwd: string, args: readonly string[] = []) {
-  const result = spawnSync(process.execPath, [BIN, "level", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: ENV,
-  });
+  const result = runCli(["level", ...args], { cwd, env: ENV });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 

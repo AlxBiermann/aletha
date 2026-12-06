@@ -3,9 +3,9 @@ import { appendFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const MAP = ".agents/skills/verify-demo/features/greet.md";
 const COVERED = "src/greet/index.js";
 const UNCOVERED = "src/other.js";
@@ -56,11 +56,7 @@ function commitChange(dir: string, ...files: string[]): void {
 }
 
 function drift(cwd: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, "map", "drift", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: ENV,
-  });
+  const result = runCli(["map", "drift", ...args], { cwd, env: ENV });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 

@@ -1,16 +1,15 @@
-import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { loadVerifySkill } from "./lint.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const FIXTURE = join(REPO_ROOT, "fixtures/verify-skill/verify-ok");
 
 function aletha(cwd: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8" });
+  const result = runCli(args, { cwd });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 

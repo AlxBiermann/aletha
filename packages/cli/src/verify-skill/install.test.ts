@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -14,17 +13,17 @@ import {
 import { tmpdir, userInfo } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { installGenerator } from "./install.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const TEMPLATE = join(import.meta.dirname, "template/create-verification-skill");
 const TARGET = ".agents/skills/create-verification-skill";
 /** The files every generator has; a later reference file (one per framework) adds to them. */
 const CORE_FILES = ["SKILL.md", "references/no-driver.md", "references/web.md"];
 
 function aletha(cwd: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8" });
+  const result = runCli(args, { cwd });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 

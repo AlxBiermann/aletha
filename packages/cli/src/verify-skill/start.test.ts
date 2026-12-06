@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { VerifyCall } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { answerCall } from "./calls.ts";
 import { RunOutput } from "./output.ts";
 import { RunResources } from "./process.ts";
@@ -513,9 +514,8 @@ describe("every way a drive ends stops what ctx.start started", () => {
     },
   ])("$end", async ({ driver, extra, verdict }) => {
     const { parent, temp } = driveSetup(driver);
-    const result = spawnSync(process.execPath, [BIN, ...DRIVE, ...extra], {
+    const result = runCli([...DRIVE, ...extra], {
       cwd: parent,
-      encoding: "utf8",
       env: { ...process.env, TMPDIR: temp },
     });
     const out = result.stdout + result.stderr;

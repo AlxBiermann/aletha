@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 
 const BIN = join(resolve(import.meta.dirname, "../../../.."), "packages/cli/src/bin.ts");
 const QUEUE = ".aletha/corrections.jsonl";
@@ -74,12 +75,7 @@ function aletha(cwd: string, ...args: string[]) {
 
 /** `aletha correct <args>` with `extra` on top of `ENV` (a `TMPDIR` for the copies, tokens). */
 function alethaWith(extra: NodeJS.ProcessEnv, cwd: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, "correct", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: { ...ENV, ...extra },
-  });
-  if (result.error) throw result.error;
+  const result = runCli(["correct", ...args], { cwd, env: { ...ENV, ...extra } });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 

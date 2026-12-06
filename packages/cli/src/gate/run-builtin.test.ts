@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { GateRefusal, runGate } from "./index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -74,16 +75,8 @@ function demoRepo(name: string, checks: object[] = CHECKS): string {
 
 /** Runs `aletha <args>` from sources in `dir`: exit code and stdout and stderr in order. */
 function aletha(dir: string, ...args: string[]) {
-  const result = spawnSync(
-    "/bin/sh",
-    ["-c", 'exec 2>&1; exec "$@"', "sh", process.execPath, BIN, ...args],
-    {
-      cwd: dir,
-      env: { ...ENV, NO_COLOR: "1", FORCE_COLOR: "0" },
-      encoding: "utf8",
-    },
-  );
-  return { code: result.status, out: result.stdout };
+  const result = runCli(args, { cwd: dir, env: { ...ENV, NO_COLOR: "1", FORCE_COLOR: "0" } });
+  return { code: result.status, out: result.output };
 }
 
 /** A fake CLI entry script running `body`, written to the scratch folder. */
@@ -371,11 +364,7 @@ describe("built-ins corrections, skills and codeowners through aletha gate run",
     const stale = aletha(judge, ...run);
     expect(stale.code).toBe(1);
     expect(stale.out).toContain('expected: "* @someone-else"');
-    const rendered = spawnSync(process.execPath, [BIN, "gate", "codeowners"], {
-      cwd: moved,
-      env: ENV,
-      encoding: "utf8",
-    });
+    const rendered = runCli(["gate", "codeowners"], { cwd: moved, env: ENV });
     expect(rendered.status).toBe(0);
     writeFileSync(join(moved, ".github/CODEOWNERS"), rendered.stdout);
     expect(aletha(judge, ...run)).toEqual({ code: 0, out: "✔ codeowners\n\ngate: GREEN\n" });
@@ -476,10 +465,9 @@ describe("built-in aletha/evidence through aletha gate run", SPAWNS, () => {
       out: 'evidence ok: branch "agent/7-probe" is not zz/<N>-…\n',
     });
     // An inherited judge that names the judged tree changes nothing: the runner sets its own.
-    const gate = spawnSync(process.execPath, [BIN, ...run, "--root", judged], {
+    const gate = runCli([...run, "--root", judged], {
       cwd: judge,
       env: { ...ENV, NO_COLOR: "1", FORCE_COLOR: "0", ALETHA_GATE_JUDGE: judged },
-      encoding: "utf8",
     });
     expect(gate.status).toBe(1);
     expect(gate.stdout).toContain("\n.aletha/evidence/7/evidence.json is missing; ");

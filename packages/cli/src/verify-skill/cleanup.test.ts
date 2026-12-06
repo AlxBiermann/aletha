@@ -20,6 +20,7 @@ import { join, resolve } from "node:path";
 import { verifyProcessRecord } from "@aletha/core";
 import type { VerifyRecordedGroup } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
 import { cleanupLeftovers } from "./cleanup.ts";
 import { processTable, startTime } from "./ps.ts";
 import { runEnvironment } from "./run.ts";
@@ -235,10 +236,9 @@ describe("cleanupLeftovers: what earlier runs left behind, and only that", () =>
   });
 
   it("refuses and touches nothing when ps cannot list the processes", () => {
-    const result = spawnSync(
-      process.execPath,
-      [BIN, "verify", "cleanup", "--skill", join(FIXTURES, "verify-ok"), "--root", FIXTURES],
-      { encoding: "utf8", env: { ...process.env, PATH: "" } },
+    const result = runCli(
+      ["verify", "cleanup", "--skill", join(FIXTURES, "verify-ok"), "--root", FIXTURES],
+      { env: { ...process.env, PATH: "" } },
     );
     expect([result.status, result.stdout + result.stderr]).toEqual([
       1,

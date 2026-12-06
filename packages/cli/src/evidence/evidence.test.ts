@@ -11,11 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { EvidenceRun } from "@aletha/core";
+import { runCli } from "../testing/index.ts";
 import { readBundle } from "./bundle.ts";
 import { afterEach, describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const BUNDLE = ".aletha/evidence/1/evidence.json";
 
 // Inherited GIT_* variables (a calling hook's GIT_DIR) would point git at this repo, and inside
@@ -77,11 +77,7 @@ function tempRepo(branch = "agent/1-probe", prefix: string | null = "agent/"): s
 }
 
 function evidence(cwd: string, args: string[], env: NodeJS.ProcessEnv = ENV) {
-  const result = spawnSync(process.execPath, [BIN, "evidence", ...args], {
-    cwd,
-    encoding: "utf8",
-    env,
-  });
+  const result = runCli(["evidence", ...args], { cwd, env });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 
