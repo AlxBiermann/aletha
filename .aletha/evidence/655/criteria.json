@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 655,
+  "hash": "662e84db58968fcd496eae9f2ab0d8c266ee71e2b1edabac12f1cbeff3bb51d2",
+  "criteria": "- [ ] **P1** The bundles are the build of the sources: `pnpm promote --check` exits 0.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-06",
+  "changes": []
+}
