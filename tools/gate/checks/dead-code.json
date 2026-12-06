@@ -28,6 +28,11 @@
       "reason": "run by .github/workflows/metrics.yml"
     },
     {
+      "glob": "tools/ci/release-version.mjs",
+      "kind": "script",
+      "reason": "run by .github/workflows/release.yml: refuses a tag other than the package version on main (#653)"
+    },
+    {
       "glob": "tools/ci/ruleset-drift.mjs",
       "kind": "script",
       "reason": "run by .github/workflows/ruleset-drift.yml"

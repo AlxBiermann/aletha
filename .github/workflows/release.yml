@@ -1,0 +1,57 @@
+# Release (docs/architecture/release.md): a tag v<version> on main publishes the npm packages
+# aletha and eslint-plugin-aletha with npm Trusted Publishing. npm trusts this workflow file of
+# AlxBiermann/aletha (registered by the owner on npmjs.com for both packages) and takes the job's
+# OIDC token instead of an npm token, so the repository holds none; `--provenance` links each
+# published version to this run and its commit.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+# The OIDC token for npm and a read of the repository; nothing else.
+permissions:
+  contents: read
+  id-token: write
+
+# One release at a time, none cancelled: a cancelled run could leave one package published.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The tagged commit with the whole history: the refusal step asks whether main holds it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # No dependency cache (setup-node caches pnpm's store by default when package.json names a
+      # package manager): an entry another run saved must not reach what is published.
+      # `registry-url` points npm at the registry the OIDC token is exchanged with.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      # Exit 1 naming both versions for a tag other than v<packages/cli/package.json's version>,
+      # and for a commit that is not on origin/main or an npm older than 11.5.
+      - name: Refuse a tag that is not the package version on main
+        run: node tools/ci/release-version.mjs
+      - name: Build both packages
+        run: node tools/package.mjs --out dist/npm
+      # The pack tests (tools/package.test.mjs) build, pack and install both packages themselves.
+      - name: Pack tests
+        run: pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs
+      - name: Publish aletha
+        working-directory: dist/npm/aletha
+        run: npm publish --provenance --access public
+      - name: Publish eslint-plugin-aletha
+        working-directory: dist/npm/eslint-plugin-aletha
+        run: npm publish --provenance --access public
