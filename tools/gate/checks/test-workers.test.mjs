@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { LOCK_NAME } from "./test-lock.mjs";
 import { WORKERS_ENV, defaultWorkers, vitestArgs, workerArgs } from "./test-workers.mjs";
 
 const CONFIG = ["run", "--config", "vitest.config.ts"];
@@ -101,15 +102,21 @@ describe("the test row: node tools/gate/checks/test.mjs --root <dir>", () => {
     });
   }
 
-  /** `testRow` as a child that runs beside others; resolves with its exit code and its stderr. */
-  function testRowAsync(root, extra) {
+  /**
+   * `testRow` as a child that runs beside others; resolves with its exit code and its stderr.
+   * `said()` is called when the child first writes to stderr.
+   */
+  function testRowAsync(root, extra, said = () => {}) {
     return new Promise((done, failed) => {
       const child = spawn(process.execPath, [SCRIPT, "--root", root], {
         env: rowEnv(root, extra),
         stdio: ["ignore", "ignore", "pipe"],
       });
       let stderr = "";
-      child.stderr.setEncoding("utf8").on("data", (text) => (stderr += text));
+      child.stderr.setEncoding("utf8").on("data", (text) => {
+        if (stderr === "") said();
+        stderr += text;
+      });
       child.on("error", failed);
       child.on("close", (code) => {
         done({ code, stderr });
@@ -162,14 +169,25 @@ describe("the test row: node tools/gate/checks/test.mjs --root <dir>", () => {
     const rows = await Promise.all(
       [treeWith(script), treeWith(script)].map((root) => testRowAsync(root, { TMPDIR: shared })),
     );
-    expect(rows.map(({ code }) => code)).toEqual([0, 0]);
+    expect(rows).toEqual([
+      { code: 0, stderr: expect.any(String) },
+      { code: 0, stderr: expect.any(String) },
+    ]);
     expect(readFileSync(order, "utf8").trim()).toBe("start end start end");
-    // The row that waited said so, once; the other said nothing.
-    const lock = join(shared, "aletha-test-lock");
-    const start = `test: waiting for the suite of another gate on this machine (lock ${lock}, holder pid `;
-    const [quiet, said] = rows.map(({ stderr }) => stderr).sort();
-    expect(quiet).toBe("");
-    expect(said.slice(0, start.length)).toBe(start);
-    expect(said.slice(start.length)).toMatch(/^([1-9][0-9]*|unknown)\)\n$/);
+  });
+
+  it("says what it waits for while a live holder has the lock, then runs", async () => {
+    const shared = temp("aletha-test-lock-");
+    const lock = join(shared, LOCK_NAME);
+    // This process holds the lock until the row has said that it waits.
+    mkdirSync(lock);
+    writeFileSync(join(lock, "pid"), String(process.pid));
+    const release = () => {
+      rmSync(lock, { recursive: true });
+    };
+    expect(await testRowAsync(tree(0), { TMPDIR: shared }, release)).toEqual({
+      code: 0,
+      stderr: `test: waiting for the suite of another gate on this machine (lock ${lock}, holder pid ${String(process.pid)})\n`,
+    });
   });
 });
