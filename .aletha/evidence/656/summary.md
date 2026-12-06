@@ -13,7 +13,7 @@ The ticket asked that `node tools/ticket.mjs ship` record the token usage of the
 
 ## After merge
 
-- Optional check after the merge: run `git show --stat HEAD^2` on `main` (or open the PR's last `chore(evidence): #656` commit) and confirm it lists `.aletha/evidence/656/usage.jsonl`, the usage `ship` recorded before that commit.
+- Optional check: on the merged PR's **Commits** tab, open the last `chore(evidence): #656` commit and confirm it changes `.aletha/evidence/656/usage.jsonl`, the usage `ship` recorded just before that commit.
 
 ## Risks and deviations
 
