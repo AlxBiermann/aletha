@@ -1,9 +1,11 @@
 // How `ship` runs and reads this checkout's gate (#386): through the launcher, by its verdict line.
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ROOT } from "../../lib/sh.mjs";
-import { GATE_LAUNCHER, gateVerdict, launchGate } from "./ship-evidence.mjs";
+import { runBundle } from "../../lib/bundle.mjs";
+import { ROOT, run } from "../../lib/sh.mjs";
+import { GATE_LAUNCHER, gateVerdict, launchGate, usageWarnings } from "./ship-evidence.mjs";
 import { LOCAL_CHECKS } from "./ship-merge.mjs";
 
 /**
@@ -31,6 +33,39 @@ const LEFT_TO_CI = [
 ];
 
 const result = (code, stdout) => ({ code, stdout, stderr: "", out: stdout });
+
+describe("ship's usage warnings name why usage record recorded nothing", () => {
+  const node = (code, options) => run(process.execPath, ["-e", code], options);
+
+  it("usage: the stderr lines of a run, also on exit 0, and none for a quiet one", () => {
+    const none = "usage record: no session of /w since 2026-12-06T00:00:00.000Z";
+    expect(usageWarnings({ code: 0, stdout: "", stderr: `${none}\n`, out: "" })).toEqual([none]);
+    expect(usageWarnings({ code: 1, stdout: "", stderr: "a\nb\n", out: "a\nb\n" })).toEqual([
+      "a",
+      "b",
+    ]);
+    expect(usageWarnings(node("process.stdout.write('ok')"))).toEqual([]);
+  });
+
+  it("usage: a non-zero exit with empty stderr names its exit code or the runner's note", () => {
+    expect(usageWarnings(node("process.exit(3)"))).toEqual(["exited 3"]);
+    const slow = node("setTimeout(() => {}, 5000)", { timeout: 100 });
+    expect(slow.code).toBe(124);
+    expect(usageWarnings(slow)).toEqual([`${process.execPath}: timed out after 100 ms`]);
+  });
+
+  it("usage: a missing bundle is one warning naming it and promote", () => {
+    const dir = mkdtempSync(join(tmpdir(), "aletha-usage-"));
+    try {
+      const missing = runBundle(["usage", "record", "--allow-none"], dir, dir);
+      expect(usageWarnings(missing)).toEqual([
+        `${join(dir, "tools", "vendor", "aletha.mjs")} not found; run \`pnpm promote\` in ${dir}`,
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("ship reads the product gate's verdict from its last line", () => {
   it("is green only on exit 0 with gate: GREEN as the last gate: line", () => {

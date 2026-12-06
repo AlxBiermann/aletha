@@ -6,7 +6,7 @@ The ticket asked that `node tools/ticket.mjs ship` record the token usage of the
 
 - `ship` runs `node tools/vendor/aletha.mjs usage record --allow-none` through `runBundle` right before the evidence commit (`tools/ticket/commands/ship-evidence.mjs`).
 - A recorded usage line on its own is enough for `ship` to make the `chore(evidence): #<N>` commit, and that line is in the commit.
-- Each stderr line of the command, or a missing bundle, is printed as `ship: usage: <line>`, and `ship` goes on whatever the exit code.
+- The command may take 30 s; each stderr line, or with empty stderr the timeout or exit code, or a missing bundle, is printed as `ship: usage: <line>`, and `ship` goes on whatever the exit code.
 - `tools/lib/bundle-callers.test.mjs` admits `usage record` as an allowed subcommand of the vendored CLI and lists the new caller.
 - A scenario test drives `ship` twice against a stub bundle: a failing `usage record` warns and `ship` goes on, and a recorded line makes a new evidence commit that holds it.
 - `docs/architecture/usage.md` describes how `ship` runs the command.
@@ -19,7 +19,7 @@ The ticket asked that `node tools/ticket.mjs ship` record the token usage of the
 
 - `tools/lib/bundle-callers.test.mjs` is outside the Scope, but it had to change: it pins every caller of the vendored bundle and the subcommands they may use, so `usage record` had to be added to `ALLOWED` and to the caller list. `usage record` reads the policy JSON and the harnesses' session files and loads no code from the tree it runs in.
 - Subagent sessions are still not found by `usage record`. Their omp session files sit in the parent's session folder and name the main checkout as `cwd`, so their usage does not reach the bundle (#657).
-- The allow-list described in `docs/architecture/promote.md` was already incomplete before this change (it leaves out `evidence run`, `hook edit` and `gate publish`). It does not mention `usage record` either. That file is outside the Scope.
+- `docs/architecture/promote.md` is outside the Scope too: its allow-list of the vendored CLI's subcommands was already incomplete (no `evidence run`, `evidence rerun`, `evidence summary`, `hook edit`, `gate publish`), so it now matches `ALLOWED` in `tools/lib/bundle-callers.test.mjs`, `usage record` included.
 
 ## Untested until merge
 

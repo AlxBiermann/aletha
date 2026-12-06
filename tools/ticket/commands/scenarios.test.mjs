@@ -762,7 +762,7 @@ describe("ship runs the product gate through the launcher against a stub gh", ()
     }
   });
 
-  it("records the sessions' usage before the evidence commit, which holds its line; a failing usage record warns and ship goes on", () => {
+  it("records the sessions' usage before the evidence commit, which holds its line; a usage record without a session or failing warns and ship goes on", () => {
     const scratch = scratchRepo({ bundle: true });
     const { git, ticket } = scratch;
     const usageFile = ".aletha/evidence/7/usage.jsonl";
@@ -781,15 +781,24 @@ describe("ship runs the product gate through the launcher against a stub gh", ()
       }
       scratch.gate(RED, 1);
 
+      // No session with --allow-none: exit 0, and its stderr line is still a warning.
       const none = `usage record: no session of ${scratch.repo} since ${at}`;
-      scratch.usage({ stderr: `${none}\n`, code: 1 });
-      const failed = ticket("ship");
-      expect(failed.stdout).toContain(`ship: usage: ${none}\n`);
-      expect(failed.stdout).toContain(`ship: running the gate\n${RED}`);
-      expect(failed.stderr).toContain("ticket ship: gate is red\n");
+      scratch.usage({ stderr: `${none}\n`, code: 0 });
+      const empty = ticket("ship");
+      expect(empty.stdout).toContain(`ship: usage: ${none}\n`);
+      expect(empty.stdout).toContain(`ship: running the gate\n${RED}`);
+      expect(empty.stderr).toContain("ticket ship: gate is red\n");
       expect(subject()).toBe("chore(evidence): #7");
       const first = git("rev-parse", "HEAD").trim();
       expect(existsSync(join(scratch.repo, usageFile))).toBe(false);
+
+      // A failing usage record (exit 1): its stderr line is a warning, and ship goes on.
+      const failure = "usage record: /s.jsonl: token usage not recorded: EACCES";
+      scratch.usage({ stderr: `${failure}\n`, code: 1 });
+      const failed = ticket("ship");
+      expect(failed.stdout).toContain(`ship: usage: ${failure}\n`);
+      expect(failed.stdout).toContain(`ship: running the gate\n${RED}`);
+      expect(git("rev-parse", "HEAD").trim()).toBe(first);
 
       // The recorded line alone makes a new evidence commit, and it is in that commit.
       scratch.usage({ file: usageFile, line, code: 0 });
@@ -801,7 +810,7 @@ describe("ship runs the product gate through the launcher against a stub gh", ()
       expect(git("show", "--name-only", "--format=", "HEAD").trim()).toBe(usageFile);
       expect(git("show", `HEAD:${usageFile}`)).toBe(`${line}\n`);
       expect(git("status", "--porcelain")).toBe("");
-      expect(scratch.usageCalls()).toEqual(Array(2).fill("usage record --allow-none"));
+      expect(scratch.usageCalls()).toEqual(Array(3).fill("usage record --allow-none"));
     } finally {
       scratch.cleanup();
     }

@@ -111,17 +111,31 @@ function recordChange(n, body, reason) {
   say(`ship: criteria change recorded in ${criteriaPath(n)}: ${reason}`);
 }
 
+/** How long `usage record` may take before `ship` ends it (exit 124) and goes on. */
+const USAGE_TIMEOUT_MS = 30_000;
+
+/**
+ * The warning lines of a `usage record` run (the bundle runner's result): its stderr lines; with empty
+ * stderr and a non-zero exit, its output with the runner's note (a timeout, a spawn error), or
+ * the exit code; the missing bundle. Pure.
+ */
+export function usageWarnings(usage) {
+  if ("missing" in usage) return [usage.missing];
+  const exited = usage.code === 0 ? "" : usage.out.trim() || `exited ${String(usage.code)}`;
+  return (usage.stderr.trimEnd() || exited).split("\n").filter(Boolean);
+}
+
 /**
  * Records the token usage of this work tree's sessions since their last stop into the ticket's
  * usage file with the vendored `usage record` (#640, #656), so the evidence commit carries it.
- * A missing usage line must not block a merge: each stderr line, or the missing bundle, is printed
- * as a `ship: usage: ` warning and `ship` goes on whatever the exit code.
+ * A missing usage line must not block a merge: each warning line is printed as `ship: usage: `
+ * and `ship` goes on whatever the exit code.
  */
 function recordUsage() {
-  const usage = runBundle(["usage", "record", "--allow-none"]);
-  const exited = usage.code === 0 ? "" : `usage record exited ${String(usage.code)}`;
-  const warnings = "missing" in usage ? usage.missing : usage.stderr.trimEnd() || exited;
-  for (const line of warnings.split("\n").filter(Boolean)) say(`ship: usage: ${line}`);
+  const usage = runBundle(["usage", "record", "--allow-none"], ROOT, ROOT, {
+    timeout: USAGE_TIMEOUT_MS,
+  });
+  for (const line of usageWarnings(usage)) say(`ship: usage: ${line}`);
 }
 
 /** (3) evidence re-run, a criteria change recorded, the sessions' usage, all committed */
