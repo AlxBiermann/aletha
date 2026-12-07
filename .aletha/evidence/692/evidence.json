@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 692,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The planned policy protects at least one file per new pattern, at the root and in a subfolder",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t 'protects the build files'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/692/P1.txt",
+      "sourceHash": "bedce37470e431c1605c18ff25fc830f6229b4c969456233028ff11302e80190",
+      "changeHash": "6500d0b52ed074a269238876276f47ad99a2762e0d03129f6e189b0395564531"
+    },
+    {
+      "id": "P2",
+      "claim": "Source, tests and test-runner and formatter config of those languages stay with the agent",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t 'leaves source and test-runner config'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/692/P2.txt",
+      "sourceHash": "bedce37470e431c1605c18ff25fc830f6229b4c969456233028ff11302e80190",
+      "changeHash": "6500d0b52ed074a269238876276f47ad99a2762e0d03129f6e189b0395564531"
+    },
+    {
+      "id": "P3",
+      "claim": "Stage 0's reader and the product's reader accept the extended plan unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/policy/policy-cases.test.ts -t initialPolicy",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/692/P3.txt",
+      "sourceHash": "bedce37470e431c1605c18ff25fc830f6229b4c969456233028ff11302e80190",
+      "changeHash": "6500d0b52ed074a269238876276f47ad99a2762e0d03129f6e189b0395564531"
+    }
+  ]
+}
