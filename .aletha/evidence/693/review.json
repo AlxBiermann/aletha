@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 693,
+  "reviewer": "omp task Review693",
+  "changedHash": "a69cabcdb5c7aa404b84ceb66599c7aa05619b3c8f5978d9808505732ac2c113",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/verify-skill.ts",
+      "line": 132,
+      "summary": "Eight file names that INITIAL_PROTECTED_PATHS protects at any depth are still not refused: `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `.yarnrc.yml`, `bun.lock`, `bun.lockb`, `rust-toolchain` and `rust-toolchain.toml`. None of them is a folder or a wrapper script, and nothing justifies leaving them out. A skill holding one in a repo set up by `init` still sends every PR that touches it to a human. Fix: add `package-lock\\.json|npm-shrinkwrap\\.json|yarn\\.lock|\\.yarnrc\\.yml|bun\\.lockb?|rust-toolchain(\\.toml)?` to the dependencies regex (around lines 132 and 136) and add rejecting cases to the test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/verify-skill.ts",
+      "line": 122,
+      "summary": "The new comment above FORBIDDEN_NAMES says the list holds the names INITIAL_PROTECTED_PATHS protects wherever they are, but the eight names above are missing, so the stated source of truth is wrong. Fix: cover those names, or name the exceptions with a reason.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 30,
+      "summary": "The doc makes the same over-broad claim, that the lint refuses every name the policy `aletha init` writes protects wherever it is; npm, Yarn and Bun lockfiles and `rust-toolchain(.toml)` are not refused. Fix: once the regex covers them, list them, or else narrow the sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/verify-skill.test.ts",
+      "line": 441,
+      "summary": "Criterion P2 names `features/composer.md`, but the test checks `references/composer.md`, so the depth P2 states is never exercised. Fix: test the path P2 names, or say why `references/` stands in for it.",
+      "resolution": "wontfix: a .md under features/ is a feature map and the lint asks for its driver; references/composer.md exercises the same name rule, recorded in summary.md"
+    }
+  ]
+}
