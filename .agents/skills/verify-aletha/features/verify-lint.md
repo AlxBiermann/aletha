@@ -37,11 +37,12 @@ status: verified
   `.mjs`, `.cjs`, `.ts`, `.mts` or `.cts` file anywhere else, a dotfile in `drivers/` included, is
   refused with the fix "move it into app.mjs or a driver", since no run record binds it; none for
   a path that carries a protected name, #446), and protected names anywhere and in any case
-  (`scripts/`, `AGENTS.md`, `CLAUDE.md`, `package.json`, lockfiles and pnpm config,
-  `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`, and since #693 the
-  manifests, lockfiles and lint and compiler config of Maven, Gradle, Cargo, Python, Composer and
-  Go that `INITIAL_PROTECTED_PATHS` protects, such as `pyproject.toml`, `Cargo.lock` or
-  `.golangci.yml`; their folders and wrapper scripts, `.cargo/` or `gradlew`, stay allowed).
+  (`scripts/`, `AGENTS.md`, `CLAUDE.md`, `package.json`, the lockfiles and config of pnpm, npm,
+  Yarn and Bun, `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`, and since
+  #693 every other file name `INITIAL_PROTECTED_PATHS` protects: the manifests, lockfiles,
+  toolchain files and lint and compiler config of Maven, Gradle, Cargo, Python, Composer and Go,
+  such as `pyproject.toml`, `Cargo.lock` or `.golangci.yml`; their folders and wrapper scripts,
+  `.cargo/` or `gradlew`, stay allowed).
 - Run records (#370): a map with `status: verified` needs `features/<id>.run.json` that parses
   by the schema (`verdict` `ok` included), names the feature, has the map's `last_verified` as its
   `date` and the current sha256 of `app.mjs`, `drivers/<id>.mjs` and the map (its `status` and

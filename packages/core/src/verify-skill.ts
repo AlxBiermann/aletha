@@ -129,11 +129,11 @@ const FORBIDDEN_NAMES: readonly { name: RegExp; fix: string }[] = [
   { name: /^scripts$/i, fix: "helpers belong in app.mjs or a driver" },
   { name: /^(agents|claude)\.md$/i, fix: "instructions belong in SKILL.md" },
   {
-    name: /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.pnpmfile\..*)$/i,
+    name: /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.pnpmfile\..*|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|\.yarnrc\.yml|bun\.lockb?)$/i,
     fix: "the skill runs with the repo's own dependencies",
   },
   {
-    name: /^(pom\.xml|(build|settings)\.gradle(\.kts)?|gradle\.properties|(settings-)?gradle\.lockfile|cargo\.(toml|lock)|pyproject\.toml|setup\.(py|cfg)|requirements.*\.(txt|in)|(uv|poetry|pdm)\.lock|pipfile(\.lock)?|composer\.(json|lock)|go\.(mod|sum|work|work\.sum))$/i,
+    name: /^(pom\.xml|(build|settings)\.gradle(\.kts)?|gradle\.properties|(settings-)?gradle\.lockfile|cargo\.(toml|lock)|rust-toolchain(\.toml)?|pyproject\.toml|setup\.(py|cfg)|requirements.*\.(txt|in)|(uv|poetry|pdm)\.lock|pipfile(\.lock)?|composer\.(json|lock)|go\.(mod|sum|work|work\.sum))$/i,
     fix: "the skill runs with the repo's own dependencies",
   },
   {

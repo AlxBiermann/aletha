@@ -28,8 +28,9 @@ A skill folder, in a user's repo `.agents/skills/verify-<app>/`, holds:
 No placeholder outside code in `SKILL.md` or a map (`TODO`, `TBD`, angle-bracket markers). Nothing
 in the folder, at any depth and in any case, carries a name this repo's policy or the policy
 `aletha init` writes (`INITIAL_PROTECTED_PATHS`, [init-policy.md](init-policy.md)) protects
-wherever it is (`scripts/`, `AGENTS.md`, `CLAUDE.md`, lockfiles and pnpm config, `tsconfig*.json`,
-`eslint.config.*`, `.gitattributes`, `CODEOWNERS`; since #693 also the manifests, lockfiles and
+wherever it is (`scripts/`, `AGENTS.md`, `CLAUDE.md`, the lockfiles and config of pnpm, npm, Yarn
+and Bun, `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`; since #693 also the
+manifests, lockfiles, toolchain files and
 lint and compiler config of Maven, Gradle, Cargo, Python, Composer and Go, such as `pom.xml`,
 `Cargo.lock`, `pyproject.toml`, `requirements*.txt`, `composer.json`, `go.sum`, `ruff.toml`,
 `phpstan*.neon*`, `.golangci.*`) or `package.json`: in a repo Aletha guards, a

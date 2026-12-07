@@ -387,6 +387,8 @@ describe("lintVerifySkill", () => {
       "settings-gradle.lockfile",
       "Cargo.toml",
       "references/cargo.lock",
+      "rust-toolchain",
+      "references/rust-toolchain.toml",
       "references/PyProject.toml",
       "setup.py",
       "setup.cfg",
@@ -403,6 +405,12 @@ describe("lintVerifySkill", () => {
       "features/go.sum",
       "go.work",
       "go.work.sum",
+      "package-lock.json",
+      "references/npm-shrinkwrap.json",
+      "yarn.lock",
+      ".yarnrc.yml",
+      "bun.lock",
+      "references/bun.lockb",
     ];
     const config = [
       "clippy.toml",

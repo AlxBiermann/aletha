@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 693,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A skill holding any of the new names, at any depth and in another case, is refused with one finding per path naming its fix",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill.test.ts -t 'build files of other ecosystems'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/693/P1.txt",
+      "sourceHash": "49ca98b45363a908acbad5f615e1534e0600a230a942eba4165d411720f52b82",
+      "changeHash": "e843ebf1a809be6c05c11b955fbfe745385cb83b478419b9ae9eca83eb238637"
+    },
+    {
+      "id": "P2",
+      "claim": "Names that only resemble them pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill.test.ts -t 'names that only resemble'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/693/P2.txt",
+      "sourceHash": "49ca98b45363a908acbad5f615e1534e0600a230a942eba4165d411720f52b82",
+      "changeHash": "e843ebf1a809be6c05c11b955fbfe745385cb83b478419b9ae9eca83eb238637"
+    }
+  ]
+}
