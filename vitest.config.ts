@@ -37,11 +37,20 @@ const DAY_MS = 86_400_000;
 /** The file in a cache directory whose modification time is the directory's birth. */
 const BORN = "created";
 
-/** Removes `dirs` in a process of its own, so that a run never waits for 100 000 files. */
+/**
+ * Removes `dirs` in a process of its own, so that a run never waits for 100 000 files. A removal
+ * that cannot start (no process left) is left to the next replacement.
+ */
 function removeDetached(dirs: readonly string[]): void {
   const script =
     'for (const dir of process.argv.slice(1)) { try { require("node:fs").rmSync(dir, { recursive: true, force: true }); } catch {} }';
-  spawn(process.execPath, ["-e", script, ...dirs], { detached: true, stdio: "ignore" }).unref();
+  const child = spawn(process.execPath, ["-e", script, ...dirs], {
+    detached: true,
+    stdio: "ignore",
+  });
+  // Without a listener a failed spawn would end the test run as an unhandled `error` event.
+  child.on("error", () => undefined);
+  child.unref();
 }
 
 /** When the cache directory `dir` was born, in ms; null when it is none of ours yet. */
@@ -55,10 +64,13 @@ function born(dir: string): number | null {
 
 /**
  * Puts a new cache directory, born at once, in the place of `dir`: the new one is made beside it
- * and renamed into place, so `dir` never exists without its birth file; the old one is moved
- * aside first. Another run doing the same at the same time moves away or keeps out the other's
- * new directory; both end with one new directory at `dir`. Whatever happened, every directory
- * moved aside, by this run or an earlier one, is handed to `remove`.
+ * with its birth file and renamed into place, never made in place and filled afterwards; the old
+ * one is moved aside first. Another run doing the same at the same time moves away or keeps out
+ * the other's new directory, and a process of another run that starts between the two renames
+ * lets Node make `dir` anew without a birth file, which keeps this run's new one out: either way
+ * there is one directory at `dir`, and one without a birth file is replaced by the next run.
+ * Whatever happened, every directory moved aside, by this run or an earlier one, is handed to
+ * `remove`.
  */
 function replaceCacheDir(dir: string, now: number, remove: typeof removeDetached): void {
   const tag = `${String(process.pid)}-${String(now)}`;

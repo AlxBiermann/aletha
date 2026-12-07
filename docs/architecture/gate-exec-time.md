@@ -194,10 +194,12 @@
     `created`; a directory without that file, or born in the future, counts as old): it makes
     the new one beside it with its `created` file, moves the old one aside in one step, renames
     the new one into place, and removes the old one in a detached process together with what an
-    earlier removal left. So the directory never exists without its birth file, a run never
-    waits for the removal, and a run beside it only loses cache hits; a replacement that fails
-    (another user's directory under a shared temp dir, another run's new directory in place
-    first) is no error, the run goes on with what is there
+    earlier removal left. So the directory is never made in place and filled afterwards, a run
+    never waits for the removal, and a run beside it only loses cache hits; a replacement that
+    fails (another user's directory under a shared temp dir, another run's new directory in
+    place first, a directory Node made anew for a process of another run that started between
+    the two renames) is no error: the run goes on with what is there, and a directory left
+    without its birth file is replaced by the next run
     (`tools/gate/checks/test-env.test.mjs`). The first run after a replacement compiles every
     module once.
 
