@@ -1,17 +1,20 @@
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ROOT } from "../../lib/sh.mjs";
+import config, { freshCacheDir } from "../../../vitest.config.ts";
 
 // `vitest.config.ts` gives every test Node's compile cache (#303). These tests pin that the
 // variable reaches the tests and their children, and that a child's output never depends on the
@@ -113,6 +116,85 @@ describe("the tests' compile cache", () => {
     expect(start(dir, cache)).toBe(changed);
     for (const file of entries(cache)) writeFileSync(file, "damaged");
     expect(start(dir, cache)).toBe(changed);
+  });
+});
+
+// The cache only grows, so `vitest.config.ts` starts a new directory once the present one is older
+// than three days (#671). These tests pin when a directory is kept and what happens to an old one.
+describe("the compile cache's age", () => {
+  const DAY_MS = 86_400_000;
+  const NOW = Date.UTC(2026, 11, 6);
+  const never = () => {
+    throw new Error("nothing is to be removed");
+  };
+
+  /** A cache directory with one entry, born `age` ms before `NOW` (null: without a birth file). */
+  function cacheDir(age) {
+    const dir = join(tempDir(), CACHE_NAME);
+    mkdirSync(dir);
+    writeFileSync(join(dir, "entry"), "compiled");
+    if (age === null) return dir;
+    writeFileSync(join(dir, "created"), "");
+    utimesSync(join(dir, "created"), new Date(NOW - age), new Date(NOW - age));
+    return dir;
+  }
+
+  it("keeps a directory up to three days old, entries and all", () => {
+    for (const age of [0, DAY_MS, 3 * DAY_MS]) {
+      const dir = cacheDir(age);
+      expect(freshCacheDir(dir, NOW, never)).toBe(dir);
+      expect(readdirSync(dir).sort()).toEqual(["created", "entry"]);
+    }
+  });
+
+  it.each([
+    ["older than three days", 3 * DAY_MS + 1000],
+    ["without a birth file", null],
+  ])(
+    "replaces a directory %s: moved aside whole, handed to the removal, a new one born",
+    (_, age) => {
+      const dir = cacheDir(age);
+      const removed = [];
+      expect(freshCacheDir(dir, NOW, (dirs) => removed.push(...dirs))).toBe(dir);
+      expect(readdirSync(dir)).toEqual(["created"]);
+      expect(removed).toHaveLength(1);
+      expect(removed[0].startsWith(`${dir}.old-`)).toBe(true);
+      expect(readFileSync(join(removed[0], "entry"), "utf8")).toBe("compiled");
+      // The new directory is young: the next run keeps it.
+      expect(freshCacheDir(dir, Date.now(), never)).toBe(dir);
+    },
+  );
+
+  it("makes a missing directory, and hands over what an earlier removal left", () => {
+    const dir = join(tempDir(), CACHE_NAME);
+    expect(freshCacheDir(dir, NOW, never)).toBe(dir);
+    expect(readdirSync(dir)).toEqual(["created"]);
+    // Another run moved the old directory first and died before it removed it.
+    const other = join(tempDir(), CACHE_NAME);
+    mkdirSync(`${other}.old-1-1`);
+    const removed = [];
+    expect(freshCacheDir(other, NOW, (dirs) => removed.push(...dirs))).toBe(other);
+    expect(removed).toEqual([`${other}.old-1-1`]);
+  });
+});
+
+// The tests of `packages/core` are pure and share their workers; every other test file keeps a
+// process of its own, which the CLI in the test process and the mocks of the tools tests need.
+describe("the test projects", () => {
+  const PURE = "packages/core/src/**/*.test.ts";
+
+  it("run the pure tests of core without isolation, and only those", () => {
+    const [pure, spawning, ...more] = config.test.projects.map((project) => project.test);
+    expect(more).toEqual([]);
+    expect(pure).toEqual({ name: "pure", include: [PURE], isolate: false });
+    expect(spawning.isolate).toBeUndefined();
+    expect(spawning.include).toEqual([
+      "packages/*/src/**/*.test.ts",
+      "tools/**/*.test.mjs",
+      ".agents/skills/verify-aletha/scripts/*.test.mjs",
+    ]);
+    expect(spawning.exclude).toContain(PURE);
+    expect(spawning.exclude).toContain("**/node_modules/**");
   });
 });
 

@@ -1,8 +1,18 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readlinkSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readlinkSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
-import { defineConfig } from "vitest/config";
+import { basename, delimiter, dirname, join } from "node:path";
+import { configDefaults, defineConfig } from "vitest/config";
 
 // Many tests and hooks spawn `git` and `node`. With four test suites on one machine (load average
 // 10 to 75) the slowest test measured 17 s under the gate's worker cap and 36 s without it
@@ -18,6 +28,53 @@ const SPAWNING_TESTS_MS = 60_000;
 // touching each other's entries, a stale or damaged entry is recompiled, and no result depends on
 // it. Under the OS temp dir, never in the repository (docs/architecture/gate-exec-time.md).
 const COMPILE_CACHE_DIR = join(tmpdir(), "aletha-node-compile-cache");
+
+// The cache only grows (#671): every copy of a fixture in a new temp path writes new entries, and
+// Node removes none (1.1 GB in 108 288 files, 55 619 of them from one day). So a run starts a new
+// directory once the present one is older than this; the next starts of each module compile once.
+const COMPILE_CACHE_DAYS = 3;
+const DAY_MS = 86_400_000;
+/** The file in a cache directory whose modification time is the directory's birth. */
+const BORN = "created";
+
+/** Removes `dirs` in a process of its own, so that a run never waits for 100 000 files. */
+function removeDetached(dirs: readonly string[]): void {
+  const script =
+    'for (const dir of process.argv.slice(1)) require("node:fs").rmSync(dir, { recursive: true, force: true });';
+  spawn(process.execPath, ["-e", script, ...dirs], { detached: true, stdio: "ignore" }).unref();
+}
+
+/** When the cache directory `dir` was born, in ms; null when it is none of ours yet. */
+function born(dir: string): number | null {
+  try {
+    return statSync(join(dir, BORN)).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The compile cache directory `dir`, ready for a run at `now`: kept while it is at most
+ * `COMPILE_CACHE_DAYS` old; an older one, and one without a birth file (from before #671), is
+ * moved aside in one step and handed to `remove` with every directory an earlier removal left,
+ * and a new one is made. Another run that moved it first is no error: both then use the new one,
+ * and a run still writing into the old one only loses its entries.
+ */
+export function freshCacheDir(dir: string, now = Date.now(), remove = removeDetached): string {
+  const birth = born(dir);
+  if (birth !== null && now - birth <= COMPILE_CACHE_DAYS * DAY_MS) return dir;
+  const aside = `${dir}.old-${String(process.pid)}-${String(now)}`;
+  try {
+    renameSync(dir, aside);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  const left = readdirSync(dirname(dir)).filter((name) => name.startsWith(`${basename(dir)}.old-`));
+  if (left.length > 0) remove(left.map((name) => join(dirname(dir), name)));
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, BORN), "");
+  return dir;
+}
 
 // The tests' git (#670): on macOS `/usr/bin/git` is xcrun's shim, which looks up the developer
 // tools on every start, 12.9 ms against 6.0 ms for the binary it runs, and the suite starts git
@@ -56,15 +113,33 @@ function testPath(): string {
   return `${GIT_LINK_DIR}${delimiter}${path}`;
 }
 
+/** Every test file, as globs from the repository's top level. */
+const TEST_FILES = [
+  "packages/*/src/**/*.test.ts",
+  "tools/**/*.test.mjs",
+  ".agents/skills/verify-aletha/scripts/*.test.mjs",
+];
+// The tests of `core` are pure (`gate:boundaries`: they import only `zod` and `vitest`), so they
+// share their workers instead of a process per file (#671: 15.9 CPU-s for the 43 files isolated,
+// 4.6 shared). Every other test file may change its process (directory, environment, mocks) and
+// keeps one of its own.
+const PURE_TEST_FILES = "packages/core/src/**/*.test.ts";
+
 export default defineConfig({
   test: {
-    include: [
-      "packages/*/src/**/*.test.ts",
-      "tools/**/*.test.mjs",
-      ".agents/skills/verify-aletha/scripts/*.test.mjs",
-    ],
     testTimeout: SPAWNING_TESTS_MS,
     hookTimeout: SPAWNING_TESTS_MS,
-    env: { NODE_COMPILE_CACHE: COMPILE_CACHE_DIR, PATH: testPath() },
+    env: { NODE_COMPILE_CACHE: freshCacheDir(COMPILE_CACHE_DIR), PATH: testPath() },
+    projects: [
+      { extends: true, test: { name: "pure", include: [PURE_TEST_FILES], isolate: false } },
+      {
+        extends: true,
+        test: {
+          name: "spawning",
+          include: TEST_FILES,
+          exclude: [...configDefaults.exclude, PURE_TEST_FILES],
+        },
+      },
+    ],
   },
 });
