@@ -26,10 +26,17 @@ A skill folder, in a user's repo `.agents/skills/verify-<app>/`, holds:
 | any other module         | None: a `.js`, `.mjs`, `.cjs`, `.ts`, `.mts` or `.cts` file anywhere but `app.mjs` and `drivers/<id>.mjs` is refused ("move it into app.mjs or a driver", #446), since no run record binds it.                                                                                                                                                                                                                                        |
 
 No placeholder outside code in `SKILL.md` or a map (`TODO`, `TBD`, angle-bracket markers). Nothing
-in the folder, at any depth and in any case, carries a name this repo's policy protects wherever it
-is (`scripts/`, `AGENTS.md`, `CLAUDE.md`, lockfiles and pnpm config, `tsconfig*.json`,
-`eslint.config.*`, `.gitattributes`, `CODEOWNERS`) or `package.json`: in a repo Aletha guards, a
-generated skill holding one would send every PR that touches it to a human. Other folders, such as
+in the folder, at any depth and in any case, carries a name this repo's policy or the policy
+`aletha init` writes (`INITIAL_PROTECTED_PATHS`, [init-policy.md](init-policy.md)) protects
+wherever it is (`scripts/`, `AGENTS.md`, `CLAUDE.md`, the lockfiles and config of pnpm, npm, Yarn
+and Bun, `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`; since #693 also the
+manifests, lockfiles, toolchain files and
+lint and compiler config of Maven, Gradle, Cargo, Python, Composer and Go, such as `pom.xml`,
+`Cargo.lock`, `pyproject.toml`, `requirements*.txt`, `composer.json`, `go.sum`, `ruff.toml`,
+`phpstan*.neon*`, `.golangci.*`) or `package.json`: in a repo Aletha guards, a
+generated skill holding one would send every PR that touches it to a human. That list's folders and
+wrapper scripts (`.mvn/`, `.cargo/`, `gradle/…`, `requirements/…`, `mvnw`, `gradlew`) stay allowed:
+a skill has no reason to copy them. Other folders, such as
 `references/`, are free, but hold no module: helpers are functions in `app.mjs` or a driver, and a
 driver that shares code imports it from `app.mjs`, which every run record binds (below). The
 frontmatter is read with the feature map's YAML subset: scalars, lists, `>` and `|` block scalars,

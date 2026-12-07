@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 693,
+  "hash": "2fac89138ac3b65e71f80e1469f5cf9646b0ec32840542402c61095fae92e99d",
+  "criteria": "- [ ] **P1** A skill holding any of the new names, at the root of the skill or deeper and in another case (`references/PyProject.toml`, `features/go.sum`), is refused with one finding per path naming its fix: `pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill.test.ts -t \"build files of other ecosystems\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Names that only resemble them pass (`references/pyproject-notes.md`, `references/cargo.md`, `features/composer.md`): `pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill.test.ts -t \"names that only resemble\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-07",
+  "changes": []
+}
