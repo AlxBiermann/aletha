@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 692,
+  "hash": "f207e98f388d8a6f8493de54b85fe642e7de266f561eb2210ea6593e880ae189",
+  "criteria": "- [ ] **P1** The planned policy protects at least one file per new pattern, at the root and in a subfolder (`pom.xml`, `services/api/pom.xml`, `gradle/wrapper/gradle-wrapper.properties`, `Cargo.lock`, `crates/core/Cargo.toml`, `pyproject.toml`, `backend/uv.lock`, `requirements-dev.txt`, `phpstan.neon.dist`, `composer.lock`, `go.sum`, `.golangci.yml`, …): `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t \"protects the build files\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Source, tests and test-runner and formatter config of those languages stay with the agent (`src/main/java/App.java`, `src/lib.rs`, `app/main.py`, `tests/test_app.py`, `conftest.py`, `pytest.ini`, `phpunit.xml`, `rustfmt.toml`, `src/Controller.php`, `cmd/server/main.go`, `internal/store_test.go`): `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t \"leaves source and test-runner config\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Stage 0's reader and the product's reader accept the extended plan unchanged: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/policy/policy-cases.test.ts -t \"initialPolicy\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-07",
+  "changes": []
+}

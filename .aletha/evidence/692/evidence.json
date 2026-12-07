@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 692,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The planned policy protects at least one file per new pattern, at the root and in a subfolder",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t 'protects the build files'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/692/P1.txt",
+      "sourceHash": "2d9202c5b9b7fbb2540235d6705f70475894d57db82cbb15b7549393a72a0ebb",
+      "changeHash": "92e97d0dcf17f78d6699d45216877ad649393febb34eb522d5ce3e98614281ed"
+    },
+    {
+      "id": "P2",
+      "claim": "Source, tests and test-runner and formatter config of those languages stay with the agent",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t 'leaves source and test-runner config'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/692/P2.txt",
+      "sourceHash": "2d9202c5b9b7fbb2540235d6705f70475894d57db82cbb15b7549393a72a0ebb",
+      "changeHash": "92e97d0dcf17f78d6699d45216877ad649393febb34eb522d5ce3e98614281ed"
+    },
+    {
+      "id": "P3",
+      "claim": "Stage 0's reader and the product's reader accept the extended plan unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/policy/policy-cases.test.ts -t initialPolicy",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/692/P3.txt",
+      "sourceHash": "2d9202c5b9b7fbb2540235d6705f70475894d57db82cbb15b7549393a72a0ebb",
+      "changeHash": "92e97d0dcf17f78d6699d45216877ad649393febb34eb522d5ce3e98614281ed"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/692/P4.txt",
+      "sourceHash": "2d9202c5b9b7fbb2540235d6705f70475894d57db82cbb15b7549393a72a0ebb",
+      "changeHash": "92e97d0dcf17f78d6699d45216877ad649393febb34eb522d5ce3e98614281ed"
+    }
+  ]
+}
