@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 692,
+  "reviewer": "omp task Review692",
+  "changedHash": "92e97d0dcf17f78d6699d45216877ad649393febb34eb522d5ce3e98614281ed",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/init-policy.ts",
+      "line": 49,
+      "summary": "Narrowing the Goal's `gradle/**` to `gradle/wrapper/**` and `gradle/*.versions.toml` leaves `gradle/verification-metadata.xml` and `gradle/verification-keyring.*` (Gradle's dependency checksum and signature checks, which an agent could weaken) and script plugins such as `gradle/publish.gradle` and `gradle/init.d/*.gradle` unprotected; add `**/gradle/verification-*`, `**/gradle/*.gradle`, `**/gradle/*.gradle.kts` and `**/gradle/init.d/**`, pin them in the 'protects the build files' test, and keep `com/acme/gradle/Plugin.java` free.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/692/summary.md",
+      "line": 26,
+      "summary": "The deviation note says `gradle/wrapper/**` and the version catalog are 'the two things Gradle keeps there by convention', but Gradle also keeps `verification-metadata.xml` and the verification keyring in `gradle/` by convention; correct the claim along with the pattern fix, here and in docs/architecture/init-policy.md:38.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-policy.ts",
+      "line": 50,
+      "summary": "Gradle's dependency lockfiles `gradle.lockfile` and `settings-gradle.lockfile` are lockfiles under the ticket's own rule but are left unprotected; add `**/gradle.lockfile` and `**/settings-gradle.lockfile` with test entries.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-policy.ts",
+      "line": 64,
+      "summary": "`**/requirements*.txt` misses pip's common folder layout `requirements/*.txt` and the pip-tools inputs `requirements*.in`, so those manifests stay with the agent; add `**/requirements/*.txt` and `**/requirements*.in`, or record them as consciously excluded.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-policy.ts",
+      "line": 64,
+      "summary": "Because matching ignores case, `**/requirements*.txt` also protects prose files such as `docs/Requirements.txt` or `requirements-spec.txt`; this is acceptable over-protection, but the doc could say so.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init-policy.md",
+      "line": 38,
+      "summary": "Gradle build logic in `buildSrc/` and `build-logic/` convention plugins (for example `buildSrc/src/main/kotlin/conv.gradle.kts`) steers the build but stays free, and Python lint config outside the listed files (`.flake8`, `.pylintrc`) is not mentioned; name them as deliberate exclusions or defer them to the stack packs (#685) as done for Java's linters.",
+      "resolution": "fixed"
+    }
+  ]
+}
