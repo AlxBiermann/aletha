@@ -150,6 +150,7 @@ describe("the compile cache's age", () => {
   it.each([
     ["older than three days", 3 * DAY_MS + 1000],
     ["without a birth file", null],
+    ["born in the future", -DAY_MS],
   ])(
     "replaces a directory %s: moved aside whole, handed to the removal, a new one born",
     (_, age) => {
@@ -175,6 +176,15 @@ describe("the compile cache's age", () => {
     const removed = [];
     expect(freshCacheDir(other, NOW, (dirs) => removed.push(...dirs))).toBe(other);
     expect(removed).toEqual([`${other}.old-1-1`]);
+  });
+
+  it("goes on with the directory as it is when it cannot be replaced", () => {
+    // No directory can be made below a file: every step of the replacement fails.
+    const file = join(tempDir(), "file");
+    writeFileSync(file, "");
+    const dir = join(file, CACHE_NAME);
+    expect(freshCacheDir(dir, NOW, never)).toBe(dir);
+    expect(readFileSync(file, "utf8")).toBe("");
   });
 });
 

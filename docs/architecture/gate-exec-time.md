@@ -191,11 +191,15 @@
     1.1 GB in 108 288 files, 55 619 of them written on one day: every copy of a fixture in a new
     temp path writes new entries, and Node removes none. `freshCacheDir` in `vitest.config.ts`
     starts a new directory once the present one is older than three days (the age of its file
-    `created`; a directory without that file counts as old): it moves the old one aside in one
-    step, removes it in a detached process together with what an earlier removal left, and
-    makes a new one, so a run never waits for the removal and a run beside it only loses cache
-    hits (`tools/gate/checks/test-env.test.mjs`). The first run after that compiles every module
-    once.
+    `created`; a directory without that file, or born in the future, counts as old): it makes
+    the new one beside it with its `created` file, moves the old one aside in one step, renames
+    the new one into place, and removes the old one in a detached process together with what an
+    earlier removal left. So the directory never exists without its birth file, a run never
+    waits for the removal, and a run beside it only loses cache hits; a replacement that fails
+    (another user's directory under a shared temp dir, another run's new directory in place
+    first) is no error, the run goes on with what is there
+    (`tools/gate/checks/test-env.test.mjs`). The first run after a replacement compiles every
+    module once.
 
   The whole suite, 7 workers, quiet machine (load 4 to 9), `main` and the branch in turn on
   2026-12-07, wall and CPU (user + sys) seconds: `main` 61.1, 62.7, 64.8 s and 390, 398,

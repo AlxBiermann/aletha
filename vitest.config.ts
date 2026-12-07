@@ -40,7 +40,7 @@ const BORN = "created";
 /** Removes `dirs` in a process of its own, so that a run never waits for 100 000 files. */
 function removeDetached(dirs: readonly string[]): void {
   const script =
-    'for (const dir of process.argv.slice(1)) require("node:fs").rmSync(dir, { recursive: true, force: true });';
+    'for (const dir of process.argv.slice(1)) { try { require("node:fs").rmSync(dir, { recursive: true, force: true }); } catch {} }';
   spawn(process.execPath, ["-e", script, ...dirs], { detached: true, stdio: "ignore" }).unref();
 }
 
@@ -54,25 +54,49 @@ function born(dir: string): number | null {
 }
 
 /**
- * The compile cache directory `dir`, ready for a run at `now`: kept while it is at most
- * `COMPILE_CACHE_DAYS` old; an older one, and one without a birth file (from before #671), is
- * moved aside in one step and handed to `remove` with every directory an earlier removal left,
- * and a new one is made. Another run that moved it first is no error: both then use the new one,
- * and a run still writing into the old one only loses its entries.
+ * Puts a new cache directory, born at once, in the place of `dir`: the new one is made beside it
+ * and renamed into place, so `dir` never exists without its birth file; the old one is moved
+ * aside first. Another run doing the same at the same time moves away or keeps out the other's
+ * new directory; both end with one new directory at `dir`. Whatever happened, every directory
+ * moved aside, by this run or an earlier one, is handed to `remove`.
+ */
+function replaceCacheDir(dir: string, now: number, remove: typeof removeDetached): void {
+  const tag = `${String(process.pid)}-${String(now)}`;
+  const fresh = `${dir}.new-${tag}`;
+  try {
+    mkdirSync(fresh, { recursive: true });
+    writeFileSync(join(fresh, BORN), "");
+    try {
+      renameSync(dir, `${dir}.old-${tag}`);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    renameSync(fresh, dir);
+  } finally {
+    // Still there when a step failed, or when another run's new directory was in place first.
+    rmSync(fresh, { recursive: true, force: true });
+    const olds = readdirSync(dirname(dir)).filter((name) =>
+      name.startsWith(`${basename(dir)}.old-`),
+    );
+    if (olds.length > 0) remove(olds.map((name) => join(dirname(dir), name)));
+  }
+}
+
+/**
+ * The compile cache directory `dir` for a run at `now`: kept while it is at most
+ * `COMPILE_CACHE_DAYS` old; an older one, one without a birth file (from before #671) and one
+ * born in the future are replaced (`replaceCacheDir`). The cache only saves time, so a
+ * replacement that fails (another user's directory under a shared temp dir, another run's new
+ * directory in place first) is no error: the run goes on with what is at `dir`.
  */
 export function freshCacheDir(dir: string, now = Date.now(), remove = removeDetached): string {
   const birth = born(dir);
-  if (birth !== null && now - birth <= COMPILE_CACHE_DAYS * DAY_MS) return dir;
-  const aside = `${dir}.old-${String(process.pid)}-${String(now)}`;
+  if (birth !== null && birth <= now && now - birth <= COMPILE_CACHE_DAYS * DAY_MS) return dir;
   try {
-    renameSync(dir, aside);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    replaceCacheDir(dir, now, remove);
+  } catch {
+    // Nothing to report: Node treats a cache directory it cannot use as no cache.
   }
-  const left = readdirSync(dirname(dir)).filter((name) => name.startsWith(`${basename(dir)}.old-`));
-  if (left.length > 0) remove(left.map((name) => join(dirname(dir), name)));
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, BORN), "");
   return dir;
 }
 
