@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 671,
+  "hash": "5b0d6f833dc9b1f2eda2375a78533dabb198b1aba8a9db887791c141e0be890d",
+  "criteria": "- [ ] **P1** The compile cache's age rule and the two projects are pinned: `pnpm exec vitest run --config vitest.config.ts tools/gate/checks/test-env.test.mjs` exits 0 with output matching `Tests +[1-9][0-9]* passed`; the tests include an old cache directory replaced, a young one kept, and the `packages/core` project named with `isolate: false` while every other included file stays isolated.\n- [ ] **P2** The pure tests pass in shared workers: `pnpm exec vitest run --config vitest.config.ts packages/core/src` exits 0 with output matching `Test Files +4[0-9] passed`.\n- [ ] **P3** The two ticket test files keep their tests: `pnpm exec vitest run --config vitest.config.ts tools/ticket/catch-up.test.mjs tools/ticket/keep-current.test.mjs` exits 0 with output matching `Tests +54 passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-06",
+  "changes": []
+}
