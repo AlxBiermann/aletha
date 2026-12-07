@@ -165,3 +165,44 @@
   `git maintenance run --auto --detach` after every commit, fetch and merge of a test unless
   the repository or the environment sets `maintenance.auto=false`, which most test helpers
   cannot inherit because they drop `GIT_*` variables.
+
+  Since #671 three small things, none of which moves the gate's time measurably. A count of the
+  suite on `main` after #670 (2026-12-06, one run each with a counting `git` first on `PATH`,
+  with a `--require` hook in `NODE_OPTIONS`, and with `--no-isolate`): 12 715 `git` starts
+  (`rev-parse` 1974, `merge-base` 1160, `diff` 984, `commit` 982, `cat-file` 856, `add` 849,
+  `ls-files` 792, `ls-tree` 663, `init` 653), of which 1575 are a commit, push, fetch, merge,
+  pull or revert, after which git starts `git maintenance run --auto --detach`; at least 1500
+  Node starts in children that inherit `NODE_OPTIONS` (196 vitest workers, 165 `playwright cli`
+  of the `drive web` tests, about 240 stub `gh` scripts, 66 real ESLint runs of the ratchet
+  tests, about 220 of the CLI's `bin.ts`); and the whole suite without per-file isolation used
+  607 instead of 667 CPU-s on a busy machine with one file red (`tools/ticket/keep-current.test.mjs`).
+  The owner chose the safe part and left the 61 s target:
+  - **The tests of `packages/core` share their workers.** `vitest.config.ts` has two projects:
+    `pure` (`packages/core/src/**/*.test.ts`, `isolate: false`; `gate:boundaries` lets these
+    tests import only `zod` and `vitest`) and `spawning` (every other test file, a process per
+    file as before, which `runCli` and the mocks of the tools tests need). Measured in turn, four
+    runs each, `vitest run packages/core/src packages/eslint-plugin tools/lib tools/setup` (62
+    files, 7 workers): 20.3 to 21.2 CPU-s before, 13.5 to 13.7 after. A failing test's line now
+    names its project (`FAIL |spawning| tools/…`).
+  - **No detached git maintenance in `catch-up.test.mjs` and `keep-current.test.mjs`** (186 and
+    116 of the 1575 calls): their worlds set `maintenance.auto=false` through `GIT_CONFIG_COUNT`,
+    as `keep-current-run.test.mjs` does since #670. `evidence/change-key.test.ts` (142) is left.
+  - **The compile cache is bounded.** `aletha-node-compile-cache` under the OS temp dir held
+    1.1 GB in 108 288 files, 55 619 of them written on one day: every copy of a fixture in a new
+    temp path writes new entries, and Node removes none. `freshCacheDir` in `vitest.config.ts`
+    starts a new directory once the present one is older than three days (the age of its file
+    `created`; a directory without that file counts as old): it moves the old one aside in one
+    step, removes it in a detached process together with what an earlier removal left, and
+    makes a new one, so a run never waits for the removal and a run beside it only loses cache
+    hits (`tools/gate/checks/test-env.test.mjs`). The first run after that compiles every module
+    once.
+
+  The whole suite, 7 workers, quiet machine (load 4 to 9), `main` and the branch in turn on
+  2026-12-07, wall and CPU (user + sys) seconds: `main` 61.1, 62.7, 64.8 s and 390, 398,
+  414 CPU-s; the branch 62.6, 63.5, 67.8 s and 395, 400, 433 CPU-s. Each run took longer than
+  the one before it, whichever tree it ran, so the 7 CPU-s of the shared workers (under 2 %) do
+  not show: the gate stays at 66 to 69 s. What is left is unchanged: the Node starts of the
+  tools tests, the real ESLint runs of `tools/gate/checks/ratchet.test.mjs` (each test changes
+  the tree, so a run cannot be reused), per-file isolation of the other 153 files, and three
+  timing tests that failed once each under 9 or more workers (`process/group.test.ts`,
+  `verify-skill/run.test.ts`, `gate/run.test.ts`).
