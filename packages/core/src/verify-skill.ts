@@ -119,8 +119,11 @@ const README_LISTS =
 
 /**
  * Names a generated skill must not hold, at any depth and in any case: the names this repo's
- * policy protects wherever they are (`**` patterns of `protectedPaths`), and `package.json` (#14).
- * In a repo Aletha guards, a skill holding one would send each PR that touches it to a human.
+ * policy and `INITIAL_PROTECTED_PATHS` (`init-policy.ts`, the policy `aletha init` writes) protect
+ * wherever they are, and `package.json` (#14). Folders and folder-scoped patterns of that list
+ * (`.mvn/`, `.cargo/`, `gradle/…`, `requirements/…`) and wrapper scripts stay allowed: a skill has
+ * no reason to copy them. In a repo Aletha guards, a skill holding one of these names would send
+ * each PR that touches it to a human.
  */
 const FORBIDDEN_NAMES: readonly { name: RegExp; fix: string }[] = [
   { name: /^scripts$/i, fix: "helpers belong in app.mjs or a driver" },
@@ -130,7 +133,15 @@ const FORBIDDEN_NAMES: readonly { name: RegExp; fix: string }[] = [
     fix: "the skill runs with the repo's own dependencies",
   },
   {
+    name: /^(pom\.xml|(build|settings)\.gradle(\.kts)?|gradle\.properties|(settings-)?gradle\.lockfile|cargo\.(toml|lock)|pyproject\.toml|setup\.(py|cfg)|requirements.*\.(txt|in)|(uv|poetry|pdm)\.lock|pipfile(\.lock)?|composer\.(json|lock)|go\.(mod|sum|work|work\.sum))$/i,
+    fix: "the skill runs with the repo's own dependencies",
+  },
+  {
     name: /^(tsconfig.*\.json|eslint\.config\..*)$/i,
+    fix: "the skill is plain .mjs under the repo's own config",
+  },
+  {
+    name: /^(\.?clippy\.toml|deny\.toml|\.?ruff\.toml|\.flake8|\.?pylintrc|\.?mypy\.ini|pyrightconfig\.json|\.importlinter|phpstan.*\.neon.*|psalm.*\.xml.*|.*phpcs\.xml.*|deptrac.*\.yaml|\.golangci\..*)$/i,
     fix: "the skill is plain .mjs under the repo's own config",
   },
   { name: /^(\.gitattributes|codeowners)$/i, fix: "repo settings do not belong in a skill" },

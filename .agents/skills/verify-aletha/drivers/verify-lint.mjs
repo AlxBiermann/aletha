@@ -161,6 +161,20 @@ const CASES = [
       `verify-ok/drivers/tsconfig.json: ${PROTECTED}; the skill is plain .mjs`,
     ],
   ],
+  [
+    "protected names of other ecosystems: pyproject.toml, Cargo.lock, .golangci.yml",
+    (s) => {
+      writeFileSync(join(s, "pyproject.toml"), "[project]\n");
+      mkdirSync(join(s, "references"));
+      writeFileSync(join(s, "references/Cargo.lock"), "version = 3\n");
+      writeFileSync(join(s, "references/.golangci.yml"), "linters: {}\n");
+    },
+    [
+      `verify-ok/pyproject.toml: ${PROTECTED}; the skill runs with the repo's own dependencies`,
+      `verify-ok/references/.golangci.yml: ${PROTECTED}; the skill is plain .mjs under the repo's own config`,
+      `verify-ok/references/Cargo.lock: ${PROTECTED}; the skill runs with the repo's own dependencies`,
+    ],
+  ],
 ];
 
 export default function drive() {

@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/verify-skill/record*"
   - "packages/cli/src/verify-skill/skill-dir*"
   - "fixtures/verify-skill/verify-ok/**"
-last_verified: 2026-12-06
+last_verified: 2026-12-07
 status: verified
 ---
 
@@ -38,7 +38,10 @@ status: verified
   refused with the fix "move it into app.mjs or a driver", since no run record binds it; none for
   a path that carries a protected name, #446), and protected names anywhere and in any case
   (`scripts/`, `AGENTS.md`, `CLAUDE.md`, `package.json`, lockfiles and pnpm config,
-  `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`).
+  `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`, and since #693 the
+  manifests, lockfiles and lint and compiler config of Maven, Gradle, Cargo, Python, Composer and
+  Go that `INITIAL_PROTECTED_PATHS` protects, such as `pyproject.toml`, `Cargo.lock` or
+  `.golangci.yml`; their folders and wrapper scripts, `.cargo/` or `gradlew`, stay allowed).
 - Run records (#370): a map with `status: verified` needs `features/<id>.run.json` that parses
   by the schema (`verdict` `ok` included), names the feature, has the map's `last_verified` as its
   `date` and the current sha256 of `app.mjs`, `drivers/<id>.mjs` and the map (its `status` and

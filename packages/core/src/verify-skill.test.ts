@@ -375,6 +375,82 @@ describe("lintVerifySkill", () => {
     ]);
   });
 
+  it("refuses the build files of other ecosystems: manifests, lockfiles, lint and compiler config", () => {
+    const dependencies = [
+      "pom.xml",
+      "references/build.gradle",
+      "build.gradle.kts",
+      "settings.gradle",
+      "references/settings.gradle.kts",
+      "gradle.properties",
+      "gradle.lockfile",
+      "settings-gradle.lockfile",
+      "Cargo.toml",
+      "references/cargo.lock",
+      "references/PyProject.toml",
+      "setup.py",
+      "setup.cfg",
+      "requirements.txt",
+      "references/requirements-dev.in",
+      "uv.lock",
+      "poetry.lock",
+      "pdm.lock",
+      "Pipfile",
+      "Pipfile.lock",
+      "composer.json",
+      "COMPOSER.LOCK",
+      "go.mod",
+      "features/go.sum",
+      "go.work",
+      "go.work.sum",
+    ];
+    const config = [
+      "clippy.toml",
+      ".clippy.toml",
+      "deny.toml",
+      "references/ruff.toml",
+      ".ruff.toml",
+      ".flake8",
+      ".pylintrc",
+      "pylintrc",
+      "mypy.ini",
+      ".mypy.ini",
+      "pyrightconfig.json",
+      ".importlinter",
+      "phpstan.neon.dist",
+      "psalm.xml",
+      ".phpcs.xml.dist",
+      "deptrac.yaml",
+      "references/.golangci.yml",
+    ];
+    const input = withEntries((entries) => [...entries, ...files(...dependencies, ...config)]);
+    const rule =
+      "not allowed in a generated skill (a protected name, so its PR would wait for a human)";
+    const dependencyFix = "the skill runs with the repo's own dependencies";
+    const configFix = "the skill is plain .mjs under the repo's own config";
+    const fixOf = new Map([
+      ...dependencies.map((path) => [path, dependencyFix] as const),
+      ...config.map((path) => [path, configFix] as const),
+    ]);
+    const expected = [...fixOf.keys()]
+      .sort()
+      .map((path) => `${path}: ${rule}; ${String(fixOf.get(path))}`);
+    expect(lines(input)).toEqual(expected);
+  });
+
+  it("allows names that only resemble them, and the folders and wrappers of those builds", () => {
+    const input = withEntries((entries) => [
+      ...entries,
+      ...files("references/pyproject-notes.md", "references/cargo.md", "references/composer.md"),
+      ...files("references/gradle-setup.md", "references/go.md", "references/requirements.md"),
+      ...files("references/mvnw", "references/gradlew"),
+      { path: "references/gradle", kind: "dir" },
+      { path: "references/.cargo", kind: "dir" },
+      { path: "references/requirements", kind: "dir" },
+    ]);
+    expect(lines(input)).toEqual([]);
+  });
+
   it("refuses a module outside app.mjs and drivers/, which no run record binds", () => {
     const input = withEntries((entries) => [
       ...entries,
