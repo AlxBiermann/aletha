@@ -3,8 +3,10 @@ import type { Policy } from "./policy.ts";
 
 /**
  * What a new repository protects from its first day: the files that steer the gate and the agent.
- * The list names every harness and every package manager, whatever was detected, so adding a
- * harness or switching the manager later needs no policy change.
+ * The list names every harness, every package manager and every build tool, whatever was detected,
+ * so adding a harness, switching the manager or adding a part in another language later needs no
+ * policy change. Per ecosystem: manifests, lockfiles, lint and compiler config; test-runner and
+ * formatter config stay off it.
  */
 export const INITIAL_PROTECTED_PATHS: readonly string[] = [
   // CI, git hooks and the harnesses' hook and settings directories.
@@ -32,6 +34,58 @@ export const INITIAL_PROTECTED_PATHS: readonly string[] = [
   "**/bun.lock",
   "**/bun.lockb",
   "**/.npmrc",
+  // Maven and Gradle: build files, wrappers, the version catalog.
+  "**/pom.xml",
+  "**/mvnw",
+  "**/mvnw.cmd",
+  "**/.mvn/**",
+  "**/build.gradle",
+  "**/build.gradle.kts",
+  "**/settings.gradle",
+  "**/settings.gradle.kts",
+  "**/gradle.properties",
+  "**/gradlew",
+  "**/gradlew.bat",
+  "**/gradle/wrapper/**",
+  "**/gradle/*.versions.toml",
+  // Rust: Cargo's manifest, lockfile and config, the toolchain, clippy and cargo-deny.
+  "**/Cargo.toml",
+  "**/Cargo.lock",
+  "**/rust-toolchain",
+  "**/rust-toolchain.toml",
+  "**/.cargo/**",
+  "**/clippy.toml",
+  "**/.clippy.toml",
+  "**/deny.toml",
+  // Python: manifests and lockfiles of pip, uv, Poetry, PDM and Pipenv; ruff, mypy, pyright, import-linter.
+  "**/pyproject.toml",
+  "**/setup.py",
+  "**/setup.cfg",
+  "**/requirements*.txt",
+  "**/uv.lock",
+  "**/poetry.lock",
+  "**/pdm.lock",
+  "**/Pipfile",
+  "**/Pipfile.lock",
+  "**/ruff.toml",
+  "**/.ruff.toml",
+  "**/mypy.ini",
+  "**/.mypy.ini",
+  "**/pyrightconfig.json",
+  "**/.importlinter",
+  // PHP: Composer; PHPStan, Psalm, PHP_CodeSniffer, deptrac.
+  "**/composer.json",
+  "**/composer.lock",
+  "**/phpstan*.neon*",
+  "**/psalm*.xml*",
+  "**/*phpcs.xml*",
+  "**/deptrac*.yaml",
+  // Go: modules, workspaces, golangci-lint.
+  "**/go.mod",
+  "**/go.sum",
+  "**/go.work",
+  "**/go.work.sum",
+  "**/.golangci.*",
   // What an agent is told, and who owns what.
   "**/AGENTS.md",
   "**/CLAUDE.md",
