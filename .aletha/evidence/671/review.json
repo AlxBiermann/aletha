@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 671,
+  "reviewer": "omp task (default agent), three rounds: Review671 to Review671Round3",
+  "changedHash": "91a95151370014fca47d267c536cae8a981c47ab189b5db27d4f3c088ca67072",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "vitest.config.ts",
+      "line": 75,
+      "summary": "Two runs can race between run A's `mkdirSync(dir)` and its `writeFileSync(join(dir, BORN))`: run B's `born(dir)` finds no `created` file, so B renames A's new directory aside and A's write throws ENOENT, which makes A's config load fail; fix by building the new directory under a unique name with `created` already in it and renaming it into place (an EEXIST/ENOTEMPTY means another run won), or by turning any upkeep error into returning `dir`, since the cache is only an optimisation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "vitest.config.ts",
+      "line": 70,
+      "summary": "Any rename error other than ENOENT is thrown out of config loading: on a Linux host where users share a sticky `/tmp`, another user's old or pre-#671 `aletha-node-compile-cache` gives EPERM and every run of this user fails, where before the cache was just unused; the detached remover's loop also stops at the first EPERM on another user's `.old-*` directory and leaves the rest; fix by catching and falling back to `dir` (or a per-uid directory name) and by catching each `rmSync` in the remover script (line 43).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/671/summary.md",
+      "line": 20,
+      "summary": "The Risks section, like `docs/architecture/gate-exec-time.md:196` and the doc comment at `vitest.config.ts:61` (\"Another run that moved it first is no error\"), says a run beside the replacement only loses cache hits; that is not true in the race above, so either fix the race or name it there.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "vitest.config.ts",
+      "line": 65,
+      "summary": "A `created` file with a modification time in the future (clock skew, a restored temp dir) makes `now - birth` negative, so the directory is kept forever; treat `birth > now` as old as well.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "vitest.config.ts",
+      "line": 44,
+      "summary": "`removeDetached` adds no `'error'` listener to the child it spawns, and Node reports spawn failures such as EAGAIN at the process limit or E2BIG as an asynchronous `'error'` event. That event fires after `freshCacheDir`'s try/catch has returned, so with no listener it is an uncaught exception that ends the vitest run (confirmed with a missing executable: `Unhandled 'error' event`, exit 1). The fix for round 1's second finding is therefore incomplete; add `.on(\"error\", () => {})` before `.unref()`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate-exec-time.md",
+      "line": 197,
+      "summary": "The claim that \"the directory never exists without its birth file\" is false, and so is the same claim in the doc comment at `vitest.config.ts:58`. Node creates a missing `NODE_COMPILE_CACHE` directory itself (confirmed: `NODE_COMPILE_CACHE=<missing>/cc node -e 1` makes `cc/v24…`). A worker or child of another run that starts between this run's two renames therefore recreates `dir` with entries and no `created`. The second rename then fails with ENOTEMPTY and the error is swallowed. The only cost is that the next run replaces that directory once more, so reword the claim to say this, or say the rare case leaves a directory the next run replaces.",
+      "resolution": "fixed"
+    }
+  ]
+}

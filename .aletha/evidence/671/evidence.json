@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 671,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the compile cache's age rule and the two projects are pinned",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/test-env.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/671/P1.txt",
+      "sourceHash": "8c3b5af7d77841da8d6fda55940d92f3c379db861b2429a37ab97999310a2d0d",
+      "changeHash": "91a95151370014fca47d267c536cae8a981c47ab189b5db27d4f3c088ca67072"
+    },
+    {
+      "id": "P2",
+      "claim": "the pure tests pass in shared workers",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src",
+      "expectExit": 0,
+      "expectOutput": "Test Files +4[0-9] passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/671/P2.txt",
+      "sourceHash": "8c3b5af7d77841da8d6fda55940d92f3c379db861b2429a37ab97999310a2d0d",
+      "changeHash": "91a95151370014fca47d267c536cae8a981c47ab189b5db27d4f3c088ca67072"
+    },
+    {
+      "id": "P3",
+      "claim": "the two ticket test files keep their tests",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/catch-up.test.mjs tools/ticket/keep-current.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +54 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/671/P3.txt",
+      "sourceHash": "8c3b5af7d77841da8d6fda55940d92f3c379db861b2429a37ab97999310a2d0d",
+      "changeHash": "91a95151370014fca47d267c536cae8a981c47ab189b5db27d4f3c088ca67072"
+    },
+    {
+      "id": "P4",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/671/P4.txt",
+      "sourceHash": "8c3b5af7d77841da8d6fda55940d92f3c379db861b2429a37ab97999310a2d0d",
+      "changeHash": "91a95151370014fca47d267c536cae8a981c47ab189b5db27d4f3c088ca67072"
+    }
+  ]
+}
