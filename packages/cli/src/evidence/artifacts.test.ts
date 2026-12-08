@@ -229,6 +229,23 @@ describe("evidence artifacts: refusals leave evidence.json byte-identical", () =
     expect(expectRefusal(repo, "P1")).toContain("which resolves outside the repository");
   });
 
+  // The file lies in .aletha/evidence/ but in no bundle folder, which would make the bundle invalid.
+  it.each([
+    ["a symlinked folder", "media/ev", "../.aletha/evidence/media", "media/ev/home.png"],
+    ["a symlinked .aletha", "al", ".aletha", "al/evidence/media/home.png"],
+  ])(
+    "refuses a path that reaches the evidence folder through %s",
+    (_, link, target, printedPath) => {
+      const repo = printedRepo([line("screenshot", printedPath)]);
+      put(repo, ".aletha/evidence/media/home.png");
+      mkdirSync(dirname(join(repo, link)), { recursive: true });
+      symlinkSync(target, join(repo, link));
+      expect(expectRefusal(repo, "P1")).toBe(
+        `evidence artifacts: P1 prints screenshot ${printedPath}, which resolves through a symbolic link inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder\n`,
+      );
+    },
+  );
+
   it("refuses a symlink", () => {
     const repo = printedRepo([line("screenshot", `${DIR}/link.png`)], true);
     symlinkSync("home.png", join(repo, DIR, "link.png"));
