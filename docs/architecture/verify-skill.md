@@ -176,7 +176,9 @@ lines, after the session-close block, on a pass and on a failure, the runner pri
 itself printed in their output and exited 0 for (#766), so `aletha evidence artifacts` registers
 a drive's media. These are runner lines: an `artifact:` line from the skill's own output, a
 `ctx.run` command or any other `drive web` action (`snapshot`, `console` and `eval` print page
-text) stays behind `| ` and is never re-emitted.
+text) stays behind `| ` and is never re-emitted. A media call prints exactly one such line, of its
+own kind: output holding more lines or another kind gives none, and `drive web` refuses an
+`--out` with a control character, so a path cannot carry a line of its own.
 
 The child runs the skill's code in its own process, so this guards against output and mistakes,
 not against code that sets out to defeat the runner: `process.send` and `process._send` are

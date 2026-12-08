@@ -2,9 +2,12 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { EvidenceRun } from "@aletha/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "../testing/index.ts";
+import { printVerdict, runVerify } from "./run.ts";
+import { resolveTarget } from "./target.ts";
 
 // `aletha verify drive` re-emits at column 0 the `artifact:` lines of the `drive web screenshot`,
 // `video stop` and `trace stop` calls it ran itself, so `aletha evidence artifacts` registers a
@@ -167,7 +170,70 @@ describe("aletha verify drive: the artifact lines of its drive web calls", () =>
     }
     expect(code).toBe(0);
   });
+
+  it("re-emits no artifact line of a media call that printed two or one of another kind", async () => {
+    const body = ["two", "kind", "one"].map(
+      (name) => `await web('screenshot', '--name', '${name}');`,
+    );
+    const out = await driveWithCli(setup(tempDir("aletha-artifacts-"), body), fakeCli());
+    const lines = out.split("\n");
+    expect(lines.filter((line) => line.startsWith("artifact:"))).toEqual([
+      "artifact: screenshot one.png",
+    ]);
+    expect(lines).toContain("| artifact: screenshot b.png");
+    expect(lines).toContain("| artifact: video c.webm");
+    expect(lines.at(-2)).toBe("verify drive counter: ok");
+  });
 });
+
+/**
+ * A stand-in for the CLI the runner calls for `ctx.aletha`: `drive web screenshot --name two`
+ * prints two artifact lines (what a path with a line break would print), `--name kind` one line
+ * of another kind, `--name one` the one line `drive web` prints; every other call runs the real
+ * CLI in this process.
+ */
+function fakeCli(): string {
+  const script = join(tempDir("aletha-artifacts-cli-"), "cli.mjs");
+  const replies = {
+    two: "artifact: screenshot a.png\nartifact: screenshot b.png\n",
+    kind: "artifact: video c.webm\n",
+    one: "artifact: screenshot one.png\n",
+  };
+  const lines = [
+    "const args = process.argv.slice(2);",
+    "const name = args[args.indexOf('--name') + 1];",
+    `const replies = ${JSON.stringify(replies)};`,
+    "if (args[0] === 'drive' && args[2] === 'screenshot') process.stdout.write(replies[name]);",
+    `else await import(${JSON.stringify(pathToFileURL(BIN).href)});`,
+    "",
+  ];
+  writeFileSync(script, lines.join("\n"));
+  return script;
+}
+
+/** `verify drive counter` of `parent`'s skill in this process with `script` as its CLI; the output. */
+async function driveWithCli(parent: string, script: string): Promise<string> {
+  const target = resolveTarget({ skill: join(parent, "verify-ok"), root: join(parent, "app") });
+  if (!target.ok) throw new Error(target.refusal);
+  vi.stubEnv("ALETHA_PLAYWRIGHT", fakePlaywright());
+  const printed: string[] = [];
+  vi.spyOn(process.stdout, "write").mockImplementation((text: string | Uint8Array) => {
+    printed.push(String(text));
+    return true;
+  });
+  vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+    printed.push(`${args.join(" ")}\n`);
+  });
+  try {
+    const cli = { node: process.execPath, script };
+    const result = await runVerify(target.value, { feature: "counter", timeoutSeconds: 60, cli });
+    printVerdict(result, target.value.lint.features.length);
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  }
+  return printed.join("");
+}
 
 function git(cwd: string, ...args: string[]): void {
   const result = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {

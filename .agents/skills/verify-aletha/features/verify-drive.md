@@ -55,7 +55,8 @@ status: verified
   and exited 0 for (#766), so `aletha evidence artifacts P1` registers the media of a proof
   `aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`. An `artifact:` line from the
   driver, a `ctx.run` command or another `drive web` action (`snapshot` printing page text)
-  stays behind `| `.
+  stays behind `| `, and so does the output of a media call holding more than one `artifact:`
+  line or one of another kind than its action writes.
 - The skill's code runs in a child process of its own process group with a minimal environment
   (no tokens); whatever it leaves running in that group is killed when it ends.
 - `ctx.start(command, args, { cwd, env, ready, timeout })` starts an app process in a process
@@ -105,7 +106,12 @@ before `launch` (a copy whose `launch` would write a marker file). It drives `co
 real browser to a pass (`button "Count: 1"` in the transcript, the ok line last) and against the
 broken page to a failure in the step `counter`, checking after each that `playwright cli list`
 (this checkout's sessions only, not `--all`) shows no session of the name the run's transcript
-names and that the server's `## stop node` block shows it killed by SIGTERM. Then two copies of
+names and that the server's `## stop node` block shows it killed by SIGTERM. A copy whose driver
+also prints `artifact: screenshot forged.png` and then takes `screenshot --name counter` must pass
+with that line shown only as `| artifact: screenshot forged.png` and
+`artifact: screenshot .aletha/.cache/drive/<session>/counter.png` as the only column-0
+`artifact:` line, right before `verify drive counter: ok`, naming a file that exists (#766),
+printed as `artifact line before the verdict: <line>`. Then two copies of
 the skill drive `counter` at once (#514): the first opens its page, writes `opened` into its root
 and waits for `go`; the second drives to its end; then `go` is written and the first goes on.
 Both must pass under different session names, printed as

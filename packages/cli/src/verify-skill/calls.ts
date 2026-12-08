@@ -7,7 +7,7 @@ import {
   verifyExpectProblems,
   verifyOneLine,
 } from "@aletha/core";
-import type { VerifyCall } from "@aletha/core";
+import type { EvidenceArtifact, VerifyCall } from "@aletha/core";
 import { killGroup } from "../process/index.ts";
 import type { HostReply } from "./host.ts";
 import { startGroup } from "./process.ts";
@@ -75,27 +75,32 @@ function beforeDriveWeb(scope: CallScope, step: string): void {
 }
 
 /**
- * Whether `args` are a `drive web` action that prints the file it wrote: `screenshot`, `video
- * stop`, `trace stop`. Every other action (`snapshot`, `console` and `eval` print page text) stays
- * out, so a page cannot name an artifact.
+ * The kind of file a `drive web` action prints when `args` are one that writes it: `screenshot`,
+ * `video stop`, `trace stop`; else null. Every other action (`snapshot`, `console` and `eval`
+ * print page text) stays out, so a page cannot name an artifact.
  */
-function writesMedia(args: readonly string[]): boolean {
-  if (args[0] !== "drive" || args[1] !== "web") return false;
-  if (args[2] === "screenshot") return true;
-  return (args[2] === "video" || args[2] === "trace") && args[3] === "stop";
+function mediaKind(args: readonly string[]): EvidenceArtifact["kind"] | null {
+  if (args[0] !== "drive" || args[1] !== "web") return null;
+  if (args[2] === "screenshot") return "screenshot";
+  if (args[3] !== "stop") return null;
+  return args[2] === "video" || args[2] === "trace" ? args[2] : null;
 }
 
 /** A `ctx.aletha` or `ctx.run` call. */
 type CommandCall = Extract<VerifyCall, { kind: "aletha" | "run" }>;
 
-/** Keeps the `artifact:` lines of a `ctx.aletha` media call that exited 0, each path once. */
+/**
+ * Keeps the `artifact:` line of a `ctx.aletha` media call that exited 0, each path once. A call
+ * prints exactly one, of its own kind; output with another count or kind is no artifact line of
+ * `drive web` (a path with a line break in it), so none of it is kept.
+ */
 function collectArtifacts(state: RunState, call: CommandCall, result: CommandResult): void {
-  if (call.kind !== "aletha" || !writesMedia(call.args)) return;
-  if (result.error !== null || result.code !== 0) return;
-  for (const artifact of printedArtifacts(result.out, stripVTControlCharacters)) {
-    if (state.artifacts.some(({ path }) => path === artifact.path)) continue;
-    state.artifacts.push(artifact);
-  }
+  const kind = call.kind === "aletha" ? mediaKind(call.args) : null;
+  if (kind === null || result.error !== null || result.code !== 0) return;
+  const printed = printedArtifacts(result.out, stripVTControlCharacters);
+  const [artifact] = printed;
+  if (printed.length !== 1 || artifact?.kind !== kind) return;
+  if (!state.artifacts.some(({ path }) => path === artifact.path)) state.artifacts.push(artifact);
 }
 
 /** `ctx.aletha` and `ctx.run`: runs, prints the transcript block, checks `expect`. */
