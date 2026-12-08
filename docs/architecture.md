@@ -32,6 +32,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [self-hosting.md](architecture/self-hosting.md): Self-hosting (#25): `.aletha/gate.json`, the stop hook (`aletha hook stop`), the steps to the product runner, the edit hook of this repo (#624).
 - [init-hooks.md](architecture/init-hooks.md): Stop-hook files of the harnesses (`planStopHook`, J1): file and entry per harness, merge rules, refusals, what no test shows.
 - [hook-edit.md](architecture/hook-edit.md): The edit hook (`aletha hook edit`, J2 step 3): the `edit` rows over the edited files, a codec per harness, findings as context, never a block.
+- [session-start.md](architecture/session-start.md): The session-start record (`aletha hook start`, H-1): why not the edit hook, first record wins, what the fingerprint covers and leaves out, trust.
 - [security-checks.md](architecture/security-checks.md): Security checks: gate check or CI job (`gate:secrets`, `gate:actions-pinned`, `workflow-lint`, the root `audit` of `audit.yml`), Required checks, Which event runs which job.
 - [promote.md](architecture/promote.md): Stage 1 (the vendored bundle, `feature-map`, `map-drift`), Promote, Reproducible bundle.
 - [ratchet.md](architecture/ratchet.md): `ratchet` (G-2): thresholds, Limits, The `node` preset, Admitting a new rule.
@@ -43,6 +44,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [gate-workflow.md](architecture/gate-workflow.md): the pull-request workflow a repository installs (H-2, #466): What the file does, Why two jobs, The hand-over, Where the token is, Install without lifecycle scripts, Fork pull requests, What the two jobs close, Still exposed.
 - [protected-paths.md](architecture/protected-paths.md): Protected paths: Code-owner model, This repo's lists, Driver files, Where the rule runs.
 - [init-policy.md](architecture/init-policy.md): The first policy of a repository (`initialPolicy`, J1): what it holds, `INITIAL_PROTECTED_PATHS`, what a repository adds later, when `autoMerge.override` is required.
+- [init-installed.md](architecture/init-installed.md): What Aletha installed (`.aletha/installed.json`, #739, J1): the format, version 1; `readInstalled`, `parseInstalled`, `renderInstalled`; untouched or changed (`fileState`).
 - [code-owner-enforcement.md](architecture/code-owner-enforcement.md): Code-owner enforcement (#129): What gets approved, Withdrawal, Who can forge it, Presets, Facts, Transition, Post-merge probes, `ship`, Cancelling auto-merge says so.
 - [merge-queue.md](architecture/merge-queue.md): the owner's merge queue: Catch-up (#157), Keep-current (#326).
 - [ruleset.md](architecture/ruleset.md): Ruleset drift: What a token sees, Drift job, Ship precondition, Changing and applying the ruleset.

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 741,
+  "hash": "0cb722b6f451c31c268876d8c1ce503cff622c5e808cb7df598b64fba5127f83",
+  "criteria": "- [ ] **P1** `lineDiff` returns the empty string for equal texts and, for a changed, an added and a removed line, the hunks `diff -u` prints for the same files: `pnpm exec vitest run --config vitest.config.ts packages/core/src/line-diff.test.ts -t \"hunks\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Two changes more than six lines apart give two hunks, closer ones one hunk; a text without a final newline is marked: `pnpm exec vitest run --config vitest.config.ts packages/core/src/line-diff.test.ts -t \"context\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** A line holding an ANSI escape, a bidi override or a `\\r` is printed with them as `\\u{…}`, never raw: `pnpm exec vitest run --config vitest.config.ts packages/core/src/line-diff.test.ts -t \"unprintable\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

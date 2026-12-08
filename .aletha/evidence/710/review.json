@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 710,
+  "reviewer": "omp task Review710",
+  "changedHash": "6f42cff96956922eee59efd3b408dae5df3831d55322706dc27404d835149e17",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 208,
+      "summary": "`python -m pip install …` runs with `working-directory: pr`, and `-m` puts the current directory first on `sys.path`. A `pip.py` (or a `pip/` package) that a pull request adds at its root, which is not a protected path, therefore runs in `judge` in place of pip and can forge the results file. I reproduced this: a `pip.py` in the working directory ran instead of pip. Use `python -I -m pip install --only-binary :all: -r requirements.txt` instead (isolated mode, works on every Python 3); with `-I` the same `pip.py` did not run and the install succeeded. Update the driver, the tests and the doc to match.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 191,
+      "summary": "`uv sync` and `poetry install` (line 200) both reuse an existing `pr/.venv` and run its `bin/python` to query it. A pull request that force-adds `.venv/pyvenv.cfg` and a `.venv/bin/python` script (neither is a protected path) gets that script run in `judge`; I reproduced this with uv 0.13.7 and Poetry 2.5.2. Move the environments out of the tree: `UV_PROJECT_ENVIRONMENT=\"$RUNNER_TEMP/aletha-uv-venv\" uv sync …` for uv and `POETRY_VIRTUALENVS_IN_PROJECT=false` for Poetry. With those two, the planted interpreter did not run and both installs succeeded. Then fix the doc's claim that the environment lands in `pr/.venv`, and the summary's claim about it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/gate/workflow.ts",
+      "line": 36,
+      "summary": "A root with `package.json`, `uv.lock` and `poetry.lock` now gets both the uv and the Poetry install, and both fail the job in practice. Poetry reuses the `pr/.venv` that uv made, so the two lockfiles install into one environment. One of two rival lockfiles is usually stale, and the stale one fails its install: I reproduced `poetry install` exiting 1 with \"pyproject.toml changed significantly…\". The gate then never runs and the required checks stay pending. Leave out tools marked `rival` here and in `packages/cli/src/init/setup/plan.ts:214`, as #703 does for the gate rows. Restore the old expectation in the rival-lockfile test of `packages/cli/src/gate/workflow.test.ts` (Go only), and update `docs/architecture/init.md:86` (\"rival lockfiles' tools included\") and the `--root` paragraph of `docs/architecture/gate-workflow.md`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 20,
+      "summary": "The uv row does not say that a project whose root metadata is dynamic (for example `dynamic = [\"dependencies\"]` from `setup.py`) fails `uv sync --locked --no-install-workspace --no-build` with exit 2 (\"marked as `--no-build` but has no binary distribution\"). uv needs that metadata to check the lockfile, so `judge` goes red for every pull request. Add a sentence saying such a project fails closed and must declare its dependencies statically; a dynamic `version` alone worked in my test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 190,
+      "summary": "setup-uv's default `add-problem-matchers: true` registers a Python problem matcher for every later step of `judge`, the gate included, and the doc does not say so (it does for the Rust matchers). Set `add-problem-matchers: false` in the row, or name the matcher in the doc.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 192,
+      "summary": "The setup-uv step itself still runs a committed `pr/.venv/bin/python`. With `working-directory: pr`, the action at the pin runs `uv python find --directory pr` in every run, whatever the inputs (`src/setup-uv.ts:67`, `getPythonVersion`). uv's interpreter discovery checks `pr/.venv` first and executes its python; I reproduced this with uv 0.13.7, where the planted script ran even with `pr/.python-version` present. The fix: drop `working-directory: pr` (the default, `$GITHUB_WORKSPACE`, has no `.venv` in it or above it; I confirmed `uv python find` there does not touch `pr/.venv`). Name the version source instead: `version-file: pr/uv.toml` when the root has `uv.toml`, else `pr/pyproject.toml` when present, else nothing. Then update the doc, the ticket Goal, the P3 pattern, the core test, the driver, and the summary's statement that a planted `.venv` triggered nothing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 20,
+      "summary": "In the `uv` bullet, the parenthesis \"(the default registers a Python problem matcher that would annotate the pull request from every later step's output)\" now follows \"rather than run another uv\", so it reads as the reason for the uv version. Move it next to `add-problem-matchers: false` in the bullet's first sentence.",
+      "resolution": "fixed"
+    }
+  ]
+}

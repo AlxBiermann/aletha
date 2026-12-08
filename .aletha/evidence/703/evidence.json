@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 703,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "build rows come after the script rows in the given order, phase exec, before ratchet, and parse",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"build checks\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P1.txt",
+      "sourceHash": "6158ecde05b9f36a53840d30581082d107cbe9bad89fdaa594e57b2ec88a062a",
+      "changeHash": "45376a8967decde7e638e69b757b62930b067677d77af2830093c01d355ec672"
+    },
+    {
+      "id": "P2",
+      "claim": "without eslint the plan has no ratchet row and parses",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"without eslint\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P2.txt",
+      "sourceHash": "6158ecde05b9f36a53840d30581082d107cbe9bad89fdaa594e57b2ec88a062a",
+      "changeHash": "45376a8967decde7e638e69b757b62930b067677d77af2830093c01d355ec672"
+    },
+    {
+      "id": "P3",
+      "claim": "blank or multi-line run, blank id and repeated ids are refused naming the key",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"refuses build checks\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P3.txt",
+      "sourceHash": "6158ecde05b9f36a53840d30581082d107cbe9bad89fdaa594e57b2ec88a062a",
+      "changeHash": "45376a8967decde7e638e69b757b62930b067677d77af2830093c01d355ec672"
+    },
+    {
+      "id": "P4",
+      "claim": "each tool's default row follows the root's entries",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-detect.test.ts -t \"default rows\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P4.txt",
+      "sourceHash": "6158ecde05b9f36a53840d30581082d107cbe9bad89fdaa594e57b2ec88a062a",
+      "changeHash": "45376a8967decde7e638e69b757b62930b067677d77af2830093c01d355ec672"
+    },
+    {
+      "id": "P5",
+      "claim": "aletha init on package.json, pom.xml and mvnw writes maven-verify running ./mvnw -B verify between the script rows and ratchet",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"build tool rows\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P5.txt",
+      "sourceHash": "6158ecde05b9f36a53840d30581082d107cbe9bad89fdaa594e57b2ec88a062a",
+      "changeHash": "45376a8967decde7e638e69b757b62930b067677d77af2830093c01d355ec672"
+    },
+    {
+      "id": "P6",
+      "claim": "the init driver passes with the mixed root's gate rows",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "maven-verify=\\./mvnw -B verify[\\s\\S]*drive init: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P6.txt",
+      "sourceHash": "6158ecde05b9f36a53840d30581082d107cbe9bad89fdaa594e57b2ec88a062a",
+      "changeHash": "45376a8967decde7e638e69b757b62930b067677d77af2830093c01d355ec672"
+    },
+    {
+      "id": "P7",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P7.txt",
+      "sourceHash": "463b733641e419b782237438acfdbbd4e5cd4f2aa00a683afce97b42f6751781",
+      "changeHash": "45376a8967decde7e638e69b757b62930b067677d77af2830093c01d355ec672"
+    }
+  ]
+}

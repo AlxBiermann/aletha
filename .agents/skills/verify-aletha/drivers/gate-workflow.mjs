@@ -1,8 +1,31 @@
 // Driver of features/gate-workflow.md: `aletha gate workflow`. Contract: ../SKILL.md.
-import { DriveFailure, aletha, expectExact, expectRun, makeTempDir } from "../scripts/drive.mjs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  DriveFailure,
+  aletha,
+  copyFixture,
+  expectExact,
+  expectRun,
+  makeTempDir,
+} from "../scripts/drive.mjs";
 
-// The command reads no file: its inputs are the two options.
-export const fixtures = [];
+// The command reads no file but the names in `--root`: a Go root, a Gradle root with
+// `.java-version`, a Cargo root with `Cargo.lock` and one without, a uv root, a pip root with
+// `requirements.txt` and `.python-version` (and a copy with `pyproject.toml` alone), a Composer
+// root with `.php-version` and `composer.lock` (and a copy without either), a root with no build
+// tool, and one whose two Python lockfiles the detection refuses.
+export const fixtures = [
+  "gate-workflow/go",
+  "gate-workflow/gradle",
+  "gate-workflow/cargo",
+  "gate-workflow/uv",
+  "gate-workflow/pip",
+  "gate-workflow/composer",
+  "init/detect/cargo",
+  "init/detect/harnesses",
+  "init/detect/two-python-locks",
+];
 
 const CLI = "node tools/vendor/aletha.mjs";
 const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
@@ -36,9 +59,234 @@ function jobsApart(args, cwd) {
   ) {
     problems.push("publish reaches the pull request's tree");
   }
+  if (/setup-(?:go|java|php|python|rust-toolchain|uv)|Install pr\//.test(publish)) {
+    problems.push("publish has a toolchain step");
+  }
   console.log("## the job with checks: write never checks out, installs or reads pr/");
   if (problems.length > 0) throw new DriveFailure(problems.join("; "));
   console.log("ok\n");
+}
+
+// Go in `judge`, and no install step of its own: `go mod download` would write missing `go.sum`
+// lines, so the gate would judge a tree the pull request does not hold.
+const SETUP_GO =
+  "          node-version: 24\n" +
+  "      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0\n" +
+  "        with:\n          go-version-file: pr/go.mod\n          cache: false\n" +
+  "      - name: Install base/\n";
+const GO_NO_INSTALL = `${INSTALL_PR}      - name: Gate, static phase\n`;
+
+// The JDK of a Gradle root, from its `.java-version`, and no install step after the `--install`.
+const SETUP_JAVA =
+  "          node-version: 24\n" +
+  "      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0\n" +
+  "        with:\n          distribution: temurin\n          java-version-file: pr/.java-version\n" +
+  `      - name: Install base/\n${INSTALL_BASE}      - name: Install pr/\n${INSTALL_PR}` +
+  "      - name: Gate, static phase\n";
+
+/** `--root` on a Gradle root: the JDK in `judge` only, and nothing that runs a build. */
+function driveJdk(dir) {
+  const gradle = copyFixture("gate-workflow/gradle");
+  const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL, "--root", gradle];
+  expectRun({
+    label: "--root on a Gradle root sets up the JDK of .java-version and installs nothing more",
+    args,
+    cwd: dir,
+    exit: 0,
+    includes: [SETUP_JAVA],
+  });
+  jobsApart(args, dir);
+}
+
+// The Rust toolchain `pr/` names (no `toolchain` input), then the crates fetched in `pr/` with
+// `Cargo.lock`; without it no fetch (`cargo fetch` would write `pr/Cargo.lock`).
+const SETUP_RUST =
+  "          node-version: 24\n" +
+  "      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1\n" +
+  "        with:\n          rust-src-dir: pr\n          cache: false\n      - name: Install base/\n";
+const LOCKED_FETCH = "      - name: Install pr/ (cargo)\n        working-directory: pr\n";
+
+/** `--root` on Cargo roots: the toolchain in `judge` only, a locked fetch with `Cargo.lock`. */
+function driveRust(dir) {
+  const cases = [
+    [
+      "gate-workflow/cargo",
+      "with Cargo.lock fetches --locked",
+      `${LOCKED_FETCH}        run: cargo fetch --locked\n`,
+    ],
+    ["init/detect/cargo", "without Cargo.lock fetches nothing", ""],
+  ];
+  for (const [fixture, what, fetch] of cases) {
+    const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL];
+    args.push("--root", copyFixture(fixture));
+    expectRun({
+      label: `--root on a Cargo root ${what}, after the Rust toolchain of pr/`,
+      args,
+      cwd: dir,
+      exit: 0,
+      includes: [SETUP_RUST, `${INSTALL_PR}${fetch}      - name: Gate, static phase\n`],
+    });
+    jobsApart(args, dir);
+  }
+}
+
+// uv in `judge`, set up outside `pr/` (in `pr/` the action's `uv python find` would start a
+// committed `pr/.venv/bin/python`) without its cache or problem matcher, then the locked sync that
+// builds nothing (no source distribution, and no workspace member, which uv builds even under
+// `--no-build`) into an environment outside `pr/`: uv would reuse a committed `pr/.venv` and
+// start its python.
+const SETUP_UV =
+  "          node-version: 24\n" +
+  "      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2\n" +
+  "        with:\n          enable-cache: false\n" +
+  "          add-problem-matchers: false\n      - name: Install base/\n";
+const UV_SYNC =
+  "      - name: Install pr/ (uv)\n        working-directory: pr\n" +
+  '        run: UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/aletha-uv-venv" uv sync --locked --no-install-workspace --no-build\n';
+
+// Python in `judge`, from `pr/.python-version` only (else 3.x: setup-python would fall back to the
+// runner's system Python), then Poetry's binary-only install into an environment outside `pr/`
+// whatever `poetry.toml` says, or pip's isolated (`-I`: no `pip.py` from `pr/`) binary-only
+// install of `requirements.txt`; a `pyproject.toml` alone installs nothing, as its dependencies
+// install only by building it.
+const setupPython = (version) =>
+  "          node-version: 24\n" +
+  "      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n" +
+  `        with:\n          ${version}\n      - name: Install base/\n`;
+const POETRY_INSTALL =
+  "      - name: Install pr/ (poetry)\n        working-directory: pr\n" +
+  `        run: 'pipx install poetry==2.5.2 && POETRY_VIRTUALENVS_CREATE=true POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH="$RUNNER_TEMP/aletha-poetry-venvs" POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction'\n`;
+const PIP_INSTALL =
+  "      - name: Install pr/ (pip)\n        working-directory: pr\n" +
+  "        run: 'python -I -m pip install --only-binary :all: -r requirements.txt'\n";
+
+/** `--root` on uv, Poetry and pip roots: the toolchain in `judge` only, installs that build nothing. */
+function drivePython(dir) {
+  const bare = copyFixture("gate-workflow/pip");
+  for (const name of ["requirements.txt", ".python-version"]) rmSync(join(bare, name));
+  writeFileSync(join(bare, "pyproject.toml"), '[project]\nname = "bare"\nversion = "0.1.0"\n');
+  // The uv root with Poetry's lockfile instead: the command reads names only.
+  const poetry = copyFixture("gate-workflow/uv");
+  rmSync(join(poetry, "uv.lock"));
+  writeFileSync(join(poetry, "poetry.lock"), "");
+  // A uv root that commits `.venv/bin/python`: the setup step still names no `pr/` directory.
+  const planted = copyFixture("gate-workflow/uv");
+  mkdirSync(join(planted, ".venv", "bin"), { recursive: true });
+  writeFileSync(join(planted, ".venv", "pyvenv.cfg"), "home = /usr/bin\n");
+  writeFileSync(join(planted, ".venv", "bin", "python"), "#!/bin/sh\n");
+  const cases = [
+    [copyFixture("gate-workflow/uv"), "a uv root syncs uv.lock", SETUP_UV, UV_SYNC],
+    [planted, "a uv root with a committed .venv sets up uv outside pr/", SETUP_UV, UV_SYNC],
+    [
+      poetry,
+      "a Poetry root takes .python-version and installs binaries only",
+      setupPython("python-version-file: pr/.python-version"),
+      POETRY_INSTALL,
+    ],
+    [
+      copyFixture("gate-workflow/pip"),
+      "a pip root takes .python-version and installs requirements.txt binaries only",
+      setupPython("python-version-file: pr/.python-version"),
+      PIP_INSTALL,
+    ],
+    [
+      bare,
+      "a pyproject.toml alone takes 3.x and installs nothing",
+      setupPython("python-version: 3.x"),
+      "",
+    ],
+  ];
+  for (const [root, what, setup, install] of cases) {
+    const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL, "--root", root];
+    expectRun({
+      label: `--root: ${what}, after its setup step`,
+      args,
+      cwd: dir,
+      exit: 0,
+      includes: [setup, `${INSTALL_PR}${install}      - name: Gate, static phase\n`],
+    });
+    jobsApart(args, dir);
+  }
+}
+
+// PHP in `judge` with no token (`github-token` emptied: setup-php would write the job's token into
+// `~/.composer/auth.json`); the version from `pr/.php-version` only when the root has one
+// (setup-php fails on a named file that is missing), and the install without scripts and plugins
+// only with `composer.lock` (`composer install` would write `pr/composer.lock`).
+const setupPhp = (versionFile) =>
+  "          node-version: 24\n" +
+  "      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0\n" +
+  `        with:\n${versionFile}          coverage: none\n          github-token: ''\n` +
+  "        env:\n          COMPOSER_PROJECT_DIR: pr\n      - name: Install base/\n";
+const COMPOSER_INSTALL =
+  "      - name: Install pr/ (composer)\n        working-directory: pr\n" +
+  "        run: composer install --no-interaction --no-progress --no-scripts --no-plugins\n";
+
+/** `--root` on Composer roots: PHP in `judge` only, the install with `composer.lock`. */
+function driveComposer(dir) {
+  const locked = copyFixture("gate-workflow/composer");
+  const unlocked = copyFixture("gate-workflow/composer");
+  for (const name of ["composer.lock", ".php-version"]) rmSync(join(unlocked, name));
+  const cases = [
+    [
+      locked,
+      "with .php-version and composer.lock takes the version file and installs",
+      "          php-version-file: pr/.php-version\n",
+      COMPOSER_INSTALL,
+    ],
+    [unlocked, "with composer.json alone names no version file and installs nothing", "", ""],
+  ];
+  for (const [root, what, versionFile, install] of cases) {
+    const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL, "--root", root];
+    expectRun({
+      label: `--root on a Composer root ${what}, after PHP without a token`,
+      args,
+      cwd: dir,
+      exit: 0,
+      includes: [
+        setupPhp(versionFile),
+        `${INSTALL_PR}${install}      - name: Gate, static phase\n`,
+      ],
+    });
+    jobsApart(args, dir);
+  }
+}
+
+/** `--root`: the toolchain of a Go root in `judge` only, and the roots it refuses. */
+function driveRoot(dir) {
+  const go = copyFixture("gate-workflow/go");
+  const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL, "--root", go];
+  expectRun({
+    label:
+      "--root on a Go root without go.sum sets up Go after Node 24 and installs nothing in pr/",
+    args,
+    cwd: dir,
+    exit: 0,
+    includes: [SETUP_GO, GO_NO_INSTALL],
+  });
+  jobsApart(args, dir);
+  const plain = aletha(["gate", "workflow", "--cli", CLI], dir).out;
+  expectExact({
+    label: "--root on a root with no build tool prints the plain file",
+    args: ["gate", "workflow", "--cli", CLI, "--root", copyFixture("init/detect/harnesses")],
+    cwd: dir,
+    exit: 0,
+    out: plain,
+  });
+  expectExact({
+    label: "--root on a missing directory is refused",
+    args: ["gate", "workflow", "--cli", CLI, "--root", "missing"],
+    cwd: dir,
+    exit: 1,
+    out: "gate workflow: --root: missing is not a directory\n",
+  });
+  expectExact({
+    label: "--root on a root with uv.lock and poetry.lock is refused as the detection refuses it",
+    args: ["gate", "workflow", "--cli", CLI, "--root", copyFixture("init/detect/two-python-locks")],
+    cwd: dir,
+    exit: 1,
+    out: "gate workflow: uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one\n",
+  });
 }
 
 export default function drive() {
@@ -111,4 +359,9 @@ export default function drive() {
     exit: 1,
     includes: ["error: required option '--cli <command line>' not specified\n"],
   });
+  driveJdk(dir);
+  driveRust(dir);
+  drivePython(dir);
+  driveComposer(dir);
+  driveRoot(dir);
 }

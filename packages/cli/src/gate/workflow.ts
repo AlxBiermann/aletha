@@ -1,14 +1,63 @@
-import { GateWorkflowError, renderGateWorkflow } from "@aletha/core";
+import { readdirSync, statSync } from "node:fs";
+import {
+  GateWorkflowError,
+  NO_MANIFEST_PROBLEM,
+  detectRepo,
+  renderGateWorkflow,
+} from "@aletha/core";
 import type { Command } from "commander";
+
+/** What `--root` gives the renderer: the build tools its names show, and those names. */
+interface RootFacts {
+  readonly buildTools: readonly string[];
+  readonly rootEntries: readonly string[];
+}
+
+/**
+ * Stands in for a root's `package.json` when the listing has one: the detection then judges the
+ * build tools as for a root with a manifest (rival lockfiles are listed, not refused) and, with a
+ * package manager named and nothing else, no JavaScript value. Nothing is read.
+ */
+const MANIFEST_PRESENT = { json: { packageManager: "npm" } };
+
+/**
+ * The build tools the detection of `aletha init` finds from the names in `root`, and the names;
+ * a problem when `root` is no directory or the detection refuses its build tools. A root without
+ * a build tool has none: the detection's "no manifest" is no refusal here. A tool whose lockfile
+ * has a rival is left out, as `init` leaves out its gate row: the stale lockfile's install would
+ * fail the job before the gate runs.
+ */
+function readRoot(root: string): RootFacts | { readonly problem: string } {
+  if (statSync(root, { throwIfNoEntry: false })?.isDirectory() !== true) {
+    return { problem: `--root: ${root} is not a directory` };
+  }
+  const rootEntries = readdirSync(root);
+  const packageJson = rootEntries.includes("package.json") ? MANIFEST_PRESENT : null;
+  const result = detectRepo({ entries: rootEntries, workflows: [], packageJson });
+  if ("detection" in result) {
+    const buildTools = result.detection.buildTools.flatMap(({ value, rival }) =>
+      rival ? [] : [value],
+    );
+    return { buildTools, rootEntries };
+  }
+  const problem = result.problems.find((line) => line !== NO_MANIFEST_PROBLEM);
+  return problem === undefined ? { buildTools: [], rootEntries } : { problem };
+}
 
 /**
  * `aletha gate workflow`: prints the pull-request workflow for a repository that starts the CLI
- * with `cli` and installs a checkout with `install`; returns the exit code.
+ * with `cli`, installs a checkout with `install` and has the build tools of `root`; returns the
+ * exit code.
  */
-function runWorkflow(cli: string, install: string | undefined): number {
+function runWorkflow(cli: string, install: string | undefined, root: string | undefined): number {
+  const facts = root === undefined ? { buildTools: [], rootEntries: [] } : readRoot(root);
+  if ("problem" in facts) {
+    console.error(`gate workflow: ${facts.problem}`);
+    return 1;
+  }
   let text: string;
   try {
-    text = renderGateWorkflow({ cli, install });
+    text = renderGateWorkflow({ cli, install, ...facts });
   } catch (error) {
     if (!(error instanceof GateWorkflowError)) throw error;
     for (const issue of error.issues) console.error(`gate workflow: ${issue}`);
@@ -18,7 +67,13 @@ function runWorkflow(cli: string, install: string | undefined): number {
   return 0;
 }
 
-/** Adds `workflow --cli <command line> [--install <command>]` to the `gate` command. */
+interface WorkflowOptions {
+  cli: string;
+  install?: string | undefined;
+  root?: string | undefined;
+}
+
+/** Adds `workflow --cli <command line> [--install <command>] [--root <dir>]` to `gate`. */
 export function addWorkflowCommand(gate: Command): void {
   gate
     .command("workflow")
@@ -33,7 +88,11 @@ export function addWorkflowCommand(gate: Command): void {
       "--install <command>",
       "installs a checkout's dependencies; must name --ignore-scripts (or --mode=skip-build); run in base/ and in pr/",
     )
-    .action(({ cli, install }: { cli: string; install?: string | undefined }) => {
-      process.exitCode = runWorkflow(cli, install);
+    .option(
+      "--root <dir>",
+      "the repository's root: the judging job sets up and installs the toolchains of the build tools its names show",
+    )
+    .action(({ cli, install, root }: WorkflowOptions) => {
+      process.exitCode = runWorkflow(cli, install, root);
     });
 }

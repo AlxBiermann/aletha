@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 708,
+  "hash": "13a25ca84f5f3e02e4b5138bb8aa6c7829df0d1c06f2c2e273fc58a8105e5fd9",
+  "criteria": "- [ ] **P1** Maven, Gradle and both together get one `actions/setup-java` step with `distribution: temurin`, the version file by its order or `java-version: latest`, and no install step: `pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t \"jdk\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A Gradle root with `.java-version` gets the file: `node packages/cli/src/bin.ts gate workflow --cli \"npx --yes aletha@0.0.0\" --root fixtures/gate-workflow/gradle` exits 0 and its output matches `uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6\\.3\\.0\\n        with:\\n          distribution: temurin\\n          java-version-file: pr/\\.java-version\\n`.\n- [ ] **P3** A Maven root without a version file gets `latest` and no install step: `node packages/cli/src/bin.ts gate workflow --cli \"npx --yes aletha@0.0.0\" --root fixtures/init/detect/mixed` exits 0 and its output matches `          java-version: latest\\n      - name: Gate, static phase\\n`.\n- [ ] **P4** The `gate-workflow` driver passes with the Gradle root: `node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": [
+    {
+      "at": "2026-12-08",
+      "hash": "8d1a9aa6e49db554524774944c49322ce3d94605b585b648907910a1e19358b9",
+      "reason": "P1: only .java-version is read; .sdkmanrc/.tool-versions may lack a Java entry and fail setup-java"
+    }
+  ]
+}

@@ -30,12 +30,14 @@ const REFERENCE = {
 const VERIFY_SKILL = "verify-skill/verify-ok";
 const HOOKS = "init/hooks/.claude/settings.json";
 const CARGO = "init/detect/cargo";
+const MIXED = "init/detect/mixed";
 
 export const fixtures = [
   ...Object.keys(REFERENCE).map((name) => `reference/${name}/package.json`),
   `${VERIFY_SKILL}/SKILL.md`,
   HOOKS,
   `${CARGO}/Cargo.toml`,
+  `${MIXED}/pom.xml`,
 ];
 
 /** What an install or a build leaves in a reference fixture; `init` needs none of it. */
@@ -415,13 +417,14 @@ function driveRefusals() {
   }
   const bare = makeTempDir();
   expect(
-    "a folder with no manifest is refused, naming package.json",
+    "a folder with no manifest is refused, naming every manifest init sets up",
     ["init", "--repo", "acme/x"],
     bare,
     {
       exit: 1,
       includes: [
-        "init: no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json\n",
+        "init: no manifest init knows at the root: init reads package.json, pom.xml, ",
+        "Cargo.toml, pyproject.toml, requirements.txt, composer.json, go.mod and go.work; run it in the folder that holds one\n",
       ],
     },
   );
@@ -439,24 +442,245 @@ function driveRefusals() {
   if (board.repo !== "acme/shop") throw new DriveFailure(`board.repo is ${board.repo}`);
 }
 
-/** A Cargo root without package.json: its six detection lines, then the refusal; nothing written. */
+const CARGO_DETECTION =
+  "stack: none (no package.json)\npackage manager: none (no package.json)\ntypescript: no\nbuild tools: cargo (Cargo.toml)\nharness: none\n";
+const CARGO_CREATED = [
+  ".agents/skills/create-verification-skill",
+  ".claude/skills",
+  SETTINGS,
+  ".codex/hooks.json",
+  OMP_HOOK,
+  POLICY,
+  ".aletha/gate.json",
+  ".aletha/corrections.jsonl",
+  WORKFLOW,
+  "AGENTS.md",
+  ".gitignore",
+];
+
+/** Fails the drive unless `dir` holds no ratchet config, `text` names no ESLint or baseline. */
+function expectNoRatchet(label, dir, text) {
+  const named = text.match(/eslint|ratchet|baseline/i);
+  if (existsSync(join(dir, "eslint.config.ratchet.mjs")) || named !== null) {
+    throw new DriveFailure(`${label}: expected no ratchet, found ${named?.[0] ?? "its config"}`);
+  }
+}
+
+/**
+ * A Cargo root (with `Cargo.lock`) without package.json: without `--cli` its six detection lines,
+ * then the refusal, nothing written. With `--cli` it is set up: the cargo row and the built-ins,
+ * no ratchet, a workflow with the Rust toolchain and no npm install; a second run keeps every path.
+ */
 function driveCargoRoot() {
   const dir = makeTempDir();
   cpSync(join(FIXTURES, CARGO), dir, { recursive: true });
+  mkdirSync(join(dir, ".github/workflows"), { recursive: true });
+  writeFileSync(join(dir, ".github/workflows/ci.yml"), "");
+  writeFileSync(join(dir, "Cargo.lock"), "version = 4\n");
   const before = listing(dir);
+  const args = ["init", "--repo", "acme/crate", "--harness", "claude,codex,omp"];
+  expect("a Cargo root without package.json and without --cli is refused", args, dir, {
+    exit: 1,
+    includes: [
+      CARGO_DETECTION,
+      'init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"\ninit: nothing was written\n',
+    ],
+  });
+  if (listing(dir) !== before) throw new DriveFailure("the refused Cargo run wrote something");
   expect(
-    "a Cargo root without package.json is detected, then refused",
-    ["init", "--repo", "acme/crate", "--harness", ALL_HARNESSES],
+    "a --repo that is no <owner>/<repo>: the detection, the option's line, nothing written",
+    ["init", "--repo", "crate", "--cli", CLI],
     dir,
     {
       exit: 1,
       includes: [
-        "stack: none (no package.json)\npackage manager: none (no package.json)\ntypescript: no\nbuild tools: cargo (Cargo.toml)\nharness: none\nci: none\n",
-        "init: no package.json at the root: init detects the build tools above but does not set them up yet; ",
+        CARGO_DETECTION,
+        "init: --repo: must be <owner>/<repo>, the repository's name on GitHub\ninit: nothing was written\n",
       ],
     },
   );
-  if (listing(dir) !== before) throw new DriveFailure("the refused Cargo run wrote something");
+  if (listing(dir) !== before) throw new DriveFailure("the refused --repo run wrote something");
+  const out = expect("with --cli the Cargo root is set up", [...args, "--cli", CLI], dir, {
+    exit: 0,
+    includes: [
+      CARGO_DETECTION,
+      `${CARGO_CREATED.map((path) => `created: ${path}`).join("\n")}\n`,
+      "init: 11 created, 0 updated, 0 kept\n",
+      "hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files\n",
+      "hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files\n",
+    ],
+  });
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  const rows = checks.map(({ id, run }) => (run === undefined ? id : `${id}=${run}`)).join(", ");
+  console.log(`## Cargo root: rows of .aletha/gate.json\n${rows}`);
+  if (rows !== "cargo-test=cargo test --locked, skills, corrections, feature-map, map-drift") {
+    throw new DriveFailure(`Cargo root: unexpected rows ${rows}`);
+  }
+  expectCargoWorkflow(dir);
+  if (readFileSync(join(dir, SETTINGS), "utf8").includes("hook edit")) {
+    throw new DriveFailure("Claude Code got an edit hook that runs no row");
+  }
+  if (/EDIT_COMMAND|hook edit|tool_result/.test(readFileSync(join(dir, OMP_HOOK), "utf8"))) {
+    throw new DriveFailure("the omp module got an edit handler that runs no row");
+  }
+  expectNoRatchet(
+    "Cargo root",
+    dir,
+    `${out.slice(out.indexOf("next:"))}${readFileSync(join(dir, "AGENTS.md"), "utf8")}`,
+  );
+  console.log("ok: no ratchet config, no edit hook, no eslint or baseline named\n");
+  expect(
+    "the gate accepts the config; skills and corrections are green",
+    ["gate", "run", "--only", "skills,corrections"],
+    dir,
+    {
+      exit: 0,
+      includes: ["gate: GREEN\n"],
+    },
+  );
+  expect("a second run keeps every path", [...args, "--cli", CLI], dir, {
+    exit: 0,
+    includes: ["init: 0 created, 0 updated, 11 kept\n"],
+  });
+}
+
+/**
+ * The workflow of the Cargo root: the Rust toolchain set up and `cargo fetch --locked` in `pr/`,
+ * no npm install, and the same text as `gate workflow --root .` prints there.
+ */
+function expectCargoWorkflow(dir) {
+  const workflow = readFileSync(join(dir, WORKFLOW), "utf8");
+  const fetch =
+    "- name: Install pr/ (cargo)\n        working-directory: pr\n        run: cargo fetch --locked\n";
+  if (
+    !workflow.includes("uses: actions-rust-lang/setup-rust-toolchain@") ||
+    !workflow.includes(fetch)
+  ) {
+    throw new DriveFailure("the Cargo root's workflow does not set up Rust or fetch its crates");
+  }
+  if (/Install base\/|npm (?:ci|install)|corepack/.test(workflow)) {
+    throw new DriveFailure("the Cargo root's workflow installs npm dependencies");
+  }
+  const rendered = run(
+    "the Cargo root's workflow is what gate workflow --root . renders there",
+    ["gate", "workflow", "--cli", CLI, "--root", "."],
+    dir,
+  );
+  if (rendered.code !== 0 || rendered.out !== workflow) {
+    throw new DriveFailure(`${WORKFLOW} differs from the output of gate workflow --root .`);
+  }
+  console.log("ok: Rust set up, crates fetched, no npm install\n");
+}
+
+/** A copy of the mixed fixture (`package.json`, `package-lock.json`, `pom.xml`) plus `files`. */
+function mixedRepo(files = {}) {
+  const dir = makeTempDir();
+  cpSync(join(FIXTURES, MIXED), dir, { recursive: true });
+  for (const [path, text] of Object.entries(files)) writeFileSync(join(dir, path), text);
+  return dir;
+}
+
+/** Fails the drive unless the rows of the written gate config up to `ratchet` are `expected`. */
+function expectGateRows(label, dir, expected) {
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  const end = checks.findIndex((check) => check.id === "ratchet");
+  const rows = checks
+    .slice(0, end + 1)
+    .map(({ id, run, phase }) => (id === "ratchet" ? `${id} (${phase})` : `${id}=${run}`));
+  console.log(`## ${label}: rows of .aletha/gate.json up to ratchet\n${rows.join("\n")}`);
+  if (end < 0 || rows.join("\n") !== expected.join("\n")) {
+    throw new DriveFailure(`${label}: expected the rows ${JSON.stringify(expected)}`);
+  }
+  console.log("ok\n");
+}
+
+/**
+ * A root with `package.json` and `pom.xml`: the build tool's row after the script rows and before
+ * `ratchet`, `./mvnw` with the wrapper at the root. Rival Python lockfiles are set up without a
+ * Python row, and a next step names both files.
+ */
+function driveMixedRoot() {
+  const plain = mixedRepo();
+  expect("a root with package.json and pom.xml is set up", initArgs("mixed"), plain, {
+    exit: 0,
+    includes: ["build tools: maven (pom.xml)\n", "created: .aletha/gate.json\n"],
+  });
+  expectGateRows("without mvnw", plain, ["maven-verify=mvn -B verify", "ratchet (static)"]);
+  const manifest = JSON.parse(readFileSync(join(FIXTURES, MIXED, "package.json"), "utf8"));
+  const wrapped = mixedRepo({
+    "package.json": JSON.stringify({ ...manifest, scripts: { test: "node --test" } }),
+    mvnw: "#!/bin/sh\n",
+  });
+  expect("with mvnw and a test script", initArgs("mixed"), wrapped, {
+    exit: 0,
+    includes: ["created: .aletha/gate.json\n"],
+  });
+  expectGateRows("with mvnw and a test script", wrapped, [
+    "test=npm run test",
+    "maven-verify=./mvnw -B verify",
+    "ratchet (static)",
+  ]);
+  const rivals = mixedRepo({ "pyproject.toml": "", "uv.lock": "", "poetry.lock": "" });
+  expect("uv.lock and poetry.lock next to pom.xml: set up", initArgs("mixed"), rivals, {
+    exit: 0,
+    includes: [
+      "build tools: maven, poetry, uv (pom.xml, poetry.lock, uv.lock)\n",
+      "created: .aletha/gate.json\n",
+      "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one, then add the remaining tool's row to the checks of .aletha/gate.json, after the script rows (init wrote neither), one of:\n",
+      '   {"id":"pytest","run":"poetry run pytest"}\n   {"id":"pytest","run":"uv run pytest"}\n',
+    ],
+  });
+  expectGateRows("with rival Python lockfiles", rivals, [
+    "maven-verify=mvn -B verify",
+    "ratchet (static)",
+  ]);
+}
+
+/**
+ * The mixed root on GitHub Actions: its judge runs setup-node, setup-java, then the npm installs,
+ * the same text as `gate workflow --install … --root .` prints there.
+ */
+function driveMixedWorkflow() {
+  const dir = mixedRepo();
+  mkdirSync(join(dir, ".github/workflows"), { recursive: true });
+  writeFileSync(join(dir, ".github/workflows/ci.yml"), "");
+  expect("package.json and pom.xml on GitHub Actions: the workflow", initArgs("mixed"), dir, {
+    exit: 0,
+    includes: [`created: ${WORKFLOW}\n`],
+  });
+  const workflow = readFileSync(join(dir, WORKFLOW), "utf8");
+  const judge = workflow.slice(workflow.indexOf("  judge:"), workflow.indexOf("  publish:"));
+  const steps = [
+    "uses: actions/setup-node@",
+    "uses: actions/setup-java@",
+    "- name: Install base/",
+    "- name: Install pr/",
+  ].map((needle) => judge.indexOf(needle));
+  if (steps.some((at, index) => at < 0 || (index > 0 && at <= steps[index - 1]))) {
+    throw new DriveFailure("the mixed root's judge does not run setup-node, setup-java, installs");
+  }
+  const rendered = run(
+    "the mixed root's workflow is what gate workflow --install … --root . renders there",
+    ["gate", "workflow", "--cli", CLI, "--install", "npm ci --ignore-scripts", "--root", "."],
+    dir,
+  );
+  if (rendered.code !== 0 || rendered.out !== workflow) {
+    throw new DriveFailure(`${WORKFLOW} of the mixed root differs from gate workflow --root .`);
+  }
+  console.log("ok: setup-node, setup-java, then the npm installs\n");
+}
+
+/** A Cargo root without GitHub Actions: no workflow, and the next step's command names `--root .`. */
+function driveCargoWithoutCi() {
+  const dir = makeTempDir();
+  cpSync(join(FIXTURES, CARGO), dir, { recursive: true });
+  writeFileSync(join(dir, "Cargo.lock"), "version = 4\n");
+  const args = ["init", "--repo", "acme/crate", "--harness", "codex", "--cli", CLI];
+  expect("a Cargo root without GitHub Actions: the gate workflow step", args, dir, {
+    exit: 0,
+    includes: [`   ${CLI} gate workflow --cli ${quote(CLI)} --root .\n`],
+  });
+  if (existsSync(join(dir, WORKFLOW))) throw new DriveFailure("a workflow was written without CI");
 }
 
 export default function drive() {
@@ -464,4 +688,7 @@ export default function drive() {
   driveExisting();
   driveRefusals();
   driveCargoRoot();
+  driveMixedRoot();
+  driveMixedWorkflow();
+  driveCargoWithoutCi();
 }

@@ -217,8 +217,7 @@ function verifiedSkill(): Files {
  */
 function plannedFiles(): Files {
   const gate = initialGateConfig({
-    scripts: ["test"],
-    run: "npm run",
+    scripts: { names: ["test"], run: "npm run" },
     cli: CLI,
     eslint: "npx eslint",
     typescript: false,

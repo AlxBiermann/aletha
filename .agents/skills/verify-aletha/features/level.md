@@ -138,7 +138,9 @@ of:
   checks, a harness runs the hook or the named check exists is not read; the lines under the
   levels say so for every run that read signals.
 - A signal recognises only the form the product writes (`aletha init`, `aletha gate workflow`,
-  `aletha verify drive --record`). This repository reaches no level: its `ratchet` row runs the
+  `aletha verify drive --record`); the tests build that form with `initialGateConfig`, whose
+  script rows come from `scripts: { names, run }` (#704).
+  This repository reaches no level: its `ratchet` row runs the
   judge's script `tools/gate/checks/ratchet.mjs check` (no `ratchet check` in its run; Stage 0's
   runner, which the row ran before, is gone since #404), its stop hooks and workflow call Stage 0
   tools under `tools/`, and its feature maps have no run record

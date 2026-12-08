@@ -143,3 +143,358 @@ describe("renderGateWorkflow", () => {
     ]);
   });
 });
+
+describe("renderGateWorkflow with build tools", () => {
+  const SETUP_GO = [
+    "      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0",
+    "        with:",
+    "          go-version-file: pr/go.mod",
+    "          cache: false",
+  ];
+  const install = (directory: string) => [
+    `      - name: Install ${directory}/`,
+    `        working-directory: ${directory}`,
+    `        run: ${INSTALL}`,
+  ];
+  const GATE = "      - name: Gate, static phase";
+  /** The judge's steps from Node 24's input to the gate step's name. */
+  const nodeToGate = (text: string): string[] => {
+    const lines = text.split("\n");
+    return lines.slice(lines.indexOf("          node-version: 24"), lines.indexOf(GATE) + 1);
+  };
+  const ALL = ["maven", "gradle", "cargo", "uv", "poetry", "pip", "composer", "go"];
+
+  it("go row: sets up Go after Node 24 and installs nothing in pr/, with or without go.sum", () => {
+    // `go mod download` would add missing go.sum lines: the gate would judge a tree the PR lacks.
+    for (const rootEntries of [["go.mod", "go.sum", "main.go"], ["go.mod"]]) {
+      const go = { buildTools: ["go"], rootEntries };
+      expect(nodeToGate(renderGateWorkflow({ cli: CLI, install: INSTALL, ...go }))).toEqual([
+        "          node-version: 24",
+        ...SETUP_GO,
+        ...install("base"),
+        ...install("pr"),
+        GATE,
+      ]);
+      expect(nodeToGate(renderGateWorkflow({ cli: CLI, ...go }))).toEqual([
+        "          node-version: 24",
+        ...SETUP_GO,
+        GATE,
+      ]);
+    }
+    // A workspace without go.mod at the root takes its Go version from go.work.
+    expect(
+      nodeToGate(renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.work"] })),
+    ).toEqual([
+      "          node-version: 24",
+      ...SETUP_GO.slice(0, 2),
+      "          go-version-file: pr/go.work",
+      "          cache: false",
+      GATE,
+    ]);
+  });
+
+  it("adds no step for no build tool", () => {
+    const plain = renderGateWorkflow({ cli: CLI, install: INSTALL });
+    expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: [] })).toBe(plain);
+    expect(renderGateWorkflow({ cli: CLI, install: INSTALL, rootEntries: ["uv.lock"] })).toBe(
+      plain,
+    );
+  });
+
+  const setupJava = (version: string) => [
+    "      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0",
+    "        with:",
+    "          distribution: temurin",
+    `          ${version}`,
+  ];
+
+  it("sets up the jdk once for Maven, Gradle and both, with no install step of its own", () => {
+    for (const buildTools of [["maven"], ["gradle"], ["maven", "gradle"], ["gradle", "maven"]]) {
+      const rootEntries = ["pom.xml", "build.gradle.kts"];
+      expect(
+        nodeToGate(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools, rootEntries })),
+      ).toEqual([
+        "          node-version: 24",
+        ...setupJava("java-version: latest"),
+        ...install("base"),
+        ...install("pr"),
+        GATE,
+      ]);
+      expect(nodeToGate(renderGateWorkflow({ cli: CLI, buildTools, rootEntries }))).toEqual([
+        "          node-version: 24",
+        ...setupJava("java-version: latest"),
+        GATE,
+      ]);
+    }
+  });
+
+  it("takes the jdk version from .java-version only; .sdkmanrc or .tool-versions gives latest", () => {
+    const cases: [string[], string][] = [
+      [
+        [".tool-versions", ".sdkmanrc", ".java-version", "pom.xml"],
+        "java-version-file: pr/.java-version",
+      ],
+      [[".sdkmanrc", "pom.xml"], "java-version: latest"],
+      [[".tool-versions", "pom.xml"], "java-version: latest"],
+    ];
+    for (const [rootEntries, version] of cases) {
+      const text = renderGateWorkflow({ cli: CLI, buildTools: ["maven", "gradle"], rootEntries });
+      expect(nodeToGate(text)).toEqual(["          node-version: 24", ...setupJava(version), GATE]);
+    }
+  });
+
+  it("puts the jdk before Go, in table order, and installs nothing in pr/", () => {
+    const rootEntries = ["go.mod", "pom.xml", ".java-version"];
+    const text = renderGateWorkflow({ cli: CLI, buildTools: ["go", "maven"], rootEntries });
+    expect(nodeToGate(text)).toEqual([
+      "          node-version: 24",
+      ...setupJava("java-version-file: pr/.java-version"),
+      ...SETUP_GO,
+      GATE,
+    ]);
+  });
+
+  const SETUP_RUST = [
+    "      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1",
+    "        with:",
+    "          rust-src-dir: pr",
+    "          cache: false",
+  ];
+  const LOCKED_FETCH = [
+    "      - name: Install pr/ (cargo)",
+    "        working-directory: pr",
+    "        run: cargo fetch --locked",
+  ];
+
+  it("sets up the rust toolchain of pr/ without a toolchain input; cargo fetch --locked with Cargo.lock, no fetch without", () => {
+    const cases: [string[], string[]][] = [
+      [["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"], LOCKED_FETCH],
+      [["Cargo.toml", "Cargo.lock"], LOCKED_FETCH],
+      // `cargo fetch` would write `pr/Cargo.lock`: the gate would judge a tree the PR lacks.
+      [["Cargo.toml", "rust-toolchain"], []],
+      [["Cargo.toml"], []],
+    ];
+    for (const [rootEntries, fetch] of cases) {
+      const options = { cli: CLI, buildTools: ["cargo"], rootEntries };
+      expect(nodeToGate(renderGateWorkflow({ ...options, install: INSTALL }))).toEqual([
+        "          node-version: 24",
+        ...SETUP_RUST,
+        ...install("base"),
+        ...install("pr"),
+        ...fetch,
+        GATE,
+      ]);
+      expect(nodeToGate(renderGateWorkflow(options))).toEqual([
+        "          node-version: 24",
+        ...SETUP_RUST,
+        ...fetch,
+        GATE,
+      ]);
+    }
+  });
+
+  it("puts rust between the jdk and Go, in table order; only cargo installs in pr/", () => {
+    const rootEntries = ["go.mod", "pom.xml", "Cargo.toml", "Cargo.lock"];
+    const buildTools = ["go", "cargo", "maven"];
+    expect(nodeToGate(renderGateWorkflow({ cli: CLI, buildTools, rootEntries }))).toEqual([
+      "          node-version: 24",
+      ...setupJava("java-version: latest"),
+      ...SETUP_RUST,
+      ...SETUP_GO,
+      ...LOCKED_FETCH,
+      GATE,
+    ]);
+  });
+
+  const setupPhp = (versionFile: string[]) => [
+    "      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0",
+    "        with:",
+    ...versionFile,
+    "          coverage: none",
+    "          github-token: ''",
+    "        env:",
+    "          COMPOSER_PROJECT_DIR: pr",
+  ];
+  const VERSION_FILE = ["          php-version-file: pr/.php-version"];
+  const COMPOSER_INSTALL = [
+    "      - name: Install pr/ (composer)",
+    "        working-directory: pr",
+    "        run: composer install --no-interaction --no-progress --no-scripts --no-plugins",
+  ];
+
+  it("composer row: sets up php from pr/.php-version only when the root has one; installs without scripts and plugins only with composer.lock", () => {
+    const cases: [string[], string[], string[]][] = [
+      [["composer.json", "composer.lock", ".php-version"], VERSION_FILE, COMPOSER_INSTALL],
+      // setup-php fails on a named file that is missing; without one it reads COMPOSER_PROJECT_DIR.
+      [["composer.json", "composer.lock"], [], COMPOSER_INSTALL],
+      // `composer install` without a lockfile would write `pr/composer.lock`.
+      [["composer.json", ".php-version"], VERSION_FILE, []],
+      [["composer.json"], [], []],
+    ];
+    for (const [rootEntries, versionFile, composerInstall] of cases) {
+      const options = { cli: CLI, buildTools: ["composer"], rootEntries };
+      expect(nodeToGate(renderGateWorkflow({ ...options, install: INSTALL }))).toEqual([
+        "          node-version: 24",
+        ...setupPhp(versionFile),
+        ...install("base"),
+        ...install("pr"),
+        ...composerInstall,
+        GATE,
+      ]);
+      expect(nodeToGate(renderGateWorkflow(options))).toEqual([
+        "          node-version: 24",
+        ...setupPhp(versionFile),
+        ...composerInstall,
+        GATE,
+      ]);
+    }
+  });
+
+  it("puts php between rust and Go, in table order; cargo and composer install in pr/", () => {
+    const rootEntries = ["go.mod", "Cargo.toml", "Cargo.lock", "composer.json", "composer.lock"];
+    const buildTools = ["go", "composer", "cargo"];
+    expect(nodeToGate(renderGateWorkflow({ cli: CLI, buildTools, rootEntries }))).toEqual([
+      "          node-version: 24",
+      ...SETUP_RUST,
+      ...setupPhp([]),
+      ...SETUP_GO,
+      ...LOCKED_FETCH,
+      ...COMPOSER_INSTALL,
+      GATE,
+    ]);
+  });
+
+  // No `working-directory: pr`: the action's `uv python find` there would start a committed
+  // `pr/.venv/bin/python`; no `version-file`: one without a `required-version` fails the action.
+  const SETUP_UV = [
+    "      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
+    "        with:",
+    "          enable-cache: false",
+    "          add-problem-matchers: false",
+  ];
+  // The environment outside `pr/`: uv would reuse a committed `pr/.venv` and start its python.
+  const UV_SYNC = [
+    "      - name: Install pr/ (uv)",
+    "        working-directory: pr",
+    '        run: UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/aletha-uv-venv" uv sync --locked --no-install-workspace --no-build',
+  ];
+
+  it("uv row: sets up uv outside pr/ without its cache or matcher; syncs the lockfile into an environment outside pr/ without building, workspace members left out", () => {
+    for (const rootEntries of [["pyproject.toml", "uv.lock", ".python-version"], ["uv.lock"]]) {
+      const options = { cli: CLI, buildTools: ["uv"], rootEntries };
+      expect(nodeToGate(renderGateWorkflow({ ...options, install: INSTALL }))).toEqual([
+        "          node-version: 24",
+        ...SETUP_UV,
+        ...install("base"),
+        ...install("pr"),
+        ...UV_SYNC,
+        GATE,
+      ]);
+    }
+  });
+
+  const setupPython = (version: string) => [
+    "      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0",
+    "        with:",
+    `          ${version}`,
+  ];
+  const PYTHON_VERSION_FILE = "python-version-file: pr/.python-version";
+  // Every `virtualenvs` setting from the environment: a `poetry.toml` must not put the
+  // environment in `pr/`, where Poetry would reuse a committed one and start its python.
+  const POETRY_INSTALL = [
+    "      - name: Install pr/ (poetry)",
+    "        working-directory: pr",
+    `        run: 'pipx install poetry==2.5.2 && POETRY_VIRTUALENVS_CREATE=true POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH="$RUNNER_TEMP/aletha-poetry-venvs" POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction'`,
+  ];
+  // `-I`: without it `python -m` puts `pr/` first on `sys.path`, and a `pip.py` there would run.
+  const PIP_INSTALL = [
+    "      - name: Install pr/ (pip)",
+    "        working-directory: pr",
+    "        run: 'python -I -m pip install --only-binary :all: -r requirements.txt'",
+  ];
+
+  it("python rows: poetry and pip take pr/.python-version only, else 3.x; poetry installs binaries only, pip requirements.txt only", () => {
+    const cases: [string, string[], string, string[]][] = [
+      [
+        "poetry",
+        ["pyproject.toml", "poetry.lock", ".python-version"],
+        PYTHON_VERSION_FILE,
+        POETRY_INSTALL,
+      ],
+      // setup-python reads no version from a .tool-versions without python or such a pyproject.toml
+      // and falls back to the runner's system Python, where pip refuses to install.
+      [
+        "poetry",
+        ["pyproject.toml", "poetry.lock", ".tool-versions"],
+        "python-version: 3.x",
+        POETRY_INSTALL,
+      ],
+      [
+        "pip",
+        ["requirements.txt", ".python-version", "pyproject.toml"],
+        PYTHON_VERSION_FILE,
+        PIP_INSTALL,
+      ],
+      ["pip", ["requirements.txt", ".tool-versions"], "python-version: 3.x", PIP_INSTALL],
+      // Its dependencies install only by building the project: no install.
+      ["pip", ["pyproject.toml"], "python-version: 3.x", []],
+    ];
+    for (const [tool, rootEntries, version, pythonInstall] of cases) {
+      const options = { cli: CLI, buildTools: [tool], rootEntries };
+      expect(nodeToGate(renderGateWorkflow({ ...options, install: INSTALL }))).toEqual([
+        "          node-version: 24",
+        ...setupPython(version),
+        ...install("base"),
+        ...install("pr"),
+        ...pythonInstall,
+        GATE,
+      ]);
+    }
+  });
+
+  it("python rows share one setup-python step; uv and python sit between rust and php, in table order", () => {
+    const rootEntries = ["Cargo.toml", "pyproject.toml", "requirements.txt", "composer.json"];
+    const buildTools = ["composer", "pip", "poetry", "uv", "cargo"];
+    expect(nodeToGate(renderGateWorkflow({ cli: CLI, buildTools, rootEntries }))).toEqual([
+      "          node-version: 24",
+      ...SETUP_RUST,
+      ...SETUP_UV,
+      ...setupPython("python-version: 3.x"),
+      ...setupPhp([]),
+      ...UV_SYNC,
+      ...POETRY_INSTALL,
+      ...PIP_INSTALL,
+      GATE,
+    ]);
+  });
+
+  it("renders the publish job byte for byte the same: publish without toolchain", () => {
+    const publishOf = (text: string) => text.slice(text.indexOf("\n  publish:\n"));
+    for (const extra of [{}, { install: INSTALL }]) {
+      const plain = renderGateWorkflow({ cli: CLI, ...extra });
+      const tooled = renderGateWorkflow({
+        cli: CLI,
+        ...extra,
+        buildTools: ALL,
+        rootEntries: ["go.mod"],
+      });
+      expect(publishOf(tooled)).toBe(publishOf(plain));
+      expect(publishOf(plain).length).toBeGreaterThan(100);
+      // The difference is in judge: the measure compares the jobs, not two equal files.
+      expect(tooled).not.toBe(plain);
+    }
+  });
+
+  it("refuses build tools the table does not know, naming the known ones, and one named twice", () => {
+    const known = "known: maven, gradle, cargo, uv, poetry, pip, composer, go";
+    expect(issuesOf({ cli: CLI, buildTools: ["go", "rust", "go", "__proto__"] })).toEqual([
+      'buildTools: "go" is named more than once',
+      `buildTools: unknown build tool "rust"; ${known}`,
+      `buildTools: unknown build tool "__proto__"; ${known}`,
+    ]);
+    expect(issuesOf({ cli: " ", buildTools: ["maven", "maven"] })).toEqual([
+      "cli: must not be blank",
+      'buildTools: "maven" is named more than once',
+    ]);
+  });
+});

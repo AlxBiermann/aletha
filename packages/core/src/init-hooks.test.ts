@@ -234,6 +234,17 @@ describe("planStopHook: omp", () => {
     expect(content.endsWith("}\n")).toBe(true);
   });
 
+  it("withEdit false: the module without the edit hook's constants, parser and handler", () => {
+    const { content } = planStopHook({ harness: "omp", cli: CLI, existing: null, withEdit: false });
+    expect(content).toContain(`\nconst STOP_COMMAND = ${JSON.stringify(command)};\n`);
+    expect(content).toContain('pi.on("session_stop", (event, ctx) => {');
+    expect(content).not.toMatch(/EDIT_|parseContext|tool_result|hook edit/);
+    expect(content.endsWith("  });\n}\n")).toBe(true);
+    expect(planStopHook({ harness: "omp", cli: CLI, existing: null, withEdit: true }).content).toBe(
+      planStopHook({ harness: "omp", cli: CLI, existing: null }).content,
+    );
+  });
+
   it("same entry: planning over its own text changes nothing", () => {
     const first = plan("omp", null);
     expect(plan("omp", first)).toBe(first);

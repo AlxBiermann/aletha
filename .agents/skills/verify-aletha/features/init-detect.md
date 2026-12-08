@@ -1,6 +1,7 @@
 ---
 covers:
   - "packages/core/src/init-detect*"
+  - "packages/core/src/build-tool-rows*"
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/detect*"
   - "fixtures/init/detect/**"
@@ -32,6 +33,16 @@ status: verified
   `pyproject.toml`), else `pip` (`pyproject.toml`, or `requirements.txt` without one), `composer`
   (`composer.json`), `go` (`go.mod`, `go.work`). Only names count; no file is opened. Names match
   exactly, case included.
+- Each detected build tool carries its default row of the first `.aletha/gate.json` (`check`, by
+  `buildToolRow` in `build-tool-rows.ts`), chosen from the root's entries: `maven-verify`
+  (`./mvnw -B verify` with `mvnw` at the root, else `mvn -B verify`), `gradle-check`
+  (`./gradlew check` with `gradlew`, else `gradle check`), `cargo-test` (`cargo test --locked`
+  with `Cargo.lock`, else `cargo test`), `pytest` (`uv run pytest`, `poetry run pytest`,
+  `python -m pytest`), `phpunit` (`vendor/bin/phpunit`), `go-test` (`go test ./...`). Rival
+  lockfiles next to one manifest mark both tools `rival`, which leaves the row to write undecided,
+  and a root with `package.json` carries the line naming them (`rivalLockfiles`). `init detect`
+  prints neither; `aletha init` writes the other rows and prints the line as a next step with both
+  candidate rows (feature `init`).
 - A root without `package.json` that shows a build tool prints `stack: none (no package.json)`,
   `package manager: none (no package.json)` and `typescript: no`: no guessed `npm`. A root with
   `package.json` and a build manifest shows its JavaScript values as without it, and the build
@@ -109,9 +120,9 @@ manifest.
 - A fact names one entry per value: with `.claude` and `CLAUDE.md` both there, the line shows
   `.claude`, the first of the row.
 - `aletha init` without a subcommand is the setup itself (feature `init`, #468); it prints these
-  six lines first and writes files; on a root without `package.json` it prints them and refuses.
-  `init detect` stays the command that writes nothing, and its refusals keep the prefix
-  `init detect:` where the setup prints `init:`. On a folder with no manifest at all the setup
-  prints its own line, naming `package.json`, not the manifests `init detect` knows.
+  six lines first and writes files; on a root without `package.json` it prints them and needs
+  `--cli`. `init detect` stays the command that writes nothing, and its refusals keep the prefix
+  `init detect:` where the setup prints `init:`. On a folder with no manifest at all both print
+  the same line, naming every manifest `init detect` knows.
 - Build tools are found by the names of the root's entries, whatever their kind: a folder named
   `go.mod` or `pom.xml` counts as that manifest, as a harness folder does.

@@ -63,8 +63,9 @@ export const INITIAL_PROTECTED_PATHS: readonly string[] = [
   "**/clippy.toml",
   "**/.clippy.toml",
   "**/deny.toml",
-  // Python: manifests and lockfiles of pip, pip-tools, uv, Poetry, PDM and Pipenv; ruff, flake8,
-  // pylint, mypy, pyright, import-linter.
+  // Python: manifests and lockfiles of pip, pip-tools, uv, Poetry, PDM and Pipenv; the settings of
+  // uv and Poetry, which the PR workflow's install obeys (#730); ruff, flake8, pylint, mypy, pyright,
+  // import-linter.
   "**/pyproject.toml",
   "**/setup.py",
   "**/setup.cfg",
@@ -74,6 +75,8 @@ export const INITIAL_PROTECTED_PATHS: readonly string[] = [
   "**/requirements/*.in",
   "**/uv.lock",
   "**/poetry.lock",
+  "**/uv.toml",
+  "**/poetry.toml",
   "**/pdm.lock",
   "**/Pipfile",
   "**/Pipfile.lock",

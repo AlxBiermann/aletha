@@ -363,6 +363,90 @@ describe("aletha init: the inputs", () => {
     );
   });
 
+  it("writes the workflow toolchain of a build tool after setup-node and before the npm installs", () => {
+    const dir = repo({
+      "package-lock.json": "{}",
+      "pom.xml": "<project/>",
+      ".github/workflows/ci.yml": "",
+    });
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(result.code).toBe(0);
+    const text = read(dir, ".github/workflows/aletha.yml");
+    expect(text).toBe(
+      renderGateWorkflow({
+        cli: "npx aletha",
+        install: "npm ci --ignore-scripts",
+        buildTools: ["maven"],
+        rootEntries: readdirSync(dir),
+      }),
+    );
+    const judge = text.slice(text.indexOf("  judge:"), text.indexOf("  publish:"));
+    const at = (needle: string): number => judge.indexOf(needle);
+    expect(at("uses: actions/setup-node@")).toBeGreaterThan(0);
+    expect(at("uses: actions/setup-java@")).toBeGreaterThan(at("uses: actions/setup-node@"));
+    expect(at("- name: Install base/")).toBeGreaterThan(at("uses: actions/setup-java@"));
+    expect(at("- name: Install pr/")).toBeGreaterThan(at("- name: Install base/"));
+    expect(judge).toContain("run: npm ci --ignore-scripts");
+    expect(text.slice(text.indexOf("  publish:"))).not.toContain("setup-java");
+  });
+
+  it("writes the workflow without build tools as before and names no --root in its command", () => {
+    const files = { "package-lock.json": "{}" };
+    const written = repo({ ...files, ".github/workflows/ci.yml": "" });
+    expect(runInit({ root: written, repo: "acme/shop", harness: "codex" }).code).toBe(0);
+    expect(read(written, ".github/workflows/aletha.yml")).toBe(
+      renderGateWorkflow({ cli: "npx aletha", install: "npm ci --ignore-scripts" }),
+    );
+    const printed = runInit({ root: repo(files), repo: "acme/shop", harness: "codex" });
+    expect(printed.out).toContain(
+      "   npx aletha gate workflow --cli 'npx aletha' --install 'npm ci --ignore-scripts'",
+    );
+  });
+
+  it("writes the build tool rows next to the script rows and the ratchet, as the parser reads them", () => {
+    const dir = repo({ "pom.xml": "<project/>", mvnw: "#!/bin/sh\n" });
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("build tools: maven (pom.xml)");
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(
+      gate.checks.slice(0, 3).map((check) => `${check.id}=${"run" in check ? check.run : ""}`),
+    ).toEqual([
+      "test=npm run test",
+      "maven-verify=./mvnw -B verify",
+      `ratchet=${ratchetCommands({ cli: "npx aletha", eslint: "npx eslint" }).check}`,
+    ]);
+  });
+
+  it("sets up rival Python lockfiles without their build tool rows or toolchains and names both as a next step", () => {
+    const dir = repo({
+      "pyproject.toml": "",
+      "uv.lock": "",
+      "poetry.lock": "",
+      "go.mod": "",
+      ".github/workflows/ci.yml": "",
+    });
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(result.code).toBe(0);
+    // The stale lockfile's install would fail the judge before the gate: neither tool is set up.
+    const workflow = read(dir, ".github/workflows/aletha.yml");
+    expect(workflow).toContain("uses: actions/setup-go@");
+    expect(workflow).not.toMatch(/setup-uv|setup-python|Install pr\/ \((?:uv|poetry)\)/);
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(gate.checks.slice(0, 3).map((check) => check.id)).toEqual([
+      "test",
+      "go-test",
+      "ratchet",
+    ]);
+    expect(result.out.join("\n")).toContain(
+      [
+        "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one, then add the remaining tool's row to the checks of .aletha/gate.json, after the script rows (init wrote neither), one of:",
+        '   {"id":"pytest","run":"poetry run pytest"}',
+        '   {"id":"pytest","run":"uv run pytest"}',
+      ].join("\n"),
+    );
+  });
+
   it("writes --cli into every file that calls the CLI", () => {
     const dir = repo({ ".github/workflows/ci.yml": "" });
     runInit({ root: dir, repo: "acme/shop", harness: ALL, cli: " node tools/aletha.mjs " });
@@ -535,4 +619,123 @@ describe("aletha init: the edit command of the gate it writes", () => {
       expect([clean.status, clean.stdout, clean.stderr]).toEqual([0, "", ""]);
     }
   }, 60_000);
+});
+
+/** A fresh folder with a Cargo manifest and `files` (path to text), and no `package.json`. */
+function cargoRepo(files: Readonly<Record<string, string>> = {}): string {
+  const dir = mkdtempSync(join(SCRATCH, "cargo-"));
+  for (const [path, text] of Object.entries({
+    "Cargo.toml": '[package]\nname = "app"\n',
+    ...files,
+  })) {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  return dir;
+}
+
+describe("aletha init on a root without package.json", () => {
+  const CLI = "npx --yes aletha@0.0.0";
+  const dir = cargoRepo({ ".github/workflows/ci.yml": "" });
+  const HARNESSES = "claude,codex,omp";
+  const first = runInit({ root: dir, cli: CLI, repo: "o/r", harness: HARNESSES });
+  const steps = (out: readonly string[]): string => out.slice(out.indexOf("next:") + 1).join("\n");
+
+  it("writes the skill, hooks, policy, a gate config without ratchet, a workflow without npm install, and no ratchet config", () => {
+    expect(first.err).toEqual([]);
+    expect(first.code).toBe(0);
+    expect(first.out.slice(0, 4)).toEqual([
+      "stack: none (no package.json)",
+      "package manager: none (no package.json)",
+      "typescript: no",
+      "build tools: cargo (Cargo.toml)",
+    ]);
+    expect(report(first.out)).toEqual([
+      "created: .agents/skills/create-verification-skill",
+      "created: .claude/skills",
+      "created: .claude/settings.json",
+      "created: .codex/hooks.json",
+      "created: .omp/hooks/pre/aletha.ts",
+      "created: .aletha/policy.json",
+      "created: .aletha/gate.json",
+      "created: .aletha/corrections.jsonl",
+      "created: .github/workflows/aletha.yml",
+      "created: AGENTS.md",
+      "created: .gitignore",
+      "init: 11 created, 0 updated, 0 kept",
+    ]);
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(gate.checks.map((check) => check.id)).toEqual([
+      "cargo-test",
+      "skills",
+      "corrections",
+      "feature-map",
+      "map-drift",
+    ]);
+    expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board.repo).toBe("o/r");
+    expect(read(dir, ".claude/settings.json")).toContain(`${CLI} hook stop --harness claude`);
+    expect(read(dir, ".claude/settings.json")).not.toContain("hook edit");
+    const omp = read(dir, ".omp/hooks/pre/aletha.ts");
+    expect(omp).toContain(
+      `const STOP_COMMAND = ${JSON.stringify(`${CLI} hook stop --harness omp`)};`,
+    );
+    expect(omp).not.toMatch(/EDIT_COMMAND|hook edit|tool_result/);
+    expect(hookReport(first.out)).toEqual([
+      "hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files",
+      "hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex",
+      "hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files",
+    ]);
+    expect(read(dir, ".github/workflows/aletha.yml")).toBe(
+      renderGateWorkflow({ cli: CLI, buildTools: ["cargo"], rootEntries: readdirSync(dir) }),
+    );
+    expect(readdirSync(dir)).not.toContain(RATCHET_ESLINT_CONFIG_PATH);
+  });
+
+  it("names in the next steps without eslint no ratchet baseline, and keeps every path on a second run", () => {
+    const text = `${steps(first.out)}\n${read(dir, "AGENTS.md")}`;
+    expect(text).not.toMatch(/eslint|ratchet|baseline/i);
+    expect(steps(first.out)).toMatch(/^1\. Run the `create-verification-skill` skill/);
+    expect(steps(first.out)).toContain(
+      `Run the gate. Until the verify skill exists, feature-map and map-drift are red, each with its fix:\n   ${CLI} gate run`,
+    );
+    const before = tree(dir);
+    const second = runInit({ root: dir, cli: CLI, harness: HARNESSES });
+    expect(second.code).toBe(0);
+    expect(tree(dir)).toBe(before);
+    expect(report(second.out).filter((line) => !line.startsWith("kept: "))).toEqual([
+      "init: 0 created, 0 updated, 11 kept",
+    ]);
+  });
+
+  it("sets up Rust in the workflow without package.json, keeps it on a second run and names --root . in its command", () => {
+    const files = { "Cargo.lock": "version = 4\n" };
+    const written = cargoRepo({ ...files, ".github/workflows/ci.yml": "" });
+    expect(runInit({ root: written, cli: CLI, repo: "o/r", harness: "codex" }).code).toBe(0);
+    const text = read(written, ".github/workflows/aletha.yml");
+    expect(text).toContain("uses: actions-rust-lang/setup-rust-toolchain@");
+    expect(text).toContain(
+      "- name: Install pr/ (cargo)\n        working-directory: pr\n        run: cargo fetch --locked\n",
+    );
+    expect(text).not.toMatch(/Install base\/|npm|corepack/);
+    const second = runInit({ root: written, cli: CLI, harness: "codex" });
+    expect(second.out).toContain("kept: .github/workflows/aletha.yml");
+    expect(read(written, ".github/workflows/aletha.yml")).toBe(text);
+    const noCi = cargoRepo(files);
+    const printed = runInit({ root: noCi, cli: CLI, repo: "o/r", harness: "codex" });
+    expect(printed.out).toContain(`   ${CLI} gate workflow --cli '${CLI}' --root .`);
+    expect(
+      renderGateWorkflow({ cli: CLI, buildTools: ["cargo"], rootEntries: readdirSync(noCi) }),
+    ).toBe(text);
+  });
+
+  it("prints the AGENTS.md text and the gate workflow command for such a root without eslint and without --install", () => {
+    const own = cargoRepo({ "AGENTS.md": "# Ours\n" });
+    const result = runInit({ root: own, cli: CLI, repo: "o/r", harness: "codex" });
+    expect(result.code).toBe(0);
+    const text = steps(result.out);
+    expect(text).toContain("AGENTS.md is yours and was not touched. Add this to it:");
+    expect(text).toContain(`\`${CLI} correct add --class <class>`);
+    expect(text).toContain(`   ${CLI} gate workflow --cli 'npx --yes aletha@0.0.0' --root .\n`);
+    expect(text).not.toMatch(/eslint|ratchet|baseline|--install/i);
+  });
 });
