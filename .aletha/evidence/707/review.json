@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 707,
+  "reviewer": "omp task Review707",
+  "changedHash": "091090748d4b057a3c2f866795cd6b5118a522f009da1f98e1a5ea0c96f6445b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/gate/workflow.ts",
+      "line": 26,
+      "summary": "readRoot always passes `packageJson: null` to detectRepo, so a root with `package.json` plus `uv.lock` and `poetry.lock` is refused by `gate workflow --root` (repro: a root with package.json, pyproject.toml, uv.lock, poetry.lock and go.mod exits 1 and loses its setup-go step) while `aletha init detect` accepts it and lists go, poetry, uv; fix by applying #702's rule from the names (refuse rival lockfiles only when `package.json` is absent from the listing, e.g. through an exported build-tools-of-entries function in init-detect.ts) and add a CLI test that a package.json + uv.lock + poetry.lock (+ go.mod) root exits 0.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/707/summary.md",
+      "line": 20,
+      "summary": "The summary lists the package.json + two-Python-lockfile refusal as an accepted deviation, but it contradicts the ticket's 'what the detection refuses' and merged #702; once the code is fixed, remove this risk bullet instead of keeping it as a deviation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/gate-workflow.mjs",
+      "line": 44,
+      "summary": "The map's claim that a root with only row-less build tools (e.g. cargo) gets the file without `--root` has no driver case (only vitest covers it); add a `--root` case on a copy of `init/detect/cargo` that expects the plain output.",
+      "resolution": "fixed"
+    }
+  ]
+}

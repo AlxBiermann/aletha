@@ -1,8 +1,16 @@
 // Driver of features/gate-workflow.md: `aletha gate workflow`. Contract: ../SKILL.md.
-import { DriveFailure, aletha, expectExact, expectRun, makeTempDir } from "../scripts/drive.mjs";
+import {
+  DriveFailure,
+  aletha,
+  copyFixture,
+  expectExact,
+  expectRun,
+  makeTempDir,
+} from "../scripts/drive.mjs";
 
-// The command reads no file: its inputs are the two options.
-export const fixtures = [];
+// The command reads no file but the names in `--root`: a Go root, a Cargo root (no toolchain row
+// yet), and one whose two Python lockfiles the detection refuses.
+export const fixtures = ["gate-workflow/go", "init/detect/cargo", "init/detect/two-python-locks"];
 
 const CLI = "node tools/vendor/aletha.mjs";
 const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
@@ -36,9 +44,55 @@ function jobsApart(args, cwd) {
   ) {
     problems.push("publish reaches the pull request's tree");
   }
+  if (/setup-go|Install pr\//.test(publish)) problems.push("publish has a toolchain step");
   console.log("## the job with checks: write never checks out, installs or reads pr/");
   if (problems.length > 0) throw new DriveFailure(problems.join("; "));
   console.log("ok\n");
+}
+
+const SETUP_GO =
+  "          node-version: 24\n" +
+  "      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0\n" +
+  "        with:\n          go-version-file: pr/go.mod\n          cache: false\n";
+const GO_INSTALL =
+  `${INSTALL_PR}      - name: Install pr/ (go)\n        working-directory: pr\n` +
+  "        run: go mod download\n      - name: Gate, static phase\n";
+
+/** `--root`: the toolchain of a Go root in `judge` only, and the roots it refuses. */
+function driveRoot(dir) {
+  const go = copyFixture("gate-workflow/go");
+  const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL, "--root", go];
+  expectRun({
+    label: "--root on a Go root sets up Go after Node 24 and downloads its modules in pr/",
+    args,
+    cwd: dir,
+    exit: 0,
+    includes: [SETUP_GO, GO_INSTALL],
+  });
+  jobsApart(args, dir);
+  const plain = aletha(["gate", "workflow", "--cli", CLI], dir).out;
+  expectExact({
+    label:
+      "--root on a Cargo root, whose build tool has no toolchain row yet, prints the plain file",
+    args: ["gate", "workflow", "--cli", CLI, "--root", copyFixture("init/detect/cargo")],
+    cwd: dir,
+    exit: 0,
+    out: plain,
+  });
+  expectExact({
+    label: "--root on a missing directory is refused",
+    args: ["gate", "workflow", "--cli", CLI, "--root", "missing"],
+    cwd: dir,
+    exit: 1,
+    out: "gate workflow: --root: missing is not a directory\n",
+  });
+  expectExact({
+    label: "--root on a root with uv.lock and poetry.lock is refused as the detection refuses it",
+    args: ["gate", "workflow", "--cli", CLI, "--root", copyFixture("init/detect/two-python-locks")],
+    cwd: dir,
+    exit: 1,
+    out: "gate workflow: uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one\n",
+  });
 }
 
 export default function drive() {
@@ -111,4 +165,5 @@ export default function drive() {
     exit: 1,
     includes: ["error: required option '--cli <command line>' not specified\n"],
   });
+  driveRoot(dir);
 }

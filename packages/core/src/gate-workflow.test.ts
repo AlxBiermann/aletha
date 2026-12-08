@@ -143,3 +143,92 @@ describe("renderGateWorkflow", () => {
     ]);
   });
 });
+
+describe("renderGateWorkflow with build tools", () => {
+  const SETUP_GO = [
+    "      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0",
+    "        with:",
+    "          go-version-file: pr/go.mod",
+    "          cache: false",
+  ];
+  const GO_INSTALL = [
+    "      - name: Install pr/ (go)",
+    "        working-directory: pr",
+    "        run: go mod download",
+  ];
+  const install = (directory: string) => [
+    `      - name: Install ${directory}/`,
+    `        working-directory: ${directory}`,
+    `        run: ${INSTALL}`,
+  ];
+  const GATE = "      - name: Gate, static phase";
+  /** The judge's steps from Node 24's input to the gate step's name. */
+  const nodeToGate = (text: string): string[] => {
+    const lines = text.split("\n");
+    return lines.slice(lines.indexOf("          node-version: 24"), lines.indexOf(GATE) + 1);
+  };
+  const ALL = ["maven", "gradle", "cargo", "uv", "poetry", "pip", "composer", "go"];
+
+  it("sets up Go after Node 24 and runs go mod download in pr/ after the installs, before the gate", () => {
+    const go = { buildTools: ["go"], rootEntries: ["go.mod", "main.go"] };
+    expect(nodeToGate(renderGateWorkflow({ cli: CLI, install: INSTALL, ...go }))).toEqual([
+      "          node-version: 24",
+      ...SETUP_GO,
+      ...install("base"),
+      ...install("pr"),
+      ...GO_INSTALL,
+      GATE,
+    ]);
+    expect(nodeToGate(renderGateWorkflow({ cli: CLI, ...go }))).toEqual([
+      "          node-version: 24",
+      ...SETUP_GO,
+      ...GO_INSTALL,
+      GATE,
+    ]);
+    // A workspace without go.mod at the root takes its Go version from go.work.
+    expect(
+      renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.work"] }),
+    ).toContain("          go-version-file: pr/go.work\n");
+  });
+
+  it("adds no step for a build tool without a toolchain row, nor for none", () => {
+    const plain = renderGateWorkflow({ cli: CLI, install: INSTALL });
+    expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: [] })).toBe(plain);
+    expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: ["maven", "uv"] })).toBe(
+      plain,
+    );
+    expect(renderGateWorkflow({ cli: CLI, buildTools: ALL, rootEntries: ["go.mod"] })).toBe(
+      renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.mod"] }),
+    );
+  });
+
+  it("renders the publish job byte for byte the same: publish without toolchain", () => {
+    const publishOf = (text: string) => text.slice(text.indexOf("\n  publish:\n"));
+    for (const extra of [{}, { install: INSTALL }]) {
+      const plain = renderGateWorkflow({ cli: CLI, ...extra });
+      const tooled = renderGateWorkflow({
+        cli: CLI,
+        ...extra,
+        buildTools: ALL,
+        rootEntries: ["go.mod"],
+      });
+      expect(publishOf(tooled)).toBe(publishOf(plain));
+      expect(publishOf(plain).length).toBeGreaterThan(100);
+      // The difference is in judge: the measure compares the jobs, not two equal files.
+      expect(tooled).not.toBe(plain);
+    }
+  });
+
+  it("refuses build tools the table does not know, naming the known ones, and one named twice", () => {
+    const known = "known: maven, gradle, cargo, uv, poetry, pip, composer, go";
+    expect(issuesOf({ cli: CLI, buildTools: ["go", "rust", "go", "__proto__"] })).toEqual([
+      'buildTools: "go" is named more than once',
+      `buildTools: unknown build tool "rust"; ${known}`,
+      `buildTools: unknown build tool "__proto__"; ${known}`,
+    ]);
+    expect(issuesOf({ cli: " ", buildTools: ["maven", "maven"] })).toEqual([
+      "cli: must not be blank",
+      'buildTools: "maven" is named more than once',
+    ]);
+  });
+});
