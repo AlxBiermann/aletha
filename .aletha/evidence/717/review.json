@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 717,
+  "reviewer": "omp task Review717",
+  "changedHash": "07afc3fc5246ac5b3edd3cbad3dd42b5b519dfcc8deec3e5866120e35d4d264e",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": ".githooks/pre-push",
+      "line": 23,
+      "summary": "`git ls-remote \"$2\"` resolves `$2` a second time, through fetch-side URL rewriting. Git hands the hook the URL after the pushInsteadOf rewrite, so with `url.R.pushInsteadOf=<origin url>` plus `url.F.insteadOf=R`, `$2` is R and the push goes to R, but ls-remote asks F. F is a repository the agent controls whose main holds the unjudged commit. Probe in a scratch repo: the tag reached R with no gate. It works with repo config and also with `GIT_CONFIG_COUNT/KEY/VALUE` env on the push command, which the command guard only checks for hooksPath. Fix: run the gate when `git ls-remote --get-url \"$2\"` differs from `$2`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": ".githooks/pre-push",
+      "line": 23,
+      "summary": "ls-remote looks up `$2` as a remote name first, so a config section named after the push URL takes over. `git config 'remote.https://github.com/o/r.git.url' <fake>` redirects the check, shown with `--get-url` and pushed through with a `file://` URL. With the same section, `.uploadpack 'git-upload-pack <fake> #'` (probed: tag published, no gate, and `--get-url` unchanged) or `.vcs <helper>` swaps the program that answers. Fix: run the gate when any `remote.\"$2\".*` config key exists, and pass `--upload-pack=git-upload-pack` explicitly.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/pre-push.test.mjs",
+      "line": 98,
+      "summary": "No rejecting test covers a destination that the hook's ls-remote resolves differently from the push: insteadOf/pushInsteadOf, an env `GIT_CONFIG_*` rewrite, or a `remote.<url>.url`/`uploadpack` alias. Add one per redirect, each expecting the gate to run, so the fix for the two blockers is pinned.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/release.md",
+      "line": 94,
+      "summary": "The doc says the hook asks 'the destination itself' and that moving local state 'skips nothing'. Local URL-rewrite and remote config can still redirect the ls-remote. After the fix, state that a rewritten or aliased `$2` makes the gate run; until then the claim is false. The same applies to the hook comment at line 17 and to summary.md.",
+      "resolution": "fixed"
+    }
+  ]
+}
