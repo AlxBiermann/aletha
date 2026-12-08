@@ -27,6 +27,10 @@ none
 
 ## Risks and deviations
 
+- A root with `@angular/core` next to `vite` and `react` (for example an Nx monorepo with Angular
+  and React apps) used to be `vite-react` with the `react` preset and is now `angular`, which gets
+  only the `node` preset until the Angular preset lands (#800/#805): its React code loses the
+  react rules until then. The row order is what the ticket asks; such mixed roots are rare.
 - Repositories already set up with `aletha init` keep their old policy and ratchet config; only a
   new `init` writes `**/angular.json` and `**/.angular/**`.
 - The example output in `docs/site/cli.html` (protected) and `tools/vendor/aletha.mjs` keep the old
