@@ -4,6 +4,6 @@
 
  Test Files  1 passed (1)
       Tests  1 passed | 33 skipped (34)
-   Start at  20:02:08
-   Duration  187ms (import 59%, transform 30%, tests 9%, worker 1%)
+   Start at  20:06:55
+   Duration  425ms (import 57%, transform 35%, tests 7%, worker 1%)
 
