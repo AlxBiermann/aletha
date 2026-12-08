@@ -631,6 +631,103 @@ jobs:
 exit 0
 ok
 
+## existing files: .aletha/installed.json
+inputs: {"cli":"node <BIN>","harnesses":["claude"],"repo":"acme/next"}
+files: .agents/skills/create-verification-skill/SKILL.md, .agents/skills/create-verification-skill/references/electron.md, .agents/skills/create-verification-skill/references/next.md, .agents/skills/create-verification-skill/references/no-driver.md, .agents/skills/create-verification-skill/references/web.md, .aletha/gate.json, .aletha/policy.json, .github/workflows/aletha.yml, eslint.config.ratchet.mjs
+ok: each entry holds the SHA-256 of the file on disk
+
+## one more harness: its hook file created, the manifest updated
+$ aletha init --repo acme/next --cli "node <BIN>" --harness claude,cursor   (cwd: temp repository)
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: claude (.claude)
+ci: github-actions (.github/workflows/aletha.yml)
+kept: .agents/skills/create-verification-skill
+kept: .claude/skills
+kept: .claude/settings.json
+created: .cursor/hooks.json
+kept: .aletha/policy.json
+kept: .aletha/gate.json
+kept: .aletha/corrections.jsonl
+kept: eslint.config.ratchet.mjs
+kept: .github/workflows/aletha.yml
+kept: AGENTS.md
+kept: .gitignore
+updated: .aletha/installed.json
+hooks: claude: stop and edit hook in .claude/settings.json
+hooks: cursor: stop hook in .cursor/hooks.json; per-edit feedback is not wired for cursor
+init: 1 created, 1 updated, 10 kept
+next:
+1. Install eslint, eslint-plugin-aletha as dev dependencies (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
+   mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json
+2. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint .agents/skills/verify-<app> --require-verified
+3. Once .github/workflows/aletha.yml is on the default branch, make aletha/guardrails, aletha/evidence and aletha/feature-map required checks in the branch ruleset.
+4. AGENTS.md is yours and was not touched. Add this to it:
+
+   ## The gate
+
+   This repository uses Aletha: deterministic checks decide whether work is done, not the agent.
+   `node <BIN> gate run` runs every check of `.aletha/gate.json` and ends with `gate: GREEN` or
+   `gate: RED (<ids>)`. A red check prints its fix: apply it at the cause, never weaken the check.
+   A session on a ticket branch (the `branchPrefix` of `.aletha/policy.json`, then the issue number)
+   ends only on a green gate: the stop hook runs the gate and holds the session while it is red.
+
+   ## Proof
+
+   - Drive a changed feature the way a user does: `node <BIN> verify drive <feature> --record`.
+     No `verify-<app>` skill yet: run the `create-verification-skill` skill, which writes it.
+   - Capture a proof for each claim: `node <BIN> evidence run <id> "<claim>" -- <command>`.
+
+   ## Rules
+
+   - The paths under `protectedPaths` in `.aletha/policy.json` (hooks, CI, lint and compiler config,
+     manifests, this file) change only when the task is about them.
+   - The baseline `.aletha/baseline.json` only shrinks. After a violation was removed, lower it:
+     `mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --eslint-json .aletha/.cache/ratchet-eslint.json`
+   - A human corrected you, or the same mistake happened twice: record it with
+     `node <BIN> correct add --class <class> --source <url> --note <sentence>`.
+
+5. Commit what init wrote:
+   git add .cursor/hooks.json .aletha/installed.json && git commit -m "chore: set up aletha"
+6. Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+## one more harness: .aletha/installed.json
+inputs: {"cli":"node <BIN>","harnesses":["claude","cursor"],"repo":"acme/next"}
+files: .agents/skills/create-verification-skill/SKILL.md, .agents/skills/create-verification-skill/references/electron.md, .agents/skills/create-verification-skill/references/next.md, .agents/skills/create-verification-skill/references/no-driver.md, .agents/skills/create-verification-skill/references/web.md, .aletha/gate.json, .aletha/policy.json, .github/workflows/aletha.yml, eslint.config.ratchet.mjs
+ok: each entry holds the SHA-256 of the file on disk
+
+## a manifest that is not JSON stops the run
+$ aletha init --repo acme/next --cli "node <BIN>"   (cwd: temp repository)
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: claude, cursor (.claude, .cursor)
+ci: github-actions (.github/workflows/aletha.yml)
+init: .aletha/installed.json: (root): not JSON: Expected property name or '}' in JSON at position 2 (line 1 column 3); correct the file or move it away, then run again
+init: nothing was written
+exit 1
+ok
+
+## a manifest that holds an md5: hash stops the run
+$ aletha init --repo acme/next --cli "node <BIN>"   (cwd: temp repository)
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: claude, cursor (.claude, .cursor)
+ci: github-actions (.github/workflows/aletha.yml)
+init: .aletha/installed.json: files[".agents/skills/create-verification-skill/SKILL.md"].written: expected sha256: and 64 lower-case hex digits; correct the file or move it away, then run again
+init: nothing was written
+exit 1
+ok
+
 ## a symlinked .claude and a hook file that is no object: every refusal, nothing written
 $ aletha init --repo acme/electron --cli "node <BIN>" --harness claude,cursor   (cwd: temp repository)
 stack: electron (dependency electron)
