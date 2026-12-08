@@ -1,6 +1,7 @@
 // Rule `no-swallowed-catch` (PRD G-1): a `catch` that discards its error hides every failure
-// behind the one its author expected. A `catch` passes when its block throws (nested functions
-// not counting: they run later, if at all) or when it reads its binding.
+// behind the one its author expected. A `catch` passes when its block throws or when it reads its
+// binding. A `throw` in a nested function or static block runs later, if at all, and one in the
+// protected block of a nested `try` with a handler is caught there: neither leaves the `catch`.
 import type { Rule } from "eslint";
 
 /** A `catch` being walked, and whether a `throw` of its own block has been seen yet. */
@@ -15,7 +16,9 @@ const messages = {
     "a result that names it.",
 };
 
-const FUNCTIONS = "FunctionDeclaration, FunctionExpression, ArrowFunctionExpression";
+const FRAMES =
+  "FunctionDeclaration, FunctionExpression, ArrowFunctionExpression, StaticBlock, " +
+  "TryStatement[handler] > BlockStatement.block";
 
 export const noSwallowedCatch: Rule.RuleModule = {
   meta: {
@@ -30,10 +33,10 @@ export const noSwallowedCatch: Rule.RuleModule = {
     const frames: OpenCatch[][] = [[]];
     const currentFrame = (): OpenCatch[] => frames[frames.length - 1] ?? [];
     return {
-      [FUNCTIONS]() {
+      [FRAMES]() {
         frames.push([]);
       },
-      [`${FUNCTIONS}:exit`]() {
+      [`${FRAMES}:exit`]() {
         frames.pop();
       },
       CatchClause() {

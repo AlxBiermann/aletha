@@ -42,8 +42,16 @@ ruleTester.run("no-swallowed-catch", noSwallowedCatch, {
       code: "try { read(); } catch { if (strict) { for (const x of xs) { throw x; } } return null; }",
     },
     {
-      name: "a catch that rethrows from a nested try",
-      code: "try { read(); } catch { try { throw new Error(); } catch (inner) { log(inner); } }",
+      name: "a catch that rethrows from the handler of a nested try",
+      code: "try { read(); } catch (error) { try { log(); } catch { throw error; } }",
+    },
+    {
+      name: "a catch that rethrows from the finally of a nested try",
+      code: "try { read(); } catch { try { log(); } catch (inner) { log(inner); } finally { throw new Error(); } }",
+    },
+    {
+      name: "a catch that rethrows from a nested try without a handler",
+      code: "try { read(); } catch { try { throw new Error(); } finally { close(); } }",
     },
     {
       name: "a catch that rethrows in a TypeScript file",
@@ -91,6 +99,16 @@ ruleTester.run("no-swallowed-catch", noSwallowedCatch, {
     {
       name: "a catch without a binding whose only throw is in a nested function",
       ...swallowed("try { read(); } catch { later(() => { throw new Error(); }); }"),
+    },
+    {
+      name: "a catch without a binding whose only throw is caught by a nested try",
+      ...swallowed(
+        "try { read(); } catch { try { throw new Error(); } catch (inner) { log(inner); } }",
+      ),
+    },
+    {
+      name: "a catch without a binding whose only throw is in a class static block",
+      ...swallowed("try { read(); } catch { class Late { static { throw new Error(); } } }"),
     },
     {
       name: "a catch without a binding in an async arrow",

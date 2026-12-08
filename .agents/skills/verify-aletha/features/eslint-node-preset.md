@@ -43,15 +43,18 @@ status: verified
   "`setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that
   signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits."
 - `aletha/no-swallowed-catch` (no options, no autofix, no suggestion) reports a `catch` clause,
-  at the clause, when its block contains no `throw` (a `throw` in a nested function does not
-  count; one in a nested block or a nested `try` does) and it either has no binding (`catch {`,
+  at the clause, when its block contains no `throw` and it either has no binding (`catch {`,
   an empty `catch {}` too) or its binding is never read (scope analysis; a read inside a nested
   function counts, assigning the binding does not, a destructured binding counts as read when any
-  of its names is read). Not reported: `catch (error) { if (error.code !== "ENOENT") throw error;
-return null; }`, `catch { throw new Error("…") }`, `catch (error) { return { error:
-String(error) }; }`, `new Error("…", { cause: error })`. A `finally` next to the `catch` changes
-  nothing. Out of reach: promise `.catch(() => …)` handlers, and a binding read only to discard
-  it (`void error`).
+  of its names is read). A `throw` in a nested block counts, and so does one in the handler or
+  `finally` of a nested `try` or in the block of a nested `try` without a handler. A `throw` in a
+  nested function or class static block does not count (it runs later, if at all), nor does one
+  in the protected block of a nested `try` with a handler (that handler catches it). Not reported:
+  `catch (error) { if (error.code !== "ENOENT") throw error; return null; }`,
+  `catch { throw new Error("…") }`, `catch (error) { return { error: String(error) }; }`,
+  `new Error("…", { cause: error })`. A `finally` next to the `catch` changes nothing. Out of
+  reach: promise `.catch(() => …)` handlers, and a binding read only to discard it
+  (`void error`).
 - Message: "This `catch` swallows every error, not only the one it expects. Fix: let the error
   pass; or catch the one expected failure (test its `code` or type and rethrow the rest) and
   return a result that names it."
@@ -105,9 +108,9 @@ and exits 1; on `fixtures/eslint-plugin/node/catches.ts` it prints three errors 
 nothing and exits 0. A layer that may use timers, comments or a swallowing `catch` is a config
 entry after the preset (`ignores`, or the rule `off` for its `files`). In this repo the gate check
 `ratchet` runs the preset from the promoted bundle (`eslint.config.ratchet.js`, #171), with
-`aletha/no-comments` off until the owner decides on #16 and `aletha/no-swallowed-catch` off until
-a follow-up ticket turns it on and admits its counts (#767); the regular `lint`
-(`eslint.config.js`) does not load the plugin.
+`aletha/no-comments` off until the owner decides on #16 and `aletha/no-swallowed-catch` off
+until ticket #769 turns it on and admits its counts; the regular `lint` (`eslint.config.js`) does
+not load the plugin.
 
 ## Driving it with the CLI harness
 

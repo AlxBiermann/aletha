@@ -45,8 +45,8 @@ export default [
       ...aletha.configs.node.rules,
       // Off until the owner decides (#16): on, every new file would have to stay comment-free.
       "aletha/no-comments": "off",
-      // Off until a follow-up turns it on and admits its counts (#767): a promote PR does not
-      // change this config, so the rule would arrive with its existing violations and turn main red.
+      // Off until #769 turns it on and admits its counts (#767): a promote PR does not change
+      // this config, so the rule would arrive with its existing violations and turn main red.
       "aletha/no-swallowed-catch": "off",
     },
   },
