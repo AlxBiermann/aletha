@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 747,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A comment by a user whose login is the App's slug is not trusted, the App's own comment and the owner's are",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/summary.test.mjs -t overlap",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/747/P1.txt",
+      "sourceHash": "706b0b80a9f1a854237662f653fcf1ba5eae2f901bd2530af371e2fe622ffbf2",
+      "changeHash": "c3b1262a7e7f39309497749ffaf5d8fdd49b9408d65cef137532a0aa516abd91"
+    }
+  ]
+}
