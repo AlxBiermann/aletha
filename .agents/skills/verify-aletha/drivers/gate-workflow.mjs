@@ -1,4 +1,6 @@
 // Driver of features/gate-workflow.md: `aletha gate workflow`. Contract: ../SKILL.md.
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import {
   DriveFailure,
   aletha,
@@ -9,12 +11,14 @@ import {
 } from "../scripts/drive.mjs";
 
 // The command reads no file but the names in `--root`: a Go root, a Gradle root with
-// `.java-version`, a Cargo root with `Cargo.lock` and one without, a root with no build tool, and
+// `.java-version`, a Cargo root with `Cargo.lock` and one without, a Composer root with
+// `.php-version` and `composer.lock` (and a copy without either), a root with no build tool, and
 // one whose two Python lockfiles the detection refuses.
 export const fixtures = [
   "gate-workflow/go",
   "gate-workflow/gradle",
   "gate-workflow/cargo",
+  "gate-workflow/composer",
   "init/detect/cargo",
   "init/detect/harnesses",
   "init/detect/two-python-locks",
@@ -52,7 +56,7 @@ function jobsApart(args, cwd) {
   ) {
     problems.push("publish reaches the pull request's tree");
   }
-  if (/setup-(?:go|java|rust-toolchain)|Install pr\//.test(publish)) {
+  if (/setup-(?:go|java|php|rust-toolchain)|Install pr\//.test(publish)) {
     problems.push("publish has a toolchain step");
   }
   console.log("## the job with checks: write never checks out, installs or reads pr/");
@@ -118,6 +122,49 @@ function driveRust(dir) {
       cwd: dir,
       exit: 0,
       includes: [SETUP_RUST, `${INSTALL_PR}${fetch}      - name: Gate, static phase\n`],
+    });
+    jobsApart(args, dir);
+  }
+}
+
+// PHP in `judge` with no token (`github-token` emptied: setup-php would write the job's token into
+// `~/.composer/auth.json`); the version from `pr/.php-version` only when the root has one
+// (setup-php fails on a named file that is missing), and the install without scripts and plugins
+// only with `composer.lock` (`composer install` would write `pr/composer.lock`).
+const setupPhp = (versionFile) =>
+  "          node-version: 24\n" +
+  "      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0\n" +
+  `        with:\n${versionFile}          coverage: none\n          github-token: ''\n` +
+  "        env:\n          COMPOSER_PROJECT_DIR: pr\n      - name: Install base/\n";
+const COMPOSER_INSTALL =
+  "      - name: Install pr/ (composer)\n        working-directory: pr\n" +
+  "        run: composer install --no-interaction --no-progress --no-scripts --no-plugins\n";
+
+/** `--root` on Composer roots: PHP in `judge` only, the install with `composer.lock`. */
+function driveComposer(dir) {
+  const locked = copyFixture("gate-workflow/composer");
+  const unlocked = copyFixture("gate-workflow/composer");
+  for (const name of ["composer.lock", ".php-version"]) rmSync(join(unlocked, name));
+  const cases = [
+    [
+      locked,
+      "with .php-version and composer.lock takes the version file and installs",
+      "          php-version-file: pr/.php-version\n",
+      COMPOSER_INSTALL,
+    ],
+    [unlocked, "with composer.json alone names no version file and installs nothing", "", ""],
+  ];
+  for (const [root, what, versionFile, install] of cases) {
+    const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL, "--root", root];
+    expectRun({
+      label: `--root on a Composer root ${what}, after PHP without a token`,
+      args,
+      cwd: dir,
+      exit: 0,
+      includes: [
+        setupPhp(versionFile),
+        `${INSTALL_PR}${install}      - name: Gate, static phase\n`,
+      ],
     });
     jobsApart(args, dir);
   }
@@ -232,5 +279,6 @@ export default function drive() {
   });
   driveJdk(dir);
   driveRust(dir);
+  driveComposer(dir);
   driveRoot(dir);
 }

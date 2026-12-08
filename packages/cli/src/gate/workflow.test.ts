@@ -391,12 +391,14 @@ describe("aletha gate workflow", () => {
       stderr: "",
     });
     // Maven (beside npm) and Gradle get the JDK, from `.java-version` when the root has one;
-    // Cargo gets its toolchain, and a locked fetch only with `Cargo.lock`.
+    // Cargo gets its toolchain, and a locked fetch only with `Cargo.lock`; Composer gets PHP, from
+    // `.php-version`, and its install with `composer.lock`.
     const tooled: [string, string, string[]][] = [
       ["init/detect/mixed", "maven", ["pom.xml"]],
       ["gate-workflow/gradle", "gradle", [".java-version", "build.gradle.kts"]],
       ["init/detect/cargo", "cargo", ["Cargo.toml"]],
       ["gate-workflow/cargo", "cargo", ["Cargo.lock", "Cargo.toml", "rust-toolchain.toml"]],
+      ["gate-workflow/composer", "composer", [".php-version", "composer.json", "composer.lock"]],
     ];
     for (const [root, tool, rootEntries] of tooled) {
       expect(workflowCommand("--cli", CLI, "--root", `fixtures/${root}`)).toEqual({
@@ -449,7 +451,7 @@ describe("aletha gate workflow", () => {
 
 describe("the rendered workflow with every toolchain row", () => {
   const EVERY = ["maven", "gradle", "cargo", "uv", "poetry", "pip", "composer", "go"];
-  const rootEntries = ["go.mod", "Cargo.lock"];
+  const rootEntries = ["go.mod", "Cargo.lock", "composer.lock"];
   const TOOLED = [INSTALL, undefined].map((install) =>
     renderGateWorkflow({ cli: CLI, install, buildTools: EVERY, rootEntries }),
   );
@@ -469,10 +471,12 @@ describe("the rendered workflow with every toolchain row", () => {
 
   // The cache inputs each setup action gets: setup-go and setup-rust-toolchain cache by default
   // (the latter through `Swatinem/rust-cache`, run only when `cache` is `true`), so it is turned
-  // off; setup-java caches only when `cache` names a build tool (`false` would be refused as one).
+  // off; setup-java caches only when `cache` names a build tool (`false` would be refused as one);
+  // setup-php has no cache input.
   const CACHE_INPUTS: Record<string, Record<string, string>> = {
     "actions/setup-java": {},
     "actions-rust-lang/setup-rust-toolchain": { cache: "false" },
+    "shivammathur/setup-php": {},
     "actions/setup-go": { cache: "false" },
   };
 
@@ -486,7 +490,8 @@ describe("the rendered workflow with every toolchain row", () => {
       const pins = usesLines(text).filter((line) => !plain.has(line));
       expect(pins).toHaveLength(setups.length);
       for (const line of pins) {
-        expect(line).toMatch(/^[a-z-]+\/[a-z-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
+        // setup-php tags its releases without `v` (`2.40.0`).
+        expect(line).toMatch(/^[a-z-]+\/[a-z-]+@[0-9a-f]{40} # v?\d+\.\d+\.\d+$/);
       }
       for (const [index, { with: inputs = {} }] of setups.entries()) {
         const caches = Object.entries(inputs).filter(([key]) => key.includes("cache"));
@@ -511,14 +516,35 @@ describe("the rendered workflow with every toolchain row", () => {
       ).toEqual([
         "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
         "actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30",
+        "shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962",
         "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
-        // Cargo.lock is among the names: cargo still installs; Go never does (it would write go.sum).
+        // With their lockfiles cargo and composer install; Go never does (it would write go.sum).
         "Install pr/ (cargo)",
+        "Install pr/ (composer)",
       ]);
       for (const step of job(text, "judge").steps) {
-        expect(step.env).toBeUndefined();
         expect(step.run ?? "").not.toContain("${{");
       }
+    }
+  });
+
+  it("hands no toolchain step a token: setup-php gets an empty github-token and COMPOSER_PROJECT_DIR as its only env", () => {
+    for (const text of TOOLED) {
+      const steps = job(text, "judge").steps;
+      const php = steps.filter((step) => step.uses?.startsWith("shivammathur/setup-php@"));
+      expect(php).toHaveLength(1);
+      // Its default `github-token` is the job's token, which it writes into
+      // `~/.composer/auth.json` for every later step; an empty input keeps the token out.
+      expect(php[0]?.with).toEqual({ coverage: "none", "github-token": "" });
+      expect(php[0]?.env).toEqual({ COMPOSER_PROJECT_DIR: "pr" });
+      for (const step of steps.filter((each) => !php.includes(each))) {
+        expect(step.env).toBeUndefined();
+        expect(Object.keys(step.with ?? {})).not.toContain("token");
+        expect(Object.keys(step.with ?? {})).not.toContain("github-token");
+      }
+      expect(text.split("github.token")).toHaveLength(2);
+      expect(text).not.toContain("COMPOSER_TOKEN");
+      expect(text).not.toContain("secrets");
     }
   });
 });
