@@ -19,7 +19,8 @@ held by that ticket's red gate; a session that changed any file is gated as befo
   (#752, #756); `aletha init` wiring the start hook (#755), recording its files in
   `.aletha/installed.json` (#753, #759), pinning its own npm release on a root without
   `package.json` (#787) and protecting `uv.toml`/`poetry.toml` (#751); `aletha update --check`
-  and `aletha update` (#762, #763) on Core's unified diff (#754); detection, default check rows,
+  and `aletha update` (#762, #763) on Core's unified diff (#754), which also moves a pinned
+  `npx --yes aletha@<release>` to its own newer release (#792); detection, default check rows,
   protected paths and PR workflow toolchains for Maven, Gradle, Cargo, Python, Composer and Go
   (#696, #698, #718, #719, #721, #722, #723, #725, #726, #727, #728, #729, #746); SARIF input to
   the ratchet (#699, #700) and `ratchet update|check --base --admit-from` (#788); level signal
@@ -36,8 +37,8 @@ held by that ticket's red gate; a session that changed any file is gated as befo
 
 - Restart open Claude Code and omp sessions in this repo: a session that is already open loaded
   the old hooks and has no start record, so it is gated as before until it ends.
-- Close #768 (promote `no-swallowed-catch`) and #765 (promote usage counting of subagent
-  sessions, #771) as superseded: this PR promotes both. The parent agent closes them.
+- Mark #768 (promote `no-swallowed-catch`) and #765 (promote usage counting of subagent
+  sessions, #771) as superseded and shut them: this PR promotes both. The parent agent does it.
 
 ## Risks and deviations
 

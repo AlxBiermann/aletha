@@ -25220,9 +25220,10 @@ function scriptNames(packageJson) {
 }
 /**
 * A version the release workflow publishes to npm (`tools/ci/release-version.mjs`): digits only,
-* `<major>.<minor>.<patch>`. `0.0.0` is the placeholder of an unreleased build, never published.
+* `<major>.<minor>.<patch>`, without leading zeros, which semver and npm refuse. `0.0.0` is the
+* placeholder of an unreleased build, never published.
 */
-const NPM_RELEASE = /^\d+\.\d+\.\d+$/;
+const NPM_RELEASE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 /** The command line that runs this aletha's npm release `version`, or undefined for no release. */
 function pinnedCli(version) {
 	return NPM_RELEASE.test(version) && version !== "0.0.0" ? `npx --yes aletha@${version}` : void 0;
@@ -28436,9 +28437,30 @@ function readManifest(root) {
 		return refused(error.issues.map((issue) => `${INSTALLED_PATH}: ${onOneLine(issue)}`));
 	}
 }
-/** The options as `init` takes them: each flag given, else the value the manifest records. */
+/** Whether release `version` is newer than release `than`: major, minor and patch compared as numbers. */
+function isNewer(version, than) {
+	const parts = version.split(".").map(Number);
+	const others = than.split(".").map(Number);
+	const at = parts.findIndex((part, index) => part !== others[index]);
+	return at !== -1 && (parts[at] ?? 0) > (others[at] ?? 0);
+}
+/**
+* The recorded CLI line, moved to `version`, the running aletha's, when it is exactly
+* `npx --yes aletha@<release>` with an older npm release there; any other line, and every line
+* when `version` is no npm release, stays (#779). Pure.
+*/
+function movedCli(recorded, version) {
+	const pinned = /^npx --yes aletha@(.+)$/.exec(recorded)?.[1];
+	const running = pinnedCli(version);
+	if (pinned === void 0 || running === void 0 || pinnedCli(pinned) !== recorded) return recorded;
+	return isNewer(version, pinned) ? running : recorded;
+}
+/**
+* The options as `init` takes them: each flag given, else the value the manifest records, a pinned
+* aletha release moved to the running one.
+*/
 function withRecorded(options, recorded) {
-	const cli = options.cli ?? recorded?.cli;
+	const cli = options.cli ?? (recorded === void 0 ? void 0 : movedCli(recorded.cli, package_default.version));
 	const repo = options.repo ?? recorded?.repo ?? void 0;
 	return {
 		...options.harness === void 0 ? {} : { harness: options.harness },
