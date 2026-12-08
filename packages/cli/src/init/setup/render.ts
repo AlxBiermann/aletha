@@ -1,0 +1,138 @@
+import {
+  GATE_CONFIG_PATH,
+  GateConfigError,
+  GateWorkflowError,
+  InitGateError,
+  PolicyError,
+  RATCHET_ESLINT_CONFIG_PATH,
+  hasEditHook,
+  initialGateConfig,
+  initialPolicy,
+  onOneLine,
+  planEditHook,
+  planStopHook,
+  presetsForStack,
+  ratchetEslintConfig,
+  renderGateWorkflow,
+} from "@aletha/core";
+import type { InitialGateInput, StopHookHarness, StopHookPlan } from "@aletha/core";
+import { DEFAULT_POLICY_PATH } from "../../policy/index.ts";
+import { agentsMd, agentsTextInput } from "./agents-text.ts";
+import type { InitInputs } from "./inputs.ts";
+
+export const POLICY_PATH = DEFAULT_POLICY_PATH;
+export const WORKFLOW_PATH = ".github/workflows/aletha.yml";
+export const AGENTS_PATH = "AGENTS.md";
+/** The ESLint plugin the ratchet config imports: the npm package `eslint-plugin-aletha` (#652). */
+export const PLUGIN = "eslint-plugin-aletha";
+
+/** Why the policy cannot be rendered: no repository name is known. */
+export const REPO_UNKNOWN =
+  "the repository's name on GitHub is not known (the remote origin of this folder names none): pass --repo <owner>/<repo>";
+
+/**
+ * A file `init` renders from a template: its path, and its text by `render`, which reads nothing
+ * that is at the path. `render` throws the refusal of its planner (see `issuesOf`).
+ */
+export interface Rendering {
+  readonly path: string;
+  readonly render: () => string;
+}
+
+/** The issue lines of a planner's or reader's refusal; any other error is thrown on. */
+export function issuesOf(error: unknown): readonly string[] {
+  const refusal =
+    error instanceof InitGateError ||
+    error instanceof GateWorkflowError ||
+    error instanceof PolicyError ||
+    error instanceof GateConfigError;
+  if (!refusal) throw error;
+  return error.issues.map(onOneLine);
+}
+
+const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+
+/** The policy for the repository `repo`; `init` and `update` refuse a null one before (`REPO_UNKNOWN`). */
+export function policyRendering({ repo }: InitInputs): Rendering {
+  return { path: POLICY_PATH, render: () => json(initialPolicy({ repo: repo ?? "" })) };
+}
+
+/**
+ * What `initialGateConfig` is given: each detected build tool's row, and on a root with
+ * `package.json` the script rows and the ratchet. A tool whose lockfile has a rival gets no row:
+ * which one stays is a next step (`rivalsStep`).
+ */
+function gateInput({ cli, javascript, detection }: InitInputs): InitialGateInput {
+  const buildChecks = detection.buildTools.flatMap(({ check, rival }) => (rival ? [] : [check]));
+  if (javascript === null) return { cli, typescript: false, buildChecks };
+  const { scripts, eslint, typescript } = javascript;
+  return { cli, scripts, eslint, typescript, buildChecks };
+}
+
+export function gateConfigRendering(inputs: InitInputs): Rendering {
+  return {
+    path: GATE_CONFIG_PATH,
+    render: () => json(initialGateConfig(gateInput(inputs))),
+  };
+}
+
+/** The ratchet's ESLint config, only for a root with `package.json`. */
+export function ratchetRendering({ javascript }: InitInputs): Rendering[] {
+  if (javascript === null) return [];
+  const render = () =>
+    ratchetEslintConfig({
+      presets: presetsForStack(javascript.stack),
+      typescript: javascript.typescript,
+      plugin: PLUGIN,
+    });
+  return [{ path: RATCHET_ESLINT_CONFIG_PATH, render }];
+}
+
+/**
+ * The workflow only for a repository on GitHub Actions; any other gets it from `gate workflow`.
+ * Its judge sets up the toolchains of the detected build tools from the root's names, as
+ * `gate workflow --root` renders them; a tool whose lockfile has a rival gets none, as it gets no
+ * gate row (the stale lockfile's install would fail the job before the gate). Without an install
+ * (no `package.json`) the judge installs no npm dependencies.
+ */
+export function workflowRendering(inputs: InitInputs): Rendering[] {
+  const { detection, cli, javascript, rootEntries } = inputs;
+  if (detection.ci.value !== "github-actions") return [];
+  const buildTools = detection.buildTools.flatMap(({ value, rival }) => (rival ? [] : [value]));
+  const render = () =>
+    renderGateWorkflow({ cli, install: javascript?.install, buildTools, rootEntries });
+  return [{ path: WORKFLOW_PATH, render }];
+}
+
+export function agentsRendering(inputs: InitInputs): Rendering {
+  return { path: AGENTS_PATH, render: () => agentsMd(agentsTextInput(inputs)) };
+}
+
+/**
+ * Whether the planned gate has a row with an `edit` command: only on a root with `package.json`,
+ * whose `ratchet` row has one. Without such a row an edit hook would start the CLI on every edit
+ * to run nothing, so none is wired.
+ */
+export function hasEditRows({ javascript }: InitInputs): boolean {
+  return javascript !== null;
+}
+
+/** A harness's hook file to plan: the CLI it calls, and whether the gate has edit rows. */
+export interface HookWiring {
+  readonly harness: StopHookHarness;
+  readonly cli: string;
+  readonly editRows: boolean;
+}
+
+/**
+ * The hook file of `harness` for the text that is there (`existing`, null for none): the stop hook
+ * by `planStopHook`, and with edit rows for a harness with an edit hook (Claude Code, omp) the
+ * edit hook by `planEditHook` on top, both in the one file. Without edit rows omp's module is
+ * written without its edit handler. Throws `InitHookError` for a file it cannot merge.
+ */
+export function planHooks(wiring: HookWiring, existing: string | null): StopHookPlan {
+  const { harness, cli, editRows } = wiring;
+  const stop = planStopHook({ harness, cli, existing, withEdit: editRows });
+  if (!editRows || !hasEditHook(harness)) return stop;
+  return planEditHook({ harness, cli, existing: stop.content });
+}

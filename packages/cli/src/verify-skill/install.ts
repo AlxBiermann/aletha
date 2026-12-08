@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { Command } from "commander";
 
@@ -34,6 +34,17 @@ function templateFiles(template: string): string[] {
     if (hasCode(error, "ENOENT")) return [];
     throw error;
   }
+}
+
+/**
+ * The files `installGenerator` copies, read from the template: each path below the skill folder,
+ * `/`-separated, with its bytes. None when this build does not carry the template.
+ */
+export function generatorTemplate(): { readonly path: string; readonly bytes: Buffer }[] {
+  return templateFiles(TEMPLATE).map((file) => ({
+    path: file.split(sep).join("/"),
+    bytes: readFileSync(join(TEMPLATE, file)),
+  }));
 }
 
 /** Why `root` is no folder to install into (a link to a folder is one), or null when it is. */

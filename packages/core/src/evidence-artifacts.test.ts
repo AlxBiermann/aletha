@@ -152,6 +152,28 @@ describe("plannedArtifacts", () => {
   });
 
   it.each([
+    ".aletha/evidence/1/home.png",
+    "./.aletha//evidence/1/home.png",
+    ".aletha/./evidence/home.png",
+    ".Aletha/EVIDENCE/1/home.png",
+  ])("refuses %j inside the evidence folder and plans one under .aletha/.cache/drive/", (path) => {
+    expect(refusal([{ kind: "screenshot", path }])).toBe(
+      `P1 prints ${path}, inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder`,
+    );
+    const outside = [
+      { kind: "screenshot", path: `${DIR}/home.png` },
+      { kind: "screenshot", path: ".aletha/evidence-media/home.png" },
+    ] as const;
+    expect(plan([...outside])).toEqual({ artifacts: outside });
+  });
+
+  it("refuses a path that leaves a folder for the evidence folder by its .. segment first", () => {
+    expect(refusal([{ kind: "screenshot", path: "x/../.aletha/evidence/1/a.png" }])).toMatch(
+      /^P1 prints x\/\.\.\/\.aletha\/evidence\/1\/a\.png, a path with a \.\. segment; /,
+    );
+  });
+
+  it.each([
     ["screenshot", "screenshot-1.png"],
     ["video", "video-12.webm"],
     ["trace", "trace-3.zip"],
@@ -191,6 +213,10 @@ describe("fileRefusal", () => {
     [{ kind: "symlink" }, "a symbolic link"],
     [{ kind: "other" }, "which is not a regular file"],
     [{ kind: "outside" }, "which resolves outside the repository"],
+    [
+      { kind: "evidence" },
+      "which resolves through a symbolic link inside the evidence folder .aletha/evidence/",
+    ],
     [{ kind: "file", bytes: ARTIFACT_MAX_BYTES + 1 }, "25.0 MiB, over the limit of 25 MiB"],
   ] as const)("refuses %j: %s", (state, cause) => {
     const text = fileRefusal("P1", video, state);
@@ -212,6 +238,10 @@ describe("chapterFileRefusal", () => {
     [{ kind: "symlink" }, `but its chapter file ${file} is a symbolic link`],
     [{ kind: "other" }, `but its chapter file ${file} is not a regular file`],
     [{ kind: "outside" }, `but its chapter file ${file} resolves outside the repository`],
+    [
+      { kind: "evidence" },
+      `but its chapter file ${file} resolves through a symbolic link inside the evidence folder .aletha/evidence/`,
+    ],
     [{ kind: "file", bytes: ARTIFACT_MAX_BYTES + 1 }, "is 25.0 MiB, over the limit of 25 MiB"],
   ] as const)("refuses %j", (state, cause) => {
     const text = chapterFileRefusal("P1", path, state);

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 745,
+  "reviewer": "omp task Review745",
+  "changedHash": "da38f5aba7886f4b90228da3b116f71970c08875bd41b4f5cbd41e21c9c95600",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/init/update/write.ts",
+      "line": 47,
+      "summary": "In a repository set up before the manifest, a file changed locally gets no manifest entry, so `update --check` stays red after `update` has shown its diff (probe: `update` then `--check` prints `update: behind: AGENTS.md`), which breaks #581's rule that a changed file is behind only until shown once; fix by recording an entry whose `written` is the hash of the rendering shown, with `rendered` the same hash, so `fileState` gives changed-and-not-behind, and amend P3 through `ship --criteria-changed`, or else state the permanent red check and how to clear it in the docs and the output.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/745/summary.md",
+      "line": 17,
+      "summary": "The summary says the manifest records the rendering a changed file was shown so `--check` goes green, but in a repository without a manifest it stays red (see the previous finding); correct the claim or fix the behavior.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/update/write.ts",
+      "line": 197,
+      "summary": "`replaceFile` and `createFile` guard only the last path segment, so swapping a parent folder for a symlink after planning sends the write outside the root (probe: `.github` swapped for a link to /tmp/rv745p/outside, the workflow was written there), and a file edited after planning is overwritten without a check; fix by running `inspect(root, path)` again right before each write and refusing unless the entry is still the planned file with the same text, or still absent for a create, and add a test for the parent swap.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init.md",
+      "line": 297,
+      "summary": "The docs and the feature map promise that a link put there after planning is not written through, but `O_NOFOLLOW` covers only the last segment and a link put at a parent folder is followed; narrow the claim to the last segment or fix it as in the previous finding.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init.md",
+      "line": 317,
+      "summary": "The docs say that in a set-up repository the protected files are the hook files, the workflow, the gate config and the policy, but `INITIAL_PROTECTED_PATHS` also covers `**/eslint.config.*`, and the probe printed `protected: eslint.config.ratchet.mjs`; add the ratchet config to that list.",
+      "resolution": "fixed"
+    }
+  ]
+}
