@@ -114,7 +114,16 @@ export default function aletha(pi: ExtensionAPI): void {
   // When a session starts or omp switches to another (new, resume, fork): record the work tree it
   // starts on, so the stop hook can tell whether the session changed anything. Synchronous, so the
   // record is there before the first tool runs; the result is ignored, a start hook never blocks.
-  const recordStart = (ctx: { cwd: string; sessionManager: { getSessionId(): string } }): void => {
+  // Not for a subagent (`ctx.agent.kind` "sub", omp's extensions.md): omp runs the extension in
+  // every subagent session too, but `session_stop` never fires there, so its record would only
+  // hold up the spawn.
+  type StartContext = {
+    cwd: string;
+    agent: { kind: string };
+    sessionManager: { getSessionId(): string };
+  };
+  const recordStart = (ctx: StartContext): void => {
+    if (ctx.agent.kind === "sub") return;
     spawnSync("node", [START_SCRIPT, "--harness", "omp"], {
       cwd: ctx.cwd,
       input: JSON.stringify({ session_id: ctx.sessionManager.getSessionId() }),

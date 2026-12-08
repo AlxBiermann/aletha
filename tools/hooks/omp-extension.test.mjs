@@ -123,8 +123,14 @@ async function repo({ command = "false", branch = TICKET_BRANCH, omit = [] } = {
   return handlers;
 }
 
-const ctx = (sessionFile) => ({
+const ctx = (sessionFile, kind = "main") => ({
   cwd: root,
+  agent: {
+    kind,
+    id: kind === "main" ? "main" : "Sub1",
+    name: kind,
+    depth: kind === "main" ? 0 : 1,
+  },
   sessionManager: { getSessionId: () => SESSION, getSessionFile: () => sessionFile },
 });
 const stop = (handlers, active, sessionFile) =>
@@ -238,12 +244,23 @@ describe("session_start and session_switch", () => {
   it("record a session omp switches to under its own id", async () => {
     const handlers = await repo();
     const switched = {
-      cwd: root,
+      ...ctx(),
       sessionManager: { getSessionId: () => "omp-session-2", getSessionFile: () => undefined },
     };
     handlers.session_start({ type: "session_start" }, ctx());
     expect(handlers.session_switch({ type: "session_switch" }, switched)).toBeUndefined();
     expect(records()).toHaveLength(2);
+  });
+
+  it("record nothing for a subagent session, which never stops through session_stop", async () => {
+    const handlers = await repo();
+    expect(
+      handlers.session_start({ type: "session_start" }, ctx(undefined, "sub")),
+    ).toBeUndefined();
+    expect(
+      handlers.session_switch({ type: "session_switch" }, ctx(undefined, "sub")),
+    ).toBeUndefined();
+    expect(records()).toEqual([]);
   });
 
   it("ignore a launcher that fails or is missing", async () => {
