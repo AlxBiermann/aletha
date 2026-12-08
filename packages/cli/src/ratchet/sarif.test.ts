@@ -5,10 +5,11 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCli } from "../testing/index.ts";
 
@@ -251,6 +252,14 @@ describe("aletha ratchet --sarif", () => {
       expect(ratchet(dir, "update", ["--sarif", RUFF_TWO, `./${RUFF_TWO}`], "--init")).toEqual({
         code: 1,
         out: `ratchet: --sarif names ./${RUFF_TWO} twice; each log counts once\n`,
+      });
+      const link = join(mkdtempSync(join(tmpdir(), "aletha-ratchet-link-")), "repo");
+      temps.push(dirname(link));
+      symlinkSync(dir, link);
+      const throughLink = join(link, RUFF_TWO);
+      expect(ratchet(dir, "update", ["--sarif", RUFF_TWO, throughLink], "--init")).toEqual({
+        code: 1,
+        out: `ratchet: --sarif names ${throughLink} twice; each log counts once\n`,
       });
       expect(read(dir)).toBe(before);
     });
