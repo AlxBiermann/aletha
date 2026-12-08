@@ -81,6 +81,55 @@ export const PACKAGE_MANAGERS: Readonly<Record<PackageManagerName, PackageManage
   },
 };
 
+/** The build tools `init detect` knows, in the order they are checked. */
+const BUILD_TOOL_NAMES = [
+  "maven",
+  "gradle",
+  "cargo",
+  "uv",
+  "poetry",
+  "pip",
+  "composer",
+  "go",
+] as const;
+export type BuildToolName = (typeof BUILD_TOOL_NAMES)[number];
+
+/** One build tool: how it is recognised by the names of a root's entries alone. */
+interface BuildTool {
+  /** The root entries that show this tool, the first found being the fact. */
+  readonly files: readonly string[];
+  /** The manifest that must sit next to a lockfile in `files`; null: `files` are manifests. */
+  readonly beside: string | null;
+  /** The tools found before it that make this row none: `pip` is Python without a lockfile. */
+  readonly unless: readonly BuildToolName[];
+}
+
+/** The build tool table. Two rows with the same `beside` are rival lockfiles of one manifest. */
+const BUILD_TOOLS: Readonly<Record<BuildToolName, BuildTool>> = {
+  maven: { files: ["pom.xml"], beside: null, unless: [] },
+  gradle: {
+    files: ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"],
+    beside: null,
+    unless: [],
+  },
+  cargo: { files: ["Cargo.toml"], beside: null, unless: [] },
+  uv: { files: ["uv.lock"], beside: "pyproject.toml", unless: [] },
+  poetry: { files: ["poetry.lock"], beside: "pyproject.toml", unless: [] },
+  pip: { files: ["pyproject.toml", "requirements.txt"], beside: null, unless: ["uv", "poetry"] },
+  composer: { files: ["composer.json"], beside: null, unless: [] },
+  go: { files: ["go.mod", "go.work"], beside: null, unless: [] },
+};
+
+/** The manifests `init detect` knows: `package.json`, then each build tool's. */
+const MANIFESTS = [
+  "package.json",
+  ...new Set(
+    BUILD_TOOL_NAMES.flatMap((name) =>
+      BUILD_TOOLS[name].beside === null ? BUILD_TOOLS[name].files : [],
+    ),
+  ),
+];
+
 /** The stacks with a rule; a manifest none of them matches is `node`. */
 const STACKS = [
   { stack: "electron", dependencies: ["electron"] },
@@ -138,19 +187,38 @@ const CI_SYSTEMS: readonly {
   },
 ];
 
-/** What `init` found at a root. */
-export interface RepoDetection {
-  readonly stack: Detected<RepoStack>;
-  readonly packageManager: DetectedPackageManager;
-  readonly typescript: Detected<boolean>;
+/** What `init` found at any root it knows. */
+interface RootDetection {
+  /** Sorted by name; empty when the root shows no build tool. */
+  readonly buildTools: readonly Detected<BuildToolName>[];
   /** Sorted by name; empty when the root shows no harness. */
   readonly harnesses: readonly Detected<RepoHarness>[];
   readonly ci: Detected<RepoCi>;
 }
 
+/** The JavaScript values of a root with `package.json`. */
+interface JavaScriptDetection {
+  readonly stack: Detected<RepoStack>;
+  readonly packageManager: DetectedPackageManager;
+  readonly typescript: Detected<boolean>;
+}
+
+/** What `init` found at a root with `package.json`: the roots it sets up. */
+export interface RepoDetection extends RootDetection, JavaScriptDetection {
+  readonly packageJson: true;
+}
+
+/** What `init` found at a root without `package.json`: at least one build tool. */
+export interface RepoDetectionWithoutPackageJson extends RootDetection {
+  readonly packageJson: false;
+}
+
 /** The detection, or one line per problem, each naming its fix. */
 export type RepoDetectResult =
-  { readonly detection: RepoDetection } | { readonly problems: readonly string[] };
+  | { readonly detection: RepoDetection | RepoDetectionWithoutPackageJson }
+  | { readonly problems: readonly string[] };
+
+type Judged<T> = { readonly value: T } | { readonly problems: readonly string[] };
 
 const MANAGER_FIELD =
   "expected a name and version such as pnpm@11.25.0, in printable characters without spaces, or no such key";
@@ -181,17 +249,7 @@ function isManagerName(name: string): name is PackageManagerName {
 }
 
 /** The manifest's keys the rules read, or the problems of a manifest that cannot be judged. */
-function readManifest(
-  packageJson: RepoFacts["packageJson"],
-): { readonly manifest: Manifest } | { readonly problems: readonly string[] } {
-  if (packageJson === null) {
-    return {
-      problems: [
-        "no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json",
-      ],
-    };
-  }
-  const { json } = packageJson;
+function readManifest(json: unknown): Judged<Manifest> {
   if (typeof json !== "object" || json === null || Array.isArray(json)) {
     return {
       problems: [
@@ -200,7 +258,7 @@ function readManifest(
     };
   }
   const result = manifestSchema.safeParse(json);
-  if (result.success) return { manifest: result.data };
+  if (result.success) return { value: result.data };
   return {
     problems: result.error.issues.map(
       (issue) => `package.json: ${issue.path.map(String).join(".")}: ${issue.message}`,
@@ -282,6 +340,75 @@ function ciOf(facts: RepoFacts): Detected<RepoCi> {
   return { value: "none", fact: null };
 }
 
+/** A build tool found, and the root entry that shows it. */
+type FoundBuildTool = Detected<BuildToolName> & { readonly fact: string };
+
+/** The build tools the root's entries show, sorted by name. */
+function buildToolsOf(entries: ReadonlySet<string>): FoundBuildTool[] {
+  const found: FoundBuildTool[] = [];
+  for (const name of BUILD_TOOL_NAMES) {
+    const { files, beside, unless } = BUILD_TOOLS[name];
+    const file = files.find((entry) => entries.has(entry));
+    const besideFound = beside === null || entries.has(beside);
+    if (file === undefined || !besideFound || found.some((tool) => unless.includes(tool.value))) {
+      continue;
+    }
+    found.push({ value: name, fact: file });
+  }
+  return found.sort((a, b) => (a.value < b.value ? -1 : Number(a.value > b.value)));
+}
+
+/** The problem of lockfiles of two tools next to one manifest; null when there are none. */
+function rivalLockfiles(found: readonly FoundBuildTool[]): string | null {
+  const beside = found.map(({ value }) => BUILD_TOOLS[value].beside).find((name) => name !== null);
+  // In the order of the table, as the files are looked for, not by name.
+  const rivals = BUILD_TOOL_NAMES.flatMap((name) =>
+    found.filter(({ value }) => value === name && BUILD_TOOLS[name].beside === beside),
+  );
+  if (beside === undefined || rivals.length < 2) return null;
+  const files = listed(rivals.map(({ value, fact }) => `${fact} (${value})`));
+  return `${files} are lockfiles of ${String(rivals.length)} package managers next to ${beside}: delete the stale one`;
+}
+
+/** The stack, package manager and TypeScript of a root's `package.json`, parsed as `json`. */
+function javascriptOf(json: unknown, entries: ReadonlySet<string>): Judged<JavaScriptDetection> {
+  const read = readManifest(json);
+  if ("problems" in read) return read;
+  const manifest = read.value;
+  const packageManager =
+    manifest.packageManager === undefined
+      ? managerOfLockfiles(entries)
+      : managerOfField(manifest.packageManager);
+  if ("problem" in packageManager) return { problems: [packageManager.problem] };
+  const dependencies = new Set([
+    ...Object.keys(manifest.dependencies ?? {}),
+    ...Object.keys(manifest.devDependencies ?? {}),
+  ]);
+  return {
+    value: {
+      stack: stackOf(dependencies),
+      packageManager,
+      typescript: typescriptOf(dependencies, entries),
+    },
+  };
+}
+
+/**
+ * The problem of a root with neither `package.json` nor a build manifest. `aletha init`, which sets
+ * up only roots with `package.json`, prints its own line in its place.
+ */
+export const NO_MANIFEST_PROBLEM = `no manifest init knows at the root: init reads ${listed(MANIFESTS)}; run it in the folder that holds one`;
+
+/**
+ * The problems of a root without `package.json`, decided by its build tools alone: none found, or
+ * rival lockfiles. With `package.json` the JavaScript values stand and the build tools are listed.
+ */
+function buildToolProblems(buildTools: readonly FoundBuildTool[]): string[] {
+  if (buildTools.length === 0) return [NO_MANIFEST_PROBLEM];
+  const rivals = rivalLockfiles(buildTools);
+  return rivals === null ? [] : [rivals];
+}
+
 /** One problem per workflow file whose name does not print as it is on one line. */
 function workflowProblems(workflows: readonly string[]): string[] {
   return workflowFiles(workflows)
@@ -293,54 +420,71 @@ function workflowProblems(workflows: readonly string[]): string[] {
 }
 
 /**
- * Detects stack, package manager, TypeScript, harnesses and CI from `facts`. Only the root counts:
- * a monorepo root is read as its own manifest says, its workspace packages are not looked at.
+ * Detects stack, package manager, TypeScript, build tools, harnesses and CI from `facts`. Only the
+ * root counts: a monorepo root is read as its own manifest says, its workspace packages are not
+ * looked at. A root without `package.json` has no JavaScript values and needs a build tool.
  */
 export function detectRepo(facts: RepoFacts): RepoDetectResult {
-  const read = readManifest(facts.packageJson);
-  const unprintable = workflowProblems(facts.workflows);
-  if ("problems" in read) return { problems: [...read.problems, ...unprintable] };
-  const { manifest } = read;
   const entries = new Set(facts.entries);
-  const packageManager =
-    manifest.packageManager === undefined
-      ? managerOfLockfiles(entries)
-      : managerOfField(manifest.packageManager);
-  if ("problem" in packageManager) return { problems: [packageManager.problem, ...unprintable] };
-  if (unprintable.length > 0) return { problems: unprintable };
-  const dependencies = new Set([
-    ...Object.keys(manifest.dependencies ?? {}),
-    ...Object.keys(manifest.devDependencies ?? {}),
-  ]);
-  return {
-    detection: {
-      stack: stackOf(dependencies),
-      packageManager,
-      typescript: typescriptOf(dependencies, entries),
-      harnesses: harnessesOf(entries),
-      ci: ciOf(facts),
-    },
-  };
+  const javascript =
+    facts.packageJson === null ? null : javascriptOf(facts.packageJson.json, entries);
+  const buildTools = buildToolsOf(entries);
+  // Without package.json the build tools alone decide what is refused.
+  const decided = javascript ?? { problems: buildToolProblems(buildTools) };
+  const problems = [
+    ...("problems" in decided ? decided.problems : []),
+    ...workflowProblems(facts.workflows),
+  ];
+  if (problems.length > 0) return { problems };
+  const root = { buildTools, harnesses: harnessesOf(entries), ci: ciOf(facts) };
+  if (javascript === null) return { detection: { packageJson: false, ...root } };
+  // Every problem is in `problems`; this check only narrows the type.
+  return "problems" in javascript
+    ? { problems }
+    : { detection: { packageJson: true, ...javascript.value, ...root } };
 }
 
 function line(label: string, value: string, fact: string | null): string {
   return fact === null ? `${label}: ${value}` : `${label}: ${value} (${fact})`;
 }
 
-/** The five lines `aletha init detect` prints: each value, and in brackets the fact it rests on. */
-export function detectionLines(detection: RepoDetection): string[] {
-  const { stack, packageManager, typescript, harnesses, ci } = detection;
+/** `<label>: none`, or the values by name and in brackets their facts in the same order. */
+function listLine(label: string, found: readonly Detected<string>[]): string {
+  if (found.length === 0) return `${label}: none`;
+  return line(
+    label,
+    found.map(({ value }) => value).join(", "),
+    found.map(({ fact }) => fact).join(", "),
+  );
+}
+
+const NO_PACKAGE_JSON = "no package.json";
+
+/** The JavaScript lines: the values of `package.json`, or `none` without one. */
+function javascriptLines(detection: RepoDetection | RepoDetectionWithoutPackageJson): string[] {
+  if (!detection.packageJson) {
+    return [
+      line("stack", "none", NO_PACKAGE_JSON),
+      line("package manager", "none", NO_PACKAGE_JSON),
+      "typescript: no",
+    ];
+  }
+  const { stack, packageManager, typescript } = detection;
   return [
     line("stack", stack.value, stack.fact),
     line("package manager", packageManager.value, packageManager.fact),
     line("typescript", typescript.value ? "yes" : "no", typescript.fact),
-    harnesses.length === 0
-      ? "harness: none"
-      : line(
-          "harness",
-          harnesses.map((harness) => harness.value).join(", "),
-          harnesses.map((harness) => harness.fact).join(", "),
-        ),
-    line("ci", ci.value, ci.fact),
+  ];
+}
+
+/** The six lines `aletha init detect` prints: each value, and in brackets the fact it rests on. */
+export function detectionLines(
+  detection: RepoDetection | RepoDetectionWithoutPackageJson,
+): string[] {
+  return [
+    ...javascriptLines(detection),
+    listLine("build tools", detection.buildTools),
+    listLine("harness", detection.harnesses),
+    line("ci", detection.ci.value, detection.ci.fact),
   ];
 }

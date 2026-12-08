@@ -30,7 +30,11 @@ in common.
 `runInit` (`setup/run.ts`) goes through four steps and stops at the first that has a problem:
 
 1. **Detect** (`readRepoFacts`, `detectRepo`). A problem is printed as `init: <problem>`, exit 1.
-   Otherwise the five lines of `init detect` are printed first.
+   Otherwise the six lines of `init detect` are printed first. A root without `package.json` (one
+   that `init detect` knows by a build tool) stops here: `init: no package.json at the root: …`
+   says that its build tools are detected but not set up yet, exit 1, nothing written. On a folder
+   with no manifest at all, `runInit` prints its own line, which names `package.json`, in place of
+   the detection's `NO_MANIFEST_PROBLEM`, which names every manifest `init detect` knows.
 2. **Inputs** (`setup/inputs.ts`). Harnesses: `--harness` (comma-separated names of
    `STOP_HOOK_HARNESSES`), else the detected ones; none is allowed. `cli`, written into every file
    that calls the CLI: `--cli`, else `<exec> aletha` of the detected manager (`pnpm exec aletha`,
@@ -178,6 +182,7 @@ prints in brackets.
 | `stack`          | `electron`: a dependency `electron`. `next`: a dependency `next`. `vite-react`: dependencies `vite` and `react`. `dependencies` and `devDependencies` count, no other list.                                        | `node`, saying that none was found  |
 | `packageManager` | The `packageManager` field of `package.json`: the name before `@`. Without the field, the root's lockfile: `pnpm-lock.yaml`; `package-lock.json` or `npm-shrinkwrap.json`; `yarn.lock`; `bun.lock` or `bun.lockb`. | `npm`, saying that neither is there |
 | `typescript`     | A dependency `typescript`, then a root `tsconfig.json`.                                                                                                                                                            | no                                  |
+| `buildTools`     | By name, every one found, from the names of the root's entries alone: see `BUILD_TOOLS` below.                                                                                                                     | an empty list, no problem           |
 | `harnesses`      | By name, every one found: `claude` (`.claude` or `CLAUDE.md`), `codex` (`.codex`), `cursor` (`.cursor` or `.cursorrules`), `omp` (`.omp`). The names are those of `aletha hook stop --harness`.                    | an empty list, no problem           |
 | `ci`             | `github-actions`: the first `.yml` or `.yaml` file of `.github/workflows/` by name. `gitlab-ci`: a root `.gitlab-ci.yml`; the PRD supports GitLab from GA, so it is named and nothing is written for it.           | `none`                              |
 
@@ -199,12 +204,40 @@ words are `--frozen-lockfile --ignore-scripts`). The detection keeps the version
 planner that writes the install command can tell Yarn 1 when the field is there; `yarn.lock` alone
 does not tell the two apart, and such a repository gets Yarn 2's words.
 
+Without `package.json` the root has no `stack`, `packageManager` or `typescript`
+(`RepoDetectionWithoutPackageJson`, `packageJson: false`): `init detect` prints
+`stack: none (no package.json)`, `package manager: none (no package.json)` and `typescript: no`,
+never a guessed `npm`. Such a root needs a build tool, or it is refused.
+
+`BUILD_TOOLS` is the build tool table, the shape of `PACKAGE_MANAGERS`, checked in order. Per tool
+it holds the root entries that show it, the first found being the fact (`files`), the manifest a
+lockfile must sit next to (`beside`), and the tools found before it that make the row none
+(`unless`). Only names count: no file is opened.
+
+| Tool       | Files, the first found being the fact                                        | Condition                       |
+| ---------- | ---------------------------------------------------------------------------- | ------------------------------- |
+| `maven`    | `pom.xml`                                                                    |                                 |
+| `gradle`   | `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts` |                                 |
+| `cargo`    | `Cargo.toml`                                                                 |                                 |
+| `uv`       | `uv.lock`                                                                    | next to `pyproject.toml`        |
+| `poetry`   | `poetry.lock`                                                                | next to `pyproject.toml`        |
+| `pip`      | `pyproject.toml`, `requirements.txt`                                         | neither `uv` nor `poetry` found |
+| `composer` | `composer.json`                                                              |                                 |
+| `go`       | `go.mod`, `go.work`                                                          |                                 |
+
+A root with `package.json` and a build manifest shows both: its JavaScript values as without the
+manifest, and the build tools. `init` sets up only the JavaScript side.
+
 ### What is refused
 
 What the facts do not decide is a problem, one line naming its fix, never a guess. `init detect`
 prints each as `init detect: <problem>` and exits 1.
 
-- No `package.json` at the root: the MVP sets up JavaScript and TypeScript repositories.
+- Neither `package.json` nor a build manifest at the root: the line names every manifest init
+  knows (`package.json`, then the `files` of each `BUILD_TOOLS` row without `beside`).
+- On a root without `package.json`, lockfiles of two build tools next to one manifest (`uv.lock` and
+  `poetry.lock` next to `pyproject.toml`): the line names each file with its tool; delete the stale
+  one. With `package.json` the JavaScript values decide setup, and both tools are listed.
 - A `package.json` that is no JSON object, whose `dependencies` or `devDependencies` is no object,
   or whose `packageManager` is no string of printable ASCII characters without spaces (one line per
   key; the value is not printed).
@@ -242,14 +275,26 @@ read (the line names the path and the error code).
 
 ## `aletha init detect [--root <dir>]`
 
-Prints exactly five lines and exits 0; `--root` defaults to the working directory. It writes
+Prints exactly six lines and exits 0; `--root` defaults to the working directory. It writes
 nothing.
 
     stack: next (dependency next)
     package manager: pnpm (packageManager pnpm@11.25.0)
     typescript: no
+    build tools: none
     harness: none
     ci: none
 
 With harnesses and CI: `harness: claude, cursor (.claude, .cursor)`,
-`ci: github-actions (.github/workflows/ci.yml)`. Feature map: `init-detect`.
+`ci: github-actions (.github/workflows/ci.yml)`. With build tools, by name, their facts in the
+same order: `build tools: gradle, maven (build.gradle.kts, pom.xml)`. A Cargo root without
+`package.json`:
+
+    stack: none (no package.json)
+    package manager: none (no package.json)
+    typescript: no
+    build tools: cargo (Cargo.toml)
+    harness: none
+    ci: none
+
+Feature map: `init-detect`.

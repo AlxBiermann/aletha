@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 702,
+  "reviewer": "omp task Review702",
+  "changedHash": "f2a66ba344cf452fa63381f4c26dfa23715b6a36e3bd68e54135c895cf720c46",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/702/summary.md",
+      "line": null,
+      "summary": "After merge, the public site still says `init detect` prints five lines and shows five-line examples (docs/site/install.html:203 and its example block, docs/site/first-day.html:117 and :211, the line table at first-day.html:125-170, and the 'no package.json at the root' refusal at :175). docs/site/ is protected, so the agent could not edit it, yet the summary says 'After merge: none'. Fix: name these files under 'Risks and deviations' and 'After merge' as an owner step, or as a follow-up ticket that adds the `build tools` line, its table row and the new refusals.",
+      "resolution": "ticket:#715"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-detect.ts",
+      "line": 1215,
+      "summary": "A root with package.json that also holds pyproject.toml, uv.lock and poetry.lock used to be set up by `aletha init` and is now refused over Python lockfiles that init does not set up (probe js-locks: exit 1). That breaks the ticket's promise that a root with both is set up as today and the reviewer's 'JS behaviour unchanged except the sixth line'. Fix: refuse rival lockfiles only for `init detect`, or only on roots without package.json, or at least list this behaviour change in the summary's Risks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-detect.ts",
+      "line": 1185,
+      "summary": "`aletha init` on a folder with no manifest prints `init: no manifest init knows at the root: init reads package.json, pom.xml, … ; run it in the folder that holds one`. A user who follows it and moves to a pom.xml folder is refused again, because setup needs package.json. Fix: when runInit gets this problem, print a setup-specific line that names package.json.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/run.test.ts",
+      "line": 80,
+      "summary": "The doc comment of `report` still says 'between the five detection lines' although the slice is now 6; change it to 'six'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/init-detect.md",
+      "line": 276,
+      "summary": "The build-tools bullet says 'Only names count' but not that names match case-sensitively (a lower-case `cargo.toml` is refused even on a case-insensitive disk), as the harness bullet does; add 'Names match exactly, case included.'",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/init.md",
+      "line": 69,
+      "summary": "The continuation line 'yet; …' of the new bullet starts at column 0 instead of two spaces, and init-detect.md line 287 runs past the 100-column wrap; re-wrap both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-detect.ts",
+      "line": 1003,
+      "summary": "Matching names only, a folder named `Cargo.toml` (or `pom.xml`) counts as a manifest, while a `package.json` folder is refused. A Go workspace root with only `go.work` is refused even though it is a real Go layout. Fix: say so in the Gotchas of the init-detect map, or add `go.work` to the `go` row in a follow-up.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/init.md",
+      "line": 71,
+      "summary": "Round-1 nit 6 is half done: the continuation line 'yet; …` (one line), writes nothing…' still starts at column 0 inside the bullet; indent it two spaces like the lines around it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init.md",
+      "line": 36,
+      "summary": "The aside '(`NO_MANIFEST_PROBLEM` is replaced)' does not say what replaces it or where; reword it, e.g. 'runInit prints its own line in place of the detection's NO_MANIFEST_PROBLEM'.",
+      "resolution": "fixed"
+    }
+  ]
+}

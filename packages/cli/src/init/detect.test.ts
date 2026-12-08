@@ -18,7 +18,7 @@ import { hookCommand } from "../hook/index.ts";
 import { initDetect, readRepoFacts } from "./detect.ts";
 
 const FIXTURES = resolve(import.meta.dirname, "../../../../fixtures");
-const NO_HARNESS_NO_CI = ["typescript: no", "harness: none", "ci: none"];
+const NO_HARNESS_NO_CI = ["typescript: no", "build tools: none", "harness: none", "ci: none"];
 
 let temps: string[] = [];
 afterEach(() => {
@@ -67,6 +67,7 @@ describe("initDetect on the init fixtures", () => {
         "stack: node (no dependency electron, next, or vite with react)",
         "package manager: npm (package-lock.json)",
         "typescript: no",
+        "build tools: none",
         "harness: claude, codex, cursor, omp (.claude, .codex, .cursor, .omp)",
         "ci: github-actions (.github/workflows/ci.yml)",
       ],
@@ -82,11 +83,45 @@ describe("initDetect on the init fixtures", () => {
     });
   });
 
-  it("refuses a folder without package.json", () => {
-    expect(initDetect(join(FIXTURES, "init"))).toEqual({
+  it("finds Cargo at a root without package.json and guesses no JavaScript value", () => {
+    expect(initDetect(join(FIXTURES, "init/detect/cargo"))).toEqual({
+      code: 0,
+      lines: [
+        "stack: none (no package.json)",
+        "package manager: none (no package.json)",
+        "typescript: no",
+        "build tools: cargo (Cargo.toml)",
+        "harness: none",
+        "ci: none",
+      ],
+    });
+  });
+
+  it("shows the JavaScript values and the build tools of a root with both", () => {
+    expect(initDetect(join(FIXTURES, "init/detect/mixed")).lines).toEqual([
+      "stack: node (no dependency electron, next, or vite with react)",
+      "package manager: npm (package-lock.json)",
+      "typescript: no",
+      "build tools: maven (pom.xml)",
+      "harness: none",
+      "ci: none",
+    ]);
+  });
+
+  it("refuses uv.lock with poetry.lock, naming both", () => {
+    expect(initDetect(join(FIXTURES, "init/detect/two-python-locks"))).toEqual({
       code: 1,
       lines: [
-        "init detect: no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json",
+        "init detect: uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one",
+      ],
+    });
+  });
+
+  it("refuses a folder with no manifest init knows, naming the manifests", () => {
+    expect(initDetect(join(FIXTURES, "init/detect/no-manifest"))).toEqual({
+      code: 1,
+      lines: [
+        "init detect: no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json, go.mod and go.work; run it in the folder that holds one",
       ],
     });
   });
@@ -219,7 +254,7 @@ describe("the harness names", () => {
     const stop = hookCommand().commands.find((command) => command.name() === "stop");
     const choices = stop?.options.find((option) => option.long === "--harness")?.argChoices;
     const { lines } = initDetect(join(FIXTURES, "init/detect/harnesses"));
-    const found = /^harness: (.+) \(/.exec(lines[3] ?? "")?.[1]?.split(", ");
+    const found = /^harness: (.+) \(/.exec(lines[4] ?? "")?.[1]?.split(", ");
     expect(found).toEqual(["claude", "codex", "cursor", "omp"]);
     expect([...(choices ?? [])].sort((a, b) => (a < b ? -1 : Number(a > b)))).toEqual(found);
   });

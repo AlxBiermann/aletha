@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/setup/**"
   - "fixtures/init/hooks/**"
-last_verified: 2026-12-05
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -12,7 +12,7 @@ status: verified
 ## Sub-features
 
 - `aletha init [--root DIR] [--harness NAMES] [--repo OWNER/REPO] [--cli COMMAND-LINE]` sets a
-  repository up (PRD J1). It prints the five detection lines of `init detect`, then one line per
+  repository up (PRD J1). It prints the six detection lines of `init detect`, then one line per
   planned path (`created:`, `updated:` or `kept:` and the path), one `hooks:` line per wired
   harness, then `init: A created, B updated, C kept` with the counts, `next:` and the numbered next
   steps. Exit 0.
@@ -61,9 +61,17 @@ status: verified
   of a planned file; its target is printed with control characters escaped. A new file and the
   link are created exclusively and an existing file is opened without following a link.
 - Refused before planning, one `init:` line each, exit 1: what the detection refuses (no
-  `package.json`, two managers' lockfiles and the rest of `init-detect`), a `--harness` name that
+  manifest, two managers' lockfiles and the rest of `init-detect`), a `--harness` name that
   is none of the four, a `--cli` that is blank or has more than one line, a `--repo` that is not
   an owner and a name with one slash.
+- A root without `package.json` that `init detect` knows by a build tool (`Cargo.toml`, `pom.xml`
+  and the rest of `BUILD_TOOLS`) is not set up yet: `init` prints its six detection lines
+  (`stack: none (no package.json)`, …, `build tools: cargo (Cargo.toml)`), then one line
+  `init: no package.json at the root: …` saying that the build tools above are detected but not
+  set up yet, writes nothing, exit 1. A root with `package.json` and a build manifest is set up as
+  one without the manifest, rival Python lockfiles included.
+- A folder with no manifest at all is refused with setup's own line, which names `package.json`:
+  `init: no package.json at the root: init sets up JavaScript and TypeScript repositories; …`.
 - A second run on the result changes nothing and reports `0 created, 0 updated`; a later run with
   one more harness creates only that harness's file.
 - The next steps name real commands: the install of ESLint and the plugin `eslint-plugin-aletha`
@@ -107,8 +115,10 @@ hook file is `updated` and holds both stop hooks, its `PreToolUse` group and the
 the written workflow equals the output of
 `gate workflow` for the same command lines. Last the refusals: a `.claude` that is a symlink to a
 folder elsewhere together with a `.cursor/hooks.json` holding `[]` (every line, and both folders
-as they were), a folder without `package.json`, a run without `--repo` and without a remote, and
-the same run after `git remote add origin`.
+as they were), an empty folder (setup's line naming `package.json`), a run without `--repo` and
+without a remote, and the same run after `git remote add origin`. Last, in a copy of
+`fixtures/init/detect/cargo/`: the six detection lines, the refusal of a root without
+`package.json`, and every path as it was.
 
 ## Gotchas
 
