@@ -77,9 +77,10 @@ function isNewer(version: string, than: string): boolean {
 
 /**
  * The recorded CLI line, moved to `version`, the running aletha's, when it is exactly
- * `npx --yes aletha@<release>` with an older npm release there; any other line stays (#779).
+ * `npx --yes aletha@<release>` with an older npm release there; any other line, and every line
+ * when `version` is no npm release, stays (#779). Pure.
  */
-function movedCli(recorded: string, version: string): string {
+export function movedCli(recorded: string, version: string): string {
   const pinned = /^npx --yes aletha@(.+)$/.exec(recorded)?.[1];
   const running = pinnedCli(version);
   if (pinned === undefined || running === undefined || pinnedCli(pinned) !== recorded) {

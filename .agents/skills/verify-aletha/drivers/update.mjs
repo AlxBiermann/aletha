@@ -67,26 +67,23 @@ function olderWorkflow(dir) {
 const VERSION = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8")).version;
 const MOVED = [SETTINGS, ".aletha/gate.json", WORKFLOW, "AGENTS.md"];
 
+/** Sets the Cargo copy `dir` up for claude with the CLI line `cli`. */
+function initWith(dir, cli) {
+  mkdirSync(join(dir, ".github/workflows"), { recursive: true });
+  writeFileSync(join(dir, ".github/workflows/ci.yml"), "");
+  expectRun({
+    label: `init sets the Cargo repository up with --cli "${cli}"`,
+    args: ["init", "--cli", cli, "--repo", "acme/crate", "--harness", "claude"],
+    cwd: dir,
+    exit: 0,
+    includes: [`created: ${MANIFEST}\n`],
+  });
+}
+
 /** A Cargo copy pinned to `npx --yes aletha@0.0.1`: `update` moves the pin to the checkout's release. */
 function drivePinned() {
   withFixtures([CARGO], (dir) => {
-    mkdirSync(join(dir, ".github/workflows"), { recursive: true });
-    writeFileSync(join(dir, ".github/workflows/ci.yml"), "");
-    expectRun({
-      label: "init pins the Cargo repository to aletha 0.0.1",
-      args: [
-        "init",
-        "--cli",
-        "npx --yes aletha@0.0.1",
-        "--repo",
-        "acme/crate",
-        "--harness",
-        "claude",
-      ],
-      cwd: dir,
-      exit: 0,
-      includes: [`created: ${MANIFEST}\n`],
-    });
+    initWith(dir, "npx --yes aletha@0.0.1");
     expectCheck("every file holding the older pinned release is behind", dir, {
       exit: 1,
       includes: [
@@ -109,6 +106,17 @@ function drivePinned() {
     expectCheck("after update nothing is behind", dir, {
       exit: 0,
       includes: ["update: nothing is behind\n"],
+    });
+  });
+}
+
+/** A Cargo copy with a line of another form: `update` keeps it, nothing is behind. */
+function driveKept() {
+  withFixtures([CARGO], (dir) => {
+    initWith(dir, "pnpm dlx aletha@0.0.1");
+    expectCheck("a line of another form stays: nothing is behind", dir, {
+      exit: 0,
+      includes: [...MOVED.map((path) => `current: ${path}\n`), "update: nothing is behind\n"],
     });
   });
 }
@@ -179,4 +187,5 @@ export default function drive() {
     });
   });
   drivePinned();
+  driveKept();
 }

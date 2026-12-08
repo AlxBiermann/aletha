@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { readInstalled, renderGateWorkflow, renderInstalled } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { runInit } from "../setup/run.ts";
+import { movedCli } from "./plan.ts";
 import { runUpdate } from "./run.ts";
 
 const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-update-run-")));
@@ -307,10 +308,15 @@ describe("aletha update --check", () => {
       expect(result.code).toBe(1);
     });
 
-    it("keeps a newer release, the unreleased 0.0.0 and a --cli given", () => {
+    it("keeps a newer release, the unreleased 0.0.0, every other line form and a --cli given", () => {
       for (const [cli, flags] of [
         ["npx --yes aletha@99.0.0", {}],
         ["npx --yes aletha@0.0.0", {}],
+        ["npx --yes aletha@0.0.1-rc.1", {}],
+        ["npx --yes aletha@00.0.1", {}],
+        ["npx -y aletha@0.0.1", {}],
+        ["npx aletha@1", {}],
+        ["pnpm exec aletha", {}],
         ["npx --yes aletha@0.0.1", { cli: "npx --yes aletha@0.0.1" }],
       ] as const) {
         const result = check(pinned(cli), flags);
@@ -318,6 +324,16 @@ describe("aletha update --check", () => {
         expect(result.out.at(-1)).toBe("update: nothing is behind");
         expect(result.code).toBe(0);
       }
+    });
+
+    it("moves a pinned aletha only to a newer release, comparing numbers", () => {
+      expect(movedCli("npx --yes aletha@0.9.0", "0.10.0")).toBe("npx --yes aletha@0.10.0");
+      expect(movedCli("npx --yes aletha@1.9.9", "2.0.0")).toBe("npx --yes aletha@2.0.0");
+      expect(movedCli("npx --yes aletha@0.10.0", "0.9.0")).toBe("npx --yes aletha@0.10.0");
+      expect(movedCli("npx --yes aletha@0.10.0", "0.10.0")).toBe("npx --yes aletha@0.10.0");
+      expect(movedCli("npx --yes aletha@0.9.0", "0.10.0-rc.1")).toBe("npx --yes aletha@0.9.0");
+      expect(movedCli("npx --yes aletha@0.9.0-rc.1", "0.10.0")).toBe("npx --yes aletha@0.9.0-rc.1");
+      expect(movedCli("npx --yes aletha@00.0.1", "0.10.0")).toBe("npx --yes aletha@00.0.1");
     });
   });
 });

@@ -12,11 +12,12 @@ line (`pnpm exec aletha`, `npx aletha@1`) and a `--cli` given stay as before.
 - `aletha update` moves a recorded `npx --yes aletha@<x.y.z>` to the running release when that is
   newer (major, minor, patch compared as numbers), never back; the hook file, `.aletha/gate.json`,
   the workflow and `AGENTS.md` then render with the new line.
-- `pinnedCli` in `packages/cli/src/init/setup/inputs.ts` is exported, so `update` uses `init`'s
-  release rule (plain `<major>.<minor>.<patch>`, not `0.0.0`); nothing else there changed.
+- `packages/cli/src/init/setup/inputs.ts`: `pinnedCli` is exported, so `update` uses `init`'s
+  release rule, and that rule now refuses leading zeros (`00.0.1`), which semver and npm refuse
+  too; `init` on a root without `package.json` pins only such a release.
 - `docs/architecture/init.md` ("`aletha update`", "What it reads") and the feature maps `update`
   and `init` describe it; the `update` driver adds a Cargo copy pinned to `0.0.1` that `update`
-  moves to the checkout's version.
+  moves to the checkout's version, and one with `pnpm dlx aletha@0.0.1` that it keeps.
 
 ## After merge
 
@@ -26,6 +27,9 @@ none
 
 - A repository whose files hold a pinned line it changed by hand sees those files `changed
   locally` with their difference, not replaced, as for any template change.
+- `tools/ci/release-version.mjs` accepts a tag `v<digits>.<digits>.<digits>` with leading zeros;
+  `init` and `update` no longer treat such a version as a release. I did not change `tools/`
+  (protected); npm refuses to publish such a version anyway.
 
 ## Untested until merge
 
