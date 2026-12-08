@@ -10,8 +10,8 @@
       "expectOutput": "^all fixtures name it$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/770/P1.txt",
-      "sourceHash": "57bed498f3032bd2816d015a5395e677b9d4bc7ff4b7531a30f9decbfd741554",
-      "changeHash": "edb7ce4ffc9f1d1254107bd91bfc2ba2f575054495eda73984dbb5e4ebc23b22"
+      "sourceHash": "d327836a6a8c277e899f22694f94ac922d3ea266e649dec520b44dca329a6af5",
+      "changeHash": "86c78f2d9b810d5ae7a6be573333f98b051797d8e9a46afad3d57df6af79f201"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^drive verify-lint: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/770/P2.txt",
-      "sourceHash": "57bed498f3032bd2816d015a5395e677b9d4bc7ff4b7531a30f9decbfd741554",
-      "changeHash": "edb7ce4ffc9f1d1254107bd91bfc2ba2f575054495eda73984dbb5e4ebc23b22"
+      "sourceHash": "d327836a6a8c277e899f22694f94ac922d3ea266e649dec520b44dca329a6af5",
+      "changeHash": "86c78f2d9b810d5ae7a6be573333f98b051797d8e9a46afad3d57df6af79f201"
     }
   ]
 }
