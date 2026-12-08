@@ -450,19 +450,21 @@ describe("--apply", () => {
     const fake = fakeGitHub({
       repository: { allow_auto_merge: false, squash_merge_commit_title: "COMMIT_OR_PR_TITLE" },
       actions: { can_approve_pull_request_reviews: false },
+      fork: { approval_policy: "first_time_contributors" },
       rulesets: [ruleset],
     });
     const result = runSetup(fake, ["--apply"]);
     expect(result.code).toBe(0);
-    expect(result.lines.slice(-6)).toEqual([
+    expect(result.lines.slice(-7)).toEqual([
       `setup: applied repository (PATCH repos/${REPO})`,
       `setup: applied actions (PUT repos/${REPO}/actions/permissions/workflow)`,
+      `setup: applied fork_pr_approval (PUT repos/${REPO}/actions/permissions/fork-pr-contributor-approval)`,
       `setup: applied ruleset (PUT repos/${REPO}/rulesets/${RULESET_ID})`,
       "setup: read again:",
       "note: ruleset: extra live rule creation (kept)",
       "setup: in sync",
     ]);
-    const [patch, actions, put] = fake.writes();
+    const [patch, actions, fork, put] = fake.writes();
     expect(patch).toEqual({
       method: "PATCH",
       endpoint: `repos/${REPO}`,
@@ -473,6 +475,7 @@ describe("--apply", () => {
       },
     });
     expect(actions.body).toEqual(SETTINGS.actions);
+    expect(fork.body).toEqual(SETTINGS.fork_pr_approval);
     expect(put.body.bypass_actors).toEqual([ADMIN_ROLE]);
     expect(put.body.enforcement).toBe("active");
     expect(put.body.rules.map((rule) => rule.type)).toContain("creation");

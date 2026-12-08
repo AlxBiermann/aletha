@@ -119,6 +119,9 @@
     validates both files without network. The owner runs it in his own terminal (not an agent
     session), after every merge that changes either file and now and then: since the App cutover
     (#130) its diff is the only check of the bypass actors, which neither an App token nor the
-    workflow token can see; nothing automated covers them. Agents may run the diff; the command
+    workflow token can see; nothing automated covers them. The same holds for the fork pull
+    request approval: the scheduled `ruleset-drift` run reads only `rules/branches/main`, so a
+    policy changed back by hand shows only in the owner's run of `node tools/setup/github.mjs`.
+    Agents may run the diff; the command
     guard denies them `--apply` (advisory), and the App has no Administration permission, so its
     token cannot write these settings anyway.
