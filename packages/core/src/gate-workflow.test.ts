@@ -266,33 +266,34 @@ describe("renderGateWorkflow with build tools", () => {
     "          rust-src-dir: pr",
     "          cache: false",
   ];
-  const cargoFetch = (command: string) => [
+  const LOCKED_FETCH = [
     "      - name: Install pr/ (cargo)",
     "        working-directory: pr",
-    `        run: ${command}`,
+    "        run: cargo fetch --locked",
   ];
 
-  it("sets up the rust toolchain of pr/ without a toolchain input and fetches, locked with Cargo.lock", () => {
-    const cases: [string[], string][] = [
-      [["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"], "cargo fetch --locked"],
-      [["Cargo.toml", "Cargo.lock"], "cargo fetch --locked"],
-      [["Cargo.toml", "rust-toolchain"], "cargo fetch"],
-      [["Cargo.toml"], "cargo fetch"],
+  it("sets up the rust toolchain of pr/ without a toolchain input; cargo fetch --locked with Cargo.lock, no fetch without", () => {
+    const cases: [string[], string[]][] = [
+      [["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"], LOCKED_FETCH],
+      [["Cargo.toml", "Cargo.lock"], LOCKED_FETCH],
+      // `cargo fetch` would write `pr/Cargo.lock`: the gate would judge a tree the PR lacks.
+      [["Cargo.toml", "rust-toolchain"], []],
+      [["Cargo.toml"], []],
     ];
-    for (const [rootEntries, command] of cases) {
+    for (const [rootEntries, fetch] of cases) {
       const options = { cli: CLI, buildTools: ["cargo"], rootEntries };
       expect(nodeToGate(renderGateWorkflow({ ...options, install: INSTALL }))).toEqual([
         "          node-version: 24",
         ...SETUP_RUST,
         ...install("base"),
         ...install("pr"),
-        ...cargoFetch(command),
+        ...fetch,
         GATE,
       ]);
       expect(nodeToGate(renderGateWorkflow(options))).toEqual([
         "          node-version: 24",
         ...SETUP_RUST,
-        ...cargoFetch(command),
+        ...fetch,
         GATE,
       ]);
     }
@@ -306,7 +307,7 @@ describe("renderGateWorkflow with build tools", () => {
       ...setupJava("java-version: latest"),
       ...SETUP_RUST,
       ...SETUP_GO,
-      ...cargoFetch("cargo fetch --locked"),
+      ...LOCKED_FETCH,
       ...GO_INSTALL,
       GATE,
     ]);

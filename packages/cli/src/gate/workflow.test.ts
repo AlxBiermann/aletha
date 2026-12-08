@@ -391,7 +391,7 @@ describe("aletha gate workflow", () => {
       stderr: "",
     });
     // Maven (beside npm) and Gradle get the JDK, from `.java-version` when the root has one;
-    // Cargo gets its toolchain, and a locked fetch with `Cargo.lock`.
+    // Cargo gets its toolchain, and a locked fetch only with `Cargo.lock`.
     const tooled: [string, string, string[]][] = [
       ["init/detect/mixed", "maven", ["pom.xml"]],
       ["gate-workflow/gradle", "gradle", [".java-version", "build.gradle.kts"]],
@@ -449,8 +449,9 @@ describe("aletha gate workflow", () => {
 
 describe("the rendered workflow with every toolchain row", () => {
   const EVERY = ["maven", "gradle", "cargo", "uv", "poetry", "pip", "composer", "go"];
+  const rootEntries = ["go.mod", "Cargo.lock"];
   const TOOLED = [INSTALL, undefined].map((install) =>
-    renderGateWorkflow({ cli: CLI, install, buildTools: EVERY, rootEntries: ["go.mod"] }),
+    renderGateWorkflow({ cli: CLI, install, buildTools: EVERY, rootEntries }),
   );
   // The parser drops the tag comment: the comments are read from the lines (`usesLines`).
   const NODE_ONLY = new Set(

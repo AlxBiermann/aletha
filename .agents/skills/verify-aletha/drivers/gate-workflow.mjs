@@ -90,22 +90,25 @@ function driveJdk(dir) {
   jobsApart(args, dir);
 }
 
-// The Rust toolchain `pr/` names (no `toolchain` input), then the crates fetched in `pr/`.
+// The Rust toolchain `pr/` names (no `toolchain` input), then the crates fetched in `pr/` with
+// `Cargo.lock`; without it no fetch (`cargo fetch` would write `pr/Cargo.lock`).
 const SETUP_RUST =
   "          node-version: 24\n" +
   "      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1\n" +
   "        with:\n          rust-src-dir: pr\n          cache: false\n      - name: Install base/\n";
-const cargoFetch = (command) =>
-  `${INSTALL_PR}      - name: Install pr/ (cargo)\n        working-directory: pr\n` +
-  `        run: ${command}\n      - name: Gate, static phase\n`;
+const LOCKED_FETCH = "      - name: Install pr/ (cargo)\n        working-directory: pr\n";
 
-/** `--root` on Cargo roots: the toolchain in `judge` only, the fetch locked with `Cargo.lock`. */
+/** `--root` on Cargo roots: the toolchain in `judge` only, a locked fetch with `Cargo.lock`. */
 function driveRust(dir) {
   const cases = [
-    ["gate-workflow/cargo", "with Cargo.lock fetches --locked", "cargo fetch --locked"],
-    ["init/detect/cargo", "without Cargo.lock fetches unlocked", "cargo fetch"],
+    [
+      "gate-workflow/cargo",
+      "with Cargo.lock fetches --locked",
+      `${LOCKED_FETCH}        run: cargo fetch --locked\n`,
+    ],
+    ["init/detect/cargo", "without Cargo.lock fetches nothing", ""],
   ];
-  for (const [fixture, what, command] of cases) {
+  for (const [fixture, what, fetch] of cases) {
     const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL];
     args.push("--root", copyFixture(fixture));
     expectRun({
@@ -113,7 +116,7 @@ function driveRust(dir) {
       args,
       cwd: dir,
       exit: 0,
-      includes: [SETUP_RUST, cargoFetch(command)],
+      includes: [SETUP_RUST, `${INSTALL_PR}${fetch}      - name: Gate, static phase\n`],
     });
     jobsApart(args, dir);
   }

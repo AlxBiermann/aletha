@@ -156,10 +156,12 @@ const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain | null>> = {
     // `pr/rust-toolchain` names, else stable. `cargo fetch` downloads crates and compiles
     // nothing, so no build script or proc macro runs; it starts the toolchain the file names and
     // the rustc (wrapper) `pr/.cargo/config.toml` names, which is why both must be protected.
+    // Without `Cargo.lock` no fetch: `cargo fetch` would write `pr/Cargo.lock`, and the gate would
+    // judge a tree the pull request does not hold.
     action:
       "actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1",
     with: () => ["rust-src-dir: pr", "cache: false"],
-    install: (entries) => (entries.has("Cargo.lock") ? "cargo fetch --locked" : "cargo fetch"),
+    install: (entries) => (entries.has("Cargo.lock") ? "cargo fetch --locked" : null),
   },
   uv: null,
   poetry: null,
