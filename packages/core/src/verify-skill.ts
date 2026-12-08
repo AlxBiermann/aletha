@@ -137,6 +137,10 @@ const FORBIDDEN_NAMES: readonly { name: RegExp; fix: string }[] = [
     fix: "the skill runs with the repo's own dependencies",
   },
   {
+    name: /^\.(java-version|sdkmanrc|tool-versions|python-version|php-version|go-version)$/i,
+    fix: "the skill runs with the repo's own dependencies",
+  },
+  {
     name: /^(tsconfig.*\.json|eslint\.config\..*)$/i,
     fix: "the skill is plain .mjs under the repo's own config",
   },
