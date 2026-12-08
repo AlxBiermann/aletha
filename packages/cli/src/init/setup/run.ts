@@ -2,7 +2,7 @@ import { detectRepo, detectionLines } from "@aletha/core";
 import { readRepoFacts } from "../detect.ts";
 import { applyPlan } from "./apply.ts";
 import { resolveInputs } from "./inputs.ts";
-import type { InitOptions } from "./inputs.ts";
+import type { InitInputs, InitOptions } from "./inputs.ts";
 import { planInit } from "./plan.ts";
 import type { Action } from "./plan.ts";
 import { hookLines, nextSteps } from "./steps.ts";
@@ -25,12 +25,13 @@ function count(actions: readonly Action[], change: Action["change"]): string {
 }
 
 /**
- * `aletha init`: detects the repository at `options.root`, plans every path, and writes only when
- * the whole plan has no problem. The report names each planned path once: `created`, `updated` or
- * `kept`, or `init: <path>: <problem>` when it is refused, and then nothing was written at all.
+ * Steps 1 and 2: the detection lines and the inputs, or the refusal with what was printed. A root
+ * without `package.json` is detected and printed, then refused: init sets up no build tool yet.
  */
-export function runInit(options: InitOptions): InitResult {
-  const root = options.root ?? ".";
+function detectAndResolve(
+  options: InitOptions,
+  root: string,
+): { readonly out: string[]; readonly inputs: InitInputs } | InitResult {
   const reading = readRepoFacts(root);
   const detected = "facts" in reading ? detectRepo(reading.facts) : reading;
   if (!("facts" in reading) || !("detection" in detected)) {
@@ -44,7 +45,19 @@ export function runInit(options: InitOptions): InitResult {
     packageJson: reading.facts.packageJson?.json,
   });
   if ("problems" in resolved) return { code: 1, out, err: refusals(resolved.problems) };
-  const { inputs } = resolved;
+  return { out, inputs: resolved.inputs };
+}
+
+/**
+ * `aletha init`: detects the repository at `options.root`, plans every path, and writes only when
+ * the whole plan has no problem. The report names each planned path once: `created`, `updated` or
+ * `kept`, or `init: <path>: <problem>` when it is refused, and then nothing was written at all.
+ */
+export function runInit(options: InitOptions): InitResult {
+  const root = options.root ?? ".";
+  const started = detectAndResolve(options, root);
+  if ("code" in started) return started;
+  const { out, inputs } = started;
   const plan = planInit(root, inputs);
   if (plan.problems.length > 0) {
     return { code: 1, out, err: [...refusals(plan.problems), "init: nothing was written"] };
