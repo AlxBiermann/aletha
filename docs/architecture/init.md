@@ -76,6 +76,7 @@ There is no `--dry-run`: the report is the plan. Each planned path appears exact
 | `.github/workflows/aletha.yml` (only with CI `github-actions`) | `renderGateWorkflow({ cli, install, buildTools, rootEntries })` | kept                                                                                                                                |
 | `AGENTS.md`                                                    | at most 40 lines, built in `setup/agents-text.ts`               | never touched, a link too; unless the file already names `<cli> gate run`, the text to add is printed as a next step                |
 | `.gitignore`                                                   | the line `.aletha/.cache/`                                      | `updated` with the line appended, or `kept` when a line already ignores the cache folder                                            |
+| `.aletha/installed.json`                                       | `renderInstalled`: what this run created from a template (#743) | `updated` when the run adds an entry or a harness, `kept` when not; refused when it is not JSON or `readInstalled` refuses it       |
 
 A valid existing file is kept so that a second run changes nothing and a later run
 (`init --harness cursor`) works on a repository whose owner has edited the policy since. A file the
@@ -83,6 +84,25 @@ product's own reader refuses stops the run instead: a repository whose policy or
 gate refuses is not set up, and `init` would otherwise report success on it. The repository name is
 needed only when the policy file has to be written; then a run without `--repo` and without a
 GitHub remote is refused with `init: .aletha/policy.json: … pass --repo <owner>/<repo>`.
+
+`.aletha/installed.json` is planned last, from the plan before it, so its text is known before the
+first write ([init-installed.md](init-installed.md); `setup/installed.ts`). Its `inputs` are the
+run's `cli`, the harnesses of an existing manifest together with this run's (`init --harness
+cursor` on a repository set up for `claude` records both), and the `repo` the run resolved, else
+the recorded one. Its `files` keep every earlier entry and add `{written: h, rendered: h}` (`h` =
+`sha256:` and the hex SHA-256 of the bytes, hashed with `node:crypto`) for each path of the
+templated kind the run creates: each file of the generator skill
+(`.agents/skills/create-verification-skill/<file>`, read through `generatorTemplate`, the template
+`installGenerator` copies), `.aletha/policy.json`, `.aletha/gate.json`,
+`eslint.config.ratchet.mjs`, `.github/workflows/aletha.yml` and `AGENTS.md`. A kept file gets no
+entry, so a repository set up before #743 gets a manifest with its inputs and no file entries on
+its next run. Not recorded: the hook files (every run merges them again), `.claude/skills`,
+`.aletha/corrections.jsonl` and `.gitignore` (no template). The text carries no time stamp, so a
+second run renders the same bytes and reports `kept`. A manifest that is not JSON or that
+`readInstalled` refuses stops the run like a refused policy:
+`init: .aletha/installed.json: <issue>; correct the file or move it away, then run again`. The
+initial policy does not protect it: it decides only what `aletha update` overwrites, and every
+file it names that matters is protected itself.
 
 `install` in the workflow is the manager's install command from `PACKAGE_MANAGERS`; for pnpm and
 Yarn it is prefixed with `corepack enable && `, since the runner image has neither, and a

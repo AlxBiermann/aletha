@@ -1,6 +1,7 @@
 import {
   CORRECTIONS_PATH,
   GATE_CONFIG_PATH,
+  INSTALLED_PATH,
   GateConfigError,
   GateWorkflowError,
   InitGateError,
@@ -25,6 +26,7 @@ import { agentsMd, agentsTextInput } from "./agents-text.ts";
 import { inspect } from "./files.ts";
 import type { Entry } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
+import { manifestText } from "./installed.ts";
 
 const POLICY_PATH = DEFAULT_POLICY_PATH;
 export const GENERATOR_PATH = ".agents/skills/create-verification-skill";
@@ -336,6 +338,31 @@ function planGitignore(root: string): Planned {
   return replaced(GITIGNORE_PATH, `${entry.text}${separator}${CACHE_IGNORE}\n`);
 }
 
+/** The paths rendered from a template whose bytes the manifest records, beside the generator's. */
+const TEMPLATED = new Set([
+  POLICY_PATH,
+  GATE_CONFIG_PATH,
+  RATCHET_ESLINT_CONFIG_PATH,
+  WORKFLOW_PATH,
+  AGENTS_PATH,
+]);
+
+const actionsOf = (planned: readonly Planned[]): Action[] =>
+  planned.flatMap((item) => ("action" in item ? [item.action] : []));
+
+/** `.aletha/installed.json`, planned after every other path from what the run writes. */
+function planManifest(root: string, inputs: InitInputs, actions: readonly Action[]): Planned {
+  const entry = inspect(root, INSTALLED_PATH);
+  if (entry.kind !== "absent" && entry.kind !== "file") return noFile(INSTALLED_PATH, entry);
+  const existing = entry.kind === "file" ? entry.text : null;
+  const manifest = manifestText({ existing, inputs, actions, templated: TEMPLATED });
+  if ("problems" in manifest) return refused(INSTALLED_PATH, manifest.problems);
+  if (existing === null) return created(INSTALLED_PATH, manifest.text);
+  return manifest.text === existing
+    ? kept(INSTALLED_PATH)
+    : replaced(INSTALLED_PATH, manifest.text);
+}
+
 /**
  * Plans every path `init` handles below `root`, in the order of the report, and writes nothing.
  * It reads the entries the plan needs and follows no symlink. One refusal anywhere leaves the
@@ -356,8 +383,9 @@ export function planInit(root: string, inputs: InitInputs): InitPlan {
     planAgents(root, inputs),
     planGitignore(root),
   ];
+  planned.push(planManifest(root, inputs, actionsOf(planned)));
   return {
-    actions: planned.flatMap((item) => ("action" in item ? [item.action] : [])),
+    actions: actionsOf(planned),
     problems: planned.flatMap((item) => ("problems" in item ? item.problems : [])),
     notes: planned.flatMap((item) =>
       "action" in item && item.note !== undefined ? [item.note] : [],

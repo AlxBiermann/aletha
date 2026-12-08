@@ -170,6 +170,30 @@ describe("aletha init: one refusal leaves everything unwritten", () => {
     });
     expect(tree(dir)).toBe(before);
   });
+
+  it.each([
+    ["not JSON", "{ not json", /^\(root\): not JSON: .+/],
+    [
+      "a hash md5:…",
+      `${JSON.stringify({
+        version: 1,
+        inputs: { cli: "npx aletha", harnesses: [], repo: null },
+        files: { "AGENTS.md": { written: null, rendered: `md5:${"0".repeat(32)}` } },
+      })}\n`,
+      /^files\["AGENTS\.md"\]\.rendered: expected sha256: and 64 lower-case hex digits/,
+    ],
+  ])(
+    "refuses an installed manifest that is %s, with the path and the fix",
+    (_kind, text, issue) => {
+      const lines = refusedRun(repo({ ".aletha/installed.json": text }));
+      expect(lines).toHaveLength(1);
+      const prefix = "init: .aletha/installed.json: ";
+      const suffix = "; correct the file or move it away, then run again";
+      expect(lines[0]?.startsWith(prefix)).toBe(true);
+      expect(lines[0]?.endsWith(suffix)).toBe(true);
+      expect(lines[0]?.slice(prefix.length, -suffix.length)).toMatch(issue);
+    },
+  );
 });
 
 describe("aletha init: writes stay below the root", () => {
