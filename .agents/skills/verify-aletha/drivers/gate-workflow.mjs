@@ -8,9 +8,15 @@ import {
   makeTempDir,
 } from "../scripts/drive.mjs";
 
-// The command reads no file but the names in `--root`: a Go root, a Cargo root (no toolchain row
-// yet), and one whose two Python lockfiles the detection refuses.
-export const fixtures = ["gate-workflow/go", "init/detect/cargo", "init/detect/two-python-locks"];
+// The command reads no file but the names in `--root`: a Go root, a Gradle root with
+// `.java-version`, a Cargo root (no toolchain row yet), and one whose two Python lockfiles the
+// detection refuses.
+export const fixtures = [
+  "gate-workflow/go",
+  "gate-workflow/gradle",
+  "init/detect/cargo",
+  "init/detect/two-python-locks",
+];
 
 const CLI = "node tools/vendor/aletha.mjs";
 const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
@@ -44,7 +50,9 @@ function jobsApart(args, cwd) {
   ) {
     problems.push("publish reaches the pull request's tree");
   }
-  if (/setup-go|Install pr\//.test(publish)) problems.push("publish has a toolchain step");
+  if (/setup-(?:go|java)|Install pr\//.test(publish)) {
+    problems.push("publish has a toolchain step");
+  }
   console.log("## the job with checks: write never checks out, installs or reads pr/");
   if (problems.length > 0) throw new DriveFailure(problems.join("; "));
   console.log("ok\n");
@@ -57,6 +65,28 @@ const SETUP_GO =
 const GO_INSTALL =
   `${INSTALL_PR}      - name: Install pr/ (go)\n        working-directory: pr\n` +
   "        run: go mod download\n      - name: Gate, static phase\n";
+
+// The JDK of a Gradle root, from its `.java-version`, and no install step after the `--install`.
+const SETUP_JAVA =
+  "          node-version: 24\n" +
+  "      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0\n" +
+  "        with:\n          distribution: temurin\n          java-version-file: pr/.java-version\n" +
+  `      - name: Install base/\n${INSTALL_BASE}      - name: Install pr/\n${INSTALL_PR}` +
+  "      - name: Gate, static phase\n";
+
+/** `--root` on a Gradle root: the JDK in `judge` only, and nothing that runs a build. */
+function driveJdk(dir) {
+  const gradle = copyFixture("gate-workflow/gradle");
+  const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL, "--root", gradle];
+  expectRun({
+    label: "--root on a Gradle root sets up the JDK of .java-version and installs nothing more",
+    args,
+    cwd: dir,
+    exit: 0,
+    includes: [SETUP_JAVA],
+  });
+  jobsApart(args, dir);
+}
 
 /** `--root`: the toolchain of a Go root in `judge` only, and the roots it refuses. */
 function driveRoot(dir) {
@@ -165,5 +195,6 @@ export default function drive() {
     exit: 1,
     includes: ["error: required option '--cli <command line>' not specified\n"],
   });
+  driveJdk(dir);
   driveRoot(dir);
 }
