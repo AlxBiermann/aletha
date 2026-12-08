@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/694/P1.txt",
-      "sourceHash": "c480c2840f467c9baf4f48fd80c0dfc9cc0748dba284db2aa9eb5f28f90e454e",
-      "changeHash": "adc75acf6326093723344347f592cab61c1b97a55d83e53354203ceb23c4bdf9"
+      "sourceHash": "16190f8b085e652e4cc415482ddcfcad5355dcb7a55c895ba154cee0b5d34c13",
+      "changeHash": "3399b019c38d49733fea87853876e9e3c9772dae3ff200dbf8ddf645d08c0b3b"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/694/P2.txt",
-      "sourceHash": "c480c2840f467c9baf4f48fd80c0dfc9cc0748dba284db2aa9eb5f28f90e454e",
-      "changeHash": "adc75acf6326093723344347f592cab61c1b97a55d83e53354203ceb23c4bdf9"
+      "sourceHash": "16190f8b085e652e4cc415482ddcfcad5355dcb7a55c895ba154cee0b5d34c13",
+      "changeHash": "3399b019c38d49733fea87853876e9e3c9772dae3ff200dbf8ddf645d08c0b3b"
     },
     {
       "id": "P3",
@@ -32,8 +32,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/694/P3.txt",
-      "sourceHash": "c480c2840f467c9baf4f48fd80c0dfc9cc0748dba284db2aa9eb5f28f90e454e",
-      "changeHash": "adc75acf6326093723344347f592cab61c1b97a55d83e53354203ceb23c4bdf9"
+      "sourceHash": "16190f8b085e652e4cc415482ddcfcad5355dcb7a55c895ba154cee0b5d34c13",
+      "changeHash": "3399b019c38d49733fea87853876e9e3c9772dae3ff200dbf8ddf645d08c0b3b"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/694/P4.txt",
+      "sourceHash": "16190f8b085e652e4cc415482ddcfcad5355dcb7a55c895ba154cee0b5d34c13",
+      "changeHash": "3399b019c38d49733fea87853876e9e3c9772dae3ff200dbf8ddf645d08c0b3b"
     }
   ]
 }
