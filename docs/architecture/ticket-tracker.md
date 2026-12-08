@@ -62,7 +62,11 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
 - **Process state, not a security boundary.** Anyone with Issues write access, the App included,
   can set these labels, as anyone with Project access can move a card. Nothing that decides a merge
   reads them (`protected-paths`, the ruleset and `CODEOWNERS` do). `trustedMainRed` keeps counting a
-  `main-red` label only on an issue the Actions bot filed.
+  `main-red` label only on an issue the Actions bot filed. Likewise a label never makes a stranger's
+  issue work (#735): `trustedAuthor` lets `next`, `start` and the grooming pick take only an issue
+  the code owner or the acting identity wrote (the App's bot under `identity.agent: "app"`, the
+  ambient login under `shared`, where an App-written ticket is refused); `next` skips any other
+  with a `skip` line, and `start` refuses it until the owner files its text as his own ticket.
 - **Ticket `## Scope`** (#158). Every non-blank line of a ticket's `## Scope` is a bullet
   `` - `<glob>` `` with an optional note after whitespace; only the first code span of a line is
   the glob, and a note starting with `shared:` marks an append-only seam (a registration line, a

@@ -216,12 +216,12 @@ export function fetchIssue(repo, n, { comments = false } = {}) {
 }
 
 /**
- * Every open issue of `repo` as a map number → `{ number, title, state, body }`, in one call
- * (`next` and `start` read the Scopes of the tickets in flight from it); refuses at
- * `BODIES_LIMIT`, as the label tracker does.
+ * Every open issue of `repo` as a map number → `{ number, title, state, body, author }`, in one
+ * call (`next` and `start` read the Scopes of the tickets in flight from it, `next` the authors of
+ * the Ready ones); refuses at `BODIES_LIMIT`, as the label tracker does.
  */
 export function openIssueBodies(repo) {
-  const fields = "number,title,state,body";
+  const fields = "number,title,state,body,author";
   const args = ["issue", "list", "-R", repo, "--state", "open", "--json", fields];
   const list = ghJson([...args, "--limit", String(BODIES_LIMIT)]);
   if (list.length >= BODIES_LIMIT) {
@@ -301,18 +301,39 @@ export function fetchRelated(board, refs) {
 }
 
 /**
+ * The login of `issue`'s author (`author` in `gh` JSON, `user` in REST) in REST's spelling, or null
+ * without one: `gh` JSON names an App's bot `{ is_bot: true, login: "app/<slug>" }`, REST
+ * `<slug>[bot]`, a login no user can have.
+ */
+export function authorLogin(issue) {
+  const author = issue.author ?? issue.user ?? null;
+  const login = author?.login;
+  if (typeof login !== "string") return null;
+  return author.is_bot === true && login.startsWith("app/") ? `${login.slice(4)}[bot]` : login;
+}
+
+/**
+ * Whether `issue`'s author has one of `logins` (`overlapAuthors`: the code owner and the acting
+ * identity), compared without case; `<slug>[bot]` matches `gh` JSON's App spelling too. A missing
+ * author is untrusted: a label anyone set counts for nothing, the author decides.
+ */
+export function trustedAuthor(issue, logins) {
+  const login = authorLogin(issue)?.toLowerCase();
+  return login !== undefined && logins.some((trusted) => trusted.toLowerCase() === login);
+}
+
+/**
  * Whether `issue` is a `main-red` ticket CI filed: it has the label and its author is the Actions
- * bot (`gh` JSON: `author: { is_bot: true, login: "app/github-actions" }`; REST: login
- * `github-actions[bot]`, a login no user can have). A label anyone set counts for nothing.
+ * bot (`authorLogin` `github-actions[bot]`). A label anyone set counts for nothing.
  */
 export function trustedMainRed(issue) {
-  if (!hasLabel(issue, "main-red")) return false;
-  const author = issue.author ?? issue.user ?? null;
-  if (typeof author !== "object" || author === null) return false;
-  return (
-    (author.is_bot === true && author.login === "app/github-actions") ||
-    author.login === "github-actions[bot]"
-  );
+  return hasLabel(issue, "main-red") && authorLogin(issue) === "github-actions[bot]";
+}
+
+/** The login the ambient `gh` acts as (the shared identity), or null when it cannot be read. */
+export function ambientLogin() {
+  const result = gh(["api", "user", "--jq", ".login"]);
+  return result.code === 0 ? result.stdout.trim() || null : null;
 }
 
 /** Paths from `git status --porcelain=v1 -z` (both sides of renames and copies). */

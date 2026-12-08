@@ -144,7 +144,10 @@ describe("startRefusal", () => {
   const ready = {
     n: 7,
     repo: "o/r",
-    issue: { number: 7, state: "OPEN" },
+    issue: { number: 7, state: "OPEN", author: { is_bot: false, login: "AlxBiermann" } },
+    authors: ["AlxBiermann", "agent[bot]"],
+    codeOwner: "AlxBiermann",
+    shared: false,
     lintErrors: [],
     item: { number: 7, status: "Ready" },
     mainRed: false,
@@ -272,5 +275,52 @@ describe("startRefusal", () => {
     expect(startRefusal({ n, repo, issue: { number: 7, state: "CLOSED" } })?.cause).toBe(
       "#7 is closed",
     );
+  });
+});
+
+describe("start's ticket author", () => {
+  const OWNER = { is_bot: false, login: "alxbiermann" };
+  const STRANGER = { is_bot: false, login: "stranger" };
+  const APP = { is_bot: true, login: "app/agent" };
+  const next =
+    "the owner files its text as a new ticket of his own (node tools/ticket.mjs new <file.md> in his own terminal) and closes #7";
+  /** What `start` has read of issue 7 by `author` once it has the trusted logins. */
+  const read = (author, extra = {}) => ({
+    n: 7,
+    repo: "o/r",
+    issue: { number: 7, state: "OPEN", author, labels: [], ...extra },
+    authors: ["AlxBiermann", "agent[bot]"],
+    codeOwner: "AlxBiermann",
+    shared: false,
+  });
+
+  it("refuses an issue a stranger wrote before the lint, naming the author and the way out", () => {
+    const state = { ...read(STRANGER), lintErrors: ['missing section "## Goal"'] };
+    expect(startRefusal(state)).toEqual({
+      cause: "#7 was written by @stranger, neither the code owner @AlxBiermann nor the agent App",
+      next,
+    });
+  });
+
+  it("refuses a self-labelled main-red issue and an issue without an author", () => {
+    const labels = [{ name: "main-red" }];
+    expect(startRefusal(read(STRANGER, { labels }))?.cause).toContain("@stranger");
+    expect(startRefusal(read(undefined))?.cause).toContain("written by an unknown author");
+  });
+
+  it("under the shared identity refuses the App's issue and says why", () => {
+    const shared = { ...read(APP), authors: ["AlxBiermann", "someone"], shared: true };
+    expect(startRefusal(shared)).toEqual({
+      cause:
+        "#7 was written by @agent[bot], neither the code owner @AlxBiermann nor the agent App; under the shared identity the App's login is unknown, so a ticket the App wrote is refused too",
+      next,
+    });
+  });
+
+  it("lets the owner's, the App's and a trusted main-red issue through", () => {
+    expect(startRefusal(read(OWNER))).toBeNull();
+    expect(startRefusal(read(APP))).toBeNull();
+    const actions = { is_bot: true, login: "app/github-actions" };
+    expect(startRefusal(read(actions, { labels: [{ name: "main-red" }] }))).toBeNull();
   });
 });

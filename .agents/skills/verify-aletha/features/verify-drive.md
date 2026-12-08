@@ -177,7 +177,9 @@ drive against the broken page prints
   committed fixture `verify-ok` stays a draft (a committed record would go stale with every
   fixture edit), so every recorded drive runs in a copy.
 - `packages/cli/src/verify-skill/index.ts` also exports `installGenerator` for `aletha init`
-  (#468); that line changes nothing `verify drive` does. Its feature is `init`.
+  (#468) and `generatorTemplate`, the template's files and bytes that `init` records in
+  `.aletha/installed.json` (#743); those lines change nothing `verify drive` does. Their feature
+  is `init`.
 - The skill's process, `ctx.aletha`/`ctx.run` commands and `ctx.start` processes run on the CLI's
   one process-group runner (`packages/cli/src/process`, shared with `gate run` and
   `correct propose`, #217); `process.ts` keeps `RunResources`, the clock and the signal cleanup.

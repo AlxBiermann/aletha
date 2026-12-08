@@ -6,7 +6,7 @@
 import { parseBlockers } from "./body.mjs";
 import { hasLabel } from "./github.mjs";
 import { inFlightItems, nextChoice, nextOverlapRefusal, withScopes } from "./overlap.mjs";
-import { blockerStates, openBlockerNumbers } from "./start-decision.mjs";
+import { authorText, blockerStates, openBlockerNumbers } from "./start-decision.mjs";
 
 /** The refusal when nothing is Ready and nothing can be groomed. */
 const NOTHING_TO_GROOM = {
@@ -38,48 +38,65 @@ function nextQueue(tracker, items, bodies) {
 }
 
 /**
- * The refusal of `next` with nothing Ready to start: the first of the `grooming` issues without
- * `needs-human` and without an open blocker (`blocked`), by the Priority of its tracker item in
- * `items` and then by number, is the ticket to groom; without one, `NOTHING_TO_GROOM`.
+ * The refusal of `next` with nothing Ready to start, `{ refusal, lines }`: the first of the
+ * `grooming` issues without `needs-human`, by a trusted author (`stranger`: as `nextChoice` takes
+ * it; its `skip` lines go to `lines`) and without an open blocker (`blocked`), by the Priority of
+ * its tracker item in `items` and then by number, is the ticket to groom; without one,
+ * `NOTHING_TO_GROOM`.
  */
-function groomRefusal(tracker, items, grooming, blocked) {
+function groomRefusal({ tracker, items, grooming, stranger, blocked }) {
   const priorities = new Map(items.map((item) => [item.number, item.priority]));
-  const issue = grooming
+  const candidates = grooming
     .filter((candidate) => !hasLabel(candidate, "needs-human"))
     .map((candidate) => ({ ...candidate, priority: priorities.get(candidate.number) ?? null }))
-    .sort(priorityOrder(tracker))
-    .find((candidate) => !blocked(candidate));
-  if (issue === undefined) return NOTHING_TO_GROOM;
-  return {
-    cause: "nothing Ready with closed blockers on the board",
-    next: `run the groom-ticket skill on #${issue.number} (${issue.title})`,
-  };
+    .sort(priorityOrder(tracker));
+  const lines = [];
+  for (const issue of candidates) {
+    const line = stranger(issue);
+    if (line !== null) lines.push(line);
+    else if (!blocked(issue)) {
+      const next = `run the groom-ticket skill on #${issue.number} (${issue.title})`;
+      return { lines, refusal: { cause: "nothing Ready with closed blockers on the board", next } };
+    }
+  }
+  return { lines, refusal: NOTHING_TO_GROOM };
+}
+
+/**
+ * `next`'s `skip` line for `issue`, written by an untrusted author: its number and author only,
+ * never its title, text a stranger controls that would reach the agent (#673).
+ */
+function strangerLine(issue) {
+  return `skip #${issue.number}: written by ${authorText(issue)}, neither the code owner nor the agent App; the owner files its text as his own ticket`;
 }
 
 /**
  * `next`'s decision. `red`: the trusted main-red issue (null: none), picked first; `read()`:
  * `{ items, bodies }`, the tracker's items and the open issues by number (`openIssueBodies`), read
- * only without `red`; `blockerState(n)`: the state of blocker `n` when the tracker items do not
- * hold it (a tracked blocker is judged from its item, #421); `grooming()`: the
- * open `needs-grooming` issues (`{ number, title, body, labels }`), read only when no Ready ticket
- * can start and none was skipped for an overlap; `tracker`: its `rank` orders by Priority;
- * `prUrl`, `repo`: as `nextChoice` takes them. Returns `{ pick, red, lines, refusal }`: the issue
- * to start (null: none), whether it is the main-red one, the warning and `skip` lines to print
- * (always empty when `grooming` was read), and `{ cause, next }` when nothing can start.
+ * only without `red`; `trusted(issue)`: whether its author is trusted (`trustedAuthor`): a Ready
+ * or grooming issue by anyone else is skipped with a `skip` line; `blockerState(n)`: the state of
+ * blocker `n` when the tracker items do not hold it (a tracked blocker is judged from its item,
+ * #421); `grooming()`: the open `needs-grooming` issues (`{ number, title, body, labels, author }`),
+ * read only when no Ready ticket can start and none was skipped for an overlap; `tracker`: its
+ * `rank` orders by Priority; `prUrl`, `repo`: as `nextChoice` takes them. Returns
+ * `{ pick, red, lines, refusal }`: the issue to start (null: none), whether it is the main-red
+ * one, the warning and `skip` lines to print, and `{ cause, next }` when nothing can start.
  */
-export function pickNext({ red, read, blockerState, grooming, tracker, prUrl, repo }) {
+export function pickNext({ red, read, trusted, blockerState, grooming, tracker, prUrl, repo }) {
   let items = [];
   const queue = () => {
     const tracked = read();
     items = tracked.items;
     return nextQueue(tracker, items, tracked.bodies);
   };
+  const stranger = (issue) => (trusted(issue) ? null : strangerLine(issue));
   const blocked = (issue) => {
     const states = blockerStates(parseBlockers(issue.body ?? ""), items, blockerState);
     return openBlockerNumbers(states).length > 0;
   };
-  const { skipped, ...choice } = nextChoice({ red, queue, blocked, prUrl, repo });
+  const { skipped, ...choice } = nextChoice({ red, queue, stranger, blocked, prUrl, repo });
   if (choice.pick !== null) return { ...choice, refusal: null };
   if (skipped.length > 0) return { ...choice, refusal: nextOverlapRefusal(skipped) };
-  return { ...choice, refusal: groomRefusal(tracker, items, grooming(), blocked) };
+  const groom = groomRefusal({ tracker, items, grooming: grooming(), stranger, blocked });
+  return { ...choice, lines: [...choice.lines, ...groom.lines], refusal: groom.refusal };
 }
