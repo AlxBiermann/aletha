@@ -27,8 +27,8 @@ function count(actions: readonly Action[], change: Action["change"]): string {
 /**
  * Steps 1 and 2: the detection lines and the inputs, or the refusal with what was printed. What
  * the detection refuses (a folder with no manifest it knows, …) is printed without detection
- * lines. A root without `package.json` is detected and printed, then refused unless `--cli` names
- * the CLI.
+ * lines. A root without `package.json` is detected and printed, then refused when neither `--cli`
+ * names the CLI nor this aletha is an npm release to pin.
  */
 function detectAndResolve(
   options: InitOptions,

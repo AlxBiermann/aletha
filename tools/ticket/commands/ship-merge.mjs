@@ -23,6 +23,7 @@ import {
   gh,
   git,
   gitOk,
+  issueComments,
   mergePr,
   readLiveRuleset,
   tail,
@@ -142,8 +143,8 @@ function settlePlan(inputs, repo, head, kind) {
 }
 
 /** The owner's to-do of an `--allow-overlap` start (null: none); reads a login only for one. */
-function shipOverlapTodo({ issue, facts, policy }) {
-  const comments = issue.comments ?? [];
+function shipOverlapTodo({ repo, n, facts, policy }) {
+  const comments = issueComments(repo, n);
   if (!comments.some((comment) => (comment.body ?? "").startsWith(OVERLAP_COMMENT))) return null;
   return overlapTodo(comments, overlapAuthors(facts, policy.codeOwner, ambientLogin));
 }

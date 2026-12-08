@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 747,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A comment by a user whose login is the App's slug is not trusted, the App's own comment and the owner's are",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/summary.test.mjs -t overlap",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/747/P1.txt",
+      "sourceHash": "f71c3c632ddde67426543e8e3ee97b7318d97319a07d2f1c7c59d4f43c494477",
+      "changeHash": "3605b35e753ab265a76a2dd9182c776292526adaf6f36ca3a1feae92e181ef1f"
+    },
+    {
+      "id": "P2",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/747/P2.txt",
+      "sourceHash": "f71c3c632ddde67426543e8e3ee97b7318d97319a07d2f1c7c59d4f43c494477",
+      "changeHash": "3605b35e753ab265a76a2dd9182c776292526adaf6f36ca3a1feae92e181ef1f"
+    }
+  ]
+}

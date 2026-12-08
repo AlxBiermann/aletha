@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 777,
+  "reviewer": "omp task Review777",
+  "changedHash": "f53794c49494b3fcd96e89707ed07c6ccb663208aeed4e742619bf3c5626ef27",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/init-detect.md",
+      "line": 127,
+      "summary": "The new claim '(its `--cli` help says so)' is asserted by no driver case or test, so P5 would pass without the help change too; drive `aletha init --help` and assert the new `--cli` line, or drop the parenthetical.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "README.md",
+      "line": 157,
+      "summary": "The Local usage bullet still says checkout `init` writes the package manager's form by default, but on a root without package.json a checkout now writes `npx --yes aletha@0.1.0`, which runs the published 0.1.0 and not the checkout; say so in that bullet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/index.ts",
+      "line": 37,
+      "summary": "The help says `npx --yes aletha@<this version>` while the running CLI knows its version; consider printing the real pinned line (or `aletha@<version>` plus `--version`) so users see what will be written.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/init.md",
+      "line": 93,
+      "summary": "The non-release refusal claim has no driver case (it cannot be driven from a release checkout); note in the map that it is asserted in `packages/cli/src/init/setup/inputs.test.ts`, as other maps do for unit-only claims.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "README.md",
+      "line": 160,
+      "summary": "The Local usage bullet names the checkout's version as a literal `(0.1.0)`, which goes stale at the next version bump; drop the literal or say 'the version of packages/cli/package.json'.",
+      "resolution": "fixed"
+    }
+  ]
+}

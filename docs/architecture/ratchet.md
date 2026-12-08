@@ -66,7 +66,9 @@
     `pnpm exec eslint --config eslint.config.ratchet.js` by hand falls back to the config's own
     checkout's bundle. Never `packages/eslint-plugin/src`: a rule changed there reaches this
     repo's ratchet only through a promote PR. A new timer is red with the rule's message and
-    its fix text under the count.
+    its fix text under the count. `"aletha/no-swallowed-catch": "off"` sits on its own line
+    too (#767): a promote PR does not change this config, so the rule would arrive with its
+    existing violations and turn `main` red; #769 turns it on and admits its counts.
   - **The `test` preset (#380).** Vitest's test files (`packages/*/src/**/*.test.ts` and
     `tools/**/*.test.mjs`, the globs of `vitest.config.ts`) have their own entry with only
     `configs.test`'s rules from the same bundle: `aletha/no-flake-workarounds` (no `skip`,

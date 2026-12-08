@@ -27,6 +27,7 @@ import {
   renderGateWorkflow,
 } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
+import packageJson from "../../../package.json" with { type: "json" };
 import { runInit } from "./run.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "../../../../../fixtures/init/hooks");
@@ -792,5 +793,20 @@ describe("aletha init on a root without package.json", () => {
     expect(text).toContain(`\`${CLI} correct add --class <class>`);
     expect(text).toContain(`   ${CLI} gate workflow --cli 'npx --yes aletha@0.0.0' --root .\n`);
     expect(text).not.toMatch(/eslint|ratchet|baseline|--install/i);
+  });
+
+  it("pins the running aletha without --cli in the hooks, gate config, workflow, next steps and installed manifest", () => {
+    const pinned = `npx --yes aletha@${packageJson.version}`;
+    const own = cargoRepo({ ".github/workflows/ci.yml": "" });
+    const result = runInit({ root: own, repo: "o/r", harness: "claude" });
+    expect(result.err).toEqual([]);
+    expect(result.code).toBe(0);
+    expect(read(own, ".claude/settings.json")).toContain(`${pinned} hook stop --harness claude`);
+    expect(read(own, ".aletha/gate.json")).toContain(pinned);
+    expect(read(own, ".github/workflows/aletha.yml")).toBe(
+      renderGateWorkflow({ cli: pinned, buildTools: ["cargo"], rootEntries: readdirSync(own) }),
+    );
+    expect(steps(result.out)).toContain(`   ${pinned} gate run`);
+    expect(readInstalled(read(own, ".aletha/installed.json")).inputs.cli).toBe(pinned);
   });
 });
