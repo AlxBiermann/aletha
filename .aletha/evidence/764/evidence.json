@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 764,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A subagent session from the main checkout that worked in this linked worktree gets its usage line into the merged bundle",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/subagents.test.ts -t 'counts a subagent session that ran from the main checkout and worked in this work tree'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/764/P1.txt",
+      "sourceHash": "1a1d11649bc247165e21ba0cf34bc02f7af5e4c3ef16e3313d8d9134ef294b84",
+      "changeHash": "26955cfc8a7aa82c414f971b58c0f0b4bbc31bec5a62f6176e135ce3cf2bfcd3"
+    },
+    {
+      "id": "P2",
+      "claim": "A subagent session whose cwd is the work tree and that names no other linked worktree counts at any depth, also when it reads main-checkout files",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/subagents.test.ts -t 'counts a subagent session that ran in this work tree at any depth'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/764/P2.txt",
+      "sourceHash": "1a1d11649bc247165e21ba0cf34bc02f7af5e4c3ef16e3313d8d9134ef294b84",
+      "changeHash": "26955cfc8a7aa82c414f971b58c0f0b4bbc31bec5a62f6176e135ce3cf2bfcd3"
+    },
+    {
+      "id": "P3",
+      "claim": "Subagents that named another work tree first (also from this work tree), outside the repository, before the branch, and the orchestrator are left out",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/subagents.test.ts -t 'leaves out subagents of other work trees and the orchestrator'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/764/P3.txt",
+      "sourceHash": "1a1d11649bc247165e21ba0cf34bc02f7af5e4c3ef16e3313d8d9134ef294b84",
+      "changeHash": "26955cfc8a7aa82c414f971b58c0f0b4bbc31bec5a62f6176e135ce3cf2bfcd3"
+    },
+    {
+      "id": "P4",
+      "claim": "The existing usage record behaviour holds",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/record.test.ts -t 'aletha usage record'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/764/P4.txt",
+      "sourceHash": "1a1d11649bc247165e21ba0cf34bc02f7af5e4c3ef16e3313d8d9134ef294b84",
+      "changeHash": "26955cfc8a7aa82c414f971b58c0f0b4bbc31bec5a62f6176e135ce3cf2bfcd3"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/764/P5.txt",
+      "sourceHash": "1a1d11649bc247165e21ba0cf34bc02f7af5e4c3ef16e3313d8d9134ef294b84",
+      "changeHash": "26955cfc8a7aa82c414f971b58c0f0b4bbc31bec5a62f6176e135ce3cf2bfcd3"
+    }
+  ]
+}
