@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 711,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A Composer root gets the pinned setup-php step with php-version-file only when it has .php-version, coverage none, an empty github-token and COMPOSER_PROJECT_DIR: pr, and the install without scripts and plugins only with composer.lock",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t php",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/711/P1.txt",
+      "sourceHash": "9f893ac66d9b679c5fc737d8d033a5b71bbc67b681c4439fbb6c40c7a1b9c5c3",
+      "changeHash": "dbc21242d7db4d9f325f79da0cd36ad9f59428df403ef9fdad1ce0b034692153"
+    },
+    {
+      "id": "P2",
+      "claim": "setup-php's env holds no token and its github-token is empty; the file still hands the token to the publishing step only",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/workflow.test.ts -t token",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/711/P2.txt",
+      "sourceHash": "9f893ac66d9b679c5fc737d8d033a5b71bbc67b681c4439fbb6c40c7a1b9c5c3",
+      "changeHash": "dbc21242d7db4d9f325f79da0cd36ad9f59428df403ef9fdad1ce0b034692153"
+    },
+    {
+      "id": "P3",
+      "claim": "A Composer root prints the setup-php step, COMPOSER_PROJECT_DIR and the install without scripts and plugins",
+      "command": "node packages/cli/src/bin.ts gate workflow --cli 'npx --yes aletha@0.0.0' --root fixtures/gate-workflow/composer",
+      "expectExit": 0,
+      "expectOutput": "uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2\\.40\\.0\\n[\\s\\S]*COMPOSER_PROJECT_DIR: pr\\n[\\s\\S]*run: composer install --no-interaction --no-progress --no-scripts --no-plugins\\n",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/711/P3.txt",
+      "sourceHash": "9f893ac66d9b679c5fc737d8d033a5b71bbc67b681c4439fbb6c40c7a1b9c5c3",
+      "changeHash": "dbc21242d7db4d9f325f79da0cd36ad9f59428df403ef9fdad1ce0b034692153"
+    },
+    {
+      "id": "P4",
+      "claim": "The gate-workflow driver passes with the Composer roots",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/711/P4.txt",
+      "sourceHash": "9f893ac66d9b679c5fc737d8d033a5b71bbc67b681c4439fbb6c40c7a1b9c5c3",
+      "changeHash": "dbc21242d7db4d9f325f79da0cd36ad9f59428df403ef9fdad1ce0b034692153"
+    }
+  ]
+}
