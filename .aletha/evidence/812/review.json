@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 812,
+  "reviewer": "omp task Review812",
+  "changedHash": "dfa2a9b975af47d993350272237f0ed99ae23e6c3d1d253860b06a27ae1dd27c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/812/summary.md",
+      "line": null,
+      "summary": "Ticket point 6 requires the run URL and duration of the green `fixtures (angular)` and `audit (angular)` checks in summary.md, but they are missing (no PR exists yet, so the Linux build has not run); add them from `gh pr checks` once the PR's workflow finishes.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/812/summary.md",
+      "line": null,
+      "summary": "'CI's `.nvmrc` says `24`, which resolves to the latest 24.x' is inaccurate: setup-node without `check-latest` uses the runner's cached 24.x (24.22.3 on the current ubuntu-24.04/26.04 images, which meets the 24.15.0 minimum); reword the sentence to say that.",
+      "resolution": "fixed"
+    }
+  ]
+}

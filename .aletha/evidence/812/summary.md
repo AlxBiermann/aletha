@@ -42,8 +42,9 @@ none
 ## Risks and deviations
 
 - The Angular CLI refuses to start on Node.js older than 22.22.3 or 24.15.0. CI's `.nvmrc` says
-  `24`, which resolves to the latest 24.x; locally I ran the smoke and the driver with Node.js
-  24.23.0 (my default 24.14.1 is refused by `ng`).
+  `24`; `actions/setup-node` without `check-latest` takes the runner's cached 24.x (24.22.3 on
+  the current Ubuntu images), above that minimum. Locally I ran the smoke and the driver with
+  Node.js 24.23.0 (my default 24.14.1 is refused by `ng`).
 - Dependencies are not small: the lockfile holds 378 packages over all platforms, 232 install on
   macOS (247 MB in `node_modules`); `@angular/build` alone brings Vite, esbuild, rolldown, Babel
   and Sass. The four install scripts are fallbacks for native code that also ships as prebuilt
