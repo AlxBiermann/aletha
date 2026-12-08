@@ -21,19 +21,27 @@ status: verified
   which teardown fits is the author's call) reports every call `<receiver>.subscribe(…)`, also
   `<receiver>["subscribe"](…)` and a template-literal key, at the call, inside a class decorated
   with `Component` or `Directive` imported by name from `@angular/core` (also renamed,
-  `@Component({…})` or bare `@Component`), in the code that runs when an instance is set up: the
-  constructor, instance property initializers, and the instance methods `ngOnInit`,
-  `ngOnChanges`, `ngAfterContentInit` and `ngAfterViewInit`, functions nested in them included.
-  TypeScript's `as`, `!` and `satisfies` around the receiver change nothing.
+  `@Component({…})` or bare `@Component`), in the code that runs when an instance is set up or on
+  every change-detection pass: the constructor, instance field initializers (also an `accessor`
+  field), and the instance methods `ngOnInit`, `ngOnChanges`, `ngDoCheck`, `ngAfterContentInit`,
+  `ngAfterContentChecked`, `ngAfterViewInit` and `ngAfterViewChecked`, functions nested in them
+  included. TypeScript's `as`, `!` and `satisfies` around the receiver change nothing.
 - Not reported: a receiver `<source>.pipe(…)` whose last argument is a call of
-  `takeUntilDestroyed` imported by name from `@angular/core/rxjs-interop` (also renamed); a
-  `subscribe` in any other method (an event handler's request completes; `ngOnDestroy`), in a
-  static initializer or static block, or in a class nested in the setup code; classes without
-  either decorator (an `@Injectable` service, a plain class); a local `Component` decorator or
-  one from another module; type-only imports (`import type`, `import { type Component }`).
-  Scope analysis decides what comes from Angular: a `takeUntilDestroyed` from another module is
-  no exemption, and a `takeUntilDestroyed` before another operator in the `pipe` ends nothing, so
-  both are reported.
+  `takeUntilDestroyed` imported by name from `@angular/core/rxjs-interop` (also renamed), with an
+  argument (`takeUntilDestroyed(this.destroyRef)`) anywhere, without one only in the constructor
+  and field initializers, Angular's injection context; a `subscribe` in any other method (an
+  event handler's request completes; `ngOnDestroy`), in a field whose value is an arrow function
+  or function expression (`onSave = () => …`, an event handler too), in a static initializer or
+  static block, or in a class nested in the setup code; classes without either decorator (an
+  `@Injectable` service, a plain class); a local `Component` decorator or one from another
+  module; type-only imports (`import type`, `import { type Component }`).
+- Reported on purpose: Scope analysis decides what comes from Angular, so a `takeUntilDestroyed`
+  from another module is no exemption, and a `takeUntilDestroyed` before another operator in the
+  `pipe` ends nothing. `takeUntilDestroyed()` without an argument in a hook is reported: there
+  Angular throws NG0203 (no injection context). The rule has no type information, so
+  `pipe(take(1))`, `first()`, and a component-owned `EventEmitter` or form `valueChanges` are
+  reported as well: `take(1)` on a source that never emits still leaks, and which source ends
+  with the component is the author's to show with `takeUntilDestroyed`.
 - Out of reach: a namespace import (`import * as ng from "@angular/core"; @ng.Component`), a
   `subscribe` in a setup method that the component inherits from a base class, a computed key
   that is not a literal (`obs[key](…)`), and a subscription through a helper the rule cannot
@@ -81,8 +89,8 @@ message containing `. Fix: `:
   handler `save()` and the `pipe(takeUntilDestroyed(this.destroyRef))` subscription are not
   reported.
 - `fixtures/eslint-plugin/angular/clean.ts` (an `@Injectable` service that subscribes in its
-  constructor, `toSignal`, a template-bound observable, `takeUntilDestroyed` in `ngOnInit`, an
-  event handler) exits 0 with no message.
+  constructor, `toSignal`, a template-bound observable, `takeUntilDestroyed(this.destroyRef)` in
+  `ngOnInit`, an arrow-function field and a method as event handlers) exits 0 with no message.
 
 ## Gotchas
 

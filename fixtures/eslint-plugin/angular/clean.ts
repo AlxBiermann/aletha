@@ -29,6 +29,10 @@ export class OrderComponent {
     });
   }
 
+  readonly cancel = (): void => {
+    this.http.delete("/api/orders").subscribe();
+  };
+
   save(): void {
     this.http.post("/api/orders", { id: this.id() }).subscribe();
   }

@@ -1,7 +1,8 @@
-// Rule `no-unmanaged-subscribe` (PRD G-1): a `subscribe` in the code that sets an Angular component
-// or directive up outlives it, since nothing ends the subscription when the component is destroyed.
-// Scope analysis decides what comes from Angular, so a local `Component` decorator or a
-// `takeUntilDestroyed` from another module is never taken for Angular's.
+// Rule `no-unmanaged-subscribe` (PRD G-7): a `subscribe` in the code that sets an Angular component
+// or directive up, or that runs on every change-detection pass, outlives it, since nothing ends the
+// subscription when the component is destroyed. Scope analysis decides what comes from Angular, so
+// a local `Component` decorator or a `takeUntilDestroyed` from another module is never taken for
+// Angular's.
 import type { Rule, SourceCode } from "eslint";
 
 type Node = Rule.Node;
@@ -20,17 +21,46 @@ interface Decorated {
   decorators?: readonly { expression: { callee?: object } }[];
 }
 
+/** A class field: a `PropertyDefinition` or a decorators-proposal `accessor`. */
+interface Field {
+  static: boolean;
+  value?: unknown;
+}
+
 /** The identifiers that read Angular's decorators and its `takeUntilDestroyed`. */
 interface Imported {
   decorators: Set<object>;
   teardown: Set<object>;
 }
 
+/**
+ * Where setup code runs: `injection` in the constructor and field initializers, where Angular's
+ * injection context lets `takeUntilDestroyed()` find its `DestroyRef`; `hook` in a lifecycle hook.
+ */
+type SetupKind = "injection" | "hook";
+
+/** The class around setup code and the kind of setup code it is. */
+interface Setup {
+  owner: Node;
+  kind: SetupKind;
+}
+
 const CORE = "@angular/core";
 const INTEROP = "@angular/core/rxjs-interop";
 const DECORATORS = new Set(["Component", "Directive"]);
 const TEARDOWN = new Set(["takeUntilDestroyed"]);
-const SETUP_METHODS = new Set(["ngOnInit", "ngOnChanges", "ngAfterContentInit", "ngAfterViewInit"]);
+const SETUP_METHODS = new Set([
+  "ngOnInit",
+  "ngOnChanges",
+  "ngDoCheck",
+  "ngAfterContentInit",
+  "ngAfterContentChecked",
+  "ngAfterViewInit",
+  "ngAfterViewChecked",
+]);
+const FIELDS = new Set(["PropertyDefinition", "AccessorProperty"]);
+// A field holding a function is an event handler; its body runs when it is called, not at setup.
+const FUNCTIONS = new Set(["ArrowFunctionExpression", "FunctionExpression"]);
 // TypeScript wrappers that leave the wrapped value as it is: `x as T`, `x!`, `x satisfies T`.
 const TS_WRAPPERS = new Set(["TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression"]);
 
@@ -109,35 +139,45 @@ function subscribeReceiver(call: Node & { type: "CallExpression" }): Node | unde
   return unwrapped(callee.object as Node);
 }
 
-/** `<source>.pipe(…, takeUntilDestroyed(…))` with Angular's `takeUntilDestroyed` last. */
-function isTornDown(receiver: Node, teardown: Set<object>): boolean {
+/**
+ * `<source>.pipe(…, takeUntilDestroyed(…))` with Angular's `takeUntilDestroyed` last. Without an
+ * argument it ends the subscription only in an injection context; in a hook Angular throws NG0203.
+ */
+function isTornDown(receiver: Node, teardown: Set<object>, kind: SetupKind): boolean {
   if (receiver.type !== "CallExpression" || receiver.callee.type !== "MemberExpression") {
     return false;
   }
   if (staticName(receiver.callee.property, receiver.callee.computed) !== "pipe") return false;
   const last = receiver.arguments.at(-1);
-  return last?.type === "CallExpression" && teardown.has(last.callee);
+  if (last?.type !== "CallExpression" || !teardown.has(last.callee)) return false;
+  return last.arguments.length > 0 || kind === "injection";
 }
 
-/** Whether a class member runs when an instance is set up, with `via` its child on the way. */
-function isSetup(member: Node, via: Node): boolean {
-  if (member.type === "PropertyDefinition") return !member.static && member.value === via;
-  if (member.type !== "MethodDefinition" || member.static || member.value !== via) return false;
-  if (member.kind === "constructor") return true;
+/** The kind of setup code a class member runs, with `via` its child on the way; none if none. */
+function setupKind(member: Node, via: Node): SetupKind | undefined {
+  if (FIELDS.has(member.type)) {
+    const field = member as unknown as Field;
+    const runs = !field.static && field.value === via && !FUNCTIONS.has(via.type);
+    return runs ? "injection" : undefined;
+  }
+  if (member.type !== "MethodDefinition" || member.static || member.value !== via) return undefined;
+  if (member.kind === "constructor") return "injection";
   const name = staticName(member.key, member.computed);
-  return member.kind === "method" && name !== undefined && SETUP_METHODS.has(name);
+  const hook = member.kind === "method" && name !== undefined && SETUP_METHODS.has(name);
+  return hook ? "hook" : undefined;
 }
 
-/** The class whose setup code holds `node`: the nearest class member around it, if a setup one. */
-function setupClass(node: Node): Node | undefined {
+/** The setup code that holds `node`: the nearest class member around it, if a setup one. */
+function setupOf(node: Node): Setup | undefined {
   let via = node;
   let member: Node | null = node.parent;
   while (member !== null && member.parent?.type !== "ClassBody") {
     via = member;
     member = member.parent;
   }
-  if (member === null || !isSetup(member, via)) return undefined;
-  return member.parent?.parent ?? undefined;
+  const kind = member === null ? undefined : setupKind(member, via);
+  const owner = member?.parent?.parent;
+  return kind === undefined || owner === undefined ? undefined : { owner, kind };
 }
 
 /** Whether a class carries `@Component(…)` or `@Directive(…)` from `@angular/core`. */
@@ -183,9 +223,10 @@ export const noUnmanagedSubscribe: Rule.RuleModule = {
       CallExpression(node) {
         if (imported.decorators.size === 0) return;
         const receiver = subscribeReceiver(node);
-        if (receiver === undefined || isTornDown(receiver, imported.teardown)) return;
-        const owner = setupClass(node);
-        if (owner === undefined || !isAngularClass(owner, imported.decorators)) return;
+        if (receiver === undefined) return;
+        const setup = setupOf(node);
+        if (setup === undefined || !isAngularClass(setup.owner, imported.decorators)) return;
+        if (isTornDown(receiver, imported.teardown, setup.kind)) return;
         const name = shortName(receiver, sourceCode);
         context.report({ node, messageId: "unmanaged", data: { name } });
       },

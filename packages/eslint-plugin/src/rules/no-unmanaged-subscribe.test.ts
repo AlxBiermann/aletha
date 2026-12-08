@@ -127,10 +127,48 @@ ruleTester.run("no-unmanaged-subscribe invalid", noUnmanagedSubscribe, {
       "a takeUntilDestroyed from another module ends nothing",
       "pipe(…)",
       component(
-        "ngOnInit() { this.events$.pipe(takeUntilDestroyed()).subscribe(log); }",
+        "constructor() { this.events$.pipe(takeUntilDestroyed()).subscribe(log); }",
         `${CORE} import { takeUntilDestroyed } from "./teardown";`,
       ),
       "this.events$",
+    ),
+    ...["ngDoCheck", "ngAfterContentChecked", "ngAfterViewChecked"].map((hook) =>
+      invalid(
+        `a subscribe in ${hook}, which runs on every change-detection pass`,
+        "state$",
+        component(`${hook}() { this.state$.subscribe(save); }`),
+        "this.state$",
+      ),
+    ),
+    invalid(
+      "takeUntilDestroyed() without a DestroyRef in a hook has no injection context",
+      "pipe(…)",
+      component("ngOnInit() { this.events$.pipe(takeUntilDestroyed()).subscribe(log); }"),
+      "this.events$",
+    ),
+    invalid(
+      "a subscribe in an accessor initializer",
+      "items$",
+      component("accessor sub = this.items$.subscribe(show);"),
+      "this.items$",
+    ),
+    invalid(
+      "a receiver through a non-null assertion",
+      "obs",
+      component("ngOnInit() { this.obs!.subscribe(log); }"),
+      "this.obs",
+    ),
+    invalid(
+      "a receiver through `satisfies`",
+      "obs",
+      component("ngOnInit() { (this.obs satisfies Observable<number>).subscribe(log); }"),
+      "(this.obs",
+    ),
+    invalid(
+      "a template-literal subscribe key",
+      "obs",
+      component("ngOnInit() { this.obs[`subscribe`](log); }"),
+      "this.obs",
     ),
   ],
 });
@@ -146,6 +184,18 @@ ruleTester.run("no-unmanaged-subscribe valid", noUnmanagedSubscribe, {
     {
       name: "takeUntilDestroyed in the constructor without a destroyRef",
       code: component("constructor() { this.items$.pipe(takeUntilDestroyed()).subscribe(show); }"),
+    },
+    {
+      name: "takeUntilDestroyed() without a DestroyRef in a field initializer",
+      code: component("sub = this.items$.pipe(takeUntilDestroyed()).subscribe(show);"),
+    },
+    {
+      name: "an arrow function field is an event handler",
+      code: component("onSave = () => { this.http.post(url, body).subscribe(done); };"),
+    },
+    {
+      name: "a function expression field is an event handler",
+      code: component("onSave = function () { this.http.post(url, body).subscribe(done); };"),
     },
     {
       name: "an aliased takeUntilDestroyed",
