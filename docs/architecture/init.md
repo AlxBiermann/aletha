@@ -42,8 +42,9 @@ in common.
    and ssh forms), read only when the root is the top folder of a git work tree, so the remote of
    a repository that merely contains the root is not taken. The script prefix, the ESLint command
    (`<exec> eslint`) and the install command come from `PACKAGE_MANAGERS`, the presets from
-   `presetsForStack`. Refused: an unknown harness name, a `--cli` that is blank or has more than
-   one line, a `--repo` that is not `<owner>/<repo>`.
+   `presetsForStack`, the build tools' gate rows (`buildChecks`) from the `check` of each detected
+   build tool (`BUILD_TOOLS` below). Refused: an unknown harness name, a `--cli` that is blank or
+   has more than one line, a `--repo` that is not `<owner>/<repo>`.
 3. **Plan** (`setup/plan.ts`, `planInit`). Every path below is planned from what is there now; the
    plan holds one action per path (`created`, `updated` or `kept`) or the path's problems.
    Planning reads and writes nothing but the entries it plans.
@@ -225,8 +226,28 @@ lockfile must sit next to (`beside`), and the tools found before it that make th
 | `composer` | `composer.json`                                                              |                                 |
 | `go`       | `go.mod`, `go.work`                                                          |                                 |
 
+Each detected build tool carries its gate row as `check` (`{ id, run }`), chosen from the root's
+entries by `buildToolRow` (`build-tool-rows.ts`): a wrapper at the root pins the tool's version,
+`Cargo.lock` the crates. A tool whose lockfile has a rival next to the same manifest (`uv.lock`
+and `poetry.lock` next to `pyproject.toml`) is marked `rival: true`: which row stays is undecided.
+
+| Tool       | Row id         | Run                                                               |
+| ---------- | -------------- | ----------------------------------------------------------------- |
+| `maven`    | `maven-verify` | `./mvnw -B verify` with `mvnw` at the root, else `mvn -B verify`  |
+| `gradle`   | `gradle-check` | `./gradlew check` with `gradlew` at the root, else `gradle check` |
+| `cargo`    | `cargo-test`   | `cargo test --locked` with `Cargo.lock`, else `cargo test`        |
+| `uv`       | `pytest`       | `uv run pytest`                                                   |
+| `poetry`   | `pytest`       | `poetry run pytest`                                               |
+| `pip`      | `pytest`       | `python -m pytest`                                                |
+| `composer` | `phpunit`      | `vendor/bin/phpunit`                                              |
+| `go`       | `go-test`      | `go test ./...`                                                   |
+
 A root with `package.json` and a build manifest shows both: its JavaScript values as without the
-manifest, and the build tools. `init` sets up only the JavaScript side.
+manifest, and the build tools. `init` sets it up as a JavaScript repository and writes each build
+tool's row into the planned `.aletha/gate.json`, after the script rows and before `ratchet`
+([init-gate.md](init-gate.md)). No build tool gets a ratchet row: that is the stack packs' (#683
+to #687). Rival Python lockfiles get no row; the detection's `rivalLockfiles` names both files,
+and `init` prints it as a next step: delete the stale one, then add the remaining tool's row.
 
 ### What is refused
 

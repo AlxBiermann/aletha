@@ -134,6 +134,94 @@ describe("initialGateConfig", () => {
   });
 });
 
+describe("initialGateConfig: build checks", () => {
+  it("puts the build rows after the script rows in the given order, phase exec, before the ratchet", () => {
+    const buildChecks = [
+      { id: "maven-verify", run: " ./mvnw -B verify " },
+      { id: "go-test", run: "go test ./..." },
+    ];
+    const planned = initialGateConfig({ ...PLAN, scripts: ["test", "lint"], buildChecks });
+    const parsed = parseGateConfig(JSON.parse(JSON.stringify(planned)));
+    expect(parsed.checks.slice(0, 5).map((check) => `${check.id}:${checkPhase(check)}`)).toEqual([
+      "lint:exec",
+      "test:exec",
+      "maven-verify:exec",
+      "go-test:exec",
+      "ratchet:static",
+    ]);
+    expect(planned.checks.slice(2, 4)).toEqual([
+      { id: "maven-verify", run: "./mvnw -B verify" },
+      { id: "go-test", run: "go test ./..." },
+    ]);
+  });
+});
+
+describe("initialGateConfig without eslint", () => {
+  it("plans no ratchet row, keeps the other rows, and the parser accepts it", () => {
+    const planned = initialGateConfig({
+      run: "npm run",
+      cli: "npx aletha",
+      typescript: false,
+      scripts: ["test"],
+      buildChecks: [{ id: "cargo-test", run: "cargo test --locked" }],
+    });
+    const parsed = parseGateConfig(JSON.parse(JSON.stringify(planned)));
+    expect(parsed.checks.map((check) => check.id)).toEqual([
+      "test",
+      "cargo-test",
+      "skills",
+      "corrections",
+      "feature-map",
+      "map-drift",
+    ]);
+  });
+});
+
+describe("initialGateConfig refuses build checks", () => {
+  it("with a blank or multi-line run or id, naming each key", () => {
+    const buildChecks = [
+      { id: "go-test", run: " " },
+      { id: "pytest", run: "uv run pytest\nrm -rf ." },
+      { id: "\t", run: "cargo test" },
+      { id: "phpunit\nlint", run: "vendor/bin/phpunit" },
+    ];
+    expect(issuesOf(() => initialGateConfig({ ...PLAN, scripts: [], buildChecks }))).toEqual([
+      "buildChecks.0.run: must not be blank",
+      "buildChecks.1.run: must be one line",
+      "buildChecks.2.id: must not be blank",
+      "buildChecks.3.id: must be one line",
+    ]);
+  });
+
+  it("with an id that is not kebab-case, which the gate's parser would refuse", () => {
+    const buildChecks = [
+      { id: "Maven_Verify", run: "mvn -B verify" },
+      { id: "-go-test", run: "go test ./..." },
+    ];
+    expect(issuesOf(() => initialGateConfig({ ...PLAN, scripts: [], buildChecks }))).toEqual([
+      "buildChecks.0.id: expected a kebab-case id (a-z, 0-9, -)",
+      "buildChecks.1.id: expected a kebab-case id (a-z, 0-9, -)",
+    ]);
+  });
+
+  it("with an id that repeats a script row's, another build row's or a built-in's", () => {
+    const buildChecks = [
+      { id: "test", run: "go test ./..." },
+      { id: "pytest", run: "uv run pytest" },
+      { id: "pytest", run: "poetry run pytest" },
+      { id: "ratchet", run: "cargo test" },
+      { id: "skills", run: "gradle check" },
+    ];
+    const plan = () => initialGateConfig({ ...PLAN, scripts: ["test"], buildChecks });
+    expect(issuesOf(plan)).toEqual([
+      'buildChecks.0.id: "test" repeats the id of another row',
+      'buildChecks.2.id: "pytest" repeats the id of another row',
+      'buildChecks.3.id: "ratchet" repeats the id of another row',
+      'buildChecks.4.id: "skills" repeats the id of another row',
+    ]);
+  });
+});
+
 describe("ratchetCommands", () => {
   it("lints into a fresh report, lets ESLint's exit 1 pass, then asks the ratchet", () => {
     expect(ratchetCommands(PNPM)).toEqual({

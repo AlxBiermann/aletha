@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
   - "packages/cli/src/process/**"
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -238,7 +238,9 @@ status: verified
 - Refusals on stderr, exit 1, nothing run: `--fix` with `--root` (above); a `--root` that is not a directory (above); no config
   file (`gate: no config at <path>; create it or pass --config`); an unreadable, non-JSON or
   invalid file (`gate config invalid: <path>`, then one indented line per problem,
-  `<key.path>: <message>` for schema issues, a duplicate id naming both indexes); an `--only` list
+  `<key.path>: <message>` for schema issues, such as `checks.0.id: expected a kebab-case id (a-z,
+0-9, -)` by the id rule `CHECK_ID` the planner of `aletha init` shares, a duplicate id naming
+  both indexes); an `--only` list
   with an unknown id or no id (`unknown check id(s): <ids or (none given)>; valid: <ids>`); an
   unknown `--phase` or one that selects no check (above); a bad `--budget`
   (`gate: --budget must be a whole number of seconds, at least 1, not <value>`); `--base` without
