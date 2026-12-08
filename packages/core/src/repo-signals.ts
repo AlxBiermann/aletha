@@ -50,10 +50,13 @@ const RATCHET_ESLINT_CONFIGS = ["js", "mjs", "cjs"].map(
 /** `ratchet check` as a command holds it: a blank or the start before, a blank, `;`, `&`, `|` or the end after. */
 const RATCHET_CHECK = /(?:^|\s)ratchet check(?=[\s;&|]|$)/g;
 
-/** The report flags of `ratchet check`, each a word of its own: a blank before, a blank or `=` after. */
+/**
+ * The report flags of `ratchet check`, each a word of its own with a value: a blank before, a
+ * blank or `=` after, then a word that does not start with `-`.
+ */
 const RATCHET_INPUTS = [
-  { flag: "--eslint-json", word: /\s--eslint-json(?:[\s=]|$)/ },
-  { flag: "--sarif", word: /\s--sarif(?:[\s=]|$)/ },
+  { flag: "--eslint-json", word: /\s--eslint-json(?:=|\s+)[^\s-]/ },
+  { flag: "--sarif", word: /\s--sarif(?:=|\s+)[^\s-]/ },
 ] as const;
 
 /** The text of the simple command that starts at `from`: up to the next `;`, `&`, `|` or line end. */

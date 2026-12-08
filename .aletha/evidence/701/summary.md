@@ -13,7 +13,8 @@ same command. The root `eslint.config.ratchet.*` is needed only when the row rea
 - A row that reads `--eslint-json` still needs a root `eslint.config.ratchet.js`, `.mjs` or `.cjs`.
   The rows `aletha init` writes still count.
 - A row whose `ratchet check` reads neither flag no longer counts. A flag before `ratchet check`,
-  after `;`, `&&`, `||` or `|`, only in `fix`, or a longer word such as `--sarif-out` does not
+  after `;`, `&&`, `||` or `|`, only in `fix`, without a value (`--sarif` alone, `--sarif=`), or a
+  longer word such as `--sarif-out` does not
   count either.
 - The detail names the check and its inputs (`… runs ratchet check with --sarif`). At 0 it names
   the first reason: the baseline, the gate config, no `ratchet check` row, a row with no input, or a

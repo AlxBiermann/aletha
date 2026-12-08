@@ -309,7 +309,7 @@ describe("ratchet-baseline", () => {
     expect(row("aletha ratchet check --sarif a.sarif --sarif=b.sarif --base origin/main")).toEqual(
       SARIF,
     );
-    expect(row("aletha ratchet check --files src/a.py --sarif a.sarif b.sarif")).toEqual(SARIF);
+    expect(row("aletha ratchet check --sarif a.sarif b.sarif --base origin/main")).toEqual(SARIF);
     const produced =
       "semgrep --sarif -o out.sarif . || true; aletha ratchet check --sarif out.sarif";
     expect(row(produced)).toEqual(SARIF);
@@ -377,6 +377,12 @@ describe("ratchet-baseline", () => {
       "aletha ratchet check --sarif-out out.sarif",
       "aletha ratchet check --eslint-jsonx r.json",
       "aletha ratchet check x--sarif out.sarif",
+      "aletha ratchet check --sarif",
+      "aletha ratchet check --sarif=",
+      "aletha ratchet check --sarif; ruff check --output-format sarif .",
+      "aletha ratchet check --sarif --base origin/main",
+      "aletha ratchet check --eslint-json",
+      "aletha ratchet check --eslint-json= --base origin/main",
     ];
     for (const run of runs) {
       expect(row(run, [RATCHET_ESLINT_CONFIG_PATH])).toEqual(blind);
