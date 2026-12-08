@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/701/P1.txt",
-      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
-      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+      "sourceHash": "c51904ce66bf847c159e4025392ecb4f83b935b1d4b257f26e017ae46275a6c3",
+      "changeHash": "2677c5e8e7700ddd319474d7f0e1a22972a4633bd2ce31b7bfc30a30588b74d4"
     },
     {
       "id": "P2",
@@ -21,19 +21,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/701/P2.txt",
-      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
-      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+      "sourceHash": "c51904ce66bf847c159e4025392ecb4f83b935b1d4b257f26e017ae46275a6c3",
+      "changeHash": "2677c5e8e7700ddd319474d7f0e1a22972a4633bd2ce31b7bfc30a30588b74d4"
     },
     {
       "id": "P3",
-      "claim": "A ratchet check row without an input flag in its own simple command is rejected with the Goal's detail",
+      "claim": "A ratchet check row without an input flag with a value in its own simple command is rejected with the Goal's detail",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/repo-signals.test.ts -t 'ratchet-baseline rejects a row without an input'",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/701/P3.txt",
-      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
-      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+      "sourceHash": "c51904ce66bf847c159e4025392ecb4f83b935b1d4b257f26e017ae46275a6c3",
+      "changeHash": "2677c5e8e7700ddd319474d7f0e1a22972a4633bd2ce31b7bfc30a30588b74d4"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/701/P4.txt",
-      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
-      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+      "sourceHash": "c51904ce66bf847c159e4025392ecb4f83b935b1d4b257f26e017ae46275a6c3",
+      "changeHash": "2677c5e8e7700ddd319474d7f0e1a22972a4633bd2ce31b7bfc30a30588b74d4"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/701/P5.txt",
-      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
-      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+      "sourceHash": "c51904ce66bf847c159e4025392ecb4f83b935b1d4b257f26e017ae46275a6c3",
+      "changeHash": "2677c5e8e7700ddd319474d7f0e1a22972a4633bd2ce31b7bfc30a30588b74d4"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/701/P6.txt",
-      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
-      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+      "sourceHash": "c51904ce66bf847c159e4025392ecb4f83b935b1d4b257f26e017ae46275a6c3",
+      "changeHash": "2677c5e8e7700ddd319474d7f0e1a22972a4633bd2ce31b7bfc30a30588b74d4"
     },
     {
       "id": "P7",
@@ -76,8 +76,8 @@
       "expectOutput": "ratchet-baseline 1 .*runs ratchet check with --sarif",
       "exitCode": 0,
       "transcript": ".aletha/evidence/701/P7.txt",
-      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
-      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+      "sourceHash": "c51904ce66bf847c159e4025392ecb4f83b935b1d4b257f26e017ae46275a6c3",
+      "changeHash": "2677c5e8e7700ddd319474d7f0e1a22972a4633bd2ce31b7bfc30a30588b74d4"
     }
   ]
 }
