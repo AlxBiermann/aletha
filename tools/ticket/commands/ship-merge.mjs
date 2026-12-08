@@ -20,7 +20,6 @@ import {
   MergeRefusal,
   Refusal,
   ambientLogin,
-  authorLogin,
   gh,
   git,
   gitOk,
@@ -28,7 +27,7 @@ import {
   mergePr,
   readLiveRuleset,
   tail,
-  trustedAuthor,
+  ticketAuthor,
   upsertPr,
 } from "../github.mjs";
 import {
@@ -154,16 +153,6 @@ function shipOverlapTodo({ repo, n, facts, policy }, whoami) {
   return overlapTodo(comments, overlapAuthors(facts, policy.codeOwner, whoami));
 }
 
-/**
- * The author of ticket `n` (`issue` as `gh issue view --json author` reads it) as `shipPlan`
- * takes it: trusted when it is `codeOwner` or the identity `ship` acts as (`overlapAuthors` over
- * `facts` and `whoami`, the set `next` and `start` trust, #735). Pure.
- */
-export function ticketAuthor({ n, issue, facts, codeOwner, whoami }) {
-  const trusted = trustedAuthor(issue, overlapAuthors(facts, codeOwner, whoami));
-  return { number: n, login: authorLogin(issue), trusted };
-}
-
 /** `read` behind a cache: called at most once, on the first call. */
 function once(read) {
   let value;
@@ -278,7 +267,7 @@ function settleAndWait(s) {
   const plan = settlePlan(inputs, repo, s.head, s.facts.kind);
   const settled = shipPrBody(s.parts, plan);
   if (settled !== s.opened) s.pr = upsertPr(repo, s.branch, s.title, settled);
-  if (plan.disarm) cancelOnShip(s, humanCancelReason(inputs.hits, plan.reason));
+  if (plan.disarm) cancelOnShip(s, humanCancelReason(inputs.hits, plan));
   if (plan.arm) {
     inputs.armed = true;
     mergePr(repo, s.pr.number, mergeCallFlags(policy.autoMerge));

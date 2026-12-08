@@ -12,10 +12,11 @@ wrote ship as before (decision on #742: option A).
 - `shipPlan` (`tools/ticket/plan.mjs`) needs the ticket's author on every plan that is not a
   refusal; an untrusted one takes the human path with the reason
   `#<N> was written by @<login>, not by the code owner: a human merges`, put before any protected
-  hits. A missing author counts as untrusted.
+  hits; the plan also carries that line as `author`. A missing author counts as untrusted.
 - `ship` (`tools/ticket/commands/ship-merge.mjs`) judges the author of the issue it already reads
-  with `ticketAuthor`: `trustedAuthor` over `overlapAuthors`, the check `next` and `start` use. It
-  reads the ambient login at most once per ship, for this and the `--allow-overlap` to-do.
+  with `ticketAuthor` (`tools/ticket/github.mjs`, next to `trustedAuthor`): `trustedAuthor` over
+  `overlapAuthors`, the check `next` and `start` use. It reads the ambient login at most once per
+  ship, for this and the `--allow-overlap` to-do.
 - The PR's to-dos name the author: in "Merge by hand …" without protected hits, for example
   "#9 was written by @stranger, not by the code owner: a human merges.", and as its own to-do
   before the file list with them (`tools/ticket/summary.mjs`).
@@ -32,9 +33,10 @@ none
 - Only `ship` checks the author. CI's `protected-paths` check still passes a stranger's PR that
   touches no protected file, so auto-merge enabled on it by anything other than `ship` would merge
   it; #789 makes the check withhold approval for such a ticket.
-- Scope: `tools/ticket/summary.mjs` and `tools/ticket/summary.test.mjs` were added to the issue's
-  Scope (the to-do with protected hits); `tools/ticket/commands/ship.mjs` was dropped, since `ship`
-  already fetched the issue with its author there and the file did not need to change.
+- Scope: `tools/ticket/github.mjs` (`ticketAuthor`), `tools/ticket/summary.mjs` and
+  `tools/ticket/summary.test.mjs` (the to-do with protected hits) were added to the issue's Scope;
+  `tools/ticket/commands/ship.mjs` was dropped, since `ship` already fetched the issue with its
+  author there and the file did not need to change.
 
 ## Untested until merge
 

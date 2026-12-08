@@ -6,7 +6,7 @@ import { humanMergeFiles } from "../gate/checks/protected-paths.mjs";
 import { loadPolicy } from "../lib/policy.mjs";
 import { bypassActors, expectedRulesetFromText } from "../lib/ruleset.mjs";
 import { appActor } from "./actor.mjs";
-import { readLiveRuleset, useActor } from "./github.mjs";
+import { readLiveRuleset, ticketAuthor, useActor } from "./github.mjs";
 import {
   CANCEL_REASONS,
   autoMergeCancelLine,
@@ -18,7 +18,6 @@ import {
 } from "./plan.mjs";
 import { ownerTodos } from "./summary.mjs";
 import { checksState, watchVerdict } from "./wait.mjs";
-import { ticketAuthor } from "./commands/ship-merge.mjs";
 
 const OWNER = "AlxBiermann";
 const APP_SLUG = "aletha-ai-workflow-agent";
@@ -35,7 +34,14 @@ const OWNED = authorOf({ is_bot: false, login: OWNER });
 describe("ship plan", () => {
   const native = { enabled: true, mode: "native" };
   const hit = { file: "tools/x.mjs", pattern: "tools/**" };
-  const human = { path: "human", disarm: true, arm: false, wait: "required", status: "In review" };
+  const human = {
+    path: "human",
+    disarm: true,
+    arm: false,
+    wait: "required",
+    status: "In review",
+    author: null,
+  };
   const fine = { problems: [], error: null };
   const settling = { author: OWNED, armed: false };
   const green = { ...settling, hits: [], autoMerge: native, protectedCheck: "success" };
@@ -64,6 +70,7 @@ describe("ship plan", () => {
       wait: null,
       status: "In progress",
       reason: null,
+      author: null,
     });
     expect(shipPlan({ ...inputs, armed: false })).toMatchObject({
       disarm: false,
@@ -80,6 +87,7 @@ describe("ship plan", () => {
       wait: null,
       status: "In review",
       reason: null,
+      author: null,
     });
     expect(shipPlan({ ...inputs, mergeRefused: false })).toMatchObject({ status: "In progress" });
     expect(shipPlan(inputs)).toMatchObject({ status: "In progress" });
@@ -102,6 +110,7 @@ describe("ship plan", () => {
       wait: null,
       status: "In review",
       reason: null,
+      author: null,
     });
   });
 
@@ -113,6 +122,7 @@ describe("ship plan", () => {
       wait: null,
       status: "In review",
       reason: null,
+      author: null,
     });
     expect(shipPlan({ ...green, armed: true })).toMatchObject({
       path: "read-ruleset",
@@ -160,6 +170,7 @@ describe("ship plan", () => {
       wait: "all",
       status: "In review",
       reason: null,
+      author: null,
     });
     const poll = { enabled: true, mode: "poll" };
     expect(shipPlan({ ...green, autoMerge: poll, ruleset: fine })).toMatchObject({
@@ -191,16 +202,16 @@ describe("ship plan", () => {
       const hits = shipProtectedHits(["packages/core/src/index.ts"], repo, repo);
       expect(hits).toEqual([]);
       const plan = shipPlan({ ...green, hits, author: stranger });
-      expect(plan).toEqual({ ...human, reason });
+      expect(plan).toEqual({ ...human, reason, author: reason });
       expect(todos(plan, hits)[0]).toBe(
         `Merge by hand ("Squash and merge" once the checks are green): ${reason}.`,
       );
-      expect(humanCancelReason(hits, plan.reason)).toBe(reason);
+      expect(humanCancelReason(hits, plan)).toBe(reason);
     });
 
     it("a stranger's ticket goes to a human before the check or the ruleset is read", () => {
       const plan = shipPlan({ ...green, protectedCheck: null, author: stranger });
-      expect(plan).toEqual({ ...human, reason });
+      expect(plan).toEqual({ ...human, reason, author: reason });
     });
 
     it("names the author first, then the protected hits, in the reason and the to-dos", () => {
@@ -234,6 +245,9 @@ describe("ship plan", () => {
     it("a settling plan without the ticket author throws; a refusal needs none", () => {
       const inputs = { hits: [], autoMerge: native, protectedCheck: "success", armed: false };
       expect(() => shipPlan(inputs)).toThrow("the ticket's author is required");
+      expect(() => shipPlan({ ...inputs, author: null })).toThrow(
+        "the ticket's author is required",
+      );
       expect(shipPlan({ ...inputs, refused: true })).toMatchObject({ path: "refuse" });
     });
   });
@@ -309,14 +323,16 @@ describe("cancelled auto-merge line", () => {
   const again = "@AlxBiermann enables it again after approving the new head";
 
   it("protected hits: the human path names the code owner and his next step", () => {
-    const reason = humanCancelReason([{ file: "tools/x.mjs", pattern: "tools/**" }], "ignored");
+    const plan = { reason: "ignored", author: null };
+    const reason = humanCancelReason([{ file: "tools/x.mjs", pattern: "tools/**" }], plan);
     expect(line(reason)).toBe(
       `ship: cancelled auto-merge on PR #225, enabled by the code owner @AlxBiermann: it changes protected paths, so a human merges; ${again}`,
     );
   });
 
   it("a human path without hits gives the first line of the plan's reason, nothing after it", () => {
-    const reason = humanCancelReason([], "ruleset main differs\n  rules.x: missing");
+    const plan = { reason: "ruleset main differs\n  rules.x: missing", author: null };
+    const reason = humanCancelReason([], plan);
     expect(line(reason)).toBe(
       `ship: cancelled auto-merge on PR #225, enabled by the code owner @AlxBiermann: a human merges: ruleset main differs; ${again}`,
     );

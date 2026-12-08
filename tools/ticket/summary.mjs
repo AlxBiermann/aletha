@@ -358,32 +358,14 @@ function hitsTodo(hits) {
   return rest > 0 ? `${files} and ${rest} more under "Protected paths".` : `${files}.`;
 }
 
-const AUTHOR_TAIL = "not by the code owner: a human merges";
-const AUTHOR_HEAD = /^#\d+ was written by /;
-
 /**
- * The reason a ticket by an untrusted author (`shipPlan`'s `author`: `{ number, login, trusted }`)
- * sends its PR to a human, or null for a trusted one.
- */
-export function authorReason(author) {
-  if (author.trusted) return null;
-  const who = author.login === null ? "an unknown author" : `@${author.login}`;
-  return `#${author.number} was written by ${who}, ${AUTHOR_TAIL}`;
-}
-
-/** `line` when it is an `authorReason` line, else null. */
-export function authorLine(line) {
-  return AUTHOR_HEAD.test(line) && line.endsWith(AUTHOR_TAIL) ? line : null;
-}
-
-/**
- * The to-dos that say why a PR with protected hits needs a human: the ticket author's line when
- * the plan's reason starts with it (`mergeTodo` shows it only without hits), then the files.
+ * The to-dos that say why a PR with protected hits needs a human: the ticket author's line
+ * (`plan.author`; `mergeTodo` shows it only without hits), then the files.
  */
 function hitsTodos(plan, hits) {
   if (hits.length === 0) return [];
-  const author = plan.path === "human" ? authorLine(plan.reason.split("\n")[0]) : null;
-  return author === null ? [hitsTodo(hits)] : [`${author}.`, hitsTodo(hits)];
+  const files = hitsTodo(hits);
+  return typeof plan.author === "string" ? [`${plan.author}.`, files] : [files];
 }
 
 /**
