@@ -68,7 +68,8 @@ function harnessStep({ inputs }: StepsInput): Step[] {
 
 /**
  * The check runs come from the workflow: written for GitHub Actions, the user's to place otherwise.
- * A root without `package.json` has no install for it.
+ * A root without `package.json` has no install for it; a root with build tools names itself with
+ * `--root .`, so the command renders their toolchain steps as `init` would have written them.
  */
 function workflowStep({ inputs }: StepsInput): Step {
   const { cli, javascript, detection } = inputs;
@@ -78,9 +79,10 @@ function workflowStep({ inputs }: StepsInput): Step {
     ];
   }
   const installWords = javascript === null ? "" : ` --install ${quote(javascript.install)}`;
+  const rootWords = detection.buildTools.length === 0 ? "" : " --root .";
   return [
     `No GitHub Actions workflow was found, so none was written. The required checks ${CHECK_RUNS} need this workflow as .github/workflows/aletha.yml:`,
-    `${cli} gate workflow --cli ${quote(cli)}${installWords}`,
+    `${cli} gate workflow --cli ${quote(cli)}${installWords}${rootWords}`,
   ];
 }
 

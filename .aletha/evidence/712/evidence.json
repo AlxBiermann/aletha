@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 712,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "init writes setup-node, then setup-java, then the npm installs into the judge of a package.json + pom.xml root",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"workflow toolchain\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/712/P1.txt",
+      "sourceHash": "1e22c2133444dbcbe55ce39a8aaba91f232427eff276f046ff5cf89b2df14f73",
+      "changeHash": "412d24b09ebf4031b44332d133ecf6030676183c71570749d3ddca23ab9a10f3"
+    },
+    {
+      "id": "P2",
+      "claim": "On a Cargo root with --cli the workflow sets up Rust and runs cargo fetch, no npm install, a second run keeps it, and the next step names --root .",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"workflow without package.json\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/712/P2.txt",
+      "sourceHash": "1e22c2133444dbcbe55ce39a8aaba91f232427eff276f046ff5cf89b2df14f73",
+      "changeHash": "412d24b09ebf4031b44332d133ecf6030676183c71570749d3ddca23ab9a10f3"
+    },
+    {
+      "id": "P3",
+      "claim": "A JS-only root's workflow is the same bytes as before and its command names no --root",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"workflow without build tools\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/712/P3.txt",
+      "sourceHash": "1e22c2133444dbcbe55ce39a8aaba91f232427eff276f046ff5cf89b2df14f73",
+      "changeHash": "412d24b09ebf4031b44332d133ecf6030676183c71570749d3ddca23ab9a10f3"
+    },
+    {
+      "id": "P4",
+      "claim": "The init driver passes with the Cargo root's workflow",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "^ok: Rust set up, crates fetched, no npm install$[\\s\\S]*^drive init: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/712/P4.txt",
+      "sourceHash": "1e22c2133444dbcbe55ce39a8aaba91f232427eff276f046ff5cf89b2df14f73",
+      "changeHash": "412d24b09ebf4031b44332d133ecf6030676183c71570749d3ddca23ab9a10f3"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/712/P5.txt",
+      "sourceHash": "1e22c2133444dbcbe55ce39a8aaba91f232427eff276f046ff5cf89b2df14f73",
+      "changeHash": "412d24b09ebf4031b44332d133ecf6030676183c71570749d3ddca23ab9a10f3"
+    }
+  ]
+}

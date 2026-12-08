@@ -34,9 +34,11 @@ export interface InitInputs {
   readonly cli: string;
   /**
    * Null on a root without `package.json`: no script rows, no ratchet, and a workflow without an
-   * install step (its toolchain setup is #680).
+   * npm install step.
    */
   readonly javascript: JavaScriptInputs | null;
+  /** The names at the root, as the detection read them; the workflow's toolchain steps use them. */
+  readonly rootEntries: readonly string[];
   readonly harnesses: readonly StopHookHarness[];
   /** `<owner>/<repo>` on GitHub, or null when neither `--repo` nor the remote `origin` names it. */
   readonly repo: string | null;
@@ -153,6 +155,8 @@ export interface InitSource {
   readonly detection: RepoDetection | RepoDetectionWithoutPackageJson;
   /** The parsed root `package.json`; undefined without one. */
   readonly packageJson: unknown;
+  /** The names of the root's entries, as the detection read them. */
+  readonly entries: readonly string[];
 }
 
 /**
@@ -166,7 +170,7 @@ export function resolveInputs(
   options: InitOptions,
   source: InitSource,
 ): { readonly inputs: InitInputs } | { readonly problems: readonly string[] } {
-  const { root, detection } = source;
+  const { root, detection, entries } = source;
   const named =
     options.harness === undefined
       ? { harnesses: detection.harnesses.map((harness): StopHookHarness => harness.value) }
@@ -182,6 +186,7 @@ export function resolveInputs(
     inputs: {
       cli,
       javascript,
+      rootEntries: entries,
       harnesses: named.harnesses,
       repo: options.repo ?? originRepo(root),
       detection,

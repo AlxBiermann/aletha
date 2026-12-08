@@ -45,6 +45,7 @@ function detectAndResolve(
     root,
     detection: detected.detection,
     packageJson: reading.facts.packageJson?.json,
+    entries: reading.facts.entries,
   });
   if ("problems" in resolved) {
     return { code: 1, out, err: [...refusals(resolved.problems), NOTHING_WRITTEN] };
