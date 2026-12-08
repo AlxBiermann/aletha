@@ -363,6 +363,21 @@ describe("aletha init: the inputs", () => {
     );
   });
 
+  it("writes the build tool rows next to the script rows and the ratchet, as the parser reads them", () => {
+    const dir = repo({ "pom.xml": "<project/>", mvnw: "#!/bin/sh\n" });
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("build tools: maven (pom.xml)");
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(
+      gate.checks.slice(0, 3).map((check) => `${check.id}=${"run" in check ? check.run : ""}`),
+    ).toEqual([
+      "test=npm run test",
+      "maven-verify=./mvnw -B verify",
+      `ratchet=${ratchetCommands({ cli: "npx aletha", eslint: "npx eslint" }).check}`,
+    ]);
+  });
+
   it("writes --cli into every file that calls the CLI", () => {
     const dir = repo({ ".github/workflows/ci.yml": "" });
     runInit({ root: dir, repo: "acme/shop", harness: ALL, cli: " node tools/aletha.mjs " });

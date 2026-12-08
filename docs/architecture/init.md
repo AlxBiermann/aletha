@@ -42,8 +42,9 @@ in common.
    and ssh forms), read only when the root is the top folder of a git work tree, so the remote of
    a repository that merely contains the root is not taken. The script prefix, the ESLint command
    (`<exec> eslint`) and the install command come from `PACKAGE_MANAGERS`, the presets from
-   `presetsForStack`. Refused: an unknown harness name, a `--cli` that is blank or has more than
-   one line, a `--repo` that is not `<owner>/<repo>`.
+   `presetsForStack`, the build tools' gate rows (`buildChecks`) from the `check` of each detected
+   build tool (`BUILD_TOOLS` below). Refused: an unknown harness name, a `--cli` that is blank or
+   has more than one line, a `--repo` that is not `<owner>/<repo>`.
 3. **Plan** (`setup/plan.ts`, `planInit`). Every path below is planned from what is there now; the
    plan holds one action per path (`created`, `updated` or `kept`) or the path's problems.
    Planning reads and writes nothing but the entries it plans.
@@ -211,8 +212,9 @@ never a guessed `npm`. Such a root needs a build tool, or it is refused.
 
 `BUILD_TOOLS` is the build tool table, the shape of `PACKAGE_MANAGERS`, checked in order. Per tool
 it holds the root entries that show it, the first found being the fact (`files`), the manifest a
-lockfile must sit next to (`beside`), and the tools found before it that make the row none
-(`unless`). Only names count: no file is opened.
+lockfile must sit next to (`beside`), the tools found before it that make the row none
+(`unless`), and the tool's row in the first `.aletha/gate.json` (`row`: an `id`, a `run`, and a
+wrapper or lockfile at the root that changes the run). Only names count: no file is opened.
 
 | Tool       | Files, the first found being the fact                                        | Condition                       |
 | ---------- | ---------------------------------------------------------------------------- | ------------------------------- |
@@ -225,8 +227,25 @@ lockfile must sit next to (`beside`), and the tools found before it that make th
 | `composer` | `composer.json`                                                              |                                 |
 | `go`       | `go.mod`, `go.work`                                                          |                                 |
 
+Each detected build tool carries its gate row as `check` (`{ id, run }`), chosen from the root's
+entries: a wrapper at the root pins the tool's version, `Cargo.lock` the crates.
+
+| Tool       | Row id         | Run                                                               |
+| ---------- | -------------- | ----------------------------------------------------------------- |
+| `maven`    | `maven-verify` | `./mvnw -B verify` with `mvnw` at the root, else `mvn -B verify`  |
+| `gradle`   | `gradle-check` | `./gradlew check` with `gradlew` at the root, else `gradle check` |
+| `cargo`    | `cargo-test`   | `cargo test --locked` with `Cargo.lock`, else `cargo test`        |
+| `uv`       | `pytest`       | `uv run pytest`                                                   |
+| `poetry`   | `pytest`       | `poetry run pytest`                                               |
+| `pip`      | `pytest`       | `python -m pytest`                                                |
+| `composer` | `phpunit`      | `vendor/bin/phpunit`                                              |
+| `go`       | `go-test`      | `go test ./...`                                                   |
+
 A root with `package.json` and a build manifest shows both: its JavaScript values as without the
-manifest, and the build tools. `init` sets up only the JavaScript side.
+manifest, and the build tools. `init` sets it up as a JavaScript repository and writes each build
+tool's row into the planned `.aletha/gate.json`, after the script rows and before `ratchet`
+([init-gate.md](init-gate.md)). No build tool gets a ratchet row: that is the stack packs' (#683
+to #687).
 
 ### What is refused
 
@@ -237,7 +256,9 @@ prints each as `init detect: <problem>` and exits 1.
   knows (`package.json`, then the `files` of each `BUILD_TOOLS` row without `beside`).
 - On a root without `package.json`, lockfiles of two build tools next to one manifest (`uv.lock` and
   `poetry.lock` next to `pyproject.toml`): the line names each file with its tool; delete the stale
-  one. With `package.json` the JavaScript values decide setup, and both tools are listed.
+  one. With `package.json` the JavaScript values decide detection, and both tools are listed; setup
+  then refuses `.aletha/gate.json` because both tools' rows have the id `pytest`
+  (`buildChecks.<index>.id: "pytest" repeats the id of another row`): delete the stale lockfile.
 - A `package.json` that is no JSON object, whose `dependencies` or `devDependencies` is no object,
   or whose `packageManager` is no string of printable ASCII characters without spaces (one line per
   key; the value is not printed).

@@ -30,12 +30,14 @@ const REFERENCE = {
 const VERIFY_SKILL = "verify-skill/verify-ok";
 const HOOKS = "init/hooks/.claude/settings.json";
 const CARGO = "init/detect/cargo";
+const MIXED = "init/detect/mixed";
 
 export const fixtures = [
   ...Object.keys(REFERENCE).map((name) => `reference/${name}/package.json`),
   `${VERIFY_SKILL}/SKILL.md`,
   HOOKS,
   `${CARGO}/Cargo.toml`,
+  `${MIXED}/pom.xml`,
 ];
 
 /** What an install or a build leaves in a reference fixture; `init` needs none of it. */
@@ -459,9 +461,69 @@ function driveCargoRoot() {
   if (listing(dir) !== before) throw new DriveFailure("the refused Cargo run wrote something");
 }
 
+/** A copy of the mixed fixture (`package.json`, `package-lock.json`, `pom.xml`) plus `files`. */
+function mixedRepo(files = {}) {
+  const dir = makeTempDir();
+  cpSync(join(FIXTURES, MIXED), dir, { recursive: true });
+  for (const [path, text] of Object.entries(files)) writeFileSync(join(dir, path), text);
+  return dir;
+}
+
+/** Fails the drive unless the rows of the written gate config up to `ratchet` are `expected`. */
+function expectGateRows(label, dir, expected) {
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  const end = checks.findIndex((check) => check.id === "ratchet");
+  const rows = checks
+    .slice(0, end + 1)
+    .map(({ id, run, phase }) => (id === "ratchet" ? `${id} (${phase})` : `${id}=${run}`));
+  console.log(`## ${label}: rows of .aletha/gate.json up to ratchet\n${rows.join("\n")}`);
+  if (end < 0 || rows.join("\n") !== expected.join("\n")) {
+    throw new DriveFailure(`${label}: expected the rows ${JSON.stringify(expected)}`);
+  }
+  console.log("ok\n");
+}
+
+/**
+ * A root with `package.json` and `pom.xml`: the build tool's row after the script rows and before
+ * `ratchet`, `./mvnw` with the wrapper at the root; rival Python lockfiles refuse the gate config.
+ */
+function driveMixedRoot() {
+  const plain = mixedRepo();
+  expect("a root with package.json and pom.xml is set up", initArgs("mixed"), plain, {
+    exit: 0,
+    includes: ["build tools: maven (pom.xml)\n", "created: .aletha/gate.json\n"],
+  });
+  expectGateRows("without mvnw", plain, ["maven-verify=mvn -B verify", "ratchet (static)"]);
+  const manifest = JSON.parse(readFileSync(join(FIXTURES, MIXED, "package.json"), "utf8"));
+  const wrapped = mixedRepo({
+    "package.json": JSON.stringify({ ...manifest, scripts: { test: "node --test" } }),
+    mvnw: "#!/bin/sh\n",
+  });
+  expect("with mvnw and a test script", initArgs("mixed"), wrapped, {
+    exit: 0,
+    includes: ["created: .aletha/gate.json\n"],
+  });
+  expectGateRows("with mvnw and a test script", wrapped, [
+    "test=npm run test",
+    "maven-verify=./mvnw -B verify",
+    "ratchet (static)",
+  ]);
+  const rivals = mixedRepo({ "pyproject.toml": "", "uv.lock": "", "poetry.lock": "" });
+  const before = listing(rivals);
+  expect("uv.lock and poetry.lock next to pom.xml: two pytest rows", initArgs("mixed"), rivals, {
+    exit: 1,
+    includes: [
+      'init: .aletha/gate.json: buildChecks.2.id: "pytest" repeats the id of another row\n',
+      "init: nothing was written\n",
+    ],
+  });
+  if (listing(rivals) !== before) throw new DriveFailure("the refused mixed run wrote something");
+}
+
 export default function drive() {
   for (const [name, stack] of Object.entries(REFERENCE)) driveReference(name, stack);
   driveExisting();
   driveRefusals();
   driveCargoRoot();
+  driveMixedRoot();
 }

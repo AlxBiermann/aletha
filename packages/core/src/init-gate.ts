@@ -57,13 +57,25 @@ export interface RatchetCommandLines {
   readonly eslint: string;
 }
 
-export interface InitialGateInput extends RatchetCommandLines {
+/** A build tool's row of the planned gate, run in phase `exec`: each value one line, not blank. */
+export interface InitialBuildCheck {
+  readonly id: string;
+  readonly run: string;
+}
+
+export interface InitialGateInput {
+  /** The Aletha CLI, for example `pnpm exec aletha`. */
+  readonly cli: string;
+  /** The repository's ESLint, for example `pnpm exec eslint`; without it no `ratchet` row. */
+  readonly eslint?: string;
   /** The script names of the repository's `package.json`. */
   readonly scripts: readonly string[];
   /** The prefix that runs a package script, for example `pnpm run`. */
   readonly run: string;
   /** Whether the ratchet config judges TypeScript files too (`RatchetEslintInput.typescript`). */
   readonly typescript: boolean;
+  /** The build tools' rows, in this order after the script rows; none when absent. */
+  readonly buildChecks?: readonly InitialBuildCheck[];
 }
 
 export interface RatchetEslintInput {
@@ -209,36 +221,68 @@ function builtinChecks(cli: string): InitialGateCheck[] {
   ];
 }
 
-/**
- * The first `.aletha/gate.json` of a repository: one row per script among `lint`, `typecheck` and
- * `test` it has (phase `exec`: they run its code), the `ratchet` row (`static`), then the
- * built-ins `skills`, `corrections`, `feature-map` and `map-drift`. Only the `ratchet` row has an
- * `edit` command (`ratchetEdit`): a package script takes no file list, and a built-in has none.
- * No `budgetSeconds` and no `stop`: the product's defaults apply. Throws an `InitGateError` for a
- * blank or multi-line `run`, `cli` or `eslint`.
- */
-export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
-  const { scripts, run, cli, eslint, typescript } = input;
-  refuse(lineIssues({ run, cli, eslint }));
-  const commands = ratchetCommands({ cli, eslint });
-  const ratchet: InitialGateCheck = {
+/** The `ratchet` row (`static`), the only row with an `edit` command (`ratchetEdit`). */
+function ratchetCheck(lines: RatchetCommandLines, typescript: boolean): InitialGateCheck {
+  const commands = ratchetCommands(lines);
+  return {
     id: "ratchet",
     run: commands.check,
-    edit: ratchetEdit({ cli, eslint }, typescript),
+    edit: ratchetEdit(lines, typescript),
     phase: "static",
     fix: `ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports; no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with \`${commands.update}\``,
   };
-  return {
-    schema: 1,
-    checks: [
-      ...SCRIPT_CHECKS.filter((script) => scripts.includes(script)).map((script) => ({
-        id: script,
-        run: `${run.trim()} ${script}`,
-      })),
-      ratchet,
-      ...builtinChecks(cli.trim()),
-    ],
-  };
+}
+
+/**
+ * One issue per build row whose `id` or `run` is blank or more than one line, and per `id` that
+ * repeats one of `taken` (the other rows' ids) or an earlier build row's.
+ */
+function buildCheckIssues(
+  buildChecks: readonly InitialBuildCheck[],
+  taken: readonly string[],
+): string[] {
+  const ids = new Set(taken);
+  return buildChecks.flatMap(({ id, run }, index) => {
+    const key = `buildChecks.${String(index)}`;
+    const issues = lineIssues({ [`${key}.id`]: id, [`${key}.run`]: run });
+    const trimmed = id.trim();
+    if (trimmed !== "" && ids.has(trimmed)) {
+      issues.push(`${key}.id: ${JSON.stringify(trimmed)} repeats the id of another row`);
+    }
+    ids.add(trimmed);
+    return issues;
+  });
+}
+
+/**
+ * The first `.aletha/gate.json` of a repository: one row per script among `lint`, `typecheck` and
+ * `test` it has, then the build tools' rows as given (both phase `exec`: they run its code), the
+ * `ratchet` row (`static`) when `eslint` is given, then the built-ins `skills`, `corrections`,
+ * `feature-map` and `map-drift`. Only the `ratchet` row has an `edit` command: a package script
+ * and a build tool take no file list, and a built-in has none. No `budgetSeconds` and no `stop`:
+ * the product's defaults apply. Throws an `InitGateError` for a blank or multi-line `run`, `cli`
+ * or `eslint`, and for a build row whose `id` or `run` is blank or more than one line or whose
+ * `id` repeats another row's.
+ */
+export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
+  const { scripts, run, cli, eslint, typescript, buildChecks = [] } = input;
+  refuse(lineIssues({ run, cli, ...(eslint === undefined ? {} : { eslint }) }));
+  const scriptChecks = SCRIPT_CHECKS.filter((script) => scripts.includes(script)).map((script) => ({
+    id: script,
+    run: `${run.trim()} ${script}`,
+  }));
+  const tail = [
+    ...(eslint === undefined ? [] : [ratchetCheck({ cli, eslint }, typescript)]),
+    ...builtinChecks(cli.trim()),
+  ];
+  refuse(
+    buildCheckIssues(
+      buildChecks,
+      [...scriptChecks, ...tail].map(({ id }) => id),
+    ),
+  );
+  const buildRows = buildChecks.map((check) => ({ id: check.id.trim(), run: check.run.trim() }));
+  return { schema: 1, checks: [...scriptChecks, ...buildRows, ...tail] };
 }
 
 function isInitPreset(preset: string): preset is InitPreset {

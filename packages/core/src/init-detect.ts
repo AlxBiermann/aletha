@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { InitialBuildCheck } from "./init-gate.ts";
 
 /**
  * Detection for `aletha init` (J1 step 1): what a repository is, decided from what the caller read
@@ -102,22 +103,66 @@ interface BuildTool {
   readonly beside: string | null;
   /** The tools found before it that make this row none: `pip` is Python without a lockfile. */
   readonly unless: readonly BuildToolName[];
+  /**
+   * The tool's row in the first `.aletha/gate.json` (phase `exec`): `id` and `run`, or the run of
+   * `instead` when the root has its entry.
+   */
+  readonly row: InitialBuildCheck & { readonly instead?: readonly [entry: string, run: string] };
 }
 
-/** The build tool table. Two rows with the same `beside` are rival lockfiles of one manifest. */
+/**
+ * The build tool table. Two rows with the same `beside` are rival lockfiles of one manifest. A
+ * wrapper at the root (`mvnw`, `gradlew`) pins the tool's version, and `Cargo.lock` the crates.
+ */
 const BUILD_TOOLS: Readonly<Record<BuildToolName, BuildTool>> = {
-  maven: { files: ["pom.xml"], beside: null, unless: [] },
+  maven: {
+    files: ["pom.xml"],
+    beside: null,
+    unless: [],
+    row: { id: "maven-verify", run: "mvn -B verify", instead: ["mvnw", "./mvnw -B verify"] },
+  },
   gradle: {
     files: ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"],
     beside: null,
     unless: [],
+    row: { id: "gradle-check", run: "gradle check", instead: ["gradlew", "./gradlew check"] },
   },
-  cargo: { files: ["Cargo.toml"], beside: null, unless: [] },
-  uv: { files: ["uv.lock"], beside: "pyproject.toml", unless: [] },
-  poetry: { files: ["poetry.lock"], beside: "pyproject.toml", unless: [] },
-  pip: { files: ["pyproject.toml", "requirements.txt"], beside: null, unless: ["uv", "poetry"] },
-  composer: { files: ["composer.json"], beside: null, unless: [] },
-  go: { files: ["go.mod", "go.work"], beside: null, unless: [] },
+  cargo: {
+    files: ["Cargo.toml"],
+    beside: null,
+    unless: [],
+    row: { id: "cargo-test", run: "cargo test", instead: ["Cargo.lock", "cargo test --locked"] },
+  },
+  uv: {
+    files: ["uv.lock"],
+    beside: "pyproject.toml",
+    unless: [],
+    row: { id: "pytest", run: "uv run pytest" },
+  },
+  poetry: {
+    files: ["poetry.lock"],
+    beside: "pyproject.toml",
+    unless: [],
+    row: { id: "pytest", run: "poetry run pytest" },
+  },
+  pip: {
+    files: ["pyproject.toml", "requirements.txt"],
+    beside: null,
+    unless: ["uv", "poetry"],
+    row: { id: "pytest", run: "python -m pytest" },
+  },
+  composer: {
+    files: ["composer.json"],
+    beside: null,
+    unless: [],
+    row: { id: "phpunit", run: "vendor/bin/phpunit" },
+  },
+  go: {
+    files: ["go.mod", "go.work"],
+    beside: null,
+    unless: [],
+    row: { id: "go-test", run: "go test ./..." },
+  },
 };
 
 /** The manifests `init detect` knows: `package.json`, then each build tool's. */
@@ -187,10 +232,13 @@ const CI_SYSTEMS: readonly {
   },
 ];
 
+/** A detected build tool and its row in the first `.aletha/gate.json`. */
+type DetectedBuildTool = Detected<BuildToolName> & { readonly check: InitialBuildCheck };
+
 /** What `init` found at any root it knows. */
 interface RootDetection {
-  /** Sorted by name; empty when the root shows no build tool. */
-  readonly buildTools: readonly Detected<BuildToolName>[];
+  /** Sorted by name, each with its gate row; empty when the root shows no build tool. */
+  readonly buildTools: readonly DetectedBuildTool[];
   /** Sorted by name; empty when the root shows no harness. */
   readonly harnesses: readonly Detected<RepoHarness>[];
   readonly ci: Detected<RepoCi>;
@@ -340,20 +388,21 @@ function ciOf(facts: RepoFacts): Detected<RepoCi> {
   return { value: "none", fact: null };
 }
 
-/** A build tool found, and the root entry that shows it. */
-type FoundBuildTool = Detected<BuildToolName> & { readonly fact: string };
+/** A build tool found, the root entry that shows it, and its row chosen from the root's entries. */
+type FoundBuildTool = DetectedBuildTool & { readonly fact: string };
 
 /** The build tools the root's entries show, sorted by name. */
 function buildToolsOf(entries: ReadonlySet<string>): FoundBuildTool[] {
   const found: FoundBuildTool[] = [];
   for (const name of BUILD_TOOL_NAMES) {
-    const { files, beside, unless } = BUILD_TOOLS[name];
+    const { files, beside, unless, row } = BUILD_TOOLS[name];
     const file = files.find((entry) => entries.has(entry));
     const besideFound = beside === null || entries.has(beside);
     if (file === undefined || !besideFound || found.some((tool) => unless.includes(tool.value))) {
       continue;
     }
-    found.push({ value: name, fact: file });
+    const run = row.instead && entries.has(row.instead[0]) ? row.instead[1] : row.run;
+    found.push({ value: name, fact: file, check: { id: row.id, run } });
   }
   return found.sort((a, b) => (a.value < b.value ? -1 : Number(a.value > b.value)));
 }
