@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -193,6 +192,9 @@ describe("aletha usage record with omp subagent sessions", () => {
     sub("other-repo", { cwd: repo, calls: [root] });
     sub("before", { cwd: main, start: LONG_AGO, calls: [root] });
     ompSession(home, `${PARENT}.jsonl`, "s-orchestrator", { cwd: main, calls: [root] });
+    // Ran in this work tree, but the first work tree it named is ticket 74's.
+    const here = "-aletha-worktrees-7/s-7/Moved.jsonl";
+    ompSession(home, here, "s-moved", { cwd: root, calls: [`${other}/src`, `${root}/src`] });
     // The control: a subagent of ticket 74's worktree whose first named work tree is this one.
     ompSession(home, "-aletha-worktrees-74/s-74/Helper.jsonl", "s-control", {
       cwd: other,
@@ -201,6 +203,9 @@ describe("aletha usage record with omp subagent sessions", () => {
 
     expect(record(root, home)).toMatchObject({ exitCode: 0, stderr: "" });
     expect(sessionsOf(readFileSync(join(root, BUNDLE_USAGE), "utf8"))).toEqual(["omp:s-control"]);
-    expect(existsSync(join(other, BUNDLE_USAGE))).toBe(false);
+    // Each counts for the work tree it named first, and for that one only.
+    expect(record(other, home)).toMatchObject({ exitCode: 0, stderr: "" });
+    const there = readFileSync(join(other, ".aletha/evidence/74/usage.jsonl"), "utf8");
+    expect(sessionsOf(there).sort()).toEqual(["omp:s-moved", "omp:s-other-first"]);
   });
 });
