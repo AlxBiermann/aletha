@@ -74,7 +74,9 @@ line and rule: a symlink out of the folder, missing `app.mjs`, missing `features
 map, a renamed folder, a description without `Use when`, a missing `## Cleanup`, a placeholder,
 a map without `## Gotchas`, a map without driver, a driver without map, a stray file in
 `drivers/`, a table line and a map name in the README, a module in `lib/` and a dotfile module in
-`drivers/`, and the four protected names. A last case with four problems asserts the whole
+`drivers/`, and the four protected names. A case with toolchain version files asserts the whole
+output: `.tool-versions` and `references/.python-version` refused, `.nvmrc` and
+`references/.node-version` allowed, 2 findings. A last case with four problems asserts the whole
 output: grouped order, one line each, the count. The record
 cases: `--require-verified` refuses the draft fixture, a hand-set `status: verified` is refused,
 then a copy whose driver is replaced by one without a browser is recorded with
