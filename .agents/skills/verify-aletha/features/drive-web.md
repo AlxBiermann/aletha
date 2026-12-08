@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/verify/**"
   - "packages/core/src/video-chapters*"
   - "fixtures/drive/web/**"
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -94,9 +94,11 @@ status: verified
   the file exists; a refused or file-less screenshot removes the directories it created.
 - Options follow the action: `--session <name>` (default `aletha`) and `--name` match
   `^[a-z0-9][a-z0-9-]{0,62}$`; `--out <dir>` defaults to `.aletha/.cache/drive/<session>/` under
-  the git top level (the nearest ancestor with `.git`), else under the working directory. An
-  unknown action, a missing argument or a bad option value exits 1 without spawning Playwright
-  (commander's `error: …` line for the first two).
+  the git top level (the nearest ancestor with `.git`), else under the working directory; an
+  `--out` with a control character (a line break among them) is refused with
+  `drive web: --out takes a path without control characters, got "<value>"`, since the paths below
+  it are printed one per line (#766). An unknown action, a missing argument or a bad option value
+  exits 1 without spawning Playwright (commander's `error: …` line for the first two).
 - Playwright failures exit 1 with exactly one line `drive web: <cause>; <fix>`, never a stack
   trace: a target that matches nothing names `aletha drive web snapshot` (checked first, so a
   target text such as `text=Shop is not open` stays a target failure); a session that is not open
