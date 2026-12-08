@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 740,
+  "reviewer": "omp task Review740",
+  "changedHash": "37fed9212dce64b35e14bdace9c5f9d9530e9503ad8377905a4b52f2db9164f5",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard-rules.mjs",
+      "line": 248,
+      "summary": "The GraphQL check only fires when the endpoint is exactly `graphql`, so `gh api /graphql -f query='{…comments…}'`, `gh api https://api.github.com/graphql …`, `graphql/` and `/graphql -F query=@file|--input` are all allowed, yet gh sends them as GraphQL POSTs (confirmed with real gh); fix it by matching endpoints like /^(https?:\\/\\/[^/]+)?\\/?(api\\/)?graphql\\/?([?#].*)?$/ and adding those forms to `commentReadForms`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/740/summary.md",
+      "line": null,
+      "summary": "The summary (and the matching sentence in docs/architecture/harness-guard.md) says the guard now denies 'every other way' to read comments with gh, which is untrue while the `/graphql` spelling gets through; it becomes true once that bypass is fixed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard-rules.mjs",
+      "line": 78,
+      "summary": "Endpoints or queries built from shell variables (`gh api \"repos/o/r/issues/5/$C\"`, `gh api graphql -f query=\"$Q\"`) are allowed, although checklist item 4 asks new rules to cover variable-built forms; deny a `gh api` endpoint or `query=` value that the shell still expands (as `isExpanded` already does for auth), or state the gap in harness-guard.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 246,
+      "summary": "`checkHttp` already inspects curl and wget URLs for API merges, but `curl https://api.github.com/repos/o/r/issues/5/comments` is allowed; either run `COMMENT_ENDPOINT` there too or say in harness-guard.md that the comment denial covers gh only.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard-rules.mjs",
+      "line": 76,
+      "summary": "Commit comments (`gh api repos/o/r/comments`, `repos/o/r/commits/<sha>/comments`) are also text from anyone and are allowed; add `comments` after `repos/<o>/<r>/` and `commits/<sha>/` to the endpoint regex, or name them as out of scope.",
+      "resolution": "fixed"
+    }
+  ]
+}

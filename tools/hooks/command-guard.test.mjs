@@ -662,6 +662,95 @@ const allowed = [
   "timeout 5>/tmp/out node tools/ticket.mjs ship",
 ];
 
+// Reads of issue and pull-request comments, reviews and the timeline (#740), each form also
+// behind `sh -c`, `xargs` and `npx`.
+const commentReadForms = [
+  "gh issue view 5 --comments",
+  "gh issue view 5 -c",
+  "gh pr view 12 --comments",
+  "gh pr view -wc 12",
+  "gh issue view 5 --json comments",
+  "gh issue view 5 --json=body,comments",
+  "gh pr view 12 --json title,reviews",
+  "gh pr view 12 --json latestReviews --jq .",
+  "gh issue list --json number,comments",
+  "gh pr list --json=reviews",
+  "gh pr status --json comments",
+  "gh issue status --json comments",
+  "gh api repos/o/r/issues/comments",
+  "gh api repos/o/r/issues/comments/9",
+  "gh api repos/o/r/issues/5/comments",
+  "gh api /repos/o/r/issues/5/comments?per_page=100",
+  "gh api https://api.github.com/repos/o/r/issues/5/timeline",
+  "gh api repos/o/r/comments",
+  "gh api repos/o/r/commits/abc123/comments",
+  "gh api repos/o/r/comments/7",
+  "gh api repos/{owner}/{repo}/issues/5/timeline",
+  "gh api repos/o/r/pulls/comments",
+  "gh api repos/o/r/pulls/12/comments",
+  "gh api --paginate repos/o/r/pulls/12/reviews",
+  "gh api -X POST repos/o/r/issues/5/comments -f body=x",
+  'gh api graphql -f query=\'query { repository(owner: "o", name: "r") { issue(number: 5) { comments(last: 9) { nodes { body } } } } }\'',
+  'gh api graphql --raw-field=query=\'{ repository(owner: "o", name: "r") { pullRequest(number: 1) { reviews(first: 5) { nodes { body } } } } }\'',
+  "gh api graphql -F query='{ node(id: \"x\") { ... on Issue { timelineItems(first: 9) { totalCount } } } }'",
+  "gh api graphql -F query=@q.graphql",
+  "gh api graphql --field=query=@-",
+  "gh api graphql --input q.json",
+  "gh api /graphql -f query='{ viewer { issueComments(first: 5) { nodes { body } } } }'",
+  "gh api graphql/ -F query=@q.graphql",
+  "gh api /graphql --input q.json",
+  "gh api https://api.github.com/graphql -F query=@q.graphql",
+  "gh api https://ghe.example.com/api/graphql --input -",
+  'gh api api/graphql -f query=\'{ repository(owner: "o", name: "r") { pullRequest(number: 1) { reviews(first: 1) { totalCount } } } }\'',
+  'gh api "repos/o/r/issues/5/$C"',
+  "gh api repos/o/r/issues/5/$(echo comments)",
+  "gh api repos/o/r/issues/5/{comments,labels}",
+  'gh api graphql -f query="$Q"',
+  "gh api /graphql -F query=`cat q.graphql`",
+  'gh api graphql --raw-field=query="$Q"',
+];
+const commentReads = commentReadForms.flatMap((cmd) => [
+  cmd,
+  `sh -c ${JSON.stringify(cmd)}`,
+  `echo 5 | xargs ${cmd}`,
+  `npx ${cmd}`,
+]);
+commentReads.push(
+  "timeout 5 gh issue view 5 --comments",
+  "eval 'gh pr view 1 --comments'",
+  "node tools/evidence.mjs run P1 x -- 'gh api repos/o/r/issues/5/comments'",
+  "node tools/identity/app-token.mjs exec -- gh issue view 5 --json comments",
+  "gh -R o/r issue view 5 --comments",
+  "curl -s https://api.github.com/repos/o/r/issues/5/comments",
+  "curl --url https://api.github.com/repos/o/r/pulls/12/reviews -H 'Accept: application/json'",
+  "wget -qO- https://api.github.com/repos/o/r/commits/abc/comments",
+);
+// Calls that write comments or read no comment text stay allowed.
+const commentFree = [
+  "gh issue comment 5 --body 'done'",
+  "gh issue comment 5 --body-file /tmp/c.md",
+  "gh pr comment 12 --body 'see comments above'",
+  "gh issue view 5 --json body",
+  "gh issue view 5 --json body --jq .body",
+  "gh pr view 12 --json reviewDecision,statusCheckRollup",
+  "gh issue view 5",
+  "gh pr view 12",
+  "gh issue list --search comments",
+  "gh pr list --json number,title --search 'review comments'",
+  "gh api repos/o/r/issues/5",
+  "gh api repos/o/r/pulls/12",
+  "gh api 'search/issues?q=comments'",
+  "gh api graphql -f query='query { viewer { login } }'",
+  'gh api graphql -f query=\'query($n: Int!) { repository(owner: "o", name: "r") { issue(number: $n) { title } } }\' -F n=5',
+  "gh api /graphql -f query='{ viewer { login } }'",
+  "gh api graphql --raw-field=query='query($n: Int!) { viewer { login } }' -F n=1",
+  'gh api "repos/o/r/issues/5"',
+  "gh api 'repos/o/r/issues/5/{comments,labels}x' --jq .",
+  "curl -s https://api.github.com/repos/o/r/issues/5",
+  "node tools/ticket.mjs answers 5",
+  "node tools/evidence.mjs run P1 x -- node tools/ticket.mjs answers 5",
+];
+
 describe("checkCommand", () => {
   it.each(forbidden)("forbids %s", (cmd) => {
     const verdict = checkCommand(cmd);
@@ -670,6 +759,20 @@ describe("checkCommand", () => {
   });
 
   it.each(allowed)("allows %s", (cmd) => {
+    expect(checkCommand(cmd)).toEqual({ allowed: true, reason: null });
+  });
+});
+
+describe("issue and PR comments", () => {
+  it.each(commentReads)("denies reading comments: %s", (cmd) => {
+    const verdict = checkCommand(cmd);
+    expect(verdict.allowed).toBe(false);
+    expect(verdict.reason).toContain("node tools/ticket.mjs answers <N>");
+  });
+});
+
+describe("comment-free gh calls", () => {
+  it.each(commentFree)("allows %s", (cmd) => {
     expect(checkCommand(cmd)).toEqual({ allowed: true, reason: null });
   });
 });

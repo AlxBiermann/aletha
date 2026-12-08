@@ -82,6 +82,7 @@ skills, not here.
 | PRs touching protected paths or anything outside `agentPaths` wait for the code owner or a human merge                                                                      | `ci:protected-paths` `gate:codeowners` `.github/CODEOWNERS` `.github/ruleset-main.json` `tools/ticket.mjs` |
 | `ship` arms auto-merge only on the ruleset in `.github/ruleset-main.json`                                                                                                   | `ci:ruleset-drift` `tools/ticket.mjs`                                                                      |
 | Repository settings and the `main` ruleset change only through `tools/setup/github.mjs` run by the owner                                                                    | `hook:command-guard` `.github/repo-settings.json`                                                          |
+| Agents read issue and PR comments only through `node tools/ticket.mjs answers`                                                                                              | `hook:command-guard`                                                                                       |
 | Only Ready tickets with closed blockers and no Scope overlap with work in flight start (`--allow-overlap` records why); at most `wip.maxInProgress` (`.aletha/policy.json`) | `tools/ticket.mjs`                                                                                         |
 
 ## Protected paths
