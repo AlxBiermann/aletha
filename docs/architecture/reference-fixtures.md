@@ -33,7 +33,9 @@ followed.
   gets, no secret and no cache, and they cannot change what is installed. No fixture holds another
   protected name (`tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `AGENTS.md`, `CLAUDE.md`,
   `CODEOWNERS`, a folder named `scripts`), so the apps are JavaScript, with browser code and JSX in
-  `.jsx` files (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build
+  `.jsx` files (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`), with
+  one exception: Angular's compiler needs TypeScript and a `tsconfig.json`, so that fixture's
+  `tsconfig.json` needs the owner too (**Angular** below). Build
   output stays git-ignored, in a folder named `dist/`: the root `.gitignore`, `.prettierignore`
   and ESLint config skip it at any depth, while a `.gitignore` inside the fixture would hide other
   build output from git only (the gate's `format` reads the root `.prettierignore` alone, ESLint's
@@ -230,3 +232,31 @@ followed.
   records are their evidence; the gate only lints the folder and its records
   (`verify lint --require-verified`). All drives so far ran on macOS: the start under
   `xvfb-run` on Linux is unproven until the `fixtures` job drives this skill (#375).
+- **Angular** (#812). `fixtures/reference/angular/` is the app built with Angular 22.3
+  (`@angular/core` 22.3.2, `@angular/build` and `@angular/cli` 22.3.0, TypeScript 6.0): standalone
+  components with signals, no zone.js (`provideZonelessChangeDetection()`), no router, no SSR, no
+  tests. Its stack-only part is in its components: the root component's template is the external
+  file `src/app/app.component.html` (Prettier formats it with its `angular` parser, which it picks
+  only for `*.component.html`), the todo list is a child component with an inline `template:`,
+  the control flow is `@if`/`@for`, the counter's label a `computed()`, and the dark-mode setting
+  is written in an `effect()`. Its browser code is TypeScript in `.ts` files, which root ESLint
+  does not lint (it lints `.ts` only under `packages/` and at the root), so `lint` sees only
+  `smoke.mjs`. **It needs the owner on more files than the others:** besides the manifest,
+  workspace file and lockfile, its `tsconfig.json` is a protected name (`**/tsconfig*.json`);
+  `angular.json`, the sources and `smoke.mjs` stay agent paths. The Angular CLI refuses to start
+  on Node.js older than 22.22.3 or 24.15.0. `angular.json` turns off analytics
+  (`cli.analytics: false`) and the build cache (`cli.cache.enabled: false`, so no
+  `.angular/cache/`, which the root `.gitignore` and `.prettierignore` do not skip), and
+  `smoke.mjs` sets `NG_CLI_ANALYTICS=false` for every `ng` process; the build writes only under
+  `dist/` (`dist/browser/` holds the app). The `reference-angular` driver runs `ng build` with a
+  network recorder preloaded and checks that it opened no connection beyond the loopback
+  interface and left nothing new for git. Its lockfile holds 378 packages over all platforms
+  (232 install on macOS). Four have an install script: `esbuild` (`postinstall`, which checks
+  the binary of its optional platform package), `lmdb`, `msgpackr-extract` and `@parcel/watcher`
+  (`install`, each with a `binding.gyp`, falling back to a native build only where no prebuilt
+  binary fits); the workspace file sets `allowBuilds` to `false` for all four, because pnpm 11
+  stops a plain `pnpm install` with `ERR_PNPM_IGNORED_BUILDS` until each is decided, and the build
+  succeeds after `install --frozen-lockfile --ignore-scripts`. Angular has no preview server, so
+  its smoke builds with `ng build` and serves `dist/browser/` from a `node:http` server on
+  `127.0.0.1` at a free port; the build and smoke took about 1.3 s on macOS, well within the
+  60 s timeout.
