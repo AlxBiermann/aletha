@@ -13,16 +13,21 @@ How such a repository gets the CLI by default is still the owner's decision in #
   and `init: nothing was written`, exit 1.
 - With `--cli` it writes the same files as on a JavaScript root, except: `.aletha/gate.json` holds
   the build tools' rows and the built-ins (no script rows, no `ratchet`), no
-  `eslint.config.ratchet.mjs` is written, and `.github/workflows/aletha.yml` has no install step.
+  `eslint.config.ratchet.mjs` is written, `.github/workflows/aletha.yml` has no install step, and
+  Claude Code and omp get the stop hook without the edit hook, since no gate row takes edited
+  files (`hooks: claude: stop hook in .claude/settings.json; no edit hook: …`).
 - On such a root the next steps and the `AGENTS.md` text name no ESLint, plugin or ratchet
   baseline, and the `gate workflow` next step has no `--install`. A second run keeps every file.
 - Every refusal of an option (`--harness`, `--cli`, `--repo`) now ends with
-  `init: nothing was written`, like the refusals of a planned path.
-- `initialGateConfig` in `@aletha/core` takes `run` as optional: without it the gate has no script
-  rows.
+  `init: nothing was written`, like the refusals of a planned path. The example in the refusal of
+  a blank `--cli` is now `"npx --yes aletha@<version>"`.
+- An empty folder is refused with the detection's line, which names every manifest `init` now
+  sets up (`package.json`, `pom.xml`, `Cargo.toml`, …), instead of naming only `package.json`.
+- `initialGateConfig` in `@aletha/core` takes the scripts as one optional input
+  `scripts: { names, run }`: without it the gate has no script rows.
 - `aletha init --help` says that `--cli` is required on a root without `package.json`.
-- `docs/architecture/init.md`, `docs/architecture/init-gate.md`, the feature map `init` and its
-  driver describe and drive it.
+- `docs/architecture/init.md`, `docs/architecture/init-gate.md`, the feature maps `init`,
+  `init-detect` and `level`, and the `init` driver describe and drive it.
 
 ## After merge
 
@@ -30,10 +35,14 @@ none
 
 ## Risks and deviations
 
-- Files added to the ticket's Scope: `packages/cli/src/init/index.ts` (the `--cli` help),
-  `packages/core/src/init-gate.ts` and `packages/core/src/init-gate.test.ts` (`initialGateConfig`
-  needed `run` even with no script rows, so `run` became optional), and
-  `docs/architecture/init-gate.md`, which documents that input.
+- Files added to the ticket's Scope: `packages/cli/src/init/index.ts` (the `--cli` help);
+  `packages/core/src/init-gate.ts`, `docs/architecture/init-gate.md` and the tests that call
+  `initialGateConfig` (`packages/core/src/init-gate.test.ts`,
+  `packages/core/src/repo-signals.test.ts`, `packages/cli/src/level/level.test.ts`,
+  `packages/cli/src/init/gate-plan.test.ts`), because its scripts input became
+  `scripts: { names, run }`; `packages/core/src/init-detect.ts` (a comment on the no-manifest
+  line, which `init` now prints as it is); and the maps `init-detect` and `level`, which cover
+  changed files.
 - The line `init: nothing was written` now also follows the refusal of a `--harness`, `--cli` or
   `--repo` value; before, only the refusals of a planned path ended with it.
 - The written workflow does not set up the build tool's toolchain (Rust, Java, …) yet; its judge
