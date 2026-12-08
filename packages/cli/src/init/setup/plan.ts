@@ -204,14 +204,15 @@ function planRatchetConfig(root: string, { javascript }: InitInputs): Planned[] 
 
 /**
  * The workflow only for a repository on GitHub Actions; any other gets it from `gate workflow`.
- * Its judge sets up the toolchains of the detected build tools, rivals included, from the root's
- * names, as `gate workflow --root` renders them. Without an install (no `package.json`) the judge
- * installs no npm dependencies.
+ * Its judge sets up the toolchains of the detected build tools from the root's names, as
+ * `gate workflow --root` renders them; a tool whose lockfile has a rival gets none, as it gets no
+ * gate row (the stale lockfile's install would fail the job before the gate). Without an install
+ * (no `package.json`) the judge installs no npm dependencies.
  */
 function planWorkflow(root: string, inputs: InitInputs): Planned[] {
   const { detection, cli, javascript, rootEntries } = inputs;
   if (detection.ci.value !== "github-actions") return [];
-  const buildTools = detection.buildTools.map(({ value }) => value);
+  const buildTools = detection.buildTools.flatMap(({ value, rival }) => (rival ? [] : [value]));
   const content = () =>
     renderGateWorkflow({ cli, install: javascript?.install, buildTools, rootEntries });
   return [planFile(root, { path: WORKFLOW_PATH, content })];

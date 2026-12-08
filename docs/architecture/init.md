@@ -83,7 +83,8 @@ GitHub remote is refused with `init: .aletha/policy.json: … pass --repo <owner
 `install` in the workflow is the manager's install command from `PACKAGE_MANAGERS`; for pnpm and
 Yarn it is prefixed with `corepack enable && `, since the runner image has neither, and a
 `packageManager` field that names Yarn 1 gets `yarn install --frozen-lockfile --ignore-scripts`.
-`buildTools` are the detected build tools, rival lockfiles' tools included, and `rootEntries` the
+`buildTools` are the detected build tools without those whose lockfile has a rival (the stale
+lockfile's install would fail the judge before the gate, as they get no gate row), and `rootEntries` the
 names the detection read at the root, so the workflow's judge sets up each build tool's toolchain
 after Node and fetches its dependencies in `pr/` after the npm installs, exactly as
 `gate workflow --root .` renders it ([gate-workflow.md](gate-workflow.md)). A root without build
@@ -274,7 +275,7 @@ A root with `package.json` and a build manifest shows both: its JavaScript value
 manifest, and the build tools. `init` sets it up as a JavaScript repository and writes each build
 tool's row into the planned `.aletha/gate.json`, after the script rows and before `ratchet`
 ([init-gate.md](init-gate.md)). No build tool gets a ratchet row: that is the stack packs' (#683
-to #687). Rival Python lockfiles get no row; the detection's `rivalLockfiles` names both files,
+to #687). Rival Python lockfiles get no row and no toolchain in the workflow; the detection's `rivalLockfiles` names both files,
 and `init` prints it as a next step: delete the stale one, then add the remaining tool's row.
 
 ### What is refused

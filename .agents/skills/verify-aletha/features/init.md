@@ -85,7 +85,7 @@ status: verified
   steps nor the `AGENTS.md` text name ESLint, the plugin or the ratchet's baseline (`gate workflow`
   without `--install`; the gate step names only `feature-map` and `map-drift` as red). A root with
   `package.json` and a build manifest is set up as one without the manifest, rival Python
-  lockfiles included, and its `.aletha/gate.json` gets each build tool's row (`maven-verify`
+  lockfiles included (their tools get no row and no toolchain step), and its `.aletha/gate.json` gets each build tool's row (`maven-verify`
   running `./mvnw -B verify` with `mvnw` at the root, else `mvn -B verify`; `gradle-check`,
   `cargo-test`, `pytest`, `phpunit`, `go-test`), phase `exec`, after the script rows and before
   `ratchet`; no build tool gets a ratchet row. Rival Python lockfiles (`uv.lock` and `poetry.lock`
