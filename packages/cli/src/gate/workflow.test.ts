@@ -382,4 +382,93 @@ describe("aletha gate workflow", () => {
     expect(unknown.stdout).toBe("");
     expect(unknown.stderr).toContain("unknown option '--runner'");
   });
+
+  it("--root takes the build tools and names of a directory: a Go root gets its toolchain", () => {
+    expect(workflowCommand("--cli", CLI, "--root", "fixtures/gate-workflow/go")).toEqual({
+      code: 0,
+      stdout: renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.mod"] }),
+      stderr: "",
+    });
+    // No build tool, or one without a toolchain row yet: the file of no build tools.
+    for (const root of ["harnesses", "no-manifest", "mixed", "cargo"]) {
+      const result = workflowCommand("--cli", CLI, "--root", `fixtures/init/detect/${root}`);
+      expect(result).toEqual({ code: 0, stdout: WITHOUT_INSTALL, stderr: "" });
+    }
+  });
+
+  it("--root refuses what is not a directory and the build tools the detection refuses", () => {
+    for (const root of ["fixtures/gate-workflow/missing", "fixtures/gate-workflow/go/go.mod"]) {
+      expect(workflowCommand("--cli", CLI, "--root", root)).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `gate workflow: --root: ${root} is not a directory\n`,
+      });
+    }
+    expect(
+      workflowCommand("--cli", CLI, "--root", "fixtures/init/detect/two-python-locks"),
+    ).toEqual({
+      code: 1,
+      stdout: "",
+      stderr:
+        "gate workflow: uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one\n",
+    });
+  });
+});
+
+describe("the rendered workflow with every toolchain row", () => {
+  const EVERY = ["maven", "gradle", "cargo", "uv", "poetry", "pip", "composer", "go"];
+  const TOOLED = [INSTALL, undefined].map((install) =>
+    renderGateWorkflow({ cli: CLI, install, buildTools: EVERY, rootEntries: ["go.mod"] }),
+  );
+  // The parser drops the tag comment: the comments are read from the lines (`usesLines`).
+  const NODE_ONLY = new Set(
+    (["judge", "publish"] as const).flatMap((id) =>
+      job(WITH_INSTALL, id).steps.flatMap((step) => step.uses ?? []),
+    ),
+  );
+  /** The toolchain steps of `steps`: a setup action no plain rendering has, an install per tool. */
+  const toolchainSteps = (steps: Step[]) =>
+    steps.filter(
+      (step) =>
+        (step.uses !== undefined && !NODE_ONLY.has(step.uses)) ||
+        step.name?.startsWith("Install pr/ (") === true,
+    );
+
+  it("passes the actions-pinned grammar, each toolchain pin with its tag comment, every cache off", () => {
+    for (const text of TOOLED) {
+      expect(workflowProblems("aletha.yml", text)).toEqual([]);
+      const setups = toolchainSteps(job(text, "judge").steps).filter((step) => step.uses);
+      expect(setups.map((step) => step.uses?.replace(/@.*$/, ""))).toEqual(["actions/setup-go"]);
+      const plain = new Set(usesLines(WITH_INSTALL));
+      const pins = usesLines(text).filter((line) => !plain.has(line));
+      expect(pins).toHaveLength(setups.length);
+      for (const line of pins) {
+        expect(line).toMatch(/^[a-z-]+\/[a-z-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
+      }
+      for (const { with: inputs = {} } of setups) {
+        const caches = Object.entries(inputs).filter(([key]) => key.includes("cache"));
+        expect(caches.length).toBeGreaterThan(0);
+        for (const [, value] of caches) expect(value).toBe("false");
+      }
+      const moved = text.replace(/actions\/setup-go@[0-9a-f]{40}/, "actions/setup-go@v7");
+      expect(workflowProblems("aletha.yml", moved)).toHaveLength(1);
+    }
+  });
+
+  it("puts no toolchain step in a job with a write permission, and none in publish", () => {
+    for (const [index, text] of TOOLED.entries()) {
+      for (const { permissions, steps } of Object.values(parse(text).jobs)) {
+        const writes = Object.values(permissions).some((level) => level !== "read");
+        if (writes) expect(toolchainSteps(steps)).toEqual([]);
+      }
+      expect(job(text, "publish")).toEqual(job(BOTH[index] ?? "", "publish"));
+      expect(
+        toolchainSteps(job(text, "judge").steps).map((step) => step.name ?? step.uses),
+      ).toEqual(["actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5", "Install pr/ (go)"]);
+      for (const step of job(text, "judge").steps) {
+        expect(step.env).toBeUndefined();
+        expect(step.run ?? "").not.toContain("${{");
+      }
+    }
+  });
 });
