@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 704,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "on a Cargo root with a GitHub workflow, init --cli writes skill, hooks, policy, a gate of cargo-test and built-ins without ratchet, corrections, a workflow without install, .gitignore, and no ratchet config",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'root without package.json'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/704/P1.txt",
+      "sourceHash": "fd0c686280be4c790acbf426e9bb4492e981b7eefede7e0c866c4573ae2f9433",
+      "changeHash": "38151e1989f178ea317d877e266e6a03333b898066c560c36ba0a8dda75f64ec"
+    },
+    {
+      "id": "P2",
+      "claim": "next steps and printed AGENTS.md text name no eslint and no ratchet baseline; a second run keeps every path",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'next steps without eslint'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/704/P2.txt",
+      "sourceHash": "fd0c686280be4c790acbf426e9bb4492e981b7eefede7e0c866c4573ae2f9433",
+      "changeHash": "38151e1989f178ea317d877e266e6a03333b898066c560c36ba0a8dda75f64ec"
+    },
+    {
+      "id": "P3",
+      "claim": "without --cli the root without package.json is refused and nothing is written",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/refusals.test.ts -t 'requires --cli'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/704/P3.txt",
+      "sourceHash": "fd0c686280be4c790acbf426e9bb4492e981b7eefede7e0c866c4573ae2f9433",
+      "changeHash": "38151e1989f178ea317d877e266e6a03333b898066c560c36ba0a8dda75f64ec"
+    },
+    {
+      "id": "P4",
+      "claim": "the init driver sets up a copy of fixtures/init/detect/cargo with --cli and refuses it without",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/704/P4.txt",
+      "sourceHash": "fd0c686280be4c790acbf426e9bb4492e981b7eefede7e0c866c4573ae2f9433",
+      "changeHash": "38151e1989f178ea317d877e266e6a03333b898066c560c36ba0a8dda75f64ec"
+    }
+  ]
+}
