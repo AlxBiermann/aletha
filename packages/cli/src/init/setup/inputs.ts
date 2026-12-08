@@ -20,12 +20,10 @@ export interface InitOptions {
 interface JavaScriptInputs {
   /** The repository's ESLint, which runs the ratchet. */
   readonly eslint: string;
-  /** The prefix that runs a package script. */
-  readonly run: string;
   /** The install of the gate workflow: from the lockfile, lifecycle scripts off. */
   readonly install: string;
-  /** The script names of the root `package.json`. */
-  readonly scripts: readonly string[];
+  /** The script names of the root `package.json` and the prefix that runs one. */
+  readonly scripts: { readonly names: readonly string[]; readonly run: string };
   readonly typescript: boolean;
   readonly stack: RepoStack;
 }
@@ -93,7 +91,7 @@ function optionProblems(options: InitOptions): string[] {
   const { cli, repo } = options;
   if (cli !== undefined && (cli.trim() === "" || /[\n\r\u2028\u2029\0]/.test(cli))) {
     problems.push(
-      '--cli: must be the one line that runs the aletha CLI in this repository, such as "npx aletha"',
+      '--cli: must be the one line that runs the aletha CLI in this repository, such as "npx --yes aletha@<version>"',
     );
   }
   if (repo !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
@@ -141,9 +139,8 @@ function cliAndJavascript(
     cli: option?.trim() ?? `${manager.exec} aletha`,
     javascript: {
       eslint: `${manager.exec} eslint`,
-      run: manager.run,
       install: workflowInstall(detection.packageManager),
-      scripts: scriptNames(packageJson),
+      scripts: { names: scriptNames(packageJson), run: manager.run },
       typescript: detection.typescript.value,
       stack: detection.stack.value,
     },

@@ -119,7 +119,7 @@ describe("aletha init: one refusal leaves everything unwritten", () => {
     expect(result.code).toBe(1);
     expect(result.err).toEqual([
       'init: --harness: "vim" is no harness init wires; pass names from claude, omp, cursor, codex, separated by commas',
-      'init: --cli: must be the one line that runs the aletha CLI in this repository, such as "npx aletha"',
+      'init: --cli: must be the one line that runs the aletha CLI in this repository, such as "npx --yes aletha@<version>"',
       "init: --repo: must be <owner>/<repo>, the repository's name on GitHub",
       "init: nothing was written",
     ]);
@@ -143,7 +143,7 @@ describe("aletha init: one refusal leaves everything unwritten", () => {
     expect(result.code).toBe(1);
     expect(result.out).toEqual([]);
     expect(result.err).toEqual([
-      "init: no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json",
+      "init: no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json, go.mod and go.work; run it in the folder that holds one",
     ]);
     expect(readdirSync(dir)).toEqual([]);
   });

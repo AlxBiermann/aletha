@@ -172,9 +172,9 @@ function planPolicy(root: string, { repo, cli }: InitInputs): Planned {
  */
 function gateInput({ cli, javascript, detection }: InitInputs): InitialGateInput {
   const buildChecks = detection.buildTools.flatMap(({ check, rival }) => (rival ? [] : [check]));
-  if (javascript === null) return { cli, scripts: [], typescript: false, buildChecks };
-  const { scripts, run, eslint, typescript } = javascript;
-  return { cli, scripts, run, eslint, typescript, buildChecks };
+  if (javascript === null) return { cli, typescript: false, buildChecks };
+  const { scripts, eslint, typescript } = javascript;
+  return { cli, scripts, eslint, typescript, buildChecks };
 }
 
 function planGateConfig(root: string, inputs: InitInputs): Planned {
@@ -213,26 +213,49 @@ function planWorkflow(root: string, { detection, cli, javascript }: InitInputs):
 }
 
 /**
- * The hook file of `harness` for the text that is there (`existing`, null for none): the stop hook
- * by `planStopHook`, and for a harness with an edit hook (Claude Code, omp) the edit hook by
- * `planEditHook` on top, both in the one file.
+ * Whether the planned gate has a row with an `edit` command: only on a root with `package.json`,
+ * whose `ratchet` row has one. Without such a row an edit hook would start the CLI on every edit
+ * to run nothing, so none is wired.
  */
-function planHooks(harness: StopHookHarness, cli: string, existing: string | null): StopHookPlan {
+function hasEditRows({ javascript }: InitInputs): boolean {
+  return javascript !== null;
+}
+
+/** Whether `init` wires the edit hook of `harness`: one that has one, with edit rows to run. */
+export function wiresEditHook(harness: StopHookHarness, inputs: InitInputs): boolean {
+  return hasEditRows(inputs) && hasEditHook(harness);
+}
+
+/** A harness's hook file to plan: the CLI it calls, and whether the gate has edit rows. */
+interface HookWiring {
+  readonly harness: StopHookHarness;
+  readonly cli: string;
+  readonly editRows: boolean;
+}
+
+/**
+ * The hook file of `harness` for the text that is there (`existing`, null for none): the stop hook
+ * by `planStopHook`, and with edit rows for a harness with an edit hook (Claude Code, omp) the
+ * edit hook by `planEditHook` on top, both in the one file.
+ */
+function planHooks(wiring: HookWiring, existing: string | null): StopHookPlan {
+  const { harness, cli, editRows } = wiring;
   const stop = planStopHook({ harness, cli, existing });
-  return hasEditHook(harness) ? planEditHook({ harness, cli, existing: stop.content }) : stop;
+  if (!editRows || !hasEditHook(harness)) return stop;
+  return planEditHook({ harness, cli, existing: stop.content });
 }
 
 /**
  * The hook file of `harness`: created, or merged by `planHooks` with the text that is there
  * (`updated` when that changes it, `kept` when not); a file it cannot merge is refused.
  */
-function planHook(root: string, harness: StopHookHarness, cli: string): Planned {
+function planHook(root: string, wiring: HookWiring): Planned {
   try {
-    const fresh = planHooks(harness, cli, null);
+    const fresh = planHooks(wiring, null);
     const entry = inspect(root, fresh.path);
     if (entry.kind === "absent") return created(fresh.path, fresh.content);
     if (entry.kind !== "file") return noFile(fresh.path, entry);
-    const merged = planHooks(harness, cli, entry.text);
+    const merged = planHooks(wiring, entry.text);
     return merged.content === entry.text
       ? kept(merged.path)
       : replaced(merged.path, merged.content);
@@ -313,10 +336,11 @@ function planGitignore(root: string): Planned {
  */
 export function planInit(root: string, inputs: InitInputs): InitPlan {
   const { harnesses, cli } = inputs;
+  const editRows = hasEditRows(inputs);
   const planned: Planned[] = [
     planGenerator(root),
     ...(harnesses.includes("claude") ? [planClaudeSkills(root)] : []),
-    ...harnesses.map((harness) => planHook(root, harness, cli)),
+    ...harnesses.map((harness) => planHook(root, { harness, cli, editRows })),
     planPolicy(root, inputs),
     planGateConfig(root, inputs),
     planFile(root, { path: CORRECTIONS_PATH, content: () => "" }),

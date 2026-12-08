@@ -1,9 +1,8 @@
 import { STOP_HOOK_HARNESSES, hasEditHook, ratchetCommands, stopHookPath } from "@aletha/core";
-import type { StopHookHarness } from "@aletha/core";
 import { agentsSection, agentsTextInput } from "./agents-text.ts";
 import { inspect, subfolders } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
-import { AGENTS_PATH, CLAUDE_SKILLS_PATH, GENERATOR_PATH, PLUGIN } from "./plan.ts";
+import { AGENTS_PATH, CLAUDE_SKILLS_PATH, GENERATOR_PATH, PLUGIN, wiresEditHook } from "./plan.ts";
 import type { Action, Note } from "./plan.ts";
 
 const SKILLS = ".agents/skills";
@@ -143,13 +142,17 @@ function gateStep({ inputs }: StepsInput): Step {
 
 /**
  * One line per wired harness, after the paths: which hooks its file holds. A harness without an
- * edit hook (Cursor, Codex) says that per-edit feedback is not wired for it.
+ * edit hook (Cursor, Codex) says that per-edit feedback is not wired for it; on a root without
+ * `package.json` no gate row takes edited files, so no harness gets the edit hook.
  */
-export function hookLines(harnesses: readonly StopHookHarness[]): string[] {
-  return harnesses.map((harness) => {
+export function hookLines(inputs: InitInputs): string[] {
+  return inputs.harnesses.map((harness) => {
     const path = stopHookPath(harness);
-    if (hasEditHook(harness)) return `hooks: ${harness}: stop and edit hook in ${path}`;
-    return `hooks: ${harness}: stop hook in ${path}; per-edit feedback is not wired for ${harness}`;
+    if (wiresEditHook(harness, inputs)) return `hooks: ${harness}: stop and edit hook in ${path}`;
+    const why = hasEditHook(harness)
+      ? "no edit hook: no row of the gate takes edited files"
+      : `per-edit feedback is not wired for ${harness}`;
+    return `hooks: ${harness}: stop hook in ${path}; ${why}`;
   });
 }
 

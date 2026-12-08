@@ -417,13 +417,14 @@ function driveRefusals() {
   }
   const bare = makeTempDir();
   expect(
-    "a folder with no manifest is refused, naming package.json",
+    "a folder with no manifest is refused, naming every manifest init sets up",
     ["init", "--repo", "acme/x"],
     bare,
     {
       exit: 1,
       includes: [
-        "init: no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json\n",
+        "init: no manifest init knows at the root: init reads package.json, pom.xml, ",
+        "Cargo.toml, pyproject.toml, requirements.txt, composer.json, go.mod and go.work; run it in the folder that holds one\n",
       ],
     },
   );
@@ -484,12 +485,26 @@ function driveCargoRoot() {
     ],
   });
   if (listing(dir) !== before) throw new DriveFailure("the refused Cargo run wrote something");
+  expect(
+    "a --repo that is no <owner>/<repo>: the detection, the option's line, nothing written",
+    ["init", "--repo", "crate", "--cli", CLI],
+    dir,
+    {
+      exit: 1,
+      includes: [
+        CARGO_DETECTION,
+        "init: --repo: must be <owner>/<repo>, the repository's name on GitHub\ninit: nothing was written\n",
+      ],
+    },
+  );
+  if (listing(dir) !== before) throw new DriveFailure("the refused --repo run wrote something");
   const out = expect("with --cli the Cargo root is set up", [...args, "--cli", CLI], dir, {
     exit: 0,
     includes: [
       CARGO_DETECTION,
       `${CARGO_CREATED.map((path) => `created: ${path}`).join("\n")}\n`,
       "init: 10 created, 0 updated, 0 kept\n",
+      "hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files\n",
     ],
   });
   const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
@@ -500,12 +515,17 @@ function driveCargoRoot() {
   }
   const workflow = readFileSync(join(dir, WORKFLOW), "utf8");
   if (workflow.includes("- name: Install")) throw new DriveFailure("the workflow installs");
+  if (readFileSync(join(dir, SETTINGS), "utf8").includes("hook edit")) {
+    throw new DriveFailure("Claude Code got an edit hook that runs no row");
+  }
   expectNoRatchet(
     "Cargo root",
     dir,
     `${out.slice(out.indexOf("next:"))}${readFileSync(join(dir, "AGENTS.md"), "utf8")}`,
   );
-  console.log("ok: no ratchet config, no install step, no eslint or baseline named\n");
+  console.log(
+    "ok: no ratchet config, no install step, no edit hook, no eslint or baseline named\n",
+  );
   expect(
     "the gate accepts the config; skills and corrections are green",
     ["gate", "run", "--only", "skills,corrections"],

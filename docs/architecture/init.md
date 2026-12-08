@@ -31,8 +31,8 @@ in common.
 
 1. **Detect** (`readRepoFacts`, `detectRepo`). A problem is printed as `init: <problem>`, exit 1.
    Otherwise the six lines of `init detect` are printed first, on every root. On a folder with no
-   manifest at all, `runInit` prints its own line, which names `package.json`, in place of the
-   detection's `NO_MANIFEST_PROBLEM`, which names every manifest `init detect` knows.
+   manifest at all the detection's `NO_MANIFEST_PROBLEM` is printed as it is: it names every
+   manifest `init` sets up a root by.
 2. **Inputs** (`setup/inputs.ts`). Harnesses: `--harness` (comma-separated names of
    `STOP_HOOK_HARNESSES`), else the detected ones; none is allowed. `cli`, written into every file
    that calls the CLI: `--cli`, else `<exec> aletha` of the detected manager (`pnpm exec aletha`,
@@ -86,10 +86,12 @@ Yarn it is prefixed with `corepack enable && `, since the runner image has neith
 
 A root without `package.json` is planned the same way, with `--cli`, except: `.aletha/gate.json`
 holds the build tools' rows and the built-ins, no script rows and no `ratchet` row
-(`initialGateConfig` without `run` and `eslint`); there is no `eslint.config.ratchet.mjs`; the
+(`initialGateConfig` without `scripts` and `eslint`); there is no `eslint.config.ratchet.mjs`; the
 workflow has no install step, so its judge runs the static phase on the checkout as it is (setting
-up the build tool's toolchain there is #680); and the `AGENTS.md` text leaves out the rule about the
-ratchet's baseline.
+up the build tool's toolchain there is #680); the hook files of Claude Code and omp get the stop
+hook only, since no gate row has an `edit` command for an edit hook to run, and their `hooks:` line
+says `no edit hook: no row of the gate takes edited files`; and the `AGENTS.md` text leaves out the
+rule about the ratchet's baseline.
 
 ### Writes stay below the root
 

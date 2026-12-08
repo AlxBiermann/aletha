@@ -68,13 +68,11 @@ export interface InitialGateInput {
   readonly cli: string;
   /** The repository's ESLint, for example `pnpm exec eslint`; without it no `ratchet` row. */
   readonly eslint?: string;
-  /** The script names of the repository's `package.json`; none without one. */
-  readonly scripts: readonly string[];
   /**
-   * The prefix that runs a package script, for example `pnpm run`; without it no script rows (a
-   * root without `package.json`).
+   * The script names of the repository's `package.json` and the prefix that runs one, for example
+   * `pnpm run`; without them no script rows (a root without `package.json`).
    */
-  readonly run?: string;
+  readonly scripts?: { readonly names: readonly string[]; readonly run: string };
   /** Whether the ratchet config judges TypeScript files too (`RatchetEslintInput.typescript`). */
   readonly typescript: boolean;
   /** The build tools' rows, in this order after the script rows; none when absent. */
@@ -263,29 +261,29 @@ function buildCheckIssues(
 
 /**
  * The first `.aletha/gate.json` of a repository: one row per script among `lint`, `typecheck` and
- * `test` it has when `run` is given, then the build tools' rows as given (both phase `exec`: they
- * run its code), the `ratchet` row (`static`) when `eslint` is given, then the built-ins `skills`,
+ * `test` it has (`scripts`), then the build tools' rows as given (both phase `exec`: they run its
+ * code), the `ratchet` row (`static`) when `eslint` is given, then the built-ins `skills`,
  * `corrections`, `feature-map` and `map-drift`. Only the `ratchet` row has an `edit` command: a
  * package script and a build tool take no file list, and a built-in has none. No `budgetSeconds`
  * and no `stop`: the product's defaults apply. Throws an `InitGateError` for a blank or multi-line
- * `run`, `cli` or `eslint`, and for a build row whose `id` or `run` is blank or more than one line,
- * or whose `id` is not kebab-case or repeats another row's.
+ * `scripts.run`, `cli` or `eslint`, and for a build row whose `id` or `run` is blank or more than
+ * one line, or whose `id` is not kebab-case or repeats another row's.
  */
 export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
-  const { scripts, run, cli, eslint, typescript, buildChecks = [] } = input;
+  const { scripts, cli, eslint, typescript, buildChecks = [] } = input;
   refuse(
     lineIssues({
-      ...(run === undefined ? {} : { run }),
+      ...(scripts === undefined ? {} : { "scripts.run": scripts.run }),
       cli,
       ...(eslint === undefined ? {} : { eslint }),
     }),
   );
   const scriptChecks =
-    run === undefined
+    scripts === undefined
       ? []
-      : SCRIPT_CHECKS.filter((script) => scripts.includes(script)).map((script) => ({
+      : SCRIPT_CHECKS.filter((script) => scripts.names.includes(script)).map((script) => ({
           id: script,
-          run: `${run.trim()} ${script}`,
+          run: `${scripts.run.trim()} ${script}`,
         }));
   const tail = [
     ...(eslint === undefined ? [] : [ratchetCheck({ cli, eslint }, typescript)]),

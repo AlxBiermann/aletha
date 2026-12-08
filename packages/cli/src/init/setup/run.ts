@@ -1,4 +1,4 @@
-import { NO_MANIFEST_PROBLEM, detectRepo, detectionLines } from "@aletha/core";
+import { detectRepo, detectionLines } from "@aletha/core";
 import { readRepoFacts } from "../detect.ts";
 import { applyPlan } from "./apply.ts";
 import { resolveInputs } from "./inputs.ts";
@@ -17,10 +17,6 @@ export interface InitResult {
 const refusals = (problems: readonly string[]): string[] =>
   problems.map((problem) => `init: ${problem}`);
 
-/** Setup's line for a root with no manifest: it names the one manifest setup needs. */
-const SETUP_NO_MANIFEST =
-  "no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json";
-
 /** The last line of every refusal after the detection lines. */
 const NOTHING_WRITTEN = "init: nothing was written";
 
@@ -29,8 +25,10 @@ function count(actions: readonly Action[], change: Action["change"]): string {
 }
 
 /**
- * Steps 1 and 2: the detection lines and the inputs, or the refusal with what was printed. A root
- * without `package.json` is detected and printed, then refused unless `--cli` names the CLI.
+ * Steps 1 and 2: the detection lines and the inputs, or the refusal with what was printed. What
+ * the detection refuses (a folder with no manifest it knows, …) is printed without detection
+ * lines. A root without `package.json` is detected and printed, then refused unless `--cli` names
+ * the CLI.
  */
 function detectAndResolve(
   options: InitOptions,
@@ -40,10 +38,7 @@ function detectAndResolve(
   const detected = "facts" in reading ? detectRepo(reading.facts) : reading;
   if (!("facts" in reading) || !("detection" in detected)) {
     const problems = "problems" in detected ? detected.problems : [];
-    const shown = problems.map((problem) =>
-      problem === NO_MANIFEST_PROBLEM ? SETUP_NO_MANIFEST : problem,
-    );
-    return { code: 1, out: [], err: refusals(shown) };
+    return { code: 1, out: [], err: refusals(problems) };
   }
   const out = detectionLines(detected.detection);
   const resolved = resolveInputs(options, {
@@ -78,7 +73,7 @@ export function runInit(options: InitOptions): InitResult {
     return { code: 1, out, err: [...refusals([failure]), stopped] };
   }
   out.push(
-    ...hookLines(inputs.harnesses),
+    ...hookLines(inputs),
     `init: ${count(done, "created")}, ${count(done, "updated")}, ${count(done, "kept")}`,
     "next:",
     ...nextSteps({ root, inputs, actions: done, notes: plan.notes }),

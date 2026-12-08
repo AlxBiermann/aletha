@@ -34,7 +34,10 @@ status: verified
   running `<cli> hook edit --harness claude`, and in the omp module a `tool_result` handler for
   `edit` and `write` running `<cli> hook edit --harness omp`. The `hooks:` line says
   `hooks: claude: stop and edit hook in .claude/settings.json`, and for Cursor and Codex
-  `hooks: cursor: stop hook in .cursor/hooks.json; per-edit feedback is not wired for cursor`.
+  `hooks: cursor: stop hook in .cursor/hooks.json; per-edit feedback is not wired for cursor`. On a
+  root without `package.json` no gate row has an `edit` command, so Claude Code and omp get the
+  stop hook only:
+  `hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files`.
 - The written gate config gives only the `ratchet` row an `edit` command, the one the edit hook
   runs: of the edited files it keeps those the ratchet config judges (its extensions, the
   TypeScript ones only in a TypeScript repository, outside `node_modules`, `dist`, `build`, `out`,
@@ -82,8 +85,9 @@ status: verified
   next to `pyproject.toml`) get no row; a next step names both files with their tools (delete the
   stale one, then add the remaining tool's row) and both candidate rows,
   `{"id":"pytest","run":"poetry run pytest"}` and `{"id":"pytest","run":"uv run pytest"}`.
-- A folder with no manifest at all is refused with setup's own line, which names `package.json`:
-  `init: no package.json at the root: init sets up JavaScript and TypeScript repositories; …`.
+- A folder with no manifest at all is refused with the detection's line, which names every
+  manifest init sets up:
+  `init: no manifest init knows at the root: init reads package.json, pom.xml, …; run it in the folder that holds one`.
 - A second run on the result changes nothing and reports `0 created, 0 updated`; a later run with
   one more harness creates only that harness's file.
 - The next steps name real commands: on a root with `package.json` the install of ESLint and the
@@ -128,15 +132,17 @@ hook file is `updated` and holds both stop hooks, its `PreToolUse` group and the
 the written workflow equals the output of
 `gate workflow` for the same command lines. Last the refusals: a `.claude` that is a symlink to a
 folder elsewhere together with a `.cursor/hooks.json` holding `[]` (every line, and both folders
-as they were), an empty folder (setup's line naming `package.json`), a run without `--repo` and
+as they were), an empty folder (the line naming every manifest), a run without `--repo` and
 without a remote, and the same run after `git remote add origin`. Then, in a copy of
 `fixtures/init/detect/cargo/` with an empty `.github/workflows/ci.yml`: without `--cli` the six
 detection lines, the `--cli` refusal and `nothing was written`, and every path as it was; with
-`--cli` the ten `created:` lines and the counts, the gate rows `cargo-test=cargo test`, `skills`,
-`corrections`, `feature-map`, `map-drift`, no ratchet config, a workflow without an install step,
-no `eslint`, `ratchet` or `baseline` in the next steps and the `AGENTS.md`,
-`gate run --only skills,corrections` green, and a second run with `10 kept`. Last, in copies of
-`fixtures/init/detect/mixed/`
+`--repo crate` the detection lines, the `--repo` refusal and `nothing was written`, every path as
+it was; with `--cli` the ten `created:` lines, the counts and the `hooks: claude: stop hook …; no
+edit hook` line, the gate rows `cargo-test=cargo test`, `skills`, `corrections`, `feature-map`,
+`map-drift`, no ratchet config, a workflow without an install step, no `hook edit` in
+`.claude/settings.json`, no `eslint`, `ratchet` or `baseline` in the next steps and the
+`AGENTS.md`, `gate run --only skills,corrections` green, and a second run with `10 kept`. Last, in
+copies of `fixtures/init/detect/mixed/`
 (`package.json`, `package-lock.json`, `pom.xml`): the rows of the written `.aletha/gate.json` up to
 `ratchet` are `maven-verify=mvn -B verify` and `ratchet (static)`; with `mvnw` and a `test` script
 added, `test=npm run test`, `maven-verify=./mvnw -B verify`, `ratchet (static)`; with

@@ -89,7 +89,11 @@ function git(dir: string, ...args: string[]): void {
  */
 function writePlan(dir: string, stack: string, scripts: readonly string[]): void {
   mkdirSync(join(dir, ".aletha"), { recursive: true });
-  const config = initialGateConfig({ ...LINES, scripts, typescript: true });
+  const config = initialGateConfig({
+    ...LINES,
+    scripts: { names: scripts, run: LINES.run },
+    typescript: true,
+  });
   writeFileSync(join(dir, GATE_CONFIG_PATH), `${JSON.stringify(config, null, 2)}\n`);
   const eslintConfig = { presets: presetsForStack(stack), typescript: true, plugin: PLUGIN };
   writeFileSync(join(dir, RATCHET_ESLINT_CONFIG_PATH), ratchetEslintConfig(eslintConfig));
@@ -152,7 +156,7 @@ function gate(dir: string, only?: readonly string[], config: string = GATE_CONFI
 
 /** The `fix` the plan gives the row `id`. */
 function plannedFix(id: string): string {
-  const plan = initialGateConfig({ ...LINES, scripts: [], typescript: true });
+  const plan = initialGateConfig({ ...LINES, typescript: true });
   const row = plan.checks.find((check) => check.id === id);
   return row?.fix ?? "";
 }
@@ -228,7 +232,6 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     const noEslint = initialGateConfig({
       ...LINES,
       eslint: "false",
-      scripts: [],
       typescript: true,
     });
     writeFileSync(join(dir, "no-eslint.json"), JSON.stringify(noEslint));

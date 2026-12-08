@@ -120,9 +120,9 @@ manifest.
 - A fact names one entry per value: with `.claude` and `CLAUDE.md` both there, the line shows
   `.claude`, the first of the row.
 - `aletha init` without a subcommand is the setup itself (feature `init`, #468); it prints these
-  six lines first and writes files; on a root without `package.json` it prints them and refuses.
-  `init detect` stays the command that writes nothing, and its refusals keep the prefix
-  `init detect:` where the setup prints `init:`. On a folder with no manifest at all the setup
-  prints its own line, naming `package.json`, not the manifests `init detect` knows.
+  six lines first and writes files; on a root without `package.json` it prints them and needs
+  `--cli`. `init detect` stays the command that writes nothing, and its refusals keep the prefix
+  `init detect:` where the setup prints `init:`. On a folder with no manifest at all both print
+  the same line, naming every manifest `init detect` knows.
 - Build tools are found by the names of the root's entries, whatever their kind: a folder named
   `go.mod` or `pom.xml` counts as that manifest, as a harness folder does.

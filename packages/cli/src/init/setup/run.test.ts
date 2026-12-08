@@ -622,6 +622,11 @@ describe("aletha init on a root without package.json", () => {
     ]);
     expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board.repo).toBe("o/r");
     expect(read(dir, ".claude/settings.json")).toContain(`${CLI} hook stop --harness claude`);
+    expect(read(dir, ".claude/settings.json")).not.toContain("hook edit");
+    expect(hookReport(first.out)).toEqual([
+      "hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files",
+      "hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex",
+    ]);
     expect(read(dir, ".github/workflows/aletha.yml")).toBe(renderGateWorkflow({ cli: CLI }));
     expect(readdirSync(dir)).not.toContain(RATCHET_ESLINT_CONFIG_PATH);
   });
