@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/711/P1.txt",
-      "sourceHash": "9f893ac66d9b679c5fc737d8d033a5b71bbc67b681c4439fbb6c40c7a1b9c5c3",
-      "changeHash": "dbc21242d7db4d9f325f79da0cd36ad9f59428df403ef9fdad1ce0b034692153"
+      "sourceHash": "61381eabc7382ec317c695e02b430c31a2ef5da198d7ac28cab90c8a84b621f5",
+      "changeHash": "df098446d0057d008b5f9bc6a54a056ec4b604f68bd672173745d3b3a12d5668"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/711/P2.txt",
-      "sourceHash": "9f893ac66d9b679c5fc737d8d033a5b71bbc67b681c4439fbb6c40c7a1b9c5c3",
-      "changeHash": "dbc21242d7db4d9f325f79da0cd36ad9f59428df403ef9fdad1ce0b034692153"
+      "sourceHash": "61381eabc7382ec317c695e02b430c31a2ef5da198d7ac28cab90c8a84b621f5",
+      "changeHash": "df098446d0057d008b5f9bc6a54a056ec4b604f68bd672173745d3b3a12d5668"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2\\.40\\.0\\n[\\s\\S]*COMPOSER_PROJECT_DIR: pr\\n[\\s\\S]*run: composer install --no-interaction --no-progress --no-scripts --no-plugins\\n",
       "exitCode": 0,
       "transcript": ".aletha/evidence/711/P3.txt",
-      "sourceHash": "9f893ac66d9b679c5fc737d8d033a5b71bbc67b681c4439fbb6c40c7a1b9c5c3",
-      "changeHash": "dbc21242d7db4d9f325f79da0cd36ad9f59428df403ef9fdad1ce0b034692153"
+      "sourceHash": "61381eabc7382ec317c695e02b430c31a2ef5da198d7ac28cab90c8a84b621f5",
+      "changeHash": "df098446d0057d008b5f9bc6a54a056ec4b604f68bd672173745d3b3a12d5668"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/711/P4.txt",
-      "sourceHash": "9f893ac66d9b679c5fc737d8d033a5b71bbc67b681c4439fbb6c40c7a1b9c5c3",
-      "changeHash": "dbc21242d7db4d9f325f79da0cd36ad9f59428df403ef9fdad1ce0b034692153"
+      "sourceHash": "61381eabc7382ec317c695e02b430c31a2ef5da198d7ac28cab90c8a84b621f5",
+      "changeHash": "df098446d0057d008b5f9bc6a54a056ec4b604f68bd672173745d3b3a12d5668"
     }
   ]
 }
