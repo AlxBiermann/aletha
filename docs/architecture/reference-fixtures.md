@@ -141,42 +141,40 @@ followed.
   browser drives (`node .agents/skills/verify-aletha/scripts/drive.mjs reference-vite-react`,
   `… reference-next`) run locally after the fixture install and are recorded by their feature
   maps' `last_verified`.
-- **Generated verify skills** (#372). `fixtures/verify-generated/<fixture>/verify-<app>/` holds
-  what V-1's generator wrote for the reference fixture of that name, with its run records; the
-  first is `fixtures/verify-generated/vite-react/verify-reference-app/`, generated again as a whole
-  by #506 from the generator after #504 and #506's own template fix (a driver asserts a state its
-  own action produced), by a fresh agent from step 1 (features `counter`, `todos` and
-  `dark-mode`, all three verified). How one is produced: the fixture's tracked files are
-  copied to a folder outside this repo and committed there as a fresh git repository, the copy
-  gets its install and `aletha verify install`, and an agent follows the installed
-  `create-verification-skill` to its end, reading only the copy and the generator, never the
-  `verify-aletha` skill, whose `reference-*` drivers drive the same apps. The folder it wrote is
-  then committed here byte for byte and never edited: where the generator's text leads wrong, the
-  template under `packages/cli/src/verify-skill/template/create-verification-skill/` is fixed and
-  the skill generated again. It sits beside the fixture, not inside (**No Aletha hints inside**),
-  holds no protected name, and its maps' `covers` are relative to the fixture's root, so
-  `gate:feature-map` and `gate:map-drift` do not read them. One exception to "never edited"
-  (#770): when the template's Evidence section changes the commands it names (the
-  `aletha evidence run` then `aletha evidence artifacts` pair of #766, kept only where the
-  repository has `.aletha/policy.json`), the committed `SKILL.md` files take the wording the
-  template now gives their fixture by hand, since no run record binds `SKILL.md`. `format` does
-  not read them either (#506): `fixtures/verify-generated` is in `.prettierignore`, because the
-  generator runs the formatter of the repository it works in, a fixture copy has none, and this
-  repo's Prettier may not rewrite a cold run's output (a rewrite of `app.mjs`, a driver or a map
-  would also make the run records stale). `lint` does not read them either (#521, owner's
-  decision): a cold run in a
-  fixture copy cannot see this repo's ESLint rules, and the Next.js skill's `drivers/todos.mjs`
-  holds two `no-useless-assignment` findings that stay as written. What judges them is
-  `aletha verify lint` and their drives; `secrets` and `repo-files` read every file git would
-  commit, these included; `dead-code`, `ratchet` and `boundaries` look only at `packages/` and
-  `tools/`, `typecheck` only at `packages/`, and `skills`, `feature-map` and `map-drift` only at
-  `.agents/skills/`.
+- **Generated verify skills** (#372). `fixtures/verify-generated/<fixture>/verify-<app>/` holds what
+  V-1's generator wrote for the reference fixture of that name, with its run records; the first is
+  `fixtures/verify-generated/vite-react/verify-reference-app/`, generated again as a whole by #506
+  from the generator after #504 and #506's own template fix (a driver asserts a state its own action
+  produced), by a fresh agent from step 1 (features `counter`, `todos` and `dark-mode`, all three
+  verified). How one is produced: the fixture's tracked files are copied to a folder outside this
+  repo and committed there as a fresh git repository, the copy gets its install and
+  `aletha verify install`, and an agent follows the installed `create-verification-skill` to its
+  end, reading only the copy and the generator, never the `verify-aletha` skill, whose `reference-*`
+  drivers drive the same apps. The folder it wrote is then committed here byte for byte and never
+  edited: where the generator's text leads wrong, the template under
+  `packages/cli/src/verify-skill/template/create-verification-skill/` is fixed and the skill
+  generated again. It sits beside the fixture, not inside (**No Aletha hints inside**), holds no
+  protected name, and its maps' `covers` are relative to the fixture's root, so `gate:feature-map`
+  and `gate:map-drift` do not read them. One exception to "never edited" (#770): when the template's
+  Evidence section changes the commands it names (the `aletha evidence run` then
+  `aletha evidence artifacts` pair of #766, kept only where the repository has
+  `.aletha/policy.json`), the committed `SKILL.md` files take by hand the wording the template now
+  gives their fixture, since no run record binds `SKILL.md`. `format` does not read them either
+  (#506): `fixtures/verify-generated` is in `.prettierignore`, because the generator runs the
+  formatter of the repository it works in, a fixture copy has none, and this repo's Prettier may not
+  rewrite a cold run's output (a rewrite of `app.mjs`, a driver or a map would also make the run
+  records stale). `lint` does not read them either (#521, owner's decision): a cold run in a fixture
+  copy cannot see this repo's ESLint rules, and the Next.js skill's `drivers/todos.mjs` holds two
+  `no-useless-assignment` findings that stay as written. What judges them is `aletha verify lint`
+  and their drives; `secrets` and `repo-files` read every file git would commit, these included;
+  `dead-code`, `ratchet` and `boundaries` look only at `packages/` and `tools/`, `typecheck` only at
+  `packages/`, and `skills`, `feature-map` and `map-drift` only at `.agents/skills/`.
   `aletha verify lint <folder> --require-verified` needs only the root install and is a ticket's
   proof in `gate-exec`. A drive
   (`aletha verify drive <feature> --skill <folder> --root fixtures/reference/<fixture>`) needs the
-  fixture's install, its build where the stack has one, and the browser: it runs locally, where
-  the committed run record is its evidence, and belongs in the `fixtures` job, which has the
-  install, never in `gate-exec`; no job drives these skills yet.
+  fixture's install, its build where the stack has one, and the browser: it runs locally, where the
+  committed run record is its evidence, and belongs in the `fixtures` job, which has the install,
+  never in `gate-exec`; no job drives these skills yet.
 - **Electron** (#168). `fixtures/reference/electron/` has no bundler and no build: `main.js` (ES
   module), `preload.cjs`, `index.html`, `renderer.js`, `styles.css`. The window runs with
   `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`, denies new windows,

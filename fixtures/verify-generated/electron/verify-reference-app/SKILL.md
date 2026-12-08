@@ -84,8 +84,7 @@ this repository, which the run's cleanup leaves in place and `.gitignore` keeps 
 (`.aletha/.cache/`). Each has a fixed name that the next run replaces: `counter-2.png`,
 `todos-added.png`, `dark-mode-on.png` and `app-version.png`, each taken after the assertion that
 proves the state it shows. The browser tool also leaves its own files there
-(`cli.config.json`, `page-<time>.yml`, `console-<time>.log`). `aletha evidence artifacts` records
-the screenshots a transcript names in its `artifact:` lines.
+(`cli.config.json`, `page-<time>.yml`, `console-<time>.log`).
 
 A proof meets this standard: the real user path (clicks and keys in the app's window, never a
 call into the page or a test-only switch); the action and the state it produced, asserted before
