@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "issue": 717,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A tag on a commit the destination's main holds runs no gate, with no or a misplaced local origin/main, lightweight and annotated",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs -t 'remote'\\''s main holds'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/717/P1.txt",
+      "sourceHash": "532930e40022b879cd0b8f2aba0349101ef07fc254c237367ec772d80c6cca6f",
+      "changeHash": "012d1958f4bdb8b63ff670b7952b3aaab6b9a076aecffdaffab99d53d89a40ea"
+    },
+    {
+      "id": "P2",
+      "claim": "The hook runs the gate for a tag with a forged origin/main, an unreachable destination, no main, or a main not in the local store",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs -t 'runs the gate for a tag'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/717/P2.txt",
+      "sourceHash": "532930e40022b879cd0b8f2aba0349101ef07fc254c237367ec772d80c6cca6f",
+      "changeHash": "012d1958f4bdb8b63ff670b7952b3aaab6b9a076aecffdaffab99d53d89a40ea"
+    },
+    {
+      "id": "P3",
+      "claim": "A push to main is refused first, a branch push runs the gate, a deletion runs none",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs -t pre-push",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/717/P3.txt",
+      "sourceHash": "532930e40022b879cd0b8f2aba0349101ef07fc254c237367ec772d80c6cca6f",
+      "changeHash": "012d1958f4bdb8b63ff670b7952b3aaab6b9a076aecffdaffab99d53d89a40ea"
+    },
+    {
+      "id": "P4",
+      "claim": "AGENTS.md says the suite runs before every push that publishes commits",
+      "command": "grep -q 'before every push that publishes commits' AGENTS.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/717/P4.txt",
+      "sourceHash": "532930e40022b879cd0b8f2aba0349101ef07fc254c237367ec772d80c6cca6f",
+      "changeHash": "012d1958f4bdb8b63ff670b7952b3aaab6b9a076aecffdaffab99d53d89a40ea"
+    },
+    {
+      "id": "P5",
+      "claim": "one-command.md says the suite runs in pre-push for every push that publishes commits",
+      "command": "grep -q 'every push that publishes commits' docs/architecture/one-command.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/717/P5.txt",
+      "sourceHash": "532930e40022b879cd0b8f2aba0349101ef07fc254c237367ec772d80c6cca6f",
+      "changeHash": "012d1958f4bdb8b63ff670b7952b3aaab6b9a076aecffdaffab99d53d89a40ea"
+    }
+  ]
+}
