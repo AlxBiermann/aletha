@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "issue": 767,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The rule reports a catch without a binding that does not throw",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-swallowed-catch.test.ts -t 'a catch without a binding'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/767/P1.txt",
+      "sourceHash": "d3b528fc643fa32a0df33830a3accc216576600b9323c77677f00d7f0e7b91c8",
+      "changeHash": "60b46c937aaefdab9bc79fc8e63398e84aea3b4ae7a2556f05f5413d8b2ed485"
+    },
+    {
+      "id": "P2",
+      "claim": "The rule reports a catch whose binding is never read",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-swallowed-catch.test.ts -t 'an unread binding'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/767/P2.txt",
+      "sourceHash": "d3b528fc643fa32a0df33830a3accc216576600b9323c77677f00d7f0e7b91c8",
+      "changeHash": "60b46c937aaefdab9bc79fc8e63398e84aea3b4ae7a2556f05f5413d8b2ed485"
+    },
+    {
+      "id": "P3",
+      "claim": "The rule lets through a catch that rethrows or reads its error",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-swallowed-catch.test.ts -t 'a catch that rethrows'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/767/P3.txt",
+      "sourceHash": "d3b528fc643fa32a0df33830a3accc216576600b9323c77677f00d7f0e7b91c8",
+      "changeHash": "60b46c937aaefdab9bc79fc8e63398e84aea3b4ae7a2556f05f5413d8b2ed485"
+    },
+    {
+      "id": "P4",
+      "claim": "The node preset turns the rule on",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/plugin.test.ts -t 'the node preset registers the plugin as aletha and turns its rules on'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/767/P4.txt",
+      "sourceHash": "d3b528fc643fa32a0df33830a3accc216576600b9323c77677f00d7f0e7b91c8",
+      "changeHash": "60b46c937aaefdab9bc79fc8e63398e84aea3b4ae7a2556f05f5413d8b2ed485"
+    },
+    {
+      "id": "P5",
+      "claim": "Its message names the fix",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/plugin.test.ts -t 'holds for the real plugin'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/767/P5.txt",
+      "sourceHash": "d3b528fc643fa32a0df33830a3accc216576600b9323c77677f00d7f0e7b91c8",
+      "changeHash": "60b46c937aaefdab9bc79fc8e63398e84aea3b4ae7a2556f05f5413d8b2ed485"
+    },
+    {
+      "id": "P6",
+      "claim": "A consumer's config with the preset rejects the fixture's swallowed catches and passes the clean file",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs eslint-node-preset",
+      "expectExit": 0,
+      "expectOutput": "aletha/no-swallowed-catch",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/767/P6.txt",
+      "sourceHash": "d3b528fc643fa32a0df33830a3accc216576600b9323c77677f00d7f0e7b91c8",
+      "changeHash": "60b46c937aaefdab9bc79fc8e63398e84aea3b4ae7a2556f05f5413d8b2ed485"
+    },
+    {
+      "id": "P7",
+      "claim": "This repo's ratchet holds the rule off",
+      "command": "grep -F '\"aletha/no-swallowed-catch\": \"off\"' eslint.config.ratchet.js",
+      "expectExit": 0,
+      "expectOutput": "no-swallowed-catch",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/767/P7.txt",
+      "sourceHash": "d3b528fc643fa32a0df33830a3accc216576600b9323c77677f00d7f0e7b91c8",
+      "changeHash": "60b46c937aaefdab9bc79fc8e63398e84aea3b4ae7a2556f05f5413d8b2ed485"
+    },
+    {
+      "id": "P8",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/767/P8.txt",
+      "sourceHash": "d3b528fc643fa32a0df33830a3accc216576600b9323c77677f00d7f0e7b91c8",
+      "changeHash": "60b46c937aaefdab9bc79fc8e63398e84aea3b4ae7a2556f05f5413d8b2ed485"
+    }
+  ]
+}

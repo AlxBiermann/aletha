@@ -368,8 +368,16 @@ function scopeTodo(outside) {
   return `${what} outside the ticket's Scope: ${files}. A report only: check that this ticket needed the change; the merge path does not depend on the Scope.`;
 }
 
-/** A GitHub login as comments and the API name it, compared: no `[bot]` suffix, no case. */
-const loginKey = (login) => (login ?? "").replace(/\[bot\]$/, "").toLowerCase();
+/**
+ * Whether a comment's REST `user` is one of `trusted` (lower-case logins): its exact login without
+ * case, and a `<slug>[bot]` login only with the bot flag (`type` `Bot`). User logins cannot hold
+ * `[` or `]`, so a user named like the App's slug never matches its bot.
+ */
+function trustedCommenter(user, trusted) {
+  const login = user?.login;
+  if (typeof login !== "string" || !trusted.has(login.toLowerCase())) return false;
+  return !login.endsWith("[bot]") || user.type === "Bot";
+}
 
 /**
  * The logins whose `start --allow-overlap` comments `overlapTodo` trusts: `codeOwner` (may be
@@ -382,13 +390,13 @@ export function overlapAuthors(facts, codeOwner, whoami) {
 
 /**
  * The owner's to-do from the newest issue comment `start --allow-overlap` posted (`comments`: as
- * `gh issue view --json comments` lists them, oldest first), or null without one. Only comments
- * by one of `authors` (the logins that run `start`: the App, the owner) count.
+ * `issueComments` reads them, oldest first), or null without one. Only comments by one of
+ * `authors` (the logins that run `start`: the App's `<slug>[bot]`, the owner) count.
  */
 export function overlapTodo(comments, authors) {
-  const trusted = new Set(authors.filter(Boolean).map(loginKey));
+  const trusted = new Set(authors.filter(Boolean).map((login) => login.toLowerCase()));
   const text = comments
-    .filter((comment) => trusted.has(loginKey(comment.author?.login)))
+    .filter((comment) => trustedCommenter(comment.user, trusted))
     .map((comment) => comment.body ?? "")
     .findLast((body) => body.startsWith(OVERLAP_COMMENT));
   if (text === undefined) return null;

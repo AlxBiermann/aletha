@@ -5,9 +5,10 @@ covers:
   - "packages/eslint-plugin/src/plugin.test.ts"
   - "packages/eslint-plugin/src/rules/no-comments*"
   - "packages/eslint-plugin/src/rules/no-imperative-timers*"
+  - "packages/eslint-plugin/src/rules/no-swallowed-catch*"
   - "fixtures/eslint-plugin/node/**"
   - "fixtures/eslint-plugin/node-preset.config.mjs"
-last_verified: 2026-12-05
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -21,7 +22,7 @@ status: verified
   `configs.react` (feature `eslint-react-preset`), `configs.electron` (feature
   `eslint-electron-preset`) and `configs.test` (feature `eslint-test-preset`). `configs.node` is
   a flat config named `aletha/node` that registers the plugin as `aletha` and sets
-  `aletha/no-comments` and `aletha/no-imperative-timers` to `error`. The preset has no `files`
+  `aletha/no-comments`, `aletha/no-imperative-timers` and `aletha/no-swallowed-catch` to `error`. The preset has no `files`
   and no `ignores`: it applies to every file the consumer's config lints, tests included. All four
   presets register the same plugin object, so they stack in one config.
 - `aletha/no-imperative-timers` (no options, no autofix) reports a read of the global
@@ -41,6 +42,22 @@ status: verified
 - Message, with the timer (or `globalThis.setTimeout`, or the module for a whole-module import):
   "`setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that
   signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits."
+- `aletha/no-swallowed-catch` (no options, no autofix, no suggestion) reports a `catch` clause,
+  at the clause, when its block contains no `throw` and it either has no binding (`catch {`,
+  an empty `catch {}` too) or its binding is never read (scope analysis; a read inside a nested
+  function counts, assigning the binding does not, a destructured binding counts as read when any
+  of its names is read). A `throw` in a nested block counts, and so does one in the handler or
+  `finally` of a nested `try` or in the block of a nested `try` without a handler. A `throw` in a
+  nested function or class static block does not count (it runs later, if at all), nor does one
+  in the protected block of a nested `try` with a handler (that handler catches it). Not reported:
+  `catch (error) { if (error.code !== "ENOENT") throw error; return null; }`,
+  `catch { throw new Error("…") }`, `catch (error) { return { error: String(error) }; }`,
+  `new Error("…", { cause: error })`. A `finally` next to the `catch` changes nothing. Out of
+  reach: promise `.catch(() => …)` handlers, and a binding read only to discard it
+  (`void error`).
+- Message: "This `catch` swallows every error, not only the one it expects. Fix: let the error
+  pass; or catch the one expected failure (test its `code` or type and rethrow the rest) and
+  return a result that names it."
 - `aletha/no-comments` (no options, no autofix, no suggestion: deleting a comment loses its
   information) reports every line and block comment, JSDoc included, once per comment at the whole
   comment (start and end; a multi-line block is one report), so the ratchet's count per rule and
@@ -86,11 +103,14 @@ relative path, or `@aletha/eslint-plugin` as a workspace dependency); this repo'
 From the repo root, `pnpm exec eslint --config fixtures/eslint-plugin/node-preset.config.mjs fixtures/eslint-plugin/node/timers.ts`
 prints four errors, each ending in `aletha/no-imperative-timers`, and exits 1; on
 `fixtures/eslint-plugin/node/comments.ts` it prints three errors ending in `aletha/no-comments`
-and exits 1; on `fixtures/eslint-plugin/node/clean.ts` it prints nothing and exits 0. A layer that
-may use timers or comments is a config entry after the preset (`ignores`, or the rule `off` for
-its `files`). In this repo the gate check `ratchet` runs the preset from the promoted bundle
-(`eslint.config.ratchet.js`, #171), with `aletha/no-comments` off until the owner decides on #16;
-the regular `lint` (`eslint.config.js`) does not load the plugin.
+and exits 1; on `fixtures/eslint-plugin/node/catches.ts` it prints three errors ending in
+`aletha/no-swallowed-catch` and exits 1; on `fixtures/eslint-plugin/node/clean.ts` it prints
+nothing and exits 0. A layer that may use timers, comments or a swallowing `catch` is a config
+entry after the preset (`ignores`, or the rule `off` for its `files`). In this repo the gate check
+`ratchet` runs the preset from the promoted bundle (`eslint.config.ratchet.js`, #171), with
+`aletha/no-comments` off until the owner decides on #16 and `aletha/no-swallowed-catch` off
+until ticket #769 turns it on and admits its counts; the regular `lint` (`eslint.config.js`) does
+not load the plugin.
 
 ## Driving it with the CLI harness
 
@@ -105,8 +125,13 @@ the reports `1:10 setTimeout` (renamed import from `node:timers/promises`), `2:8
 `fixtures/eslint-plugin/node/comments.ts` exits 1 with exactly `2:1`, `5:1` and `7:31`, all
 `aletha/no-comments` (a line comment, a JSDoc block, a trailing block); the top
 `/// <reference types="node" />` and the `// @ts-expect-error` line are not reported.
+`fixtures/eslint-plugin/node/catches.ts` exits 1 with exactly `4:5` (`catch {` returning a
+fallback), `12:5` (an empty `catch {}`) and `18:5` (`catch (error)` never reading `error`), all
+`aletha/no-swallowed-catch`, each message containing `. Fix: `; its last `catch (error)`, which
+rethrows every error but `ENOENT`, is not reported.
 `fixtures/eslint-plugin/node/clean.ts` (`AbortSignal.timeout`, `clearTimeout`, a parameter named
-`setTimeout`, no comment) exits 0 with no message.
+`setTimeout`, a `catch (error)` that rethrows what it does not expect, no comment) exits 0 with no
+message.
 
 ## Gotchas
 
@@ -120,7 +145,8 @@ the reports `1:10 setTimeout` (renamed import from `node:timers/promises`), `2:8
 - The rule tests run ESLint's `RuleTester` inside vitest (`RuleTester.describe`, `it`, `itOnly`
   set from vitest); TS cases use `typescript-eslint`'s parser. A new rule's test copies those three
   lines.
-- `timers.ts` and `clean.ts` are comment-free, so `no-comments` reports nothing there; a comment
-  added to either changes the driver's expected reports.
+- `timers.ts`, `catches.ts` and `clean.ts` are comment-free, so `no-comments` reports nothing
+  there; a comment added to any of them changes the driver's expected reports. `catches.ts` is
+  timer-free and `timers.ts` catch-free for the same reason.
 - The fixtures are never type-checked: the `@ts-expect-error` line in `comments.ts` only shows
   that the rule lets the directive through.

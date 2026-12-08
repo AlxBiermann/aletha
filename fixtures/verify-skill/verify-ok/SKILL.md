@@ -25,7 +25,8 @@ Run `aletha verify drive counter`. The runner calls `launch`, then the driver
 
 ## Evidence
 
-Capture a drive as a proof with `aletha evidence run P1 "the counter counts" -- aletha verify drive counter`.
+Capture a drive as a proof, then register the files it wrote (each with a fixed `--name`):
+`aletha evidence run P1 "the counter counts" -- aletha verify drive counter`, then `aletha evidence artifacts P1`.
 
 ## Cleanup
 

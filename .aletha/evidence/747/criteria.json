@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 747,
+  "hash": "2f6dcf1dc3f3e5ade661d42cafcab1d3aeb8966a3139113c64bf7f9354073409",
+  "criteria": "- [ ] **P1** A comment by a user whose login is the App's slug is not trusted, the App's own comment and the owner's are: `pnpm exec vitest run --config vitest.config.ts tools/ticket/summary.test.mjs -t \"overlap\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

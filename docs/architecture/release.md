@@ -87,15 +87,22 @@
 
   The run's log names both published versions; `npm view aletha version` prints `0.1.0` after it.
 
-- **The tag push and the pre-push hook (#669).** `.githooks/pre-push` runs no gate for a pushed
-  ref under `refs/tags/` whose commit (an annotated tag peeled to it) is an ancestor of
-  `refs/remotes/origin/main`: that commit was judged by CI on `main`, so the tag publishes
-  nothing new, and `git push origin v0.1.0` needs no `--no-verify`. Fetch first: a stale
-  `origin/main` that lacks the commit, or none at all, makes the hook run the whole gate. A tag on
-  any other commit and every branch push still run the gate, and a tag on `main` pushed next to
-  one of them runs the gate with it, once. A push to `main` is still refused.
-  `tools/hooks/pre-push.test.mjs` runs the hook in a scratch repository whose `origin/main` is a
-  ref set by hand.
+- **The tag push and the pre-push hook (#669, #717).** `.githooks/pre-push` runs no gate for a
+  pushed ref under `refs/tags/` whose commit (an annotated tag peeled to it) is an ancestor of the
+  destination's `main`: that commit was judged by CI on `main`, so the tag publishes nothing new,
+  and `git push origin v0.1.0` needs no `--no-verify`. The hook asks the destination itself, once
+  per push that carries a tag: `git ls-remote --upload-pack=git-upload-pack "$2" refs/heads/main`,
+  `$2` being where git pushes (a `pushurl`, a `pushInsteadOf` or a bare URL included), with the
+  push's own credentials. The local `refs/remotes/origin/main` plays no part, so moving it by hand
+  skips nothing. A `$2` that ls-remote would resolve elsewhere is not asked: one that
+  `url.*.insteadOf` rewrites or a remote of that name aliases (`git ls-remote --get-url "$2"`
+  differs from it), or one any `remote."$2".*` key configures (`url`, `uploadpack`, `vcs`, ...),
+  from repository, user or environment config. Then, and when `ls-remote` fails (offline), the
+  destination has no `main`, or its `main` is a commit not in the local object store (fetch, then
+  push again), the hook runs the whole gate. A tag on any other commit and every branch push still
+  run the gate, and a tag on `main` pushed next to one of them runs the gate with it, once. A push
+  to `main` is still refused. `tools/hooks/pre-push.test.mjs` runs the hook with a local bare
+  repository as the destination.
 
 - **What it does not change.** This repo's gate keeps loading `tools/vendor/`; nothing in the
   gate or CI installs the package.

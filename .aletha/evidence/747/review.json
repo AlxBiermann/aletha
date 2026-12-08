@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 747,
+  "reviewer": "omp task Review747",
+  "changedHash": "3605b35e753ab265a76a2dd9182c776292526adaf6f36ca3a1feae92e181ef1f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/commands/scenarios.test.mjs",
+      "line": 67,
+      "summary": "The stub REST comment read always answers `user: null`, so no scenario puts an overlap to-do into a PR through the new `issueComments` path end to end; have the stub return `{login: \"<scratch login>\", type: \"User\"}` (or the App's `[bot]`/`Bot` under app facts) and assert the to-do appears in the shipped PR body.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/commands/scenarios.test.mjs",
+      "line": 63,
+      "summary": "The comment says the stub prints comments 'as `--jq` prints them', but it prints `user: null` instead of the real `{login, type}` shape; fix the comment or the shape (see the finding above).",
+      "resolution": "fixed"
+    }
+  ]
+}
