@@ -68,7 +68,7 @@ The ESLint call in detail: the old report is deleted first, so a report an earli
 - Source files (`js`, `mjs`, `cjs`, `jsx`; with `typescript` also `ts`, `mts`, `cts`, `tsx`, then all parsed with the parser of `typescript-eslint`) get the `node` preset plus the stack's presets. JSX parsing is on.
 - Test files (`*.test.*` and `*.spec.*` with one of those extensions) get only the `test` preset.
 - `noInlineConfig` is on: an `eslint-disable` comment becomes a message without a rule id, which the ratchet refuses.
-- `node_modules`, `dist`, `build`, `out`, `.next`, `coverage` and `.aletha/` are ignored.
+- `node_modules`, `dist`, `build`, `out`, `.next`, `.angular` (Angular's build cache), `coverage` and `.aletha/` are ignored, here and in the ratchet row's edit filter.
 - The text holds no comment, because the config lints itself and `aletha/no-comments` is on. It is laid out as Prettier with its defaults leaves it, so a repository's `prettier --check .` does not fail on a file `init` wrote.
 
 `aletha/no-comments` stays on, as the `node` preset has it (owner's decision, 2026-11-25): the comments a repository has when it starts sit in the baseline, and a new file must do without. This repository's own `eslint.config.ratchet.js` still turns the rule off (#16).
