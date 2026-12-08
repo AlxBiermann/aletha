@@ -74,17 +74,17 @@ never quits the app: the runner stops it.
 
 ## Evidence
 
-A drive's transcript is its standard output: each call with its label, command, output and exit
-code. Capture it as a proof with `aletha evidence run …`, for example
-`aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`.
+A drive's proof is its transcript on standard output (each call with its label, command, output
+and exit code) and, after `--record`, its run record `features/<feature>.run.json`. This
+repository has no `.aletha/policy.json`, so neither `aletha evidence run` nor
+`aletha evidence artifacts` is used here.
 
 Screenshots go to the session's output directory `.aletha/.cache/drive/<session>/` at the top of
 this repository, which the run's cleanup leaves in place and `.gitignore` keeps out of git
 (`.aletha/.cache/`). Each has a fixed name that the next run replaces: `counter-2.png`,
 `todos-added.png`, `dark-mode-on.png` and `app-version.png`, each taken after the assertion that
 proves the state it shows. The browser tool also leaves its own files there
-(`cli.config.json`, `page-<time>.yml`, `console-<time>.log`). `aletha evidence artifacts` records
-the screenshots a transcript names in its `artifact:` lines.
+(`cli.config.json`, `page-<time>.yml`, `console-<time>.log`).
 
 A proof meets this standard: the real user path (clicks and keys in the app's window, never a
 call into the page or a test-only switch); the action and the state it produced, asserted before

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 770,
+  "hash": "2ec24a43e926ef57e49b4dafcfce12473d5cc372ad5cd2b492b6b3f96fbe8eac",
+  "criteria": "- [ ] **P1** Every committed verify-skill fixture names `aletha evidence artifacts`: `node -e \"const fs=require('fs'),p=require('path');const w=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?w(p.join(d,e.name)):e.name==='SKILL.md'?[p.join(d,e.name)]:[]);const miss=[...w('fixtures/verify-generated'),'fixtures/verify-skill/verify-ok/SKILL.md'].filter(f=>!fs.readFileSync(f,'utf8').includes('aletha evidence artifacts'));console.log(miss.length?'missing: '+miss.join(' '):'all fixtures name it')\"` exits 0 and its output matches `^all fixtures name it$`.\n- [ ] **P2** The `verify-lint` driver passes with the moved lines: `node .agents/skills/verify-aletha/scripts/drive.mjs verify-lint` exits 0.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}
