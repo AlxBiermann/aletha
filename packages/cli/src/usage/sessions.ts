@@ -32,7 +32,7 @@ export interface FoundSessions {
 }
 
 /** A session file's first lines as they name it: its id, where it ran and when it began. */
-interface Head {
+export interface Head {
   readonly id: string | null;
   readonly cwd: string | null;
   readonly start: Date | null;
@@ -61,7 +61,7 @@ export function claudeProjectDir(cwd: string): string {
 }
 
 /** `read()`, or null with a note naming `path` when the file system refuses it. */
-function attempt<T>(notes: string[], path: string, read: () => T): T | null {
+export function attempt<T>(notes: string[], path: string, read: () => T): T | null {
   try {
     return read();
   } catch (error) {
@@ -71,14 +71,14 @@ function attempt<T>(notes: string[], path: string, read: () => T): T | null {
 }
 
 /** The entries of `dir`, by name; none for no folder, a note for one that cannot be read. */
-function entries(dir: string, notes: string[]): Dirent[] {
+export function entries(dir: string, notes: string[]): Dirent[] {
   if (!existsSync(dir)) return [];
   const read = attempt(notes, dir, () => readdirSync(dir, { withFileTypes: true }));
   return (read ?? []).sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
 /** The `*.jsonl` files directly in `dir` last written at or after `since`. */
-function recentFiles(dir: string, since: Date, notes: string[]): string[] {
+export function recentFiles(dir: string, since: Date, notes: string[]): string[] {
   return entries(dir, notes)
     .filter(({ name }) => name.endsWith(".jsonl"))
     .map(({ name }) => join(dir, name))
@@ -88,12 +88,12 @@ function recentFiles(dir: string, since: Date, notes: string[]): string[] {
     });
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
 /** The JSON objects among the first `HEAD_BYTES` of `file`; a cut last line is skipped. */
-function headObjects(file: string): Record<string, unknown>[] {
+export function headObjects(file: string): Record<string, unknown>[] {
   const fd = openSync(file, "r");
   let text: string;
   try {
@@ -127,7 +127,7 @@ function claudeHead(objects: readonly Record<string, unknown>[]): Head {
 }
 
 /** An omp session file's head: its `session` header's `id`, `cwd` and `timestamp`. */
-function ompHead(objects: readonly Record<string, unknown>[]): Head {
+export function ompHead(objects: readonly Record<string, unknown>[]): Head {
   const header = objects.find((line) => line.type === "session");
   if (header === undefined) return { id: null, cwd: null, start: null };
   return { id: text(header.id), cwd: text(header.cwd), start: date(header.timestamp) };
@@ -158,7 +158,7 @@ function claudeSessions(query: SessionQuery, notes: string[]): SessionFile[] {
  * omp's session files of the work tree: `~/.omp/agent/sessions/<folder>/<time>_<id>.jsonl`. omp
  * names the folder after the working directory in more than one way (relative to the home folder,
  * hashed), so every folder is looked in and the `session` header decides; its `id` is the session
- * id the omp hook sends. Subagent sessions in a session's subfolder are not read.
+ * id the omp hook sends. Subagent sessions in a session's subfolder are `findSubagentSessions`'s.
  */
 function ompSessions(query: SessionQuery, notes: string[]): SessionFile[] {
   const sessions = join(query.home, ".omp", "agent", "sessions");
