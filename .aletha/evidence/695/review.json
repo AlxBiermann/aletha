@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 695,
+  "reviewer": "omp task Review695",
+  "changedHash": "de4c29f8385edbbbc1ab63b7edba1c09eb21c3578257560434cddb58b6bfd799",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/ratchet.md",
+      "line": 198,
+      "summary": "The 'Driving it with the CLI harness' section still says the driver uses three temp directories and lists only the ESLint fixtures: add a paragraph on the fourth copy (sarif-two.json and sarif-three.json; update --init on ESLint plus SARIF, check naming app/api.py: ruff/C901, and check --files next to --sarif refused) so every driver case is described.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/inputs.ts",
+      "line": 109,
+      "summary": "The claim that rule ids 'never collide' is false: ESLint plugin ids such as react/jsx-key, import/no-cycle or @typescript-eslint/x have the same <prefix>/<rule> shape as a SARIF tool named react, import or @typescript-eslint, so a fixed ESLint violation can offset a new SARIF one in the same file/rule count. Either reject or namespace a SARIF tool name that matches an ESLint plugin prefix (for example, reserve a leading '@' and tools that also come as ESLint plugins), or correct the claim here, in docs/architecture/ratchet.md, the feature map and summary.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/ratchet.md",
+      "line": 255,
+      "summary": "Since --eslint-json is now optional, a row passing only --sarif against a baseline that also holds ESLint counts passes check trivially, and update drops the ESLint entries. Extend the 'must cover every file the baseline covers' gotcha to say every input the baseline was built from must be passed on every run.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/ratchet.mjs",
+      "line": 476,
+      "summary": "The first SARIF case asserts only '4 violation(s) in 4 file(s)', which would also hold with unprefixed rule ids; the baseline is printed but not asserted. Compare the written baseline to the expected JSON with ruff/C901 and ruff/F401.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/ratchet.md",
+      "line": 291,
+      "summary": "The --sarif gotcha is misleading: the real trap is that `--sarif` with no file takes the next option as a file name (`--sarif --baseline b.json` reads '--baseline' as a log); reword it to say that, and that a positional argument after the files is read as a log.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/inputs.ts",
+      "line": 126,
+      "summary": "The same SARIF path given twice (or the same tool's log under two names) is counted twice, so `update --init` writes doubled counts that later leave slack. Refuse duplicate --sarif paths.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/ratchet.ts",
+      "line": 385,
+      "summary": "The duplicate --sarif check compares the raw strings, so `update --init --sarif sarif-two.json ./sarif-two.json` still exits 0 and writes doubled counts (ruff/F401 2, ruff/C901 2; reproduced in a temp copy), although the map and summary.md say the same log named twice is refused. Compare `resolve(path)` (or realpath) instead and add the `./` spelling to the 'refuses the same log named twice' test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/ratchet.ts",
+      "line": 385,
+      "summary": "path.resolve does not resolve symlinks, so the same log given relative and absolute through a symlinked directory still counts twice: in /tmp/x (cwd /private/tmp/x on macOS), `update --init --sarif sarif-two.json /tmp/x/sarif-two.json` exits 0 and writes ruff/F401 2, ruff/C901 2 (reproduced). Compare realpathSync of each existing path (or fs.statSync dev+ino, which also catches hard links) instead of resolve.",
+      "resolution": "fixed"
+    }
+  ]
+}
