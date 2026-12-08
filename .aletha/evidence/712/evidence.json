@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/712/P1.txt",
-      "sourceHash": "6f838eb2657ae2b018267fbafafb2c0e3a5a284d1dab7fb6288ead8bb005d816",
-      "changeHash": "82ac9263791281baaf8761722a3d7a44bc7c8ed0bbb9e37e112de2b38e47342a"
+      "sourceHash": "1e22c2133444dbcbe55ce39a8aaba91f232427eff276f046ff5cf89b2df14f73",
+      "changeHash": "412d24b09ebf4031b44332d133ecf6030676183c71570749d3ddca23ab9a10f3"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/712/P2.txt",
-      "sourceHash": "6f838eb2657ae2b018267fbafafb2c0e3a5a284d1dab7fb6288ead8bb005d816",
-      "changeHash": "82ac9263791281baaf8761722a3d7a44bc7c8ed0bbb9e37e112de2b38e47342a"
+      "sourceHash": "1e22c2133444dbcbe55ce39a8aaba91f232427eff276f046ff5cf89b2df14f73",
+      "changeHash": "412d24b09ebf4031b44332d133ecf6030676183c71570749d3ddca23ab9a10f3"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/712/P3.txt",
-      "sourceHash": "6f838eb2657ae2b018267fbafafb2c0e3a5a284d1dab7fb6288ead8bb005d816",
-      "changeHash": "82ac9263791281baaf8761722a3d7a44bc7c8ed0bbb9e37e112de2b38e47342a"
+      "sourceHash": "1e22c2133444dbcbe55ce39a8aaba91f232427eff276f046ff5cf89b2df14f73",
+      "changeHash": "412d24b09ebf4031b44332d133ecf6030676183c71570749d3ddca23ab9a10f3"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^ok: Rust set up, crates fetched, no npm install$[\\s\\S]*^drive init: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/712/P4.txt",
-      "sourceHash": "6f838eb2657ae2b018267fbafafb2c0e3a5a284d1dab7fb6288ead8bb005d816",
-      "changeHash": "82ac9263791281baaf8761722a3d7a44bc7c8ed0bbb9e37e112de2b38e47342a"
+      "sourceHash": "1e22c2133444dbcbe55ce39a8aaba91f232427eff276f046ff5cf89b2df14f73",
+      "changeHash": "412d24b09ebf4031b44332d133ecf6030676183c71570749d3ddca23ab9a10f3"
     }
   ]
 }
