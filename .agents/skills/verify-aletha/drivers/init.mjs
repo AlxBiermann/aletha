@@ -170,7 +170,7 @@ function driveSetup(name, stack, dir) {
     !agents.includes(
       " ratchet update --eslint-json .aletha/.cache/ratchet-eslint.json --admit-new-rules`\n",
     ) ||
-    !agents.includes("only in a change to that config, `package.json` or a lockfile;")
+    !agents.includes("only in a change to that config, the root `package.json` or its pnpm,\n")
   ) {
     throw new DriveFailure(
       `${name}: AGENTS.md does not name the update and admit commands and the paths admission needs`,

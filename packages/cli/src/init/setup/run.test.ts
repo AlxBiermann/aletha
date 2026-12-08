@@ -212,7 +212,7 @@ describe("aletha init on a repository without any of its files", () => {
       `\`${ratchetCommands({ cli: "npx aletha", eslint: "npx eslint" }).admit}\``,
     );
     expect(text).toContain(
-      "only in a change to that config, `package.json` or a lockfile;\n  these are protected paths, so the code owner merges that change.",
+      "only in a change to that config, the root `package.json` or its pnpm,\n  npm, Yarn or Bun lockfile; these are protected paths, so the code owner merges that change.",
     );
     expect(text).toContain("turning a rule on in `eslint.config.ratchet.mjs`");
   });

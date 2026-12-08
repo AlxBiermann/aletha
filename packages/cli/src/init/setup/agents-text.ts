@@ -39,8 +39,8 @@ function baselineRule(ratchet: RatchetText | null): string[] {
     `- After upgrading eslint-plugin-aletha or turning a rule on in \`${RATCHET_ESLINT_CONFIG_PATH}\`,`,
     "  admit the new rule's existing violations and commit the baseline in the same change:",
     `  \`${ratchet.admit}\``,
-    "  The gate accepts them only in a change to that config, `package.json` or a lockfile;",
-    "  these are protected paths, so the code owner merges that change.",
+    "  The gate accepts them only in a change to that config, the root `package.json` or its pnpm,",
+    "  npm, Yarn or Bun lockfile; these are protected paths, so the code owner merges that change.",
   ];
 }
 

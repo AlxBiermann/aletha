@@ -31,7 +31,8 @@ status: verified
   `.aletha/corrections.jsonl`; `eslint.config.ratchet.mjs`; with CI `github-actions`,
   `.github/workflows/aletha.yml`; `AGENTS.md` (at most 40 lines; on a root with `package.json` its
   rules name the ratchet's `update` and `admit` commands and that the gate accepts admitted counts
-  only in a change to the ratchet config, `package.json` or a lockfile, #795); `.gitignore` with
+  only in a change to the ratchet config, the root `package.json` or its pnpm, npm, Yarn or Bun
+  lockfile, #795); `.gitignore` with
   the line `.aletha/.cache/`; last `.aletha/installed.json`.
 - `.aletha/installed.json` records what the run wrote from a template (#743): its `inputs` are
   `--cli`, the harnesses of an existing manifest together with this run's, and the repository
