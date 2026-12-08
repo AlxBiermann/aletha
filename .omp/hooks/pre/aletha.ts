@@ -1,5 +1,5 @@
-// Aletha adapter for omp: the same command guard, edit feedback and stop gate the Claude Code
-// hooks use.
+// Aletha adapter for omp: the same command guard, edit feedback, session-start record and stop
+// gate the Claude Code hooks use.
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +10,8 @@ import { checkCommand } from "../../../tools/hooks/command-guard.mjs";
 const STOP_SCRIPT = fileURLToPath(new URL("../../../tools/hooks/stop.mjs", import.meta.url));
 // The edit hook's entry; it runs the vendored `aletha hook edit` of this checkout.
 const EDIT_SCRIPT = fileURLToPath(new URL("../../../tools/hooks/edit.mjs", import.meta.url));
+// The session-start hook's entry; it runs the vendored `aletha hook start` of this checkout.
+const START_SCRIPT = fileURLToPath(new URL("../../../tools/hooks/start.mjs", import.meta.url));
 /** The tools whose result the edit hook reads; `ast_edit` only previews, it writes nothing. */
 const EDIT_TOOLS = new Set(["edit", "write"]);
 
@@ -107,5 +109,23 @@ export default function aletha(pi: ExtensionAPI): void {
     });
     const context = parseContext(result.stdout ?? "");
     return context === null ? undefined : { additionalContext: context };
+  });
+
+  // When a session starts or omp switches to another (new, resume, fork): record the work tree it
+  // starts on, so the stop hook can tell whether the session changed anything. Synchronous, so the
+  // record is there before the first tool runs; the result is ignored, a start hook never blocks.
+  const recordStart = (ctx: { cwd: string; sessionManager: { getSessionId(): string } }): void => {
+    spawnSync("node", [START_SCRIPT, "--harness", "omp"], {
+      cwd: ctx.cwd,
+      input: JSON.stringify({ session_id: ctx.sessionManager.getSessionId() }),
+      encoding: "utf8",
+      timeout: 30_000,
+    });
+  };
+  pi.on("session_start", (_event, ctx) => {
+    recordStart(ctx);
+  });
+  pi.on("session_switch", (_event, ctx) => {
+    recordStart(ctx);
   });
 }

@@ -1,9 +1,18 @@
 // The omp extension `.omp/hooks/pre/aletha.ts` as omp loads it: its handlers registered on a fake
 // `pi`, run against temp git repos. The launchers judge their own checkout, so each repo holds
-// copies of the extension, the stop and edit launchers and the vendored bundle; the bundle's
-// `hook stop` and `hook edit` run for real over the repo's own `.aletha/gate.json`.
+// copies of the extension, the start, stop and edit launchers and the vendored bundle; the
+// bundle's `hook start`, `hook stop` and `hook edit` run for real over the repo's own
+// `.aletha/gate.json`.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+} from "node:fs";
+import { rmSync } from "node:fs";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -15,10 +24,12 @@ import { BUNDLE } from "../promote.mjs";
 
 const LAUNCHER = "tools/hooks/stop.mjs";
 const EDIT_LAUNCHER = "tools/hooks/edit.mjs";
+const START_LAUNCHER = "tools/hooks/start.mjs";
 const COPIED = [
   ".omp/hooks/pre/aletha.ts",
   LAUNCHER,
   EDIT_LAUNCHER,
+  START_LAUNCHER,
   "tools/hooks/command-guard.mjs",
   "tools/hooks/command-guard-parse.mjs",
   "tools/hooks/command-guard-rules.mjs",
@@ -207,6 +218,43 @@ describe("session_stop", () => {
       /^The Aletha stop gate \(tools\/hooks\/stop\.mjs\) gave no verdict: exit 1\n[\s\S]*Cannot find module/,
     );
     expect(stop(handlers, true)).toBeUndefined();
+  });
+});
+
+describe("session_start and session_switch", () => {
+  const SESSIONS = ".aletha/.cache/sessions";
+  const records = () => (existsSync(join(root, SESSIONS)) ? readdirSync(join(root, SESSIONS)) : []);
+
+  it("record the work tree, so a session that changed nothing stops on a red ticket branch", async () => {
+    const handlers = await repo();
+    expect(handlers.session_start({ type: "session_start" }, ctx())).toBeUndefined();
+    expect(records()).toHaveLength(1);
+    expect(stop(handlers, false)).toBeUndefined();
+    // A file the session writes makes it one that changed the tree: the gate holds it again.
+    writeFileSync(join(root, "new.txt"), "x\n");
+    expect(stop(handlers, false)?.additionalContext).toMatch(/gate: RED \(probe\)/);
+  });
+
+  it("record a session omp switches to under its own id", async () => {
+    const handlers = await repo();
+    const switched = {
+      cwd: root,
+      sessionManager: { getSessionId: () => "omp-session-2", getSessionFile: () => undefined },
+    };
+    handlers.session_start({ type: "session_start" }, ctx());
+    expect(handlers.session_switch({ type: "session_switch" }, switched)).toBeUndefined();
+    expect(records()).toHaveLength(2);
+  });
+
+  it("ignore a launcher that fails or is missing", async () => {
+    const broken = await repo({ omit: [BUNDLE] });
+    expect(broken.session_start({ type: "session_start" }, ctx())).toBeUndefined();
+    expect(records()).toEqual([]);
+    rmSync(root, { recursive: true, force: true });
+
+    const missing = await repo({ omit: [START_LAUNCHER] });
+    expect(missing.session_switch({ type: "session_switch" }, ctx())).toBeUndefined();
+    expect(records()).toEqual([]);
   });
 });
 
