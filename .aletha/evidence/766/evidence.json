@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/766/P1.txt",
-      "sourceHash": "a5b1131957031487bd24b67f4624c9670da67a3d02edcf084f704bb781a13768",
-      "changeHash": "c4bb8d6fd29cf005e6b3cb0ceb13a90bcffdc9320f493cb75c4db1a201757b36"
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/766/P2.txt",
-      "sourceHash": "a5b1131957031487bd24b67f4624c9670da67a3d02edcf084f704bb781a13768",
-      "changeHash": "c4bb8d6fd29cf005e6b3cb0ceb13a90bcffdc9320f493cb75c4db1a201757b36"
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/766/P3.txt",
-      "sourceHash": "a5b1131957031487bd24b67f4624c9670da67a3d02edcf084f704bb781a13768",
-      "changeHash": "c4bb8d6fd29cf005e6b3cb0ceb13a90bcffdc9320f493cb75c4db1a201757b36"
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/766/P4.txt",
-      "sourceHash": "a5b1131957031487bd24b67f4624c9670da67a3d02edcf084f704bb781a13768",
-      "changeHash": "c4bb8d6fd29cf005e6b3cb0ceb13a90bcffdc9320f493cb75c4db1a201757b36"
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/766/P5.txt",
-      "sourceHash": "a5b1131957031487bd24b67f4624c9670da67a3d02edcf084f704bb781a13768",
-      "changeHash": "c4bb8d6fd29cf005e6b3cb0ceb13a90bcffdc9320f493cb75c4db1a201757b36"
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
     },
     {
       "id": "P6",
@@ -86,6 +86,28 @@
       "transcript": ".aletha/evidence/766/P8.txt",
       "sourceHash": "a5b1131957031487bd24b67f4624c9670da67a3d02edcf084f704bb781a13768",
       "changeHash": "c4bb8d6fd29cf005e6b3cb0ceb13a90bcffdc9320f493cb75c4db1a201757b36"
+    },
+    {
+      "id": "P10",
+      "claim": "drive web refuses an --out with a control character before Playwright runs",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/drive-web.test.ts -t \"an output directory with a line break, without spawning Playwright\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P10.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    },
+    {
+      "id": "P11",
+      "claim": "A media call whose output holds two artifact lines or one of another kind re-emits nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run-artifacts.test.ts -t \"re-emits no artifact line of a media call that printed two or one of another kind\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P11.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
     }
   ]
 }
