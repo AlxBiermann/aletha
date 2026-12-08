@@ -305,3 +305,51 @@ describe("waitForChecks and waitForProtectedCheck: read failure (#190)", () => {
     );
   });
 });
+
+describe("waitForProtectedCheck: protected-paths timeout (#697)", () => {
+  it("with no check run for the head, the refusal says to close and reopen the PR", () => {
+    script({ api: [ok([])] });
+    const { ops } = opsWith({ tick: 8 * MINUTE });
+    const error = thrown(() => waitForProtectedCheck({ repo: REPO, sha: SHA }, ops));
+    expect(error).toBeInstanceOf(Refusal);
+    expect(error).not.toBeInstanceOf(ArmedRefusal);
+    expect(error.message).toBe(
+      `no check run of protected-paths exists on ${SHA.slice(0, 7)} after 15 min`,
+    );
+    expect(error.next).toBe(
+      "a re-ship of an unchanged branch starts no workflow, so close and reopen the PR (or push a commit), then ship again",
+    );
+  });
+
+  it("with a run in progress, the refusal says to inspect the Actions tab", () => {
+    script({ api: [ok([{ id: 1, status: "in_progress", conclusion: null }])] });
+    const { ops } = opsWith({ tick: 8 * MINUTE });
+    const error = thrown(() => waitForProtectedCheck({ repo: REPO, sha: SHA }, ops));
+    expect(error).toBeInstanceOf(Refusal);
+    expect(error).not.toBeInstanceOf(ArmedRefusal);
+    expect(error.message).toBe(
+      `check protected-paths did not complete on ${SHA.slice(0, 7)} within 15 min (cancelled runs are skipped)`,
+    );
+    expect(error.next).toBe("inspect the Actions tab (workflow protected-paths), then ship again");
+  });
+
+  it("the last read decides: a run that appears after an empty read gets the Actions tab", () => {
+    script({ api: [ok([]), ok([{ id: 1, status: "in_progress", conclusion: null }])] });
+    const { ops } = opsWith({ tick: 8 * MINUTE });
+    const error = thrown(() => waitForProtectedCheck({ repo: REPO, sha: SHA }, ops));
+    expect(error.message).toBe(
+      `check protected-paths did not complete on ${SHA.slice(0, 7)} within 15 min (cancelled runs are skipped)`,
+    );
+    expect(error.next).toBe("inspect the Actions tab (workflow protected-paths), then ship again");
+  });
+
+  it("with only cancelled runs, a run exists: the refusal says to inspect the Actions tab", () => {
+    script({ api: [ok([{ id: 1, status: "completed", conclusion: "cancelled" }])] });
+    const { ops } = opsWith({ tick: 8 * MINUTE });
+    const error = thrown(() => waitForProtectedCheck({ repo: REPO, sha: SHA }, ops));
+    expect(error.message).toBe(
+      `check protected-paths did not complete on ${SHA.slice(0, 7)} within 15 min (cancelled runs are skipped)`,
+    );
+    expect(error.next).toBe("inspect the Actions tab (workflow protected-paths), then ship again");
+  });
+});
