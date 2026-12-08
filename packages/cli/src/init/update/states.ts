@@ -21,12 +21,18 @@ import {
 } from "../setup/render.ts";
 import type { HookWiring, Rendering } from "../setup/render.ts";
 
-/** Where one path stands against what this Aletha renders for it. */
+/** Where one path stands against what this Aletha renders for it, and what `update` writes there. */
 export interface PathState {
   readonly path: string;
   readonly state: FileStateName;
   /** True when `update --check` fails on the path. */
   readonly behind: boolean;
+  /** What this Aletha writes at the path; null for an entry `init` keeps as the repository's own. */
+  readonly rendered: string | Uint8Array | null;
+  /** The text of the regular file at the path; null when there is none. */
+  readonly present: string | null;
+  /** Whether the manifest records the path: a file copied or rendered from a template, no hook file. */
+  readonly recorded: boolean;
 }
 
 /** A path's state, or the lines that refuse the run, each `<path>: <problem>` or the planner's. */
@@ -72,13 +78,23 @@ function templatedState(
 ): Checked {
   const entry = inspect(root, path);
   if (entry.kind !== "absent" && entry.kind !== "file") {
-    if (keptByInit(root, path, entry)) return { path, state: "changed locally", behind: false };
+    if (keptByInit(root, path, entry)) {
+      const own = {
+        state: "changed locally",
+        behind: false,
+        rendered: null,
+        present: null,
+      } as const;
+      return { path, ...own, recorded: true };
+    }
     return { problems: [entryProblem(path, entry)] };
   }
   const present = entry.kind === "file" ? hashOf(readBytes(join(root, path))) : null;
   const recorded =
     manifest !== null && Object.hasOwn(manifest.files, path) ? manifest.files[path] : undefined;
-  return { path, ...fileState({ entry: recorded, present, rendered: hashOf(bytes) }) };
+  const state = fileState({ entry: recorded, present, rendered: hashOf(bytes) });
+  const text = entry.kind === "file" ? entry.text : null;
+  return { path, ...state, rendered: bytes, present: text, recorded: true };
 }
 
 /** The state of a rendering's path; the renderer's refusal refuses the run. */
@@ -102,14 +118,17 @@ function renderedState(
  */
 function hookState(root: string, wiring: HookWiring): Checked {
   try {
-    const { path } = planHooks(wiring, null);
+    const fresh = planHooks(wiring, null);
+    const { path } = fresh;
+    const hook = { path, rendered: fresh.content, present: null, recorded: false } as const;
     const entry = inspect(root, path);
-    if (entry.kind === "absent") return { path, state: "will be created", behind: true };
+    if (entry.kind === "absent") return { ...hook, state: "will be created", behind: true };
     if (entry.kind !== "file") return { problems: [entryProblem(path, entry)] };
     const merged = planHooks(wiring, entry.text);
+    const there = { ...hook, rendered: merged.content, present: entry.text };
     return merged.content === entry.text
-      ? { path, state: "current", behind: false }
-      : { path, state: "will be replaced", behind: true };
+      ? { ...there, state: "current", behind: false }
+      : { ...there, state: "will be replaced", behind: true };
   } catch (error) {
     if (!(error instanceof InitHookError)) throw error;
     return { problems: error.issues.map(onOneLine) };

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  chmodSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -13,37 +14,41 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CommanderError } from "commander";
 import { readInstalled, renderGateWorkflow, renderInstalled } from "@aletha/core";
+import type { InstalledEntry } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
-import { updateCommand } from "../index.ts";
+import packageJson from "../../../package.json" with { type: "json" };
 import { runInit } from "../setup/run.ts";
+import { planUpdate } from "./plan.ts";
 import { runUpdate } from "./run.ts";
+import { writeUpdate } from "./write.ts";
 
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-update-run-")));
+const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-update-write-")));
 afterAll(() => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
 
-const MANIFEST_PATH = ".aletha/installed.json";
+const MANIFEST = ".aletha/installed.json";
 const WORKFLOW = ".github/workflows/aletha.yml";
 const SETTINGS = ".claude/settings.json";
 const POLICY = ".aletha/policy.json";
-/** The generator skill's files as the template holds them. */
+const GATE = ".aletha/gate.json";
+const RATCHET = "eslint.config.ratchet.mjs";
+const SKILL = ".agents/skills/create-verification-skill";
 const GENERATOR_FILES = [
   "SKILL.md",
   "references/electron.md",
   "references/next.md",
   "references/no-driver.md",
   "references/web.md",
-].map((file) => `.agents/skills/create-verification-skill/${file}`);
-/** The hook files of all four harnesses, in the order the manifest records the harnesses. */
-const HOOK_FILES = [
-  SETTINGS,
-  ".omp/hooks/pre/aletha.ts",
-  ".cursor/hooks.json",
-  ".codex/hooks.json",
-];
+].map((file) => `${SKILL}/${file}`);
+const ALL = "claude,codex,cursor,omp";
+const COMMIT = 'git commit -m "chore: update aletha files"';
+const CARGO = {
+  "Cargo.toml": '[package]\nname = "app"\n',
+  "Cargo.lock": "version = 4\n",
+  ".github/workflows/ci.yml": "",
+};
 
 /** A fresh folder with `files` (path to text). */
 function folder(files: Readonly<Record<string, string>>): string {
@@ -61,12 +66,11 @@ function initialized(): string {
     "package.json": JSON.stringify({ name: "app", scripts: { test: "node --test" } }),
     ".github/workflows/ci.yml": "",
   });
-  const result = runInit({ root: dir, repo: "acme/shop", harness: "claude,codex,cursor,omp" });
-  expect(result.err).toEqual([]);
+  expect(runInit({ root: dir, repo: "acme/shop", harness: ALL }).err).toEqual([]);
   return dir;
 }
 
-/** Every path below `dir` with its kind, mtime and text or link target: what `update` may not change. */
+/** Every path below `dir` with its kind, mtime and text or link target. */
 function tree(dir: string): string {
   const paths = (readdirSync(dir, { recursive: true }) as string[]).sort();
   return JSON.stringify(
@@ -82,209 +86,175 @@ function tree(dir: string): string {
 const read = (dir: string, path: string): string => readFileSync(join(dir, path), "utf8");
 const hashOf = (text: string): string =>
   `sha256:${createHash("sha256").update(text).digest("hex")}`;
+const files = (dir: string) => readInstalled(read(dir, MANIFEST)).files;
 
-/** `runUpdate` on `dir` with `flags`, asserting that it leaves the tree byte for byte as it was. */
-function check(dir: string, flags: { readonly repo?: string } = {}) {
-  const before = tree(dir);
-  const result = runUpdate({ root: dir, ...flags });
-  expect(tree(dir)).toBe(before);
-  return result;
+/** Sets the manifest entries of `paths` (undefined: removes it). */
+function record(dir: string, entries: Readonly<Record<string, InstalledEntry | undefined>>): void {
+  const manifest = readInstalled(read(dir, MANIFEST));
+  const next: Record<string, InstalledEntry> = { ...manifest.files };
+  for (const [path, entry] of Object.entries(entries)) {
+    if (entry === undefined) Reflect.deleteProperty(next, path);
+    else next[path] = entry;
+  }
+  writeFileSync(join(dir, MANIFEST), renderInstalled({ ...manifest, files: next }));
 }
 
-describe("aletha update --check", () => {
-  it("names every file current right after init, and the verify skill as not updated", () => {
-    const dir = initialized();
-    mkdirSync(join(dir, ".agents/skills/verify-shop"));
-    const result = check(dir);
-    expect(result.err).toEqual([]);
-    expect(result.out).toEqual([
-      ...[
-        ...GENERATOR_FILES,
-        ...HOOK_FILES,
-        POLICY,
-        ".aletha/gate.json",
-        "eslint.config.ratchet.mjs",
-        WORKFLOW,
-        "AGENTS.md",
-      ].map((path) => `current: ${path}`),
-      "not updated: .agents/skills/verify-shop: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx aletha verify lint .agents/skills/verify-shop --require-verified",
-      "update: 14 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created",
-      "update: nothing is behind",
-    ]);
-    expect(result.code).toBe(0);
-  });
+/** A Cargo root set up for claude, its workflow what an older Aletha wrote and recorded. */
+function olderCargo(cli: string): string {
+  const dir = folder(CARGO);
+  expect(runInit({ root: dir, cli, repo: "o/r", harness: "claude" }).code).toBe(0);
+  const older = renderGateWorkflow({ cli });
+  writeFileSync(join(dir, WORKFLOW), older);
+  record(dir, { [WORKFLOW]: { written: hashOf(older), rendered: hashOf(older) } });
+  return dir;
+}
 
-  it("names a workflow of an older aletha and a hook of another CLI line as behind", () => {
+const green = (dir: string) => runUpdate({ root: dir, check: true });
+
+describe("aletha update", () => {
+  it("replaces a workflow an older aletha wrote, names it protected, and check is green after", () => {
     const cli = "npx --yes aletha@0.0.0";
-    const dir = folder({
-      "Cargo.toml": '[package]\nname = "app"\n',
-      "Cargo.lock": "version = 4\n",
-      ".github/workflows/ci.yml": "",
-    });
-    expect(runInit({ root: dir, cli, repo: "o/r", harness: "claude" }).code).toBe(0);
-    const older = renderGateWorkflow({ cli });
-    writeFileSync(join(dir, WORKFLOW), older);
-    const manifest = readInstalled(read(dir, MANIFEST_PATH));
-    const files = {
-      ...manifest.files,
-      [WORKFLOW]: { written: hashOf(older), rendered: hashOf(older) },
-    };
-    writeFileSync(join(dir, MANIFEST_PATH), renderInstalled({ ...manifest, files }));
-    writeFileSync(join(dir, SETTINGS), read(dir, SETTINGS).replaceAll(cli, "npx aletha@9"));
-    const result = check(dir);
-    expect(result.out).toContain(`will be replaced: ${SETTINGS}`);
-    expect(result.out).toContain(`will be replaced: ${WORKFLOW}`);
-    expect(result.out.slice(-2)).toEqual([
-      "update: 8 current, 2 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created",
-      `update: behind: ${SETTINGS}, ${WORKFLOW}`,
-    ]);
-    expect(result.code).toBe(1);
-  });
-
-  it("names an AGENTS.md edited or deleted after init changed locally or deleted locally, not behind", () => {
-    const dir = initialized();
-    writeFileSync(join(dir, "AGENTS.md"), `${read(dir, "AGENTS.md")}\nOur own rule.\n`);
-    const edited = check(dir);
-    expect(edited.out).toContain("changed locally: AGENTS.md");
-    expect(edited.out.at(-1)).toBe("update: nothing is behind");
-    expect(edited.code).toBe(0);
-    rmSync(join(dir, "AGENTS.md"));
-    const deleted = check(dir);
-    expect(deleted.out).toContain("deleted locally: AGENTS.md");
-    expect(deleted.out.slice(-2)).toEqual([
-      "update: 13 current, 0 will be replaced, 0 changed locally, 1 deleted locally, 0 will be created",
-      "update: nothing is behind",
-    ]);
-    expect(deleted.code).toBe(0);
-  });
-
-  it("names a policy changed locally and behind on a repository without a manifest", () => {
-    const dir = initialized();
-    rmSync(join(dir, MANIFEST_PATH));
-    const policy = JSON.parse(read(dir, POLICY)) as { wip: { maxInProgress: number } };
-    policy.wip.maxInProgress = 2;
-    writeFileSync(join(dir, POLICY), `${JSON.stringify(policy, null, 2)}\n`);
-    const result = check(dir, { repo: "acme/shop" });
-    expect(result.out).toContain(`changed locally: ${POLICY}`);
-    expect(result.out.at(-1)).toBe(`update: behind: ${POLICY}`);
-    expect(result.code).toBe(1);
-  });
-
-  it("names a symlinked AGENTS.md changed locally, not behind, as init keeps it", () => {
-    const dir = folder({
-      "package.json": JSON.stringify({ name: "app" }),
-      ".github/workflows/ci.yml": "",
-      "CLAUDE.md": "# Ours\n",
-    });
-    symlinkSync("CLAUDE.md", join(dir, "AGENTS.md"));
-    expect(runInit({ root: dir, repo: "acme/shop", harness: "claude" }).code).toBe(0);
-    const result = check(dir);
+    const dir = olderCargo(cli);
+    const fresh = folder(CARGO);
+    expect(runInit({ root: fresh, cli, repo: "o/r", harness: "claude" }).code).toBe(0);
+    const result = runUpdate({ root: dir });
     expect(result.err).toEqual([]);
-    expect(result.out).toContain("changed locally: AGENTS.md");
-    expect(result.out.at(-1)).toBe("update: nothing is behind");
+    expect(result.out).toContain(`replaced: ${WORKFLOW}`);
+    expect(result.out.slice(-4)).toEqual([
+      `updated: ${MANIFEST}`,
+      `protected: ${WORKFLOW}: commit them on a branch; the pull request waits for a human merge`,
+      "update: 1 replaced, 0 created, 0 changed locally, 0 deleted locally",
+      `git add ${WORKFLOW} ${MANIFEST} && ${COMMIT}`,
+    ]);
     expect(result.code).toBe(0);
+    expect(read(dir, WORKFLOW)).toBe(read(fresh, WORKFLOW));
+    const hash = hashOf(read(fresh, WORKFLOW));
+    expect(files(dir)[WORKFLOW]).toEqual({ written: hash, rendered: hash });
+    expect(green(dir).out.at(-1)).toBe("update: nothing is behind");
+    expect(green(dir).code).toBe(0);
   });
 
-  it("names a folder and a symlinked folder inside the generator skill changed locally, not behind, as init keeps the skill", () => {
+  it("shows the difference for a gate config changed locally, writes it not, and check is green after", () => {
     const dir = initialized();
-    const skill = ".agents/skills/create-verification-skill";
-    rmSync(join(dir, skill, "SKILL.md"));
-    mkdirSync(join(dir, skill, "SKILL.md"));
-    rmSync(join(dir, skill, "references"), { recursive: true });
-    mkdirSync(join(dir, "elsewhere"));
-    symlinkSync("../../../elsewhere", join(dir, skill, "references"));
-    expect(runInit({ root: dir, harness: "claude,codex,cursor,omp" }).code).toBe(0);
-    const result = check(dir);
+    const rendering = read(dir, GATE);
+    const ours = rendering.replace('"run": "npm run test"', '"run": "npm test -- --coverage"');
+    writeFileSync(join(dir, GATE), ours);
+    record(dir, { [GATE]: { written: hashOf("older"), rendered: hashOf("older") } });
+    const result = runUpdate({ root: dir });
     expect(result.err).toEqual([]);
-    expect(result.out.filter((line) => line.includes(skill))).toEqual(
-      GENERATOR_FILES.map((path) => `changed locally: ${path}`),
+    const at = result.out.indexOf(`changed locally: ${GATE}`);
+    expect(result.out.slice(at + 1, at + 3)).toEqual([
+      `--- ${GATE} (this repository)`,
+      `+++ ${GATE} (aletha ${packageJson.version})`,
+    ]);
+    expect(result.out).toContain('-      "run": "npm test -- --coverage"');
+    expect(result.out).toContain('+      "run": "npm run test"');
+    expect(result.out.at(-2)).toBe(
+      "update: 0 replaced, 0 created, 1 changed locally, 0 deleted locally",
     );
-    expect(result.out.at(-1)).toBe("update: nothing is behind");
-    expect(result.code).toBe(0);
+    expect(read(dir, GATE)).toBe(ours);
+    expect(files(dir)[GATE]).toEqual({ written: hashOf("older"), rendered: hashOf(rendering) });
+    expect(green(dir).code).toBe(0);
   });
 
-  it("refuses a policy init refuses when no repository is known, with init's lines", () => {
-    const dir = initialized();
-    rmSync(join(dir, MANIFEST_PATH));
-    rmSync(join(dir, POLICY));
-    symlinkSync("../package.json", join(dir, POLICY));
-    const initLines = (): string[] =>
-      runInit({ root: dir, harness: "claude,codex,cursor,omp" })
-        .err.filter((line) => line !== "init: nothing was written")
-        .map((line) => line.replace(/^init: /, "update: "));
-    const linked = check(dir);
-    expect(linked.err).toEqual([
-      "update: .aletha/policy.json: is a symlink to ../package.json: init reads and writes regular files only; put the file itself there",
-    ]);
-    expect(linked.err).toEqual(initLines());
-    expect(linked.code).toBe(1);
-    rmSync(join(dir, POLICY));
-    writeFileSync(join(dir, POLICY), "{");
-    const broken = check(dir);
-    expect(broken.err[0]).toMatch(/^update: \.aletha\/policy\.json: is not JSON \(/);
-    expect(broken.err).toEqual(initLines());
-    expect(broken.code).toBe(1);
-  });
-
-  it("takes the repository from the policy init kept without one, and refuses only without a policy", () => {
-    const dir = initialized();
-    rmSync(join(dir, MANIFEST_PATH));
-    expect(runInit({ root: dir, harness: "claude,codex,cursor,omp" }).code).toBe(0);
-    expect(readInstalled(read(dir, MANIFEST_PATH)).inputs.repo).toBeNull();
-    const kept = check(dir);
-    expect(kept.out).toContain(`current: ${POLICY}`);
-    expect(kept.out.at(-1)).toBe("update: nothing is behind");
+  it("keeps a deleted AGENTS.md deleted, and adopts a repository without a manifest", () => {
+    const deleted = initialized();
+    rmSync(join(deleted, "AGENTS.md"));
+    const kept = runUpdate({ root: deleted });
+    expect(kept.out).toContain("deleted locally: AGENTS.md: aletha init creates it again");
+    expect(kept.out).toContain(`kept: ${MANIFEST}`);
     expect(kept.code).toBe(0);
-    rmSync(join(dir, POLICY));
-    const absent = check(dir);
-    expect(absent.err).toEqual([
-      "update: .aletha/policy.json: the repository's name on GitHub is not known (the remote origin of this folder names none): pass --repo <owner>/<repo>",
-    ]);
-    expect(absent.code).toBe(1);
-  });
-
-  it("refuses a manifest that is not JSON and one with an md5 hash, writing nothing", () => {
+    expect(readdirSync(deleted)).not.toContain("AGENTS.md");
     const dir = initialized();
-    const text = read(dir, MANIFEST_PATH);
-    writeFileSync(join(dir, MANIFEST_PATH), "{");
-    const broken = check(dir);
-    expect(broken.out).toEqual([]);
-    expect(broken.err[0]).toMatch(/^update: \.aletha\/installed\.json: \(root\): not JSON: /);
-    expect(broken.code).toBe(1);
+    rmSync(join(dir, MANIFEST));
     writeFileSync(
-      join(dir, MANIFEST_PATH),
-      text.replace(/"written": "sha256:[0-9a-f]+"/, '"written": "md5:0"'),
+      join(dir, POLICY),
+      read(dir, POLICY).replace('"maxInProgress": 1', '"maxInProgress": 2'),
     );
-    const md5 = check(dir);
-    expect(md5.err).toEqual([
-      'update: .aletha/installed.json: files[".agents/skills/create-verification-skill/SKILL.md"].written: expected sha256: and 64 lower-case hex digits',
-    ]);
-    expect(md5.code).toBe(1);
+    const result = runUpdate({ root: dir, repo: "acme/shop" });
+    expect(result.err).toEqual([]);
+    expect(result.out).toContain(`changed locally: ${POLICY}`);
+    expect(result.out).toContain(`created: ${MANIFEST}`);
+    const current = [...GENERATOR_FILES, GATE, RATCHET, WORKFLOW, "AGENTS.md"];
+    expect(Object.keys(files(dir)).sort()).toEqual([...current].sort());
+    for (const path of current) {
+      const hash = hashOf(read(dir, path));
+      expect(files(dir)[path]).toEqual({ written: hash, rendered: hash });
+    }
   });
 
-  it("refuses a hook file init cannot merge and a symlink at a templated path, as init does", () => {
-    const dir = initialized();
-    writeFileSync(join(dir, ".cursor/hooks.json"), "[]");
-    rmSync(join(dir, POLICY));
-    symlinkSync("../policy.json", join(dir, POLICY));
-    const result = check(dir);
-    expect(result.out).toEqual([]);
-    expect(result.err).toEqual([
-      expect.stringMatching(/^update: \.cursor\/hooks\.json: /),
-      "update: .aletha/policy.json: is a link where a file is needed: update compares regular files only; put the file itself there",
-    ]);
-    expect(result.code).toBe(1);
-  });
-
-  it("refuses to run without --check", () => {
-    const dir = initialized();
+  it("writes nothing while one path is refused, and nothing through a link put there after planning", () => {
+    const dir = olderCargo("npx aletha@1");
+    writeFileSync(join(dir, SETTINGS), "[]");
     const before = tree(dir);
-    const errors: string[] = [];
-    const command = updateCommand()
-      .exitOverride()
-      .configureOutput({ writeErr: (text) => errors.push(text), writeOut: () => undefined });
-    expect(() => command.parse(["--root", dir], { from: "user" })).toThrow(CommanderError);
-    expect(errors.join("")).toContain("error: required option '--check' not specified");
+    const refused = runUpdate({ root: dir });
+    expect(refused.err).toEqual([expect.stringMatching(/^update: \.claude\/settings\.json: /)]);
+    expect(refused.code).toBe(1);
     expect(tree(dir)).toBe(before);
+    rmSync(join(dir, SETTINGS));
+    const plan = planUpdate({ root: dir });
+    if ("code" in plan) throw new Error(plan.err.join("\n"));
+    writeFileSync(join(dir, "outside.yml"), "ours\n");
+    rmSync(join(dir, WORKFLOW));
+    symlinkSync("../../outside.yml", join(dir, WORKFLOW));
+    const manifest = read(dir, MANIFEST);
+    const raced = writeUpdate(plan);
+    expect(raced.out).toContain(`created: ${SETTINGS}`);
+    expect(raced.err[0]).toMatch(
+      /^update: \.github\/workflows\/aletha\.yml: could not be written \(/,
+    );
+    expect(raced.err[1]).toMatch(/^update: stopped after 1 of 3 paths; /);
+    expect(raced.code).toBe(1);
+    expect(read(dir, "outside.yml")).toBe("ours\n");
+    expect(read(dir, MANIFEST)).toBe(manifest);
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "stops at a write that fails, leaves the manifest, and the next run converges",
+    () => {
+      const cli = "npx aletha@1";
+      const dir = olderCargo(cli);
+      writeFileSync(join(dir, SETTINGS), read(dir, SETTINGS).replaceAll(cli, "npx aletha@9"));
+      const manifest = read(dir, MANIFEST);
+      chmodSync(join(dir, WORKFLOW), 0o444);
+      const failed = runUpdate({ root: dir });
+      chmodSync(join(dir, WORKFLOW), 0o644);
+      expect(failed.out).toContain(`replaced: ${SETTINGS}`);
+      expect(failed.err[0]).toMatch(
+        /^update: \.github\/workflows\/aletha\.yml: could not be written \(EACCES/,
+      );
+      expect(failed.err[1]).toMatch(/^update: stopped after 1 of 3 paths; /);
+      expect(failed.code).toBe(1);
+      expect(read(dir, MANIFEST)).toBe(manifest);
+      const rerun = runUpdate({ root: dir });
+      expect(rerun.out).toContain(`current: ${SETTINGS}`);
+      expect(rerun.out).toContain(`replaced: ${WORKFLOW}`);
+      expect(rerun.code).toBe(0);
+      expect(green(dir).code).toBe(0);
+    },
+  );
+
+  it("creates new files, the whole generator skill too, and changes nothing on a second run", () => {
+    const dir = initialized();
+    rmSync(join(dir, SKILL), { recursive: true });
+    rmSync(join(dir, RATCHET));
+    record(dir, Object.fromEntries([...GENERATOR_FILES, RATCHET].map((path) => [path, undefined])));
+    const first = runUpdate({ root: dir });
+    expect(first.err).toEqual([]);
+    expect(first.out.filter((line) => line.startsWith("created: "))).toEqual(
+      [...GENERATOR_FILES, RATCHET].map((path) => `created: ${path}`),
+    );
+    expect(first.out).toContain(`updated: ${MANIFEST}`);
+    expect(first.out).toContain(
+      "update: 0 replaced, 6 created, 0 changed locally, 0 deleted locally",
+    );
+    const before = tree(dir);
+    const second = runUpdate({ root: dir });
+    expect(tree(dir)).toBe(before);
+    expect(second.out).toContain(`kept: ${MANIFEST}`);
+    expect(second.out.at(-1)).toBe(
+      "update: 0 replaced, 0 created, 0 changed locally, 0 deleted locally",
+    );
+    expect(second.code).toBe(0);
   });
 });
