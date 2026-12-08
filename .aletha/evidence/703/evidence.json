@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 703,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "build rows come after the script rows in the given order, phase exec, before ratchet, and parse",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"build checks\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P1.txt",
+      "sourceHash": "7b33ae28b680e967654a5502b7d679f36dfca49623918cf71a7dccdc7ef995cb",
+      "changeHash": "a9f95b7ad233b8382273126567518d2f0b140d0f1b5845be4ee77ea1ac403e26"
+    },
+    {
+      "id": "P2",
+      "claim": "without eslint the plan has no ratchet row and parses",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"without eslint\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P2.txt",
+      "sourceHash": "7b33ae28b680e967654a5502b7d679f36dfca49623918cf71a7dccdc7ef995cb",
+      "changeHash": "a9f95b7ad233b8382273126567518d2f0b140d0f1b5845be4ee77ea1ac403e26"
+    },
+    {
+      "id": "P3",
+      "claim": "blank or multi-line run, blank id and repeated ids are refused naming the key",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"refuses build checks\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P3.txt",
+      "sourceHash": "7b33ae28b680e967654a5502b7d679f36dfca49623918cf71a7dccdc7ef995cb",
+      "changeHash": "a9f95b7ad233b8382273126567518d2f0b140d0f1b5845be4ee77ea1ac403e26"
+    },
+    {
+      "id": "P4",
+      "claim": "each tool's default row follows the root's entries",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-detect.test.ts -t \"default rows\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P4.txt",
+      "sourceHash": "7b33ae28b680e967654a5502b7d679f36dfca49623918cf71a7dccdc7ef995cb",
+      "changeHash": "a9f95b7ad233b8382273126567518d2f0b140d0f1b5845be4ee77ea1ac403e26"
+    },
+    {
+      "id": "P5",
+      "claim": "aletha init on package.json, pom.xml and mvnw writes maven-verify running ./mvnw -B verify between the script rows and ratchet",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"build tool rows\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P5.txt",
+      "sourceHash": "7b33ae28b680e967654a5502b7d679f36dfca49623918cf71a7dccdc7ef995cb",
+      "changeHash": "a9f95b7ad233b8382273126567518d2f0b140d0f1b5845be4ee77ea1ac403e26"
+    },
+    {
+      "id": "P6",
+      "claim": "the init driver passes with the mixed root's gate rows",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "maven-verify=\\./mvnw -B verify[\\s\\S]*drive init: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/703/P6.txt",
+      "sourceHash": "7b33ae28b680e967654a5502b7d679f36dfca49623918cf71a7dccdc7ef995cb",
+      "changeHash": "a9f95b7ad233b8382273126567518d2f0b140d0f1b5845be4ee77ea1ac403e26"
+    }
+  ]
+}
