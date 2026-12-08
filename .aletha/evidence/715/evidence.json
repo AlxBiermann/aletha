@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 715,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "No site page says five lines; install and first-day name the build tools line",
+      "command": "! grep -rniE \"five (detection )?lines\" docs/site && grep -c \"build tools\" docs/site/install.html docs/site/first-day.html",
+      "expectExit": 0,
+      "expectOutput": "install\\.html:[1-9][\\s\\S]*first-day\\.html:[1-9]",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/715/P1.txt",
+      "sourceHash": "df91ca2cd5af6cf8144e873d6b435f693a5f6b6f76fa0626d3e0259cfab01915",
+      "changeHash": "444131105d613a54ee1fe253045a725969cd65b680cebda6b4645dfb93c0aa49"
+    },
+    {
+      "id": "P2",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/715/P2.txt",
+      "sourceHash": "df91ca2cd5af6cf8144e873d6b435f693a5f6b6f76fa0626d3e0259cfab01915",
+      "changeHash": "444131105d613a54ee1fe253045a725969cd65b680cebda6b4645dfb93c0aa49"
+    }
+  ]
+}
