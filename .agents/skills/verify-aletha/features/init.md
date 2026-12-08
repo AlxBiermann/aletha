@@ -29,8 +29,11 @@ status: verified
   stop-hook file (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`,
   `.omp/hooks/pre/aletha.ts`); `.aletha/policy.json`; `.aletha/gate.json`; an empty
   `.aletha/corrections.jsonl`; `eslint.config.ratchet.mjs`; with CI `github-actions`,
-  `.github/workflows/aletha.yml`; `AGENTS.md` (at most 40 lines); `.gitignore` with the line
-  `.aletha/.cache/`; last `.aletha/installed.json`.
+  `.github/workflows/aletha.yml`; `AGENTS.md` (at most 40 lines; on a root with `package.json` its
+  rules name the ratchet's `update` and `admit` commands and that the gate accepts admitted counts
+  only in a change to the ratchet config, the root `package.json` or its pnpm, npm, Yarn or Bun
+  lockfile, #795); `.gitignore` with
+  the line `.aletha/.cache/`; last `.aletha/installed.json`.
 - `.aletha/installed.json` records what the run wrote from a template (#743): its `inputs` are
   `--cli`, the harnesses of an existing manifest together with this run's, and the repository
   the run resolved, else the recorded one; its `files` keep every earlier entry and add, for
@@ -142,7 +145,8 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs init`. For each referen
 four harnesses and this checkout's CLI as `--cli`; every command there runs with pnpm's
 install-before-run off. It asserts the detection lines, the thirteen `created:` lines and the counts,
 the link, that no workflow and no install appeared, the ratchet config's first line
-`import aletha from "eslint-plugin-aletha";`, `policy check` and `skills lint` on what was
+`import aletha from "eslint-plugin-aletha";`, that `AGENTS.md` names the ratchet's `update` and
+`admit` commands and the paths an admission needs, `policy check` and `skills lint` on what was
 written, `.aletha/installed.json` with the run's inputs and, for each file of the generator skill,
 the policy, the gate config, the ratchet config and `AGENTS.md`, the SHA-256 of the file on disk
 and no other entry, `gate run --only skills,corrections` green and `--only feature-map` red with the row's own
@@ -184,7 +188,7 @@ lines, the counts and the `hooks: claude: stop hook …; no edit hook` and
 in `.claude/settings.json` (`<version>` from `packages/cli/package.json`) and no `hook edit`,
 no `EDIT_COMMAND`, `hook edit` or `tool_result` in `.omp/hooks/pre/aletha.ts`, the same start
 hook with that pinned line in both files, the manifest's `inputs.cli` that line, no `eslint`,
-`ratchet` or `baseline` in the next steps and the `AGENTS.md`, `gate run --only skills,corrections`
+`ratchet`, `baseline` or `admit` in the next steps and the `AGENTS.md`, `gate run --only skills,corrections`
 green, the manifest with the workflow's entry and no ratchet config's, and a second run with `12 kept`. Last, in
 copies of `fixtures/init/detect/mixed/`
 (`package.json`, `package-lock.json`, `pom.xml`): the rows of the written `.aletha/gate.json` up to

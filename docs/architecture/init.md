@@ -131,7 +131,11 @@ holds the build tools' rows and the built-ins, no script rows and no `ratchet` r
 workflow has no npm install step, only the build tools' toolchain steps; the hook files of Claude
 Code and omp get the stop hook only, since no gate row has an `edit` command for an edit hook to
 run, and their `hooks:` line says `no edit hook: no row of the gate takes edited files`; and the
-`AGENTS.md` text leaves out the rule about the ratchet's baseline.
+`AGENTS.md` text leaves out the rules about the ratchet's baseline. On a root with `package.json`
+these rules name `ratchetCommands`' `update`, which lowers the baseline, and its `admit`, with the
+rule that the gate accepts admitted counts only in a change to `eslint.config.ratchet.mjs`, the
+root `package.json` or its pnpm, npm, Yarn or Bun lockfile, protected paths the code owner merges
+(#795).
 
 ### Writes stay below the root
 
