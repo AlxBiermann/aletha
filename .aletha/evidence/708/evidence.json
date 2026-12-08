@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 708,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Maven, Gradle and both get one setup-java step with temurin, the version file by its order or latest, and no install step",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t jdk",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/708/P1.txt",
+      "sourceHash": "196cdb957f684459d843858cd1684db174adeb1a21af9fb97931c9363ed8cbb3",
+      "changeHash": "c85d79f71bbb83eab5ceffe4cd6e458f74f15091dccd189321d0a9ebc8fa431b"
+    },
+    {
+      "id": "P2",
+      "claim": "A Gradle root with .java-version gets the file",
+      "command": "node packages/cli/src/bin.ts gate workflow --cli 'npx --yes aletha@0.0.0' --root fixtures/gate-workflow/gradle",
+      "expectExit": 0,
+      "expectOutput": "uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6\\.3\\.0\\n        with:\\n          distribution: temurin\\n          java-version-file: pr/\\.java-version\\n",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/708/P2.txt",
+      "sourceHash": "196cdb957f684459d843858cd1684db174adeb1a21af9fb97931c9363ed8cbb3",
+      "changeHash": "c85d79f71bbb83eab5ceffe4cd6e458f74f15091dccd189321d0a9ebc8fa431b"
+    },
+    {
+      "id": "P3",
+      "claim": "A Maven root without a version file gets latest and no install step",
+      "command": "node packages/cli/src/bin.ts gate workflow --cli 'npx --yes aletha@0.0.0' --root fixtures/init/detect/mixed",
+      "expectExit": 0,
+      "expectOutput": "          java-version: latest\\n      - name: Gate, static phase\\n",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/708/P3.txt",
+      "sourceHash": "196cdb957f684459d843858cd1684db174adeb1a21af9fb97931c9363ed8cbb3",
+      "changeHash": "c85d79f71bbb83eab5ceffe4cd6e458f74f15091dccd189321d0a9ebc8fa431b"
+    },
+    {
+      "id": "P4",
+      "claim": "The gate-workflow driver passes with the Gradle root",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/708/P4.txt",
+      "sourceHash": "196cdb957f684459d843858cd1684db174adeb1a21af9fb97931c9363ed8cbb3",
+      "changeHash": "c85d79f71bbb83eab5ceffe4cd6e458f74f15091dccd189321d0a9ebc8fa431b"
+    }
+  ]
+}
