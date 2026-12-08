@@ -204,11 +204,16 @@ function planRatchetConfig(root: string, { javascript }: InitInputs): Planned[] 
 
 /**
  * The workflow only for a repository on GitHub Actions; any other gets it from `gate workflow`.
- * Without an install (no `package.json`) the judge runs the static phase on the checkout as it is.
+ * Its judge sets up the toolchains of the detected build tools, rivals included, from the root's
+ * names, as `gate workflow --root` renders them. Without an install (no `package.json`) the judge
+ * installs no npm dependencies.
  */
-function planWorkflow(root: string, { detection, cli, javascript }: InitInputs): Planned[] {
+function planWorkflow(root: string, inputs: InitInputs): Planned[] {
+  const { detection, cli, javascript, rootEntries } = inputs;
   if (detection.ci.value !== "github-actions") return [];
-  const content = () => renderGateWorkflow({ cli, install: javascript?.install });
+  const buildTools = detection.buildTools.map(({ value }) => value);
+  const content = () =>
+    renderGateWorkflow({ cli, install: javascript?.install, buildTools, rootEntries });
   return [planFile(root, { path: WORKFLOW_PATH, content })];
 }
 

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 712,
+  "reviewer": "omp task Review712",
+  "changedHash": "412d24b09ebf4031b44332d133ecf6030676183c71570749d3ddca23ab9a10f3",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/712/summary.md",
+      "line": null,
+      "summary": "A root set up before this change keeps its old aletha.yml without toolchain steps: a second run reports it only as `kept` and gives no hint (I checked this on a Cargo root with Cargo.lock), and neither the summary's Risks nor docs/architecture/init.md mention it. Fix: state it there and name `<cli> gate workflow … --root .` (or #581 `aletha update`) as the way to refresh it, or print that next step when a kept workflow differs from the rendered text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/init.mjs",
+      "line": 601,
+      "summary": "Two new claims in features/init.md have no driver case: a package.json + pom.xml root's judge running setup-java after setup-node (driveMixedRoot writes no workflow), and the `--root .` gate workflow next step on a root with build tools and no GitHub Actions; only vitest covers them. Fix: add a workflow file to a mixedRepo copy and assert the step order and equality with `gate workflow --install … --root .`, and add a no-CI Cargo copy that asserts the printed `--root .` command.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/712/summary.md",
+      "line": null,
+      "summary": "The opening paragraph names Java and Rust but not Go, which also gets actions/setup-go, and says it 'fetches the Cargo crates' without the Cargo.lock condition the bullet below gives. Fix: add Go and 'when Cargo.lock is there' to that sentence.",
+      "resolution": "fixed"
+    }
+  ]
+}

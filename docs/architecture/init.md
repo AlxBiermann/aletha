@@ -60,18 +60,18 @@ There is no `--dry-run`: the report is the plan. Each planned path appears exact
 
 ### The paths, in the order of the report
 
-| Path                                                           | Content                                                      | When something is there                                                                                                             |
-| -------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `.agents/skills/create-verification-skill`                     | the generator skill, copied by `installGenerator` (#371)     | a folder is kept; a file or a link is refused                                                                                       |
-| `.claude/skills` (only with `claude`)                          | a symlink to `../.agents/skills`                             | that link is kept; a folder of the repository's own is kept and becomes a next step; a link to anywhere else and a file are refused |
-| each harness's stop-hook file                                  | `planStopHook` with the file's present text                  | merged: `updated` when the text changes, `kept` when not; a file `planStopHook` cannot merge is refused with its line               |
-| `.aletha/policy.json`                                          | `initialPolicy({ repo })`, two-space JSON                    | kept when `parsePolicy` accepts it; refused, one line per key, when it is not JSON or the reader refuses it                         |
-| `.aletha/gate.json`                                            | `initialGateConfig`, two-space JSON                          | kept when `parseGateConfig` accepts it; refused otherwise                                                                           |
-| `.aletha/corrections.jsonl`                                    | empty                                                        | kept                                                                                                                                |
-| `eslint.config.ratchet.mjs` (only with `package.json`)         | `ratchetEslintConfig` with the plugin `eslint-plugin-aletha` | kept: [init-gate.md](init-gate.md) tells an adopter to edit it by hand                                                              |
-| `.github/workflows/aletha.yml` (only with CI `github-actions`) | `renderGateWorkflow({ cli, install })`                       | kept                                                                                                                                |
-| `AGENTS.md`                                                    | at most 40 lines, built in `setup/agents-text.ts`            | never touched, a link too; unless the file already names `<cli> gate run`, the text to add is printed as a next step                |
-| `.gitignore`                                                   | the line `.aletha/.cache/`                                   | `updated` with the line appended, or `kept` when a line already ignores the cache folder                                            |
+| Path                                                           | Content                                                         | When something is there                                                                                                             |
+| -------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `.agents/skills/create-verification-skill`                     | the generator skill, copied by `installGenerator` (#371)        | a folder is kept; a file or a link is refused                                                                                       |
+| `.claude/skills` (only with `claude`)                          | a symlink to `../.agents/skills`                                | that link is kept; a folder of the repository's own is kept and becomes a next step; a link to anywhere else and a file are refused |
+| each harness's stop-hook file                                  | `planStopHook` with the file's present text                     | merged: `updated` when the text changes, `kept` when not; a file `planStopHook` cannot merge is refused with its line               |
+| `.aletha/policy.json`                                          | `initialPolicy({ repo })`, two-space JSON                       | kept when `parsePolicy` accepts it; refused, one line per key, when it is not JSON or the reader refuses it                         |
+| `.aletha/gate.json`                                            | `initialGateConfig`, two-space JSON                             | kept when `parseGateConfig` accepts it; refused otherwise                                                                           |
+| `.aletha/corrections.jsonl`                                    | empty                                                           | kept                                                                                                                                |
+| `eslint.config.ratchet.mjs` (only with `package.json`)         | `ratchetEslintConfig` with the plugin `eslint-plugin-aletha`    | kept: [init-gate.md](init-gate.md) tells an adopter to edit it by hand                                                              |
+| `.github/workflows/aletha.yml` (only with CI `github-actions`) | `renderGateWorkflow({ cli, install, buildTools, rootEntries })` | kept                                                                                                                                |
+| `AGENTS.md`                                                    | at most 40 lines, built in `setup/agents-text.ts`               | never touched, a link too; unless the file already names `<cli> gate run`, the text to add is printed as a next step                |
+| `.gitignore`                                                   | the line `.aletha/.cache/`                                      | `updated` with the line appended, or `kept` when a line already ignores the cache folder                                            |
 
 A valid existing file is kept so that a second run changes nothing and a later run
 (`init --harness cursor`) works on a repository whose owner has edited the policy since. A file the
@@ -83,15 +83,19 @@ GitHub remote is refused with `init: .aletha/policy.json: … pass --repo <owner
 `install` in the workflow is the manager's install command from `PACKAGE_MANAGERS`; for pnpm and
 Yarn it is prefixed with `corepack enable && `, since the runner image has neither, and a
 `packageManager` field that names Yarn 1 gets `yarn install --frozen-lockfile --ignore-scripts`.
+`buildTools` are the detected build tools, rival lockfiles' tools included, and `rootEntries` the
+names the detection read at the root, so the workflow's judge sets up each build tool's toolchain
+after Node and fetches its dependencies in `pr/` after the npm installs, exactly as
+`gate workflow --root .` renders it ([gate-workflow.md](gate-workflow.md)). A root without build
+tools gets the same bytes as without these two inputs.
 
 A root without `package.json` is planned the same way, with `--cli`, except: `.aletha/gate.json`
 holds the build tools' rows and the built-ins, no script rows and no `ratchet` row
 (`initialGateConfig` without `scripts` and `eslint`); there is no `eslint.config.ratchet.mjs`; the
-workflow has no install step, so its judge runs the static phase on the checkout as it is (setting
-up the build tool's toolchain there is #680); the hook files of Claude Code and omp get the stop
-hook only, since no gate row has an `edit` command for an edit hook to run, and their `hooks:` line
-says `no edit hook: no row of the gate takes edited files`; and the `AGENTS.md` text leaves out the
-rule about the ratchet's baseline.
+workflow has no npm install step, only the build tools' toolchain steps; the hook files of Claude
+Code and omp get the stop hook only, since no gate row has an `edit` command for an edit hook to
+run, and their `hooks:` line says `no edit hook: no row of the gate takes edited files`; and the
+`AGENTS.md` text leaves out the rule about the ratchet's baseline.
 
 ### Writes stay below the root
 
@@ -144,8 +148,9 @@ After `init: <a> created, <b> updated, <c> kept` comes `next:` and numbered step
    there, only the lint with its name.
 3. With no harness wired: `<cli> init --harness <name>`.
 4. With GitHub Actions: make the three check runs required in the branch ruleset once the workflow
-   is on the default branch. Without: `<cli> gate workflow --cli … --install …` (no `--install` on
-   a root without `package.json`), whose output belongs in `.github/workflows/aletha.yml`.
+   is on the default branch. Without: `<cli> gate workflow --cli … --install … --root .` (no
+   `--install` on a root without `package.json`, no `--root` on a root without build tools), whose
+   output belongs in `.github/workflows/aletha.yml`: the text `init` writes with GitHub Actions.
 5. A kept `AGENTS.md` that does not name the gate: the text to add. A kept `.claude/skills`
    folder: the `ln -s` that links the generator skill into it.
 6. When something was written: `git add <the written paths> && git commit`.
@@ -160,7 +165,12 @@ plugin or the ratchet's baseline.
 - Installing anything: ESLint, the plugin, the CLI itself. `init` changes no manifest and no
   lockfile. That the packages can be installed from npm is the publishable build's job (#30).
 - On a root without `package.json`: the command line that runs the CLI (`--cli`, until #679 picks
-  a default), and the build tool's toolchain in the workflow (#680).
+  a default).
+- Refreshing a workflow written before `init` passed the build tools: a second run keeps the
+  existing `.github/workflows/aletha.yml` and reports `kept`, so a root set up earlier has no
+  toolchain steps until `<cli> gate workflow --cli … --install … --root . > .github/workflows/aletha.yml`
+  rewrites it (no `--install` on a root without `package.json`), or until `aletha update` (#581)
+  brings the written files up to date.
 - The first baseline, the `verify-<app>` skill, the commit, and the ruleset that makes the check
   runs required.
 - The policy's later decisions: code owner, agent paths, identity, tracker, auto-merge
