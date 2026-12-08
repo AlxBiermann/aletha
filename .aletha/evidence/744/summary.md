@@ -13,7 +13,8 @@ behind. It writes nothing. `aletha update` without `--check` is refused until th
   `.aletha/installed.json` records, else `init`'s defaults; the repository is detected fresh.
 - Per generator-skill file, hook file, policy, gate config, ratchet config, workflow and
   `AGENTS.md`: its state from the file's SHA-256, the rendering's and the manifest entry; a hook
-  file by `init`'s own merge.
+  file by `init`'s own merge. A symlinked `AGENTS.md`, which `init` keeps, is `changed locally`
+  and not behind.
 - Each `verify-*` skill gets a `not updated:` line naming the skill that writes it and the
   `verify lint` command.
 - A manifest that is not JSON or that the reader refuses: `update: .aletha/installed.json: <issue>`,
@@ -28,13 +29,14 @@ none
 
 ## Risks and deviations
 
-- `setup/steps.ts` also changed its import of `AGENTS_PATH` and `PLUGIN`, which moved to
-  `render.ts` with the renderers (Scope named the file only for the `verify-*` name test).
-- A policy cannot be rendered without a repository name: with none recorded, given or found in
-  the remote, the run is refused as `init` refuses it (`pass --repo`).
-- Added to Scope: the feature map `init-detect`, which covers `packages/cli/src/init/index.ts`
-  where the command is registered. Dropped from Scope: `fixtures/update/**` (the driver uses
+- Scope widened in the issue: `setup/steps.ts` also exports `SKILLS` and imports `AGENTS_PATH`
+  and `PLUGIN` from `render.ts`; `setup/installed.ts` exports `hashOf` so `update` hashes as the
+  manifest does; the feature map `init-detect` covers `packages/cli/src/init/index.ts`, where the
+  command is registered. Dropped from Scope: `fixtures/update/**` (the driver uses
   `fixtures/init/detect/cargo/`).
+- Without a repository name from a flag, the manifest or the remote, the policy renders with the
+  repository the existing policy names; only without a readable policy is the run refused, as
+  `init` refuses it (`pass --repo`).
 
 ## Untested until merge
 
