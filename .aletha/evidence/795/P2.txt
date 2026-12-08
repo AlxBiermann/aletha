@@ -518,8 +518,8 @@ next:
    - After upgrading eslint-plugin-aletha or turning a rule on in `eslint.config.ratchet.mjs`,
      admit the new rule's existing violations and commit the baseline in the same change:
      `mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --eslint-json .aletha/.cache/ratchet-eslint.json --admit-new-rules`
-     The gate accepts them only in a change to that config, `package.json` or a lockfile;
-     these are protected paths, so the code owner merges that change.
+     The gate accepts them only in a change to that config, the root `package.json` or its pnpm,
+     npm, Yarn or Bun lockfile; these are protected paths, so the code owner merges that change.
    - A human corrected you, or the same mistake happened twice: record it with
      `node <BIN> correct add --class <class> --source <url> --note <sentence>`.
 
@@ -695,8 +695,8 @@ next:
    - After upgrading eslint-plugin-aletha or turning a rule on in `eslint.config.ratchet.mjs`,
      admit the new rule's existing violations and commit the baseline in the same change:
      `mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --eslint-json .aletha/.cache/ratchet-eslint.json --admit-new-rules`
-     The gate accepts them only in a change to that config, `package.json` or a lockfile;
-     these are protected paths, so the code owner merges that change.
+     The gate accepts them only in a change to that config, the root `package.json` or its pnpm,
+     npm, Yarn or Bun lockfile; these are protected paths, so the code owner merges that change.
    - A human corrected you, or the same mistake happened twice: record it with
      `node <BIN> correct add --class <class> --source <url> --note <sentence>`.
 
