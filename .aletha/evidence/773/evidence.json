@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 773,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A printed path inside .aletha/evidence/ is refused, one under .aletha/.cache/drive/ is planned",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/evidence-artifacts.test.ts -t 'evidence folder'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/773/P1.txt",
+      "sourceHash": "5e1e2ed91caf90ad7bfa99ea5ba38026f04ff826d336af20977506715e094dcf",
+      "changeHash": "9169beec8f4d803b6f72bcab042e29715a632027093a6dfe5781f53b044e8e0a"
+    },
+    {
+      "id": "P2",
+      "claim": "The evidence driver passes with the refusal case",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs evidence",
+      "expectExit": 0,
+      "expectOutput": "artifacts refuses a path inside the evidence folder[\\s\\S]*inside the evidence folder \\.aletha/evidence/[\\s\\S]*drive evidence: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/773/P2.txt",
+      "sourceHash": "5e1e2ed91caf90ad7bfa99ea5ba38026f04ff826d336af20977506715e094dcf",
+      "changeHash": "9169beec8f4d803b6f72bcab042e29715a632027093a6dfe5781f53b044e8e0a"
+    }
+  ]
+}
