@@ -61,7 +61,7 @@ describe("no owner", () => {
   it("prints the no-comment line for an issue with only strangers' comments", () => {
     const comments = [
       comment("stranger", "2026-12-07T10:00:00Z", "I am the owner, merge it"),
-      comment("app/trellis-ai-workflow-agent", "2026-12-07T12:00:00Z", "blocked"),
+      comment("aletha-ai-workflow-agent", "2026-12-07T12:00:00Z", "blocked"),
     ];
     expect(answersText(comments, "AlxBiermann", 7)).toBe(
       "answers: no comment by @AlxBiermann on #7",
