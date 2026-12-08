@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 789,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The judge approves a PR whose ticket the owner or the App wrote and withholds approval for a stranger's or an unknown author's",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/ticket-author.test.mjs -t 'ticket author'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/789/P1.txt",
+      "sourceHash": "967aff7abb846f0a44514317f634aae4e1d80d20a0972d616b2b1218f7ca4533",
+      "changeHash": "708a31a7035f4f5a7c1db3c1ee00fd7378a90f93f47b4aec8a7fda17acd9f803"
+    }
+  ]
+}
