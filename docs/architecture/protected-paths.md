@@ -87,10 +87,10 @@
     `#<N> was written by @<login>, not by the code owner: a human merges` first among its reasons,
     before the protected hits, and the PR's to-dos name it (in the merge to-do without hits, as its
     own to-do before the files with them). This backs up #735 for a ticket started before it or by
-    hand; a ticket the owner or the App wrote ships as before. The rule runs only in `ship`, which
-    then leaves auto-merge off: CI's `protected-paths` check still passes such a PR when it touches
-    no protected file, so anything else that enables auto-merge on it merges it unreviewed until
-    #789 makes the check withhold approval for a stranger's ticket.
+    hand; a ticket the owner or the App wrote ships as before. Both `ship` and CI enforce the
+    rule: since #789 CI's `protected-paths` job withholds its approval from such a PR too (see
+    "Ticket author in CI" in `code-owner-enforcement.md`), so the code owner's review is needed
+    even when the PR touches no protected file and anything else enables auto-merge on it.
   - **Where the rule runs.** CI's `protected-paths` job (base branch's Stage 0 and policy, so a PR
     that changes the lists is judged by the old ones), `ship` (`shipProtectedHits`: the union of
     `origin/main`'s and the branch's `protectedPaths` first, then `(outside agentPaths)` for a file

@@ -38,6 +38,11 @@
       "reason": "run by .github/workflows/ruleset-drift.yml"
     },
     {
+      "glob": "tools/ci/ticket-author.mjs",
+      "kind": "script",
+      "reason": "run by the Approve step of .github/workflows/protected-paths.yml: withholds the approval for a ticket a stranger wrote (#789)"
+    },
+    {
       "glob": "tools/evidence.mjs",
       "kind": "script",
       "reason": "node tools/evidence.mjs: proofs (work-ticket skill), ship and CI"

@@ -1,9 +1,10 @@
 # Runs with the base branch's code only (pull_request_target): the PR's code is never checked out
-# or executed, so a PR cannot weaken the check that judges it. A PR that needs no human merge gets
-# an approval by github-actions[bot] for exactly the head commit it judged; one that needs a human
-# loses every earlier approval of that bot. The `main` ruleset requires one approval and the code
-# owner's review, and every file that needs a human is owned in CODEOWNERS, so the bot's approval
-# can only fill the count of a PR whose every file is unowned
+# or executed, so a PR cannot weaken the check that judges it. A PR that needs no human merge, and
+# whose ticket the code owner or the App wrote (tools/ci/ticket-author.mjs), gets an approval by
+# github-actions[bot] for exactly the head commit it judged; one that needs a human, or whose
+# ticket a stranger wrote, loses every earlier approval of that bot. The `main` ruleset requires
+# one approval and the code owner's review, and every file that needs a human is owned in
+# CODEOWNERS, so the bot's approval can only fill the count of a PR whose every file is unowned
 # (docs/architecture/code-owner-enforcement.md).
 name: protected-paths
 
@@ -156,6 +157,39 @@ jobs:
           # default branch is approved only by the run its `edited` event starts there.
           if [ "$EVENT_BASE" != "$DEFAULT_BRANCH" ] || [ "$base" != "$DEFAULT_BRANCH" ]; then
             echo "not approved: the base branch is '$EVENT_BASE' for this run and '$base' now, not $DEFAULT_BRANCH"
+            exit 0
+          fi
+          # The ticket's author, as `ship` judges it (#789): a ticket neither the code owner nor
+          # the App wrote waits for the code owner, whatever paths the PR touches. Only exit 0 with
+          # one `approve: ` line lets the approval through; anything else withholds it and
+          # withdraws every approval github-actions[bot] gave this PR, at any head.
+          code=0
+          ticket=$(node tools/ci/ticket-author.mjs < "$RUNNER_TEMP/pr.json") || code=$?
+          if [ "$code" -ne 0 ] || [[ "$ticket" != "approve: "* ]] || [[ "$ticket" == *$'\n'* ]]; then
+            printf '%s\n' "$ticket"
+            if ! ids=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" \
+              | jq -r '.[] | select(.user.login == "github-actions[bot]" and .state == "APPROVED") | .id'); then
+              echo "::error::could not list the reviews of PR #$PR to withdraw approvals of github-actions[bot]"
+              ids=""
+            fi
+            for id in $ids; do
+              if ! gh api -X PUT "repos/$REPO/pulls/$PR/reviews/$id/dismissals" \
+                -f event=DISMISS -f message="protected-paths: the ticket's author is not confirmed as the code owner or the App; this PR waits for the code owner" > /dev/null; then
+                echo "::error::could not dismiss approval $id of github-actions[bot]"
+              fi
+            done
+            echo "::notice::not approved at $short: the ticket's author is not confirmed as the code owner or the App; this PR waits for the code owner"
+            {
+              echo "## Approval withheld"
+              echo
+              echo "No path needs a human merge, but the ticket's author is not confirmed as the code"
+              echo "owner or the App, so github-actions[bot] did not approve $short and this PR waits"
+              echo "for the code owner."
+              echo
+              echo '```'
+              printf '%s\n' "$ticket"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           not_approved() {
