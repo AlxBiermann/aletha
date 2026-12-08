@@ -364,10 +364,11 @@ describe("renderGateWorkflow with build tools", () => {
     ]);
   });
 
+  // No `working-directory: pr`: the action's `uv python find` there would start a committed
+  // `pr/.venv/bin/python`; no `version-file`: one without a `required-version` fails the action.
   const SETUP_UV = [
     "      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
     "        with:",
-    "          working-directory: pr",
     "          enable-cache: false",
     "          add-problem-matchers: false",
   ];
@@ -378,7 +379,7 @@ describe("renderGateWorkflow with build tools", () => {
     '        run: UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/aletha-uv-venv" uv sync --locked --no-install-workspace --no-build',
   ];
 
-  it("uv row: sets up uv in pr/ without its cache or matcher; syncs the lockfile into an environment outside pr/ without building, workspace members left out", () => {
+  it("uv row: sets up uv outside pr/ without its cache or matcher; syncs the lockfile into an environment outside pr/ without building, workspace members left out", () => {
     for (const rootEntries of [["pyproject.toml", "uv.lock", ".python-version"], ["uv.lock"]]) {
       const options = { cli: CLI, buildTools: ["uv"], rootEntries };
       expect(nodeToGate(renderGateWorkflow({ ...options, install: INSTALL }))).toEqual([

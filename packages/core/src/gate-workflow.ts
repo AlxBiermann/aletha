@@ -181,15 +181,17 @@ const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain>> = {
     install: (entries) => (entries.has("Cargo.lock") ? "cargo fetch --locked" : null),
   },
   uv: {
-    // uv's version comes from `pr/uv.toml` or `pr/pyproject.toml` (`required-version`), else
-    // latest; Python from `.python-version` or `requires-python`. `--no-build` refuses every source
-    // distribution, path and Git dependency, but uv builds workspace members even then:
-    // `--no-install-workspace` (not `--no-install-project`) leaves them out. `--locked` refuses a
-    // `uv.lock` that does not match `pyproject.toml` instead of writing it. The environment lives
-    // outside `pr/`: uv reuses a `pr/.venv` the pull request commits and starts its `bin/python`.
-    // No problem matcher: it would annotate the pull request from every later step's output.
+    // No `working-directory: pr`: the action runs `uv python find` there, which starts the
+    // `bin/python` of a `pr/.venv` the pull request commits. Nor a `version-file`: one without a
+    // `required-version` fails the action. So uv is the latest release, and `uv sync` refuses a
+    // `required-version` it does not meet. Python from `.python-version` or `requires-python`.
+    // `--no-build` refuses every source distribution, path and Git dependency, but uv builds
+    // workspace members even then: `--no-install-workspace` (not `--no-install-project`) leaves
+    // them out. `--locked` refuses a `uv.lock` that does not match `pyproject.toml` instead of
+    // writing it. The environment lives outside `pr/`, since `uv sync` too would reuse a committed
+    // `pr/.venv`. No problem matcher: it would annotate the pull request from later steps' output.
     action: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
-    with: () => ["working-directory: pr", "enable-cache: false", "add-problem-matchers: false"],
+    with: () => ["enable-cache: false", "add-problem-matchers: false"],
     install: () =>
       'UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/aletha-uv-venv" uv sync --locked --no-install-workspace --no-build',
   },

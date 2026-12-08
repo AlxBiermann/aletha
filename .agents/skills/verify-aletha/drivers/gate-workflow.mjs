@@ -1,5 +1,5 @@
 // Driver of features/gate-workflow.md: `aletha gate workflow`. Contract: ../SKILL.md.
-import { rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   DriveFailure,
@@ -130,14 +130,15 @@ function driveRust(dir) {
   }
 }
 
-// uv in `judge`, run in `pr/` without its cache or problem matcher, then the locked sync that
+// uv in `judge`, set up outside `pr/` (in `pr/` the action's `uv python find` would start a
+// committed `pr/.venv/bin/python`) without its cache or problem matcher, then the locked sync that
 // builds nothing (no source distribution, and no workspace member, which uv builds even under
 // `--no-build`) into an environment outside `pr/`: uv would reuse a committed `pr/.venv` and
 // start its python.
 const SETUP_UV =
   "          node-version: 24\n" +
   "      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2\n" +
-  "        with:\n          working-directory: pr\n          enable-cache: false\n" +
+  "        with:\n          enable-cache: false\n" +
   "          add-problem-matchers: false\n      - name: Install base/\n";
 const UV_SYNC =
   "      - name: Install pr/ (uv)\n        working-directory: pr\n" +
@@ -168,8 +169,14 @@ function drivePython(dir) {
   const poetry = copyFixture("gate-workflow/uv");
   rmSync(join(poetry, "uv.lock"));
   writeFileSync(join(poetry, "poetry.lock"), "");
+  // A uv root that commits `.venv/bin/python`: the setup step still names no `pr/` directory.
+  const planted = copyFixture("gate-workflow/uv");
+  mkdirSync(join(planted, ".venv", "bin"), { recursive: true });
+  writeFileSync(join(planted, ".venv", "pyvenv.cfg"), "home = /usr/bin\n");
+  writeFileSync(join(planted, ".venv", "bin", "python"), "#!/bin/sh\n");
   const cases = [
     [copyFixture("gate-workflow/uv"), "a uv root syncs uv.lock", SETUP_UV, UV_SYNC],
+    [planted, "a uv root with a committed .venv sets up uv outside pr/", SETUP_UV, UV_SYNC],
     [
       poetry,
       "a Poetry root takes .python-version and installs binaries only",
