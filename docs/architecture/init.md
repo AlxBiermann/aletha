@@ -32,7 +32,9 @@ in common.
 1. **Detect** (`readRepoFacts`, `detectRepo`). A problem is printed as `init: <problem>`, exit 1.
    Otherwise the six lines of `init detect` are printed first. A root without `package.json` (one
    that `init detect` knows by a build tool) stops here: `init: no package.json at the root: …`
-   says that its build tools are detected but not set up yet, exit 1, nothing written.
+   says that its build tools are detected but not set up yet, exit 1, nothing written. A folder
+   with no manifest at all gets setup's own line, which names `package.json`
+   (`NO_MANIFEST_PROBLEM` is replaced), not the manifests `init detect` knows.
 2. **Inputs** (`setup/inputs.ts`). Harnesses: `--harness` (comma-separated names of
    `STOP_HOOK_HARNESSES`), else the detected ones; none is allowed. `cli`, written into every file
    that calls the CLI: `--cli`, else `<exec> aletha` of the detected manager (`pnpm exec aletha`,
@@ -221,7 +223,7 @@ lockfile must sit next to (`beside`), and the tools found before it that make th
 | `poetry`   | `poetry.lock`                                                                | next to `pyproject.toml`        |
 | `pip`      | `pyproject.toml`, `requirements.txt`                                         | neither `uv` nor `poetry` found |
 | `composer` | `composer.json`                                                              |                                 |
-| `go`       | `go.mod`                                                                     |                                 |
+| `go`       | `go.mod`, `go.work`                                                          |                                 |
 
 A root with `package.json` and a build manifest shows both: its JavaScript values as without the
 manifest, and the build tools. `init` sets up only the JavaScript side.
@@ -233,8 +235,9 @@ prints each as `init detect: <problem>` and exits 1.
 
 - Neither `package.json` nor a build manifest at the root: the line names every manifest init
   knows (`package.json`, then the `files` of each `BUILD_TOOLS` row without `beside`).
-- Lockfiles of two build tools next to one manifest (`uv.lock` and `poetry.lock` next to
-  `pyproject.toml`): the line names each file with its tool; delete the stale one.
+- On a root without `package.json`, lockfiles of two build tools next to one manifest (`uv.lock` and
+  `poetry.lock` next to `pyproject.toml`): the line names each file with its tool; delete the stale
+  one. With `package.json` the JavaScript values decide setup, and both tools are listed.
 - A `package.json` that is no JSON object, whose `dependencies` or `devDependencies` is no object,
   or whose `packageManager` is no string of printable ASCII characters without spaces (one line per
   key; the value is not printed).

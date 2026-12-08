@@ -1,4 +1,4 @@
-import { detectRepo, detectionLines } from "@aletha/core";
+import { NO_MANIFEST_PROBLEM, detectRepo, detectionLines } from "@aletha/core";
 import { readRepoFacts } from "../detect.ts";
 import { applyPlan } from "./apply.ts";
 import { resolveInputs } from "./inputs.ts";
@@ -16,6 +16,10 @@ export interface InitResult {
 
 const refusals = (problems: readonly string[]): string[] =>
   problems.map((problem) => `init: ${problem}`);
+
+/** Setup's line for a root with no manifest: it names the one manifest setup needs. */
+const SETUP_NO_MANIFEST =
+  "no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json";
 
 const NO_PACKAGE_JSON =
   "no package.json at the root: init detects the build tools above but does not set them up yet; it sets up JavaScript and TypeScript repositories, run it in the folder that holds the package.json";
@@ -35,7 +39,11 @@ function detectAndResolve(
   const reading = readRepoFacts(root);
   const detected = "facts" in reading ? detectRepo(reading.facts) : reading;
   if (!("facts" in reading) || !("detection" in detected)) {
-    return { code: 1, out: [], err: refusals("problems" in detected ? detected.problems : []) };
+    const problems = "problems" in detected ? detected.problems : [];
+    const shown = problems.map((problem) =>
+      problem === NO_MANIFEST_PROBLEM ? SETUP_NO_MANIFEST : problem,
+    );
+    return { code: 1, out: [], err: refusals(shown) };
   }
   const out = detectionLines(detected.detection);
   if (!detected.detection.packageJson) return { code: 1, out, err: refusals([NO_PACKAGE_JSON]) };

@@ -77,7 +77,7 @@ function tree(dir: string): string {
 
 const read = (dir: string, path: string): string => readFileSync(join(dir, path), "utf8");
 
-/** The path and count lines of a run: between the five detection lines and `next:`, without `hooks:`. */
+/** The path and count lines of a run: between the six detection lines and `next:`, without `hooks:`. */
 function report(out: readonly string[]): string[] {
   return out.slice(6, out.indexOf("next:")).filter((line) => !line.startsWith("hooks: "));
 }

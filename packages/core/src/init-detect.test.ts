@@ -249,7 +249,7 @@ describe("detectRepo: ci", () => {
 describe("detectRepo: problems", () => {
   it("refuses a root with no manifest init knows, naming every manifest it knows", () => {
     expect(problems(bare(["yarn.lock", "package-lock.json", "uv.lock", "README.md"]))).toEqual([
-      "no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json and go.mod; run it in the folder that holds one",
+      "no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json, go.mod and go.work; run it in the folder that holds one",
     ]);
   });
 
@@ -405,6 +405,7 @@ describe("detectRepo: build tools", () => {
     ["pip", ["requirements.txt"], "requirements.txt"],
     ["composer", ["composer.json"], "composer.json"],
     ["go", ["go.mod", "go.sum"], "go.mod"],
+    ["go", ["go.work"], "go.work"],
   ])("finds %s by %j, the fact being the first file of its row", (tool, entries, fact) => {
     expect(detectedRoot(bare(entries)).buildTools).toEqual([{ value: tool, fact }]);
   });
@@ -447,6 +448,14 @@ describe("detectRepo: build tools", () => {
       "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one",
     ];
     expect(problems(bare(entries))).toEqual(expected);
-    expect(problems(facts({}, entries))).toEqual(expected);
+  });
+
+  it("lists both Python lockfiles of a root with package.json, whose setup goes on", () => {
+    const entries = ["poetry.lock", "pyproject.toml", "uv.lock", "package-lock.json"];
+    expect(detectionLines(detected(facts({}, entries))).slice(1, 4)).toEqual([
+      "package manager: npm (package-lock.json)",
+      "typescript: no",
+      "build tools: poetry, uv (poetry.lock, uv.lock)",
+    ]);
   });
 });

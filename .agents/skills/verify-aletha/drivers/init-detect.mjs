@@ -38,7 +38,7 @@ const NO_JAVASCRIPT = [
   "typescript: no",
 ];
 const MANIFESTS =
-  "package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json and go.mod";
+  "package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json, go.mod and go.work";
 
 export const fixtures = [
   ...Object.keys(REFERENCE).flatMap((name) => [
@@ -218,6 +218,23 @@ function driveMixed(dir) {
       "package manager: npm (package-lock.json)",
       "typescript: no",
       "build tools: maven (pom.xml)",
+      "harness: none",
+      "ci: none",
+    ]),
+  });
+  for (const file of ["pyproject.toml", "uv.lock", "poetry.lock"]) {
+    writeFileSync(join(dir, file), "");
+  }
+  expectExact({
+    label: "with package.json, uv.lock and poetry.lock are both listed, not refused",
+    args: ["init", "detect"],
+    cwd: dir,
+    exit: 0,
+    out: text([
+      NODE,
+      "package manager: npm (package-lock.json)",
+      "typescript: no",
+      "build tools: maven, poetry, uv (pom.xml, poetry.lock, uv.lock)",
       "harness: none",
       "ci: none",
     ]),

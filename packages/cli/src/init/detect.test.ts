@@ -121,7 +121,7 @@ describe("initDetect on the init fixtures", () => {
     expect(initDetect(join(FIXTURES, "init/detect/no-manifest"))).toEqual({
       code: 1,
       lines: [
-        "init detect: no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json and go.mod; run it in the folder that holds one",
+        "init detect: no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json, go.mod and go.work; run it in the folder that holds one",
       ],
     });
   });

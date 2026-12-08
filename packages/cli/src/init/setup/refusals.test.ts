@@ -141,7 +141,9 @@ describe("aletha init: one refusal leaves everything unwritten", () => {
     const result = runInit({ root: dir, repo: "acme/shop" });
     expect(result.code).toBe(1);
     expect(result.out).toEqual([]);
-    expect(result.err[0]).toMatch(/^init: no manifest init knows at the root: /);
+    expect(result.err).toEqual([
+      "init: no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json",
+    ]);
     expect(readdirSync(dir)).toEqual([]);
   });
 

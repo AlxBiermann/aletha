@@ -414,10 +414,17 @@ function driveRefusals() {
     throw new DriveFailure("the refused run wrote something");
   }
   const bare = makeTempDir();
-  expect("a folder with no manifest init knows is refused", ["init", "--repo", "acme/x"], bare, {
-    exit: 1,
-    includes: ["init: no manifest init knows at the root: init reads package.json, pom.xml, "],
-  });
+  expect(
+    "a folder with no manifest is refused, naming package.json",
+    ["init", "--repo", "acme/x"],
+    bare,
+    {
+      exit: 1,
+      includes: [
+        "init: no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json\n",
+      ],
+    },
+  );
   const noRemote = referenceRepo("vite-react");
   expect("without --repo and without a remote it names the flag", ["init"], noRemote, {
     exit: 1,

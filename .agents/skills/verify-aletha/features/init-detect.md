@@ -30,7 +30,8 @@ status: verified
   `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`, the first found being the fact),
   `cargo` (`Cargo.toml`), `uv` (`uv.lock` next to `pyproject.toml`), `poetry` (`poetry.lock` next to
   `pyproject.toml`), else `pip` (`pyproject.toml`, or `requirements.txt` without one), `composer`
-  (`composer.json`), `go` (`go.mod`). Only names count; no file is opened.
+  (`composer.json`), `go` (`go.mod`, `go.work`). Only names count; no file is opened. Names match
+  exactly, case included.
 - A root without `package.json` that shows a build tool prints `stack: none (no package.json)`,
   `package manager: none (no package.json)` and `typescript: no`: no guessed `npm`. A root with
   `package.json` and a build manifest shows its JavaScript values as without it, and the build
@@ -40,10 +41,11 @@ status: verified
   in the same order. Names match exactly, case included.
 - `ci`: `github-actions` with the first `.yml` or `.yaml` file of `.github/workflows/` by name, else
   `gitlab-ci` for a root `.gitlab-ci.yml`, else `none`.
-- Refusals, one line `init detect:` each naming its fix, exit 1: neither `package.json` nor a build manifest at the root (the line
-  names every manifest init knows); `uv.lock` and `poetry.lock` next to one `pyproject.toml` (it
-  names both files with their tools: delete the stale one); a
-  `package.json` that is a symlink or a folder, is not JSON, is no JSON object, or holds
+- Refusals, one line `init detect:` each naming its fix, exit 1: neither `package.json` nor a
+  build manifest at the root (the line names every manifest init knows); on a root without
+  `package.json`, `uv.lock` and `poetry.lock` next to one `pyproject.toml` (it names both files
+  with their tools: delete the stale one; with `package.json` both are listed); a `package.json`
+  that is a symlink or a folder, is not JSON, is no JSON object, or holds
   `dependencies` or `devDependencies` that are no object; a `packageManager` that is no string of
   printable ASCII characters without spaces (the value is not printed); lockfiles of two or more
   managers without the field (it names each file with its manager, and the field); a
@@ -80,7 +82,8 @@ for yarn and a `typescript` dependency and asserts the accepted output, then a f
 and a field holding a line break and an escape sequence, and asserts both refusals. In a copy of
 `fixtures/init/detect/cargo/` it asserts `none (no package.json)` and `cargo (Cargo.toml)`, that
 the run left every file as it was, then adds `go.mod` and `build.gradle.kts` and asserts the three
-tools by name; in `mixed/` npm and `maven (pom.xml)` together; in `two-python-locks/` the refusal,
+tools by name; in `mixed/` npm and `maven (pom.xml)` together, then with `pyproject.toml`, `uv.lock` and
+`poetry.lock` added all three tools, no refusal; in `two-python-locks/` the refusal,
 then after deleting `poetry.lock` `uv (uv.lock)`; in `no-manifest/` the refusal naming the
 manifests. Last, in an empty temp folder: a `--root` that does not exist, and a `package.json`
 that is a symlink to a manifest.
@@ -106,5 +109,9 @@ that is a symlink to a manifest.
 - A fact names one entry per value: with `.claude` and `CLAUDE.md` both there, the line shows
   `.claude`, the first of the row.
 - `aletha init` without a subcommand is the setup itself (feature `init`, #468); it prints these
-  six lines first and writes files; on a root without `package.json` it prints them and refuses. `init detect` stays the command that writes nothing, and its
-  refusals keep the prefix `init detect:` where the setup prints `init:`.
+  six lines first and writes files; on a root without `package.json` it prints them and refuses.
+  `init detect` stays the command that writes nothing, and its refusals keep the prefix
+  `init detect:` where the setup prints `init:`. On a folder with no manifest at all the setup
+  prints its own line, naming `package.json`, not the manifests `init detect` knows.
+- Build tools are found by the names of the root's entries, whatever their kind: a folder named
+  `go.mod` or `pom.xml` counts as that manifest, as a harness folder does.
