@@ -682,6 +682,9 @@ const commentReadForms = [
   "gh api repos/o/r/issues/5/comments",
   "gh api /repos/o/r/issues/5/comments?per_page=100",
   "gh api https://api.github.com/repos/o/r/issues/5/timeline",
+  "gh api repos/o/r/comments",
+  "gh api repos/o/r/commits/abc123/comments",
+  "gh api repos/o/r/comments/7",
   "gh api repos/{owner}/{repo}/issues/5/timeline",
   "gh api repos/o/r/pulls/comments",
   "gh api repos/o/r/pulls/12/comments",
@@ -693,6 +696,18 @@ const commentReadForms = [
   "gh api graphql -F query=@q.graphql",
   "gh api graphql --field=query=@-",
   "gh api graphql --input q.json",
+  "gh api /graphql -f query='{ viewer { issueComments(first: 5) { nodes { body } } } }'",
+  "gh api graphql/ -F query=@q.graphql",
+  "gh api /graphql --input q.json",
+  "gh api https://api.github.com/graphql -F query=@q.graphql",
+  "gh api https://ghe.example.com/api/graphql --input -",
+  'gh api api/graphql -f query=\'{ repository(owner: "o", name: "r") { pullRequest(number: 1) { reviews(first: 1) { totalCount } } } }\'',
+  'gh api "repos/o/r/issues/5/$C"',
+  "gh api repos/o/r/issues/5/$(echo comments)",
+  "gh api repos/o/r/issues/5/{comments,labels}",
+  'gh api graphql -f query="$Q"',
+  "gh api /graphql -F query=`cat q.graphql`",
+  'gh api graphql --raw-field=query="$Q"',
 ];
 const commentReads = commentReadForms.flatMap((cmd) => [
   cmd,
@@ -706,6 +721,9 @@ commentReads.push(
   "node tools/evidence.mjs run P1 x -- 'gh api repos/o/r/issues/5/comments'",
   "node tools/identity/app-token.mjs exec -- gh issue view 5 --json comments",
   "gh -R o/r issue view 5 --comments",
+  "curl -s https://api.github.com/repos/o/r/issues/5/comments",
+  "curl --url https://api.github.com/repos/o/r/pulls/12/reviews -H 'Accept: application/json'",
+  "wget -qO- https://api.github.com/repos/o/r/commits/abc/comments",
 );
 // Calls that write comments or read no comment text stay allowed.
 const commentFree = [
@@ -723,6 +741,12 @@ const commentFree = [
   "gh api repos/o/r/pulls/12",
   "gh api 'search/issues?q=comments'",
   "gh api graphql -f query='query { viewer { login } }'",
+  'gh api graphql -f query=\'query($n: Int!) { repository(owner: "o", name: "r") { issue(number: $n) { title } } }\' -F n=5',
+  "gh api /graphql -f query='{ viewer { login } }'",
+  "gh api graphql --raw-field=query='query($n: Int!) { viewer { login } }' -F n=1",
+  'gh api "repos/o/r/issues/5"',
+  "gh api 'repos/o/r/issues/5/{comments,labels}x' --jq .",
+  "curl -s https://api.github.com/repos/o/r/issues/5",
   "node tools/ticket.mjs answers 5",
   "node tools/evidence.mjs run P1 x -- node tools/ticket.mjs answers 5",
 ];

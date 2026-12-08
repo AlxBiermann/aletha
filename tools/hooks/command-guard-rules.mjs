@@ -6,6 +6,8 @@
 // or pull-request comments, reviews or the timeline, #740). Pure functions over the words the
 // guard's parser returns; the guard imports them and holds the reasons.
 
+import { masked } from "./command-guard-parse.mjs";
+
 /** Options of `timeout` (GNU and BSD) that take a separate value before the duration. */
 const TIMEOUT_VALUE_FLAGS = ["-s", "--signal", "-k", "--kill-after"];
 // xargs (GNU and BSD, #134): short options that take a value, attached or as the next word, also
@@ -68,15 +70,53 @@ const SETTINGS_ENDPOINT = /rulesets|branches\/\S+\/protection/;
 // Reads of issue and pull-request comments, reviews and the timeline (#740): text from anyone,
 // which reaches an agent only through `node tools/ticket.mjs answers <N>`. `-c`/`--comments` of
 // `gh issue|pr view`, a `--json` field of `view|list|status`, a REST path (`issues/comments`,
-// `issues/<n>/comments|timeline`, `pulls/comments`, `pulls/<n>/comments|reviews`, with host,
-// leading slash or query), and a GraphQL query naming them or read from a file or stdin.
+// `issues/<n>/comments|timeline`, `pulls/comments`, `pulls/<n>/comments|reviews`, the commit
+// comments `repos/o/r/comments` and `commits/<sha>/comments`, with host, leading slash or query;
+// for `gh api`, `curl` and `wget`), a GraphQL query naming them or read from a file or stdin, and
+// a `gh api` endpoint or GraphQL query the shell still expands, which the guard cannot read.
 const COMMENT_FLAGS = new Set(["-c", "--comments"]);
 const JSON_COMMANDS = new Set(["view", "list", "status"]);
 const COMMENT_FIELDS = new Set(["comments", "reviews", "latestReviews"]);
-const COMMENT_ENDPOINT = /(^|\/)(issues|pulls)\/([^/\s?#]+\/)?(comments|timeline|reviews)([/?#]|$)/;
+const COMMENT_ENDPOINTS = [
+  /(^|\/)(issues|pulls)\/([^/\s?#]+\/)?(comments|timeline|reviews)([/?#]|$)/,
+  /(^|\/)(commits\/[^/\s?#]+|repos\/[^/\s?#]+\/[^/\s?#]+)\/comments([/?#]|$)/,
+];
 const COMMENT_QUERY = /comments|reviews|timelineItems/i;
 const FILE_FIELD_FLAGS = new Set(["-F", "--field"]);
 const QUERY_FIELD = "query=";
+// The GraphQL endpoint as gh posts to it: `graphql`, `/graphql`, with host, GHES's `api/graphql`.
+const GRAPHQL_ENDPOINT = /^(https?:\/\/[^/]+)?\/?(api\/)?graphql\/?([?#].*)?$/;
+// What the shell still expands in a word: a variable, a substitution, a brace list or range.
+const EXPANDED = /[$`]|\{[^{}]*(,|\.\.)[^{}]*\}/;
+const API_MERGE = /pulls\/[^/\s]+\/merge\b|\b(mergePullRequest|enablePullRequestAutoMerge)\b/;
+
+/** True for a word the shell still expands, judged on its copy with quoted characters masked. */
+function isExpanded(word) {
+  return EXPANDED.test(masked(word));
+}
+
+// An option value the shell still expands: judged on the word it came from, a separate word
+// (`-f q`), a long option with `=` (`--field=q`) or an attached short one (`-fq`). The parser
+// knows only that word; the others read unmasked, so the value counts only if all of them do.
+function isExpandedValue(name, value) {
+  return [value, `${name}=${value}`, `${name}${value}`].every(isExpanded);
+}
+
+/** True for a text naming a REST comment, review or timeline path. */
+function isCommentPath(text) {
+  return COMMENT_ENDPOINTS.some((pattern) => pattern.test(text));
+}
+
+/** True for a URL or request body that merges a pull request (REST or GraphQL). */
+export function isApiMerge(text) {
+  return API_MERGE.test(text);
+}
+
+/** The reason key for the URLs and request bodies of a curl or wget call, or undefined. */
+export function requestRule(texts) {
+  if (texts.some(isApiMerge)) return "merge";
+  return texts.some(isCommentPath) ? "comments" : undefined;
+}
 
 function basename(word) {
   return word.slice(word.lastIndexOf("/") + 1);
@@ -225,14 +265,18 @@ function commentRule(positional, options) {
   return fields.some((field) => COMMENT_FIELDS.has(field.trim())) ? "comments" : undefined;
 }
 
-/** True for a GraphQL query naming comments, reviews or the timeline, or one read from a file. */
+/**
+ * True for a GraphQL query naming comments, reviews or the timeline, or one the guard cannot
+ * read: from a file (`-F query=@file`, `--input`) or with a part the shell still expands.
+ */
 function graphqlReadsComments(options) {
   if (options.some(([name]) => name === "--input")) return true;
   return options.some(([name, value]) => {
     const field = value ?? "";
     if (!BODY_FLAGS.has(name) || !field.startsWith(QUERY_FIELD)) return false;
     const query = field.slice(QUERY_FIELD.length);
-    return COMMENT_QUERY.test(query) || (FILE_FIELD_FLAGS.has(name) && query.startsWith("@"));
+    if (COMMENT_QUERY.test(query) || isExpandedValue(name, field)) return true;
+    return FILE_FIELD_FLAGS.has(name) && query.startsWith("@");
   });
 }
 
@@ -243,8 +287,9 @@ function graphqlReadsComments(options) {
 function apiRule(positional, options) {
   const endpoints = positional.slice(1);
   if (endpoints.some((word) => SETTINGS_ENDPOINT.test(word))) return "settings";
-  if (endpoints.some((word) => COMMENT_ENDPOINT.test(word))) return "comments";
-  if (endpoints[0] === "graphql" && graphqlReadsComments(options)) return "comments";
+  if (endpoints.some((word) => isCommentPath(word) || isExpanded(word))) return "comments";
+  const graphql = endpoints.some((word) => GRAPHQL_ENDPOINT.test(word));
+  if (graphql && graphqlReadsComments(options)) return "comments";
   const repo = endpoints.some((word) => REPO_ENDPOINT.test(word));
   return repo && apiMethod(options) !== "GET" ? "settings" : undefined;
 }
