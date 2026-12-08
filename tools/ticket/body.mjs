@@ -174,10 +174,12 @@ export function parseRelated(body) {
 
 /**
  * The `Related:` block that `start` prints. Each reference carries its fetched state:
- * `{ number, kind, title, state, status, mergedPrUrl }`, or `{ number, kind, error }` when the
- * lookup failed. Empty when there are no references.
+ * `{ number, kind, title, author, state, status, mergedPrUrl }`, or `{ number, kind, error }` when
+ * the lookup failed. `stranger(ref)` is null when a trusted author wrote the issue, else the text
+ * naming its author: such a title, anyone's text, is withheld (#738). Empty when there are no
+ * references.
  */
-export function relatedStatusLines(refs) {
+export function relatedStatusLines(refs, stranger) {
   if (refs.length === 0) return [];
   const lines = ["Related:"];
   const warnings = [];
@@ -186,11 +188,7 @@ export function relatedStatusLines(refs) {
       lines.push(`  #${ref.number} (${ref.kind}): lookup failed: ${ref.error}`);
       continue;
     }
-    const status = ref.status ?? "not on the board";
-    const pr = ref.mergedPrUrl ? `, merged in ${ref.mergedPrUrl}` : "";
-    lines.push(
-      `  #${ref.number} (${ref.kind}) ${ref.title}: ${ref.state.toLowerCase()}, ${status}${pr}`,
-    );
+    lines.push(relatedLine(ref, stranger(ref)));
     if (ref.kind === "touches" && RELATED_ACTIVE.includes(ref.status)) {
       warnings.push(
         `warning: #${ref.number} touches the same area and is ${ref.status}; expect to merge main (git merge origin/main) before ship`,
@@ -198,6 +196,17 @@ export function relatedStatusLines(refs) {
     }
   }
   return [...lines, ...warnings];
+}
+
+/** One fetched reference's line: with its title, or without it and naming `author` when not null. */
+function relatedLine(ref, author) {
+  const status = ref.status ?? "not on the board";
+  const pr = ref.mergedPrUrl ? `, merged in ${ref.mergedPrUrl}` : "";
+  const facts = `${ref.state.toLowerCase()}, ${status}${pr}`;
+  if (author !== null) {
+    return `  #${ref.number} (${ref.kind}): ${facts} (title withheld: written by ${author})`;
+  }
+  return `  #${ref.number} (${ref.kind}) ${ref.title}: ${facts}`;
 }
 
 /** Issue numbers listed under `## Blocked by` (empty for `none` or a missing section). */
