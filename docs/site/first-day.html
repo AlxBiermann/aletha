@@ -114,13 +114,15 @@
           <h2 id="detect-title">See what Aletha finds</h2>
           <p>
             Start with <code>aletha init detect</code>. It reads the root folder, the workflow
-            folder and <code>package.json</code>, prints five lines and writes nothing. Every value
-            carries the fact it rests on, in brackets.
+            folder and <code>package.json</code>, prints six lines and writes nothing. Every value
+            carries the fact it rests on, in brackets; a value without one, such as
+            <code>build tools: none</code>, is bare.
           </p>
           <pre class="term-block"><code><span class="prompt">$</span> aletha init detect
 <span class="out">stack: vite-react (dependencies vite and react)</span>
 <span class="out">package manager: pnpm (packageManager pnpm@11.25.0)</span>
 <span class="out">typescript: yes (dependency typescript)</span>
+<span class="out">build tools: none</span>
 <span class="out">harness: claude (.claude)</span>
 <span class="out">ci: github-actions (.github/workflows/ci.yml)</span></code></pre>
           <div class="table-wrap">
@@ -136,20 +138,36 @@
                   <td data-label="Line"><code>stack</code></td>
                   <td data-label="How it is decided">
                     <code>electron</code>, <code>next</code> or <code>vite-react</code> from the
-                    dependencies; otherwise <code>node</code>
+                    dependencies; otherwise <code>node</code>; <code>none</code> without a
+                    <code>package.json</code>
                   </td>
                 </tr>
                 <tr>
                   <td data-label="Line"><code>package manager</code></td>
                   <td data-label="How it is decided">
                     The <code>packageManager</code> field, else the lockfile; otherwise
-                    <code>npm</code>
+                    <code>npm</code>; <code>none</code> without a <code>package.json</code>
                   </td>
                 </tr>
                 <tr>
                   <td data-label="Line"><code>typescript</code></td>
                   <td data-label="How it is decided">
                     A dependency <code>typescript</code>, else a root <code>tsconfig.json</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td data-label="Line"><code>build tools</code></td>
+                  <td data-label="How it is decided">
+                    Every one found, by the names at the root: <code>maven</code> from
+                    <code>pom.xml</code>, <code>gradle</code> from <code>build.gradle</code>,
+                    <code>build.gradle.kts</code>, <code>settings.gradle</code> or
+                    <code>settings.gradle.kts</code>, <code>cargo</code> from
+                    <code>Cargo.toml</code>, <code>uv</code> or <code>poetry</code> from
+                    <code>uv.lock</code> or <code>poetry.lock</code> next to
+                    <code>pyproject.toml</code>, else <code>pip</code> from
+                    <code>pyproject.toml</code> or <code>requirements.txt</code>,
+                    <code>composer</code> from <code>composer.json</code>, <code>go</code> from
+                    <code>go.mod</code> or <code>go.work</code>; otherwise <code>none</code>
                   </td>
                 </tr>
                 <tr>
@@ -172,10 +190,26 @@
             </table>
           </div>
           <p>
-            What the facts do not decide is refused, never guessed: no <code>package.json</code> at
-            the root, lockfiles of two managers without a <code>packageManager</code> field, a
-            manager it does not know. Each refusal is one line that names the fix, and the exit code
-            is 1. Only the root counts: in a monorepo, workspace packages are not read.
+            A root with <code>package.json</code> and a build manifest shows both: a Vite app with a
+            <code>go.mod</code> beside it prints <code>build tools: go (go.mod)</code> and the other
+            lines as above. A root without <code>package.json</code> that shows a build tool gets no
+            guessed manager:
+          </p>
+          <pre class="term-block"><code><span class="prompt">$</span> aletha init detect
+<span class="out">stack: none (no package.json)</span>
+<span class="out">package manager: none (no package.json)</span>
+<span class="out">typescript: no</span>
+<span class="out">build tools: cargo (Cargo.toml)</span>
+<span class="out">harness: none</span>
+<span class="out">ci: none</span></code></pre>
+          <p>
+            What the facts do not decide is refused, never guessed: no manifest
+            <code>init detect</code> knows at the root (the line names every one), lockfiles of two
+            managers without a <code>packageManager</code> field, a manager it does not know, and,
+            without <code>package.json</code>, both <code>uv.lock</code> and
+            <code>poetry.lock</code> next to <code>pyproject.toml</code>. Each refusal is one line
+            that names the fix, and the exit code is 1. Only the root counts: in a monorepo,
+            workspace packages are not read.
           </p>
         </section>
 
@@ -208,7 +242,17 @@
           </dl>
           <p>The run goes through four steps and stops at the first one with a problem:</p>
           <ol class="olist">
-            <li><strong>Detect</strong> the repository and print the five lines.</li>
+            <li>
+              <strong>Detect</strong> the repository and print the six lines. A root without
+              <code>package.json</code> stops here: <code>init</code> sets up JavaScript and
+              TypeScript repositories, so after the six lines it prints
+              <code
+                >init: no package.json at the root: init detects the build tools above but does not
+                set them up yet; …</code
+              >
+              and writes nothing. In a folder with no manifest at all it prints only
+              <code>init: no package.json at the root: …</code>, without the six lines.
+            </li>
             <li><strong>Read the options</strong>, refusing an unknown harness or a bad value.</li>
             <li>
               <strong>Plan</strong> every path from what is there now: created, updated or kept.
@@ -295,7 +339,7 @@
 <span class="out">created: .gitignore</span>
 <span class="out">init: 10 created, 0 updated, 0 kept</span></code></pre>
           <p>
-            The example output is shortened: the five detect lines come first, and the numbered next
+            The example output is shortened: the six detect lines come first, and the numbered next
             steps follow. <a href="repository-files.html">Repository files</a> lists what each file
             holds.
           </p>
