@@ -197,10 +197,8 @@ plugin or the ratchet's baseline.
 - On a root without `package.json`: the command line that runs the CLI (`--cli`, until #679 picks
   a default).
 - Refreshing a workflow written before `init` passed the build tools: a second run keeps the
-  existing `.github/workflows/aletha.yml` and reports `kept`, so a root set up earlier has no
-  toolchain steps until `<cli> gate workflow --cli … --install … --root . > .github/workflows/aletha.yml`
-  rewrites it (no `--install` on a root without `package.json`), or until `aletha update` (#581)
-  brings the written files up to date.
+  existing `.github/workflows/aletha.yml` and reports `kept`; `aletha update` replaces it when
+  nobody changed it since it was written, and shows the difference when somebody did.
 - The first baseline, the `verify-<app>` skill, the commit, and the ruleset that makes the check
   runs required.
 - The policy's later decisions: code owner, agent paths, identity, tracker, auto-merge
@@ -230,12 +228,13 @@ Tests: `packages/cli/src/init/setup/run.test.ts` (what is written, merged, kept 
 
 ## `aletha update`
 
-`aletha update --check [--root <dir>] [--harness <names>] [--repo <owner>/<repo>] [--cli <command line>]`
-(#744, from #581) says, per file `init` writes from a template, whether it is behind what the
-installed Aletha renders now, and writes nothing, so a repository can run it as a gate row or a CI
-step. The writing mode is #745; until then `--check` is required (commander's `requiredOption`:
-`error: required option '--check' not specified`). It lives in `packages/cli/src/init/update/`,
-inside the `init` module, and renders through `setup/render.ts`, `init`'s own renderers.
+`aletha update [--check] [--root <dir>] [--harness <names>] [--repo <owner>/<repo>] [--cli <command line>]`
+(#744 and #745, from #581) compares, per file `init` writes from a template, what is there with
+what the installed Aletha renders now. With `--check` it writes nothing, so a repository can run
+it as a gate row or a CI step; without it, it brings the files up to date (see "Writing" below).
+It lives in `packages/cli/src/init/update/` (`plan.ts` reads and renders, `run.ts` reports,
+`write.ts` writes), inside the `init` module, and renders through `setup/render.ts`, `init`'s own
+renderers.
 
 What it reads:
 
@@ -247,10 +246,10 @@ What it reads:
   a build tool added since is rendered. The refusals of the detection and the inputs are `init`'s,
   printed as `update: <problem>`, exit 1. Without a repository from a flag, the manifest or the
   remote, the policy renders with the `board.repo` of the policy that is there, which `init` kept
-  without one. A policy `init` would refuse then is refused with `init`'s own lines
-  (`setup/plan.ts`, `policyProblems`): `update: .aletha/policy.json: … pass --repo <owner>/<repo>`
-  when it is absent, the entry's problem for a symlink or folder, the reader's issues for one that
-  is not JSON or not a valid policy.
+  without one; with no policy there it is refused with `init`'s line
+  `update: .aletha/policy.json: … pass --repo <owner>/<repo>`. A policy file `init` would refuse
+  (`setup/plan.ts`, `policyProblems`: not JSON, not a valid policy) is refused with `init`'s lines
+  whether the repository is known or not; a symlink or folder there with the entry's problem.
 
 The paths, in `init`'s report order: each file of the generator skill's template, each wired
 harness's hook file, `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`
@@ -287,7 +286,48 @@ the `create-verification-skill` skill and `<cli> verify lint .agents/skills/<nam
 last `update: behind: <path>, …` and exit 1, or `update: nothing is behind` and exit 0. The tree
 is byte for byte as before in every case.
 
-Tests: `packages/cli/src/init/update/run.test.ts`. Feature map: `update`.
+### Writing
+
+Without `--check`, `update` plans exactly as `--check` does (same states, same refusals) and
+writes nothing while a path is refused. Then, per path in the same order:
+
+| State              | What `update` does                                                                                                                                                                                                              | Line                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `current`          | nothing                                                                                                                                                                                                                         | `current: <path>`                                       |
+| `will be replaced` | `replaceFile` (`setup/files.ts`): opened with `O_NOFOLLOW`, so a link put there after planning is not written through                                                                                                           | `replaced: <path>`                                      |
+| `will be created`  | `createFile`: exclusive, so an entry that appeared after planning is not overwritten; the generator skill's folder, when absent with every file of it new, by `installGenerator` as `init` copies it                            | `created: <path>`                                       |
+| `changed locally`  | nothing; the person decides. The line is followed by `lineDiff` (core, `line-diff.ts`) from the file to the rendering, headed `--- <path> (this repository)` and `+++ <path> (aletha <version>)`; a link `init` keeps gets none | `changed locally: <path>` and the diff                  |
+| `deleted locally`  | nothing                                                                                                                                                                                                                         | `deleted locally: <path>: aletha init creates it again` |
+
+`<version>` is that of `packages/cli/package.json`, as `aletha --version` prints it. A deleted file
+of the generator skill whose folder is there gets `… with the whole skill, once
+.agents/skills/create-verification-skill is moved away`, as `init` keeps an existing folder.
+
+`.aletha/installed.json` is rewritten after the other writes with `renderInstalled`: a written
+or `current` path records its hash as `written` and `rendered` (a repository set up before the
+manifest is adopted this way); a `changed locally` path with an entry keeps `written` and records
+the rendering it was shown as `rendered`, so `--check` is green on it until the template changes
+again; one without an entry gets none, as what was written there is not known; `deleted locally`
+keeps its entry. `inputs` are those the paths were rendered with. It is reported as
+`created:`, `updated:` or `kept: .aletha/installed.json`.
+
+Then `protected: <path>, …: commit them on a branch; the pull request waits for a human merge`
+for the written paths that the repository's `.aletha/policy.json` protects (`parsePolicy`,
+`protectedFiles`); in a set-up repository those are the hook files, the workflow, the gate config
+and the policy (`INITIAL_PROTECTED_PATHS`). No flag is needed for them: the merge is where a human
+decides. Last `update: <a> replaced, <b> created, <c> changed locally, <d> deleted locally` and,
+when something was written,
+`git add <written paths> .aletha/installed.json && git commit -m "chore: update aletha files"`;
+exit 0. A second run writes nothing and reports `kept: .aletha/installed.json`.
+
+A write that fails stops the run as `init`'s does: the lines of what was done, then
+`update: <path>: could not be written (<cause>): …` and
+`update: stopped after <n> of <m> paths; … .aletha/installed.json was not written: run again after the fix`,
+exit 1. As the manifest is written last, the next run sees the files written so far as `current`
+and records them.
+
+Tests: `packages/cli/src/init/update/check.test.ts` (`--check`) and `run.test.ts` (writing).
+Feature map: `update`.
 
 ## Detection
 

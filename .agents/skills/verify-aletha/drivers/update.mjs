@@ -1,4 +1,4 @@
-// Driver of features/update.md: `aletha update --check`. Contract: ../SKILL.md.
+// Driver of features/update.md: `aletha update` and `aletha update --check`. Contract: ../SKILL.md.
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
@@ -44,7 +44,7 @@ function snapshot(dir) {
   );
 }
 
-/** `expectRun` of `update --check`, failing the drive when the run changed any path below `dir`. */
+/** `expectRun` of an `update` that writes nothing, failing the drive when it changed any path below `dir`. */
 function expectCheck(label, dir, { exit, includes, args = ["update", "--check"] }) {
   const before = snapshot(dir);
   expectRun({ label, args, cwd: dir, exit, includes });
@@ -94,10 +94,33 @@ export default function drive() {
       exit: 1,
       includes: [`will be replaced: ${WORKFLOW}\n`, `update: behind: ${WORKFLOW}\n`],
     });
-    expectCheck("update without --check is refused", dir, {
+    expectRun({
+      label: "update replaces the workflow and shows the difference for AGENTS.md",
       args: ["update"],
-      exit: 1,
-      includes: ["error: required option '--check' not specified"],
+      cwd: dir,
+      exit: 0,
+      includes: [
+        `replaced: ${WORKFLOW}\n`,
+        "changed locally: AGENTS.md\n--- AGENTS.md (this repository)\n+++ AGENTS.md (aletha ",
+        "-Our own rule.\n",
+        `updated: ${MANIFEST}\n`,
+        `protected: ${WORKFLOW}: commit them on a branch; the pull request waits for a human merge\n`,
+        "update: 1 replaced, 0 created, 1 changed locally, 0 deleted locally\n",
+        `git add ${WORKFLOW} ${MANIFEST} && git commit -m "chore: update aletha files"\n`,
+      ],
+    });
+    expectCheck("after update nothing is behind", dir, {
+      exit: 0,
+      includes: [`current: ${WORKFLOW}\n`, "update: nothing is behind\n"],
+    });
+    expectCheck("a second update writes nothing", dir, {
+      args: ["update"],
+      exit: 0,
+      includes: [
+        `current: ${WORKFLOW}\n`,
+        `kept: ${MANIFEST}\n`,
+        "update: 0 replaced, 0 created, 1 changed locally, 0 deleted locally\n",
+      ],
     });
     writeFileSync(join(dir, MANIFEST), "{");
     expectCheck("a manifest that is not JSON is refused", dir, {
