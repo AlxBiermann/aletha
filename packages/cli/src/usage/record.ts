@@ -6,7 +6,8 @@ import { evidenceUsagePath, issueFromBranch } from "@aletha/core";
 import { localUsagePath, recordUsage } from "../hook/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { findSessions } from "./sessions.ts";
-import type { FoundSessions, SessionFile } from "./sessions.ts";
+import type { FoundSessions, SessionFile, SessionQuery } from "./sessions.ts";
+import { findSubagentSessions } from "./subagents.ts";
 
 // `aletha usage record` (#640): the token usage of a ticket's sessions recorded without a stop, so
 // that a command run right before the ticket's last commit (`ship`'s evidence commit) gets the
@@ -60,6 +61,20 @@ function branchCreated(root: string, branch: string, env: NodeJS.ProcessEnv): Da
   return new Date(Number(seconds) * 1000);
 }
 
+/** The work trees of the repository at `root`: `git worktree list`, the main one first. */
+function worktreesOf(root: string, env: NodeJS.ProcessEnv): string[] {
+  const lines = git(["worktree", "list", "--porcelain"], root, env).split("\n");
+  return lines.filter((line) => line.startsWith("worktree ")).map((line) => line.slice(9));
+}
+
+/** The work tree's top-level sessions, then its omp subagent sessions. */
+function findAll(query: SessionQuery): FoundSessions {
+  const top = findSessions(query);
+  const worktrees = worktreesOf(query.root, query.env);
+  const sub = findSubagentSessions({ ...query, worktrees });
+  return { sessions: [...top.sessions, ...sub.sessions], notes: [...top.notes, ...sub.notes] };
+}
+
 /** The checked-out ticket of the work tree at `root` and whether its usage stays local. */
 function ticketOf(root: string, env: NodeJS.ProcessEnv) {
   const path = join(root, DEFAULT_POLICY_PATH);
@@ -109,11 +124,12 @@ function outcome(
 
 /**
  * Appends the token usage of every Claude Code and omp session that ran in the work tree's top
- * level and began at or after `since` to the ticket's usage file, as the stop hook would at a stop
- * of each (`recordUsage`): a session whose totals equal its last line gets no new one. Files the
- * file system refuses are skipped with a stderr line. Exit 1 when it refuses (no ticket branch, no
- * usable policy, no reflog), finds no session (unless `allowNone`), or a session could not be
- * recorded; the other sessions are recorded all the same.
+ * level, and of every omp subagent session of it (`findSubagentSessions`), that began at or after
+ * `since` to the ticket's usage file, as the stop hook would at a stop of each (`recordUsage`): a
+ * session whose totals equal its last line gets no new one. Files the file system refuses are
+ * skipped with a stderr line. Exit 1 when it refuses (no ticket branch, no usable policy, no
+ * reflog), finds no session (unless `allowNone`), or a session could not be recorded; the other
+ * sessions are recorded all the same.
  */
 export function recordSessions(options: RecordSessionsOptions): RecordSessionsOutput {
   const env = options.env ?? process.env;
@@ -121,7 +137,7 @@ export function recordSessions(options: RecordSessionsOptions): RecordSessionsOu
     const root = git(["rev-parse", "--show-toplevel"], options.cwd, env);
     const { issue, local, branch } = ticketOf(root, env);
     const since = options.since ?? branchCreated(root, branch, env);
-    const found = findSessions({ home: options.home ?? homedir(), root, since, env });
+    const found = findAll({ home: options.home ?? homedir(), root, since, env });
     const failed = recordEach(found.sessions, root, { issue, local }, options.now ?? new Date());
     const path = local ? localUsagePath(issue) : evidenceUsagePath(issue);
     return outcome(found, failed, { root, since, path, allowNone: options.allowNone === true });

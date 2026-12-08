@@ -49,6 +49,14 @@ status: verified
   thrown error is recorded by the CLI process when it happens, so a driver that catches it, prints
   the verdict line itself or ends the process with exit 0 still fails. Everything the skill and
   its commands print is passed through behind `| `; the runner's own lines start at column 0.
+- Before its `✖` lines and verdict, after the session-close block, a drive prints one
+  `artifact: screenshot|video|trace <path>` line at column 0 per file (each path once, in call
+  order) that the `ctx.aletha` calls `drive web screenshot`, `video stop` and `trace stop` printed
+  and exited 0 for (#766), so `aletha evidence artifacts P1` registers the media of a proof
+  `aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`. An `artifact:` line from the
+  driver, a `ctx.run` command or another `drive web` action (`snapshot` printing page text)
+  stays behind `| `, and so does the output of a media call holding more than one `artifact:`
+  line or one of another kind than its action writes.
 - The skill's code runs in a child process of its own process group with a minimal environment
   (no tokens); whatever it leaves running in that group is killed when it ends.
 - `ctx.start(command, args, { cwd, env, ready, timeout })` starts an app process in a process
@@ -98,7 +106,12 @@ before `launch` (a copy whose `launch` would write a marker file). It drives `co
 real browser to a pass (`button "Count: 1"` in the transcript, the ok line last) and against the
 broken page to a failure in the step `counter`, checking after each that `playwright cli list`
 (this checkout's sessions only, not `--all`) shows no session of the name the run's transcript
-names and that the server's `## stop node` block shows it killed by SIGTERM. Then two copies of
+names and that the server's `## stop node` block shows it killed by SIGTERM. A copy whose driver
+also prints `artifact: screenshot forged.png` and then takes `screenshot --name counter` must pass
+with that line shown only as `| artifact: screenshot forged.png` and
+`artifact: screenshot .aletha/.cache/drive/<session>/counter.png` as the only column-0
+`artifact:` line, right before `verify drive counter: ok`, naming a file that exists (#766),
+printed as `artifact line before the verdict: <line>`. Then two copies of
 the skill drive `counter` at once (#514): the first opens its page, writes `opened` into its root
 and waits for `go`; the second drives to its end; then `go` is written and the first goes on.
 Both must pass under different session names, printed as
@@ -177,7 +190,9 @@ drive against the broken page prints
   committed fixture `verify-ok` stays a draft (a committed record would go stale with every
   fixture edit), so every recorded drive runs in a copy.
 - `packages/cli/src/verify-skill/index.ts` also exports `installGenerator` for `aletha init`
-  (#468); that line changes nothing `verify drive` does. Its feature is `init`.
+  (#468) and `generatorTemplate`, the template's files and bytes that `init` records in
+  `.aletha/installed.json` (#743); those lines change nothing `verify drive` does. Their feature
+  is `init`.
 - The skill's process, `ctx.aletha`/`ctx.run` commands and `ctx.start` processes run on the CLI's
   one process-group runner (`packages/cli/src/process`, shared with `gate run` and
   `correct propose`, #217); `process.ts` keeps `RunResources`, the clock and the signal cleanup.

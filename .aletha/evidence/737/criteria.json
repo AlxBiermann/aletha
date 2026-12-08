@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 737,
+  "hash": "b05e3ab43c39046078e6f9b356d00fbf45d23ab2454e888d3ba7704bb25eae5a",
+  "criteria": "- [ ] **P1** A differing live policy is one difference line, and `--apply` writes the expected section with one `PUT` to `actions/permissions/fork-pr-contributor-approval`, then is in sync: `pnpm exec vitest run --config vitest.config.ts tools/setup/github.test.mjs -t \"fork pull request approval\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Rejecting: an unknown `approval_policy` and a missing `fork_pr_approval` section are refused by `parseRepoSettings`, naming the key: `pnpm exec vitest run --config vitest.config.ts tools/setup/github.test.mjs -t \"parseRepoSettings\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `node tools/setup/github.mjs --offline-check` exits 0.\n- [ ] **P4** `grep -q \"fork-pr-contributor-approval\" docs/architecture/ruleset.md` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

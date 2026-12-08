@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 737,
+  "reviewer": "omp task Review737",
+  "changedHash": "31438afbb359e9cd215b92e1dd15160e1a026a6551573c9ac7a84f67b345dc5a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.test.mjs",
+      "line": 446,
+      "summary": "The write-order test (\"writes each differing item …\") never makes fork_pr_approval differ, so nothing checks that its PUT comes after the Actions PUT and before the ruleset PUT as docs/architecture/ruleset.md says; fix: add `fork: { approval_policy: \"first_time_contributors\" }` to that fake and expect `applied fork_pr_approval` between the actions and ruleset lines.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/ruleset.md",
+      "line": 119,
+      "summary": "The ruleset-drift job reads only `rules/branches/main`, so if the fork approval policy is changed back on GitHub, only the owner's manual `node tools/setup/github.mjs` run will notice; fix: say this in the doc next to the existing \"nothing automated covers them\" sentence.",
+      "resolution": "fixed"
+    }
+  ]
+}

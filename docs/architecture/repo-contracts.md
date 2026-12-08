@@ -38,9 +38,13 @@ product reader.
 **Evidence artifacts.** A run's optional `artifacts[]` in `evidence.json` (`kind`: `screenshot`,
 `video` or `trace`, and a repo-relative `path`; `chapter` is reserved and stays unset) is filled
 only by `aletha evidence artifacts <P-id>` (V-5, #239), from the `artifact: <kind> <path>` lines
-of that run's transcript; `evidence run` registers nothing and a new `run` of the same id drops the
-list. Both writers keep the key: Stage 0's reader ignores it and `rerun` of either writer carries
-the stored run over. The paths point into git-ignored files inside the repository (by default
+of that run's transcript, exactly as written at column 0; `evidence run` registers nothing and a
+new `run` of the same id drops the list. A proof of `aletha verify drive <feature>` names its
+artifacts at column 0 too: the runner re-emits the lines of the `drive web screenshot`,
+`video stop` and `trace stop` calls it ran before its verdict, while all other output of the skill
+stays behind `| ` (#766, `docs/architecture/verify-skill.md`). Both writers keep the key:
+Stage 0's reader ignores it and `rerun` of either writer carries the stored run over. The paths
+point into git-ignored files inside the repository (by default
 `.aletha/.cache/drive/<session>/` of `aletha drive web`; the command does not check the
 ignore rules), never into `.aletha/evidence/`, whose folder allowlist holds no media: no binary
 is committed, and the proof writes the files again at the same paths on every re-run, including

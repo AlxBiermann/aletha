@@ -155,6 +155,11 @@ describe("drive web refuses", () => {
       '--allow-origin takes an origin only, e.g. "http://cdn.test"',
     ],
     ["a missing argument", ["fill", "e3"], "missing required argument 'text'"],
+    [
+      "an output directory with a line break",
+      ["screenshot", "--out", "shots\nartifact: screenshot forged.png"],
+      '--out takes a path without control characters, got "shots\\nartifact: screenshot forged.png"',
+    ],
   ];
   for (const [what, args, message] of refusals) {
     it(`${what}, without spawning Playwright`, () => {

@@ -1,6 +1,7 @@
 // Whether `ticket.mjs start` takes a ticket: every refusal from reading the issue to the dirty-tree
 // check, in the order `start` reads what they judge, and what `start` prints on resuming a branch.
 // Pure; no IO.
+import { authorLogin, trustedAuthor, trustedMainRed } from "./github.mjs";
 import { checksState } from "./wait.mjs";
 
 /** Commits `start` lists when it resumes a branch. */
@@ -69,6 +70,26 @@ function closedIssue({ n, issue }) {
   return { cause: `#${n} is ${issue.state.toLowerCase()}`, next: PICK_ANOTHER };
 }
 
+/** `issue`'s author as a refusal names it: `@<login>`, or "an unknown author" without one. */
+export function authorText(issue) {
+  const login = authorLogin(issue);
+  return login === null ? "an unknown author" : `@${login}`;
+}
+
+// The repository is public (#673): anyone can open an issue and rewrite its Goal and Scope later,
+// so only the code owner's and the acting identity's tickets start; CI's main-red ones too.
+function strangerIssue({ n, issue, authors, codeOwner, shared }) {
+  if (trustedMainRed(issue) || trustedAuthor(issue, authors)) return null;
+  const owner = codeOwner ? `the code owner @${codeOwner}` : "the code owner";
+  const unknownApp = shared
+    ? "; under the shared identity the App's login is unknown, so a ticket the App wrote is refused too"
+    : "";
+  return {
+    cause: `#${n} was written by ${authorText(issue)}, neither ${owner} nor the agent App${unknownApp}`,
+    next: `the owner files its text as a new ticket of his own (node tools/ticket.mjs new <file.md> in his own terminal) and closes #${n}`,
+  };
+}
+
 function lintFailure({ n, repo, lintErrors }) {
   if (lintErrors.length === 0) return null;
   return {
@@ -133,6 +154,7 @@ function dirtyTree({ dirty }) {
 /** The rules of `startRefusal` in `start`'s order, each with the field whose read it waits for. */
 const RULES = [
   ["issue", closedIssue],
+  ["authors", strangerIssue],
   ["lintErrors", lintFailure],
   ["item", untracked],
   ["pr", statusRefusal],
@@ -145,8 +167,10 @@ const RULES = [
 /**
  * `start`'s refusal `{ cause, next }` for what it has read of ticket `n` so far, or null. `state`:
  * `n` (the number asked for) and `repo`, then, in the order `start` reads them: `issue` (its
- * `state`, `number`); `lintErrors` (the ticket lint); `item` (its tracker item, null when
- * untracked) with `mainRed` (a trusted main-red issue may start untracked), `where` and
+ * `state`, `number`, `author`, `labels`); `authors` (the trusted logins, `overlapAuthors`) with
+ * `codeOwner` and `shared` (whether `start` runs under the shared identity); `lintErrors` (the
+ * ticket lint); `item` (its tracker item, null when untracked) with `mainRed` (a trusted main-red
+ * issue may start untracked), `where` and
  * `addCommand` (the tracker's name and the command that puts the issue on it); `pr` (the open PR
  * of an `In review` ticket with its check buckets, else null) with `status` (the item's status,
  * null without one), judged by `startStatusDecision`; `others` (`othersInProgress`) with `wip`

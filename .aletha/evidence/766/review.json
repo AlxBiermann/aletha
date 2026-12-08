@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 766,
+  "reviewer": "omp task Review766",
+  "changedHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/calls.ts",
+      "line": 92,
+      "summary": "collectArtifacts trusts every line of a media call's output, so a driver that passes `--out` with a newline to `drive web screenshot` gets the runner to re-print, at column 0, an `artifact:` line naming a file it wrote itself (reproduced: app/forged/counter.png was re-printed); fix by having drive web refuse an `--out` that contains control characters (validate() in packages/cli/src/verify/web.ts), or by accepting only the one expected artifact line per call, and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/verify-drive.md",
+      "line": 52,
+      "summary": "The new map claim (column-0 artifact lines before the verdict) has no case in drivers/verify-drive.mjs, and last_verified in this map and verify-install.md was not bumped while verify-new.md's was; add a driver case that checks the re-printed line before `verify drive <feature>: ok` (or say the vitest proof covers it) and bump last_verified.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-skill/verify-ok/SKILL.md",
+      "line": null,
+      "summary": "The Evidence sections of this fixture and of fixtures/verify-generated/* still show only `aletha evidence run`; nothing compares them, so a follow-up is fine, but name the follow-up ticket in summary.md and remember that drivers/verify-lint.mjs checks this file's line numbers.",
+      "resolution": "ticket:#770"
+    }
+  ]
+}

@@ -28,7 +28,19 @@ status: verified
   `.omp/hooks/pre/aletha.ts`); `.aletha/policy.json`; `.aletha/gate.json`; an empty
   `.aletha/corrections.jsonl`; `eslint.config.ratchet.mjs`; with CI `github-actions`,
   `.github/workflows/aletha.yml`; `AGENTS.md` (at most 40 lines); `.gitignore` with the line
-  `.aletha/.cache/`.
+  `.aletha/.cache/`; last `.aletha/installed.json`.
+- `.aletha/installed.json` records what the run wrote from a template (#743): its `inputs` are
+  `--cli`, the harnesses of an existing manifest together with this run's, and the repository
+  the run resolved, else the recorded one; its `files` keep every earlier entry and add, for
+  each file of the generator skill (`.agents/skills/create-verification-skill/<file>`),
+  `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`,
+  `.github/workflows/aletha.yml` and `AGENTS.md` that the run creates,
+  `{"written": h, "rendered": h}` with `h` = `sha256:` and the SHA-256 of the file's bytes. A
+  kept file gets no entry; the hook files, `.claude/skills`, the corrections file and
+  `.gitignore` are never recorded. A second run renders the same bytes and reports it `kept`; a
+  run that adds a harness or a file reports it `updated`. One that is not JSON or that
+  `readInstalled` refuses (a hash `md5:…`) stops the run:
+  `init: .aletha/installed.json: <issue>; correct the file or move it away, then run again`.
 - The workflow is `gate workflow`'s text for the CLI's command line, the install (with
   `package.json`) and the detected build tools with the root's names, as `gate workflow --root .`
   renders it: its `judge` sets up each build tool's toolchain after `actions/setup-node`
@@ -100,7 +112,7 @@ status: verified
   manifest init sets up:
   `init: no manifest init knows at the root: init reads package.json, pom.xml, …; run it in the folder that holds one`.
 - A second run on the result changes nothing and reports `0 created, 0 updated`; a later run with
-  one more harness creates only that harness's file.
+  one more harness creates only that harness's file and adds the harness to the manifest.
 - The next steps name real commands: on a root with `package.json` the install of ESLint and the
   plugin `eslint-plugin-aletha` (the npm name the written ratchet config imports,
   `import aletha from "eslint-plugin-aletha"`; no written file names the workspace package
@@ -123,10 +135,12 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs init`. For each referen
 (`vite-react`, `next`, `electron`) it makes a temp git repository with one commit and
 `refs/remotes/origin/main` at it, copied without install and build output, and runs `init` with all
 four harnesses and this checkout's CLI as `--cli`; every command there runs with pnpm's
-install-before-run off. It asserts the detection lines, the twelve `created:` lines and the counts,
+install-before-run off. It asserts the detection lines, the thirteen `created:` lines and the counts,
 the link, that no workflow and no install appeared, the ratchet config's first line
 `import aletha from "eslint-plugin-aletha";`, `policy check` and `skills lint` on what was
-written, `gate run --only skills,corrections` green and `--only feature-map` red with the row's own
+written, `.aletha/installed.json` with the run's inputs and, for each file of the generator skill,
+the policy, the gate config, the ratchet config and `AGENTS.md`, the SHA-256 of the file on disk
+and no other entry, `gate run --only skills,corrections` green and `--only feature-map` red with the row's own
 fix. After a copy of `fixtures/verify-skill/verify-ok` is committed under `.agents/skills/`, the
 rows `feature-map` and `map-drift` are green. The stop command read from the written
 `.claude/settings.json`, run through the shell with `{}` on stdin, prints nothing on `main` and on a
@@ -139,19 +153,24 @@ with a `PostToolUse` payload for `package.json`, exits 0 without output: the `ra
 `.claude/settings.json` a `SessionStart` group without a matcher, timeout 30, running
 `<cli> hook start --harness claude`, and in the omp module the `START_COMMAND` line and its
 `session_start` and `session_switch` handlers. The rows of the written `.aletha/gate.json`
-with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 12 kept` and leaves the
+with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 13 kept` and leaves the
 work tree without a difference. Then on `next` with an `AGENTS.md`, the hook file of
 `fixtures/init/hooks/` and an empty workflow file: `AGENTS.md` is kept with the text to add, the
 hook file is `updated` and holds both stop hooks, its `PreToolUse` group and the edit hook, and
 the written workflow equals the output of
-`gate workflow` for the same command lines. Last the refusals: a `.claude` that is a symlink to a
+`gate workflow` for the same command lines. Its `.aletha/installed.json` records the harness
+`claude` and has no entry for the kept `AGENTS.md`; a run with `--harness claude,cursor` reports
+`created: .cursor/hooks.json`, `updated: .aletha/installed.json`, and the manifest gains
+`cursor` and no entry; a manifest that is not JSON, and one with a hash `md5:0`, each stop the
+run with `init: .aletha/installed.json: <issue>; correct the file or move it away, then run again`
+and `init: nothing was written`, every path as it was. Last the refusals: a `.claude` that is a symlink to a
 folder elsewhere together with a `.cursor/hooks.json` holding `[]` (every line, and both folders
 as they were), an empty folder (the line naming every manifest), a run without `--repo` and
 without a remote, and the same run after `git remote add origin`. Then, in a copy of
 `fixtures/init/detect/cargo/` with a `Cargo.lock` and an empty `.github/workflows/ci.yml`: without
 `--cli` the six detection lines, the `--cli` refusal and `nothing was written`, and every path as
 it was; with `--repo crate` the detection lines, the `--repo` refusal and `nothing was written`,
-every path as it was; with `--cli` and the harnesses claude, codex and omp the eleven `created:`
+every path as it was; with `--cli` and the harnesses claude, codex and omp the twelve `created:`
 lines, the counts and the `hooks: claude: stop hook …; no edit hook` and
 `hooks: omp: stop hook …; no edit hook` lines, the gate rows `cargo-test=cargo test --locked`,
 `skills`, `corrections`, `feature-map`, `map-drift`, no ratchet config, a workflow with the
@@ -161,7 +180,7 @@ lines, the counts and the `hooks: claude: stop hook …; no edit hook` and
 no `EDIT_COMMAND`, `hook edit` or `tool_result` in `.omp/hooks/pre/aletha.ts`, the same start
 hook in both files, no `eslint`,
 `ratchet` or `baseline` in the next steps and the `AGENTS.md`, `gate run --only skills,corrections`
-green, and a second run with `11 kept`. Last, in
+green, the manifest with the workflow's entry and no ratchet config's, and a second run with `12 kept`. Last, in
 copies of `fixtures/init/detect/mixed/`
 (`package.json`, `package-lock.json`, `pom.xml`): the rows of the written `.aletha/gate.json` up to
 `ratchet` are `maven-verify=mvn -B verify` and `ratchet (static)`; with `mvnw` and a `test` script
@@ -176,6 +195,10 @@ copy of the Cargo fixture with `Cargo.lock` and no GitHub Actions: no workflow, 
 
 ## Gotchas
 
+- What a templated path renders, independent of what is there, and the merge of a hook file live
+  in `packages/cli/src/init/setup/render.ts`, which `aletha update` uses too (feature map
+  `update`): a change there changes what both commands write or compare, so drive both. The
+  `update` command itself is registered next to `init` in `packages/cli/src/init/index.ts`.
 - The reference fixtures have none of the scripts `lint`, `typecheck` and `test`, so their planned
   gate has no script row; the script rows are asserted in `packages/cli/src/init/setup/run.test.ts`
   with the fixture `fixtures/init/hooks/`.

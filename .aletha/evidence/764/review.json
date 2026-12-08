@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 764,
+  "reviewer": "omp task Review764",
+  "changedHash": "26955cfc8a7aa82c414f971b58c0f0b4bbc31bec5a62f6176e135ce3cf2bfcd3",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/usage/subagents.ts",
+      "line": 474,
+      "summary": "A subagent whose cwd is this work tree is counted here without looking at its tool calls, but another work tree's run counts it too when its first named work tree is that other one, so one session lands in two bundles (also every main-checkout subagent when the main checkout is on a ticket branch); either apply the first-named check to the cwd == root case too, or drop the docs/architecture/usage.md claim 'A subagent that works in two ticket work trees counts for the one it named first'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/usage/subagents.test.ts",
+      "line": 365,
+      "summary": "No test covers a subagent whose cwd is this work tree but whose first named work tree is another one, which is the double-count case; add a rejecting case once the rule for it is settled.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/usage/subagents.ts",
+      "line": 450,
+      "summary": "toolCallArguments reads and splits the whole session file even though namesRootFirst stops at the first naming call; read it line by line (readline or chunked reads) so large orchestrator subagent files are not loaded whole.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/usage/subagents.ts",
+      "line": 405,
+      "summary": "The exported SubagentQuery interface has no importer (record.ts passes an object literal); remove the export or type the argument in findAll with it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/usage/subagents.ts",
+      "line": 105,
+      "summary": "workedIn leaves out only the subagent's own cwd, so a subagent started in a linked worktree whose first named work tree is the main checkout (say it reads /…/trellis/AGENTS.md) is attributed to the main checkout and recorded nowhere; also leave the main checkout (the first `git worktree list` entry) out of `others` when cwd is a linked worktree, or state the limit under 'Limits' in docs/architecture/usage.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/usage/subagents.ts",
+      "line": 65,
+      "summary": "lines() re-concatenates `rest` with every 64 KiB chunk and runs indexOf from byte 0 each time, so one long line costs quadratic time (a single 20 MB line takes 1.05 s); collect the chunks in an array and search for the newline only in the new chunk.",
+      "resolution": "fixed"
+    }
+  ]
+}

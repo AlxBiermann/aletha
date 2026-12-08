@@ -1,0 +1,417 @@
+## the fixture's branchPrefix is bot/, this repo's agent/
+
+## check on a ticket branch without a record is red
+$ aletha evidence check   (cwd: temp copy)
+.aletha/evidence/1/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>
+exit 1
+ok
+
+## run records a passing run and its transcript
+$ aletha evidence run P1 true succeeds -- true   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+exit 0
+ok
+
+## --expect-exit 1 on a failing command records a passing run
+$ aletha evidence run P2 false fails --expect-exit 1 -- false   (cwd: temp copy)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+exit 0
+ok
+
+## an output assertion that does not match fails the run
+$ aletha evidence run P3 greets --expect-output ^bye$ -- echo hello   (cwd: temp copy)
+✖ P3 output does not match /^bye$/ → .aletha/evidence/1/P3.txt
+hello
+exit 1
+ok
+
+## check names the record, the failed run and its capture
+$ aletha evidence check   (cwd: temp copy)
+.aletha/evidence/1/evidence.json: P3: output does not match /^bye$/; capture it again: aletha evidence run P3 "<claim>" -- <command>
+exit 1
+ok
+
+## capturing the same id again replaces the run
+$ aletha evidence run P3 greets --expect-output ^hello$ -- echo hello   (cwd: temp copy)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 = changeHash of every run
+ok
+
+## rerun --check passes on unchanged sources
+$ aletha evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+exit 0
+ok
+
+## check passes: every run passed and is current
+$ aletha evidence check   (cwd: temp copy)
+evidence ok: 3 run(s) of #1
+exit 0
+ok
+
+## summary lists every run
+$ aletha evidence summary   (cwd: temp copy)
+| id | claim | command | result |
+| --- | --- | --- | --- |
+| P1 | true succeeds | `true` | ✔ exit 0 |
+| P2 | false fails | `false` | ✔ exit 1 |
+| P3 | greets | `echo hello` | ✔ exit 0, output matches `/^hello$/` |
+
+<details><summary><code>P1</code> transcript</summary>
+
+```text
+(no output)
+```
+
+</details>
+
+<details><summary><code>P2</code> transcript</summary>
+
+```text
+(no output)
+```
+
+</details>
+
+<details><summary><code>P3</code> transcript</summary>
+
+```text
+hello
+```
+
+</details>
+exit 0
+ok
+
+## rerun --check after the branch changes a file reports every run as stale
+$ aletha evidence rerun --check   (cwd: temp copy)
+stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P2, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P3, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+evidence: 3 run(s) stale; capture again: aletha evidence rerun
+exit 1
+ok
+
+## check reports every run as stale, without running a proof
+$ aletha evidence check   (cwd: temp copy)
+.aletha/evidence/1/evidence.json: P1: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: aletha evidence rerun
+.aletha/evidence/1/evidence.json: P2: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: aletha evidence rerun
+.aletha/evidence/1/evidence.json: P3: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: aletha evidence rerun
+exit 1
+ok
+
+## rerun captures again on the current sources, naming the reason
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: the branch's change differs)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript rewritten: the branch's change differs)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript rewritten: the branch's change differs)
+exit 0
+ok
+
+## rerun --check passes again
+$ aletha evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+exit 0
+ok
+
+## check passes again
+$ aletha evidence check   (cwd: temp copy)
+evidence ok: 3 run(s) of #1
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: cf2393df89b769ecd4b64c1bfad98907b6ff3e3dc737c9bcc0bbb57f66cbd0ef = changeHash of every run
+ok
+
+## rerun captures the branch's edit
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: the branch's change differs)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript rewritten: the branch's change differs)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript rewritten: the branch's change differs)
+exit 0
+ok
+
+## main edits line 2 of src/notes.txt; bot/1-probe merges origin/main
+
+## rerun --check stays green after a merge of main far from the branch's hunk
+$ aletha evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: 33e9f7dc551bf214df5ba9fec7795ff776cbf04ad57decb74f89cd9b37d69667 = changeHash of every run
+ok
+
+## rerun keeps every run after a merge of main far from the branch's hunk
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript kept)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript kept)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript kept)
+exit 0
+ok
+
+$ git status --porcelain -- .aletha/evidence
+(empty)
+ok
+
+## main edits line 12 of src/notes.txt; bot/1-probe merges origin/main
+
+## rerun --check reports every run stale after a merge of main next to the branch's hunk
+$ aletha evidence rerun --check   (cwd: temp copy)
+stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P2, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P3, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+evidence: 3 run(s) stale; capture again: aletha evidence rerun
+exit 1
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: 7bc7cb0d2f694c9efeee4ed3bb967c465813fe88003fa5c79b2e6e28d8c53964 ≠ changeHash of every run
+ok
+
+## rerun rewrites every run after a merge of main next to the branch's hunk
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: the branch's change differs)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript rewritten: the branch's change differs)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript rewritten: the branch's change differs)
+exit 0
+ok
+
+## rerun --refresh rewrites every run, also the current ones
+$ aletha evidence rerun --refresh   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: --refresh)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript rewritten: --refresh)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript rewritten: --refresh)
+exit 0
+ok
+
+## rerun --check --refresh is refused
+$ aletha evidence rerun --check --refresh   (cwd: temp copy)
+evidence rerun: --refresh rewrites transcripts and --check writes nothing; pass one
+usage:
+  aletha evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
+  aletha evidence rerun [--check | --refresh]
+  aletha evidence check
+  aletha evidence summary
+  aletha evidence artifacts <P-id>
+  aletha evidence page
+exit 1
+ok
+
+## two overlapping runs: P5 runs and writes while P4's proof runs
+$ aletha evidence run P4 … -- <waits for P5> & aletha evidence run P5 … -- true
+✔ P5 exit 0 → .aletha/evidence/1/P5.txt
+✔ P4 exit 0 → .aletha/evidence/1/P4.txt
+exit 0
+.aletha/evidence/1/evidence.json: P1,P2,P3,P4,P5
+.aletha/.cache/evidence/1: empty
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 5 run(s) valid
+tools/lib/change-key.mjs: 7bc7cb0d2f694c9efeee4ed3bb967c465813fe88003fa5c79b2e6e28d8c53964 = changeHash of every run
+ok
+
+## run off a ticket branch is refused with the policy's branch pattern and the next step
+$ aletha evidence run P1 true succeeds -- true   (cwd: temp copy)
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>
+exit 1
+ok
+
+## rerun --check off a ticket branch has nothing to re-run
+$ aletha evidence rerun --check   (cwd: temp copy)
+evidence: not on a ticket branch (bot/<N>-…), nothing to re-run
+exit 0
+ok
+
+## check off a ticket branch passes and says why
+$ aletha evidence check   (cwd: temp copy)
+evidence ok: branch "feature" is not bot/<N>-…
+exit 0
+ok
+
+## run on agent/1-probe is refused: the fixture's policy says bot/
+$ aletha evidence run P1 true succeeds -- true   (cwd: temp copy)
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>
+exit 1
+ok
+
+## rerun --check is refused when the policy has no branchPrefix
+$ aletha evidence rerun --check   (cwd: temp copy)
+evidence rerun: the ticket branch prefix (branchPrefix) comes from .aletha/policy.json, which cannot be used:
+  branchPrefix: Invalid input: expected string, received undefined
+fix the policy, then check it from the repo root: aletha policy check
+exit 1
+ok
+
+## a proof writes three media files and prints their artifact lines
+$ aletha evidence run P1 prints its media -- node media/demo.mjs   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+exit 0
+ok
+
+## artifacts registers the three files in transcript order
+$ aletha evidence artifacts P1   (cwd: temp copy)
+artifact: P1 screenshot .aletha/.cache/drive/demo/home.png
+artifact: P1 video .aletha/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P1 trace .aletha/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+evidence.json: P1 lists 3 artifact(s) after aletha evidence artifacts P1
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 1 run(s) valid
+tools/lib/change-key.mjs: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 = changeHash of every run
+ok
+
+tools/lib/evidence-bundle.mjs: reads P1's artifacts as written
+
+## Stage 0's rerun --refresh rewrites P1 and keeps its artifacts
+$ node tools/evidence.mjs rerun --refresh   (cwd: temp copy, tools/ copied from this repo)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: --refresh)
+exit 0
+evidence.json: P1 lists 3 artifact(s) after node tools/evidence.mjs rerun --refresh
+ok
+
+## artifacts registers again on the bundle Stage 0 wrote
+$ aletha evidence artifacts P1   (cwd: temp copy)
+artifact: P1 screenshot .aletha/.cache/drive/demo/home.png
+artifact: P1 video .aletha/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P1 trace .aletha/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+evidence.json: P1 keeps the changeHash Stage 0 wrote
+
+## the product's rerun keeps the list
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript kept)
+exit 0
+ok
+
+evidence.json: P1 lists 3 artifact(s) after aletha evidence rerun
+## a new run of P1 drops the list
+$ aletha evidence run P1 prints its media -- node media/demo.mjs   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+exit 0
+ok
+
+evidence.json: P1 lists 0 artifact(s) after aletha evidence run P1
+
+## a proof prints screenshot-1.png
+$ aletha evidence run P2 prints screenshot-1.png -- node media/demo.mjs --auto-numbered   (cwd: temp copy)
+✔ P2 exit 0 → .aletha/evidence/1/P2.txt
+exit 0
+ok
+
+## artifacts refuses the auto-numbered name
+$ aletha evidence artifacts P2   (cwd: temp copy)
+evidence artifacts: P2 prints screenshot .aletha/.cache/drive/demo/screenshot-1.png, an auto-numbered name whose number depends on what earlier drives left, so a clean CI re-run may write another name; give it a fixed name with --name (aletha drive web screenshot|video start|trace start --name <name>)
+exit 1
+ok
+
+evidence.json: unchanged by the refusal
+
+## a proof prints a path in the evidence folder
+$ aletha evidence run P4 prints a path in the evidence folder -- echo 'artifact: screenshot ./.Aletha/Evidence/1/home.png'   (cwd: temp copy)
+✔ P4 exit 0 → .aletha/evidence/1/P4.txt
+exit 0
+ok
+
+## artifacts refuses a path inside the evidence folder, in any case
+$ aletha evidence artifacts P4   (cwd: temp copy)
+evidence artifacts: P4 prints ./.Aletha/Evidence/1/home.png, inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder
+exit 1
+ok
+
+evidence.json: unchanged by the refusal
+
+## a proof prints a path that reaches the evidence folder through a symlink
+$ aletha evidence run P5 prints a path that reaches the evidence folder through a symlink -- mkdir -p .aletha/evidence/media && printf x > .aletha/evidence/media/home.png && ln -sfn ../.aletha/evidence/media media/ev && echo 'artifact: screenshot media/ev/home.png'   (cwd: temp copy)
+✔ P5 exit 0 → .aletha/evidence/1/P5.txt
+exit 0
+ok
+
+## artifacts refuses a path that resolves into the evidence folder through a symlink
+$ aletha evidence artifacts P5   (cwd: temp copy)
+evidence artifacts: P5 prints screenshot media/ev/home.png, which resolves through a symbolic link inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder
+exit 1
+ok
+
+evidence.json: unchanged by the refusal
+
+## page without registered artifacts writes nothing
+$ aletha evidence page   (cwd: temp copy)
+page: none (no run registered artifacts)
+exit 0
+ok
+
+## a proof whose claim holds markup prints the media again
+$ aletha evidence run P3 shows <b>the</b> media -- node media/demo.mjs   (cwd: temp copy)
+✔ P3 exit 0 → .aletha/evidence/1/P3.txt
+exit 0
+ok
+
+## artifacts registers them for P3
+$ aletha evidence artifacts P3   (cwd: temp copy)
+artifact: P3 screenshot .aletha/.cache/drive/demo/home.png
+artifact: P3 video .aletha/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P3 trace .aletha/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+## page writes the page and prints its path
+$ aletha evidence page   (cwd: temp copy)
+page: .aletha/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+.aletha/.cache/evidence/1/evidence-1.html: 1 <video>, 1 <img>, 1 download link, chapters in order, CSP, claim escaped, no <script>, no http: or https:, 4 src/href all data:
+ok
+
+## a second build
+$ aletha evidence page   (cwd: temp copy)
+page: .aletha/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+$ cmp first.html .aletha/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+## with the registered PNG deleted, page is refused naming run and path
+$ aletha evidence page   (cwd: temp copy)
+evidence page: P3 screenshot .aletha/.cache/drive/demo/home.png does not exist; re-run the proof (node tools/evidence.mjs rerun), which must write the same path, then build the page again
+exit 1
+ok
+
+.aletha/.cache/evidence/1/evidence-1.html: removed by the refused build
+
+drive evidence: ok

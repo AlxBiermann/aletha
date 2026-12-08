@@ -1,3 +1,4 @@
+import { EVIDENCE_ROOT } from "./evidence.ts";
 import type { ControlStripper, EvidenceRun } from "./evidence.ts";
 import { VIDEO_CHAPTERS_SUFFIX, VideoChaptersError, parseVideoChapters } from "./video-chapters.ts";
 import type { VideoChapters } from "./video-chapters.ts";
@@ -49,9 +50,24 @@ function notPosix(path: string, kept: readonly string[]): boolean {
   return Array.from(path).some((c) => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f);
 }
 
+/** The folder no artifact may lie in, and why: shared by the printed path and its real path. */
+export const EVIDENCE_FOLDER = `the evidence folder ${EVIDENCE_ROOT}, which holds only the record and its transcripts`;
+/** The next step for an artifact in `EVIDENCE_ROOT`. */
+export const EVIDENCE_FOLDER_FIX =
+  "let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder";
+
+/**
+ * Whether `path`, repo-relative with `/` separators, lies in `EVIDENCE_ROOT`; compared in lowercase,
+ * since the file system may ignore case.
+ */
+export function inEvidenceFolder(path: string): boolean {
+  return `${path}/`.toLowerCase().startsWith(EVIDENCE_ROOT);
+}
+
 /**
  * Why a printed path cannot be stored, or the path normalised: repo-relative POSIX, without empty
- * or `.` segments (`./a//b.png` → `a/b.png`).
+ * or `.` segments (`./a//b.png` → `a/b.png`), and outside `EVIDENCE_ROOT` in any case, which
+ * holds only the record and its transcripts.
  */
 function normalizedPath(id: string, path: string): { path: string } | { refusal: string } {
   const where = `${id} prints ${path}`;
@@ -72,7 +88,11 @@ function normalizedPath(id: string, path: string): { path: string } | { refusal:
       refusal: `${where}, not a repo-relative POSIX path (backslash, control character or blank segment); print the path with / separators relative to the repository root`,
     };
   }
-  return { path: kept.join("/") };
+  const normalized = kept.join("/");
+  if (inEvidenceFolder(normalized)) {
+    return { refusal: `${where}, inside ${EVIDENCE_FOLDER}; ${EVIDENCE_FOLDER_FIX}` };
+  }
+  return { path: normalized };
 }
 
 /** Why the normalised `artifact` cannot be registered by run `id` by its name alone, or null. */
@@ -96,8 +116,9 @@ function registeredBy(runs: readonly EvidenceRun[], id: string, path: string): s
 /**
  * The artifacts run `id` registers from `printed` (`printedArtifacts` of its transcript), or the
  * first refusal that needs no file system: none printed, a path that is absolute, has a `..`
- * segment or is no POSIX path, a wrong extension, an auto-numbered name, a path another of `runs`
- * registered. Paths come back normalised; one printed twice after normalising counts once.
+ * segment, is no POSIX path or lies in the evidence folder, a wrong extension, an auto-numbered
+ * name, a path another of `runs` registered. Paths come back normalised; one printed twice after
+ * normalising counts once.
  */
 export function plannedArtifacts(
   id: string,
@@ -134,12 +155,16 @@ export function noRunRefusal(id: string, bundle: string): string {
   return `no run ${id} in ${bundle}; capture it first (node tools/evidence.mjs run ${id} "<claim>" -- <command>, or aletha evidence run), then register its artifacts`;
 }
 
-/** What the file system says about an artifact's path, as the command found it. */
+/**
+ * What the file system says about an artifact's path, as the command found it: `evidence` is a
+ * regular file whose real path lies in `EVIDENCE_ROOT` (reached through a symlinked directory).
+ */
 export type ArtifactFileState =
   | { kind: "missing" }
   | { kind: "symlink" }
   | { kind: "other" }
   | { kind: "outside" }
+  | { kind: "evidence" }
   | { kind: "file"; bytes: number };
 
 const MIB = 1024 * 1024;
@@ -160,6 +185,8 @@ export function fileRefusal(
       return `${where}, which is not a regular file; print the file the proof wrote, not its directory`;
     case "outside":
       return `${where}, which resolves outside the repository through a symbolic link; write the file inside the repository, not behind a linked directory`;
+    case "evidence":
+      return `${where}, which resolves through a symbolic link inside ${EVIDENCE_FOLDER}; ${EVIDENCE_FOLDER_FIX}`;
     case "file":
       if (state.bytes <= ARTIFACT_MAX_BYTES) return null;
       return `${where}, ${(state.bytes / MIB).toFixed(1)} MiB, over the limit of ${String(ARTIFACT_MAX_BYTES / MIB)} MiB per file; record a shorter video or a smaller page`;
@@ -195,6 +222,8 @@ export function chapterFileRefusal(
       return `${where}, but its chapter file ${file} is not a regular file; ${CHAPTERS_FIX}`;
     case "outside":
       return `${where}, but its chapter file ${file} resolves outside the repository through a symbolic link; ${CHAPTERS_FIX}`;
+    case "evidence":
+      return `${where}, but its chapter file ${file} resolves through a symbolic link inside ${EVIDENCE_FOLDER}; ${CHAPTERS_FIX}`;
     case "file":
       if (state.bytes <= ARTIFACT_MAX_BYTES) return null;
       return `${where}, but its chapter file ${file} is ${(state.bytes / MIB).toFixed(1)} MiB, over the limit of ${String(ARTIFACT_MAX_BYTES / MIB)} MiB; ${CHAPTERS_FIX}`;
