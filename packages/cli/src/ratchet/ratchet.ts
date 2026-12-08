@@ -19,9 +19,13 @@ import type {
   AdmittedRule,
   Baseline,
   CountChange,
+  LintReport,
   ValueChange,
   ViolationCounts,
 } from "@aletha/core";
+import { baseAdmission, refuseAdmitIfChanged } from "./admit-if-changed.ts";
+import { judgeGrown, readAdded, refuseAdmitFrom, updateAdmitted } from "./admit.ts";
+import type { UpdateAdmitted } from "./admit.ts";
 import { compareWithBase } from "./base.ts";
 import { RatchetFailure, errorText, newRuleNote, parseBaselineText } from "./failure.ts";
 import { inputNames, readLinted, toRepoPath } from "./inputs.ts";
@@ -35,12 +39,16 @@ const ADMIT_HOW = "enters it only with `aletha ratchet update --admit-new-rules`
 
 /**
  * One run of `aletha ratchet`: its inputs and baseline, the base ref of `check`,
- * `--admit-new-rules`, and `--measure` of `update`.
+ * `--admit-new-rules`, `--admit-new-rules-if-changed`, `--admit-from`, and `--measure` of `update`.
  */
 export interface RatchetRun extends RatchetInputs {
   readonly baseline: string;
   readonly base?: string | undefined;
   readonly admit: boolean;
+  /** `--admit-from`: the ESLint JSON report of the same tree linted with the previous config. */
+  readonly admitFrom?: string | undefined;
+  /** `check --base --admit-new-rules-if-changed`: admit new rules only when one of these changed. */
+  readonly admitIfChanged?: readonly string[] | undefined;
   readonly measure: boolean;
   /** `check --files`: judge only these files, each against its own baseline entries. */
   readonly files?: readonly string[] | undefined;
@@ -114,13 +122,21 @@ function countedReport(linted: Linted, baseline: Baseline, offenders: Offenders)
 }
 
 /**
- * `compareWithBase`, or `null` without a base. A refusal from it (unknown ref, invalid base file)
- * keeps the `counted` report in front, so neither report is lost.
+ * `compareWithBase` after the lines of `baseAdmission`, or `null` without a base. A refusal from
+ * either (unknown ref, invalid base file, git failure) keeps the `counted` report in front, so
+ * neither report is lost.
  */
-function compareBase(run: RatchetRun, branch: Baseline, counted: readonly string[]) {
+function compareBase(
+  run: RatchetRun,
+  branch: Baseline,
+  counted: readonly string[],
+  added: LintReport | null,
+) {
   if (run.base === undefined) return null;
   try {
-    return compareWithBase(run.baseline, branch, run.base, run.admit);
+    const { admission, lines } = baseAdmission(run, run.base, added);
+    const report = compareWithBase(run.baseline, branch, run.base, admission);
+    return { failed: report.failed, lines: [...lines, ...report.lines] };
   } catch (error) {
     if (error instanceof RatchetFailure) throw new RatchetFailure([...counted, ...error.lines]);
     throw error;
@@ -211,17 +227,19 @@ function checkFiles(run: RatchetRun, paths: readonly string[]): void {
 /**
  * Fails on a count above the baseline, on a measured value above its recorded one (schema 2), and
  * on a message without a rule id. With `base`, the baseline is also compared with the same file at
- * that ref (`compareWithBase`); `admit` lets counts of rules the base does not know pass there. A
- * schema 1 baseline is judged by counts, with a notice before the `ratchet ok:` line.
+ * that ref (`compareWithBase`); `admit` lets counts of rules the base does not know pass there,
+ * `admitFrom` what the config change adds. A schema 1 baseline is judged by counts, with a notice
+ * before the `ratchet ok:` line.
  */
 function check(run: RatchetRun): void {
   const linted = readLinted(run);
+  const added = readAdded(run.admitFrom, linted);
   const baseline = readBaseline(run.baseline);
   const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
   const sized = sizeChanges(linted.values, baseline.values);
   const counted = countedReport(linted, baseline, { counts: grown, values: sized.grown });
   const failed = counted.length > 0;
-  const based = compareBase(run, baseline, counted);
+  const based = compareBase(run, baseline, counted, added);
   if (failed || based?.failed === true) {
     throw new RatchetFailure([...counted, ...(based?.failed === true ? based.lines : [])]);
   }
@@ -239,9 +257,9 @@ function check(run: RatchetRun): void {
 
 /**
  * The rules `update` admits, or a refusal: a grown count of a rule the baseline knows (of any rule
- * without `admit`), a measured value above its recorded one, a message without a rule id, or
- * `admit` with no new rule. So admitting never raises a known rule's count and a second admission
- * of the same counts writes nothing.
+ * without `admit`; with `admitFrom` the counts the config change does not add), a measured value
+ * above its recorded one, a message without a rule id, or `admit` with no new rule. So admitting
+ * never raises a known rule's count and a second admission of the same counts writes nothing.
  */
 function admissible(
   run: RatchetRun,
@@ -253,7 +271,8 @@ function admissible(
   const split = admitNewRules(grown, knownRules(baseline));
   const refused = admit ? split.refused : grown;
   if (refused.length + values.length + linted.ruleLess.length > 0) {
-    const unadmitted = admit ? [] : split.admitted.map(({ rule }) => rule);
+    const silent = admit || run.admitFrom !== undefined;
+    const unadmitted = silent ? [] : split.admitted.map(({ rule }) => rule);
     throw new RatchetFailure([
       ...offenderReport({ counts: refused, values }, linted, "ratchet update refused"),
       ...newRuleNote(unadmitted, "the baseline", ADMIT_HOW),
@@ -287,12 +306,12 @@ interface Written {
   readonly converted: boolean;
 }
 
-/** The lines of a written update: each lowered count and value, each admitted rule, the summary. */
+/** The lines of a written update: each lowered count and value, each admission, the summary. */
 function reportUpdate(
   run: RatchetRun,
   linted: Linted,
   lowered: Written,
-  admitted: readonly AdmittedRule[],
+  admitted: UpdateAdmitted,
 ): void {
   for (const { file, rule, current, allowed } of lowered.counts) {
     console.log(`lowered: ${file}: ${rule} ${String(allowed)} → ${String(current)}`);
@@ -300,9 +319,7 @@ function reportUpdate(
   for (const { file, rule, current, allowed } of lowered.values) {
     console.log(`lowered: ${file}: ${rule} value ${String(allowed)} → ${String(current)}`);
   }
-  for (const { rule, count, files } of admitted) {
-    console.log(`admitted: ${rule} ${String(count)} count(s) in ${String(files)} file(s)`);
-  }
+  for (const line of admitted.lines) console.log(line);
   let measured = 0;
   for (const rules of linted.values.values())
     for (const list of rules.values()) measured += list.length;
@@ -311,7 +328,7 @@ function reportUpdate(
     ...(lowered.values.length > 0
       ? [`${String(lowered.values.length)} measured value(s) lowered`]
       : []),
-    ...(run.admit ? [`${String(admitted.length)} new rule(s) admitted`] : []),
+    ...admitted.parts,
     ...(lowered.converted ? [`${String(measured)} measured value(s) written (schema 2)`] : []),
     `${String(total(linted.counts))} violation(s) remain`,
   ];
@@ -320,17 +337,18 @@ function reportUpdate(
 
 /**
  * Writes the current counts when none grew (with `admit`, also those of rules the baseline does
- * not know). A rule whose last count went to zero stays known under `cleared`. A schema 2
- * baseline also gets the current measured values and refuses a grown one; a schema 1 baseline
- * stays schema 1 unless `measure` asks for the values. On a schema 2 baseline `measure` changes
- * nothing: the run says so and goes on as a plain update.
+ * not know; with `admitFrom`, also what the config change adds). A rule whose last count went to
+ * zero stays known under `cleared`. A schema 2 baseline also gets the current measured values and
+ * refuses a grown one; a schema 1 baseline stays schema 1 unless `measure` asks for the values.
+ * On a schema 2 baseline `measure` changes nothing: the run says so and goes on as a plain update.
  */
 function update(run: RatchetRun): void {
   const linted = readLinted(run);
+  const added = readAdded(run.admitFrom, linted);
   const baseline = readBaseline(run.baseline);
   const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
-  const sized = sizeChanges(linted.values, baseline.values);
-  const admitted = admissible(run, linted, baseline, { counts: grown, values: sized.grown });
+  const judged = judgeGrown(added, grown, linted.values, baseline.values);
+  const admitted = admissible(run, linted, baseline, judged);
   const converted = run.measure && baseline.values === null;
   if (run.measure && !converted) {
     console.log(
@@ -344,7 +362,8 @@ function update(run: RatchetRun): void {
     return;
   }
   writeBaseline(run.baseline, text);
-  reportUpdate(run, linted, { counts: shrunk, values: sized.shrunk, converted }, admitted);
+  const report = updateAdmitted(run, admitted, judged.admitted);
+  reportUpdate(run, linted, { counts: shrunk, values: judged.shrunk, converted }, report);
 }
 
 function init(run: RatchetRun): void {
@@ -405,12 +424,15 @@ function refuseInputs({ eslintJson, sarif, base, admit, files }: RatchetRun): vo
 }
 
 /**
- * Refuses what `refuseInputs` does, and `--admit-new-rules` where it has no meaning: `check`
+ * Refuses what `refuseAdmitIfChanged`, `refuseInputs` and `refuseAdmitFrom` do, and
+ * `--admit-new-rules` where it has no meaning: `check`
  * without a base, `--init`, and next to `--measure` (one run either admits rules or writes the
  * values).
  */
 function refuseUsage(action: "check" | "update" | "init", run: RatchetRun): void {
+  refuseAdmitIfChanged(run);
   refuseInputs(run);
+  refuseAdmitFrom(action, run);
   const { base, admit, measure } = run;
   if (!admit) return;
   if (measure) {

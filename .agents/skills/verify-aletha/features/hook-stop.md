@@ -129,7 +129,8 @@ status: verified
   directory). Left out: git-ignored files, `.aletha/.cache/` (its paths dropped from the status in
   code, not by a pathspec; a rename into it still counts as the deletion of its original) and
   edits inside an untracked nested repository or a submodule. git runs without
-  `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_*_PATHSPECS` and kin. Exit 0 with empty
+  `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_*_PATHSPECS` and kin (`gitEnv` in
+  `packages/core/src/git-env.ts`, which `aletha ratchet check --base` uses too). Exit 0 with empty
   stdout every time; no session id (`hook start: stdin names no session_id; nothing recorded`), no
   git work tree (`hook start: the working directory is not in a git work tree; nothing recorded`),
   a symlink on the record's folder (`hook start: .aletha/.cache is a symlink; nothing recorded`),

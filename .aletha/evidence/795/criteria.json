@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 795,
+  "hash": "612c949a2bdbfd481516987a7d485e48c62cf3d36ee2abeb4f80d92fb365041d",
+  "criteria": "- [ ] **P1** The written AGENTS.md names the admit command on a JS root and not on a root without a ratchet row: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"admit command\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The `init` driver passes: `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

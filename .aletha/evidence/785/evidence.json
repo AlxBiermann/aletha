@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 785,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The planned ratchet row admits new rules only along with a change to eslint.config.ratchet.mjs, package.json or a lockfile, each protected by init's policy; the admit command is planned",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t 'lints into a fresh report, lets ESLint'\\''s exit 1 pass, then asks the ratchet'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/785/P1.txt",
+      "sourceHash": "25fc81806073e87489b8c26cdc6aa32777a0897744e93e9b583f3b71950cb41c",
+      "changeHash": "c6341bfe19fc7442fb28392d5c7499afa011cb50d03d3dee172af46e4b046b85"
+    },
+    {
+      "id": "P2",
+      "claim": "The ratchet row's fix names the admit command for a plugin upgrade or a rule turned on",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t 'names the admission of a new rule in the ratchet row'\\''s fix'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/785/P2.txt",
+      "sourceHash": "25fc81806073e87489b8c26cdc6aa32777a0897744e93e9b583f3b71950cb41c",
+      "changeHash": "c6341bfe19fc7442fb28392d5c7499afa011cb50d03d3dee172af46e4b046b85"
+    },
+    {
+      "id": "P3",
+      "claim": "With the real tools, a branch that turns a rule on in eslint.config.ratchet.mjs and runs admit is green",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'admits a new rule'\\''s existing counts in the change that edits the ratchet config'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/785/P3.txt",
+      "sourceHash": "25fc81806073e87489b8c26cdc6aa32777a0897744e93e9b583f3b71950cb41c",
+      "changeHash": "c6341bfe19fc7442fb28392d5c7499afa011cb50d03d3dee172af46e4b046b85"
+    },
+    {
+      "id": "P4",
+      "claim": "With the real tools, a branch that admits a new rule without changing a listed path is red",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'is red when a branch admits a new rule without changing a listed path'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/785/P4.txt",
+      "sourceHash": "25fc81806073e87489b8c26cdc6aa32777a0897744e93e9b583f3b71950cb41c",
+      "changeHash": "c6341bfe19fc7442fb28392d5c7499afa011cb50d03d3dee172af46e4b046b85"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/785/P5.txt",
+      "sourceHash": "25fc81806073e87489b8c26cdc6aa32777a0897744e93e9b583f3b71950cb41c",
+      "changeHash": "c6341bfe19fc7442fb28392d5c7499afa011cb50d03d3dee172af46e4b046b85"
+    }
+  ]
+}

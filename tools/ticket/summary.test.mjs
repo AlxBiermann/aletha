@@ -466,11 +466,13 @@ describe("owner todos", () => {
 });
 
 describe("overlap todo", () => {
-  const comment = (body, login = "trellis-ai-workflow-agent") => ({ author: { login }, body });
-  const started = (pairs, reason, login) =>
-    comment(`Started with overlapping Scope: ${pairs}\r\nReason: ${reason}`, login);
+  // As REST names comment authors (`issueComments`): an App's bot `<slug>[bot]` of type `Bot`.
+  const user = (login, type = login.endsWith("[bot]") ? "Bot" : "User") => ({ login, type });
+  const comment = (body, by = user("aletha-ai-workflow-agent[bot]")) => ({ user: by, body });
+  const started = (pairs, reason, by) =>
+    comment(`Started with overlapping Scope: ${pairs}\r\nReason: ${reason}`, by);
   // As ship passes them: the code owner and the App's bot login.
-  const authors = ["AlxBiermann", "trellis-ai-workflow-agent[bot]"];
+  const authors = ["AlxBiermann", "aletha-ai-workflow-agent[bot]"];
 
   it("carries the pairs and the reason of the newest start comment", () => {
     const comments = [
@@ -494,18 +496,35 @@ describe("overlap todo", () => {
   });
 
   it("counts only comments by the logins that run start, the owner by hand too", () => {
-    const stranger = started("#20 `a` ∩ `a`", "a stranger's text", "someone-else");
+    const stranger = started("#20 `a` ∩ `a`", "a stranger's text", user("someone-else"));
     expect(overlapTodo([stranger], authors)).toBeNull();
     const own = started("#20 `a` ∩ `a`", "the agent's reason");
     expect(overlapTodo([own, stranger], authors)).toContain(": the agent's reason. If one");
-    const owner = started("#20 `a` ∩ `a`", "the owner's reason", "alxbiermann");
+    const owner = started("#20 `a` ∩ `a`", "the owner's reason", user("alxbiermann"));
     expect(overlapTodo([own, owner], authors)).toContain(": the owner's reason. If one");
     // Under the shared login only the owner's account starts tickets.
     expect(overlapTodo([own], ["AlxBiermann", undefined])).toBeNull();
   });
 
+  it("rejects a user named like the App's slug and the App's login without the bot flag", () => {
+    const own = started("#20 `a` ∩ `a`", "the agent's reason");
+    const namesake = started(
+      "#20 `a` ∩ `a`",
+      "a namesake's text",
+      user("aletha-ai-workflow-agent"),
+    );
+    expect(overlapTodo([namesake], authors)).toBeNull();
+    expect(overlapTodo([own, namesake], authors)).toContain(": the agent's reason. If one");
+    const unflagged = user("aletha-ai-workflow-agent[bot]", "User");
+    expect(overlapTodo([started("#20 `a` ∩ `a`", "x", unflagged)], authors)).toBeNull();
+    expect(overlapTodo([started("#20 `a` ∩ `a`", "x", null)], authors)).toBeNull();
+    // A trusted plain login does not stand for its `[bot]` account either.
+    const slugAuthors = ["AlxBiermann", "aletha-ai-workflow-agent"];
+    expect(overlapTodo([own], slugAuthors)).toBeNull();
+  });
+
   it("trusts the code owner and whoever runs start: the App, or the ambient login when shared", () => {
-    const app = { kind: "app", login: "trellis-ai-workflow-agent[bot]" };
+    const app = { kind: "app", login: "aletha-ai-workflow-agent[bot]" };
     const noLookup = () => {
       throw new Error("ambient login read");
     };
@@ -514,7 +533,7 @@ describe("overlap todo", () => {
     expect(overlapAuthors(shared, undefined, () => "someone")).toEqual(["someone"]);
     expect(overlapAuthors(shared, "AlxBiermann", () => null)).toEqual(["AlxBiermann"]);
     // A repo without codeOwner, whose shared login started the ticket: the comment still counts.
-    const own = started("#20 `a` ∩ `a`", "the shared login's reason", "someone");
+    const own = started("#20 `a` ∩ `a`", "the shared login's reason", user("someone"));
     expect(
       overlapTodo(
         [own],

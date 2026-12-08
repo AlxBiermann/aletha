@@ -10,11 +10,16 @@ interface RatchetOptions {
   init?: true | undefined;
   base?: string | undefined;
   admitNewRules?: true | undefined;
+  admitNewRulesIfChanged?: string[] | undefined;
+  admitFrom?: string | undefined;
   measure?: true | undefined;
   files?: string[] | undefined;
 }
 
-/** The options both actions take: the inputs, at least one of them, and the baseline file. */
+/**
+ * The options both actions take: the inputs, at least one of them, the baseline file, and the
+ * previous config's ESLint report.
+ */
 function withOptions(command: Command): Command {
   return command
     .option(
@@ -25,13 +30,18 @@ function withOptions(command: Command): Command {
       "--sarif <files...>",
       "SARIF 2.1.0 logs of other linters, run from the working directory; rule ids become <tool>/<rule>",
     )
-    .option("--baseline <file>", "baseline file", DEFAULT_BASELINE_PATH);
+    .option("--baseline <file>", "baseline file", DEFAULT_BASELINE_PATH)
+    .option(
+      "--admit-from <file>",
+      "output of `eslint -f json` for the same tree with the previous config: admit per file and rule only the counts and measured values the config change adds (check: with --base; not with --sarif)",
+    );
 }
 
 /**
  * `aletha ratchet check|update [--eslint-json <file>] [--sarif <file…>] [--baseline <file>]
- * [--base <ref>] [--admit-new-rules] [--measure]`; `check` also takes `--files <path…>`. At least
- * one of `--eslint-json` and `--sarif` is given.
+ * [--base <ref>] [--admit-new-rules] [--admit-from <file>] [--measure]`; `check` also takes
+ * `--files <path…>` and `--admit-new-rules-if-changed <path…>`. At least one of `--eslint-json`
+ * and `--sarif` is given.
  */
 export function ratchetCommand(): Command {
   const ratchet = new Command("ratchet").description(
@@ -52,13 +62,19 @@ export function ratchetCommand(): Command {
         "with --base: accept counts above <ref>'s baseline for rules it does not know at all, naming each",
       )
       .option(
+        "--admit-new-rules-if-changed <paths...>",
+        "with --base: act as --admit-new-rules when one of these paths (from the working directory) differs from the merge base of HEAD and <ref>, working tree included; otherwise admit nothing",
+      )
+      .option(
         "--files <paths...>",
         "judge only these files, each against its own baseline entries; only what is above it, no --base, no --sarif",
       ),
-  ).action(({ eslintJson, sarif = [], baseline, base, admitNewRules, files }: RatchetOptions) => {
+  ).action((options: RatchetOptions) => {
+    const { eslintJson, sarif = [], baseline, base, admitNewRules, admitFrom, files } = options;
     const admit = admitNewRules === true;
-    const run = { eslintJson, sarif, baseline, base, admit, measure: false, files };
-    process.exitCode = runRatchet("check", run);
+    const admitIfChanged = options.admitNewRulesIfChanged;
+    const run = { eslintJson, sarif, baseline, base, admit, admitFrom, admitIfChanged, files };
+    process.exitCode = runRatchet("check", { ...run, measure: false });
   });
   withOptions(
     ratchet
@@ -75,10 +91,11 @@ export function ratchetCommand(): Command {
         "--measure",
         "turn a counts-only (schema 1) baseline into schema 2: also record the measured value of every complexity, max-depth, max-params, max-lines-per-function and max-lines violation (--init always records them)",
       ),
-  ).action(({ eslintJson, sarif = [], baseline, init, admitNewRules, measure }: RatchetOptions) => {
+  ).action((options: RatchetOptions) => {
+    const { eslintJson, sarif = [], baseline, init, admitNewRules, admitFrom, measure } = options;
     const action = init === true ? "init" : "update";
     const admit = admitNewRules === true;
-    const run = { eslintJson, sarif, baseline, admit, measure: measure === true };
+    const run = { eslintJson, sarif, baseline, admit, admitFrom, measure: measure === true };
     process.exitCode = runRatchet(action, run);
   });
   return ratchet;

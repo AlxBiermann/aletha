@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 777,
+  "hash": "0e5acf9fb8a207572174f13cf7040f1850b4a0dec89776eb26fddade4d502f24",
+  "criteria": "- [ ] **P1** On a Cargo root without `--cli`, `init` writes the hooks, gate config, workflow and `.aletha/installed.json` with `npx --yes aletha@<packages/cli/package.json version>` as the CLI and exits 0: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"pins the running aletha\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `resolveInputs` on a Cargo root pins `1.2.3` as `npx --yes aletha@1.2.3`, and `--cli` given wins over it: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/inputs.test.ts -t \"pins a release\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** For the versions `0.0.0`, `0.2.0-rc.1` and `1.2.3+build` without `--cli` on a Cargo root, `resolveInputs` returns the reworded refusal naming that version and no inputs: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/inputs.test.ts -t \"no npm release\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The `init` driver sets up a temp copy of the Cargo fixture without `--cli` and finds `npx --yes aletha@<version> hook stop --harness claude` in `.claude/settings.json`: `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P5** The `init-detect` driver passes with the changed `--cli` help: `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { DriveFailure, aletha, expectRun, withFixtures } from "../scripts/drive.mjs";
+import { DriveFailure, ROOT, aletha, expectRun, withFixtures } from "../scripts/drive.mjs";
 
 const CARGO = "init/detect/cargo";
 export const fixtures = [`${CARGO}/Cargo.toml`];
@@ -61,6 +61,64 @@ function olderWorkflow(dir) {
   const manifest = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8"));
   manifest.files[WORKFLOW] = { written: hashOf(out), rendered: hashOf(out) };
   writeFileSync(join(dir, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+/** The checkout's release, which `update` moves an older pinned `npx --yes aletha@<release>` to. */
+const VERSION = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8")).version;
+const MOVED = [SETTINGS, ".aletha/gate.json", WORKFLOW, "AGENTS.md"];
+
+/** Sets the Cargo copy `dir` up for claude with the CLI line `cli`. */
+function initWith(dir, cli) {
+  mkdirSync(join(dir, ".github/workflows"), { recursive: true });
+  writeFileSync(join(dir, ".github/workflows/ci.yml"), "");
+  expectRun({
+    label: `init sets the Cargo repository up with --cli "${cli}"`,
+    args: ["init", "--cli", cli, "--repo", "acme/crate", "--harness", "claude"],
+    cwd: dir,
+    exit: 0,
+    includes: [`created: ${MANIFEST}\n`],
+  });
+}
+
+/** A Cargo copy pinned to `npx --yes aletha@0.0.1`: `update` moves the pin to the checkout's release. */
+function drivePinned() {
+  withFixtures([CARGO], (dir) => {
+    initWith(dir, "npx --yes aletha@0.0.1");
+    expectCheck("every file holding the older pinned release is behind", dir, {
+      exit: 1,
+      includes: [
+        ...MOVED.map((path) => `will be replaced: ${path}\n`),
+        `update: behind: ${MOVED.join(", ")}\n`,
+      ],
+    });
+    expectRun({
+      label: `update moves the pin to aletha ${VERSION}`,
+      args: ["update"],
+      cwd: dir,
+      exit: 0,
+      includes: [...MOVED.map((path) => `replaced: ${path}\n`), `updated: ${MANIFEST}\n`],
+    });
+    const { cli } = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")).inputs;
+    if (cli !== `npx --yes aletha@${VERSION}`) {
+      throw new DriveFailure(`update recorded ${cli}, not npx --yes aletha@${VERSION}`);
+    }
+    console.log(`${MANIFEST} records inputs.cli: ${cli}\nok\n`);
+    expectCheck("after update nothing is behind", dir, {
+      exit: 0,
+      includes: ["update: nothing is behind\n"],
+    });
+  });
+}
+
+/** A Cargo copy with a line of another form: `update` keeps it, nothing is behind. */
+function driveKept() {
+  withFixtures([CARGO], (dir) => {
+    initWith(dir, "pnpm dlx aletha@0.0.1");
+    expectCheck("a line of another form stays: nothing is behind", dir, {
+      exit: 0,
+      includes: [...MOVED.map((path) => `current: ${path}\n`), "update: nothing is behind\n"],
+    });
+  });
 }
 
 export default function drive() {
@@ -128,4 +186,6 @@ export default function drive() {
       includes: [`update: ${MANIFEST}: (root): not JSON: `],
     });
   });
+  drivePinned();
+  driveKept();
 }

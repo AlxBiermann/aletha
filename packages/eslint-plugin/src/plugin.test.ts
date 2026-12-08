@@ -51,6 +51,7 @@ describe("plugin", () => {
     expect(plugin.configs.node.rules).toEqual({
       "aletha/no-comments": "error",
       "aletha/no-imperative-timers": "error",
+      "aletha/no-swallowed-catch": "error",
     });
     expect(plugin.configs.node.files).toBeUndefined();
     expect(plugin.configs.node.ignores).toBeUndefined();
@@ -128,6 +129,7 @@ describe("plugin", () => {
         "./rules/no-flake-workarounds-forms.ts",
         "./rules/no-flake-workarounds-roots.ts",
         "./rules/no-imperative-timers.ts",
+        "./rules/no-swallowed-catch.ts",
         "./rules/no-unsafe-web-preferences.ts",
         "./rules/no-use-effect.ts",
       ]),
@@ -178,6 +180,11 @@ describe("message contract", () => {
   it("covers no-unsafe-web-preferences, which the electron preset turns on as error", () => {
     expect(plugin.rules["no-unsafe-web-preferences"].meta?.messages).toHaveProperty("unsafe");
     expect(plugin.configs.electron.rules?.["aletha/no-unsafe-web-preferences"]).toBe("error");
+  });
+
+  it("covers no-swallowed-catch, which the node preset turns on as error", () => {
+    expect(plugin.rules["no-swallowed-catch"].meta?.messages).toHaveProperty("swallowed");
+    expect(plugin.configs.node.rules?.["aletha/no-swallowed-catch"]).toBe("error");
   });
 
   it("names a rule and message id whose message lacks a fix", () => {

@@ -27,6 +27,7 @@ import {
   renderGateWorkflow,
 } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
+import packageJson from "../../../package.json" with { type: "json" };
 import { runInit } from "./run.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "../../../../../fixtures/init/hooks");
@@ -203,6 +204,17 @@ describe("aletha init on a repository without any of its files", () => {
     ]) {
       expect(text).toContain(command);
     }
+  });
+
+  it("names in AGENTS.md the admit command and the paths whose change the gate needs to accept it", () => {
+    const text = read(dir, "AGENTS.md");
+    expect(text).toContain(
+      `\`${ratchetCommands({ cli: "npx aletha", eslint: "npx eslint" }).admit}\``,
+    );
+    expect(text).toContain(
+      "only in a change to that config, the root `package.json` or its pnpm,\n  npm, Yarn or Bun lockfile; these are protected paths, so the code owner merges that change.",
+    );
+    expect(text).toContain("turning a rule on in `eslint.config.ratchet.mjs`");
   });
 
   it("names as next steps the baseline command, the generator skill, the workflow and the gate", () => {
@@ -746,6 +758,10 @@ describe("aletha init on a root without package.json", () => {
     ]);
   });
 
+  it("writes an AGENTS.md without the admit command", () => {
+    expect(read(dir, "AGENTS.md")).not.toMatch(/admit/i);
+  });
+
   it("names in the next steps without eslint no ratchet baseline, and keeps every path on a second run", () => {
     const text = `${steps(first.out)}\n${read(dir, "AGENTS.md")}`;
     expect(text).not.toMatch(/eslint|ratchet|baseline/i);
@@ -792,5 +808,20 @@ describe("aletha init on a root without package.json", () => {
     expect(text).toContain(`\`${CLI} correct add --class <class>`);
     expect(text).toContain(`   ${CLI} gate workflow --cli 'npx --yes aletha@0.0.0' --root .\n`);
     expect(text).not.toMatch(/eslint|ratchet|baseline|--install/i);
+  });
+
+  it("pins the running aletha without --cli in the hooks, gate config, workflow, next steps and installed manifest", () => {
+    const pinned = `npx --yes aletha@${packageJson.version}`;
+    const own = cargoRepo({ ".github/workflows/ci.yml": "" });
+    const result = runInit({ root: own, repo: "o/r", harness: "claude" });
+    expect(result.err).toEqual([]);
+    expect(result.code).toBe(0);
+    expect(read(own, ".claude/settings.json")).toContain(`${pinned} hook stop --harness claude`);
+    expect(read(own, ".aletha/gate.json")).toContain(pinned);
+    expect(read(own, ".github/workflows/aletha.yml")).toBe(
+      renderGateWorkflow({ cli: pinned, buildTools: ["cargo"], rootEntries: readdirSync(own) }),
+    );
+    expect(steps(result.out)).toContain(`   ${pinned} gate run`);
+    expect(readInstalled(read(own, ".aletha/installed.json")).inputs.cli).toBe(pinned);
   });
 });

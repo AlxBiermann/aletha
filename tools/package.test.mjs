@@ -332,7 +332,11 @@ describe("the plugin package", () => {
       );
       expect(installed).toEqual(sources);
       const rules = new Set(installed.map((line) => line.split(" ")[2]));
-      expect([...rules].sort()).toEqual(["aletha/no-comments", "aletha/no-imperative-timers"]);
+      expect([...rules].sort()).toEqual([
+        "aletha/no-comments",
+        "aletha/no-imperative-timers",
+        "aletha/no-swallowed-catch",
+      ]);
     },
   );
 });
