@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -105,7 +105,9 @@ status: verified
   writers: Stage 0's reader ignores the key and both `rerun`s keep it; `run` of the same id drops
   it. Refusals, each exit 1 with one line `evidence artifacts: <cause>; <fix>` and `evidence.json`
   byte-identical: off a ticket branch, no run `<P-id>`, no artifact line, an absolute path, a `..`
-  segment, a backslash, control character or blank segment, a path that resolves outside the repo
+  segment, a backslash, control character or blank segment, a path inside `.aletha/evidence/`
+  after normalising, in any case (the bundle folder holds no media; the fix names
+  `.aletha/.cache/drive/`, #773), a path that resolves outside the repo
   through a symlinked directory, a missing file, a directory, a symlink, an auto-numbered name
   (`screenshot-<k>`, `video-<k>`, `trace-<k>`), a path another run registered, an extension that
   does not fit the kind (`.png`, `.webm`, `.zip`), a file over 25 MiB, and a video whose
@@ -200,7 +202,9 @@ the bundle and reads the entries, and that `node tools/evidence.mjs rerun --refr
 them. On that Stage 0 bundle `evidence artifacts P1` registers again and keeps P1's
 `changeHash`, the product's `evidence rerun` keeps the list, and a new `evidence run P1` drops
 it. A second proof, `node media/demo.mjs --auto-numbered`, prints `screenshot-1.png`:
-`evidence artifacts P2` is refused and `evidence.json` stays byte-identical. With no run listing
+`evidence artifacts P2` is refused and `evidence.json` stays byte-identical; so is
+`evidence artifacts P4` for a proof that prints `./.aletha/evidence/1/home.png` (refused for the
+evidence folder before the file is looked for). With no run listing
 artifacts, `evidence page` prints `page: none (no run registered artifacts)`. Then P3, whose claim
 holds `<b>the</b>`, prints the media again and registers them; `evidence page` prints the page's
 path, and the page holds one `<video`, one `<img`, one `download=`, both chapter titles in order,

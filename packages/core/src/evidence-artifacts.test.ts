@@ -152,6 +152,28 @@ describe("plannedArtifacts", () => {
   });
 
   it.each([
+    ".aletha/evidence/1/home.png",
+    "./.aletha//evidence/1/home.png",
+    ".aletha/./evidence/home.png",
+    ".Aletha/EVIDENCE/1/home.png",
+  ])("refuses %j inside the evidence folder and plans one under .aletha/.cache/drive/", (path) => {
+    expect(refusal([{ kind: "screenshot", path }])).toBe(
+      `P1 prints ${path}, inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder`,
+    );
+    const outside = [
+      { kind: "screenshot", path: `${DIR}/home.png` },
+      { kind: "screenshot", path: ".aletha/evidence-media/home.png" },
+    ] as const;
+    expect(plan([...outside])).toEqual({ artifacts: outside });
+  });
+
+  it("refuses a path that leaves a folder for the evidence folder by its .. segment first", () => {
+    expect(refusal([{ kind: "screenshot", path: "x/../.aletha/evidence/1/a.png" }])).toMatch(
+      /^P1 prints x\/\.\.\/\.aletha\/evidence\/1\/a\.png, a path with a \.\. segment; /,
+    );
+  });
+
+  it.each([
     ["screenshot", "screenshot-1.png"],
     ["video", "video-12.webm"],
     ["trace", "trace-3.zip"],

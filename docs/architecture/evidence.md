@@ -149,6 +149,15 @@
   the other's new one. A stale lock or
   a stray transcript (a kill between a new id's transcript and the rename) needs a kill inside a
   window of milliseconds; both are named by the next command and removed by hand.
+- **Artifact paths (#239, #773, V-5).** `aletha evidence artifacts` stores a printed path only
+  repo-relative and normalised (`plannedArtifacts` in `packages/core/src/evidence-artifacts.ts`);
+  it refuses, before it looks at the file, an absolute path, a `..` segment, a path that is no
+  POSIX path (backslash, control character, blank segment) and a path inside `.aletha/evidence/`
+  after normalising (`./.aletha//evidence/1/a.png` included), compared in lowercase since the file
+  system may ignore case: the bundle folder holds only the record and its transcripts, and media
+  there would sit next to the transcripts they are judged by. Its fix names
+  `.aletha/.cache/drive/`, where `aletha drive web` writes by default. A path that only reaches
+  the folder through `..` is refused for its `..` segment, which is checked first.
 - **Evidence page in CI (#241, V-5).** After the evidence re-run, whose proofs wrote their media
   again at the registered paths, `gate-exec`'s step `Evidence page` runs
   `node packages/cli/src/bin.ts evidence page` (#240) wherever the job runs (pull requests and

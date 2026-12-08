@@ -1,3 +1,4 @@
+import { EVIDENCE_ROOT } from "./evidence.ts";
 import type { ControlStripper, EvidenceRun } from "./evidence.ts";
 import { VIDEO_CHAPTERS_SUFFIX, VideoChaptersError, parseVideoChapters } from "./video-chapters.ts";
 import type { VideoChapters } from "./video-chapters.ts";
@@ -51,7 +52,8 @@ function notPosix(path: string, kept: readonly string[]): boolean {
 
 /**
  * Why a printed path cannot be stored, or the path normalised: repo-relative POSIX, without empty
- * or `.` segments (`./a//b.png` → `a/b.png`).
+ * or `.` segments (`./a//b.png` → `a/b.png`), and outside `EVIDENCE_ROOT` in any case, which
+ * holds only the record and its transcripts.
  */
 function normalizedPath(id: string, path: string): { path: string } | { refusal: string } {
   const where = `${id} prints ${path}`;
@@ -72,7 +74,13 @@ function normalizedPath(id: string, path: string): { path: string } | { refusal:
       refusal: `${where}, not a repo-relative POSIX path (backslash, control character or blank segment); print the path with / separators relative to the repository root`,
     };
   }
-  return { path: kept.join("/") };
+  const normalized = kept.join("/");
+  if (`${normalized}/`.toLowerCase().startsWith(EVIDENCE_ROOT)) {
+    return {
+      refusal: `${where}, inside the evidence folder ${EVIDENCE_ROOT}, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder`,
+    };
+  }
+  return { path: normalized };
 }
 
 /** Why the normalised `artifact` cannot be registered by run `id` by its name alone, or null. */
@@ -96,8 +104,9 @@ function registeredBy(runs: readonly EvidenceRun[], id: string, path: string): s
 /**
  * The artifacts run `id` registers from `printed` (`printedArtifacts` of its transcript), or the
  * first refusal that needs no file system: none printed, a path that is absolute, has a `..`
- * segment or is no POSIX path, a wrong extension, an auto-numbered name, a path another of `runs`
- * registered. Paths come back normalised; one printed twice after normalising counts once.
+ * segment, is no POSIX path or lies in the evidence folder, a wrong extension, an auto-numbered
+ * name, a path another of `runs` registered. Paths come back normalised; one printed twice after
+ * normalising counts once.
  */
 export function plannedArtifacts(
   id: string,
