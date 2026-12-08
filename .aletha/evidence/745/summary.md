@@ -37,6 +37,8 @@ none
   lines. The `--check` planning moved from `update/run.ts` to `update/plan.ts`; the writes are in
   `update/write.ts`. All three are inside the Scope `packages/cli/src/init/update/**`.
 - A `current` file whose manifest entry records an older hash gets its entry updated to the
+- Scope gained `.agents/skills/verify-aletha/features/init-detect.md`: its `covers` names
+  `packages/cli/src/init/index.ts`, so its note on the `update` command changed with it.
   current hash, so a later template change replaces it instead of showing it as changed.
 - The diff of a changed file is shown on every run, not only the first after a template change.
 
