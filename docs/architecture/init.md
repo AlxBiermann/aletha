@@ -30,21 +30,24 @@ in common.
 `runInit` (`setup/run.ts`) goes through four steps and stops at the first that has a problem:
 
 1. **Detect** (`readRepoFacts`, `detectRepo`). A problem is printed as `init: <problem>`, exit 1.
-   Otherwise the six lines of `init detect` are printed first. A root without `package.json` (one
-   that `init detect` knows by a build tool) stops here: `init: no package.json at the root: …`
-   says that its build tools are detected but not set up yet, exit 1, nothing written. On a folder
-   with no manifest at all, `runInit` prints its own line, which names `package.json`, in place of
-   the detection's `NO_MANIFEST_PROBLEM`, which names every manifest `init detect` knows.
+   Otherwise the six lines of `init detect` are printed first, on every root. On a folder with no
+   manifest at all the detection's `NO_MANIFEST_PROBLEM` is printed as it is: it names every
+   manifest `init` sets up a root by.
 2. **Inputs** (`setup/inputs.ts`). Harnesses: `--harness` (comma-separated names of
    `STOP_HOOK_HARNESSES`), else the detected ones; none is allowed. `cli`, written into every file
    that calls the CLI: `--cli`, else `<exec> aletha` of the detected manager (`pnpm exec aletha`,
    `npx aletha`). `repo`: `--repo`, else the GitHub repository the remote `origin` names (https
    and ssh forms), read only when the root is the top folder of a git work tree, so the remote of
-   a repository that merely contains the root is not taken. The script prefix, the ESLint command
-   (`<exec> eslint`) and the install command come from `PACKAGE_MANAGERS`, the presets from
-   `presetsForStack`, the build tools' gate rows (`buildChecks`) from the `check` of each detected
-   build tool (`BUILD_TOOLS` below). Refused: an unknown harness name, a `--cli` that is blank or
-   has more than one line, a `--repo` that is not `<owner>/<repo>`.
+   a repository that merely contains the root is not taken. On a root with `package.json` the
+   script prefix, the ESLint command (`<exec> eslint`) and the install command come from
+   `PACKAGE_MANAGERS`, the presets from `presetsForStack`; on every root the build tools' gate rows
+   (`buildChecks`) come from the `check` of each detected build tool (`BUILD_TOOLS` below).
+   Refused: an unknown harness name, a `--cli` that is blank or has more than one line, a `--repo`
+   that is not `<owner>/<repo>`, and no `--cli` on a root without `package.json` (one that
+   `init detect` knows by a build tool): no manifest there pins a version of `aletha`, so `init`
+   guesses no command line until the owner decides how such a repository gets the CLI (#679):
+   `init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"`.
+   Each refusal is printed as `init: <problem>`, then `init: nothing was written`, exit 1.
 3. **Plan** (`setup/plan.ts`, `planInit`). Every path below is planned from what is there now; the
    plan holds one action per path (`created`, `updated` or `kept`) or the path's problems.
    Planning reads and writes nothing but the entries it plans.
@@ -65,7 +68,7 @@ There is no `--dry-run`: the report is the plan. Each planned path appears exact
 | `.aletha/policy.json`                                          | `initialPolicy({ repo })`, two-space JSON                    | kept when `parsePolicy` accepts it; refused, one line per key, when it is not JSON or the reader refuses it                         |
 | `.aletha/gate.json`                                            | `initialGateConfig`, two-space JSON                          | kept when `parseGateConfig` accepts it; refused otherwise                                                                           |
 | `.aletha/corrections.jsonl`                                    | empty                                                        | kept                                                                                                                                |
-| `eslint.config.ratchet.mjs`                                    | `ratchetEslintConfig` with the plugin `eslint-plugin-aletha` | kept: [init-gate.md](init-gate.md) tells an adopter to edit it by hand                                                              |
+| `eslint.config.ratchet.mjs` (only with `package.json`)         | `ratchetEslintConfig` with the plugin `eslint-plugin-aletha` | kept: [init-gate.md](init-gate.md) tells an adopter to edit it by hand                                                              |
 | `.github/workflows/aletha.yml` (only with CI `github-actions`) | `renderGateWorkflow({ cli, install })`                       | kept                                                                                                                                |
 | `AGENTS.md`                                                    | at most 40 lines, built in `setup/agents-text.ts`            | never touched, a link too; unless the file already names `<cli> gate run`, the text to add is printed as a next step                |
 | `.gitignore`                                                   | the line `.aletha/.cache/`                                   | `updated` with the line appended, or `kept` when a line already ignores the cache folder                                            |
@@ -80,6 +83,15 @@ GitHub remote is refused with `init: .aletha/policy.json: … pass --repo <owner
 `install` in the workflow is the manager's install command from `PACKAGE_MANAGERS`; for pnpm and
 Yarn it is prefixed with `corepack enable && `, since the runner image has neither, and a
 `packageManager` field that names Yarn 1 gets `yarn install --frozen-lockfile --ignore-scripts`.
+
+A root without `package.json` is planned the same way, with `--cli`, except: `.aletha/gate.json`
+holds the build tools' rows and the built-ins, no script rows and no `ratchet` row
+(`initialGateConfig` without `scripts` and `eslint`); there is no `eslint.config.ratchet.mjs`; the
+workflow has no install step, so its judge runs the static phase on the checkout as it is (setting
+up the build tool's toolchain there is #680); the hook files of Claude Code and omp get the stop
+hook only, since no gate row has an `edit` command for an edit hook to run, and their `hooks:` line
+says `no edit hook: no row of the gate takes edited files`; and the `AGENTS.md` text leaves out the
+rule about the ratchet's baseline.
 
 ### Writes stay below the root
 
@@ -125,24 +137,30 @@ link.
 After `init: <a> created, <b> updated, <c> kept` comes `next:` and numbered steps
 (`setup/steps.ts`), each with its real command, left out when it no longer applies:
 
-1. Without `.aletha/baseline.json`: install `eslint`, `eslint-plugin-aletha` (and
-   `typescript-eslint` for TypeScript), then `ratchetCommands(…).init`.
+1. Without `.aletha/baseline.json`, on a root with `package.json`: install `eslint`,
+   `eslint-plugin-aletha` (and `typescript-eslint` for TypeScript), then `ratchetCommands(…).init`.
 2. Run the `create-verification-skill` skill in the harness, then
    `<cli> verify lint .agents/skills/verify-<app> --require-verified`; with a `verify-*` folder
    there, only the lint with its name.
 3. With no harness wired: `<cli> init --harness <name>`.
 4. With GitHub Actions: make the three check runs required in the branch ruleset once the workflow
-   is on the default branch. Without: `<cli> gate workflow --cli … --install …`, whose output
-   belongs in `.github/workflows/aletha.yml`.
+   is on the default branch. Without: `<cli> gate workflow --cli … --install …` (no `--install` on
+   a root without `package.json`), whose output belongs in `.github/workflows/aletha.yml`.
 5. A kept `AGENTS.md` that does not name the gate: the text to add. A kept `.claude/skills`
    folder: the `ln -s` that links the generator skill into it.
 6. When something was written: `git add <the written paths> && git commit`.
-7. `<cli> gate run`.
+7. `<cli> gate run`, saying which rows stay red until the steps above are done: `ratchet`,
+   `feature-map` and `map-drift`, or without `package.json` only `feature-map` and `map-drift`.
+
+On a root without `package.json` no step and no line of the `AGENTS.md` text names ESLint, the
+plugin or the ratchet's baseline.
 
 ### What `init` leaves to the user
 
 - Installing anything: ESLint, the plugin, the CLI itself. `init` changes no manifest and no
   lockfile. That the packages can be installed from npm is the publishable build's job (#30).
+- On a root without `package.json`: the command line that runs the CLI (`--cli`, until #679 picks
+  a default), and the build tool's toolchain in the workflow (#680).
 - The first baseline, the `verify-<app>` skill, the commit, and the ruleset that makes the check
   runs required.
 - The policy's later decisions: code owner, agent paths, identity, tracker, auto-merge

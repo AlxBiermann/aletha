@@ -268,8 +268,7 @@ const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
 describe("ratchet-baseline", () => {
   const gate = initialGateConfig({
-    scripts: ["lint", "test"],
-    run: "pnpm run",
+    scripts: { names: ["lint", "test"], run: "pnpm run" },
     cli: "pnpm exec aletha",
     eslint: "pnpm exec eslint",
     typescript: false,
@@ -355,7 +354,7 @@ describe("ratchet-baseline", () => {
       detail: `${VALID} runs ratchet check with --eslint-json and --sarif, eslint.config.ratchet.cjs exists`,
     });
     for (const typescript of [false, true]) {
-      const options = { scripts: [], run: "npm run", cli: CLI, eslint: "npx eslint", typescript };
+      const options = { cli: CLI, eslint: "npx eslint", typescript };
       const texts = { ...ready, [GATE_PATH]: json(initialGateConfig(options)) };
       expect(ratchet(texts)).toEqual(planned);
     }
@@ -793,8 +792,6 @@ describe("the planners and the signals", () => {
 
   it("the config name initialGateConfig passes to ESLint is one the signal looks for", () => {
     const gate = initialGateConfig({
-      scripts: [],
-      run: "npm run",
       cli: CLI,
       eslint: "npx eslint",
       typescript: false,

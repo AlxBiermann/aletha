@@ -1,14 +1,38 @@
+import { ratchetCommands } from "@aletha/core";
+
 /** The command lines the `AGENTS.md` text names. */
 export interface AgentsTextInput {
   /** The Aletha CLI in the repository, for example `pnpm exec aletha`. */
   readonly cli: string;
-  /** The command that lowers the ratchet's baseline (`ratchetCommands(…).update`). */
-  readonly ratchetUpdate: string;
+  /**
+   * The command that lowers the ratchet's baseline (`ratchetCommands(…).update`); null for a
+   * repository without the ratchet, whose text names no baseline.
+   */
+  readonly ratchetUpdate: string | null;
+}
+
+/** The text's command lines for the CLI and, on a root with `package.json`, its ESLint. */
+export function agentsTextInput(input: {
+  readonly cli: string;
+  readonly javascript: { readonly eslint: string } | null;
+}): AgentsTextInput {
+  const { cli, javascript } = input;
+  if (javascript === null) return { cli, ratchetUpdate: null };
+  return { cli, ratchetUpdate: ratchetCommands({ cli, eslint: javascript.eslint }).update };
+}
+
+/** The rule that the baseline only shrinks, for a repository with the ratchet. */
+function baselineRule(ratchetUpdate: string | null): string[] {
+  if (ratchetUpdate === null) return [];
+  return [
+    "- The baseline `.aletha/baseline.json` only shrinks. After a violation was removed, lower it:",
+    `  \`${ratchetUpdate}\``,
+  ];
 }
 
 /**
  * What an agent in a repository set up by `init` has to know, as Markdown without a title: the
- * gate, the stop hook, how work is proven, and the three rules no check can explain by itself.
+ * gate, the stop hook, how work is proven, and the rules no check can explain by itself.
  * `init` writes it as `AGENTS.md` under a title, or prints it for an `AGENTS.md` that exists.
  */
 export function agentsSection({ cli, ratchetUpdate }: AgentsTextInput): string[] {
@@ -31,8 +55,7 @@ export function agentsSection({ cli, ratchetUpdate }: AgentsTextInput): string[]
     "",
     "- The paths under `protectedPaths` in `.aletha/policy.json` (hooks, CI, lint and compiler config,",
     "  manifests, this file) change only when the task is about them.",
-    "- The baseline `.aletha/baseline.json` only shrinks. After a violation was removed, lower it:",
-    `  \`${ratchetUpdate}\``,
+    ...baselineRule(ratchetUpdate),
     "- A human corrected you, or the same mistake happened twice: record it with",
     `  \`${cli} correct add --class <class> --source <url> --note <sentence>\`.`,
   ];

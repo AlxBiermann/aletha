@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 704,
+  "hash": "561a44c6e5d3c5a57fd7bf0648d7718b8d3ad0270f30ef1409c443195fa2b6f8",
+  "criteria": "- [ ] **P1** On a Cargo root with a GitHub workflow, `init --cli \"npx --yes aletha@0.0.0\" --repo o/r` writes the skill, hooks, policy, a gate config whose rows are `cargo-test` and the built-ins with no `ratchet`, the corrections file, a workflow without an install step, and `.gitignore`, and no `eslint.config.ratchet.mjs`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"root without package.json\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The next steps and the printed `AGENTS.md` text on that root name no eslint and no ratchet baseline, and a second run reports every path `kept`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"next steps without eslint\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Without `--cli` the root is refused and nothing is written: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/refusals.test.ts -t \"requires --cli\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The `init` driver sets up a temp copy of `fixtures/init/detect/cargo` and refuses it without `--cli`: `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

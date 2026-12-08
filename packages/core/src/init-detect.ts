@@ -424,8 +424,8 @@ function javascriptOf(json: unknown, entries: ReadonlySet<string>): Judged<JavaS
 }
 
 /**
- * The problem of a root with neither `package.json` nor a build manifest. `aletha init`, which sets
- * up only roots with `package.json`, prints its own line in its place.
+ * The problem of a root with neither `package.json` nor a build manifest; `aletha init detect` and
+ * `aletha init` print it as it is, since `init` sets up a root with any of these manifests.
  */
 export const NO_MANIFEST_PROBLEM = `no manifest init knows at the root: init reads ${listed(MANIFESTS)}; run it in the folder that holds one`;
 
