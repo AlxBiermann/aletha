@@ -104,7 +104,10 @@ The body has exactly these six sections, in this order, none empty:
   handles they use and where those come from), and `aletha verify list` for the features.
 - `Evidence`: what a run leaves behind and where, and how to capture a drive as a proof:
   `aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`, `P1` being the id of a
-  proof criterion of the ticket whose change the drive proves. Keep that command where the
+  proof criterion of the ticket whose change the drive proves, then `aletha evidence artifacts P1`,
+  which registers the screenshots, videos and traces the drive's `drive web` calls wrote: the
+  runner prints one `artifact:` line for each before its verdict, and each needs a fixed
+  `--name` (an auto-numbered one is refused). Keep these commands where the
   repository has `.aletha/policy.json`; it runs only on a branch `<branchPrefix><N>-…` with
   `origin/main` fetched (measured: without the policy, the branch or `origin/main` it was refused
   with exit 1 and a line naming the missing one). Elsewhere a drive's proof is its transcript and

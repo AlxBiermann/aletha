@@ -49,6 +49,13 @@ status: verified
   thrown error is recorded by the CLI process when it happens, so a driver that catches it, prints
   the verdict line itself or ends the process with exit 0 still fails. Everything the skill and
   its commands print is passed through behind `| `; the runner's own lines start at column 0.
+- Before its `✖` lines and verdict, after the session-close block, a drive prints one
+  `artifact: screenshot|video|trace <path>` line at column 0 per file (each path once, in call
+  order) that the `ctx.aletha` calls `drive web screenshot`, `video stop` and `trace stop` printed
+  and exited 0 for (#766), so `aletha evidence artifacts P1` registers the media of a proof
+  `aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`. An `artifact:` line from the
+  driver, a `ctx.run` command or another `drive web` action (`snapshot` printing page text)
+  stays behind `| `.
 - The skill's code runs in a child process of its own process group with a minimal environment
   (no tokens); whatever it leaves running in that group is killed when it ends.
 - `ctx.start(command, args, { cwd, env, ready, timeout })` starts an app process in a process

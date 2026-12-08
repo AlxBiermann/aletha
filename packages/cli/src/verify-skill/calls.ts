@@ -1,6 +1,8 @@
+import { stripVTControlCharacters } from "node:util";
 import {
   VERIFY_DOCTOR_STEP,
   parseVerifyCall,
+  printedArtifacts,
   verifyCommandLine,
   verifyExpectProblems,
   verifyOneLine,
@@ -10,7 +12,7 @@ import { killGroup } from "../process/index.ts";
 import type { HostReply } from "./host.ts";
 import { startGroup } from "./process.ts";
 import { record } from "./scope.ts";
-import type { CallScope } from "./scope.ts";
+import type { CallScope, RunState } from "./scope.ts";
 import { startCall, stopCall } from "./start.ts";
 
 /** A command printing more than this is stopped: no transcript could hold it. */
@@ -72,11 +74,35 @@ function beforeDriveWeb(scope: CallScope, step: string): void {
   if (problem !== null) record(scope.state, step, problem);
 }
 
+/**
+ * Whether `args` are a `drive web` action that prints the file it wrote: `screenshot`, `video
+ * stop`, `trace stop`. Every other action (`snapshot`, `console` and `eval` print page text) stays
+ * out, so a page cannot name an artifact.
+ */
+function writesMedia(args: readonly string[]): boolean {
+  if (args[0] !== "drive" || args[1] !== "web") return false;
+  if (args[2] === "screenshot") return true;
+  return (args[2] === "video" || args[2] === "trace") && args[3] === "stop";
+}
+
+/** A `ctx.aletha` or `ctx.run` call. */
+type CommandCall = Extract<VerifyCall, { kind: "aletha" | "run" }>;
+
+/** Keeps the `artifact:` lines of a `ctx.aletha` media call that exited 0, each path once. */
+function collectArtifacts(state: RunState, call: CommandCall, result: CommandResult): void {
+  if (call.kind !== "aletha" || !writesMedia(call.args)) return;
+  if (result.error !== null || result.code !== 0) return;
+  for (const artifact of printedArtifacts(result.out, stripVTControlCharacters)) {
+    if (state.artifacts.some(({ path }) => path === artifact.path)) continue;
+    state.artifacts.push(artifact);
+  }
+}
+
 /** `ctx.aletha` and `ctx.run`: runs, prints the transcript block, checks `expect`. */
 async function commandCall(
   scope: CallScope,
   step: string,
-  call: Extract<VerifyCall, { kind: "aletha" | "run" }>,
+  call: CommandCall,
 ): Promise<Omit<HostReply, "type" | "id">> {
   const isAletha = call.kind === "aletha";
   const shown = isAletha ? "aletha" : call.command;
@@ -87,6 +113,7 @@ async function commandCall(
   const result = isAletha
     ? await runCommand(scope, scope.cli.node, [scope.cli.script, ...call.args])
     : await runCommand(scope, call.command, call.args);
+  collectArtifacts(scope.state, call, result);
   scope.output.block(label, line, result.out, ending(result));
   const problems =
     result.error === null
