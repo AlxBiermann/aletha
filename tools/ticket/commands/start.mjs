@@ -24,6 +24,7 @@ import { cancelAutoMerge } from "../disarm.mjs";
 import { liveCriteria, today } from "../frozen-criteria.mjs";
 import {
   Refusal,
+  ambientLogin,
   blockerLookup,
   checkBuckets,
   fetchIssue,
@@ -51,6 +52,7 @@ import {
   startRefusal,
   startStatusDecision,
 } from "../start-decision.mjs";
+import { overlapAuthors } from "../summary.mjs";
 import { trackerFor } from "../tracker/index.mjs";
 import {
   sessionLine,
@@ -158,11 +160,17 @@ function refuse(state) {
 }
 
 /**
- * Issue `n` for `start`: open and passing the ticket lint, else a refusal. Returns the state
+ * Issue `n` for `start`: open, by a trusted author (the code owner or the identity in `facts`, from
+ * `announceIdentity`) and passing the ticket lint, else a refusal. Returns the state
  * `startRefusal` judges, which the later checks extend.
  */
-function startableIssue(repo, n) {
+function startableIssue(policy, n, facts) {
+  const repo = policy.board.repo;
+  const { codeOwner } = policy;
   const state = { n, repo, issue: fetchIssue(repo, n) };
+  refuse(state);
+  const authors = overlapAuthors(facts, codeOwner, ambientLogin);
+  Object.assign(state, { authors, codeOwner, shared: facts.kind !== "app" });
   refuse(state);
   state.lintErrors = lintIssue(repo, state.issue);
   refuse(state);
@@ -291,8 +299,8 @@ function startInWorktree(ctx, n, list, reason) {
   const prefix = policy.branchPrefix;
   const plan = worktreePlan({ list, prefix, n, dir, dirExists: existsSync(dir) });
   if (plan.refusal) throw new Refusal(plan.refusal.cause, plan.refusal.next);
-  announceIdentity("start", ctx.identity, say);
-  const state = startableIssue(repo, n);
+  const facts = announceIdentity("start", ctx.identity, say);
+  const state = startableIssue(policy, n, facts);
   const started = trackedStart(policy, trackerFor(policy), state);
   refuseOtherWork(repo, state, started.items, { clean: false });
   refuseOverlap(policy, state.issue, started, reason);
@@ -331,8 +339,8 @@ export function cmdStart(args, ctx) {
   const held = startHolderRefusal({ list, prefix: policy.branchPrefix, n, current: toplevel() });
   if (held !== null) throw new Refusal(held.cause, held.next);
   const repo = policy.board.repo;
-  announceIdentity("start", ctx.identity, say);
-  const state = startableIssue(repo, n);
+  const facts = announceIdentity("start", ctx.identity, say);
+  const state = startableIssue(policy, n, facts);
   const issue = state.issue;
   const tracker = trackerFor(policy);
   const started = trackedStart(policy, tracker, state);

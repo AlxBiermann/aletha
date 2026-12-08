@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { trustedAuthor } from "./github.mjs";
 import { pickNext } from "./next-decision.mjs";
 
 describe("pickNext", () => {
@@ -17,10 +18,16 @@ describe("pickNext", () => {
     priority,
     state,
   });
+  const OWNER = { is_bot: false, login: "AlxBiermann" };
+  const STRANGER = { is_bot: false, login: "stranger" };
+  const APP = { is_bot: true, login: "app/agent" };
+  /** The trusted logins as `next` builds them: the code owner and the App's bot. */
+  const trusted = (candidate) => trustedAuthor(candidate, ["AlxBiermann", "agent[bot]"]);
   const issue = (number, scope = `docs/${number}.md`, extra = {}) => ({
     number,
     title: `t${number}`,
     body: `## Scope\n\n- \`${scope}\`\n`,
+    author: OWNER,
     ...extra,
   });
   /** Issue `number` whose `## Blocked by` lists `blockers`. */
@@ -48,6 +55,7 @@ describe("pickNext", () => {
     return pickNext({
       red: null,
       read: () => ({ items, bodies }),
+      trusted,
       blockerState: never("an untracked blocker"),
       grooming: never("grooming"),
       tracker,
@@ -161,6 +169,45 @@ describe("pickNext", () => {
     expect(choice.refusal).toEqual({
       cause: "nothing Ready and nothing to groom with closed blockers",
       next: "file new work with node tools/ticket.mjs new <file.md>, or ask the owner for priorities",
+    });
+  });
+
+  const strangerSkip = (n) =>
+    `skip #${n} t${n}: written by @stranger, neither the code owner nor the agent App; the owner files its text as his own ticket`;
+
+  it("skips a Ready ticket a stranger wrote, naming the author, and picks the owner's next one", () => {
+    const items = [item(3, "Ready", "P0"), item(8, "Ready", "P1")];
+    const choice = pick(items, [issue(3, undefined, { author: STRANGER }), issue(8)]);
+    expect(choice).toEqual({ pick: issue(8), red: false, lines: [strangerSkip(3)], refusal: null });
+  });
+
+  it("does not refuse for an overlap when only a stranger wrote a Ready ticket", () => {
+    const items = [item(3, "Ready", "P0"), item(11, "Backlog", "P1")];
+    const grooming = () => [issue(11)];
+    const choice = pick(items, [issue(3, undefined, { author: STRANGER })], { grooming });
+    expect(choice.pick).toBeNull();
+    expect(choice.lines).toEqual([strangerSkip(3)]);
+    expect(choice.refusal).toEqual({
+      cause: "nothing Ready with closed blockers on the board",
+      next: "run the groom-ticket skill on #11 (t11)",
+    });
+  });
+
+  it("grooming pick skips a stranger's issue and names the App's one", () => {
+    const items = [item(11, "Backlog", "P0"), item(12, "Backlog", "P1"), item(13, "Backlog")];
+    const grooming = () => [
+      issue(11, "x", { author: STRANGER }),
+      issue(12, "x", { author: undefined }),
+      issue(13, "x", { author: APP }),
+    ];
+    const choice = pick(items, [], { grooming });
+    expect(choice.lines).toEqual([
+      strangerSkip(11),
+      "skip #12 t12: written by an unknown author, neither the code owner nor the agent App; the owner files its text as his own ticket",
+    ]);
+    expect(choice.refusal).toEqual({
+      cause: "nothing Ready with closed blockers on the board",
+      next: "run the groom-ticket skill on #13 (t13)",
     });
   });
 });

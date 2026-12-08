@@ -73,19 +73,26 @@ function warningLines(candidate, conflicts, repo, warned) {
 
 /**
  * `next`'s choice. `red`: a trusted main-red issue, chosen first whatever the overlap; `queue()`:
- * `{ ready, flights }`, the open Ready issues (`{ number, title, body }`) in `next`'s order and
- * the tickets in flight (from `withScopes`), read only without `red`; `blocked(issue)`: whether a
- * blocker is open; `prUrl`: ticket number → its open PR's URL or null. Returns
+ * `{ ready, flights }`, the open Ready issues (`{ number, title, body, author }`) in `next`'s
+ * order and the tickets in flight (from `withScopes`), read only without `red`; `stranger(issue)`:
+ * the `skip` line of an issue an untrusted author wrote, null for a trusted one; `blocked(issue)`:
+ * whether a blocker is open; `prUrl`: ticket number → its open PR's URL or null. Returns
  * `{ pick, red, lines, skipped }`: the issue to start (null: none), whether it is the main-red
- * one, the warning and `skip` lines to print, and the numbers skipped for an overlap.
+ * one, the warning and `skip` lines to print, and the numbers skipped for an overlap (a stranger's
+ * issue is no overlap skip).
  */
-export function nextChoice({ red, queue, blocked, prUrl, repo }) {
+export function nextChoice({ red, queue, stranger, blocked, prUrl, repo }) {
   if (red) return { pick: red, red: true, lines: [], skipped: [] };
   const { ready, flights } = queue();
   const lines = [];
   const skipped = [];
   const warned = new Set();
   for (const issue of ready) {
+    const strangerLine = stranger(issue);
+    if (strangerLine !== null) {
+      lines.push(strangerLine);
+      continue;
+    }
     if (blocked(issue)) continue;
     const scope = overlapScope(issue.body);
     const conflicts = conflictsOf(scope, flights);
