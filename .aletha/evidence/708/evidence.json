@@ -4,7 +4,7 @@
   "runs": [
     {
       "id": "P1",
-      "claim": "Maven, Gradle and both get one setup-java step with temurin, the version file by its order or latest, and no install step",
+      "claim": "Maven, Gradle and both get one setup-java step with temurin, java-version-file: pr/.java-version when the root has one, else java-version: latest, and no install step",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t jdk",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
