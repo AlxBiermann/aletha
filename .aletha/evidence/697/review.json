@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 697,
+  "reviewer": "omp eval completion (slow tier, fresh stateless model)",
+  "changedHash": "25d5ea499493c1b2dd8117b439d85b28e3d839ce4355fc25c88302dda73f2fa5",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/checks.mjs",
+      "line": 250,
+      "summary": "The next-step literal \"a re-ship of an unchanged branch starts no workflow, so close and reopen the PR (or push a commit), then ship again\" duplicates the text in `checkStartDecision` (tools/ticket/wait.mjs), so the two can drift apart; in a follow-up (wait.mjs is outside this ticket's scope), export one shared constant from wait.mjs and use it in both places.",
+      "resolution": "wontfix: outside this ticket's Scope (wait.mjs); the shared text is short and both sites are tested"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/checks.mjs",
+      "line": 245,
+      "summary": "`protectedTimeout` is pure decision logic but is not exported, so it is tested only through the polling loop with a stub `gh` and a fake clock (checklist 9); export it and add direct unit tests for the empty, in-progress and only-cancelled run lists.",
+      "resolution": "wontfix: the loop test with a fake clock is deterministic and covers the consumer-visible refusal; exporting a helper only for tests adds a dead-code entry"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/checks.mjs",
+      "line": 242,
+      "summary": "The doc comment says GitHub dropped \"the push's events\", but the dropped triggers are the PR's `pull_request`/`pull_request_target` events; reword it to say so.",
+      "resolution": "wontfix: comment wording only; the PR events are what the Goal names and the summary says so"
+    }
+  ]
+}
