@@ -1,0 +1,567 @@
+## update --init writes the default baseline from the two-violation fixture
+$ aletha ratchet update --init --eslint-json two-violations.json   (cwd: temp copy)
+ratchet update --init: wrote .aletha/baseline.json, 2 violation(s) in 2 file(s)
+exit 0
+ok
+
+$ cat .aletha/baseline.json
+{
+  "schema": 2,
+  "counts": {
+    "src/a.ts": {
+      "no-unused-vars": 1
+    },
+    "src/b.ts": {
+      "eqeqeq": 1
+    }
+  },
+  "values": {}
+}
+
+## check accepts the counts the baseline was made from and prints no message lines
+$ aletha ratchet check --eslint-json two-violations.json   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline .aletha/baseline.json
+exit 0
+ok
+
+## check rejects a new violation, names its file, rule and counts, shows its message, and names the admission flag for its unknown rule
+$ aletha ratchet check --eslint-json three-violations.json   (cwd: temp copy)
+src/c.ts: prefer-const 1 > 0 allowed
+  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+new rule(s) unknown to the baseline: prefer-const; a rule just turned on enters it only with `aletha ratchet update --admit-new-rules`, in a change the owner merges
+exit 1
+ok
+
+## update refuses a grown count and shows its message
+$ aletha ratchet update --eslint-json three-violations.json   (cwd: temp copy)
+src/c.ts: prefer-const 1 > 0 allowed
+  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
+ratchet update refused: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+new rule(s) unknown to the baseline: prefer-const; a rule just turned on enters it only with `aletha ratchet update --admit-new-rules`, in a change the owner merges
+ratchet update: nothing written to .aletha/baseline.json
+exit 1
+ok
+
+## the refused update left the baseline byte-identical
+ok
+
+## ratchet check --files: a listed file at its baseline passes; the grown file is not listed
+$ aletha ratchet check --files src/a.ts --eslint-json three-violations.json   (cwd: temp copy)
+ratchet check ok: 1 file(s) at or below the baseline
+exit 0
+ok
+
+## ratchet check --files: a listed file above its baseline fails, only what is above it
+$ aletha ratchet check --files src/c.ts src/a.ts --eslint-json three-violations.json   (cwd: temp copy)
+src/c.ts: prefer-const 1 > 0 allowed
+  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+new rule(s) unknown to the baseline: prefer-const; a rule just turned on enters it only with `aletha ratchet update --admit-new-rules`, in a change the owner merges
+exit 1
+ok
+
+## ratchet check --files with --base is refused
+$ aletha ratchet check --files src/a.ts --eslint-json two-violations.json --base refs/remotes/origin/main   (cwd: temp copy)
+ratchet check: --files and --base exclude each other; --files judges the listed files against their own baseline entries
+exit 1
+ok
+
+## ratchet check --files: a linted file without a baseline entry is allowed 0 of each rule
+$ aletha ratchet check --files src/c.ts --eslint-json two-violations.json   (cwd: temp copy)
+ratchet check ok: 1 file(s) at or below the baseline
+exit 0
+ok
+
+## ratchet check --files: a listed file ESLint did not lint is refused, not passed
+$ aletha ratchet check --files src/typo.ts --eslint-json two-violations.json   (cwd: temp copy)
+ratchet check: --files: not among the files ESLint linted (a typo, a directory, or a file the ESLint run left out); lint each listed file
+  "src/typo.ts"
+exit 1
+ok
+
+## ratchet check --files: a path outside the working directory is refused
+$ aletha ratchet check --files ../x.ts --eslint-json two-violations.json   (cwd: temp copy)
+ratchet check: --files: path(s) not inside the working directory; run aletha from the directory ESLint ran in
+  "../x.ts"
+exit 1
+ok
+
+## ratchet check --files with --admit-new-rules is refused
+$ aletha ratchet check --files src/a.ts --eslint-json two-violations.json --admit-new-rules   (cwd: temp copy)
+ratchet check: --files and --admit-new-rules exclude each other; --files judges the listed files against their own baseline entries
+exit 1
+ok
+
+## check lists at most five messages per offender, in file order, then the rest's count
+$ aletha ratchet check --eslint-json seven.json   (cwd: temp copy)
+src/c.ts: prefer-const 7 > 0 allowed
+  src/c.ts:2:1 'total' is never reassigned. Use 'const' instead.
+  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
+  src/c.ts:4:8 'total' is never reassigned. Use 'const' instead.
+  src/c.ts:7:3 'total' is never reassigned. Use 'const' instead.
+  src/c.ts:9:1 'total' is never reassigned. Use 'const' instead.
+  … 2 more
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+new rule(s) unknown to the baseline: prefer-const; a rule just turned on enters it only with `aletha ratchet update --admit-new-rules`, in a change the owner merges
+exit 1
+ok
+
+## check fails on a parse error (no rule id)
+$ aletha ratchet check --eslint-json parse-error.json   (cwd: temp copy)
+src/c.ts:4:12 no rule id: Parsing error: Unexpected token )
+ratchet check failed: 0 count(s) above the baseline, 1 message(s) without a rule id
+fix: a message without a rule id comes from ESLint itself: fix the syntax error, remove the unused disable directive, or stop passing ignored files
+exit 1
+ok
+
+## update --init refuses an existing baseline
+$ aletha ratchet update --init --eslint-json one-violation.json   (cwd: temp copy)
+ratchet update --init: .aletha/baseline.json exists; run `aletha ratchet update` to lower it
+exit 1
+ok
+
+## absolute paths outside the working directory are rejected
+$ aletha ratchet check --eslint-json outside.json   (cwd: temp copy)
+eslint json invalid: outside.json: file(s) outside the working directory; run aletha from the directory ESLint ran in
+  "/elsewhere/src/a.ts"
+  "/elsewhere/src/b.ts"
+  "/elsewhere/src/c.ts"
+exit 1
+ok
+
+## absolute paths under the working directory count as repo-relative ones
+$ aletha ratchet check --eslint-json absolute-one.json   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 1 violation(s) within the baseline .aletha/baseline.json; 1 count(s) below it, run `aletha ratchet update` to lower it
+exit 0
+ok
+
+## update lowers the baseline to the fixed state
+$ aletha ratchet update --eslint-json absolute-one.json   (cwd: temp copy)
+lowered: src/a.ts: no-unused-vars 1 → 0
+ratchet update: wrote .aletha/baseline.json, 1 count(s) lowered, 1 violation(s) remain
+exit 0
+ok
+
+## the baseline holds the remaining violation and keeps the fixed rule known under cleared
+ok
+
+## admission: update --init on the two-violation fixture
+$ aletha ratchet update --init --eslint-json two-violations.json   (cwd: temp copy)
+ratchet update --init: wrote .aletha/baseline.json, 2 violation(s) in 2 file(s)
+exit 0
+ok
+
+## admission refuses the whole run when a known rule (eqeqeq) grows next to a new one, admitting nothing
+$ aletha ratchet update --admit-new-rules --eslint-json existing-rule-new-file.json   (cwd: temp copy)
+src/c.ts: eqeqeq 1 > 0 allowed
+  src/c.ts:4:11 Expected '===' and instead saw '=='.
+ratchet update refused: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+ratchet update: nothing written to .aletha/baseline.json
+exit 1
+ok
+
+## the refused admission left the baseline byte-identical
+ok
+
+$ git init, commit the baseline, update-ref refs/remotes/origin/main
+
+## admission writes the counts of a rule the baseline does not know and names them
+$ aletha ratchet update --admit-new-rules --eslint-json three-violations.json   (cwd: temp copy)
+admitted: prefer-const 1 count(s) in 1 file(s)
+ratchet update: wrote .aletha/baseline.json, 0 count(s) lowered, 1 new rule(s) admitted, 3 violation(s) remain
+exit 0
+ok
+
+## a second admission finds no new rule, refuses and writes nothing
+$ aletha ratchet update --admit-new-rules --eslint-json three-violations.json   (cwd: temp copy)
+ratchet update --admit-new-rules: no new rule: every rule in three-violations.json is known to .aletha/baseline.json; nothing written (`aletha ratchet update` lowers counts)
+exit 1
+ok
+
+## the second admission left the baseline byte-identical
+ok
+
+## check --base without the flag refuses the admitted rule and names the flag
+$ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main   (cwd: temp copy)
+src/c.ts: prefer-const 1 > 0 allowed on refs/remotes/origin/main
+ratchet check failed: 1 count(s) of .aletha/baseline.json above refs/remotes/origin/main:.aletha/baseline.json
+fix: the baseline only shrinks: restore these counts from the base and fix the violations instead; raising the baseline is an owner decision
+new rule(s) unknown to refs/remotes/origin/main's baseline: prefer-const; a rule just turned on is admitted only with `--admit-new-rules`, in a change the owner merges
+exit 1
+ok
+
+## check --base --admit-new-rules accepts a rule the base does not know and reports it
+$ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main --admit-new-rules   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 3 violation(s) within the baseline .aletha/baseline.json
+ratchet base: new rule prefer-const admitted: 1 count(s) in 1 file(s), not in refs/remotes/origin/main's baseline
+ratchet base ok: .aletha/baseline.json is within refs/remotes/origin/main
+exit 0
+ok
+
+## check --admit-new-rules without --base is a usage error
+$ aletha ratchet check --eslint-json three-violations.json --admit-new-rules   (cwd: temp copy)
+ratchet check: --admit-new-rules needs --base <ref>; check alone compares with the working baseline, which `aletha ratchet update --admit-new-rules` writes
+exit 1
+ok
+
+## if-changed: a listed path absent on both sides is unchanged, so nothing is admitted
+$ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main --admit-new-rules-if-changed eslint.config.js   (cwd: temp copy)
+src/c.ts: prefer-const 1 > 0 allowed on refs/remotes/origin/main
+ratchet check failed: 1 count(s) of .aletha/baseline.json above refs/remotes/origin/main:.aletha/baseline.json
+fix: the baseline only shrinks: restore these counts from the base and fix the violations instead; raising the baseline is an owner decision
+new rule(s) unknown to refs/remotes/origin/main's baseline: prefer-const; a rule just turned on is admitted only along with a change to eslint.config.js, in a change the owner merges
+exit 1
+ok
+
+$ echo 'export default [];' > eslint.config.js   (untracked)
+
+## if-changed: the listed path differs from the merge base, so the new rule is admitted
+$ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main --admit-new-rules-if-changed package.json eslint.config.js   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 3 violation(s) within the baseline .aletha/baseline.json
+ratchet base: eslint.config.js differs from the merge base with refs/remotes/origin/main: new rules are admitted
+ratchet base: new rule prefer-const admitted: 1 count(s) in 1 file(s), not in refs/remotes/origin/main's baseline
+ratchet base ok: .aletha/baseline.json is within refs/remotes/origin/main
+exit 0
+ok
+
+$ git update-ref refs/unrelated <a root commit unrelated to HEAD>
+
+## if-changed: without a merge base nothing is admitted, and the first line says so
+$ aletha ratchet check --eslint-json three-violations.json --base refs/unrelated --admit-new-rules-if-changed eslint.config.js   (cwd: temp copy)
+ratchet base: no merge base of HEAD and refs/unrelated: new rules are not admitted
+src/c.ts: prefer-const 1 > 0 allowed on refs/unrelated
+ratchet check failed: 1 count(s) of .aletha/baseline.json above refs/unrelated:.aletha/baseline.json
+fix: the baseline only shrinks: restore these counts from the base and fix the violations instead; raising the baseline is an owner decision
+new rule(s) unknown to refs/unrelated's baseline: prefer-const; a rule just turned on is admitted only along with a change to eslint.config.js, in a change the owner merges
+exit 1
+ok
+
+## if-changed: without --base it is a usage error
+$ aletha ratchet check --eslint-json three-violations.json --admit-new-rules-if-changed eslint.config.js   (cwd: temp copy)
+ratchet check: --admit-new-rules-if-changed needs --base <ref>; it compares the listed paths with the merge base of HEAD and <ref>
+exit 1
+ok
+
+## if-changed: a path leading outside the working directory is refused
+$ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main --admit-new-rules-if-changed ../eslint.config.js   (cwd: temp copy)
+ratchet check: --admit-new-rules-if-changed: path(s) empty, starting with -, absolute or leading outside the working directory; list paths relative to it
+  "../eslint.config.js"
+exit 1
+ok
+
+## if-changed: next to --admit-new-rules it is refused
+$ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main --admit-new-rules --admit-new-rules-if-changed eslint.config.js   (cwd: temp copy)
+ratchet: --admit-new-rules-if-changed and --admit-new-rules exclude each other; --admit-new-rules admits new rules whatever the change
+exit 1
+ok
+
+## update lowers the admitted rule to zero
+$ aletha ratchet update --eslint-json two-violations.json   (cwd: temp copy)
+lowered: src/c.ts: prefer-const 1 → 0
+ratchet update: wrote .aletha/baseline.json, 1 count(s) lowered, 2 violation(s) remain
+exit 0
+ok
+
+## the baseline keeps prefer-const known under cleared
+ok
+
+## admission refuses the cleared rule: it is known, not new
+$ aletha ratchet update --admit-new-rules --eslint-json three-violations.json   (cwd: temp copy)
+src/c.ts: prefer-const 1 > 0 allowed
+  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
+ratchet update refused: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+ratchet update: nothing written to .aletha/baseline.json
+exit 1
+ok
+
+## the refused admission of a cleared rule left the baseline as it was
+ok
+
+## measured: update --init writes schema 2 with the value of each threshold violation
+$ aletha ratchet update --eslint-json measured.json --init   (cwd: temp copy)
+ratchet update --init: wrote .aletha/baseline.json, 4 violation(s) in 3 file(s)
+exit 0
+ok
+
+$ cat .aletha/baseline.json
+{
+  "schema": 2,
+  "counts": {
+    "src/a.js": {
+      "complexity": 1,
+      "max-depth": 1
+    },
+    "src/big.js": {
+      "max-lines": 1
+    },
+    "src/c.js": {
+      "eqeqeq": 1
+    }
+  },
+  "values": {
+    "src/a.js": {
+      "complexity": [13],
+      "max-depth": [5]
+    },
+    "src/big.js": {
+      "max-lines": [684]
+    }
+  }
+}
+
+## the written baseline equals fixtures/ratchet/baseline-measured.json
+ok
+
+## measured: check refuses a function whose complexity grew while its count stayed 1
+$ aletha ratchet check --eslint-json measured-complexity-grown.json   (cwd: temp copy)
+src/a.js: complexity value 14 > 13 allowed
+  src/a.js:3:1 Function 'run' has a complexity of 14. Maximum allowed is 10.
+ratchet check failed: 0 count(s) above the baseline, 0 message(s) without a rule id, 1 measured value(s) above the baseline
+fix: an existing violation grew: bring the function or file back to its recorded value or below; the baseline only shrinks
+exit 1
+ok
+
+## measured: check refuses a file that grew by ten lines
+$ aletha ratchet check --eslint-json measured-lines-grown.json   (cwd: temp copy)
+src/big.js: max-lines value 694 > 684 allowed
+  src/big.js:401:1 File has too many lines (694). Maximum allowed is 400.
+ratchet check failed: 0 count(s) above the baseline, 0 message(s) without a rule id, 1 measured value(s) above the baseline
+fix: an existing violation grew: bring the function or file back to its recorded value or below; the baseline only shrinks
+exit 1
+ok
+
+## measured: update refuses the grown value
+$ aletha ratchet update --eslint-json measured-complexity-grown.json   (cwd: temp copy)
+src/a.js: complexity value 14 > 13 allowed
+  src/a.js:3:1 Function 'run' has a complexity of 14. Maximum allowed is 10.
+ratchet update refused: 0 count(s) above the baseline, 0 message(s) without a rule id, 1 measured value(s) above the baseline
+fix: an existing violation grew: bring the function or file back to its recorded value or below; the baseline only shrinks
+ratchet update: nothing written to .aletha/baseline.json
+exit 1
+ok
+
+## the refused update left the baseline byte-identical
+ok
+
+## measured: a message of a measured rule without a readable number is refused
+$ aletha ratchet check --eslint-json measured-unreadable.json   (cwd: temp copy)
+ratchet: cannot read the measured value of complexity in src/a.js:3: "Function 'run' is too complex."
+exit 1
+ok
+
+## measured: a value below the baseline is reported until the baseline is lowered
+$ aletha ratchet check --eslint-json measured-shrunk.json   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 4 violation(s) within the baseline .aletha/baseline.json; 1 count(s) below it, run `aletha ratchet update` to lower it
+exit 0
+ok
+
+## measured: update lowers the value
+$ aletha ratchet update --eslint-json measured-shrunk.json   (cwd: temp copy)
+lowered: src/a.js: complexity value 13 → 12
+ratchet update: wrote .aletha/baseline.json, 0 count(s) lowered, 1 measured value(s) lowered, 4 violation(s) remain
+exit 0
+ok
+
+## the baseline holds the lowered value
+ok
+
+## schema 1: check judges by counts, so the grown value passes, and names --measure
+$ aletha ratchet check --eslint-json measured-complexity-grown.json --baseline baseline-measured-v1.json   (cwd: temp copy)
+ratchet: baseline-measured-v1.json is schema 1 and holds no measured values: an existing violation can still grow; write them with `aletha ratchet update --eslint-json <file> --measure`
+ratchet ok: 3 file(s) linted, 4 violation(s) within the baseline baseline-measured-v1.json
+exit 0
+ok
+
+## schema 1: update --measure writes schema 2 with the values of the lint run
+$ aletha ratchet update --measure --eslint-json measured.json --baseline baseline-measured-v1.json   (cwd: temp copy)
+ratchet update: wrote baseline-measured-v1.json, 0 count(s) lowered, 3 measured value(s) written (schema 2), 4 violation(s) remain
+exit 0
+ok
+
+## the measured baseline equals fixtures/ratchet/baseline-measured.json
+ok
+
+## schema 2 after --measure: the same grown value is now refused
+$ aletha ratchet check --eslint-json measured-complexity-grown.json --baseline baseline-measured-v1.json   (cwd: temp copy)
+src/a.js: complexity value 14 > 13 allowed
+  src/a.js:3:1 Function 'run' has a complexity of 14. Maximum allowed is 10.
+ratchet check failed: 0 count(s) above the baseline, 0 message(s) without a rule id, 1 measured value(s) above the baseline
+fix: an existing violation grew: bring the function or file back to its recorded value or below; the baseline only shrinks
+exit 1
+ok
+
+## sarif: update --init writes the ESLint report's and the SARIF log's counts into one baseline
+$ aletha ratchet update --init --eslint-json two-violations.json --sarif sarif-two.json   (cwd: temp copy)
+ratchet update --init: wrote .aletha/baseline.json, 4 violation(s) in 4 file(s)
+exit 0
+ok
+
+## sarif: the baseline holds ruff/C901 and ruff/F401 next to ESLint's rules
+ok
+
+## sarif: check refuses a new violation in the SARIF log, named as ruff/C901
+$ aletha ratchet check --eslint-json two-violations.json --sarif sarif-three.json   (cwd: temp copy)
+app/api.py: ruff/C901 1 > 0 allowed
+  app/api.py:22:5 `create` is too complex (12 > 10)
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+exit 1
+ok
+
+## sarif: check --files next to --sarif is refused
+$ aletha ratchet check --eslint-json two-violations.json --sarif sarif-two.json --files app/main.py   (cwd: temp copy)
+ratchet check: --files and --sarif exclude each other; a SARIF log lists only the files with results, so a file the tool never analysed would pass as clean
+exit 1
+ok
+
+## admit-from: update --init from the previous config's run
+$ aletha ratchet update --init --eslint-json admit-before.json   (cwd: temp copy)
+ratchet update --init: wrote .aletha/baseline.json, 4 violation(s) in 3 file(s)
+exit 0
+ok
+
+$ git init, commit the baseline, update-ref refs/remotes/origin/main
+
+## admit-from: plain update refuses the known rule max-lines in a test file
+$ aletha ratchet update --eslint-json admit-after.json   (cwd: temp copy)
+src/a.js: complexity 2 > 1 allowed
+  src/a.js:3:1 Function 'run' has a complexity of 13. Maximum allowed is 10.
+  src/a.js:21:1 Function 'load' has a complexity of 11. Maximum allowed is 10.
+src/a.test.js: max-lines 1 > 0 allowed
+  src/a.test.js:601:1 File has too many lines (812). Maximum allowed is 600.
+src/c.js: no-var 1 > 0 allowed
+  src/c.js:2:1 Unexpected var, use let or const instead.
+ratchet update refused: 3 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+new rule(s) unknown to the baseline: no-var; a rule just turned on enters it only with `aletha ratchet update --admit-new-rules`, in a change the owner merges
+ratchet update: nothing written to .aletha/baseline.json
+exit 1
+ok
+
+## admit-from: update --admit-from writes the counts and values the config change adds
+$ aletha ratchet update --eslint-json admit-after.json --admit-from admit-before.json   (cwd: temp copy)
+admitted by the config change: src/a.js: complexity 1 → 2
+admitted by the config change: src/a.test.js: max-lines 0 → 1
+admitted by the config change: src/c.js: no-var 0 → 1
+admitted by the config change: src/a.js: complexity value 11
+ratchet update: wrote .aletha/baseline.json, 0 count(s) lowered, 3 count(s) admitted by the config change, 7 violation(s) remain
+exit 0
+ok
+
+## admit-from: a second update --admit-from writes nothing
+$ aletha ratchet update --eslint-json admit-after.json --admit-from admit-before.json   (cwd: temp copy)
+ratchet update: .aletha/baseline.json unchanged
+exit 0
+ok
+
+## admit-from: check --base --admit-from passes and names each admission
+$ aletha ratchet check --eslint-json admit-after.json --base refs/remotes/origin/main --admit-from admit-before.json   (cwd: temp copy)
+ratchet ok: 4 file(s) linted, 7 violation(s) within the baseline .aletha/baseline.json
+ratchet base: admitted by the config change: src/a.js: complexity 1 → 2
+ratchet base: admitted by the config change: src/a.test.js: max-lines 0 → 1
+ratchet base: admitted by the config change: src/c.js: no-var 0 → 1
+ratchet base: admitted by the config change: src/a.js: complexity value 11
+ratchet base ok: .aletha/baseline.json is within refs/remotes/origin/main
+exit 0
+ok
+
+## admit-from: check --base without --admit-from refuses the raised baseline
+$ aletha ratchet check --eslint-json admit-after.json --base refs/remotes/origin/main   (cwd: temp copy)
+src/a.js: complexity 2 > 1 allowed on refs/remotes/origin/main
+src/a.test.js: max-lines 1 > 0 allowed on refs/remotes/origin/main
+src/c.js: no-var 1 > 0 allowed on refs/remotes/origin/main
+ratchet check failed: 3 count(s) of .aletha/baseline.json above refs/remotes/origin/main:.aletha/baseline.json
+fix: the baseline only shrinks: restore these counts from the base and fix the violations instead; raising the baseline is an owner decision
+new rule(s) unknown to refs/remotes/origin/main's baseline: no-var; a rule just turned on is admitted only with `--admit-new-rules`, in a change the owner merges
+exit 1
+ok
+
+## admit-from: update refuses a rise both configs report (the code grew)
+$ aletha ratchet update --eslint-json grew-after.json --admit-from grew-before.json   (cwd: temp copy)
+src/c.js: eqeqeq 2 > 1 allowed
+  src/c.js:4:11 Expected '===' and instead saw '=='.
+  src/c.js:6:11 Expected '===' and instead saw '=='.
+ratchet update refused: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+ratchet update: nothing written to .aletha/baseline.json
+exit 1
+ok
+
+## admit-from: the refused update left the baseline byte-identical
+ok
+
+## admit-from: a baseline initialised from the grown run stands in for a hand-raised one
+$ aletha ratchet update --init --eslint-json grew-after.json --baseline raised.json   (cwd: temp copy)
+ratchet update --init: wrote raised.json, 8 violation(s) in 4 file(s)
+exit 0
+ok
+
+## admit-from: check --base --admit-from fails a baseline raised beyond the config change
+$ aletha ratchet check --eslint-json grew-after.json --base refs/remotes/origin/main --admit-from grew-before.json   (cwd: temp copy)
+src/c.js: eqeqeq 2 > 1 allowed on refs/remotes/origin/main
+ratchet check failed: 1 count(s) of .aletha/baseline.json above refs/remotes/origin/main:.aletha/baseline.json
+fix: the baseline only shrinks: restore these counts from the base and fix the violations instead; raising the baseline is an owner decision
+exit 1
+ok
+
+## admit-from: check --admit-from without --base is a usage error
+$ aletha ratchet check --eslint-json admit-after.json --admit-from admit-before.json   (cwd: temp copy)
+ratchet check: --admit-from needs --base <ref>; check alone compares with the working baseline, which `aletha ratchet update --admit-from` writes
+exit 1
+ok
+
+## admit-from: --admit-from next to --admit-new-rules is refused
+$ aletha ratchet update --eslint-json admit-after.json --admit-new-rules --admit-from admit-before.json   (cwd: temp copy)
+ratchet: --admit-from and --admit-new-rules exclude each other; --admit-from admits what the config change adds, new rules included
+exit 1
+ok
+
+## admit-from: --admit-from next to --files is refused
+$ aletha ratchet check --eslint-json admit-after.json --files src/a.js --admit-from admit-before.json   (cwd: temp copy)
+ratchet: --admit-from and --files exclude each other; --files judges the listed files against their own baseline entries
+exit 1
+ok
+
+## admit-from: --admit-from next to --init is refused
+$ aletha ratchet update --eslint-json admit-after.json --init --admit-from admit-before.json   (cwd: temp copy)
+ratchet: --admit-from and --init exclude each other; --init records every count
+exit 1
+ok
+
+## admit-from: --admit-from next to --measure is refused
+$ aletha ratchet update --eslint-json admit-after.json --measure --admit-from admit-before.json   (cwd: temp copy)
+ratchet: --admit-from and --measure exclude each other; admit the config change first, then write the measured values
+exit 1
+ok
+
+## admit-from: --admit-from next to --sarif is refused
+$ aletha ratchet update --eslint-json admit-after.json --sarif sarif-two.json --admit-from admit-before.json   (cwd: temp copy)
+ratchet: --admit-from and --sarif exclude each other; the previous config's run covers ESLint only, so every SARIF count would look added
+exit 1
+ok
+
+## admit-from: an --admit-from report that is no valid ESLint JSON is refused
+$ aletha ratchet update --eslint-json admit-after.json --admit-from empty.json   (cwd: temp copy)
+eslint json invalid: empty.json
+  (root): lists no linted file; run eslint with -f json over the files the baseline covers
+exit 1
+ok
+
+## admit-from: an --admit-from report naming a file outside the tree is refused
+$ aletha ratchet update --eslint-json admit-after.json --admit-from outside.json   (cwd: temp copy)
+eslint json invalid: outside.json: file(s) outside the working directory; run aletha from the directory ESLint ran in
+  "/elsewhere/x.js"
+exit 1
+ok
+
+## admit-from: no refusal touched the baseline
+ok
+
+drive ratchet: ok
