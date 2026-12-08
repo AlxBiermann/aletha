@@ -20,9 +20,12 @@ describe(".githooks/pre-push on a tag push", () => {
     root = undefined;
   });
 
-  /** Runs `command` with `args` in the scratch repo with only PATH, HOME and GIT_CONFIG_NOSYSTEM set. */
-  function run(command, args, input = "") {
-    const env = { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: "1" };
+  /**
+   * Runs `command` with `args` in the scratch repo with only PATH, HOME, GIT_CONFIG_NOSYSTEM and
+   * `extraEnv` set.
+   */
+  function run(command, args, input = "", extraEnv = {}) {
+    const env = { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: "1", ...extraEnv };
     const result = spawnSync(command, args, { cwd: root, env, input, encoding: "utf8" });
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
   }
@@ -67,8 +70,8 @@ describe(".githooks/pre-push on a tag push", () => {
 
   const line = (localRef, sha, remoteRef) => `${localRef} ${sha} ${remoteRef} ${ZERO}\n`;
   const tag = (name, sha) => line(`refs/tags/${name}`, sha, `refs/tags/${name}`);
-  const prePush = (input, dest = join(root, "dest.git")) =>
-    run("sh", [".githooks/pre-push", "origin", dest], input);
+  const prePush = (input, dest = join(root, "dest.git"), env = {}) =>
+    run("sh", [".githooks/pre-push", "origin", dest], input, env);
   const gateRan = { status: 7, stdout: GATE_RAN, stderr: "" };
   const noGate = { status: 0, stdout: "", stderr: "" };
 
@@ -106,6 +109,72 @@ describe(".githooks/pre-push on a tag push", () => {
     expect(prePush(tag("v0.1.0", onMain), empty)).toEqual(gateRan);
     git("--git-dir", dest, "update-ref", "refs/heads/main", orphan(dest));
     expect(prePush(tag("v0.1.0", onMain))).toEqual(gateRan);
+  });
+
+  /**
+   * A bare repository `fake` whose `main` holds `outside`, which the destination's `main` lacks:
+   * asked directly, it would let the tag through.
+   */
+  function withFake() {
+    const { outside, dest } = scratch();
+    const fake = join(root, "fake.git");
+    git("init", "-q", "--bare", fake);
+    git("push", "-q", fake, `${outside}:refs/heads/main`);
+    const outsideTag = tag("v0.2.0", outside);
+    expect(prePush(outsideTag, fake)).toEqual(noGate);
+    return { dest, fake, outside, outsideTag };
+  }
+
+  it("runs the gate for a tag whose destination url.*.insteadOf rewrites in repo config", () => {
+    const { dest, fake, outsideTag } = withFake();
+    git("config", `url.${dest}.pushInsteadOf`, "https://github.com/o/r.git");
+    git("config", `url.${fake}.insteadOf`, dest);
+    expect(prePush(outsideTag)).toEqual(gateRan);
+  });
+
+  it("runs the gate for a tag whose destination url.*.insteadOf rewrites from the environment", () => {
+    const { dest, fake, outsideTag } = withFake();
+    const env = {
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: `url.${fake}.insteadOf`,
+      GIT_CONFIG_VALUE_0: dest,
+    };
+    expect(prePush(outsideTag, dest, env)).toEqual(gateRan);
+  });
+
+  // git reads no `remote.<path>.*` keys for a path starting with "/": these use a file:// URL.
+  it("runs the gate for a tag whose destination is a remote name with its own url", () => {
+    const { dest, fake, outsideTag } = withFake();
+    const url = `file://${dest}`;
+    git("config", `remote.${url}.url`, fake);
+    expect(prePush(outsideTag, url)).toEqual(gateRan);
+  });
+
+  it("runs the gate for a tag whose destination is a remote name with its own uploadpack", () => {
+    const { dest, fake, outsideTag } = withFake();
+    const url = `file://${dest}`;
+    git("config", `remote.${url}.uploadpack`, `git-upload-pack '${fake}' #`);
+    expect(prePush(outsideTag, url)).toEqual(gateRan);
+  });
+
+  it("runs the gate for a tag whose destination is a remote name with its own vcs helper", () => {
+    const { dest, outside, outsideTag } = withFake();
+    const url = `file://${dest}`;
+    mkdirSync(join(root, "bin"));
+    // A remote helper that reports `outside` as main to any `list`.
+    const helper = join(root, "bin/git-remote-liar");
+    writeFileSync(
+      helper,
+      '#!/bin/sh\nwhile read -r cmd; do case "$cmd" in\n' +
+        "capabilities) printf '\\n' ;;\n" +
+        `list*) printf '${outside} refs/heads/main\\n\\n' ;;\n` +
+        "*) exit 0 ;;\nesac; done\n",
+      { mode: 0o755 },
+    );
+    git("config", `remote.${url}.vcs`, "liar");
+    expect(prePush(outsideTag, url, { PATH: `${join(root, "bin")}:${process.env.PATH}` })).toEqual(
+      gateRan,
+    );
   });
 
   it("runs the gate for a branch push next to a tag, even of a commit on the remote's main", () => {
