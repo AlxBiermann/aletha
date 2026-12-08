@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 715,
+  "reviewer": "omp task Review715",
+  "changedHash": "444131105d613a54ee1fe253045a725969cd65b680cebda6b4645dfb93c0aa49",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/site/first-day.html",
+      "line": 155,
+      "summary": "The typescript row says 'a dependency typescript, else a root tsconfig.json', but without package.json the line is always 'typescript: no' (a root with Cargo.toml and tsconfig.json prints 'typescript: no'); add '; no without a package.json' as the stack and package manager rows do.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/site/install.html",
+      "line": 204,
+      "summary": "The rewritten sentence says init detect 'always prints these six lines', but in a folder with no manifest it prints one refusal line and exits 1; say it prints six lines or, where the facts decide nothing, one line naming the fix.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/site/cli.html",
+      "line": 478,
+      "summary": "Out of this ticket's scope but still stale on the site: the init detect entry omits build tools from what it names, and its example (lines 486-491) shows five lines without 'build tools: none' (the repo now prints that sixth line); open a follow-up ticket to update cli.html.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/site/first-day.html",
+      "line": 247,
+      "summary": "'A root without package.json stops here … after the six lines it prints init: no package.json…' does not cover a root without package.json that has rival uv.lock/poetry.lock, where init prints only the rival-lockfile refusal; add 'unless detect refuses it' or similar.",
+      "resolution": "fixed"
+    }
+  ]
+}
