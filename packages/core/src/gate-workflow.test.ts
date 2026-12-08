@@ -229,19 +229,18 @@ describe("renderGateWorkflow with build tools", () => {
     }
   });
 
-  it("takes the jdk version file in the order .java-version, .sdkmanrc, .tool-versions", () => {
+  it("takes the jdk version from .java-version only; .sdkmanrc or .tool-versions gives latest", () => {
     const cases: [string[], string][] = [
-      [[".tool-versions", ".sdkmanrc", ".java-version", "pom.xml"], ".java-version"],
-      [[".tool-versions", ".sdkmanrc", "pom.xml"], ".sdkmanrc"],
-      [[".tool-versions", "pom.xml"], ".tool-versions"],
+      [
+        [".tool-versions", ".sdkmanrc", ".java-version", "pom.xml"],
+        "java-version-file: pr/.java-version",
+      ],
+      [[".sdkmanrc", "pom.xml"], "java-version: latest"],
+      [[".tool-versions", "pom.xml"], "java-version: latest"],
     ];
-    for (const [rootEntries, file] of cases) {
+    for (const [rootEntries, version] of cases) {
       const text = renderGateWorkflow({ cli: CLI, buildTools: ["maven", "gradle"], rootEntries });
-      expect(nodeToGate(text)).toEqual([
-        "          node-version: 24",
-        ...setupJava(`java-version-file: pr/${file}`),
-        GATE,
-      ]);
+      expect(nodeToGate(text)).toEqual(["          node-version: 24", ...setupJava(version), GATE]);
     }
   });
 

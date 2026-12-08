@@ -127,21 +127,19 @@ interface Toolchain {
   readonly install: (entries: ReadonlySet<string>) => string | null;
 }
 
-// The files `actions/setup-java` reads a Java version from, in the order a root's is taken.
-const JAVA_VERSION_FILES = [".java-version", ".sdkmanrc", ".tool-versions"] as const;
-
 /**
  * Maven and Gradle share the JDK. No install command: every Maven or Gradle run executes code the
  * pull request controls (extensions, build scripts, the wrapper and its download URL), and the
  * install steps here run none. `actions/setup-java` caches only when its `cache` input is set.
+ * The version comes from `.java-version` only: `.sdkmanrc` and `.tool-versions` often name other
+ * tools alone, and setup-java fails the job on a file without a Java entry, which names cannot tell.
  */
 const JDK: Toolchain = {
   action: "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0",
-  with: (entries) => {
-    const file = JAVA_VERSION_FILES.find((name) => entries.has(name));
-    const version = file === undefined ? "java-version: latest" : `java-version-file: pr/${file}`;
-    return ["distribution: temurin", version];
-  },
+  with: (entries) => [
+    "distribution: temurin",
+    entries.has(".java-version") ? "java-version-file: pr/.java-version" : "java-version: latest",
+  ],
   install: () => null,
 };
 
