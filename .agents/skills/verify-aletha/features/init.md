@@ -29,6 +29,12 @@ status: verified
   `.aletha/corrections.jsonl`; `eslint.config.ratchet.mjs`; with CI `github-actions`,
   `.github/workflows/aletha.yml`; `AGENTS.md` (at most 40 lines); `.gitignore` with the line
   `.aletha/.cache/`.
+- The workflow is `gate workflow`'s text for the CLI's command line, the install (with
+  `package.json`) and the detected build tools with the root's names, as `gate workflow --root .`
+  renders it: its `judge` sets up each build tool's toolchain after `actions/setup-node`
+  (`actions/setup-java` for Maven and Gradle, the Rust toolchain for Cargo) and fetches its
+  dependencies in `pr/` after the npm installs (`cargo fetch --locked` with `Cargo.lock`). A root
+  without build tools gets the same bytes as before build tools were passed.
 - Each harness's hook file holds its stop hook; Claude Code's and omp's hold the edit hook too
   (PRD J2 step 3): a `PostToolUse` group (matcher `Write|Edit|MultiEdit|NotebookEdit`, timeout 30)
   running `<cli> hook edit --harness claude`, and in the omp module a `tool_result` handler for
@@ -74,7 +80,8 @@ status: verified
 - A root without `package.json` that `init detect` knows by a build tool (`Cargo.toml`, `pom.xml`
   and the rest of `BUILD_TOOLS`) is set up with `--cli` as a root with one, except: its
   `.aletha/gate.json` holds the build tools' rows and the built-ins (no script rows, no `ratchet`),
-  no `eslint.config.ratchet.mjs` is written, the workflow has no install step, and neither the next
+  no `eslint.config.ratchet.mjs` is written, the workflow has no npm install step (its build
+  tools' toolchain steps only), and neither the next
   steps nor the `AGENTS.md` text name ESLint, the plugin or the ratchet's baseline (`gate workflow`
   without `--install`; the gate step names only `feature-map` and `map-drift` as red). A root with
   `package.json` and a build manifest is set up as one without the manifest, rival Python
@@ -97,7 +104,7 @@ status: verified
   left out once `.aletha/baseline.json` exists;
   the `create-verification-skill` skill and `verify lint` with `--require-verified`; without a
   harness, `init --harness`; without GitHub Actions, `gate workflow` with the command lines to
-  pass; `git add` with the written paths; `gate run`.
+  pass and, on a root with build tools, `--root .`; `git add` with the written paths; `gate run`.
 - It installs nothing and changes no manifest and no lockfile.
 
 ## How to get to it (user POV)
@@ -134,13 +141,16 @@ the written workflow equals the output of
 folder elsewhere together with a `.cursor/hooks.json` holding `[]` (every line, and both folders
 as they were), an empty folder (the line naming every manifest), a run without `--repo` and
 without a remote, and the same run after `git remote add origin`. Then, in a copy of
-`fixtures/init/detect/cargo/` with an empty `.github/workflows/ci.yml`: without `--cli` the six
-detection lines, the `--cli` refusal and `nothing was written`, and every path as it was; with
-`--repo crate` the detection lines, the `--repo` refusal and `nothing was written`, every path as
-it was; with `--cli` and the harnesses claude, codex and omp the eleven `created:` lines, the counts
-and the `hooks: claude: stop hook …; no edit hook` and `hooks: omp: stop hook …; no edit hook`
-lines, the gate rows `cargo-test=cargo test`, `skills`, `corrections`, `feature-map`, `map-drift`,
-no ratchet config, a workflow without an install step, no `hook edit` in `.claude/settings.json`,
+`fixtures/init/detect/cargo/` with a `Cargo.lock` and an empty `.github/workflows/ci.yml`: without
+`--cli` the six detection lines, the `--cli` refusal and `nothing was written`, and every path as
+it was; with `--repo crate` the detection lines, the `--repo` refusal and `nothing was written`,
+every path as it was; with `--cli` and the harnesses claude, codex and omp the eleven `created:`
+lines, the counts and the `hooks: claude: stop hook …; no edit hook` and
+`hooks: omp: stop hook …; no edit hook` lines, the gate rows `cargo-test=cargo test --locked`,
+`skills`, `corrections`, `feature-map`, `map-drift`, no ratchet config, a workflow with the
+`actions-rust-lang/setup-rust-toolchain` step and the step `Install pr/ (cargo)` running
+`cargo fetch --locked`, no npm install and no `corepack`, equal to the output of
+`gate workflow --cli … --root .` in that folder, no `hook edit` in `.claude/settings.json`,
 no `EDIT_COMMAND`, `hook edit` or `tool_result` in `.omp/hooks/pre/aletha.ts`, no `eslint`,
 `ratchet` or `baseline` in the next steps and the `AGENTS.md`, `gate run --only skills,corrections`
 green, and a second run with `11 kept`. Last, in

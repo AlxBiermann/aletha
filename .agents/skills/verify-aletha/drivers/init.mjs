@@ -467,15 +467,16 @@ function expectNoRatchet(label, dir, text) {
 }
 
 /**
- * A Cargo root without package.json: without `--cli` its six detection lines, then the refusal,
- * nothing written. With `--cli` it is set up: the cargo row and the built-ins, no ratchet, a
- * workflow without an install step; a second run keeps every path.
+ * A Cargo root (with `Cargo.lock`) without package.json: without `--cli` its six detection lines,
+ * then the refusal, nothing written. With `--cli` it is set up: the cargo row and the built-ins,
+ * no ratchet, a workflow with the Rust toolchain and no npm install; a second run keeps every path.
  */
 function driveCargoRoot() {
   const dir = makeTempDir();
   cpSync(join(FIXTURES, CARGO), dir, { recursive: true });
   mkdirSync(join(dir, ".github/workflows"), { recursive: true });
   writeFileSync(join(dir, ".github/workflows/ci.yml"), "");
+  writeFileSync(join(dir, "Cargo.lock"), "version = 4\n");
   const before = listing(dir);
   const args = ["init", "--repo", "acme/crate", "--harness", "claude,codex,omp"];
   expect("a Cargo root without package.json and without --cli is refused", args, dir, {
@@ -512,11 +513,10 @@ function driveCargoRoot() {
   const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
   const rows = checks.map(({ id, run }) => (run === undefined ? id : `${id}=${run}`)).join(", ");
   console.log(`## Cargo root: rows of .aletha/gate.json\n${rows}`);
-  if (rows !== "cargo-test=cargo test, skills, corrections, feature-map, map-drift") {
+  if (rows !== "cargo-test=cargo test --locked, skills, corrections, feature-map, map-drift") {
     throw new DriveFailure(`Cargo root: unexpected rows ${rows}`);
   }
-  const workflow = readFileSync(join(dir, WORKFLOW), "utf8");
-  if (workflow.includes("- name: Install")) throw new DriveFailure("the workflow installs");
+  expectCargoWorkflow(dir);
   if (readFileSync(join(dir, SETTINGS), "utf8").includes("hook edit")) {
     throw new DriveFailure("Claude Code got an edit hook that runs no row");
   }
@@ -528,9 +528,7 @@ function driveCargoRoot() {
     dir,
     `${out.slice(out.indexOf("next:"))}${readFileSync(join(dir, "AGENTS.md"), "utf8")}`,
   );
-  console.log(
-    "ok: no ratchet config, no install step, no edit hook, no eslint or baseline named\n",
-  );
+  console.log("ok: no ratchet config, no edit hook, no eslint or baseline named\n");
   expect(
     "the gate accepts the config; skills and corrections are green",
     ["gate", "run", "--only", "skills,corrections"],
@@ -544,6 +542,34 @@ function driveCargoRoot() {
     exit: 0,
     includes: ["init: 0 created, 0 updated, 11 kept\n"],
   });
+}
+
+/**
+ * The workflow of the Cargo root: the Rust toolchain set up and `cargo fetch --locked` in `pr/`,
+ * no npm install, and the same text as `gate workflow --root .` prints there.
+ */
+function expectCargoWorkflow(dir) {
+  const workflow = readFileSync(join(dir, WORKFLOW), "utf8");
+  const fetch =
+    "- name: Install pr/ (cargo)\n        working-directory: pr\n        run: cargo fetch --locked\n";
+  if (
+    !workflow.includes("uses: actions-rust-lang/setup-rust-toolchain@") ||
+    !workflow.includes(fetch)
+  ) {
+    throw new DriveFailure("the Cargo root's workflow does not set up Rust or fetch its crates");
+  }
+  if (/Install base\/|npm (?:ci|install)|corepack/.test(workflow)) {
+    throw new DriveFailure("the Cargo root's workflow installs npm dependencies");
+  }
+  const rendered = run(
+    "the Cargo root's workflow is what gate workflow --root . renders there",
+    ["gate", "workflow", "--cli", CLI, "--root", "."],
+    dir,
+  );
+  if (rendered.code !== 0 || rendered.out !== workflow) {
+    throw new DriveFailure(`${WORKFLOW} differs from the output of gate workflow --root .`);
+  }
+  console.log("ok: Rust set up, crates fetched, no npm install\n");
 }
 
 /** A copy of the mixed fixture (`package.json`, `package-lock.json`, `pom.xml`) plus `files`. */
