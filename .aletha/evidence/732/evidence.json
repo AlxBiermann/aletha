@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/732/P1.txt",
-      "sourceHash": "6513329f4a948e5a42ec5bfa50e97820107737a239d58d6bd353e16e05f54485",
-      "changeHash": "996256858092f3747b0cdcaefc1009c33e5cfe531840272129fd79de195a43af"
+      "sourceHash": "d1716767bea441545c4bef3780fd5f3db966c3d0c5965cba09aeed37655b51b4",
+      "changeHash": "02d11507557e5ffcca03efe34c586c88f906b80123e4e36ddbcd01dd847a45bf"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/732/P2.txt",
-      "sourceHash": "6513329f4a948e5a42ec5bfa50e97820107737a239d58d6bd353e16e05f54485",
-      "changeHash": "996256858092f3747b0cdcaefc1009c33e5cfe531840272129fd79de195a43af"
+      "sourceHash": "d1716767bea441545c4bef3780fd5f3db966c3d0c5965cba09aeed37655b51b4",
+      "changeHash": "02d11507557e5ffcca03efe34c586c88f906b80123e4e36ddbcd01dd847a45bf"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "changed nothing[\\s\\S]*drive hook-stop: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/732/P3.txt",
-      "sourceHash": "6513329f4a948e5a42ec5bfa50e97820107737a239d58d6bd353e16e05f54485",
-      "changeHash": "996256858092f3747b0cdcaefc1009c33e5cfe531840272129fd79de195a43af"
+      "sourceHash": "d1716767bea441545c4bef3780fd5f3db966c3d0c5965cba09aeed37655b51b4",
+      "changeHash": "02d11507557e5ffcca03efe34c586c88f906b80123e4e36ddbcd01dd847a45bf"
     }
   ]
 }
