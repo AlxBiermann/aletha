@@ -286,114 +286,185 @@ describe("ratchet-baseline", () => {
         check.id === "ratchet" ? { ...check, ...changes } : check,
       ),
     });
+  /** `ready` with the ratchet row running `run`, without the ratchet ESLint config by default. */
+  const row = (run: string, others: readonly string[] = []) =>
+    ratchet({ ...ready, [GATE_PATH]: gateWith({ run }) }, others);
+  /** `ready` with the ratchet rows `runs`, one per entry, ids `r0`, `r1`, … */
+  const rows = (runs: readonly string[], others: readonly string[] = []) => {
+    const planned = gate.checks.filter((check) => check.id !== "ratchet");
+    const added = runs.map((run, index) => ({ id: `r${String(index)}`, run }));
+    const texts = { ...ready, [GATE_PATH]: json({ ...gate, checks: [...planned, ...added] }) };
+    return ratchet(texts, others);
+  };
+  const VALID = '.aletha/baseline.json is valid, check "ratchet" of .aletha/gate.json';
+  const BLIND =
+    'check "ratchet" of .aletha/gate.json runs ratchet check without --eslint-json or --sarif';
+  const CONFIGS = "eslint.config.ratchet.js, eslint.config.ratchet.mjs, eslint.config.ratchet.cjs";
+  const NO_CONFIG = `check "ratchet" of .aletha/gate.json runs ratchet check with --eslint-json, but there is no ${CONFIGS} in the repository root`;
+  const SARIF = { value: 1, detail: `${VALID} runs ratchet check with --sarif` };
 
-  it("is 1 for a schema 1 baseline (counts only), as an older `aletha` wrote it", () => {
-    expect(baseline).toContain('"schema": 1');
-    expect(ratchet(ready)).toEqual({
-      value: 1,
-      detail:
-        '.aletha/baseline.json is valid, eslint.config.ratchet.mjs exists, check "ratchet" of .aletha/gate.json runs ratchet check',
-    });
+  it("is 1 for a row that reads only SARIF, without any root ESLint config", () => {
+    expect(row("pnpm exec aletha ratchet check --sarif out.sarif")).toEqual(SARIF);
+    expect(row("pnpm exec aletha ratchet check --sarif=out.sarif")).toEqual(SARIF);
+    expect(row("aletha ratchet check --sarif a.sarif --sarif=b.sarif --base origin/main")).toEqual(
+      SARIF,
+    );
+    expect(row("aletha ratchet check --files src/a.py --sarif a.sarif b.sarif")).toEqual(SARIF);
+    const produced =
+      "semgrep --sarif -o out.sarif . || true; aletha ratchet check --sarif out.sarif";
+    expect(row(produced)).toEqual(SARIF);
+    expect(row("aletha ratchet check --sarif out.sarif", ["eslint.config.ratchet.mjs"])).toEqual(
+      SARIF,
+    );
+    const measured = serializeBaseline(
+      new Map([["src/a.py", new Map([["complexity", 1]])]]),
+      new Set(),
+      new Map([["src/a.py", new Map([["complexity", [12]]])]]),
+    );
+    const texts = {
+      [BASELINE_PATH]: measured,
+      [GATE_PATH]: gateWith({ run: "ratchet check --sarif r" }),
+    };
+    expect(ratchet(texts, [])).toEqual(SARIF);
   });
 
-  it("is 1 for a schema 2 baseline with measured values, as `ratchet update --init` writes it", () => {
+  it("is 1 for a row that reads ESLint with its config, the planned rows included", () => {
+    const planned = {
+      value: 1,
+      detail: `${VALID} runs ratchet check with --eslint-json, eslint.config.ratchet.mjs exists`,
+    };
+    expect(baseline).toContain('"schema": 1');
+    expect(ratchet(ready)).toEqual(planned);
     const measured = serializeBaseline(
       new Map([["src/a.js", new Map([["complexity", 2]])]]),
       new Set(),
       new Map([["src/a.js", new Map([["complexity", [13, 11]]])]]),
     );
     expect(measured).toContain('"schema": 2');
-    expect(measured).toContain('"complexity": [13, 11]');
-    expect(ratchet({ ...ready, [BASELINE_PATH]: measured })).toEqual({
+    expect(ratchet({ ...ready, [BASELINE_PATH]: measured })).toEqual(planned);
+    expect(ratchet({ ...ready, [BASELINE_PATH]: serializeBaseline(new Map()) })).toEqual(planned);
+    expect(row("aletha ratchet check --eslint-json=r.json", ["eslint.config.ratchet.js"])).toEqual({
+      value: 1,
+      detail: `${VALID} runs ratchet check with --eslint-json, eslint.config.ratchet.js exists`,
+    });
+    const both = row("aletha ratchet check --sarif a.sarif --eslint-json r.json", [
+      "eslint.config.ratchet.cjs",
+    ]);
+    expect(both).toEqual({
+      value: 1,
+      detail: `${VALID} runs ratchet check with --eslint-json and --sarif, eslint.config.ratchet.cjs exists`,
+    });
+    for (const typescript of [false, true]) {
+      const options = { scripts: [], run: "npm run", cli: CLI, eslint: "npx eslint", typescript };
+      const texts = { ...ready, [GATE_PATH]: json(initialGateConfig(options)) };
+      expect(ratchet(texts)).toEqual(planned);
+    }
+  });
+
+  it("rejects a row without an input, naming the first such check", () => {
+    const blind = { value: 0, detail: BLIND };
+    const runs = [
+      "pnpm exec aletha ratchet check",
+      "pnpm exec aletha ratchet check --base origin/main",
+      "aletha --sarif out.sarif ratchet check",
+      "eslint --format json --output-file r.json . --eslint-json && aletha ratchet check",
+      "aletha ratchet check; echo --sarif out.sarif",
+      "aletha ratchet check && echo --sarif out.sarif",
+      "aletha ratchet check || echo --eslint-json r.json",
+      "aletha ratchet check | tee --sarif out.sarif",
+      "aletha ratchet check & echo --sarif out.sarif",
+      "aletha ratchet check\necho --sarif out.sarif",
+      "aletha ratchet check --sarif-out out.sarif",
+      "aletha ratchet check --eslint-jsonx r.json",
+      "aletha ratchet check x--sarif out.sarif",
+    ];
+    for (const run of runs) {
+      expect(row(run, [RATCHET_ESLINT_CONFIG_PATH])).toEqual(blind);
+    }
+    const fix = "run `aletha ratchet check --sarif out.sarif` by hand";
+    expect(
+      ratchet({ ...ready, [GATE_PATH]: gateWith({ run: "aletha ratchet check", fix }) }),
+    ).toEqual(blind);
+    expect(rows(["aletha ratchet check --eslint-json r.json", "aletha ratchet check"])).toEqual({
+      value: 0,
+      detail: 'check "r1" of .aletha/gate.json runs ratchet check without --eslint-json or --sarif',
+    });
+    expect(rows(["aletha ratchet check", "aletha ratchet check --sarif out.sarif"])).toEqual({
       value: 1,
       detail:
-        '.aletha/baseline.json is valid, eslint.config.ratchet.mjs exists, check "ratchet" of .aletha/gate.json runs ratchet check',
+        '.aletha/baseline.json is valid, check "r1" of .aletha/gate.json runs ratchet check with --sarif',
     });
   });
 
-  it("is 1 for a baseline without any violation and for the config as .js or .cjs", () => {
-    const empty = { ...ready, [BASELINE_PATH]: serializeBaseline(new Map()) };
-    expect(ratchet(empty).value).toBe(1);
-    expect(ratchet(ready, ["eslint.config.ratchet.js"]).value).toBe(1);
-    expect(ratchet(ready, ["eslint.config.ratchet.cjs"]).detail).toContain(
-      "eslint.config.ratchet.cjs exists",
-    );
-  });
-
-  it("rejects a tree without a baseline", () => {
-    expect(ratchet(without(ready, BASELINE_PATH))).toEqual({
-      value: 0,
-      detail: ".aletha/baseline.json: missing",
-    });
+  it("rejects an ESLint input without the ratchet ESLint config in the root", () => {
+    const missing = { value: 0, detail: NO_CONFIG };
+    expect(ratchet(ready, [])).toEqual(missing);
+    for (const others of [
+      ["eslint.config.js", "packages/a/eslint.config.ratchet.mjs"],
+      ["eslint.config.ratchet.ts"],
+      ["eslint.config.ratchet.mjs.bak", "config/eslint.config.ratchet.cjs"],
+    ]) {
+      expect(ratchet(ready, others)).toEqual(missing);
+    }
+    expect(row("aletha ratchet check --eslint-json r.json --sarif a.sarif")).toEqual(missing);
     expect(
-      ratchet(without(ready, BASELINE_PATH), [RATCHET_ESLINT_CONFIG_PATH, BASELINE_PATH]),
+      rows([
+        "aletha ratchet check --eslint-json r.json",
+        "aletha ratchet check --eslint-json s.json",
+      ]),
     ).toEqual({
       value: 0,
-      detail: ".aletha/baseline.json: its text was not read",
+      detail: NO_CONFIG.replace('"ratchet"', '"r0"'),
     });
   });
 
-  it("rejects a baseline that breaks the schema, naming the key, and one that is no JSON", () => {
-    const wrong = ratchet({ ...ready, [BASELINE_PATH]: '{"schema":3,"counts":{}}' });
-    expect(wrong.value).toBe(0);
-    expect(wrong.detail).toMatch(/^\.aletha\/baseline\.json: invalid: schema: /);
-    const uncounted = '{"schema":2,"counts":{},"values":{"src/a.js":{"complexity":[13]}}}';
-    expect(ratchet({ ...ready, [BASELINE_PATH]: uncounted })).toEqual({
-      value: 0,
-      detail:
-        '.aletha/baseline.json: invalid: values."src/a.js".complexity: expected 0 value(s), one per count of complexity in this file; found 1',
-    });
-    const unmeasured = '{"schema":2,"counts":{"src/a.js":{"complexity":1}},"values":{}}';
-    expect(ratchet({ ...ready, [BASELINE_PATH]: unmeasured })).toEqual({
-      value: 0,
-      detail:
-        '.aletha/baseline.json: invalid: values."src/a.js".complexity: complexity has a count in this file and no measured values',
-    });
-    const mixed = '{"schema":1,"counts":{},"values":{}}';
-    expect(ratchet({ ...ready, [BASELINE_PATH]: mixed }).detail).toBe(
-      ".aletha/baseline.json: invalid: values: a schema 1 baseline holds no measured values; they need schema 2",
-    );
-    const broken = ratchet({ ...ready, [BASELINE_PATH]: '{\n  "schema": 1,\n' });
-    expect(broken.value).toBe(0);
-    expect(broken.detail).toMatch(/^\.aletha\/baseline\.json: not valid JSON \([^\n]+\)$/);
-  });
-
-  it("rejects a tree without the ratchet ESLint config in its root", () => {
-    const detail =
-      "no eslint.config.ratchet.js, eslint.config.ratchet.mjs, eslint.config.ratchet.cjs in the repository root";
-    expect(ratchet(ready, [])).toEqual({ value: 0, detail });
-    expect(ratchet(ready, ["eslint.config.js", "packages/a/eslint.config.ratchet.mjs"])).toEqual({
-      value: 0,
-      detail,
-    });
-    expect(ratchet(ready, ["eslint.config.ratchet.ts"]).value).toBe(0);
-  });
-
-  it("rejects a gate config whose ratchet row runs another command (the script without its check)", () => {
-    const run =
-      'node "$ALETHA_GATE_JUDGE/tools/gate/checks/ratchet.mjs" --root "$ALETHA_GATE_ROOT"';
-    expect(ratchet({ ...ready, [GATE_PATH]: gateWith({ run }) })).toEqual({
+  it("rejects an invalid baseline or no ratchet row, also for a row that reads only SARIF", () => {
+    const sarif = { ...ready, [GATE_PATH]: gateWith({ run: "aletha ratchet check --sarif r" }) };
+    for (const texts of [ready, sarif]) {
+      expect(ratchet(without(texts, BASELINE_PATH))).toEqual({
+        value: 0,
+        detail: ".aletha/baseline.json: missing",
+      });
+      expect(ratchet(without(texts, BASELINE_PATH), [BASELINE_PATH])).toEqual({
+        value: 0,
+        detail: ".aletha/baseline.json: its text was not read",
+      });
+      const wrong = ratchet({ ...texts, [BASELINE_PATH]: '{"schema":3,"counts":{}}' });
+      expect(wrong.value).toBe(0);
+      expect(wrong.detail).toMatch(/^\.aletha\/baseline\.json: invalid: schema: /);
+      const unmeasured = '{"schema":2,"counts":{"src/a.js":{"complexity":1}},"values":{}}';
+      expect(ratchet({ ...texts, [BASELINE_PATH]: unmeasured })).toEqual({
+        value: 0,
+        detail:
+          '.aletha/baseline.json: invalid: values."src/a.js".complexity: complexity has a count in this file and no measured values',
+      });
+      const broken = ratchet({ ...texts, [BASELINE_PATH]: '{\n  "schema": 1,\n' });
+      expect(broken.detail).toMatch(/^\.aletha\/baseline\.json: not valid JSON \([^\n]+\)$/);
+      expect(ratchet(without(texts, GATE_PATH)).detail).toBe(".aletha/gate.json: missing");
+      expect(ratchet({ ...texts, [GATE_PATH]: '{"schema":1}' }).detail).toMatch(
+        /^\.aletha\/gate\.json: invalid: checks: /,
+      );
+    }
+    const noRow = {
       value: 0,
       detail: '.aletha/gate.json: no check whose run holds "ratchet check"',
-    });
-  });
-
-  it("rejects `ratchet check` only in a check's fix text, and as part of other words", () => {
-    const fix = "run `pnpm exec aletha ratchet check --eslint-json report.json` by hand";
-    expect(ratchet({ ...ready, [GATE_PATH]: gateWith({ run: "pnpm run lint", fix }) }).value).toBe(
-      0,
-    );
-    for (const run of ["pnpm exec aletha ratchet checker", "./myratchet check", "ratchet  check"]) {
-      expect(ratchet({ ...ready, [GATE_PATH]: gateWith({ run }) }).value).toBe(0);
+    };
+    const script =
+      'node "$ALETHA_GATE_JUDGE/tools/gate/checks/ratchet.mjs" --sarif r --root "$ALETHA_GATE_ROOT"';
+    for (const run of [
+      script,
+      "pnpm exec aletha ratchet checker --sarif r",
+      "./myratchet check --sarif r",
+      "ratchet  check --sarif r",
+      "aletha;ratchet check --sarif r",
+    ]) {
+      expect(row(run, [RATCHET_ESLINT_CONFIG_PATH])).toEqual(noRow);
     }
-    expect(ratchet({ ...ready, [GATE_PATH]: gateWith({ run: "ratchet check" }) }).value).toBe(1);
-  });
-
-  it("rejects a gate config that is missing or breaks the schema", () => {
-    expect(ratchet(without(ready, GATE_PATH)).detail).toBe(".aletha/gate.json: missing");
-    const wrong = ratchet({ ...ready, [GATE_PATH]: '{"schema":1}' });
-    expect(wrong.value).toBe(0);
-    expect(wrong.detail).toMatch(/^\.aletha\/gate\.json: invalid: checks: /);
+    const fix = "run `aletha ratchet check --sarif out.sarif` by hand";
+    expect(row("pnpm run lint")).toEqual(noRow);
+    expect(ratchet({ ...ready, [GATE_PATH]: gateWith({ run: "pnpm run lint", fix }) }, [])).toEqual(
+      noRow,
+    );
   });
 });
 
@@ -683,7 +754,10 @@ describe("signalPaths", () => {
       ".github/workflows/aletha.yml": renderGateWorkflow({ cli: CLI }),
       [QUEUE_PATH]: `${entry("loose-parse", "gate:lint")}\n`,
       [BASELINE_PATH]: serializeBaseline(new Map()),
-      [GATE_PATH]: json({ schema: 1, checks: [{ id: "ratchet", run: `${CLI} ratchet check` }] }),
+      [GATE_PATH]: json({
+        schema: 1,
+        checks: [{ id: "ratchet", run: `${CLI} ratchet check --sarif r.sarif` }],
+      }),
     };
     for (const harness of STOP_HOOK_HARNESSES) {
       const plan = planStopHook({ harness, cli: CLI, existing: null });

@@ -31,7 +31,7 @@ export const SIGNAL_LIMITS: Readonly<Record<RepoSignal, string>> = {
   "verified-features":
     "does not show which revision of the app the recorded run drove, that the feature still passes, or that the command wrote the record (a record written by hand with the right hashes passes)",
   "ratchet-baseline":
-    "does not show which rules or presets the ESLint config applies (it is code and is never run), that the row's command really reaches `aletha ratchet check`, or that the baseline came from a lint run of this tree",
+    "does not show which rules or presets the ESLint config applies (it is code and is never run), which tool writes the SARIF file or that any linter in the row produces the named report (the flag is matched in the text, the producer is not judged), that the row's command really reaches `aletha ratchet check`, or that the baseline came from a lint run of this tree",
   "stop-hooks":
     "does not show that anyone uses the harness, that it loads project hooks on a developer's machine (trust prompts, hooks switched off), that the command resolves there, or that a session was ever held by the gate",
   "gate-workflows":
@@ -47,30 +47,85 @@ const RATCHET_ESLINT_CONFIGS = ["js", "mjs", "cjs"].map(
   (ending) => `eslint.config.ratchet.${ending}`,
 );
 
-/** `ratchet check` as a command line holds it: the two words, blanks or the line's ends around. */
-const RATCHET_CHECK = /(?:^|\s)ratchet check(?:\s|$)/;
+/** `ratchet check` as a command holds it: a blank or the start before, a blank, `;`, `&`, `|` or the end after. */
+const RATCHET_CHECK = /(?:^|\s)ratchet check(?=[\s;&|]|$)/g;
+
+/** The report flags of `ratchet check`, each a word of its own: a blank before, a blank or `=` after. */
+const RATCHET_INPUTS = [
+  { flag: "--eslint-json", word: /\s--eslint-json(?:[\s=]|$)/ },
+  { flag: "--sarif", word: /\s--sarif(?:[\s=]|$)/ },
+] as const;
+
+/** The text of the simple command that starts at `from`: up to the next `;`, `&`, `|` or line end. */
+function simpleCommand(run: string, from: number): string {
+  const end = run.slice(from).search(/[;&|\r\n]/);
+  return end === -1 ? run.slice(from) : run.slice(from, from + end);
+}
 
 /**
- * 1 when the three files of baseline mode are there, else 0: `.aletha/baseline.json` that
- * `parseBaseline` accepts, a root `eslint.config.ratchet.js`, `.mjs` or `.cjs` (it is code: only
- * its name is looked at), and `.aletha/gate.json` that `parseGateConfig` accepts with a check
- * whose `run` holds `ratchet check`.
+ * The flags of `RATCHET_INPUTS` that follow `ratchet check` in one of its simple commands of
+ * `run`, or null when `run` does not hold `ratchet check`.
+ */
+function ratchetInputs(run: string): string[] | null {
+  const commands = [...run.matchAll(RATCHET_CHECK)].map((match) =>
+    simpleCommand(run, match.index + match[0].length),
+  );
+  if (commands.length === 0) return null;
+  return RATCHET_INPUTS.filter(({ word }) => commands.some((text) => word.test(text))).map(
+    ({ flag }) => flag,
+  );
+}
+
+/** A check whose `run` holds `ratchet check`, with the inputs that follow it. */
+interface RatchetRow {
+  id: string;
+  inputs: readonly string[];
+}
+
+/** The detail of a row that does not count; every row given reads no input or `--eslint-json`. */
+function rowProblem(row: RatchetRow): string {
+  const check = `check "${row.id}" of ${GATE_CONFIG_PATH} runs ratchet check`;
+  if (row.inputs.length === 0) return `${check} without --eslint-json or --sarif`;
+  const configs = RATCHET_ESLINT_CONFIGS.join(", ");
+  return `${check} with --eslint-json, but there is no ${configs} in the repository root`;
+}
+
+/** The detail of a row that counts: the check, its inputs and the config where one was needed. */
+function rowDetail(row: RatchetRow, config: string | undefined): string {
+  const inputs = row.inputs.join(" and ");
+  const read = `check "${row.id}" of ${GATE_CONFIG_PATH} runs ratchet check with ${inputs}`;
+  const needed = row.inputs.includes("--eslint-json") && config !== undefined;
+  return `${BASELINE_PATH} is valid, ${read}${needed ? `, ${config} exists` : ""}`;
+}
+
+/**
+ * 1 when `.aletha/baseline.json` passes `parseBaseline` and `.aletha/gate.json` passes
+ * `parseGateConfig` with a check whose `run` holds `ratchet check` followed, in the same simple
+ * command, by `--eslint-json` or `--sarif` (no shell is parsed); where that row reads
+ * `--eslint-json`, a root `eslint.config.ratchet.js`, `.mjs` or `.cjs` must exist too (it is
+ * code: only its name is looked at). At 0 the detail names the first reason.
  */
 function ratchetBaseline(tree: Tree): SignalResult {
   const baseline = readJson(tree, BASELINE_PATH, parseBaseline);
   if (!baseline.ok) return none(baseline.detail);
-  const config = RATCHET_ESLINT_CONFIGS.find((path) => tree.has(path));
-  if (config === undefined) {
-    return none(`no ${RATCHET_ESLINT_CONFIGS.join(", ")} in the repository root`);
-  }
   const gate = readJson(tree, GATE_CONFIG_PATH, parseGateConfig);
   if (!gate.ok) return none(gate.detail);
-  const row = gate.value.checks.find((check) => "run" in check && RATCHET_CHECK.test(check.run));
-  if (row === undefined) {
+  const rows: RatchetRow[] = gate.value.checks.flatMap((check) => {
+    const inputs = "run" in check ? ratchetInputs(check.run) : null;
+    return inputs === null ? [] : [{ id: check.id, inputs }];
+  });
+  const [first] = rows;
+  if (first === undefined) {
     return none(`${GATE_CONFIG_PATH}: no check whose run holds "ratchet check"`);
   }
-  const detail = `${BASELINE_PATH} is valid, ${config} exists, check "${row.id}" of ${GATE_CONFIG_PATH} runs ratchet check`;
-  return { value: 1, detail };
+  const config = RATCHET_ESLINT_CONFIGS.find((path) => tree.has(path));
+  const counted = rows.find(
+    ({ inputs }) =>
+      inputs.length > 0 && (config !== undefined || !inputs.includes("--eslint-json")),
+  );
+  if (counted !== undefined) return { value: 1, detail: rowDetail(counted, config) };
+  const blind = rows.find(({ inputs }) => inputs.length === 0);
+  return none(rowProblem(blind ?? first));
 }
 
 /** Why the hook file of `harness` does not count, or null when it holds the stop command. */
