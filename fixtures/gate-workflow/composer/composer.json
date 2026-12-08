@@ -1,0 +1,6 @@
+{
+  "name": "aletha/gate-workflow",
+  "require": {
+    "php": ">=8.2"
+  }
+}

@@ -196,13 +196,13 @@ describe("renderGateWorkflow with build tools", () => {
   it("adds no step for a build tool without a toolchain row, nor for none", () => {
     const plain = renderGateWorkflow({ cli: CLI, install: INSTALL });
     expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: [] })).toBe(plain);
-    expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: ["uv", "composer"] })).toBe(
+    expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: ["uv", "pip"] })).toBe(
       plain,
     );
     expect(renderGateWorkflow({ cli: CLI, buildTools: ALL, rootEntries: ["go.mod"] })).toBe(
       renderGateWorkflow({
         cli: CLI,
-        buildTools: ["gradle", "cargo", "go"],
+        buildTools: ["gradle", "cargo", "composer", "go"],
         rootEntries: ["go.mod"],
       }),
     );
@@ -309,6 +309,64 @@ describe("renderGateWorkflow with build tools", () => {
       ...SETUP_RUST,
       ...SETUP_GO,
       ...LOCKED_FETCH,
+      GATE,
+    ]);
+  });
+
+  const setupPhp = (versionFile: string[]) => [
+    "      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0",
+    "        with:",
+    ...versionFile,
+    "          coverage: none",
+    "          github-token: ''",
+    "        env:",
+    "          COMPOSER_PROJECT_DIR: pr",
+  ];
+  const VERSION_FILE = ["          php-version-file: pr/.php-version"];
+  const COMPOSER_INSTALL = [
+    "      - name: Install pr/ (composer)",
+    "        working-directory: pr",
+    "        run: composer install --no-interaction --no-progress --no-scripts --no-plugins",
+  ];
+
+  it("composer row: sets up php from pr/.php-version only when the root has one; installs without scripts and plugins only with composer.lock", () => {
+    const cases: [string[], string[], string[]][] = [
+      [["composer.json", "composer.lock", ".php-version"], VERSION_FILE, COMPOSER_INSTALL],
+      // setup-php fails on a named file that is missing; without one it reads COMPOSER_PROJECT_DIR.
+      [["composer.json", "composer.lock"], [], COMPOSER_INSTALL],
+      // `composer install` without a lockfile would write `pr/composer.lock`.
+      [["composer.json", ".php-version"], VERSION_FILE, []],
+      [["composer.json"], [], []],
+    ];
+    for (const [rootEntries, versionFile, composerInstall] of cases) {
+      const options = { cli: CLI, buildTools: ["composer"], rootEntries };
+      expect(nodeToGate(renderGateWorkflow({ ...options, install: INSTALL }))).toEqual([
+        "          node-version: 24",
+        ...setupPhp(versionFile),
+        ...install("base"),
+        ...install("pr"),
+        ...composerInstall,
+        GATE,
+      ]);
+      expect(nodeToGate(renderGateWorkflow(options))).toEqual([
+        "          node-version: 24",
+        ...setupPhp(versionFile),
+        ...composerInstall,
+        GATE,
+      ]);
+    }
+  });
+
+  it("puts php between rust and Go, in table order; cargo and composer install in pr/", () => {
+    const rootEntries = ["go.mod", "Cargo.toml", "Cargo.lock", "composer.json", "composer.lock"];
+    const buildTools = ["go", "composer", "cargo"];
+    expect(nodeToGate(renderGateWorkflow({ cli: CLI, buildTools, rootEntries }))).toEqual([
+      "          node-version: 24",
+      ...SETUP_RUST,
+      ...setupPhp([]),
+      ...SETUP_GO,
+      ...LOCKED_FETCH,
+      ...COMPOSER_INSTALL,
       GATE,
     ]);
   });

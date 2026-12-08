@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 711,
+  "reviewer": "omp task Review711",
+  "changedHash": "df098446d0057d008b5f9bc6a54a056ec4b604f68bd672173745d3b3a12d5668",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/711/summary.md",
+      "line": 21,
+      "summary": "The summary cites actions/runner#924 as proof that an explicit empty input replaces an action's default, but that open issue covers something else (an absent input with no default still gets an empty INPUT_ variable). The claim itself holds: the runner's src/Runner.Worker/ActionRunner.cs applies a default only `if (!inputs.ContainsKey(key))`. Cite that source here and at line 31 instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 19,
+      "summary": "The doc says `.php-version` 'holds one version (`8.3`, `8.3.12`, `8.x`, `latest`, optionally after `php `); anything else fails the job', which is wrong at the pin. setup-php's VERSION_INPUT_REGEX also accepts `lowest|highest|nightly|master|pre|pre-installed` and a bare major such as `8`, allows a trailing `# comment`, and uses the first matching line of a multi-line file. List the full grammar or point to `validatePHPVersionInput` in src/utils.ts; summary.md:25 has the same text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/711/criteria.json",
+      "line": null,
+      "summary": "The frozen criteria still hold the old P1/P2 claims (no `only when` and no empty `github-token`), while the issue and evidence.json have the new ones. Ship with `ship --criteria-changed` so the change is recorded, not hand-edited (checklist 13).",
+      "resolution": "fixed"
+    }
+  ]
+}

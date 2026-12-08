@@ -123,6 +123,8 @@ interface Toolchain {
   readonly action: string;
   /** Its `with:` inputs, `<key>: <value>`, from the root's names; no cache it makes is on. */
   readonly with: (entries: ReadonlySet<string>) => readonly string[];
+  /** Its `env:`, `<key>: <value>`; never a token. None: no `env:` block. */
+  readonly env?: readonly string[];
   /** The command that downloads the dependencies in `pr/`, from the root's names; null: none. */
   readonly install: (entries: ReadonlySet<string>) => string | null;
 }
@@ -166,7 +168,26 @@ const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain | null>> = {
   uv: null,
   poetry: null,
   pip: null,
-  composer: null,
+  composer: {
+    // The version comes from `pr/.php-version` when the root has one; without it the action reads
+    // `COMPOSER_PROJECT_DIR`'s `composer.lock` (`platform-overrides.php`), then its
+    // `composer.json` (`config.platform.php`), else latest. `php-version-file` names a file that
+    // must exist: the action fails the job on a missing one. `github-token` is emptied: by default
+    // the action writes the job's token into `~/.composer/auth.json`, where every later step of
+    // `judge` could read it. Composer comes by default (no `tools` input). Without
+    // `composer.lock` no install: it would resolve and write `pr/composer.lock`.
+    action: "shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0",
+    with: (entries) => [
+      ...(entries.has(".php-version") ? ["php-version-file: pr/.php-version"] : []),
+      "coverage: none",
+      "github-token: ''",
+    ],
+    env: ["COMPOSER_PROJECT_DIR: pr"],
+    install: (entries) =>
+      entries.has("composer.lock")
+        ? "composer install --no-interaction --no-progress --no-scripts --no-plugins"
+        : null,
+  },
   go: {
     // No install command: `go mod download` adds missing `go.sum` lines (Go 1.24, also under
     // `GOFLAGS=-mod=readonly`), so the gate would judge a tree the pull request does not hold. The
@@ -201,6 +222,14 @@ interface ToolchainSteps {
   readonly installs: readonly string[];
 }
 
+/** The setup step of `row`: its pinned action, `with:` inputs and `env:`. */
+function setupStep(row: Toolchain, entries: ReadonlySet<string>): string[] {
+  const inputs = row.with(entries).map((input) => `          ${input}`);
+  const env =
+    row.env === undefined ? [] : ["        env:", ...row.env.map((v) => `          ${v}`)];
+  return [`      - uses: ${row.action}`, "        with:", ...inputs, ...env];
+}
+
 /** The steps for `buildTools`, in table order; one setup step per distinct action. */
 function toolchainSteps(
   buildTools: readonly string[],
@@ -215,8 +244,7 @@ function toolchainSteps(
     if (row === null) continue;
     if (!actions.has(row.action)) {
       actions.add(row.action);
-      const inputs = row.with(entries).map((input) => `          ${input}`);
-      setups.push(`      - uses: ${row.action}`, "        with:", ...inputs);
+      setups.push(...setupStep(row, entries));
     }
     const command = row.install(entries);
     if (command === null) continue;
