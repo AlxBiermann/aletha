@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 730,
+  "hash": "f3453842d6233b45f3479c169ee5df1f09af4e37b201e748e1eea5feb833c4c7",
+  "criteria": "- [ ] **P1** The initial policy protects both files: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t \"python\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

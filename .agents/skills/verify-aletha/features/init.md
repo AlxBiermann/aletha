@@ -44,6 +44,7 @@ status: verified
   root without `package.json` no gate row has an `edit` command, so Claude Code and omp get the
   stop hook only:
   `hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files`.
+- Claude Code's file and the omp module hold the session-start hook too, with or without an edit hook (#733): a `SessionStart` group without a matcher (timeout 30) running `<cli> hook start --harness claude`, and `session_start` and `session_switch` handlers running `<cli> hook start --harness omp`; the `hooks:` lines stay as they are.
 - The written gate config gives only the `ratchet` row an `edit` command, the one the edit hook
   runs: of the edited files it keeps those the ratchet config judges (its extensions, the
   TypeScript ones only in a TypeScript repository, outside `node_modules`, `dist`, `build`, `out`,
@@ -71,8 +72,11 @@ status: verified
   of a planned file; its target is printed with control characters escaped. A new file and the
   link are created exclusively and an existing file is opened without following a link.
 - Refused after the detection lines, one `init:` line each, then `init: nothing was written`,
-  exit 1: a `--harness` name that is none of the four, a `--cli` that is blank or has more than
-  one line, a `--repo` that is not an owner and a name with one slash, and no `--cli` on a root
+  exit 1: a `--harness` name that is none of the four, a `--cli` that is blank or holds a C0 or
+  C1 control character (line breaks, NEL, ESC, TAB, NUL) or a line or paragraph separator (core's
+  `isCliLine`), a `--repo` that is not `<owner>/<repo>` of letters, digits, `_`, `.` and `-` or
+  has a `.` or `..` part (core's `isRepoName`; both rules are also those of
+  `.aletha/installed.json`'s `inputs`), and no `--cli` on a root
   without `package.json`:
   `init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"`.
   What the detection refuses (no manifest, two managers' lockfiles and the rest of `init-detect`)
@@ -131,7 +135,10 @@ report names `ratchet` red. Both hook files hold the stop and the edit command (
 `Stop` and `PostToolUse` with matcher and timeout, the omp module's `STOP_COMMAND` and
 `EDIT_COMMAND` lines and its `tool_result` handler), and the written Claude Code edit command, run
 with a `PostToolUse` payload for `package.json`, exits 0 without output: the `ratchet` row's
-`edit` leaves out a file its config does not judge. The rows of the written `.aletha/gate.json`
+`edit` leaves out a file its config does not judge. Both hook files hold the start hook too: in
+`.claude/settings.json` a `SessionStart` group without a matcher, timeout 30, running
+`<cli> hook start --harness claude`, and in the omp module the `START_COMMAND` line and its
+`session_start` and `session_switch` handlers. The rows of the written `.aletha/gate.json`
 with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 12 kept` and leaves the
 work tree without a difference. Then on `next` with an `AGENTS.md`, the hook file of
 `fixtures/init/hooks/` and an empty workflow file: `AGENTS.md` is kept with the text to add, the
@@ -151,7 +158,8 @@ lines, the counts and the `hooks: claude: stop hook …; no edit hook` and
 `actions-rust-lang/setup-rust-toolchain` step and the step `Install pr/ (cargo)` running
 `cargo fetch --locked`, no npm install and no `corepack`, equal to the output of
 `gate workflow --cli … --root .` in that folder, no `hook edit` in `.claude/settings.json`,
-no `EDIT_COMMAND`, `hook edit` or `tool_result` in `.omp/hooks/pre/aletha.ts`, no `eslint`,
+no `EDIT_COMMAND`, `hook edit` or `tool_result` in `.omp/hooks/pre/aletha.ts`, the same start
+hook in both files, no `eslint`,
 `ratchet` or `baseline` in the next steps and the `AGENTS.md`, `gate run --only skills,corrections`
 green, and a second run with `11 kept`. Last, in
 copies of `fixtures/init/detect/mixed/`

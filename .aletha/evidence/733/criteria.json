@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 733,
+  "hash": "9500105e442eb05f182135017c6f0c71f5cb7a6bf7690a9ff8aa0909b10fd7ff",
+  "criteria": "- [ ] **P1** The plan adds the `SessionStart` entry to a fresh and to an existing Claude Code file, keeps a file that already has it byte for byte, moves an earlier entry to the new command line, and refuses a `SessionStart` that is no list: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-hooks.test.ts -t \"start\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The planned Claude Code command and the planned omp module's `session_start` handler, run in a git copy of `fixtures/hook/repo`, write the session's start record, and a planned omp start handler whose command fails still lets the session go on: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/hooks-plan.test.ts -t \"start\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

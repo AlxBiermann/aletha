@@ -7,11 +7,15 @@ covers:
   - "packages/cli/src/hook/index.ts"
   - "packages/cli/src/hook/hook.test.ts"
   - "packages/cli/src/hook/usage*"
+  - "packages/cli/src/hook/start*"
+  - "packages/cli/src/hook/fingerprint*"
+  - "packages/cli/src/hook/untouched.test.ts"
   - "packages/core/src/stop-guard*"
+  - "packages/core/src/session-start*"
   - "fixtures/hook/repo/**"
   - "fixtures/hook/input/**"
   - "fixtures/usage/**"
-last_verified: 2026-12-05
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -110,13 +114,51 @@ status: verified
   `hook stop: token usage not recorded: line 1: not JSON`, the verdict unchanged. The hook module
   exports this recording (`recordUsage`) for `aletha usage record` (#640), which records a ticket's
   sessions the same way without a stop.
-- Case table (`packages/cli/src/hook/hook.test.ts` proves every row; the driver drives the rows
-  marked "driven"):
+- Session start (#731, `docs/architecture/session-start.md`): `aletha hook start --harness claude|omp`
+  is the hook a harness calls when a session starts. It reads `session_id` from stdin (Claude
+  Code's `SessionStart` also sends `source`: `startup`, `resume`, `clear`, `compact`; omp's
+  extension sends `{"session_id": …}` from `session_start` and `session_switch`) and writes
+  `.aletha/.cache/sessions/<sha256 of the id>.json` = `{"session":"<id>","fingerprint":"<64 hex>"}`
+  under the work tree's top level. The first record of an id wins: a later start of the same id,
+  whatever its `source`, keeps it; an invalid record or one of another id
+  (`parseSessionStart(text, session)` reads either as none) is replaced. The fingerprint
+  (`workTreeFingerprint`, `packages/cli/src/hook/fingerprint.ts`) is sha256 over the branch
+  (`detached` without one), HEAD's oid (`unborn` before the first commit), each entry of
+  `git status --porcelain=v2 -z --untracked-files=all` and what the work tree holds at every path
+  it names (absent, a symlink's target, a file's executable bit and content hash, or `other` for a
+  directory). Left out: git-ignored files, `.aletha/.cache/` (its paths dropped from the status in
+  code, not by a pathspec; a rename into it still counts as the deletion of its original) and
+  edits inside an untracked nested repository or a submodule. git runs without
+  `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_*_PATHSPECS` and kin. Exit 0 with empty
+  stdout every time; no session id (`hook start: stdin names no session_id; nothing recorded`), no
+  git work tree (`hook start: the working directory is not in a git work tree; nothing recorded`),
+  a symlink on the record's folder (`hook start: .aletha/.cache is a symlink; nothing recorded`),
+  a file that cannot be read (`hook start: EACCES; nothing recorded`) or a write failure
+  (`hook start: cannot write <path> (<code>); nothing recorded`) record nothing. A missing or
+  unknown `--harness` is a usage error naming `claude, omp` (exit 1);
+  `packages/cli/src/hook/start.test.ts`, `fingerprint.test.ts` and
+  `packages/core/src/session-start.test.ts` prove the cases.
+- A session that changed nothing (#732, `docs/architecture/session-start.md`): on a ticket branch
+  without its `blocked-<N>` marker the stop hook first reads the record of the stop's session
+  (`session` of the stop input, any codec). When it is there, valid for that id, and the work
+  tree's fingerprint now equals the recorded one, the stop is allowed in the harness's allow format
+  with the stderr line
+  `hook stop: this session changed nothing in the work tree since it started, so the gate of #<N> is left to the session working on it; the stop goes through.`:
+  the gate does not run, the loop guard's state is neither saved nor removed (it may be the
+  working session's), and no usage line is recorded for ticket N. The fingerprint is taken before
+  anything is recorded, since the usage file is in the work tree. No session id, no record, an
+  invalid record or another id's, any difference in the fingerprint (whoever made it), and a
+  fingerprint that cannot be taken (git fails, a listed file cannot be read) are gated as before.
+  A session that changed files and changed them back is untouched.
+- Case table (`packages/cli/src/hook/hook.test.ts` proves every row, `untouched.test.ts` the
+  rows of a recorded session; the driver drives the rows marked "driven"):
 
   | Case                                                                             | Verdict                                                                                                                                                        |
   | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
   | not a ticket branch, detached HEAD (driven)                                      | allow; the gate does not run; state untouched                                                                                                                  |
   | ticket branch with its `blocked-<N>` marker (driven)                             | allow                                                                                                                                                          |
+  | the stop's session has a start record and the fingerprint is unchanged (driven)  | allow; stderr note; the gate does not run; state untouched; no usage line                                                                                      |
+  | that session changed the tree (driven), or no session id, record or valid record | gated as the other rows say                                                                                                                                    |
   | gate green (driven)                                                              | allow; state removed                                                                                                                                           |
   | gate red, also checks timed out or not run in the budget (driven)                | block with the report; loop guard (red driven)                                                                                                                 |
   | budget cut off, every red check timed out or not run (driven)                    | allow; stderr names those checks; state untouched, no round counted                                                                                            |
@@ -254,7 +296,13 @@ on stderr, and the state file still reads `blocks` 1; `red-cut-off.json` then bl
 stop with `red-first`'s output and `waits` timed out, counted as round 1. Last, with a copy of
 `fixtures/usage/claude-transcript.jsonl` named as `transcript_path`, a green stop on the ticket
 branch writes one line to `.aletha/evidence/7/usage.jsonl` (two models, opus first), and a second
-stop of the same session adds none.
+stop of the same session adds none. Then `hook start`: Claude Code's `SessionStart` input
+(`session_id` `s-start`, `source` `startup`) exits 0 with empty stdout and stderr and writes one
+record of `s-start` with a 64-hex fingerprint; after an edit of the tracked `red.json`, the same
+session's `resume` and omp's `{"session_id":"s-start"}` leave that record byte for byte; `{}` says
+`hook start: stdin names no session_id; nothing recorded` and an empty temp directory says
+`hook start: the working directory is not in a git work tree; nothing recorded`, both on stderr
+with empty stdout, and the copy still holds one record.
 
 ## Gotchas
 

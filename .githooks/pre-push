@@ -6,11 +6,22 @@ while read -r _local_ref local_sha remote_ref _remote_sha; do
     echo "pre-push: pushing to main is blocked. Finish ticket work with: node tools/ticket.mjs ship" >&2
     exit 1
   fi
+  # Deletions publish nothing.
   case "$local_sha" in
-    *[!0]*) publishes=1 ;;
+    *[!0]*) ;;
+    *) continue ;;
   esac
+  # A tag on a commit already on origin/main publishes nothing CI has not judged there (#669).
+  case "$remote_ref" in
+    refs/tags/*)
+      if git merge-base --is-ancestor "$local_sha" refs/remotes/origin/main 2>/dev/null; then
+        continue
+      fi
+      ;;
+  esac
+  publishes=1
 done
-# Deletions and up-to-date pushes publish nothing.
+# Deletions, up-to-date pushes and tags on main's commits publish nothing.
 [ "$publishes" = 1 ] || exit 0
 # In a linked worktree git exports GIT_DIR to hooks; tests that run git in temp dirs must not see it.
 # The list includes GIT_CONFIG_COUNT.

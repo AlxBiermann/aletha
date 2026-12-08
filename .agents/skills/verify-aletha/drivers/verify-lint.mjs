@@ -162,10 +162,12 @@ const CASES = [
     ],
   ],
   [
-    "protected names of other ecosystems: pyproject.toml, Cargo.lock, .golangci.yml",
+    "protected names of other ecosystems: pyproject.toml, uv.toml, poetry.toml, Cargo.lock, .golangci.yml",
     (s) => {
       writeFileSync(join(s, "pyproject.toml"), "[project]\n");
+      writeFileSync(join(s, "uv.toml"), 'required-version = ">=0.9"\n');
       mkdirSync(join(s, "references"));
+      writeFileSync(join(s, "references/poetry.toml"), "[virtualenvs]\nin-project = true\n");
       writeFileSync(join(s, "references/Cargo.lock"), "version = 3\n");
       writeFileSync(join(s, "references/.golangci.yml"), "linters: {}\n");
     },
@@ -173,6 +175,8 @@ const CASES = [
       `verify-ok/pyproject.toml: ${PROTECTED}; the skill runs with the repo's own dependencies`,
       `verify-ok/references/.golangci.yml: ${PROTECTED}; the skill is plain .mjs under the repo's own config`,
       `verify-ok/references/Cargo.lock: ${PROTECTED}; the skill runs with the repo's own dependencies`,
+      `verify-ok/references/poetry.toml: ${PROTECTED}; the skill runs with the repo's own dependencies`,
+      `verify-ok/uv.toml: ${PROTECTED}; the skill runs with the repo's own dependencies`,
     ],
   ],
 ];

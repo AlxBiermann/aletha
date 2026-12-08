@@ -39,8 +39,10 @@ interface Shape {
   readonly event: string;
   /** The stop-list item for `command`, with a timeout unless `timeout` is null. */
   readonly item: (command: string, timeout?: number | null) => object;
-  /** The file with only that harness's Aletha entry. */
+  /** The file with only that harness's Aletha entries. */
   readonly fresh: (command: string) => object;
+  /** The hook lists besides the stop list that the planner adds with `CLI`, by event. */
+  readonly rest: object;
 }
 
 function handler(command: string, timeout: number | null, typed: boolean): object {
@@ -51,24 +53,31 @@ function handler(command: string, timeout: number | null, typed: boolean): objec
   };
 }
 
-function grouped(path: string): Shape {
+/** The `SessionStart` group `planStopHook` writes for Claude Code with `cli`. */
+const startGroup = (cli = CLI, timeout = 30) => ({
+  hooks: [{ type: "command", command: `${cli} hook start --harness claude`, timeout }],
+});
+
+function grouped(path: string, rest: object): Shape {
   const item = (command: string, timeout: number | null = TIMEOUT) => ({
     hooks: [handler(command, timeout, true)],
   });
-  return { path, event: "Stop", item, fresh: (command) => ({ hooks: { Stop: [item(command)] } }) };
+  const fresh = (command: string) => ({ hooks: { Stop: [item(command)], ...rest } });
+  return { path, event: "Stop", item, fresh, rest };
 }
 
 const cursorItem = (command: string, timeout: number | null = TIMEOUT) =>
   handler(command, timeout, false);
 
 const SHAPES: Readonly<Record<JsonHarness, Shape>> = {
-  claude: grouped(".claude/settings.json"),
-  codex: grouped(".codex/hooks.json"),
+  claude: grouped(".claude/settings.json", { SessionStart: [startGroup()] }),
+  codex: grouped(".codex/hooks.json", {}),
   cursor: {
     path: ".cursor/hooks.json",
     event: "stop",
     item: cursorItem,
     fresh: (command) => ({ version: 1, hooks: { stop: [cursorItem(command)] } }),
+    rest: {},
   },
 };
 
@@ -84,6 +93,9 @@ describe.each(JSON_HARNESSES)("planStopHook: %s", (harness) => {
   const shape = SHAPES[harness];
   const command = `${CLI} hook stop --harness ${harness}`;
   const foreign = shape.item("./scripts/notify.sh", null);
+  /** A file whose stop list is `list`, with the planner's other entries already there. */
+  const withList = (list: object[]) =>
+    json({ version: 1, hooks: { [shape.event]: list, ...shape.rest } });
 
   it("new file: only the Aletha entry, two-space JSON with a final newline", () => {
     expect(planStopHook({ harness, cli: CLI, existing: null })).toEqual({
@@ -109,7 +121,10 @@ describe.each(JSON_HARNESSES)("planStopHook: %s", (harness) => {
     const earlier = Array.isArray(first)
       ? { matcher: "", hooks: [{ ...(first[0] as object), ...kept }] }
       : { ...old, ...kept };
-    const existing = json({ hooks: { [shape.event]: [foreign, earlier] }, version: 1 });
+    const existing = json({
+      hooks: { [shape.event]: [foreign, earlier], ...shape.rest },
+      version: 1,
+    });
     const expected = existing
       .replace(`pnpm exec aletha hook stop --harness ${harness}`, command)
       .replace('"timeout": 30', `"timeout": ${String(TIMEOUT)}`);
@@ -119,13 +134,11 @@ describe.each(JSON_HARNESSES)("planStopHook: %s", (harness) => {
   });
 
   it("an earlier entry without a timeout gets one, after its other keys", () => {
-    const withList = (list: object[]) => json({ version: 1, hooks: { [shape.event]: list } });
     const planned = plan(harness, withList([shape.item(command, null)]));
     expect(planned).toBe(withList([shape.item(command)]));
   });
 
   it("a larger timeout set by hand stays, with the same and with another command line", () => {
-    const withList = (list: object[]) => json({ version: 1, hooks: { [shape.event]: list } });
     const raised = withList([shape.item(command, 600)]);
     expect(plan(harness, raised)).toBe(raised);
     const earlier = withList([shape.item(`yarn aletha hook stop --harness ${harness}`, 600)]);
@@ -133,7 +146,6 @@ describe.each(JSON_HARNESSES)("planStopHook: %s", (harness) => {
   });
 
   it("several earlier entries are all set and none is added", () => {
-    const withList = (list: object[]) => json({ version: 1, hooks: { [shape.event]: list } });
     const old = (cli: string) => shape.item(`${cli} hook stop --harness ${harness}`, 30);
     const planned = plan(harness, withList([old("yarn aletha"), foreign, old("bunx aletha")]));
     expect(planned).toBe(withList([shape.item(command), foreign, shape.item(command)]));
@@ -152,6 +164,7 @@ describe.each(JSON_HARNESSES)("planStopHook: %s", (harness) => {
     };
     const expected = structuredClone(existing);
     (expected.hooks[shape.event] as unknown[]).push(shape.item(command));
+    Object.assign(expected.hooks, shape.rest);
     const planned = plan(harness, JSON.stringify(existing));
     expect(planned).toBe(json(expected));
     expect(plan(harness, planned)).toBe(planned);
@@ -159,10 +172,7 @@ describe.each(JSON_HARNESSES)("planStopHook: %s", (harness) => {
 
   it("a stop hook that calls something else stays and ours is added after it", () => {
     const stopScript = shape.item(`node tools/hooks/stop.mjs --harness ${harness}`, 180);
-    const planned = plan(harness, json({ version: 1, hooks: { [shape.event]: [stopScript] } }));
-    expect(planned).toBe(
-      json({ version: 1, hooks: { [shape.event]: [stopScript, shape.item(command)] } }),
-    );
+    expect(plan(harness, withList([stopScript]))).toBe(withList([stopScript, shape.item(command)]));
   });
 
   it("a file without hooks, or without a stop list, gets them after its other keys", () => {
@@ -214,6 +224,87 @@ describe("planStopHook: cursor", () => {
   it("keeps a version other than 1", () => {
     expect(JSON.parse(plan("cursor", '{"version":2}'))).toMatchObject({ version: 2 });
   });
+});
+
+describe("planStopHook: the session-start hook of claude", () => {
+  const stopGroup = SHAPES.claude.item(`${CLI} hook stop --harness claude`);
+
+  it("new file: a SessionStart group without a matcher, after the Stop list", () => {
+    expect(plan("claude", null)).toBe(
+      json({ hooks: { Stop: [stopGroup], SessionStart: [startGroup()] } }),
+    );
+  });
+
+  it("existing file: the group goes after the SessionStart groups there, every other key stays", () => {
+    const setup = { matcher: "startup", hooks: [{ type: "command", command: "./setup.sh" }] };
+    const settings = (start: object[]) =>
+      json({
+        permissions: { allow: ["Bash(npm test)"] },
+        hooks: { SessionStart: start, PreToolUse: [{ matcher: "Bash", hooks: [] }] },
+        model: "x",
+      });
+    const planned = plan("claude", settings([setup]));
+    const expected = JSON.parse(settings([setup, startGroup()])) as { hooks: object };
+    Object.assign(expected.hooks, { Stop: [stopGroup] });
+    expect(planned).toBe(json(expected));
+    expect(plan("claude", planned)).toBe(planned);
+  });
+
+  it("a file that has the entry comes back byte for byte, a larger timeout set by hand too", () => {
+    const compact = JSON.stringify({
+      hooks: { SessionStart: [startGroup(CLI, 90)], Stop: [stopGroup] },
+    });
+    expect(plan("claude", compact)).toBe(compact);
+  });
+
+  it("an earlier entry gets the new command line and the timeout; its matcher and keys stay", () => {
+    const earlier = (cli: string, timeout: number) => ({
+      matcher: "startup|resume",
+      hooks: [{ ...startGroup(cli, timeout).hooks[0], statusMessage: "Recording" }],
+    });
+    const file = (cli: string, timeout: number) =>
+      json({ hooks: { Stop: [stopGroup], SessionStart: [earlier(cli, timeout)] } });
+    expect(plan("claude", file("pnpm exec aletha", 5))).toBe(file(CLI, 30));
+    const rerun = plan("claude", plan("claude", null), "pnpm exec aletha");
+    expect(rerun).toContain('"pnpm exec aletha hook start --harness claude"');
+    expect(rerun).not.toContain("npx aletha");
+  });
+
+  it.each([
+    ["an object", "{}"],
+    ["a string", '"x"'],
+  ])("refuses a SessionStart that is %s, naming the file and the fix", (name, list) => {
+    expect(issuesOf("claude", `{"hooks":{"SessionStart":${list}}}`)).toEqual([
+      `.claude/settings.json: "hooks.SessionStart" is ${name}, not a list; make it a list of hooks, then run again`,
+    ]);
+  });
+
+  it("cursor and codex get no start entry", () => {
+    for (const harness of ["cursor", "codex"] as const) {
+      expect(plan(harness, null)).not.toContain("hook start");
+      expect(plan(harness, '{"hooks":{"SessionStart":{}}}')).not.toContain("hook start");
+    }
+  });
+});
+
+describe("planStopHook: the session-start handlers of omp", () => {
+  it.each([true, false])(
+    "withEdit %s: session_start and session_switch run the start command with the session id",
+    (withEdit) => {
+      const { content } = planStopHook({ harness: "omp", cli: CLI, existing: null, withEdit });
+      expect(content).toContain('\nconst START_COMMAND = "npx aletha hook start --harness omp";\n');
+      expect(content).toContain("\nconst START_TIMEOUT_MS = 30000;\n");
+      const handlers = content.slice(content.indexOf("const recordStart"));
+      expect(handlers).toContain("spawnSync(START_COMMAND, {");
+      expect(handlers).toContain("cwd: ctx.cwd,");
+      expect(handlers).toContain(
+        "input: JSON.stringify({ session_id: ctx.sessionManager.getSessionId() }),",
+      );
+      expect(handlers).toContain("timeout: START_TIMEOUT_MS,");
+      expect(handlers).toContain('pi.on("session_start", (_event, ctx) => {');
+      expect(handlers).toContain('pi.on("session_switch", (_event, ctx) => {');
+    },
+  );
 });
 
 describe("planStopHook: omp", () => {
