@@ -32,9 +32,9 @@ in common.
 1. **Detect** (`readRepoFacts`, `detectRepo`). A problem is printed as `init: <problem>`, exit 1.
    Otherwise the six lines of `init detect` are printed first. A root without `package.json` (one
    that `init detect` knows by a build tool) stops here: `init: no package.json at the root: …`
-   says that its build tools are detected but not set up yet, exit 1, nothing written. A folder
-   with no manifest at all gets setup's own line, which names `package.json`
-   (`NO_MANIFEST_PROBLEM` is replaced), not the manifests `init detect` knows.
+   says that its build tools are detected but not set up yet, exit 1, nothing written. On a folder
+   with no manifest at all, `runInit` prints its own line, which names `package.json`, in place of
+   the detection's `NO_MANIFEST_PROBLEM`, which names every manifest `init detect` knows.
 2. **Inputs** (`setup/inputs.ts`). Harnesses: `--harness` (comma-separated names of
    `STOP_HOOK_HARNESSES`), else the detected ones; none is allowed. `cli`, written into every file
    that calls the CLI: `--cli`, else `<exec> aletha` of the detected manager (`pnpm exec aletha`,

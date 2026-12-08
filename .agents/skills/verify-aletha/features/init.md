@@ -66,10 +66,10 @@ status: verified
   an owner and a name with one slash.
 - A root without `package.json` that `init detect` knows by a build tool (`Cargo.toml`, `pom.xml`
   and the rest of `BUILD_TOOLS`) is not set up yet: `init` prints its six detection lines
-  (`stack: none (no package.json)`, …, `build tools: cargo (Cargo.toml)`), then
-  `init: no package.json at the root: init detects the build tools above but does not set them up
-yet; …` (one line), writes nothing, exit 1. A root with `package.json` and a build manifest is
-  set up as one without the manifest, rival Python lockfiles included.
+  (`stack: none (no package.json)`, …, `build tools: cargo (Cargo.toml)`), then one line
+  `init: no package.json at the root: …` saying that the build tools above are detected but not
+  set up yet, writes nothing, exit 1. A root with `package.json` and a build manifest is set up as
+  one without the manifest, rival Python lockfiles included.
 - A folder with no manifest at all is refused with setup's own line, which names `package.json`:
   `init: no package.json at the root: init sets up JavaScript and TypeScript repositories; …`.
 - A second run on the result changes nothing and reports `0 created, 0 updated`; a later run with
