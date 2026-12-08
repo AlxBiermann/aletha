@@ -18,6 +18,9 @@ status: verified
 - Inputs: a flag given wins, else the value `.aletha/installed.json` records, else `init`'s
   default. The detection is read fresh, so a build tool added since is rendered. The refusals of
   the detection and the inputs are `init`'s, printed as `update: ` and the problem, exit 1.
+  Without a repository from a flag, the manifest or the remote, the policy renders with the
+  `board.repo` of the policy that is there (`init` keeps a policy without knowing the
+  repository); with no readable policy the run is refused with `pass --repo`, as `init` does.
 - A manifest that is not JSON or that `readInstalled` refuses (a hash `md5:0`):
   `update: .aletha/installed.json: ` and the issue, exit 1.
 - The paths, in `init`'s report order: each file of the generator skill's template, each wired
@@ -27,6 +30,10 @@ status: verified
   `will be created`, a colon and the path. A templated file's state is core's `fileState` with the
   SHA-256 of the file and of the rendering; a hook file is `current` when `init`'s merge leaves it,
   `will be replaced` when the merge changes it, `will be created` when it is absent.
+- A symlink at `AGENTS.md` or at a file inside the generator skill's folder, which `init` keeps,
+  is `changed locally` and not behind. A symlink or folder where `init` refuses one (a hook file,
+  the policy, the gate config, the ratchet config, the workflow, a folder at `AGENTS.md`) refuses
+  the run with `update: ` and the path's problem, as does a hook file `init` cannot merge.
 - Each `verify-*` skill folder gets a `not updated:` line: it was written by the
   `create-verification-skill` skill for the repository, so the line names that skill and
   `verify lint` with `--require-verified`.
@@ -63,5 +70,6 @@ by commander, and a manifest `{` with `update: .aletha/installed.json: (root): n
 - The workflow's rendering depends on the root's names only for build tools' files (`Cargo.lock`,
   `mvnw`): the files `init` added since are not among them, so the fresh detection renders the
   same text `init` wrote.
-- The refusals of a hook file `init` cannot merge and of a symlink at a templated path are `init`'s
-  and asserted in `packages/cli/src/init/update/run.test.ts` and the `init` map, not driven here.
+- A symlinked `AGENTS.md`, a symlink at the policy, a hook file `init` cannot merge and a policy
+  `init` kept without a repository are asserted in `packages/cli/src/init/update/run.test.ts`,
+  not driven here; which entries `init` keeps and which it refuses is in the `init` map.

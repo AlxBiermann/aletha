@@ -170,6 +170,38 @@ describe("aletha update --check", () => {
     expect(result.code).toBe(1);
   });
 
+  it("names a symlinked AGENTS.md changed locally, not behind, as init keeps it", () => {
+    const dir = folder({
+      "package.json": JSON.stringify({ name: "app" }),
+      ".github/workflows/ci.yml": "",
+      "CLAUDE.md": "# Ours\n",
+    });
+    symlinkSync("CLAUDE.md", join(dir, "AGENTS.md"));
+    expect(runInit({ root: dir, repo: "acme/shop", harness: "claude" }).code).toBe(0);
+    const result = check(dir);
+    expect(result.err).toEqual([]);
+    expect(result.out).toContain("changed locally: AGENTS.md");
+    expect(result.out.at(-1)).toBe("update: nothing is behind");
+    expect(result.code).toBe(0);
+  });
+
+  it("takes the repository from the policy init kept without one, and refuses only without a policy", () => {
+    const dir = initialized();
+    rmSync(join(dir, MANIFEST_PATH));
+    expect(runInit({ root: dir, harness: "claude,codex,cursor,omp" }).code).toBe(0);
+    expect(readInstalled(read(dir, MANIFEST_PATH)).inputs.repo).toBeNull();
+    const kept = check(dir);
+    expect(kept.out).toContain(`current: ${POLICY}`);
+    expect(kept.out.at(-1)).toBe("update: nothing is behind");
+    expect(kept.code).toBe(0);
+    rmSync(join(dir, POLICY));
+    const absent = check(dir);
+    expect(absent.err).toEqual([
+      "update: .aletha/policy.json: the repository's name on GitHub is not known (the remote origin of this folder names none): pass --repo <owner>/<repo>",
+    ]);
+    expect(absent.code).toBe(1);
+  });
+
   it("refuses a manifest that is not JSON and one with an md5 hash, writing nothing", () => {
     const dir = initialized();
     const text = read(dir, MANIFEST_PATH);

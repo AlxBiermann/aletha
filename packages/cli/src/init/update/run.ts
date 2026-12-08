@@ -1,11 +1,19 @@
-import { INSTALLED_PATH, InstalledError, detectRepo, onOneLine, readInstalled } from "@aletha/core";
+import {
+  INSTALLED_PATH,
+  InstalledError,
+  PolicyError,
+  detectRepo,
+  onOneLine,
+  parsePolicy,
+  readInstalled,
+} from "@aletha/core";
 import type { FileStateName, InstalledManifest } from "@aletha/core";
 import { readRepoFacts } from "../detect.ts";
 import { inspect, subfolders } from "../setup/files.ts";
 import { resolveInputs } from "../setup/inputs.ts";
 import type { InitInputs, InitOptions } from "../setup/inputs.ts";
 import { POLICY_PATH, REPO_UNKNOWN } from "../setup/render.ts";
-import { VERIFY_SKILL } from "../setup/steps.ts";
+import { SKILLS, VERIFY_SKILL } from "../setup/steps.ts";
 import { pathStates } from "./states.ts";
 import type { PathState } from "./states.ts";
 
@@ -16,7 +24,6 @@ export interface UpdateResult {
   readonly err: readonly string[];
 }
 
-const SKILLS = ".agents/skills";
 const STATES: readonly FileStateName[] = [
   "current",
   "will be replaced",
@@ -119,6 +126,22 @@ function report(states: readonly PathState[], verifyLines: readonly string[]): U
 }
 
 /**
+ * The repository the policy renders with: the input, else the `board.repo` of the policy that is
+ * there, as `init` keeps that policy without a known repository. Null when neither names one.
+ */
+function policyRepo(root: string, inputs: InitInputs): string | null {
+  if (inputs.repo !== null) return inputs.repo;
+  const entry = inspect(root, POLICY_PATH);
+  if (entry.kind !== "file") return null;
+  try {
+    return parsePolicy(JSON.parse(entry.text)).board.repo;
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof PolicyError) return null;
+    throw error;
+  }
+}
+
+/**
  * `aletha update --check`: per file `init` writes from a template, whether it is behind what this
  * Aletha renders for the repository at `options.root`. Writes nothing; exit 1 when a path is
  * behind or the run is refused.
@@ -129,8 +152,9 @@ export function runUpdate(options: InitOptions): UpdateResult {
   if (manifest !== null && "code" in manifest) return manifest;
   const inputs = inputsFor(options, root, manifest);
   if ("code" in inputs) return inputs;
-  if (inputs.repo === null) return refused([`${POLICY_PATH}: ${REPO_UNKNOWN}`]);
-  const checked = pathStates(root, inputs, manifest);
+  const repo = policyRepo(root, inputs);
+  if (repo === null) return refused([`${POLICY_PATH}: ${REPO_UNKNOWN}`]);
+  const checked = pathStates(root, { ...inputs, repo }, manifest);
   if ("problems" in checked) return refused(checked.problems);
   return report(checked.states, verifySkillLines(root, inputs.cli));
 }

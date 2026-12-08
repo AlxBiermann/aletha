@@ -245,7 +245,9 @@ What it reads:
 - The inputs: a flag given wins, else the value the manifest records (`inputs`), else `init`'s
   default through `resolveInputs`. The detection is read fresh (`readRepoFacts`, `detectRepo`), so
   a build tool added since is rendered. The refusals of the detection and the inputs are `init`'s,
-  printed as `update: <problem>`, exit 1; so is a policy without a known repository
+  printed as `update: <problem>`, exit 1. Without a repository from a flag, the manifest or the
+  remote, the policy renders with the `board.repo` of the policy that is there, which `init` kept
+  without one; only when no readable policy is there is the run refused, as `init` refuses it
   (`update: .aletha/policy.json: … pass --repo <owner>/<repo>`).
 
 The paths, in `init`'s report order: each file of the generator skill's template, each wired
@@ -264,8 +266,15 @@ its bytes there, of the rendering, and of its manifest entry:
 
 A hook file follows `init`'s merge (`planHooks` with the text there): `current` when the merge
 leaves the text, `will be replaced` when it changes it, `will be created` when it is absent; a
-file the merge refuses, and an entry that is no regular file at a path, refuse the run as in
-`init`. Without a manifest every changed templated file is `changed locally` and behind.
+file the merge refuses refuses the run, as in `init`. Without a manifest every changed templated
+file is `changed locally` and behind.
+
+An entry that is no regular file follows `init` too. A symlink at `AGENTS.md` (which `init` keeps)
+or at a file inside the generator skill's folder (which `init` keeps as a whole) is the
+repository's own: `changed locally` and not behind. A symlink, folder or blocked path anywhere
+else (a hook file, the policy, the gate config, the ratchet config, the workflow), a folder at
+`AGENTS.md`, and a symlink in place of the generator skill's folder or one above it refuse the
+run with `update: <path>: <problem>`, as `init` refuses them.
 
 Output: `<state>: <path>` per path; for each `verify-*` skill folder a `not updated:` line naming
 the `create-verification-skill` skill and `<cli> verify lint .agents/skills/<name> --require-verified`

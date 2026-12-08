@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { closeSync, constants, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { InitHookError, fileState, onOneLine } from "@aletha/core";
@@ -7,8 +6,10 @@ import { generatorTemplate } from "../../verify-skill/index.ts";
 import { inspect } from "../setup/files.ts";
 import type { Entry } from "../setup/files.ts";
 import type { InitInputs } from "../setup/inputs.ts";
+import { hashOf } from "../setup/installed.ts";
 import { GENERATOR_PATH } from "../setup/plan.ts";
 import {
+  AGENTS_PATH,
   agentsRendering,
   gateConfigRendering,
   hasEditRows,
@@ -31,11 +32,6 @@ export interface PathState {
 /** A path's state, or the lines that refuse the run, each `<path>: <problem>` or the planner's. */
 type Checked = PathState | { readonly problems: readonly string[] };
 
-/** `sha256:` and the hex SHA-256 of `bytes` (a string as UTF-8), as the manifest holds a hash. */
-function hashOf(bytes: string | Uint8Array): string {
-  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
-}
-
 /** The regular file's bytes, opened without following a link put there since it was looked at. */
 function readBytes(file: string): Buffer {
   const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -52,28 +48,30 @@ function entryProblem(path: string, entry: Exclude<Entry, { kind: "absent" | "fi
   return `${path}: is a ${entry.kind} where a file is needed: update compares regular files only; put the file itself there`;
 }
 
-/** The hash of the regular file at `path`, null when nothing is there, or why it is no such file. */
-function presentHash(root: string, path: string): string | null | { readonly problem: string } {
-  const entry = inspect(root, path);
-  if (entry.kind === "absent") return null;
-  if (entry.kind === "file") return hashOf(readBytes(join(root, path)));
-  return { problem: entryProblem(path, entry) };
-}
-
-/** The state of a file rendered as `bytes`: `fileState` with the hashes and the path's record. */
+/**
+ * The state of a file rendered as `bytes`: `fileState` with the hashes and the path's record. A
+ * link where `init` keeps one (`keepsLink`: `AGENTS.md`, a file inside the generator skill's
+ * folder) is the repository's own: `changed locally` and not behind, as `init` never writes
+ * through it. Any other entry that is no regular file refuses the run, as `init` refuses it.
+ */
 function templatedState(
   root: string,
   path: string,
   bytes: string | Uint8Array,
-  manifest: InstalledManifest | null,
+  {
+    manifest,
+    keepsLink,
+  }: { readonly manifest: InstalledManifest | null; readonly keepsLink: boolean },
 ): Checked {
-  const present = presentHash(root, path);
-  if (present !== null && typeof present === "object") {
-    return { problems: [present.problem] };
+  const entry = inspect(root, path);
+  if (entry.kind === "link" && keepsLink) return { path, state: "changed locally", behind: false };
+  if (entry.kind !== "absent" && entry.kind !== "file") {
+    return { problems: [entryProblem(path, entry)] };
   }
-  const entry =
+  const present = entry.kind === "file" ? hashOf(readBytes(join(root, path))) : null;
+  const recorded =
     manifest !== null && Object.hasOwn(manifest.files, path) ? manifest.files[path] : undefined;
-  return { path, ...fileState({ entry, present, rendered: hashOf(bytes) }) };
+  return { path, ...fileState({ entry: recorded, present, rendered: hashOf(bytes) }) };
 }
 
 /** The state of a rendering's path; the renderer's refusal refuses the run. */
@@ -88,7 +86,7 @@ function renderedState(
   } catch (error) {
     return { problems: issuesOf(error).map((issue) => `${path}: ${issue}`) };
   }
-  return templatedState(root, path, text, manifest);
+  return templatedState(root, path, text, { manifest, keepsLink: path === AGENTS_PATH });
 }
 
 /**
@@ -131,7 +129,7 @@ export function pathStates(
   ];
   const checked: Checked[] = [
     ...generatorTemplate().map(({ path, bytes }) =>
-      templatedState(root, `${GENERATOR_PATH}/${path}`, bytes, manifest),
+      templatedState(root, `${GENERATOR_PATH}/${path}`, bytes, { manifest, keepsLink: true }),
     ),
     ...harnesses.map((harness) => hookState(root, { harness, cli, editRows })),
     ...renderings.map((rendering) => renderedState(root, rendering, manifest)),
