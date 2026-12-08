@@ -603,9 +603,9 @@ init: nothing was written
 exit 1
 ok
 
-## a folder with no manifest is refused, naming package.json
+## a folder with no manifest is refused, naming every manifest init sets up
 $ aletha init --repo acme/x   (cwd: temp repository)
-init: no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json
+init: no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json, go.mod and go.work; run it in the folder that holds one
 exit 1
 ok
 
@@ -667,6 +667,19 @@ init: nothing was written
 exit 1
 ok
 
+## a --repo that is no <owner>/<repo>: the detection, the option's line, nothing written
+$ aletha init --repo crate --cli "node <BIN>"   (cwd: temp repository)
+stack: none (no package.json)
+package manager: none (no package.json)
+typescript: no
+build tools: cargo (Cargo.toml)
+harness: none
+ci: github-actions (.github/workflows/ci.yml)
+init: --repo: must be <owner>/<repo>, the repository's name on GitHub
+init: nothing was written
+exit 1
+ok
+
 ## with --cli the Cargo root is set up
 $ aletha init --repo acme/crate --harness claude,codex --cli "node <BIN>"   (cwd: temp repository)
 stack: none (no package.json)
@@ -685,7 +698,7 @@ created: .aletha/corrections.jsonl
 created: .github/workflows/aletha.yml
 created: AGENTS.md
 created: .gitignore
-hooks: claude: stop and edit hook in .claude/settings.json
+hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files
 hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex
 init: 10 created, 0 updated, 0 kept
 next:
@@ -701,7 +714,7 @@ ok
 
 ## Cargo root: rows of .aletha/gate.json
 cargo-test=cargo test, skills, corrections, feature-map, map-drift
-ok: no ratchet config, no install step, no eslint or baseline named
+ok: no ratchet config, no install step, no edit hook, no eslint or baseline named
 
 ## the gate accepts the config; skills and corrections are green
 $ aletha gate run --only skills,corrections   (cwd: temp repository)
@@ -730,7 +743,7 @@ kept: .aletha/corrections.jsonl
 kept: .github/workflows/aletha.yml
 kept: AGENTS.md
 kept: .gitignore
-hooks: claude: stop and edit hook in .claude/settings.json
+hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files
 hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex
 init: 0 created, 0 updated, 10 kept
 next:
