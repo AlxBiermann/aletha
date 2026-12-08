@@ -10,19 +10,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/773/P1.txt",
-      "sourceHash": "5e1e2ed91caf90ad7bfa99ea5ba38026f04ff826d336af20977506715e094dcf",
-      "changeHash": "9169beec8f4d803b6f72bcab042e29715a632027093a6dfe5781f53b044e8e0a"
+      "sourceHash": "f4e273aab0881ae7df79dc440e0c504aa16730a0fd3a57062f8fa42baa7a7f05",
+      "changeHash": "b4e4b0b2063bc3094ec50b55d809f1c9afe182fb283f8b7f764fdf8c691a6bb5"
     },
     {
       "id": "P2",
-      "claim": "The evidence driver passes with the refusal case",
+      "claim": "The evidence driver passes with the refusal cases",
       "command": "node .agents/skills/verify-aletha/scripts/drive.mjs evidence",
       "expectExit": 0,
-      "expectOutput": "artifacts refuses a path inside the evidence folder[\\s\\S]*inside the evidence folder \\.aletha/evidence/[\\s\\S]*drive evidence: ok",
+      "expectOutput": "refuses a path inside the evidence folder, in any case[\\s\\S]*P4 prints \\./\\.Aletha/Evidence/1/home\\.png, inside the evidence folder[\\s\\S]*P5 prints screenshot media/ev/home\\.png, which resolves through a symbolic link inside the evidence folder[\\s\\S]*drive evidence: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/773/P2.txt",
-      "sourceHash": "5e1e2ed91caf90ad7bfa99ea5ba38026f04ff826d336af20977506715e094dcf",
-      "changeHash": "9169beec8f4d803b6f72bcab042e29715a632027093a6dfe5781f53b044e8e0a"
+      "sourceHash": "f4e273aab0881ae7df79dc440e0c504aa16730a0fd3a57062f8fa42baa7a7f05",
+      "changeHash": "b4e4b0b2063bc3094ec50b55d809f1c9afe182fb283f8b7f764fdf8c691a6bb5"
     }
   ]
 }

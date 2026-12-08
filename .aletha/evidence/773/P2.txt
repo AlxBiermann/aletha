@@ -340,14 +340,28 @@ ok
 evidence.json: unchanged by the refusal
 
 ## a proof prints a path in the evidence folder
-$ aletha evidence run P4 prints a path in the evidence folder -- echo 'artifact: screenshot ./.aletha/evidence/1/home.png'   (cwd: temp copy)
+$ aletha evidence run P4 prints a path in the evidence folder -- echo 'artifact: screenshot ./.Aletha/Evidence/1/home.png'   (cwd: temp copy)
 ✔ P4 exit 0 → .aletha/evidence/1/P4.txt
 exit 0
 ok
 
-## artifacts refuses a path inside the evidence folder
+## artifacts refuses a path inside the evidence folder, in any case
 $ aletha evidence artifacts P4   (cwd: temp copy)
-evidence artifacts: P4 prints ./.aletha/evidence/1/home.png, inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder
+evidence artifacts: P4 prints ./.Aletha/Evidence/1/home.png, inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder
+exit 1
+ok
+
+evidence.json: unchanged by the refusal
+
+## a proof prints a path that reaches the evidence folder through a symlink
+$ aletha evidence run P5 prints a path that reaches the evidence folder through a symlink -- mkdir -p .aletha/evidence/media && printf x > .aletha/evidence/media/home.png && ln -sfn ../.aletha/evidence/media media/ev && echo 'artifact: screenshot media/ev/home.png'   (cwd: temp copy)
+✔ P5 exit 0 → .aletha/evidence/1/P5.txt
+exit 0
+ok
+
+## artifacts refuses a path that resolves into the evidence folder through a symlink
+$ aletha evidence artifacts P5   (cwd: temp copy)
+evidence artifacts: P5 prints screenshot media/ev/home.png, which resolves through a symbolic link inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder
 exit 1
 ok
 
