@@ -74,9 +74,10 @@ never quits the app: the runner stops it.
 
 ## Evidence
 
-A drive's transcript is its standard output: each call with its label, command, output and exit
-code. Capture it as a proof, then register the files it wrote (each with a fixed `--name`):
-`aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`, then `aletha evidence artifacts P1`.
+A drive's proof is its transcript on standard output (each call with its label, command, output
+and exit code) and, after `--record`, its run record `features/<feature>.run.json`. This
+repository has no `.aletha/policy.json`, so neither `aletha evidence run` nor
+`aletha evidence artifacts` is used here.
 
 Screenshots go to the session's output directory `.aletha/.cache/drive/<session>/` at the top of
 this repository, which the run's cleanup leaves in place and `.gitignore` keeps out of git

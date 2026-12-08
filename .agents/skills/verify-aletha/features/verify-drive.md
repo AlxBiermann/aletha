@@ -56,9 +56,8 @@ status: verified
   `aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`. An `artifact:` line from the
   driver, a `ctx.run` command or another `drive web` action (`snapshot` printing page text)
   stays behind `| `, and so does the output of a media call holding more than one `artifact:`
-  line or one of another kind than its action writes. The fixture skill `verify-ok` and the
-  skills under `fixtures/verify-generated/` name that pair in their Evidence section, as the
-  generator's template does (#770).
+  line or one of another kind than its action writes. The fixture skill `verify-ok` names that
+  pair in its Evidence section (#770).
 - The skill's code runs in a child process of its own process group with a minimal environment
   (no tokens); whatever it leaves running in that group is killed when it ends.
 - `ctx.start(command, args, { cwd, env, ready, timeout })` starts an app process in a process
