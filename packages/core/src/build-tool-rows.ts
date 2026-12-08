@@ -2,7 +2,8 @@
  * The row each build tool of `BUILD_TOOLS` (`init-detect.ts`) gets in the first
  * `.aletha/gate.json`, phase `exec`, chosen from the names of the root's entries: a wrapper at the
  * root (`mvnw`, `gradlew`) pins the tool's version, and `Cargo.lock` the crates. `init-detect.ts`
- * holds this table to one row per tool name; this module imports nothing from it.
+ * fails to compile when a tool has no row here, not on an extra row; this module imports nothing
+ * from it, so the check cannot live here.
  */
 import type { InitialBuildCheck } from "./init-gate.ts";
 
