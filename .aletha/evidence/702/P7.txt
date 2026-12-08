@@ -110,6 +110,17 @@ ci: none
 exit 0
 ok
 
+## with package.json, uv.lock and poetry.lock are both listed, not refused
+$ aletha init detect   (cwd: temp copy)
+stack: node (no dependency electron, next, or vite with react)
+package manager: npm (package-lock.json)
+typescript: no
+build tools: maven, poetry, uv (pom.xml, poetry.lock, uv.lock)
+harness: none
+ci: none
+exit 0
+ok
+
 ## uv.lock with poetry.lock is refused, naming both files
 $ aletha init detect   (cwd: temp copy)
 init detect: uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one
@@ -129,7 +140,7 @@ ok
 
 ## a folder with no manifest init knows is refused, naming the manifests
 $ aletha init detect   (cwd: temp copy)
-init detect: no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json and go.mod; run it in the folder that holds one
+init detect: no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json, go.mod and go.work; run it in the folder that holds one
 exit 1
 ok
 

@@ -10,8 +10,8 @@
       "expectOutput": "^stack: none \\(no package\\.json\\)\\npackage manager: none \\(no package\\.json\\)\\ntypescript: no\\nbuild tools: cargo \\(Cargo\\.toml\\)\\nharness: none\\nci: none$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/702/P1.txt",
-      "sourceHash": "8aa3931653016e826b60f1f28b2853c22d2931ac175840a43f50ddcb0c95332b",
-      "changeHash": "d18bc36dff2c3908446aafb986204a0d8eed18b7d49866f1e06e9343f0726a3e"
+      "sourceHash": "af10277571ea315d00fda707b5dee5ec0a48a313ebf70f92a6dcf4111b850f03",
+      "changeHash": "3f7cfd8080d158daf998770e60df7ddab1ca1f6878eece9e33c58e812bb05522"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "package manager: npm \\(package-lock\\.json\\)\\ntypescript: no\\nbuild tools: maven \\(pom\\.xml\\)\\n",
       "exitCode": 0,
       "transcript": ".aletha/evidence/702/P2.txt",
-      "sourceHash": "8aa3931653016e826b60f1f28b2853c22d2931ac175840a43f50ddcb0c95332b",
-      "changeHash": "d18bc36dff2c3908446aafb986204a0d8eed18b7d49866f1e06e9343f0726a3e"
+      "sourceHash": "af10277571ea315d00fda707b5dee5ec0a48a313ebf70f92a6dcf4111b850f03",
+      "changeHash": "3f7cfd8080d158daf998770e60df7ddab1ca1f6878eece9e33c58e812bb05522"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/702/P3.txt",
-      "sourceHash": "8aa3931653016e826b60f1f28b2853c22d2931ac175840a43f50ddcb0c95332b",
-      "changeHash": "d18bc36dff2c3908446aafb986204a0d8eed18b7d49866f1e06e9343f0726a3e"
+      "sourceHash": "af10277571ea315d00fda707b5dee5ec0a48a313ebf70f92a6dcf4111b850f03",
+      "changeHash": "3f7cfd8080d158daf998770e60df7ddab1ca1f6878eece9e33c58e812bb05522"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^init detect: uv\\.lock \\(uv\\) and poetry\\.lock \\(poetry\\) .*delete",
       "exitCode": 1,
       "transcript": ".aletha/evidence/702/P4.txt",
-      "sourceHash": "8aa3931653016e826b60f1f28b2853c22d2931ac175840a43f50ddcb0c95332b",
-      "changeHash": "d18bc36dff2c3908446aafb986204a0d8eed18b7d49866f1e06e9343f0726a3e"
+      "sourceHash": "af10277571ea315d00fda707b5dee5ec0a48a313ebf70f92a6dcf4111b850f03",
+      "changeHash": "3f7cfd8080d158daf998770e60df7ddab1ca1f6878eece9e33c58e812bb05522"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "^init detect: no manifest .*package\\.json.*pom\\.xml.*Cargo\\.toml.*go\\.mod",
       "exitCode": 1,
       "transcript": ".aletha/evidence/702/P5.txt",
-      "sourceHash": "8aa3931653016e826b60f1f28b2853c22d2931ac175840a43f50ddcb0c95332b",
-      "changeHash": "d18bc36dff2c3908446aafb986204a0d8eed18b7d49866f1e06e9343f0726a3e"
+      "sourceHash": "af10277571ea315d00fda707b5dee5ec0a48a313ebf70f92a6dcf4111b850f03",
+      "changeHash": "3f7cfd8080d158daf998770e60df7ddab1ca1f6878eece9e33c58e812bb05522"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/702/P6.txt",
-      "sourceHash": "8aa3931653016e826b60f1f28b2853c22d2931ac175840a43f50ddcb0c95332b",
-      "changeHash": "d18bc36dff2c3908446aafb986204a0d8eed18b7d49866f1e06e9343f0726a3e"
+      "sourceHash": "af10277571ea315d00fda707b5dee5ec0a48a313ebf70f92a6dcf4111b850f03",
+      "changeHash": "3f7cfd8080d158daf998770e60df7ddab1ca1f6878eece9e33c58e812bb05522"
     },
     {
       "id": "P7",
@@ -75,8 +75,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/702/P7.txt",
-      "sourceHash": "8aa3931653016e826b60f1f28b2853c22d2931ac175840a43f50ddcb0c95332b",
-      "changeHash": "d18bc36dff2c3908446aafb986204a0d8eed18b7d49866f1e06e9343f0726a3e"
+      "sourceHash": "af10277571ea315d00fda707b5dee5ec0a48a313ebf70f92a6dcf4111b850f03",
+      "changeHash": "3f7cfd8080d158daf998770e60df7ddab1ca1f6878eece9e33c58e812bb05522"
     },
     {
       "id": "P8",
@@ -85,8 +85,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/702/P8.txt",
-      "sourceHash": "8aa3931653016e826b60f1f28b2853c22d2931ac175840a43f50ddcb0c95332b",
-      "changeHash": "d18bc36dff2c3908446aafb986204a0d8eed18b7d49866f1e06e9343f0726a3e"
+      "sourceHash": "af10277571ea315d00fda707b5dee5ec0a48a313ebf70f92a6dcf4111b850f03",
+      "changeHash": "3f7cfd8080d158daf998770e60df7ddab1ca1f6878eece9e33c58e812bb05522"
     }
   ]
 }

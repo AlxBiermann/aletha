@@ -603,9 +603,9 @@ init: nothing was written
 exit 1
 ok
 
-## a folder with no manifest init knows is refused
+## a folder with no manifest is refused, naming package.json
 $ aletha init --repo acme/x   (cwd: temp repository)
-init: no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json and go.mod; run it in the folder that holds one
+init: no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json
 exit 1
 ok
 
