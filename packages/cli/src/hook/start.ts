@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   linkSync,
   lstatSync,
@@ -13,7 +12,7 @@ import { dirname, join } from "node:path";
 import { parseSessionStart, sessionStartPath } from "@aletha/core";
 import type { SessionStart } from "@aletha/core";
 import { hookObject } from "./codecs.ts";
-import { gitEnv, workTreeFingerprint } from "./fingerprint.ts";
+import { gitEnv, sha256, workTreeFingerprint } from "./fingerprint.ts";
 
 // `aletha hook start` (#731, docs/architecture/session-start.md): a harness calls it when a session
 // starts; it records the fingerprint of the work tree, once per session id, so the stop hook can
@@ -56,8 +55,6 @@ export interface StartHookOutput {
   readonly stdout: "";
   readonly stderr: string;
 }
-
-const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
 /** An error as a line without absolute paths: its code when it has one, else its message. */
 function cause(error: unknown): string {
