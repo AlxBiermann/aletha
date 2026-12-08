@@ -378,6 +378,21 @@ describe("aletha init: the inputs", () => {
     ]);
   });
 
+  it("sets up rival Python lockfiles without their build tool rows and names both as a next step", () => {
+    const dir = repo({ "pyproject.toml": "", "uv.lock": "", "poetry.lock": "", "go.mod": "" });
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(result.code).toBe(0);
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(gate.checks.slice(0, 3).map((check) => check.id)).toEqual([
+      "test",
+      "go-test",
+      "ratchet",
+    ]);
+    expect(result.out.join("\n")).toContain(
+      "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one, then add the remaining tool's test row to .aletha/gate.json: init wrote none for either.",
+    );
+  });
+
   it("writes --cli into every file that calls the CLI", () => {
     const dir = repo({ ".github/workflows/ci.yml": "" });
     runInit({ root: dir, repo: "acme/shop", harness: ALL, cli: " node tools/aletha.mjs " });

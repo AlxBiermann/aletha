@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { buildToolRow } from "./build-tool-rows.ts";
 import type { InitialBuildCheck } from "./init-gate.ts";
 
 /**
@@ -103,66 +104,25 @@ interface BuildTool {
   readonly beside: string | null;
   /** The tools found before it that make this row none: `pip` is Python without a lockfile. */
   readonly unless: readonly BuildToolName[];
-  /**
-   * The tool's row in the first `.aletha/gate.json` (phase `exec`): `id` and `run`, or the run of
-   * `instead` when the root has its entry.
-   */
-  readonly row: InitialBuildCheck & { readonly instead?: readonly [entry: string, run: string] };
 }
 
 /**
- * The build tool table. Two rows with the same `beside` are rival lockfiles of one manifest. A
- * wrapper at the root (`mvnw`, `gradlew`) pins the tool's version, and `Cargo.lock` the crates.
+ * The build tool table. Two rows with the same `beside` are rival lockfiles of one manifest. Each
+ * tool's row in the first `.aletha/gate.json` is in `build-tool-rows.ts`.
  */
 const BUILD_TOOLS: Readonly<Record<BuildToolName, BuildTool>> = {
-  maven: {
-    files: ["pom.xml"],
-    beside: null,
-    unless: [],
-    row: { id: "maven-verify", run: "mvn -B verify", instead: ["mvnw", "./mvnw -B verify"] },
-  },
+  maven: { files: ["pom.xml"], beside: null, unless: [] },
   gradle: {
     files: ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"],
     beside: null,
     unless: [],
-    row: { id: "gradle-check", run: "gradle check", instead: ["gradlew", "./gradlew check"] },
   },
-  cargo: {
-    files: ["Cargo.toml"],
-    beside: null,
-    unless: [],
-    row: { id: "cargo-test", run: "cargo test", instead: ["Cargo.lock", "cargo test --locked"] },
-  },
-  uv: {
-    files: ["uv.lock"],
-    beside: "pyproject.toml",
-    unless: [],
-    row: { id: "pytest", run: "uv run pytest" },
-  },
-  poetry: {
-    files: ["poetry.lock"],
-    beside: "pyproject.toml",
-    unless: [],
-    row: { id: "pytest", run: "poetry run pytest" },
-  },
-  pip: {
-    files: ["pyproject.toml", "requirements.txt"],
-    beside: null,
-    unless: ["uv", "poetry"],
-    row: { id: "pytest", run: "python -m pytest" },
-  },
-  composer: {
-    files: ["composer.json"],
-    beside: null,
-    unless: [],
-    row: { id: "phpunit", run: "vendor/bin/phpunit" },
-  },
-  go: {
-    files: ["go.mod", "go.work"],
-    beside: null,
-    unless: [],
-    row: { id: "go-test", run: "go test ./..." },
-  },
+  cargo: { files: ["Cargo.toml"], beside: null, unless: [] },
+  uv: { files: ["uv.lock"], beside: "pyproject.toml", unless: [] },
+  poetry: { files: ["poetry.lock"], beside: "pyproject.toml", unless: [] },
+  pip: { files: ["pyproject.toml", "requirements.txt"], beside: null, unless: ["uv", "poetry"] },
+  composer: { files: ["composer.json"], beside: null, unless: [] },
+  go: { files: ["go.mod", "go.work"], beside: null, unless: [] },
 };
 
 /** The manifests `init detect` knows: `package.json`, then each build tool's. */
@@ -232,8 +192,11 @@ const CI_SYSTEMS: readonly {
   },
 ];
 
-/** A detected build tool and its row in the first `.aletha/gate.json`. */
-type DetectedBuildTool = Detected<BuildToolName> & { readonly check: InitialBuildCheck };
+/**
+ * A detected build tool and its row in the first `.aletha/gate.json` (`buildToolRow`); null for a
+ * tool whose lockfile has a rival next to the same manifest, which leaves the row undecided.
+ */
+type DetectedBuildTool = Detected<BuildToolName> & { readonly check: InitialBuildCheck | null };
 
 /** What `init` found at any root it knows. */
 interface RootDetection {
@@ -254,6 +217,8 @@ interface JavaScriptDetection {
 /** What `init` found at a root with `package.json`: the roots it sets up. */
 export interface RepoDetection extends RootDetection, JavaScriptDetection {
   readonly packageJson: true;
+  /** The line naming rival lockfiles next to one manifest, each with its tool; null: none. */
+  readonly rivalLockfiles: string | null;
 }
 
 /** What `init` found at a root without `package.json`: at least one build tool. */
@@ -395,28 +360,37 @@ type FoundBuildTool = DetectedBuildTool & { readonly fact: string };
 function buildToolsOf(entries: ReadonlySet<string>): FoundBuildTool[] {
   const found: FoundBuildTool[] = [];
   for (const name of BUILD_TOOL_NAMES) {
-    const { files, beside, unless, row } = BUILD_TOOLS[name];
+    const { files, beside, unless } = BUILD_TOOLS[name];
     const file = files.find((entry) => entries.has(entry));
     const besideFound = beside === null || entries.has(beside);
     if (file === undefined || !besideFound || found.some((tool) => unless.includes(tool.value))) {
       continue;
     }
-    const run = row.instead && entries.has(row.instead[0]) ? row.instead[1] : row.run;
-    found.push({ value: name, fact: file, check: { id: row.id, run } });
+    found.push({ value: name, fact: file, check: buildToolRow(name, entries) });
   }
-  return found.sort((a, b) => (a.value < b.value ? -1 : Number(a.value > b.value)));
+  const rivals = rivalsOf(found);
+  return found
+    .map((tool) => (rivals.includes(tool.value) ? { ...tool, check: null } : tool))
+    .sort((a, b) => (a.value < b.value ? -1 : Number(a.value > b.value)));
 }
 
-/** The problem of lockfiles of two tools next to one manifest; null when there are none. */
-function rivalLockfiles(found: readonly FoundBuildTool[]): string | null {
+/** The tools with a lockfile next to one manifest, in the order of the table; none for one. */
+function rivalsOf(found: readonly Detected<BuildToolName>[]): BuildToolName[] {
   const beside = found.map(({ value }) => BUILD_TOOLS[value].beside).find((name) => name !== null);
-  // In the order of the table, as the files are looked for, not by name.
-  const rivals = BUILD_TOOL_NAMES.flatMap((name) =>
-    found.filter(({ value }) => value === name && BUILD_TOOLS[name].beside === beside),
+  const rivals = BUILD_TOOL_NAMES.filter(
+    (name) => BUILD_TOOLS[name].beside === beside && found.some(({ value }) => value === name),
   );
-  if (beside === undefined || rivals.length < 2) return null;
+  return rivals.length < 2 ? [] : rivals;
+}
+
+/** The line on lockfiles of two tools next to one manifest; null when there are none. */
+function rivalLockfiles(found: readonly FoundBuildTool[]): string | null {
+  // In the order of the table, as the files are looked for, not by name.
+  const rivals = rivalsOf(found).flatMap((name) => found.filter(({ value }) => value === name));
+  const [first] = rivals;
+  if (first === undefined) return null;
   const files = listed(rivals.map(({ value, fact }) => `${fact} (${value})`));
-  return `${files} are lockfiles of ${String(rivals.length)} package managers next to ${beside}: delete the stale one`;
+  return `${files} are lockfiles of ${String(rivals.length)} package managers next to ${BUILD_TOOLS[first.value].beside ?? ""}: delete the stale one`;
 }
 
 /** The stack, package manager and TypeScript of a root's `package.json`, parsed as `json`. */
@@ -490,7 +464,14 @@ export function detectRepo(facts: RepoFacts): RepoDetectResult {
   // Every problem is in `problems`; this check only narrows the type.
   return "problems" in javascript
     ? { problems }
-    : { detection: { packageJson: true, ...javascript.value, ...root } };
+    : {
+        detection: {
+          packageJson: true,
+          ...javascript.value,
+          ...root,
+          rivalLockfiles: rivalLockfiles(buildTools),
+        },
+      };
 }
 
 function line(label: string, value: string, fact: string | null): string {

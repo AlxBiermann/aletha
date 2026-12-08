@@ -212,9 +212,8 @@ never a guessed `npm`. Such a root needs a build tool, or it is refused.
 
 `BUILD_TOOLS` is the build tool table, the shape of `PACKAGE_MANAGERS`, checked in order. Per tool
 it holds the root entries that show it, the first found being the fact (`files`), the manifest a
-lockfile must sit next to (`beside`), the tools found before it that make the row none
-(`unless`), and the tool's row in the first `.aletha/gate.json` (`row`: an `id`, a `run`, and a
-wrapper or lockfile at the root that changes the run). Only names count: no file is opened.
+lockfile must sit next to (`beside`), and the tools found before it that make the row none
+(`unless`). Only names count: no file is opened.
 
 | Tool       | Files, the first found being the fact                                        | Condition                       |
 | ---------- | ---------------------------------------------------------------------------- | ------------------------------- |
@@ -228,7 +227,9 @@ wrapper or lockfile at the root that changes the run). Only names count: no file
 | `go`       | `go.mod`, `go.work`                                                          |                                 |
 
 Each detected build tool carries its gate row as `check` (`{ id, run }`), chosen from the root's
-entries: a wrapper at the root pins the tool's version, `Cargo.lock` the crates.
+entries by `buildToolRow` (`build-tool-rows.ts`): a wrapper at the root pins the tool's version,
+`Cargo.lock` the crates. A tool whose lockfile has a rival next to the same manifest (`uv.lock`
+and `poetry.lock` next to `pyproject.toml`) has `check: null`: which one stays is undecided.
 
 | Tool       | Row id         | Run                                                               |
 | ---------- | -------------- | ----------------------------------------------------------------- |
@@ -245,7 +246,8 @@ A root with `package.json` and a build manifest shows both: its JavaScript value
 manifest, and the build tools. `init` sets it up as a JavaScript repository and writes each build
 tool's row into the planned `.aletha/gate.json`, after the script rows and before `ratchet`
 ([init-gate.md](init-gate.md)). No build tool gets a ratchet row: that is the stack packs' (#683
-to #687).
+to #687). Rival Python lockfiles get no row; the detection's `rivalLockfiles` names both files,
+and `init` prints it as a next step: delete the stale one, then add the remaining tool's row.
 
 ### What is refused
 
@@ -256,9 +258,7 @@ prints each as `init detect: <problem>` and exits 1.
   knows (`package.json`, then the `files` of each `BUILD_TOOLS` row without `beside`).
 - On a root without `package.json`, lockfiles of two build tools next to one manifest (`uv.lock` and
   `poetry.lock` next to `pyproject.toml`): the line names each file with its tool; delete the stale
-  one. With `package.json` the JavaScript values decide detection, and both tools are listed; setup
-  then refuses `.aletha/gate.json` because both tools' rows have the id `pytest`
-  (`buildChecks.<index>.id: "pytest" repeats the id of another row`): delete the stale lockfile.
+  one. With `package.json` the JavaScript values decide setup, and both tools are listed.
 - A `package.json` that is no JSON object, whose `dependencies` or `devDependencies` is no object,
   or whose `packageManager` is no string of printable ASCII characters without spaces (one line per
   key; the value is not printed).

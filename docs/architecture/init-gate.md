@@ -12,12 +12,12 @@ The planners take plain values, not the detection result, so they do not depend 
 | `run`         | `PACKAGE_MANAGERS[packageManager.value].run`, for example `pnpm run`             |
 | `cli`         | `<exec> aletha` with `PACKAGE_MANAGERS[…].exec`, for example `pnpm exec aletha`  |
 | `eslint`      | `<exec> eslint`; optional: without it the plan has no `ratchet` row              |
-| `buildChecks` | `check` of each detected build tool, by name (`BUILD_TOOLS` in `init-detect.ts`) |
+| `buildChecks` | the non-null `check` of each detected build tool, by name (`build-tool-rows.ts`) |
 | `presets`     | `presetsForStack(stack.value)`                                                   |
 | `typescript`  | `typescript.value`                                                               |
 | `plugin`      | `eslint-plugin-aletha`                                                           |
 
-`run`, `cli`, `eslint` and `plugin` are each one line and not blank; anything else is refused with an `InitGateError` that names the key. Each of `buildChecks` is `{ id, run }`: an `id` or `run` that is blank or more than one line is refused as `buildChecks.<index>.id` or `.run`, and an `id` that repeats a script row's, a built-in's, `ratchet` or an earlier build row's as `buildChecks.<index>.id: "<id>" repeats the id of another row`. `presetsForStack` maps `vite-react` and `next` to `react`, `electron` to `electron`, and every other stack to no preset on top of `node`. `ratchetEslintConfig` refuses a preset other than `react` and `electron` by name.
+`run`, `cli`, `eslint` and `plugin` are each one line and not blank; anything else is refused with an `InitGateError` that names the key. Each of `buildChecks` is `{ id, run }`: an `id` or `run` that is blank or more than one line is refused as `buildChecks.<index>.id` or `.run`, an `id` that is not kebab-case (the rule `parseGateConfig` holds every id to, `CHECK_ID`) as `buildChecks.<index>.id: expected a kebab-case id (a-z, 0-9, -)`, and an `id` that repeats a script row's, a built-in's, `ratchet` or an earlier build row's as `buildChecks.<index>.id: "<id>" repeats the id of another row`. `presetsForStack` maps `vite-react` and `next` to `react`, `electron` to `electron`, and every other stack to no preset on top of `node`. `ratchetEslintConfig` refuses a preset other than `react` and `electron` by name.
 
 Two more things the plan relies on are the wiring's to write, since they are not content of the two planned files: an empty `.aletha/corrections.jsonl` (without it the `corrections` row is red, and its `fix` says to create the file empty), and an ignore line for `.aletha/.cache/` in `.gitignore` (the ESLint report lies there and must not be committed).
 

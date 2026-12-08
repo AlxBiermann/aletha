@@ -178,16 +178,29 @@ describe("initialGateConfig without eslint", () => {
 });
 
 describe("initialGateConfig refuses build checks", () => {
-  it("with a blank or multi-line run and a blank id, naming each key", () => {
+  it("with a blank or multi-line run or id, naming each key", () => {
     const buildChecks = [
       { id: "go-test", run: " " },
       { id: "pytest", run: "uv run pytest\nrm -rf ." },
       { id: "\t", run: "cargo test" },
+      { id: "phpunit\nlint", run: "vendor/bin/phpunit" },
     ];
     expect(issuesOf(() => initialGateConfig({ ...PLAN, scripts: [], buildChecks }))).toEqual([
       "buildChecks.0.run: must not be blank",
       "buildChecks.1.run: must be one line",
       "buildChecks.2.id: must not be blank",
+      "buildChecks.3.id: must be one line",
+    ]);
+  });
+
+  it("with an id that is not kebab-case, which the gate's parser would refuse", () => {
+    const buildChecks = [
+      { id: "Maven_Verify", run: "mvn -B verify" },
+      { id: "-go-test", run: "go test ./..." },
+    ];
+    expect(issuesOf(() => initialGateConfig({ ...PLAN, scripts: [], buildChecks }))).toEqual([
+      "buildChecks.0.id: expected a kebab-case id (a-z, 0-9, -)",
+      "buildChecks.1.id: expected a kebab-case id (a-z, 0-9, -)",
     ]);
   });
 
@@ -197,12 +210,14 @@ describe("initialGateConfig refuses build checks", () => {
       { id: "pytest", run: "uv run pytest" },
       { id: "pytest", run: "poetry run pytest" },
       { id: "ratchet", run: "cargo test" },
+      { id: "skills", run: "gradle check" },
     ];
     const plan = () => initialGateConfig({ ...PLAN, scripts: ["test"], buildChecks });
     expect(issuesOf(plan)).toEqual([
       'buildChecks.0.id: "test" repeats the id of another row',
       'buildChecks.2.id: "pytest" repeats the id of another row',
       'buildChecks.3.id: "ratchet" repeats the id of another row',
+      'buildChecks.4.id: "skills" repeats the id of another row',
     ]);
   });
 });

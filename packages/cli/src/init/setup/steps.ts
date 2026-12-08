@@ -77,6 +77,17 @@ function workflowStep({ inputs }: StepsInput): Step {
   ];
 }
 
+/** Rival lockfiles next to one manifest leave their tools' gate row undecided: init wrote none. */
+function rivalsStep({ inputs }: StepsInput): Step[] {
+  const { rivalLockfiles } = inputs.detection;
+  if (rivalLockfiles === null) return [];
+  return [
+    [
+      `${rivalLockfiles}, then add the remaining tool's test row to .aletha/gate.json: init wrote none for either.`,
+    ],
+  ];
+}
+
 function noteSteps({ inputs, notes }: StepsInput): Step[] {
   const { cli, eslint } = inputs;
   const steps: Step[] = [];
@@ -139,6 +150,7 @@ export function nextSteps(input: StepsInput): string[] {
     verifyStep(input),
     ...harnessStep(input),
     workflowStep(input),
+    ...rivalsStep(input),
     ...noteSteps(input),
     ...commitStep(input),
     gateStep(input),

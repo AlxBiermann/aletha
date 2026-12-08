@@ -485,7 +485,8 @@ function expectGateRows(label, dir, expected) {
 
 /**
  * A root with `package.json` and `pom.xml`: the build tool's row after the script rows and before
- * `ratchet`, `./mvnw` with the wrapper at the root; rival Python lockfiles refuse the gate config.
+ * `ratchet`, `./mvnw` with the wrapper at the root. Rival Python lockfiles are set up without a
+ * Python row, and a next step names both files.
  */
 function driveMixedRoot() {
   const plain = mixedRepo();
@@ -509,15 +510,18 @@ function driveMixedRoot() {
     "ratchet (static)",
   ]);
   const rivals = mixedRepo({ "pyproject.toml": "", "uv.lock": "", "poetry.lock": "" });
-  const before = listing(rivals);
-  expect("uv.lock and poetry.lock next to pom.xml: two pytest rows", initArgs("mixed"), rivals, {
-    exit: 1,
+  expect("uv.lock and poetry.lock next to pom.xml: set up", initArgs("mixed"), rivals, {
+    exit: 0,
     includes: [
-      'init: .aletha/gate.json: buildChecks.2.id: "pytest" repeats the id of another row\n',
-      "init: nothing was written\n",
+      "build tools: maven, poetry, uv (pom.xml, poetry.lock, uv.lock)\n",
+      "created: .aletha/gate.json\n",
+      "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one, then add the remaining tool's test row to .aletha/gate.json: init wrote none for either.\n",
     ],
   });
-  if (listing(rivals) !== before) throw new DriveFailure("the refused mixed run wrote something");
+  expectGateRows("with rival Python lockfiles", rivals, [
+    "maven-verify=mvn -B verify",
+    "ratchet (static)",
+  ]);
 }
 
 export default function drive() {

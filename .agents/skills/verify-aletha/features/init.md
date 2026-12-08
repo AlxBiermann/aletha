@@ -69,13 +69,12 @@ status: verified
   (`stack: none (no package.json)`, …, `build tools: cargo (Cargo.toml)`), then one line
   `init: no package.json at the root: …` saying that the build tools above are detected but not
   set up yet, writes nothing, exit 1. A root with `package.json` and a build manifest is set up as
-  a JavaScript repository, and its `.aletha/gate.json` gets each build tool's row from
-  `BUILD_TOOLS` (`maven-verify` running `./mvnw -B verify` with `mvnw` at the root, else
+  one without the manifest, rival Python lockfiles included, and its `.aletha/gate.json` gets each
+  build tool's row (`maven-verify` running `./mvnw -B verify` with `mvnw` at the root, else
   `mvn -B verify`; `gradle-check`, `cargo-test`, `pytest`, `phpunit`, `go-test`), phase `exec`,
   after the script rows and before `ratchet`; no build tool gets a ratchet row. Rival Python
-  lockfiles (`uv.lock` and `poetry.lock`) give two `pytest` rows, and the gate config is refused:
-  `init: .aletha/gate.json: buildChecks.<index>.id: "pytest" repeats the id of another row`,
-  then `init: nothing was written`.
+  lockfiles (`uv.lock` and `poetry.lock` next to `pyproject.toml`) get no row; a next step names
+  both files with their tools: delete the stale one, then add the remaining tool's test row.
 - A folder with no manifest at all is refused with setup's own line, which names `package.json`:
   `init: no package.json at the root: init sets up JavaScript and TypeScript repositories; …`.
 - A second run on the result changes nothing and reports `0 created, 0 updated`; a later run with
@@ -128,8 +127,8 @@ without a remote, and the same run after `git remote add origin`. Then, in a cop
 (`package.json`, `package-lock.json`, `pom.xml`): the rows of the written `.aletha/gate.json` up to
 `ratchet` are `maven-verify=mvn -B verify` and `ratchet (static)`; with `mvnw` and a `test` script
 added, `test=npm run test`, `maven-verify=./mvnw -B verify`, `ratchet (static)`; with
-`pyproject.toml`, `uv.lock` and `poetry.lock` added, the refusal of the repeated `pytest` id, and
-every path as it was.
+`pyproject.toml`, `uv.lock` and `poetry.lock` added, exit 0, the next step naming
+`uv.lock (uv) and poetry.lock (poetry)`, and only `maven-verify` before `ratchet`.
 
 ## Gotchas
 

@@ -1,6 +1,7 @@
 ---
 covers:
   - "packages/core/src/init-detect*"
+  - "packages/core/src/build-tool-rows*"
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/detect*"
   - "fixtures/init/detect/**"
@@ -32,13 +33,15 @@ status: verified
   `pyproject.toml`), else `pip` (`pyproject.toml`, or `requirements.txt` without one), `composer`
   (`composer.json`), `go` (`go.mod`, `go.work`). Only names count; no file is opened. Names match
   exactly, case included.
-- Each detected build tool carries its default row of the first `.aletha/gate.json` (`check`, from
-  the `row` of `BUILD_TOOLS`), chosen from the root's entries: `maven-verify` (`./mvnw -B verify`
-  with `mvnw` at the root, else `mvn -B verify`), `gradle-check` (`./gradlew check` with
-  `gradlew`, else `gradle check`), `cargo-test` (`cargo test --locked` with `Cargo.lock`, else
-  `cargo test`), `pytest` (`uv run pytest`, `poetry run pytest`, `python -m pytest`), `phpunit`
-  (`vendor/bin/phpunit`), `go-test` (`go test ./...`). `init detect` does not print the rows;
-  `aletha init` writes them (feature `init`).
+- Each detected build tool carries its default row of the first `.aletha/gate.json` (`check`, by
+  `buildToolRow` in `build-tool-rows.ts`), chosen from the root's entries: `maven-verify`
+  (`./mvnw -B verify` with `mvnw` at the root, else `mvn -B verify`), `gradle-check`
+  (`./gradlew check` with `gradlew`, else `gradle check`), `cargo-test` (`cargo test --locked`
+  with `Cargo.lock`, else `cargo test`), `pytest` (`uv run pytest`, `poetry run pytest`,
+  `python -m pytest`), `phpunit` (`vendor/bin/phpunit`), `go-test` (`go test ./...`). Rival
+  lockfiles next to one manifest leave both tools without a row (`check: null`), and a root with
+  `package.json` carries the line naming them (`rivalLockfiles`). `init detect` prints neither;
+  `aletha init` writes the rows and prints the line as a next step (feature `init`).
 - A root without `package.json` that shows a build tool prints `stack: none (no package.json)`,
   `package manager: none (no package.json)` and `typescript: no`: no guessed `npm`. A root with
   `package.json` and a build manifest shows its JavaScript values as without it, and the build

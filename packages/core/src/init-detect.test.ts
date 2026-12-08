@@ -415,6 +415,20 @@ describe("detectRepo: the default rows of build tools", () => {
       { id: "go-test", run: "go test ./..." },
       { id: "maven-verify", run: "mvn -B verify" },
     ]);
+    expect(detected(facts({}, entries)).rivalLockfiles).toBeNull();
+  });
+
+  it("gives no row to rival Python lockfiles next to pyproject.toml, naming both files instead", () => {
+    const entries = ["pom.xml", "pyproject.toml", "poetry.lock", "uv.lock", "package-lock.json"];
+    const detection = detected(facts({}, entries));
+    expect(detection.buildTools.map(({ value, check }) => [value, check?.id ?? null])).toEqual([
+      ["maven", "maven-verify"],
+      ["poetry", null],
+      ["uv", null],
+    ]);
+    expect(detection.rivalLockfiles).toBe(
+      "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one",
+    );
   });
 });
 

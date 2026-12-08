@@ -5,7 +5,7 @@
  * repository, passes what it found, and writes the results. See docs/architecture/init-gate.md.
  */
 import { CORRECTIONS_PATH } from "./correction.ts";
-import { DEFAULT_BASE } from "./gate-config.ts";
+import { CHECK_ID, CHECK_ID_MESSAGE, DEFAULT_BASE } from "./gate-config.ts";
 
 /** The ESLint config the `ratchet` row passes with `--config`; ESLint never discovers this name. */
 export const RATCHET_ESLINT_CONFIG_PATH = "eslint.config.ratchet.mjs";
@@ -233,9 +233,15 @@ function ratchetCheck(lines: RatchetCommandLines, typescript: boolean): InitialG
   };
 }
 
+/** The issue of a one-line build row `id`: not kebab-case as the gate requires, or in `ids`. */
+function idIssues(key: string, id: string, ids: ReadonlySet<string>): string[] {
+  if (!CHECK_ID.test(id)) return [`${key}.id: ${CHECK_ID_MESSAGE}`];
+  return ids.has(id) ? [`${key}.id: ${JSON.stringify(id)} repeats the id of another row`] : [];
+}
+
 /**
- * One issue per build row whose `id` or `run` is blank or more than one line, and per `id` that
- * repeats one of `taken` (the other rows' ids) or an earlier build row's.
+ * One issue per build row whose `id` or `run` is blank or more than one line, whose `id` is not
+ * kebab-case, or whose `id` repeats one of `taken` (the other rows' ids) or an earlier build row's.
  */
 function buildCheckIssues(
   buildChecks: readonly InitialBuildCheck[],
@@ -244,13 +250,11 @@ function buildCheckIssues(
   const ids = new Set(taken);
   return buildChecks.flatMap(({ id, run }, index) => {
     const key = `buildChecks.${String(index)}`;
-    const issues = lineIssues({ [`${key}.id`]: id, [`${key}.run`]: run });
     const trimmed = id.trim();
-    if (trimmed !== "" && ids.has(trimmed)) {
-      issues.push(`${key}.id: ${JSON.stringify(trimmed)} repeats the id of another row`);
-    }
+    const idLine = lineIssues({ [`${key}.id`]: id });
+    const issues = idLine.length > 0 ? idLine : idIssues(key, trimmed, ids);
     ids.add(trimmed);
-    return issues;
+    return [...issues, ...lineIssues({ [`${key}.run`]: run })];
   });
 }
 
@@ -261,8 +265,8 @@ function buildCheckIssues(
  * `feature-map` and `map-drift`. Only the `ratchet` row has an `edit` command: a package script
  * and a build tool take no file list, and a built-in has none. No `budgetSeconds` and no `stop`:
  * the product's defaults apply. Throws an `InitGateError` for a blank or multi-line `run`, `cli`
- * or `eslint`, and for a build row whose `id` or `run` is blank or more than one line or whose
- * `id` repeats another row's.
+ * or `eslint`, and for a build row whose `id` or `run` is blank or more than one line, or whose
+ * `id` is not kebab-case or repeats another row's.
  */
 export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
   const { scripts, run, cli, eslint, typescript, buildChecks = [] } = input;
