@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 743,
+  "reviewer": "omp task Review743",
+  "changedHash": "2a2183885bf18bb68c1a35ab33b460dda2f55124ab3a855af52105762ae53b8a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": ".agents/skills/verify-aletha/features/verify-drive.md",
+      "line": 20,
+      "summary": "P8 `pnpm gate --phase static` is red with map-drift because `verify-skill/index.ts` (covered by this map) changed and the map did not; drive `verify-drive`, update the map and its `last_verified`, and commit it (P8 is also missing from the evidence).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": ".agents/skills/verify-aletha/features/verify-lint.md",
+      "line": 10,
+      "summary": "Same map-drift failure for the `verify-lint` map, which also covers the changed `verify-skill/index.ts`: update the map after the drive that already passes and commit it so P8 goes green.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/init.md",
+      "line": 41,
+      "summary": "The map's new claims (a refused non-JSON or `md5:` manifest stops the run; a run that adds a harness reports `updated: .aletha/installed.json`; a kept `AGENTS.md` gets no entry) have no driver case, since `driveExisting` asserts only the `9 created` count; add `expectManifest`/refusal cases or limit the claims to what the driver asserts (checklist 10).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/plan.ts",
+      "line": 407,
+      "summary": "Because the manifest is the last write, a run that stops partway leaves the templated files it created without entries, and every later run keeps them unrecorded (only #745's adopt-if-current covers them); note this in `docs/architecture/init.md` or the summary's risks.",
+      "resolution": "fixed"
+    }
+  ]
+}
