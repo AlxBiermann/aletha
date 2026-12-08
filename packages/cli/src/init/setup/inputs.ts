@@ -144,6 +144,14 @@ function pinnedCli(version: string): string | undefined {
     : undefined;
 }
 
+/** The `--cli` help's default on a root without `package.json`: the pinned line, or why there is none. */
+export function pinnedCliHelp(version: string = packageJson.version): string {
+  const pinned = pinnedCli(version);
+  return pinned === undefined
+    ? `none, so required: this aletha (${version}) is no npm release to pin`
+    : `\`${pinned}\``;
+}
+
 /** A root without `package.json` pins no `aletha`, and this aletha is no npm release to pin (#777). */
 function cliRequired(version: string): string {
   return `--cli: no package.json here pins aletha, and this aletha (${version}) is no npm release to pin: pass the command line that runs it, such as --cli "npx --yes aletha@<release>"`;

@@ -12,6 +12,8 @@ import { basename, join } from "node:path";
 import {
   DriveFailure,
   FIXTURES,
+  ROOT,
+  aletha,
   expectExact,
   makeTempDir,
   withFixtures,
@@ -286,8 +288,24 @@ function driveRefusedRoots(noManifest) {
   });
 }
 
+/** `init --help` names, in its `--cli` line, the line this checkout pins on a root without package.json. */
+function driveHelp() {
+  const { version } = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8"));
+  const { code, out } = aletha(["init", "--help"], makeTempDir());
+  const help = out.replace(/\s+/g, " ");
+  const expected = `on a root without package.json \`npx --yes aletha@${version}\`)`;
+  console.log(
+    `## init --help: the --cli option\n$ aletha init --help\n${help.slice(help.indexOf("--cli"))}`,
+  );
+  if (code !== 0 || !help.includes(expected)) {
+    throw new DriveFailure(`init --help: expected exit 0 and the --cli default ${expected}`);
+  }
+  console.log(`ok: the --cli help names ${expected}\n`);
+}
+
 export default function drive() {
   driveReference();
+  driveHelp();
   withFixtures([HARNESSES, TWO_LOCKFILES], (harnesses, twoLockfiles) => {
     driveHarnesses(harnesses);
     driveTwoLockfiles(twoLockfiles);

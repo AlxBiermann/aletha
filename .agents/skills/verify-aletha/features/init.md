@@ -92,7 +92,9 @@ status: verified
   `.aletha/installed.json`'s `inputs`), and no `--cli` on a root
   without `package.json` when this aletha's version is no npm release (anything but a plain
   `<major>.<minor>.<patch>` other than `0.0.0`, such as `0.2.0-rc.1`):
-  `init: --cli: no package.json here pins aletha, and this aletha (<version>) is no npm release to pin: pass the command line that runs it, such as --cli "npx --yes aletha@<release>"`.
+  `init: --cli: no package.json here pins aletha, and this aletha (<version>) is no npm release to pin: pass the command line that runs it, such as --cli "npx --yes aletha@<release>"`
+  (a checkout's version is a release, so `packages/cli/src/init/setup/inputs.test.ts` asserts
+  this refusal, not the driver).
   What the detection refuses (no manifest, two managers' lockfiles and the rest of `init-detect`)
   is refused before, without detection lines.
 - A root without `package.json` that `init detect` knows by a build tool (`Cargo.toml`, `pom.xml`

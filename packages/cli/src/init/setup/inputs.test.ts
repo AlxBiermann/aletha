@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { detectRepo } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { readRepoFacts } from "../detect.ts";
-import { resolveInputs } from "./inputs.ts";
+import { pinnedCliHelp, resolveInputs } from "./inputs.ts";
 import type { InitSource } from "./inputs.ts";
 
 const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-init-inputs-")));
@@ -35,6 +35,7 @@ describe("resolveInputs on a root without package.json", () => {
     expect("inputs" in pinned && pinned.inputs.cli).toBe("npx --yes aletha@1.2.3");
     const given = resolveInputs({ repo: "o/r", cli: " node tools/aletha.mjs " }, source, "1.2.3");
     expect("inputs" in given && given.inputs.cli).toBe("node tools/aletha.mjs");
+    expect(pinnedCliHelp("1.2.3")).toBe("`npx --yes aletha@1.2.3`");
   });
 
   it.each(["0.0.0", "0.2.0-rc.1", "1.2.3+build"])(
@@ -45,6 +46,9 @@ describe("resolveInputs on a root without package.json", () => {
           `--cli: no package.json here pins aletha, and this aletha (${version}) is no npm release to pin: pass the command line that runs it, such as --cli "npx --yes aletha@<release>"`,
         ],
       });
+      expect(pinnedCliHelp(version)).toBe(
+        `none, so required: this aletha (${version}) is no npm release to pin`,
+      );
     },
   );
 });

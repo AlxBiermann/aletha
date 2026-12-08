@@ -84,7 +84,8 @@ per problem.
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect`. It copies each reference
 fixture under `fixtures/reference/` without its install and build output (`node_modules`, `dist`,
 `.next`) and asserts the exact six lines, the package manager line built from the fixture's own
-`packageManager` field. In a copy of `fixtures/init/detect/harnesses/` it asserts the four
+`packageManager` field. It runs `init --help` and asserts the `--cli` default on a root without
+package.json, `npx --yes aletha@<version>` with the version of `packages/cli/package.json`. In a copy of `fixtures/init/detect/harnesses/` it asserts the four
 harnesses, the workflow file and `npm (package-lock.json)`, and that the run left every path and
 every file's content as it was; then it adds a workflow file whose name holds a line break and a
 forged line, and asserts the refusal with the name escaped. In a copy of

@@ -155,7 +155,9 @@ npm packages do not have:
 
 - `aletha` is whatever the checkout's current branch is; switch or pull, and it changes.
 - `aletha init` writes into hooks and `.aletha/gate.json` how the repository calls the CLI, by
-  default the package manager's form (`pnpm exec aletha`), which needs a package. `--cli aletha`
+  default the package manager's form (`pnpm exec aletha`), which needs a package; on a root
+  without `package.json` the default is `npx --yes aletha@<version>` with the checkout's version
+  (`0.1.0`), which runs that published release from npm, not the checkout. `--cli aletha`
   writes `aletha` instead (stop hook `aletha hook stop --harness claude`); those hooks and checks
   then work only on machines with this launcher, not in CI.
 - The ESLint plugin is the npm package `eslint-plugin-aletha` (the workspace package
