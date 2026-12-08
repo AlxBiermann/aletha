@@ -271,21 +271,28 @@ interface Collected {
   occurrences: number;
 }
 
-/** Adds `message` to `filePath` `count` times, or the problem when the log would exceed the bound. */
+/**
+ * Adds `message` to `filePath` once per occurrence of `result`. The result that takes the log past
+ * the bound is the one problem reported for it, keyed on its `occurrenceCount` when it has one;
+ * nothing is added from there on.
+ */
 function addOccurrences(
   into: Collected,
   { filePath, message }: { readonly filePath: string; readonly message: SarifMessage },
-  count: number,
+  result: Result,
   at: PropertyKey[],
 ): void {
-  into.occurrences += count;
+  const before = into.occurrences;
+  into.occurrences += result.occurrenceCount ?? 1;
+  if (before > MAX_OCCURRENCES) return;
   if (into.occurrences > MAX_OCCURRENCES) {
-    const issue = `the log reaches ${String(into.occurrences)} occurrences, above the ${String(MAX_OCCURRENCES)} one log may hold; split the run`;
-    into.issues.push(`${keyPath([...at, "occurrenceCount"])}: ${issue}`);
+    const key = result.occurrenceCount === undefined ? at : [...at, "occurrenceCount"];
+    const issue = `the log passes the ${String(MAX_OCCURRENCES)} occurrences one log may hold here; split it into several logs, by file`;
+    into.issues.push(`${keyPath(key)}: ${issue}`);
     return;
   }
   const messages = into.files.get(filePath) ?? [];
-  for (let n = count; n > 0; n--) messages.push(message);
+  for (let n = into.occurrences - before; n > 0; n--) messages.push(message);
   into.files.set(filePath, messages);
 }
 
@@ -313,7 +320,7 @@ function readRun(run: Run, r: number, into: Collected): void {
       return;
     }
     const read = { filePath: filePath.value, message: messageOf(result, ruleId.value) };
-    addOccurrences(into, read, result.occurrenceCount ?? 1, at);
+    addOccurrences(into, read, result, at);
   });
 }
 

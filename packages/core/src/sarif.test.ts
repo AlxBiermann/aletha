@@ -353,7 +353,7 @@ describe("parseSarifResults", () => {
         run("pmd", [at("A.java", { ruleId: "GodClass", occurrenceCount: 600_000 })]),
         run("pmd", [at("B.java", { ruleId: "GodClass", occurrenceCount: 400_001 })]),
       ),
-      "runs.1.results.0.occurrenceCount: the log reaches 1000001 occurrences, above the 1000000 one log may hold",
+      "runs.1.results.0.occurrenceCount: the log passes the 1000000 occurrences one log may hold here; split it into several logs, by file",
     ],
     [
       "a file: URI on another host",
@@ -480,6 +480,22 @@ describe("parseSarifResults", () => {
     const issues = issuesOf(input);
     expect(issues).toHaveLength(1);
     expect(issues[0]).toContain(issue);
+  });
+
+  it("refuses a log past its bound once, at the result that crosses it, keyed on that result", () => {
+    const issues = issuesOf(
+      log(
+        run("pmd", [
+          at("A.java", { ruleId: "GodClass", occurrenceCount: 999_999 }),
+          at("A.java", { ruleId: "GodClass" }),
+          at("B.java", { ruleId: "GodClass" }),
+          at("C.java", { ruleId: "GodClass" }),
+        ]),
+      ),
+    );
+    expect(issues).toEqual([
+      "runs.0.results.2: the log passes the 1000000 occurrences one log may hold here; split it into several logs, by file",
+    ]);
   });
 
   it("refuses every bad result of a log at once, each problem of a result on its own line", () => {
