@@ -29,7 +29,7 @@ none
   locally` with their difference, not replaced, as for any template change.
 - `tools/ci/release-version.mjs` accepts a tag `v<digits>.<digits>.<digits>` with leading zeros;
   `init` and `update` no longer treat such a version as a release. I did not change `tools/`
-  (protected); npm refuses to publish such a version anyway.
+  (protected); npm refuses to publish such a version anyway (inferred from semver, not tried).
 
 ## Untested until merge
 
