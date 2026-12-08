@@ -10,6 +10,7 @@ interface RatchetOptions {
   init?: true | undefined;
   base?: string | undefined;
   admitNewRules?: true | undefined;
+  admitNewRulesIfChanged?: string[] | undefined;
   admitFrom?: string | undefined;
   measure?: true | undefined;
   files?: string[] | undefined;
@@ -39,7 +40,8 @@ function withOptions(command: Command): Command {
 /**
  * `aletha ratchet check|update [--eslint-json <file>] [--sarif <file…>] [--baseline <file>]
  * [--base <ref>] [--admit-new-rules] [--admit-from <file>] [--measure]`; `check` also takes
- * `--files <path…>`. At least one of `--eslint-json` and `--sarif` is given.
+ * `--files <path…>` and `--admit-new-rules-if-changed <path…>`. At least one of `--eslint-json`
+ * and `--sarif` is given.
  */
 export function ratchetCommand(): Command {
   const ratchet = new Command("ratchet").description(
@@ -60,14 +62,19 @@ export function ratchetCommand(): Command {
         "with --base: accept counts above <ref>'s baseline for rules it does not know at all, naming each",
       )
       .option(
+        "--admit-new-rules-if-changed <paths...>",
+        "with --base: act as --admit-new-rules when one of these paths (from the working directory) differs from the merge base of HEAD and <ref>, working tree included; otherwise admit nothing",
+      )
+      .option(
         "--files <paths...>",
         "judge only these files, each against its own baseline entries; only what is above it, no --base, no --sarif",
       ),
   ).action((options: RatchetOptions) => {
     const { eslintJson, sarif = [], baseline, base, admitNewRules, admitFrom, files } = options;
     const admit = admitNewRules === true;
-    const run = { eslintJson, sarif, baseline, base, admit, admitFrom, measure: false, files };
-    process.exitCode = runRatchet("check", run);
+    const admitIfChanged = options.admitNewRulesIfChanged;
+    const run = { eslintJson, sarif, baseline, base, admit, admitFrom, admitIfChanged, files };
+    process.exitCode = runRatchet("check", { ...run, measure: false });
   });
   withOptions(
     ratchet

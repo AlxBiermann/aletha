@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 778,
+  "reviewer": "omp task Review778",
+  "changedHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/stack-packs.md",
+      "line": 15,
+      "summary": "The 'Lint preset in the ratchet' row marks the part '#677 done', but #677 only added SARIF input to the ratchet, while each language's lint preset and its threshold mapping come from #683 to #687. Name those tickets in the Ticket column, e.g. '#677 done (SARIF input); presets #683 to #687'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/prd.md",
+      "line": 88,
+      "summary": "The Guardrails row now says 'Stack-Packs für Python, Go', while G-4 (line 151, left unchanged as the ticket asks) still says 'Presets für Python … und Go'. This is fine for now, but the next PRD edit could align G-4's wording with 'Stack-Packs'.",
+      "resolution": "wontfix: the ticket keeps G-4 unchanged; the next PRD edit can align the wording"
+    }
+  ]
+}

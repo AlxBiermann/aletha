@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 740,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Each denied comment read, also behind sh -c, xargs and npx, is denied with a reason naming ticket.mjs answers",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs -t comments",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/740/P1.txt",
+      "sourceHash": "914326936037a99026ef6f553be6e530d5374823d56d2dc79fe93e7c607c1980",
+      "changeHash": "37fed9212dce64b35e14bdace9c5f9d9530e9503ad8377905a4b52f2db9164f5"
+    },
+    {
+      "id": "P2",
+      "claim": "Comment-free gh calls, gh issue comment and gh pr comment included, stay allowed",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs -t comment-free",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/740/P2.txt",
+      "sourceHash": "914326936037a99026ef6f553be6e530d5374823d56d2dc79fe93e7c607c1980",
+      "changeHash": "37fed9212dce64b35e14bdace9c5f9d9530e9503ad8377905a4b52f2db9164f5"
+    },
+    {
+      "id": "P3",
+      "claim": "The hook denies gh issue view --comments and names ticket.mjs answers",
+      "command": "echo '{\"tool_input\":{\"command\":\"gh issue view 5 --comments\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"[\\s\\S]*ticket\\.mjs answers",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/740/P3.txt",
+      "sourceHash": "914326936037a99026ef6f553be6e530d5374823d56d2dc79fe93e7c607c1980",
+      "changeHash": "37fed9212dce64b35e14bdace9c5f9d9530e9503ad8377905a4b52f2db9164f5"
+    },
+    {
+      "id": "P4",
+      "claim": "AGENTS.md names ticket.mjs answers",
+      "command": "grep -q 'ticket.mjs answers' AGENTS.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/740/P4.txt",
+      "sourceHash": "914326936037a99026ef6f553be6e530d5374823d56d2dc79fe93e7c607c1980",
+      "changeHash": "37fed9212dce64b35e14bdace9c5f9d9530e9503ad8377905a4b52f2db9164f5"
+    },
+    {
+      "id": "P5",
+      "claim": "harness-guard.md names ticket.mjs answers",
+      "command": "grep -q 'ticket.mjs answers' docs/architecture/harness-guard.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/740/P5.txt",
+      "sourceHash": "914326936037a99026ef6f553be6e530d5374823d56d2dc79fe93e7c607c1980",
+      "changeHash": "37fed9212dce64b35e14bdace9c5f9d9530e9503ad8377905a4b52f2db9164f5"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/740/P6.txt",
+      "sourceHash": "914326936037a99026ef6f553be6e530d5374823d56d2dc79fe93e7c607c1980",
+      "changeHash": "37fed9212dce64b35e14bdace9c5f9d9530e9503ad8377905a4b52f2db9164f5"
+    }
+  ]
+}

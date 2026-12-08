@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 738,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A related issue the owner or the App wrote is printed with its title",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/body.test.mjs -t 'an open reference'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/738/P1.txt",
+      "sourceHash": "c2e9d9ed4ad796dfac089e598cd1789d0fc71177a850e93b47ab6367d4e0c2aa",
+      "changeHash": "9432e0928fc3e8b2df52fa50d54263c369a0b0e8d971caf3bb375f59d0e03c25"
+    },
+    {
+      "id": "P2",
+      "claim": "A related issue a stranger or nobody wrote is printed without its title, its author named",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/body.test.mjs -t 'withholds the title'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/738/P2.txt",
+      "sourceHash": "c2e9d9ed4ad796dfac089e598cd1789d0fc71177a850e93b47ab6367d4e0c2aa",
+      "changeHash": "9432e0928fc3e8b2df52fa50d54263c369a0b0e8d971caf3bb375f59d0e03c25"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/738/P3.txt",
+      "sourceHash": "c2e9d9ed4ad796dfac089e598cd1789d0fc71177a850e93b47ab6367d4e0c2aa",
+      "changeHash": "9432e0928fc3e8b2df52fa50d54263c369a0b0e8d971caf3bb375f59d0e03c25"
+    }
+  ]
+}

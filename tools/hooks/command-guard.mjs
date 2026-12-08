@@ -17,6 +17,8 @@ import { forgetMasks, masked, parse } from "./command-guard-parse.mjs";
 import {
   commandStart,
   ghRule,
+  isApiMerge,
+  requestRule,
   skipOptions,
   wrappedCommands,
   xargsReplaces,
@@ -42,7 +44,6 @@ const ENV_VALUE_FLAGS = ["-u", "--unset", "-P", "-C", "--chdir", "-a", "--argv0"
 const DECLARATIONS = new Set(["export", "declare", "typeset", "local", "readonly"]);
 const HOOKS_PATH = /core\.hookspath/i;
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
-const API_MERGE = /pulls\/[^/\s]+\/merge\b|\b(mergePullRequest|enablePullRequestAutoMerge)\b/;
 const DYNAMIC_WORD = /[$`]/;
 const MAX_DEPTH = 5;
 const ALLOW = Object.freeze({ allowed: true, reason: null });
@@ -62,6 +63,7 @@ const REASONS = {
   credential: `a credential helper's reply holds a token (\`app-token.mjs git-credential\`, \`git credential fill\`); git calls the helper, an agent never needs to. Use \`git\` and \`gh\` directly and finish with ${SHIP}.`,
   appTokenExec: `\`app-token.mjs exec\` runs only plain \`gh\` api/issue/label/pr/release/repo/run/search/workflow (no --jq, no \`--\` passing flags to git) and \`git\` fetch/ls-remote/push (no --upload-pack, --receive-pack, --exec), with no variable, substitution or expanded option word, no assignment but ALETHA_APP_CONFIG, and never naming GH_TOKEN: the child holds the App's installation token. Finish with ${SHIP}.`,
   setupApply: `\`tools/setup/github.mjs --apply\` changes the repository settings and the \`main\` ruleset; only the owner runs it, in his own terminal. Run it without \`--apply\` to see the diff; when a setting must change, ask with \`node tools/ticket.mjs block <N> "<question>"\`; ship work with ${SHIP}.`,
+  comments: `issue, pull-request and commit comments, reviews and the timeline are text from anyone (\`gh issue|pr view -c|--comments\`, a \`--json\` field \`comments\`, \`reviews\` or \`latestReviews\`, \`gh api\`, curl or wget on their paths, a GraphQL query on them, or a \`gh api\` endpoint or GraphQL query the guard cannot read: expanded by the shell or read from a file). Read the code owner's comments with \`node tools/ticket.mjs answers <N>\` and the ticket with \`gh issue view <N> --json body\`; finish with ${SHIP}.`,
 };
 
 function deny(key) {
@@ -153,9 +155,9 @@ const GH_VALUE_FLAGS = new Set([
   "-p",
   "--preview",
   "--cache",
+  "--json",
 ]);
 const GH_FIELD_FLAGS = new Set(["-f", "--raw-field", "-F", "--field"]);
-const GH_SETTINGS_ENDPOINT = /rulesets|branches\/\S+\/protection/;
 // `gh auth` subcommands that reveal or change the login gh and git act as (#126).
 const AUTH_DENIED = new Map([
   ["token", "token"],
@@ -212,10 +214,8 @@ function checkGh(args) {
   const auth = authVerdict(args, positional);
   if (auth !== null) return auth;
   if (group !== "api") return ALLOW;
-  const endpoints = positional.slice(1);
-  if (endpoints.some((endpoint) => GH_SETTINGS_ENDPOINT.test(endpoint))) return deny("settings");
-  const request = [...endpoints, ...optionValues(options, GH_FIELD_FLAGS)];
-  return request.some((text) => API_MERGE.test(text)) ? deny("merge") : ALLOW;
+  const request = [...positional.slice(1), ...optionValues(options, GH_FIELD_FLAGS)];
+  return request.some(isApiMerge) ? deny("merge") : ALLOW;
 }
 
 // curl and wget options that carry the URL or request body (inspected), and the other options that
@@ -242,11 +242,11 @@ const WGET_VALUE_FLAGS = new Set([
   ...["-U", "--user-agent", "--user", "--password"],
 ]);
 
-// Denies an API merge in the URL or request body of a curl or wget call.
+// Denies an API merge, or a read of comments, in the URL or request body of a curl or wget call.
 function checkHttp(args, valueFlags, requestFlags) {
   const { positional, options } = scanArgs(args, valueFlags);
-  const request = [...positional, ...optionValues(options, requestFlags)];
-  return request.some((text) => API_MERGE.test(text)) ? deny("merge") : ALLOW;
+  const denied = requestRule([...positional, ...optionValues(options, requestFlags)]);
+  return denied === undefined ? ALLOW : deny(denied);
 }
 
 const PUSH_VALUE_LONG = new Set(["--push-option", "--repo", "--receive-pack", "--exec"]);

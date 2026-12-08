@@ -15,12 +15,27 @@
   shell keywords, `gh` flags, `timeout` with its value options (`-s KILL`, `-k 5`), `xargs` with
   its options as GNU and BSD xargs read them (a value at the end of a cluster, `-tn 1`, `-0I x`,
   `--max-args 1`; #134), and the package runners `npx`, `npm exec|x`, `bunx`, `bun x`,
-  `pnpm exec|dlx` and `pnpm <program>` (#59). It also denies running a credential helper by hand
-  (`app-token.mjs git-credential` and `git credential fill`, also behind other runners, wrappers,
-  `xargs` and its replace strings (`-I`, `-J`, `-i`, `--replace`, also inside git's subcommand
-  word), case variants and expanded words where they are run), and lets `app-token.mjs exec` run
-  only plain `gh api|issue|label|pr|release|repo|run|search|workflow` (no `--jq`, no `--` passing
-  flags to git) and `git fetch|ls-remote|push` (no `--upload-pack`, `--receive-pack`, `--exec`),
+  `pnpm exec|dlx` and `pnpm <program>` (#59). Behind the same wrappers it denies reading issue,
+  pull-request and commit comments, reviews and the timeline with `gh`, curl or wget, text from
+  anyone (#740): `gh issue|pr view` with `-c`/`--comments`, `gh issue|pr view|list|status` with a
+  `--json` field `comments`, `reviews` or `latestReviews`, `gh api`, curl and wget on
+  `issues/comments`, `issues/<n>/comments|timeline`, `pulls/comments`,
+  `pulls/<n>/comments|reviews`, `repos/<o>/<r>/comments` or `commits/<sha>/comments` (with host,
+  leading slash or query), a `gh api` GraphQL call (`graphql`, `/graphql`, with host, GHES's
+  `api/graphql`) whose query names `comments`, `reviews` or `timelineItems` or comes from a file
+  (`-F query=@file`, `--input`), and a `gh api` endpoint or GraphQL query the shell still expands
+  (a variable, a substitution, a brace list), which the guard cannot read. The reason names
+  `node tools/ticket.mjs answers <N>`, which prints the code owner's comments only. Writing
+  (`gh issue comment`, `gh pr comment`) and reading the ticket (`gh issue view <N> --json body`)
+  stay allowed. Other programs that reach the API (a script, another HTTP client) are not seen,
+  as everywhere in this guard. The tools' own `gh` calls (`ship`, `answers`) run as child
+  processes the guard never sees. It also denies running a credential
+  helper by hand (`app-token.mjs git-credential` and `git credential fill`, also behind other
+  runners, wrappers, `xargs` and its replace strings (`-I`, `-J`, `-i`, `--replace`, also inside
+  git's subcommand word), case variants and expanded words where they are run), and lets
+  `app-token.mjs exec` run only plain `gh api|issue|label|pr|release|repo|run|search|workflow` (no
+  `--jq`, no `--` passing flags to git) and `git fetch|ls-remote|push` (no `--upload-pack`,
+  `--receive-pack`, `--exec`),
   without variables, substitutions or expanded option words, with no variable assignment but
   `ALETHA_APP_CONFIG`, checked by the same rules and never with a word naming `GH_TOKEN`: the child
   holds the token. The command lines other programs hand to a shell are checked like any command:
