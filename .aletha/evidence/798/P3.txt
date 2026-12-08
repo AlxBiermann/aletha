@@ -1,0 +1,6 @@
+stack: angular (dependency @angular/core)
+package manager: npm (no packageManager field, no lockfile)
+typescript: no
+build tools: none
+harness: none
+ci: none

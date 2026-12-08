@@ -18,8 +18,11 @@ status: verified
   A value without a fact is bare: `typescript: no`, `build tools: none`, `harness: none`,
   `ci: none`. Exit 0. It writes nothing.
 - `stack`, rows checked in order: `electron` (a dependency `electron`), `next` (a dependency
-  `next`), `vite-react` (dependencies `vite` and `react`), else `node`, which says that none of them
-  was found. `dependencies` and `devDependencies` count, no other list.
+  `next`), `angular` (a dependency `@angular/core`), `vite-react` (dependencies `vite` and
+  `react`), else `node`, whose fact names every row:
+  `no dependency electron, next, @angular/core, or vite with react`. `dependencies` and
+  `devDependencies` count, no other list. Until the Angular preset lands (#689), `angular` gets
+  the presets of `node` in `aletha init`.
 - `package manager`: the `packageManager` field of `package.json` decides (`pnpm@11.25.0` gives
   `pnpm`), also over lockfiles; without the field the root's lockfile (`pnpm-lock.yaml`;
   `package-lock.json` or `npm-shrinkwrap.json`; `yarn.lock`; `bun.lock` or `bun.lockb`); without
@@ -92,6 +95,8 @@ forged line, and asserts the refusal with the name escaped. In a copy of
 `fixtures/init/detect/two-lockfiles/` it asserts the refusal, then writes a `packageManager` field
 for yarn and a `typescript` dependency and asserts the accepted output, then a field naming `deno`
 and a field holding a line break and an escape sequence, and asserts both refusals. In a copy of
+`fixtures/init/detect/angular/` it asserts `stack: angular (dependency @angular/core)`, still with
+`vite` and `react` added, and `electron` once that is added too. In a copy of
 `fixtures/init/detect/cargo/` it asserts `none (no package.json)` and `cargo (Cargo.toml)`, that the
 run left every file as it was, then adds `go.mod` and `build.gradle.kts` and asserts the three tools
 by name; in `mixed/` npm and `maven (pom.xml)` together, then with `pyproject.toml`, `uv.lock` and

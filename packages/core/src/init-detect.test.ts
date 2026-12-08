@@ -72,10 +72,26 @@ describe("detectRepo: stack", () => {
     });
   });
 
+  it("is angular for @angular/core, also next to vite and react, and electron still wins", () => {
+    const angular = { "@angular/core": "21.0.0" };
+    expect(detected(facts({ dependencies: angular })).stack).toEqual({
+      value: "angular",
+      fact: "dependency @angular/core",
+    });
+    const web = { ...angular, vite: "8.3.8", react: "19.3.1" };
+    expect(detected(facts({ devDependencies: web })).stack.value).toBe("angular");
+    const desktop = { ...angular, electron: "45.4.1" };
+    expect(detected(facts({ dependencies: desktop })).stack.value).toBe("electron");
+    const peer = { peerDependencies: angular, optionalDependencies: angular };
+    expect(detected(facts(peer)).stack.value).toBe("node");
+  });
+
   it("names the facts a stack rests on, also for the fallback", () => {
     const vite = { dependencies: { react: "19.3.1" }, devDependencies: { vite: "8.3.8" } };
     expect(detected(facts(vite)).stack.fact).toBe("dependencies vite and react");
-    expect(detected(facts({})).stack.fact).toBe("no dependency electron, next, or vite with react");
+    expect(detected(facts({})).stack.fact).toBe(
+      "no dependency electron, next, @angular/core, or vite with react",
+    );
   });
 });
 
@@ -360,7 +376,7 @@ describe("detectRepo: a monorepo root", () => {
     };
     const entries = ["packages", "pnpm-workspace.yaml", "pnpm-lock.yaml", ".claude", ".omp"];
     expect(detectionLines(detected(facts(json, entries, ["gate.yml"])))).toEqual([
-      "stack: node (no dependency electron, next, or vite with react)",
+      "stack: node (no dependency electron, next, @angular/core, or vite with react)",
       "package manager: pnpm (packageManager pnpm@11.25.0)",
       "typescript: yes (dependency typescript)",
       "build tools: none",
