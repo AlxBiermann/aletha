@@ -17,7 +17,7 @@ none
 
 ## Risks and deviations
 
-- Six files were added to the ticket's Scope after `start`: the three doc files, since the follow-up tickets need the format written down and the ticket named no doc; `packages/cli/src/init/setup/inputs.ts`, which the review asked to share its `--cli` and `--repo` rules with the manifest; and the `init` feature map, whose refusal line now names those rules (driven again: `drive init: ok`); and `packages/cli/src/init/setup/refusals.test.ts`, for two `init` refusal cases.
+- Six files were added to the ticket's Scope after `start`: the three doc files, since the follow-up tickets need the format written down and the ticket named no doc; `packages/cli/src/init/setup/inputs.ts`, which the review asked to share its `--cli` and `--repo` rules with the manifest; the `init` feature map, whose refusal line now names those rules (driven again: `drive init: ok`); and `packages/cli/src/init/setup/refusals.test.ts`, for two `init` refusal cases.
 - Beyond the ticket's list, the review asked for more refusals: a path with an empty segment, a backslash, a control character, a `.git` segment or the name `__proto__`, a harness named twice, duplicate keys in the text, and `cli`/`repo` values `init` refuses.
 - `aletha init` is stricter than before: `--cli` is refused with any C0 or C1 control character (TAB, ESC, NEL among them), and `--repo` with a `.` or `..` owner or name; the refusal text is unchanged.
 - A refused path key hides the problems of its entry: zod checks an entry only when its key passed.
