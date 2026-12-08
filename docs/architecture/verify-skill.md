@@ -33,7 +33,8 @@ and Bun, `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`; si
 manifests, lockfiles, toolchain files and
 lint and compiler config of Maven, Gradle, Cargo, Python, Composer and Go, such as `pom.xml`,
 `Cargo.lock`, `pyproject.toml`, `requirements*.txt`, `composer.json`, `go.sum`, `ruff.toml`,
-`phpstan*.neon*`, `.golangci.*`; since #714 the toolchain version files `.java-version`,
+`phpstan*.neon*`, `.golangci.*`, and since #730 uv's and Poetry's settings `uv.toml` and
+`poetry.toml`; since #714 the toolchain version files `.java-version`,
 `.sdkmanrc`, `.tool-versions`, `.python-version`, `.php-version` and `.go-version`, which pick
 the compiler and runtime the gate runs on, with the fix "the skill runs with the repo's own
 dependencies") or `package.json`: in a repo Aletha guards, a

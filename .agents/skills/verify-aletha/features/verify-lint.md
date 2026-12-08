@@ -41,7 +41,8 @@ status: verified
   Yarn and Bun, `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`, and since
   #693 every other file name `INITIAL_PROTECTED_PATHS` protects: the manifests, lockfiles,
   toolchain files and lint and compiler config of Maven, Gradle, Cargo, Python, Composer and Go,
-  such as `pyproject.toml`, `Cargo.lock` or `.golangci.yml`, and since #714 the toolchain version
+  such as `pyproject.toml`, `Cargo.lock` or `.golangci.yml`, since #730 uv's and Poetry's
+  settings `uv.toml` and `poetry.toml`, and since #714 the toolchain version
   files `.java-version`, `.sdkmanrc`, `.tool-versions`, `.python-version`, `.php-version` and
   `.go-version`, while `.nvmrc` and `.node-version` stay allowed; their folders and wrapper
   scripts, `.cargo/` or `gradlew`, stay allowed).
@@ -74,7 +75,8 @@ line and rule: a symlink out of the folder, missing `app.mjs`, missing `features
 map, a renamed folder, a description without `Use when`, a missing `## Cleanup`, a placeholder,
 a map without `## Gotchas`, a map without driver, a driver without map, a stray file in
 `drivers/`, a table line and a map name in the README, a module in `lib/` and a dotfile module in
-`drivers/`, and the four protected names. A case with toolchain version files asserts the whole
+`drivers/`, and the protected names (among them `pyproject.toml`, `uv.toml`,
+`references/poetry.toml`, `references/Cargo.lock` and `references/.golangci.yml`). A case with toolchain version files asserts the whole
 output: `.tool-versions` and `references/.python-version` refused, `.nvmrc` and
 `references/.node-version` allowed, 2 findings. A last case with four problems asserts the whole
 output: grouped order, one line each, the count. The record

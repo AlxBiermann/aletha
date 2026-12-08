@@ -396,6 +396,8 @@ describe("lintVerifySkill", () => {
       "references/requirements-dev.in",
       "uv.lock",
       "poetry.lock",
+      "references/uv.toml",
+      "Poetry.toml",
       "pdm.lock",
       "Pipfile",
       "Pipfile.lock",

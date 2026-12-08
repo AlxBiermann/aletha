@@ -133,7 +133,7 @@ const FORBIDDEN_NAMES: readonly { name: RegExp; fix: string }[] = [
     fix: "the skill runs with the repo's own dependencies",
   },
   {
-    name: /^(pom\.xml|(build|settings)\.gradle(\.kts)?|gradle\.properties|(settings-)?gradle\.lockfile|cargo\.(toml|lock)|rust-toolchain(\.toml)?|pyproject\.toml|setup\.(py|cfg)|requirements.*\.(txt|in)|(uv|poetry|pdm)\.lock|pipfile(\.lock)?|composer\.(json|lock)|go\.(mod|sum|work|work\.sum))$/i,
+    name: /^(pom\.xml|(build|settings)\.gradle(\.kts)?|gradle\.properties|(settings-)?gradle\.lockfile|cargo\.(toml|lock)|rust-toolchain(\.toml)?|pyproject\.toml|setup\.(py|cfg)|requirements.*\.(txt|in)|(uv|poetry|pdm)\.lock|(uv|poetry)\.toml|pipfile(\.lock)?|composer\.(json|lock)|go\.(mod|sum|work|work\.sum))$/i,
     fix: "the skill runs with the repo's own dependencies",
   },
   {
