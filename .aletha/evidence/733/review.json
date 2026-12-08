@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 733,
+  "reviewer": "omp task Review733",
+  "changedHash": "1e988275e800325646640b8c3ea4ef194cdba936b25e24f226c4869a64f8ef70",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/init.mjs",
+      "line": 278,
+      "summary": "The new claim in features/init.md (Claude Code's file and the omp module hold the session-start hook, with or without an edit hook) has no driver case: driveEditHooks only checks `const (STOP|EDIT)_COMMAND` lines and the Cargo run checks no start entry; add the `SessionStart` group (no matcher, timeout 30, `<cli> hook start --harness claude`), `START_COMMAND` and the `session_start`/`session_switch` handlers to the expected lines of both cases, and name them in the map's 'Driving it with the CLI harness' section.",
+      "resolution": "fixed"
+    }
+  ]
+}

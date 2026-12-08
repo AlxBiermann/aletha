@@ -1,9 +1,16 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { STOP_HOOK_HARNESSES, planEditHook, planStopHook } from "@aletha/core";
+import {
+  STOP_HOOK_HARNESSES,
+  parseSessionStart,
+  planEditHook,
+  planStopHook,
+  sessionStartPath,
+} from "@aletha/core";
 import type { StopHookHarness } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -149,13 +156,24 @@ type OmpEditHandler = (
   ctx: { cwd: string },
 ) => { additionalContext: string } | undefined;
 
+/** What the planned omp module's `session_start` and `session_switch` handlers take and return. */
+type OmpStartHandler = (
+  event: object,
+  ctx: { cwd: string; sessionManager: { getSessionId: () => string } },
+) => unknown;
+
 /** Loads the module at `file` as omp does and returns the handlers it registers, by event. */
 async function ompHandlers(file: string): Promise<Map<string, OmpHandler>> {
   // Dynamic on purpose: the module is the file this test wrote, loaded the way omp loads it.
   const module = (await import(pathToFileURL(file).href)) as { default: OmpExtension };
   const registered = new Map<string, OmpHandler>();
   module.default({ on: (event, handler) => registered.set(event, handler) });
-  expect([...registered.keys()]).toEqual(["session_stop", "tool_result"]);
+  expect([...registered.keys()]).toEqual([
+    "session_stop",
+    "tool_result",
+    "session_start",
+    "session_switch",
+  ]);
   return registered;
 }
 
@@ -206,8 +224,8 @@ const LARGE = "x".repeat(1 << 20);
  */
 async function plannedHandlers(
   cli: string,
-  limit?: "TIMEOUT_MS" | "EDIT_TIMEOUT_MS",
-): Promise<{ dir: string; stop: OmpHandler; edit: OmpEditHandler }> {
+  limit?: "TIMEOUT_MS" | "EDIT_TIMEOUT_MS" | "START_TIMEOUT_MS",
+): Promise<{ dir: string; stop: OmpHandler; edit: OmpEditHandler; start: OmpStartHandler }> {
   const dir = mkdtempSync(join(tmpdir(), "aletha-init-hooks-"));
   dirs.push(dir);
   let content = planStopHook({ harness: "omp", cli, existing: null }).content;
@@ -221,8 +239,16 @@ async function plannedHandlers(
   const handlers = await ompHandlers(file);
   const stop = handlers.get("session_stop");
   const edit = handlers.get("tool_result");
-  if (stop === undefined || edit === undefined) throw new Error(`${file}: a handler is missing`);
-  return { dir, stop, edit: edit as unknown as OmpEditHandler };
+  const start = handlers.get("session_start");
+  if (stop === undefined || edit === undefined || start === undefined) {
+    throw new Error(`${file}: a handler is missing`);
+  }
+  return {
+    dir,
+    stop,
+    edit: edit as unknown as OmpEditHandler,
+    start: start as unknown as OmpStartHandler,
+  };
 }
 
 describe("the planned omp module: a run that gives no verdict", () => {
@@ -372,5 +398,74 @@ describe("planEditHook: the planned omp module's edit handler", () => {
     expect(edited("edit", "src/clean.txt")).toBeUndefined();
     expect(edited("edit", "src/todo.txt", true)).toBeUndefined();
     expect(edited("ast_edit", "src/todo.txt")).toBeUndefined();
+  });
+});
+
+const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
+
+/** The start record of `session` in the work tree `dir`, as the stop hook will read it. */
+function startRecord(dir: string, session: string) {
+  return parseSessionStart(
+    readFileSync(join(dir, sessionStartPath(session, sha256)), "utf8"),
+    session,
+  );
+}
+
+describe("the planned session-start hook writes the session's start record", () => {
+  beforeEach(() => {
+    for (const key of Object.keys(process.env)) {
+      if (key.startsWith("GIT_") || key.startsWith("ALETHA_")) vi.stubEnv(key, undefined);
+    }
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("claude: the SessionStart command records the work tree and prints nothing", () => {
+    const { dir, file } = repo("claude");
+    const { hooks } = JSON.parse(readFileSync(file, "utf8")) as {
+      hooks: { SessionStart: readonly { matcher?: string; hooks: { command: string }[] }[] };
+    };
+    const [group] = hooks.SessionStart;
+    expect(group?.matcher).toBeUndefined();
+    const command = group?.hooks[0]?.command ?? "";
+    expect(command).toBe(`${CLI} hook start --harness claude`);
+    const input = {
+      session_id: "c1",
+      hook_event_name: "SessionStart",
+      source: "startup",
+      cwd: dir,
+    };
+    const ran = runHook(command, dir, JSON.stringify(input));
+    expect([ran.status, ran.stdout, ran.stderr]).toEqual([0, "", ""]);
+    // A record that parses holds the id and a fingerprint of 64 hex characters.
+    expect(startRecord(dir, "c1")?.session).toBe("c1");
+  });
+
+  it("omp: session_start and session_switch record the session the manager names, and return nothing", async () => {
+    const { dir, file } = repo("omp");
+    const handlers = await ompHandlers(file);
+    const ctx = (id: string) => ({ cwd: dir, sessionManager: { getSessionId: () => id } });
+    for (const [event, id] of [
+      ["session_start", "o1"],
+      ["session_switch", "o2"],
+    ] as const) {
+      const handler = handlers.get(event) as unknown as OmpStartHandler;
+      expect(handler({ type: event }, ctx(id))).toBeUndefined();
+      expect(startRecord(dir, id)?.session).toBe(id);
+    }
+    // Both sessions start on the same tree.
+    expect(startRecord(dir, "o2")?.fingerprint).toBe(startRecord(dir, "o1")?.fingerprint);
+  });
+
+  it("omp: a start command that fails, times out or cannot spawn still lets the session start", async () => {
+    const ctx = (cwd: string) => ({ cwd, sessionManager: { getSessionId: () => "o1" } });
+    const broken = await plannedHandlers("echo broken; exit 3 #");
+    expect(broken.start({ type: "session_start" }, ctx(broken.dir))).toBeUndefined();
+    expect(
+      broken.start({ type: "session_start" }, ctx(join(broken.dir, "missing"))),
+    ).toBeUndefined();
+    const slow = await plannedHandlers("exec sleep 5 #", "START_TIMEOUT_MS");
+    expect(slow.start({ type: "session_start" }, ctx(slow.dir))).toBeUndefined();
   });
 });
