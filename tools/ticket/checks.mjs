@@ -239,14 +239,15 @@ export function waitForChecks(c, ops) {
 
 /**
  * The refusal at the end of the protected-paths wait; `runs`: the check runs last read on `sha`.
- * Without any run GitHub dropped the push's events: a re-ship of the unchanged branch starts no
- * workflow either, so the next step reopens the PR (#697), as `checkStartDecision` says.
+ * Without any check run GitHub most likely dropped the PR's events: a re-ship of the unchanged
+ * branch starts no workflow either, so the next step reopens the PR (#697), as
+ * `checkStartDecision` says.
  */
 function protectedTimeout(sha, runs) {
   const short = sha.slice(0, 7);
   if (runs.length === 0) {
     return new Refusal(
-      `no run of check ${PROTECTED_CHECK} exists on ${short} after 15 min`,
+      `no check run of ${PROTECTED_CHECK} exists on ${short} after 15 min`,
       "a re-ship of an unchanged branch starts no workflow, so close and reopen the PR (or push a commit), then ship again",
     );
   }
