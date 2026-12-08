@@ -254,9 +254,13 @@ function toCheck(parsed: ParsedCheck): GateCheck {
 /** A built-in check's option: an argument of the CLI command, so never one that reads as a flag. */
 const option = text.regex(/^[^-]/, "must not start with -");
 
+/** A check's `id`: kebab-case. The planner of the first gate (`init-gate.ts`) refuses by it too. */
+export const CHECK_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const CHECK_ID_MESSAGE = "expected a kebab-case id (a-z, 0-9, -)";
+
 const checkSchema = z
   .strictObject({
-    id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "expected a kebab-case id (a-z, 0-9, -)"),
+    id: z.string().regex(CHECK_ID, CHECK_ID_MESSAGE),
     run: text.optional(),
     // A built-in check of the running CLI instead of `run` (`BUILTINS`).
     use: z.string().optional(),

@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "issue": 702,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A Cargo root without package.json is detected with no guessed JavaScript value",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/cargo",
+      "expectExit": 0,
+      "expectOutput": "^stack: none \\(no package\\.json\\)\\npackage manager: none \\(no package\\.json\\)\\ntypescript: no\\nbuild tools: cargo \\(Cargo\\.toml\\)\\nharness: none\\nci: none$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/702/P1.txt",
+      "sourceHash": "b125697d4d3245e6963e734f7416b33253129a41aa998ddb0d772f6d386097ca",
+      "changeHash": "f2a66ba344cf452fa63381f4c26dfa23715b6a36e3bd68e54135c895cf720c46"
+    },
+    {
+      "id": "P2",
+      "claim": "A root with package.json and pom.xml shows npm and maven",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/mixed",
+      "expectExit": 0,
+      "expectOutput": "package manager: npm \\(package-lock\\.json\\)\\ntypescript: no\\nbuild tools: maven \\(pom\\.xml\\)\\n",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/702/P2.txt",
+      "sourceHash": "b125697d4d3245e6963e734f7416b33253129a41aa998ddb0d772f6d386097ca",
+      "changeHash": "f2a66ba344cf452fa63381f4c26dfa23715b6a36e3bd68e54135c895cf720c46"
+    },
+    {
+      "id": "P3",
+      "claim": "Every BUILD_TOOLS row, the order of several tools, pip from requirements.txt and a JS-only root's none are detected",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-detect.test.ts -t 'build tools'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/702/P3.txt",
+      "sourceHash": "b125697d4d3245e6963e734f7416b33253129a41aa998ddb0d772f6d386097ca",
+      "changeHash": "f2a66ba344cf452fa63381f4c26dfa23715b6a36e3bd68e54135c895cf720c46"
+    },
+    {
+      "id": "P4",
+      "claim": "uv.lock with poetry.lock is refused naming both files",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/two-python-locks",
+      "expectExit": 1,
+      "expectOutput": "^init detect: uv\\.lock \\(uv\\) and poetry\\.lock \\(poetry\\) .*delete",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/702/P4.txt",
+      "sourceHash": "b125697d4d3245e6963e734f7416b33253129a41aa998ddb0d772f6d386097ca",
+      "changeHash": "f2a66ba344cf452fa63381f4c26dfa23715b6a36e3bd68e54135c895cf720c46"
+    },
+    {
+      "id": "P5",
+      "claim": "A root with no manifest init knows is refused naming the manifests",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/no-manifest",
+      "expectExit": 1,
+      "expectOutput": "^init detect: no manifest .*package\\.json.*pom\\.xml.*Cargo\\.toml.*go\\.mod",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/702/P5.txt",
+      "sourceHash": "b125697d4d3245e6963e734f7416b33253129a41aa998ddb0d772f6d386097ca",
+      "changeHash": "f2a66ba344cf452fa63381f4c26dfa23715b6a36e3bd68e54135c895cf720c46"
+    },
+    {
+      "id": "P6",
+      "claim": "aletha init prints the Cargo root's detection and refuses it, writing nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/refusals.test.ts -t 'no package.json'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/702/P6.txt",
+      "sourceHash": "b125697d4d3245e6963e734f7416b33253129a41aa998ddb0d772f6d386097ca",
+      "changeHash": "f2a66ba344cf452fa63381f4c26dfa23715b6a36e3bd68e54135c895cf720c46"
+    },
+    {
+      "id": "P7",
+      "claim": "The init-detect driver passes with the build tool cases",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/702/P7.txt",
+      "sourceHash": "b125697d4d3245e6963e734f7416b33253129a41aa998ddb0d772f6d386097ca",
+      "changeHash": "f2a66ba344cf452fa63381f4c26dfa23715b6a36e3bd68e54135c895cf720c46"
+    },
+    {
+      "id": "P8",
+      "claim": "The init driver passes with the refusal of the Cargo root",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/702/P8.txt",
+      "sourceHash": "b125697d4d3245e6963e734f7416b33253129a41aa998ddb0d772f6d386097ca",
+      "changeHash": "f2a66ba344cf452fa63381f4c26dfa23715b6a36e3bd68e54135c895cf720c46"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/702/P9.txt",
+      "sourceHash": "b125697d4d3245e6963e734f7416b33253129a41aa998ddb0d772f6d386097ca",
+      "changeHash": "f2a66ba344cf452fa63381f4c26dfa23715b6a36e3bd68e54135c895cf720c46"
+    }
+  ]
+}

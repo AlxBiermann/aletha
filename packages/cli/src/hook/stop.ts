@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   DEFAULT_STOP_ROUNDS,
@@ -9,6 +8,8 @@ import {
   guardStop,
   issueFromBranch,
   normalizeReport,
+  parseSessionStart,
+  sessionStartPath,
   stopHandoff,
   stopNext,
   stopRounds,
@@ -18,6 +19,7 @@ import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { CODECS } from "./codecs.ts";
 import type { Harness, StopVerdict } from "./codecs.ts";
+import { sha256, workTreeFingerprint } from "./fingerprint.ts";
 import {
   ERROR_NEXT,
   LAST_ROUND,
@@ -64,11 +66,13 @@ interface Steps {
 }
 
 /**
- * The session before the loop guard: not gated, green, red with a report and its steps, or cut off
- * by the budget: red only through `checks`, which did not finish, so no verdict on the change.
+ * The session before the loop guard: not gated, untouched (it changed nothing in the work tree of
+ * ticket `issue` since it started), green, red with a report and its steps, or cut off by the
+ * budget: red only through `checks`, which did not finish, so no verdict on the change.
  */
 type Outcome =
   | { readonly kind: "pass" }
+  | { readonly kind: "untouched"; readonly issue: number }
   | { readonly kind: "green" }
   | { readonly kind: "red"; readonly report: string; readonly steps: Steps }
   | { readonly kind: "unfinished"; readonly checks: readonly string[] };
@@ -187,11 +191,36 @@ async function gateOutcome(
 }
 
 /**
- * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker
- * (`gateOutcome`); any other branch passes. `ticket`: the checked-out ticket and where its token
- * usage goes (`recordUsage`), null off a ticket branch.
+ * Whether session `session` changed nothing in the work tree at `root` since it started: the
+ * record `aletha hook start` wrote for it (`sessionStartPath`) is there and valid for that id, and
+ * the work tree's fingerprint equals the recorded one (docs/architecture/session-start.md). No
+ * session id, no record, an invalid one, any difference, and any failure (git, a file that cannot
+ * be read) answer false: the session is gated.
  */
-async function judge(root: string, options: StopHookOptions, runner: GateRunner) {
+function untouched(root: string, session: string | undefined, env: NodeJS.ProcessEnv): boolean {
+  if (session === undefined) return false;
+  try {
+    const text = readFileSync(join(root, sessionStartPath(session, sha256)), "utf8");
+    const record = parseSessionStart(text, session);
+    return record !== null && record.fingerprint === workTreeFingerprint(root, env);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker
+ * (`gateOutcome`) unless the stop's session `session` left the work tree untouched; any other
+ * branch passes. `ticket`: the checked-out ticket and where its token usage goes (`recordUsage`),
+ * null off a ticket branch and for an untouched session, which did not work on the ticket. The
+ * fingerprint is taken before anything is recorded: the usage file is in the work tree.
+ */
+async function judge(
+  root: string,
+  options: StopHookOptions,
+  runner: GateRunner,
+  session: string | undefined,
+) {
   const env = options.env ?? process.env;
   const policy = policyOf(root);
   const branch = currentBranch(root, env);
@@ -200,6 +229,9 @@ async function judge(root: string, options: StopHookOptions, runner: GateRunner)
   const ticket: UsageTicket = { issue, local: policy.usage === "local" };
   if (existsSync(join(root, blockedMarkerPath(issue)))) {
     return { outcome: { kind: "pass" } as const, ticket };
+  }
+  if (untouched(root, session, env)) {
+    return { outcome: { kind: "untouched", issue } as const, ticket: null };
   }
   return { outcome: await gateOutcome(root, issue, options, runner), ticket };
 }
@@ -215,17 +247,18 @@ function failed(error: unknown): Outcome {
 }
 
 /**
- * The work tree (the cwd when there is none, for the state file), the session's outcome, and the
- * ticket when the branch is one (null after a failure).
+ * The work tree (the cwd when there is none, for the state file), the outcome of the stop of
+ * session `session`, and the ticket whose usage it records (null after a failure).
  */
 async function locate(
   options: StopHookOptions,
   runner: GateRunner,
+  session: string | undefined,
 ): Promise<{ root: string; outcome: Outcome; ticket: UsageTicket | null }> {
   let root = options.cwd ?? process.cwd();
   try {
     root = workTree(root, options.env ?? process.env);
-    return { root, ...(await judge(root, options, runner)) };
+    return { root, ...(await judge(root, options, runner, session)) };
   } catch (error) {
     return { root, outcome: failed(error), ticket: null };
   }
@@ -280,11 +313,18 @@ function endLoop(options: StopHookOptions): string {
 
 /**
  * The stderr note of an outcome the loop guard never sees, which allows the stop: none for a
- * session that is not gated, `unfinishedNote` for a gate the budget cut off with nothing that
- * finished red; null for green and red, which go through the guard.
+ * session that is not gated, one for a session that changed nothing, `unfinishedNote` for a gate
+ * the budget cut off with nothing that finished red; null for green and red, which go through the
+ * guard.
  */
 function unguardedNote(outcome: Outcome): string | null {
   if (outcome.kind === "pass") return "";
+  if (outcome.kind === "untouched") {
+    return (
+      "hook stop: this session changed nothing in the work tree since it started, so the gate of " +
+      `#${String(outcome.issue)} is left to the session working on it; the stop goes through.\n`
+    );
+  }
   if (outcome.kind === "unfinished") return unfinishedNote(outcome.checks);
   return null;
 }
@@ -292,12 +332,15 @@ function unguardedNote(outcome: Outcome): string | null {
 /**
  * `aletha hook stop`: reads the harness's stop JSON, gates a ticket branch, runs the loop guard
  * and returns the harness's stdout and a note for stderr. A stop the user aborted is allowed before
- * anything is judged and clears the guard's state. A gate the budget cut off before any check that
- * finished was red is no verdict on the change: the stop is allowed with a note naming the checks
- * that did not finish, and the guard's state stays as it was (no round counted, none cleared).
- * On a ticket branch the session's token usage is appended to the ticket's usage file too
- * (`recordUsage`, #635), whatever the verdict. Never rejects: any failure becomes a red report
- * that the loop guard releases after its hand-over round, like a red gate.
+ * anything is judged and clears the guard's state. A session whose work tree is unchanged since
+ * its recorded start (`aletha hook start`) is allowed with a note: the gate does not run, the
+ * guard's state (maybe the working session's) is left alone and no usage is recorded. A gate the
+ * budget cut off before any check that finished was red is no verdict on the change: the stop is
+ * allowed with a note naming the checks that did not finish, and the guard's state stays as it was
+ * (no round counted, none cleared). On a ticket branch the session's token usage is appended to
+ * the ticket's usage file too (`recordUsage`, #635), whatever the verdict. Never rejects: any
+ * failure becomes a red report that the loop guard releases after its hand-over round, like a red
+ * gate.
  */
 export async function stopHook(
   options: StopHookOptions,
@@ -308,15 +351,13 @@ export async function stopHook(
   if (stop.aborted === true) {
     return { stdout: codec.render({ block: false }), stderr: endLoop(options) };
   }
-  const { root, outcome, ticket } = await locate(options, runner);
+  const { root, outcome, ticket } = await locate(options, runner, stop.session);
   const cwd = options.cwd ?? process.cwd();
   const usage = ticket === null ? "" : recordUsage({ ...options, cwd, root, ticket });
   const note = unguardedNote(outcome);
   if (note !== null) return { stdout: codec.render({ block: false }), stderr: `${usage}${note}` };
   const red = outcome.kind === "red";
-  const hash = red
-    ? createHash("sha256").update(normalizeReport(outcome.report)).digest("hex")
-    : "";
+  const hash = red ? sha256(normalizeReport(outcome.report)) : "";
   const rounds = red ? outcome.steps.rounds : DEFAULT_STOP_ROUNDS;
   const decision = guardStop(stop, { green: !red, hash }, readStopState(root), rounds);
   const unsaved = saveStopState(root, decision.next);

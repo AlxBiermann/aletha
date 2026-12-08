@@ -185,6 +185,30 @@ describe("initialPolicy", () => {
     );
   });
 
+  it("protects the toolchain version files at the root and in a subfolder, and leaves .nvmrc and .node-version to the agent", () => {
+    const versions = [
+      ".java-version",
+      ".sdkmanrc",
+      ".tool-versions",
+      ".python-version",
+      ".php-version",
+      ".go-version",
+    ];
+    const steering = [...versions, ...versions.map((name) => `services/api/${name}`)];
+    expect(protectedFiles(steering, policy.protectedPaths).map(({ file }) => file)).toEqual(
+      steering,
+    );
+    const free = [".nvmrc", ".node-version", "web/.nvmrc", "web/.node-version"];
+    expect(protectedFiles(free, policy.protectedPaths)).toEqual([]);
+  });
+
+  it("protects the python settings files uv.toml and poetry.toml at the root and in a subfolder", () => {
+    const steering = ["uv.toml", "poetry.toml", "backend/uv.toml", "services/api/poetry.toml"];
+    expect(protectedFiles(steering, policy.protectedPaths).map(({ file }) => file)).toEqual(
+      steering,
+    );
+  });
+
   it("leaves source and test-runner config of those languages to the agent", () => {
     const free = [
       "src/main/java/App.java",

@@ -32,7 +32,7 @@ export function initCommand(): Command {
     )
     .option(
       "--cli <command line>",
-      "how the repository runs the aletha CLI, written into every file that calls it (default: the package manager's, such as `pnpm exec aletha`)",
+      "how the repository runs the aletha CLI, written into every file that calls it (default: the package manager's, such as `pnpm exec aletha`; required on a root without package.json)",
     )
     .action((options: InitOptions) => {
       const { code, out, err } = runInit(options);

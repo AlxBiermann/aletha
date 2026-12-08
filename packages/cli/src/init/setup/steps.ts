@@ -1,9 +1,8 @@
 import { STOP_HOOK_HARNESSES, hasEditHook, ratchetCommands, stopHookPath } from "@aletha/core";
-import type { StopHookHarness } from "@aletha/core";
-import { agentsSection } from "./agents-text.ts";
+import { agentsSection, agentsTextInput } from "./agents-text.ts";
 import { inspect, subfolders } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
-import { AGENTS_PATH, CLAUDE_SKILLS_PATH, GENERATOR_PATH, PLUGIN } from "./plan.ts";
+import { AGENTS_PATH, CLAUDE_SKILLS_PATH, GENERATOR_PATH, PLUGIN, wiresEditHook } from "./plan.ts";
 import type { Action, Note } from "./plan.ts";
 
 const SKILLS = ".agents/skills";
@@ -28,11 +27,15 @@ function quote(word: string): string {
   return `'${word.replaceAll("'", "'\\''")}'`;
 }
 
-/** Baseline mode needs ESLint and the plugin, which `init` does not install, and the first baseline. */
+/**
+ * Baseline mode needs ESLint and the plugin, which `init` does not install, and the first baseline.
+ * A root without `package.json` has no ratchet, so no such step.
+ */
 function baselineStep({ root, inputs }: StepsInput): Step[] {
-  if (inspect(root, BASELINE).kind !== "absent") return [];
-  const { cli, eslint, detection } = inputs;
-  const packages = ["eslint", PLUGIN, ...(detection.typescript.value ? ["typescript-eslint"] : [])];
+  const { cli, javascript } = inputs;
+  if (javascript === null || inspect(root, BASELINE).kind !== "absent") return [];
+  const { eslint, typescript } = javascript;
+  const packages = ["eslint", PLUGIN, ...(typescript ? ["typescript-eslint"] : [])];
   return [
     [
       `Install ${packages.join(", ")} as dev dependencies (init changes no manifest), then create the baseline and commit ${BASELINE}:`,
@@ -63,29 +66,50 @@ function harnessStep({ inputs }: StepsInput): Step[] {
   ];
 }
 
-/** The check runs come from the workflow: written for GitHub Actions, the user's to place otherwise. */
+/**
+ * The check runs come from the workflow: written for GitHub Actions, the user's to place otherwise.
+ * A root without `package.json` has no install for it; a root with build tools names itself with
+ * `--root .`, so the command renders their toolchain steps as `init` would have written them.
+ */
 function workflowStep({ inputs }: StepsInput): Step {
-  const { cli, install, detection } = inputs;
+  const { cli, javascript, detection } = inputs;
   if (detection.ci.value === "github-actions") {
     return [
       `Once .github/workflows/aletha.yml is on the default branch, make ${CHECK_RUNS} required checks in the branch ruleset.`,
     ];
   }
+  const installWords = javascript === null ? "" : ` --install ${quote(javascript.install)}`;
+  const rootWords = detection.buildTools.length === 0 ? "" : " --root .";
   return [
     `No GitHub Actions workflow was found, so none was written. The required checks ${CHECK_RUNS} need this workflow as .github/workflows/aletha.yml:`,
-    `${cli} gate workflow --cli ${quote(cli)} --install ${quote(install)}`,
+    `${cli} gate workflow --cli ${quote(cli)}${installWords}${rootWords}`,
+  ];
+}
+
+/**
+ * Rival lockfiles next to one manifest leave their tools' gate row undecided: init wrote none. On
+ * a root without `package.json` the detection refuses them, so they never get here.
+ */
+function rivalsStep({ inputs }: StepsInput): Step[] {
+  const { detection } = inputs;
+  if (!detection.packageJson || detection.rivalLockfiles === null) return [];
+  const { rivalLockfiles, buildTools } = detection;
+  const rows = buildTools.filter((tool) => tool.rival).map(({ check }) => JSON.stringify(check));
+  return [
+    [
+      `${rivalLockfiles}, then add the remaining tool's row to the checks of .aletha/gate.json, after the script rows (init wrote neither), one of:`,
+      ...rows,
+    ],
   ];
 }
 
 function noteSteps({ inputs, notes }: StepsInput): Step[] {
-  const { cli, eslint } = inputs;
   const steps: Step[] = [];
   if (notes.includes("agents-kept")) {
-    const ratchetUpdate = ratchetCommands({ cli, eslint }).update;
     steps.push([
       `${AGENTS_PATH} is yours and was not touched. Add this to it:`,
       "",
-      ...agentsSection({ cli, ratchetUpdate }),
+      ...agentsSection(agentsTextInput(inputs)),
       "",
     ]);
   }
@@ -111,21 +135,26 @@ function commitStep({ actions }: StepsInput): Step[] {
 }
 
 function gateStep({ inputs }: StepsInput): Step {
-  return [
-    "Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:",
-    `${inputs.cli} gate run`,
-  ];
+  const red =
+    inputs.javascript === null
+      ? "Until the verify skill exists, feature-map and map-drift are red"
+      : "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red";
+  return [`Run the gate. ${red}, each with its fix:`, `${inputs.cli} gate run`];
 }
 
 /**
  * One line per wired harness, after the paths: which hooks its file holds. A harness without an
- * edit hook (Cursor, Codex) says that per-edit feedback is not wired for it.
+ * edit hook (Cursor, Codex) says that per-edit feedback is not wired for it; on a root without
+ * `package.json` no gate row takes edited files, so no harness gets the edit hook.
  */
-export function hookLines(harnesses: readonly StopHookHarness[]): string[] {
-  return harnesses.map((harness) => {
+export function hookLines(inputs: InitInputs): string[] {
+  return inputs.harnesses.map((harness) => {
     const path = stopHookPath(harness);
-    if (hasEditHook(harness)) return `hooks: ${harness}: stop and edit hook in ${path}`;
-    return `hooks: ${harness}: stop hook in ${path}; per-edit feedback is not wired for ${harness}`;
+    if (wiresEditHook(harness, inputs)) return `hooks: ${harness}: stop and edit hook in ${path}`;
+    const why = hasEditHook(harness)
+      ? "no edit hook: no row of the gate takes edited files"
+      : `per-edit feedback is not wired for ${harness}`;
+    return `hooks: ${harness}: stop hook in ${path}; ${why}`;
   });
 }
 
@@ -139,6 +168,7 @@ export function nextSteps(input: StepsInput): string[] {
     verifyStep(input),
     ...harnessStep(input),
     workflowStep(input),
+    ...rivalsStep(input),
     ...noteSteps(input),
     ...commitStep(input),
     gateStep(input),

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 712,
+  "hash": "f16d28bb1c9d955cfc31444e09638729b653cd2219f4706fd0ef2b0b0beba2b3",
+  "criteria": "- [ ] **P1** On a root with `package.json`, `package-lock.json` and `pom.xml` and a GitHub workflow, `init` writes a workflow whose `judge` has `actions/setup-node`, then `actions/setup-java`, then the npm installs: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"workflow toolchain\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** On a Cargo root with `--cli`, the workflow has the Rust setup step and `cargo fetch` and no npm install, a second run keeps it, and the next step names `--root .`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"workflow without package.json\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** A JS-only root's workflow is the same bytes as before: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"workflow without build tools\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The `init` driver passes with the Cargo root's workflow: `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

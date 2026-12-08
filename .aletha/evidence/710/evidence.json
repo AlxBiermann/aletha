@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 710,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A uv root gets the pinned astral-sh/setup-uv step with enable-cache: false and no working-directory and the uv sync install",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t uv",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/710/P1.txt",
+      "sourceHash": "417e7987b7d0391d691acdda32bb38f7ccace8d29f38924f994b79d1a044c8c5",
+      "changeHash": "6f42cff96956922eee59efd3b408dae5df3831d55322706dc27404d835149e17"
+    },
+    {
+      "id": "P2",
+      "claim": "Poetry and pip roots get one actions/setup-python step with pr/.python-version or python-version: 3.x, Poetry's only-binary install, pip's install of requirements.txt and none for pyproject.toml alone",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t python",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/710/P2.txt",
+      "sourceHash": "417e7987b7d0391d691acdda32bb38f7ccace8d29f38924f994b79d1a044c8c5",
+      "changeHash": "6f42cff96956922eee59efd3b408dae5df3831d55322706dc27404d835149e17"
+    },
+    {
+      "id": "P3",
+      "claim": "A uv root prints the step and the install",
+      "command": "node packages/cli/src/bin.ts gate workflow --cli 'npx --yes aletha@0.0.0' --root fixtures/gate-workflow/uv",
+      "expectExit": 0,
+      "expectOutput": "uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10\\.4\\.2\\n        with:\\n          enable-cache: false\\n          add-problem-matchers: false\\n[\\s\\S]*run: UV_PROJECT_ENVIRONMENT=\"\\$RUNNER_TEMP/aletha-uv-venv\" uv sync --locked --no-install-workspace --no-build\\n",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/710/P3.txt",
+      "sourceHash": "417e7987b7d0391d691acdda32bb38f7ccace8d29f38924f994b79d1a044c8c5",
+      "changeHash": "6f42cff96956922eee59efd3b408dae5df3831d55322706dc27404d835149e17"
+    },
+    {
+      "id": "P4",
+      "claim": "A pip root with requirements.txt and .python-version prints the version file and the isolated binary-only install",
+      "command": "node packages/cli/src/bin.ts gate workflow --cli 'npx --yes aletha@0.0.0' --root fixtures/gate-workflow/pip",
+      "expectExit": 0,
+      "expectOutput": "python-version-file: pr/\\.python-version\\n[\\s\\S]*-I -m pip install --only-binary :all: -r requirements\\.txt",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/710/P4.txt",
+      "sourceHash": "417e7987b7d0391d691acdda32bb38f7ccace8d29f38924f994b79d1a044c8c5",
+      "changeHash": "6f42cff96956922eee59efd3b408dae5df3831d55322706dc27404d835149e17"
+    },
+    {
+      "id": "P5",
+      "claim": "The gate-workflow driver passes with the uv root",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/710/P5.txt",
+      "sourceHash": "417e7987b7d0391d691acdda32bb38f7ccace8d29f38924f994b79d1a044c8c5",
+      "changeHash": "6f42cff96956922eee59efd3b408dae5df3831d55322706dc27404d835149e17"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate passes",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/710/P6.txt",
+      "sourceHash": "417e7987b7d0391d691acdda32bb38f7ccace8d29f38924f994b79d1a044c8c5",
+      "changeHash": "6f42cff96956922eee59efd3b408dae5df3831d55322706dc27404d835149e17"
+    }
+  ]
+}

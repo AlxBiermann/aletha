@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "issue": 724,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A Go root gets the pinned setup-go step and no install step",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t 'go row'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/724/P1.txt",
+      "sourceHash": "030e3415501f5aa812935fde55c0f52341a8c9303bb27c1efae1af0334b59749",
+      "changeHash": "3f0de6245553004c7e45b6fb6e9a4cffe9776a64354b427c54a001fd12619e80"
+    },
+    {
+      "id": "P2",
+      "claim": "The setup-go step of a Go root is followed directly by the gate step",
+      "command": "node packages/cli/src/bin.ts gate workflow --cli 'npx --yes aletha@0.0.0' --root fixtures/gate-workflow/go",
+      "expectExit": 0,
+      "expectOutput": "cache: false\\n      - name: Gate, static phase\\n",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/724/P2.txt",
+      "sourceHash": "030e3415501f5aa812935fde55c0f52341a8c9303bb27c1efae1af0334b59749",
+      "changeHash": "3f0de6245553004c7e45b6fb6e9a4cffe9776a64354b427c54a001fd12619e80"
+    },
+    {
+      "id": "P3",
+      "claim": "The gate-workflow driver passes",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/724/P3.txt",
+      "sourceHash": "030e3415501f5aa812935fde55c0f52341a8c9303bb27c1efae1af0334b59749",
+      "changeHash": "3f0de6245553004c7e45b6fb6e9a4cffe9776a64354b427c54a001fd12619e80"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/724/P4.txt",
+      "sourceHash": "030e3415501f5aa812935fde55c0f52341a8c9303bb27c1efae1af0334b59749",
+      "changeHash": "3f0de6245553004c7e45b6fb6e9a4cffe9776a64354b427c54a001fd12619e80"
+    }
+  ]
+}

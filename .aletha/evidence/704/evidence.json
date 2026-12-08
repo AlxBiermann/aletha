@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 704,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "on a Cargo root with a GitHub workflow, init --cli writes skill, hooks, policy, a gate of cargo-test and built-ins without ratchet, corrections, a workflow without install, .gitignore, and no ratchet config",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'root without package.json'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/704/P1.txt",
+      "sourceHash": "6bd29c3696b91659da30cddb475b066ade9bce0164c0350cd08be775adb47acc",
+      "changeHash": "b3d5851a3518d69c85676343791d69378d0a5d5fedac38fb109bade2ba6dd8e4"
+    },
+    {
+      "id": "P2",
+      "claim": "next steps and printed AGENTS.md text name no eslint and no ratchet baseline; a second run keeps every path",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'next steps without eslint'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/704/P2.txt",
+      "sourceHash": "6bd29c3696b91659da30cddb475b066ade9bce0164c0350cd08be775adb47acc",
+      "changeHash": "b3d5851a3518d69c85676343791d69378d0a5d5fedac38fb109bade2ba6dd8e4"
+    },
+    {
+      "id": "P3",
+      "claim": "without --cli the root without package.json is refused and nothing is written",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/refusals.test.ts -t 'requires --cli'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/704/P3.txt",
+      "sourceHash": "6bd29c3696b91659da30cddb475b066ade9bce0164c0350cd08be775adb47acc",
+      "changeHash": "b3d5851a3518d69c85676343791d69378d0a5d5fedac38fb109bade2ba6dd8e4"
+    },
+    {
+      "id": "P4",
+      "claim": "the init driver sets up a copy of fixtures/init/detect/cargo with --cli and refuses it without",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/704/P4.txt",
+      "sourceHash": "6bd29c3696b91659da30cddb475b066ade9bce0164c0350cd08be775adb47acc",
+      "changeHash": "b3d5851a3518d69c85676343791d69378d0a5d5fedac38fb109bade2ba6dd8e4"
+    },
+    {
+      "id": "P5",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/704/P5.txt",
+      "sourceHash": "6bd29c3696b91659da30cddb475b066ade9bce0164c0350cd08be775adb47acc",
+      "changeHash": "b3d5851a3518d69c85676343791d69378d0a5d5fedac38fb109bade2ba6dd8e4"
+    }
+  ]
+}

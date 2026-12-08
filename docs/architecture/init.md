@@ -14,8 +14,10 @@ package manager, harness and CI; step 2: it puts the skills, the hooks and the f
   (`planStopHook`, #462, [init-hooks.md](init-hooks.md)), the first `.aletha/policy.json`
   (`initialPolicy`, #463, [init-policy.md](init-policy.md)), the first `.aletha/gate.json` with the
   guardrail presets in baseline mode (`initialGateConfig`, `ratchetEslintConfig`, #464,
-  [init-gate.md](init-gate.md)), and the gate workflow (`renderGateWorkflow`, #466,
-  [gate-workflow.md](gate-workflow.md)).
+  [init-gate.md](init-gate.md)), the gate workflow (`renderGateWorkflow`, #466,
+  [gate-workflow.md](gate-workflow.md)), and the record of what was written,
+  `.aletha/installed.json` (`parseInstalled`, `renderInstalled`, `fileState`, #739,
+  [init-installed.md](init-installed.md)).
 - **The wiring** (#468): `aletha init` itself, in `packages/cli/src/init/setup/`. It is the only
   part that writes: it detects, plans every path before it writes the first, and never overwrites
   what a repository already has. "The wiring" below describes it.
@@ -30,16 +32,26 @@ in common.
 `runInit` (`setup/run.ts`) goes through four steps and stops at the first that has a problem:
 
 1. **Detect** (`readRepoFacts`, `detectRepo`). A problem is printed as `init: <problem>`, exit 1.
-   Otherwise the five lines of `init detect` are printed first.
+   Otherwise the six lines of `init detect` are printed first, on every root. On a folder with no
+   manifest at all the detection's `NO_MANIFEST_PROBLEM` is printed as it is: it names every
+   manifest `init` sets up a root by.
 2. **Inputs** (`setup/inputs.ts`). Harnesses: `--harness` (comma-separated names of
    `STOP_HOOK_HARNESSES`), else the detected ones; none is allowed. `cli`, written into every file
    that calls the CLI: `--cli`, else `<exec> aletha` of the detected manager (`pnpm exec aletha`,
    `npx aletha`). `repo`: `--repo`, else the GitHub repository the remote `origin` names (https
    and ssh forms), read only when the root is the top folder of a git work tree, so the remote of
-   a repository that merely contains the root is not taken. The script prefix, the ESLint command
-   (`<exec> eslint`) and the install command come from `PACKAGE_MANAGERS`, the presets from
-   `presetsForStack`. Refused: an unknown harness name, a `--cli` that is blank or has more than
-   one line, a `--repo` that is not `<owner>/<repo>`.
+   a repository that merely contains the root is not taken. On a root with `package.json` the
+   script prefix, the ESLint command (`<exec> eslint`) and the install command come from
+   `PACKAGE_MANAGERS`, the presets from `presetsForStack`; on every root the build tools' gate rows
+   (`buildChecks`) come from the `check` of each detected build tool (`BUILD_TOOLS` below).
+   Refused: an unknown harness name, a `--cli` that is blank or holds a control character or a line
+   or paragraph separator (`isCliLine`), a `--repo` that is not `<owner>/<repo>` or has a `.` or
+   `..` part (`isRepoName`; [init-installed.md](init-installed.md)), and no `--cli` on a root
+   without `package.json` (one that
+   `init detect` knows by a build tool): no manifest there pins a version of `aletha`, so `init`
+   guesses no command line until the owner decides how such a repository gets the CLI (#679):
+   `init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"`.
+   Each refusal is printed as `init: <problem>`, then `init: nothing was written`, exit 1.
 3. **Plan** (`setup/plan.ts`, `planInit`). Every path below is planned from what is there now; the
    plan holds one action per path (`created`, `updated` or `kept`) or the path's problems.
    Planning reads and writes nothing but the entries it plans.
@@ -52,18 +64,18 @@ There is no `--dry-run`: the report is the plan. Each planned path appears exact
 
 ### The paths, in the order of the report
 
-| Path                                                           | Content                                                      | When something is there                                                                                                             |
-| -------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `.agents/skills/create-verification-skill`                     | the generator skill, copied by `installGenerator` (#371)     | a folder is kept; a file or a link is refused                                                                                       |
-| `.claude/skills` (only with `claude`)                          | a symlink to `../.agents/skills`                             | that link is kept; a folder of the repository's own is kept and becomes a next step; a link to anywhere else and a file are refused |
-| each harness's stop-hook file                                  | `planStopHook` with the file's present text                  | merged: `updated` when the text changes, `kept` when not; a file `planStopHook` cannot merge is refused with its line               |
-| `.aletha/policy.json`                                          | `initialPolicy({ repo })`, two-space JSON                    | kept when `parsePolicy` accepts it; refused, one line per key, when it is not JSON or the reader refuses it                         |
-| `.aletha/gate.json`                                            | `initialGateConfig`, two-space JSON                          | kept when `parseGateConfig` accepts it; refused otherwise                                                                           |
-| `.aletha/corrections.jsonl`                                    | empty                                                        | kept                                                                                                                                |
-| `eslint.config.ratchet.mjs`                                    | `ratchetEslintConfig` with the plugin `eslint-plugin-aletha` | kept: [init-gate.md](init-gate.md) tells an adopter to edit it by hand                                                              |
-| `.github/workflows/aletha.yml` (only with CI `github-actions`) | `renderGateWorkflow({ cli, install })`                       | kept                                                                                                                                |
-| `AGENTS.md`                                                    | at most 40 lines, built in `setup/agents-text.ts`            | never touched, a link too; unless the file already names `<cli> gate run`, the text to add is printed as a next step                |
-| `.gitignore`                                                   | the line `.aletha/.cache/`                                   | `updated` with the line appended, or `kept` when a line already ignores the cache folder                                            |
+| Path                                                           | Content                                                         | When something is there                                                                                                             |
+| -------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `.agents/skills/create-verification-skill`                     | the generator skill, copied by `installGenerator` (#371)        | a folder is kept; a file or a link is refused                                                                                       |
+| `.claude/skills` (only with `claude`)                          | a symlink to `../.agents/skills`                                | that link is kept; a folder of the repository's own is kept and becomes a next step; a link to anywhere else and a file are refused |
+| each harness's stop-hook file                                  | `planStopHook` with the file's present text                     | merged: `updated` when the text changes, `kept` when not; a file `planStopHook` cannot merge is refused with its line               |
+| `.aletha/policy.json`                                          | `initialPolicy({ repo })`, two-space JSON                       | kept when `parsePolicy` accepts it; refused, one line per key, when it is not JSON or the reader refuses it                         |
+| `.aletha/gate.json`                                            | `initialGateConfig`, two-space JSON                             | kept when `parseGateConfig` accepts it; refused otherwise                                                                           |
+| `.aletha/corrections.jsonl`                                    | empty                                                           | kept                                                                                                                                |
+| `eslint.config.ratchet.mjs` (only with `package.json`)         | `ratchetEslintConfig` with the plugin `eslint-plugin-aletha`    | kept: [init-gate.md](init-gate.md) tells an adopter to edit it by hand                                                              |
+| `.github/workflows/aletha.yml` (only with CI `github-actions`) | `renderGateWorkflow({ cli, install, buildTools, rootEntries })` | kept                                                                                                                                |
+| `AGENTS.md`                                                    | at most 40 lines, built in `setup/agents-text.ts`               | never touched, a link too; unless the file already names `<cli> gate run`, the text to add is printed as a next step                |
+| `.gitignore`                                                   | the line `.aletha/.cache/`                                      | `updated` with the line appended, or `kept` when a line already ignores the cache folder                                            |
 
 A valid existing file is kept so that a second run changes nothing and a later run
 (`init --harness cursor`) works on a repository whose owner has edited the policy since. A file the
@@ -75,6 +87,20 @@ GitHub remote is refused with `init: .aletha/policy.json: … pass --repo <owner
 `install` in the workflow is the manager's install command from `PACKAGE_MANAGERS`; for pnpm and
 Yarn it is prefixed with `corepack enable && `, since the runner image has neither, and a
 `packageManager` field that names Yarn 1 gets `yarn install --frozen-lockfile --ignore-scripts`.
+`buildTools` are the detected build tools without those whose lockfile has a rival (the stale
+lockfile's install would fail the judge before the gate, as they get no gate row), and `rootEntries` the
+names the detection read at the root, so the workflow's judge sets up each build tool's toolchain
+after Node and fetches its dependencies in `pr/` after the npm installs, exactly as
+`gate workflow --root .` renders it ([gate-workflow.md](gate-workflow.md)). A root without build
+tools gets the same bytes as without these two inputs.
+
+A root without `package.json` is planned the same way, with `--cli`, except: `.aletha/gate.json`
+holds the build tools' rows and the built-ins, no script rows and no `ratchet` row
+(`initialGateConfig` without `scripts` and `eslint`); there is no `eslint.config.ratchet.mjs`; the
+workflow has no npm install step, only the build tools' toolchain steps; the hook files of Claude
+Code and omp get the stop hook only, since no gate row has an `edit` command for an edit hook to
+run, and their `hooks:` line says `no edit hook: no row of the gate takes edited files`; and the
+`AGENTS.md` text leaves out the rule about the ratchet's baseline.
 
 ### Writes stay below the root
 
@@ -120,24 +146,36 @@ link.
 After `init: <a> created, <b> updated, <c> kept` comes `next:` and numbered steps
 (`setup/steps.ts`), each with its real command, left out when it no longer applies:
 
-1. Without `.aletha/baseline.json`: install `eslint`, `eslint-plugin-aletha` (and
-   `typescript-eslint` for TypeScript), then `ratchetCommands(…).init`.
+1. Without `.aletha/baseline.json`, on a root with `package.json`: install `eslint`,
+   `eslint-plugin-aletha` (and `typescript-eslint` for TypeScript), then `ratchetCommands(…).init`.
 2. Run the `create-verification-skill` skill in the harness, then
    `<cli> verify lint .agents/skills/verify-<app> --require-verified`; with a `verify-*` folder
    there, only the lint with its name.
 3. With no harness wired: `<cli> init --harness <name>`.
 4. With GitHub Actions: make the three check runs required in the branch ruleset once the workflow
-   is on the default branch. Without: `<cli> gate workflow --cli … --install …`, whose output
-   belongs in `.github/workflows/aletha.yml`.
+   is on the default branch. Without: `<cli> gate workflow --cli … --install … --root .` (no
+   `--install` on a root without `package.json`, no `--root` on a root without build tools), whose
+   output belongs in `.github/workflows/aletha.yml`: the text `init` writes with GitHub Actions.
 5. A kept `AGENTS.md` that does not name the gate: the text to add. A kept `.claude/skills`
    folder: the `ln -s` that links the generator skill into it.
 6. When something was written: `git add <the written paths> && git commit`.
-7. `<cli> gate run`.
+7. `<cli> gate run`, saying which rows stay red until the steps above are done: `ratchet`,
+   `feature-map` and `map-drift`, or without `package.json` only `feature-map` and `map-drift`.
+
+On a root without `package.json` no step and no line of the `AGENTS.md` text names ESLint, the
+plugin or the ratchet's baseline.
 
 ### What `init` leaves to the user
 
 - Installing anything: ESLint, the plugin, the CLI itself. `init` changes no manifest and no
   lockfile. That the packages can be installed from npm is the publishable build's job (#30).
+- On a root without `package.json`: the command line that runs the CLI (`--cli`, until #679 picks
+  a default).
+- Refreshing a workflow written before `init` passed the build tools: a second run keeps the
+  existing `.github/workflows/aletha.yml` and reports `kept`, so a root set up earlier has no
+  toolchain steps until `<cli> gate workflow --cli … --install … --root . > .github/workflows/aletha.yml`
+  rewrites it (no `--install` on a root without `package.json`), or until `aletha update` (#581)
+  brings the written files up to date.
 - The first baseline, the `verify-<app>` skill, the commit, and the ruleset that makes the check
   runs required.
 - The policy's later decisions: code owner, agent paths, identity, tracker, auto-merge
@@ -178,6 +216,7 @@ prints in brackets.
 | `stack`          | `electron`: a dependency `electron`. `next`: a dependency `next`. `vite-react`: dependencies `vite` and `react`. `dependencies` and `devDependencies` count, no other list.                                        | `node`, saying that none was found  |
 | `packageManager` | The `packageManager` field of `package.json`: the name before `@`. Without the field, the root's lockfile: `pnpm-lock.yaml`; `package-lock.json` or `npm-shrinkwrap.json`; `yarn.lock`; `bun.lock` or `bun.lockb`. | `npm`, saying that neither is there |
 | `typescript`     | A dependency `typescript`, then a root `tsconfig.json`.                                                                                                                                                            | no                                  |
+| `buildTools`     | By name, every one found, from the names of the root's entries alone: see `BUILD_TOOLS` below.                                                                                                                     | an empty list, no problem           |
 | `harnesses`      | By name, every one found: `claude` (`.claude` or `CLAUDE.md`), `codex` (`.codex`), `cursor` (`.cursor` or `.cursorrules`), `omp` (`.omp`). The names are those of `aletha hook stop --harness`.                    | an empty list, no problem           |
 | `ci`             | `github-actions`: the first `.yml` or `.yaml` file of `.github/workflows/` by name. `gitlab-ci`: a root `.gitlab-ci.yml`; the PRD supports GitLab from GA, so it is named and nothing is written for it.           | `none`                              |
 
@@ -199,12 +238,60 @@ words are `--frozen-lockfile --ignore-scripts`). The detection keeps the version
 planner that writes the install command can tell Yarn 1 when the field is there; `yarn.lock` alone
 does not tell the two apart, and such a repository gets Yarn 2's words.
 
+Without `package.json` the root has no `stack`, `packageManager` or `typescript`
+(`RepoDetectionWithoutPackageJson`, `packageJson: false`): `init detect` prints
+`stack: none (no package.json)`, `package manager: none (no package.json)` and `typescript: no`,
+never a guessed `npm`. Such a root needs a build tool, or it is refused.
+
+`BUILD_TOOLS` is the build tool table, the shape of `PACKAGE_MANAGERS`, checked in order. Per tool
+it holds the root entries that show it, the first found being the fact (`files`), the manifest a
+lockfile must sit next to (`beside`), and the tools found before it that make the row none
+(`unless`). Only names count: no file is opened.
+
+| Tool       | Files, the first found being the fact                                        | Condition                       |
+| ---------- | ---------------------------------------------------------------------------- | ------------------------------- |
+| `maven`    | `pom.xml`                                                                    |                                 |
+| `gradle`   | `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts` |                                 |
+| `cargo`    | `Cargo.toml`                                                                 |                                 |
+| `uv`       | `uv.lock`                                                                    | next to `pyproject.toml`        |
+| `poetry`   | `poetry.lock`                                                                | next to `pyproject.toml`        |
+| `pip`      | `pyproject.toml`, `requirements.txt`                                         | neither `uv` nor `poetry` found |
+| `composer` | `composer.json`                                                              |                                 |
+| `go`       | `go.mod`, `go.work`                                                          |                                 |
+
+Each detected build tool carries its gate row as `check` (`{ id, run }`), chosen from the root's
+entries by `buildToolRow` (`build-tool-rows.ts`): a wrapper at the root pins the tool's version,
+`Cargo.lock` the crates. A tool whose lockfile has a rival next to the same manifest (`uv.lock`
+and `poetry.lock` next to `pyproject.toml`) is marked `rival: true`: which row stays is undecided.
+
+| Tool       | Row id         | Run                                                               |
+| ---------- | -------------- | ----------------------------------------------------------------- |
+| `maven`    | `maven-verify` | `./mvnw -B verify` with `mvnw` at the root, else `mvn -B verify`  |
+| `gradle`   | `gradle-check` | `./gradlew check` with `gradlew` at the root, else `gradle check` |
+| `cargo`    | `cargo-test`   | `cargo test --locked` with `Cargo.lock`, else `cargo test`        |
+| `uv`       | `pytest`       | `uv run pytest`                                                   |
+| `poetry`   | `pytest`       | `poetry run pytest`                                               |
+| `pip`      | `pytest`       | `python -m pytest`                                                |
+| `composer` | `phpunit`      | `vendor/bin/phpunit`                                              |
+| `go`       | `go-test`      | `go test ./...`                                                   |
+
+A root with `package.json` and a build manifest shows both: its JavaScript values as without the
+manifest, and the build tools. `init` sets it up as a JavaScript repository and writes each build
+tool's row into the planned `.aletha/gate.json`, after the script rows and before `ratchet`
+([init-gate.md](init-gate.md)). No build tool gets a ratchet row: that is the stack packs' (#683
+to #687). Rival Python lockfiles get no row and no toolchain in the workflow; the detection's `rivalLockfiles` names both files,
+and `init` prints it as a next step: delete the stale one, then add the remaining tool's row.
+
 ### What is refused
 
 What the facts do not decide is a problem, one line naming its fix, never a guess. `init detect`
 prints each as `init detect: <problem>` and exits 1.
 
-- No `package.json` at the root: the MVP sets up JavaScript and TypeScript repositories.
+- Neither `package.json` nor a build manifest at the root: the line names every manifest init
+  knows (`package.json`, then the `files` of each `BUILD_TOOLS` row without `beside`).
+- On a root without `package.json`, lockfiles of two build tools next to one manifest (`uv.lock` and
+  `poetry.lock` next to `pyproject.toml`): the line names each file with its tool; delete the stale
+  one. With `package.json` the JavaScript values decide setup, and both tools are listed.
 - A `package.json` that is no JSON object, whose `dependencies` or `devDependencies` is no object,
   or whose `packageManager` is no string of printable ASCII characters without spaces (one line per
   key; the value is not printed).
@@ -242,14 +329,26 @@ read (the line names the path and the error code).
 
 ## `aletha init detect [--root <dir>]`
 
-Prints exactly five lines and exits 0; `--root` defaults to the working directory. It writes
+Prints exactly six lines and exits 0; `--root` defaults to the working directory. It writes
 nothing.
 
     stack: next (dependency next)
     package manager: pnpm (packageManager pnpm@11.25.0)
     typescript: no
+    build tools: none
     harness: none
     ci: none
 
 With harnesses and CI: `harness: claude, cursor (.claude, .cursor)`,
-`ci: github-actions (.github/workflows/ci.yml)`. Feature map: `init-detect`.
+`ci: github-actions (.github/workflows/ci.yml)`. With build tools, by name, their facts in the
+same order: `build tools: gradle, maven (build.gradle.kts, pom.xml)`. A Cargo root without
+`package.json`:
+
+    stack: none (no package.json)
+    package manager: none (no package.json)
+    typescript: no
+    build tools: cargo (Cargo.toml)
+    harness: none
+    ci: none
+
+Feature map: `init-detect`.

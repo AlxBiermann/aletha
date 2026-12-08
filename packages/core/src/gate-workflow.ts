@@ -6,12 +6,18 @@
 // into a directory of its own. What that closes and what it does not is in the doc's "Still
 // exposed".
 
-/** How a repository starts the CLI and installs a checkout. */
+import type { BuildToolName } from "./init-detect.ts";
+
+/** How a repository starts the CLI, installs a checkout and which build tools it has. */
 interface GateWorkflowOptions {
   /** The command line that runs the aletha CLI from the default branch's checkout. */
   readonly cli: string;
   /** The command that installs a checkout's dependencies without lifecycle scripts. */
   readonly install?: string | undefined;
+  /** Ids of the build tool table of `init-detect.ts` (`BuildToolName`), each at most once. */
+  readonly buildTools?: readonly string[] | undefined;
+  /** The names at the repository's root; a toolchain row picks its version file from them. */
+  readonly rootEntries?: readonly string[] | undefined;
 }
 
 /** The inputs cannot be rendered; `issues` holds one `<key>: <message>` line per problem. */
@@ -111,8 +117,195 @@ const BASE_CHECKOUT = [
   "          persist-credentials: false",
 ] as const;
 
+/** How `judge` sets up one build tool's toolchain and installs its dependencies in `pr/`. */
+interface Toolchain {
+  /** The setup action, pinned by full commit SHA with the tag in a trailing comment. */
+  readonly action: string;
+  /** Its `with:` inputs, `<key>: <value>`, from the root's names; no cache it makes is on. */
+  readonly with: (entries: ReadonlySet<string>) => readonly string[];
+  /** Its `env:`, `<key>: <value>`; never a token. None: no `env:` block. */
+  readonly env?: readonly string[];
+  /** The command that downloads the dependencies in `pr/`, from the root's names; null: none. */
+  readonly install: (entries: ReadonlySet<string>) => string | null;
+}
+
+/**
+ * Maven and Gradle share the JDK. No install command: every Maven or Gradle run executes code the
+ * pull request controls (extensions, build scripts, the wrapper and its download URL), and the
+ * install steps here run none. `actions/setup-java` caches only when its `cache` input is set.
+ * The version comes from `.java-version` only: `.sdkmanrc` and `.tool-versions` often name other
+ * tools alone, and setup-java fails the job on a file without a Java entry, which names cannot tell.
+ */
+const JDK: Toolchain = {
+  action: "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0",
+  with: (entries) => [
+    "distribution: temurin",
+    entries.has(".java-version") ? "java-version-file: pr/.java-version" : "java-version: latest",
+  ],
+  install: () => null,
+};
+
+/**
+ * Poetry and pip share Python. The version comes from `.python-version` only: setup-python reads a
+ * `.tool-versions` without a python line, or a `pyproject.toml` without a range it can read, as no
+ * version and falls back to the runner's system Python, where `pip install` is refused (PEP 668).
+ * `actions/setup-python` caches only when its `cache` input is set.
+ */
+const PYTHON: Omit<Toolchain, "install"> = {
+  action: "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0",
+  with: (entries) => [
+    entries.has(".python-version")
+      ? "python-version-file: pr/.python-version"
+      : "python-version: 3.x",
+  ],
+};
+
+/**
+ * One row per build tool, in the order of the build tool table of `init-detect.ts`. A setup
+ * action's cache would be written from the pull request's tree (zizmor `cache-poisoning`), so a
+ * row turns off every cache its action makes by default.
+ */
+const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain>> = {
+  maven: JDK,
+  gradle: JDK,
+  cargo: {
+    // No `toolchain` input: the action then installs what `pr/rust-toolchain.toml` or
+    // `pr/rust-toolchain` names, else stable. `cargo fetch` downloads crates and compiles
+    // nothing, so no build script or proc macro runs; it starts the toolchain the file names and
+    // the rustc (wrapper) `pr/.cargo/config.toml` names, which is why both must be protected.
+    // Without `Cargo.lock` no fetch: `cargo fetch` would write `pr/Cargo.lock`, and the gate would
+    // judge a tree the pull request does not hold.
+    action:
+      "actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1",
+    with: () => ["rust-src-dir: pr", "cache: false"],
+    install: (entries) => (entries.has("Cargo.lock") ? "cargo fetch --locked" : null),
+  },
+  uv: {
+    // No `working-directory: pr`: the action runs `uv python find` there, which starts the
+    // `bin/python` of a `pr/.venv` the pull request commits. Nor a `version-file`: one without a
+    // `required-version` fails the action. So uv is the latest release, and `uv sync` refuses a
+    // `required-version` it does not meet. Python from `.python-version` or `requires-python`.
+    // `--no-build` refuses every source distribution, path and Git dependency, but uv builds
+    // workspace members even then: `--no-install-workspace` (not `--no-install-project`) leaves
+    // them out. `--locked` refuses a `uv.lock` that does not match `pyproject.toml` instead of
+    // writing it. The environment lives outside `pr/`, since `uv sync` too would reuse a committed
+    // `pr/.venv`. No problem matcher: it would annotate the pull request from later steps' output.
+    action: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
+    with: () => ["enable-cache: false", "add-problem-matchers: false"],
+    install: () =>
+      'UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/aletha-uv-venv" uv sync --locked --no-install-workspace --no-build',
+  },
+  poetry: {
+    // The environment outranks a `poetry.toml` in the tree: its `installer.no-binary` naming a
+    // package would make Poetry build that sdist despite `only-binary`, and its `virtualenvs`
+    // settings would put the environment in `pr/`, where Poetry reuses one the pull request
+    // commits and starts its `bin/python`. Poetry builds path, Git and URL dependencies whatever
+    // the policy: `--no-directory` keeps path dependencies, which come from the pull request's
+    // tree, out. An outdated `poetry.lock` fails the install.
+    ...PYTHON,
+    install: () =>
+      'pipx install poetry==2.5.2 && POETRY_VIRTUALENVS_CREATE=true POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH="$RUNNER_TEMP/aletha-poetry-venvs" POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction',
+  },
+  pip: {
+    // A `pyproject.toml` alone installs its dependencies only by building the project. pip builds
+    // what `requirements.txt` names as a path, an editable, a VCS URL or under `--no-binary`.
+    // `-I`: `python -m` would put `pr/` first on `sys.path`, so a `pip.py` there would run.
+    ...PYTHON,
+    install: (entries) =>
+      entries.has("requirements.txt")
+        ? "python -I -m pip install --only-binary :all: -r requirements.txt"
+        : null,
+  },
+  composer: {
+    // The version comes from `pr/.php-version` when the root has one; without it the action reads
+    // `COMPOSER_PROJECT_DIR`'s `composer.lock` (`platform-overrides.php`), then its
+    // `composer.json` (`config.platform.php`), else latest. `php-version-file` names a file that
+    // must exist: the action fails the job on a missing one. `github-token` is emptied: by default
+    // the action writes the job's token into `~/.composer/auth.json`, where every later step of
+    // `judge` could read it. Composer comes by default (no `tools` input). Without
+    // `composer.lock` no install: it would resolve and write `pr/composer.lock`.
+    action: "shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0",
+    with: (entries) => [
+      ...(entries.has(".php-version") ? ["php-version-file: pr/.php-version"] : []),
+      "coverage: none",
+      "github-token: ''",
+    ],
+    env: ["COMPOSER_PROJECT_DIR: pr"],
+    install: (entries) =>
+      entries.has("composer.lock")
+        ? "composer install --no-interaction --no-progress --no-scripts --no-plugins"
+        : null,
+  },
+  go: {
+    // No install command: `go mod download` adds missing `go.sum` lines (Go 1.24, also under
+    // `GOFLAGS=-mod=readonly`), so the gate would judge a tree the pull request does not hold. The
+    // gate's own `go` commands download modules on demand and, under the default `-mod=readonly`,
+    // refuse a missing `go.sum` line instead of writing it.
+    action: "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0",
+    with: (entries) => [
+      `go-version-file: pr/${!entries.has("go.mod") && entries.has("go.work") ? "go.work" : "go.mod"}`,
+      "cache: false",
+    ],
+    install: () => null,
+  },
+};
+
+const KNOWN_BUILD_TOOLS = Object.keys(TOOLCHAINS) as BuildToolName[];
+
+/** The refusal lines for `buildTools`: an id the table does not know, an id named twice. */
+function buildToolProblems(buildTools: readonly string[]): string[] {
+  return [...new Set(buildTools)].flatMap((id) => {
+    const name = JSON.stringify(id);
+    if (!Object.hasOwn(TOOLCHAINS, id)) {
+      return [`buildTools: unknown build tool ${name}; known: ${KNOWN_BUILD_TOOLS.join(", ")}`];
+    }
+    const repeated = buildTools.indexOf(id) !== buildTools.lastIndexOf(id);
+    return repeated ? [`buildTools: ${name} is named more than once`] : [];
+  });
+}
+
+/** The toolchain steps of `judge`: setups after Node 24, installs in `pr/` before the gate. */
+interface ToolchainSteps {
+  readonly setups: readonly string[];
+  readonly installs: readonly string[];
+}
+
+/** The setup step of `row`: its pinned action, `with:` inputs and `env:`. */
+function setupStep(row: Toolchain, entries: ReadonlySet<string>): string[] {
+  const inputs = row.with(entries).map((input) => `          ${input}`);
+  const env =
+    row.env === undefined ? [] : ["        env:", ...row.env.map((v) => `          ${v}`)];
+  return [`      - uses: ${row.action}`, "        with:", ...inputs, ...env];
+}
+
+/** The steps for `buildTools`, in table order; one setup step per distinct action. */
+function toolchainSteps(
+  buildTools: readonly string[],
+  rootEntries: readonly string[],
+): ToolchainSteps {
+  const entries = new Set(rootEntries);
+  const actions = new Set<string>();
+  const setups: string[] = [];
+  const installs: string[] = [];
+  for (const tool of KNOWN_BUILD_TOOLS.filter((name) => buildTools.includes(name))) {
+    const row = TOOLCHAINS[tool];
+    if (!actions.has(row.action)) {
+      actions.add(row.action);
+      setups.push(...setupStep(row, entries));
+    }
+    const command = row.install(entries);
+    if (command === null) continue;
+    installs.push(
+      `      - name: Install pr/ (${tool})`,
+      "        working-directory: pr",
+      `        run: ${yamlScalar(command)}`,
+    );
+  }
+  return { setups, installs };
+}
+
 /** The job that reads the pull request: `contents: read`, no token in any step. */
-function judgeJob(cli: string, install: string | undefined): string[] {
+function judgeJob(cli: string, install: string | undefined, toolchain: ToolchainSteps): string[] {
   return [
     "  # Reads the pull request and starts its tool binaries, so its token cannot write and no",
     "  # step this file writes is handed it (the checkout and setup actions take it by default).",
@@ -133,8 +326,10 @@ function judgeJob(cli: string, install: string | undefined): string[] {
     "      # The judge is the default branch's tip, not the branch the pull request targets.",
     ...checkout("Check out the judge into base/", BASE_CHECKOUT),
     ...NODE_STEP,
+    ...toolchain.setups,
     ...installStep(install, "base"),
     ...installStep(install, "pr"),
+    ...toolchain.installs,
     "      - name: Gate, static phase",
     "        working-directory: base",
     `        run: ${yamlScalar(`${cli} gate run --phase static --root ../pr --results ${RESULTS}`)}`,
@@ -199,14 +394,18 @@ function installProblems(install: string): string[] {
 /**
  * The exact text of the workflow file (`.github/workflows/aletha.yml`), `\n`-terminated; the same
  * inputs give the same bytes. Throws `GateWorkflowError` when an input is blank, holds a character
- * outside printable ASCII or holds `${{`, and when `install` leaves lifecycle scripts on.
+ * outside printable ASCII or holds `${{`, when `install` leaves lifecycle scripts on, and when
+ * `buildTools` names an unknown id or one id twice. Build tools change `judge` only.
  */
-export function renderGateWorkflow({ cli, install }: GateWorkflowOptions): string {
+export function renderGateWorkflow(options: GateWorkflowOptions): string {
+  const { cli, install, buildTools = [], rootEntries = [] } = options;
   const issues = [
     ...problems("cli", cli),
     ...(install === undefined ? [] : installProblems(install)),
+    ...buildToolProblems(buildTools),
   ];
   if (issues.length > 0) throw new GateWorkflowError(issues);
-  const lines = [...HEADER, ...judgeJob(cli, install), ...publishJob(cli, install)];
+  const toolchain = toolchainSteps(buildTools, rootEntries);
+  const lines = [...HEADER, ...judgeJob(cli, install, toolchain), ...publishJob(cli, install)];
   return `${lines.join("\n")}\n`;
 }

@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 704,
+  "reviewer": "omp task Review704",
+  "changedHash": "b3d5851a3518d69c85676343791d69378d0a5d5fedac38fb109bade2ba6dd8e4",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/setup/run.ts",
+      "line": 21,
+      "summary": "The empty-folder refusal (SETUP_NO_MANIFEST, quoted in the feature map at features/init.md:86) still says 'init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json', which is no longer true now that Cargo, Maven and Go roots are set up with --cli; reword it to name the manifests init sets up (package.json or a build tool's manifest) and update the map line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/setup/plan.ts",
+      "line": 222,
+      "summary": "On a root without package.json the gate has no row with an `edit` command, but Claude Code and omp still get a PostToolUse edit hook (`npx --yes aletha@X hook edit`, which exits 0 and does nothing) and the report says 'stop and edit hook', so every edit spawns npx for no feedback; skip planEditHook when `javascript === null` (or when the planned gate has no edit rows) and report only the stop hook, or record this as a deliberate departure.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/init.md",
+      "line": 65,
+      "summary": "The changed claim that a bad --harness, --cli or --repo value ends with `init: nothing was written` after the detection lines has no case in drivers/init.mjs (only refusals.test.ts checks it); add a driver case for one bad option value that asserts the detection lines, the option's line and `nothing was written` with exit 1, as the map requires for every claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/inputs.ts",
+      "line": 96,
+      "summary": "The blank or multi-line --cli refusal still gives `\"npx aletha\"` as its example, which runs an unpinned CLI on a root without package.json and does not match the new `--cli \"npx --yes aletha@<version>\"` advice; use the pinned form, or pick the example by root kind.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-gate.ts",
+      "line": 72,
+      "summary": "With `run` now optional, `scripts` given without `run` are silently dropped (the new init-gate test passes scripts:[\"test\"] and gets no row); pair the two as one optional `{ names, run }` input so a caller cannot pass scripts that are then ignored.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/init/setup/plan.ts",
+      "line": 244,
+      "summary": "For omp, leaving out planEditHook changes nothing. planStopHook already writes the whole ompModule(cli) (core init-hooks.ts:438), and that module always holds EDIT_COMMAND and its tool_result handler. So on a root without package.json, .omp/hooks/pre/aletha.ts still runs `<cli> hook edit --harness omp` after every edit or write (seen in a pom.xml root with --harness claude,omp), while the hooks line says 'omp: stop hook …; no edit hook' and init.md:91 / features/init.md:38 claim the same. Fix: give ompModule an edit flag (or a planStopHook option) that drops the edit handler when there are no edit rows. Then make run.test.ts and the driver assert that the omp module has no EDIT_COMMAND, as they already do for .claude/settings.json.",
+      "resolution": "fixed"
+    }
+  ]
+}

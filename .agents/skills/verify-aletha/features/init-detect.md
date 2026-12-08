@@ -1,10 +1,11 @@
 ---
 covers:
   - "packages/core/src/init-detect*"
+  - "packages/core/src/build-tool-rows*"
   - "packages/cli/src/init/index.ts"
   - "packages/cli/src/init/detect*"
   - "fixtures/init/detect/**"
-last_verified: 2026-11-25
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -12,9 +13,10 @@ status: verified
 
 ## Sub-features
 
-- Names what `aletha init` starts from, five lines in a fixed order, each value followed in brackets
-  by the fact it rests on: `stack`, `package manager`, `typescript`, `harness`, `ci`. A value
-  without a fact is bare: `typescript: no`, `harness: none`, `ci: none`. Exit 0. It writes nothing.
+- Names what `aletha init` starts from, six lines in a fixed order, each value followed in brackets
+  by the fact it rests on: `stack`, `package manager`, `typescript`, `build tools`, `harness`, `ci`.
+  A value without a fact is bare: `typescript: no`, `build tools: none`, `harness: none`,
+  `ci: none`. Exit 0. It writes nothing.
 - `stack`, rows checked in order: `electron` (a dependency `electron`), `next` (a dependency
   `next`), `vite-react` (dependencies `vite` and `react`), else `node`, which says that none of them
   was found. `dependencies` and `devDependencies` count, no other list.
@@ -23,13 +25,38 @@ status: verified
   `package-lock.json` or `npm-shrinkwrap.json`; `yarn.lock`; `bun.lock` or `bun.lockb`); without
   both `npm`, which says so.
 - `typescript`: `yes` for a dependency `typescript` or a root `tsconfig.json`.
+- `build tools`: every build tool the root's entry names show, by name, then the file found for
+  each in the same order (`build tools: gradle, maven (build.gradle.kts, pom.xml)`). Rows of
+  `BUILD_TOOLS`, checked in order: `maven` (`pom.xml`), `gradle` (`build.gradle`,
+  `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`, the first found being the fact),
+  `cargo` (`Cargo.toml`), `uv` (`uv.lock` next to `pyproject.toml`), `poetry` (`poetry.lock` next to
+  `pyproject.toml`), else `pip` (`pyproject.toml`, or `requirements.txt` without one), `composer`
+  (`composer.json`), `go` (`go.mod`, `go.work`). Only names count; no file is opened. Names match
+  exactly, case included.
+- Each detected build tool carries its default row of the first `.aletha/gate.json` (`check`, by
+  `buildToolRow` in `build-tool-rows.ts`), chosen from the root's entries: `maven-verify`
+  (`./mvnw -B verify` with `mvnw` at the root, else `mvn -B verify`), `gradle-check`
+  (`./gradlew check` with `gradlew`, else `gradle check`), `cargo-test` (`cargo test --locked`
+  with `Cargo.lock`, else `cargo test`), `pytest` (`uv run pytest`, `poetry run pytest`,
+  `python -m pytest`), `phpunit` (`vendor/bin/phpunit`), `go-test` (`go test ./...`). Rival
+  lockfiles next to one manifest mark both tools `rival`, which leaves the row to write undecided,
+  and a root with `package.json` carries the line naming them (`rivalLockfiles`). `init detect`
+  prints neither; `aletha init` writes the other rows and prints the line as a next step with both
+  candidate rows (feature `init`).
+- A root without `package.json` that shows a build tool prints `stack: none (no package.json)`,
+  `package manager: none (no package.json)` and `typescript: no`: no guessed `npm`. A root with
+  `package.json` and a build manifest shows its JavaScript values as without it, and the build
+  tools.
 - `harness`: every harness the root shows, by name: `claude` (`.claude` or `CLAUDE.md`), `codex`
   (`.codex`), `cursor` (`.cursor` or `.cursorrules`), `omp` (`.omp`), then the entry found for each
   in the same order. Names match exactly, case included.
 - `ci`: `github-actions` with the first `.yml` or `.yaml` file of `.github/workflows/` by name, else
   `gitlab-ci` for a root `.gitlab-ci.yml`, else `none`.
-- Refusals, one line `init detect:` each naming its fix, exit 1: no `package.json` at the root; a
-  `package.json` that is a symlink or a folder, is not JSON, is no JSON object, or holds
+- Refusals, one line `init detect:` each naming its fix, exit 1: neither `package.json` nor a
+  build manifest at the root (the line names every manifest init knows); on a root without
+  `package.json`, `uv.lock` and `poetry.lock` next to one `pyproject.toml` (it names both files
+  with their tools: delete the stale one; with `package.json` both are listed); a `package.json`
+  that is a symlink or a folder, is not JSON, is no JSON object, or holds
   `dependencies` or `devDependencies` that are no object; a `packageManager` that is no string of
   printable ASCII characters without spaces (the value is not printed); lockfiles of two or more
   managers without the field (it names each file with its manager, and the field); a
@@ -49,23 +76,28 @@ status: verified
 
 In the repository's root run `aletha init detect`, or from elsewhere
 `aletha init detect --root path/to/repo`. During development the command is
-`node packages/cli/src/bin.ts init detect`. A user sees the five lines, or one `init detect:` line
+`node packages/cli/src/bin.ts init detect`. A user sees the six lines, or one `init detect:` line
 per problem.
 
 ## Driving it with the CLI harness
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect`. It copies each reference
 fixture under `fixtures/reference/` without its install and build output (`node_modules`, `dist`,
-`.next`) and asserts the exact five lines, the package manager line built from the fixture's own
+`.next`) and asserts the exact six lines, the package manager line built from the fixture's own
 `packageManager` field. In a copy of `fixtures/init/detect/harnesses/` it asserts the four
 harnesses, the workflow file and `npm (package-lock.json)`, and that the run left every path and
 every file's content as it was; then it adds a workflow file whose name holds a line break and a
 forged line, and asserts the refusal with the name escaped. In a copy of
 `fixtures/init/detect/two-lockfiles/` it asserts the refusal, then writes a `packageManager` field
 for yarn and a `typescript` dependency and asserts the accepted output, then a field naming `deno`
-and a field holding a line break and an escape sequence, and asserts both refusals. Last, in an
-empty temp folder: the refusal without `package.json`, a `--root` that does not exist, and a
-`package.json` that is a symlink to a manifest.
+and a field holding a line break and an escape sequence, and asserts both refusals. In a copy of
+`fixtures/init/detect/cargo/` it asserts `none (no package.json)` and `cargo (Cargo.toml)`, that the
+run left every file as it was, then adds `go.mod` and `build.gradle.kts` and asserts the three tools
+by name; in `mixed/` npm and `maven (pom.xml)` together, then with `pyproject.toml`, `uv.lock` and
+`poetry.lock` added all three tools, no refusal; in `two-python-locks/` the refusal, then after
+deleting `poetry.lock` `uv (uv.lock)`; in `no-manifest/` the refusal naming the manifests. Last, in
+an empty temp folder: a `--root` that does not exist, and a `package.json` that is a symlink to a
+manifest.
 
 ## Gotchas
 
@@ -88,5 +120,9 @@ empty temp folder: the refusal without `package.json`, a `--root` that does not 
 - A fact names one entry per value: with `.claude` and `CLAUDE.md` both there, the line shows
   `.claude`, the first of the row.
 - `aletha init` without a subcommand is the setup itself (feature `init`, #468); it prints these
-  five lines first and writes files. `init detect` stays the command that writes nothing, and its
-  refusals keep the prefix `init detect:` where the setup prints `init:`.
+  six lines first and writes files; on a root without `package.json` it prints them and needs
+  `--cli`. `init detect` stays the command that writes nothing, and its refusals keep the prefix
+  `init detect:` where the setup prints `init:`. On a folder with no manifest at all both print
+  the same line, naming every manifest `init detect` knows.
+- Build tools are found by the names of the root's entries, whatever their kind: a folder named
+  `go.mod` or `pom.xml` counts as that manifest, as a harness folder does.

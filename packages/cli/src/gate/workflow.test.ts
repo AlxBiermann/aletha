@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { renderGateWorkflow } from "@aletha/core";
@@ -381,5 +382,183 @@ describe("aletha gate workflow", () => {
     expect(unknown.code).toBe(1);
     expect(unknown.stdout).toBe("");
     expect(unknown.stderr).toContain("unknown option '--runner'");
+  });
+
+  it("--root takes the build tools and names of a directory: a Go root gets its toolchain", () => {
+    expect(workflowCommand("--cli", CLI, "--root", "fixtures/gate-workflow/go")).toEqual({
+      code: 0,
+      stdout: renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.mod"] }),
+      stderr: "",
+    });
+    // Maven (beside npm) and Gradle get the JDK, from `.java-version` when the root has one;
+    // Cargo gets its toolchain, and a locked fetch only with `Cargo.lock`; uv gets uv and a locked
+    // sync; pip gets Python from `.python-version` and installs `requirements.txt`; Composer gets
+    // PHP, from `.php-version`, and its install with `composer.lock`.
+    const tooled: [string, string, string[]][] = [
+      ["init/detect/mixed", "maven", ["pom.xml"]],
+      ["gate-workflow/gradle", "gradle", [".java-version", "build.gradle.kts"]],
+      ["init/detect/cargo", "cargo", ["Cargo.toml"]],
+      ["gate-workflow/cargo", "cargo", ["Cargo.lock", "Cargo.toml", "rust-toolchain.toml"]],
+      ["gate-workflow/uv", "uv", [".python-version", "pyproject.toml", "uv.lock"]],
+      ["gate-workflow/pip", "pip", [".python-version", "requirements.txt"]],
+      ["gate-workflow/composer", "composer", [".php-version", "composer.json", "composer.lock"]],
+    ];
+    for (const [root, tool, rootEntries] of tooled) {
+      expect(workflowCommand("--cli", CLI, "--root", `fixtures/${root}`)).toEqual({
+        code: 0,
+        stdout: renderGateWorkflow({ cli: CLI, buildTools: [tool], rootEntries }),
+        stderr: "",
+      });
+    }
+    // No build tool: the file of no build tools.
+    for (const root of ["harnesses", "no-manifest"]) {
+      const result = workflowCommand("--cli", CLI, "--root", `fixtures/init/detect/${root}`);
+      expect(result).toEqual({ code: 0, stdout: WITHOUT_INSTALL, stderr: "" });
+    }
+  });
+
+  it("--root with package.json lists rival Python lockfiles as the detection does: neither gets a toolchain, Go still does", () => {
+    const root = mkdtempSync(join(tmpdir(), "aletha-gate-workflow-"));
+    try {
+      for (const name of ["package.json", "pyproject.toml", "uv.lock", "poetry.lock", "go.mod"]) {
+        writeFileSync(join(root, name), "");
+      }
+      // The stale lockfile's install would fail the judge before the gate, as `init` leaves both
+      // gate rows out.
+      expect(workflowCommand("--cli", CLI, "--root", root)).toEqual({
+        code: 0,
+        stdout: renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.mod"] }),
+        stderr: "",
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("--root refuses what is not a directory and the build tools the detection refuses", () => {
+    for (const root of ["fixtures/gate-workflow/missing", "fixtures/gate-workflow/go/go.mod"]) {
+      expect(workflowCommand("--cli", CLI, "--root", root)).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `gate workflow: --root: ${root} is not a directory\n`,
+      });
+    }
+    expect(
+      workflowCommand("--cli", CLI, "--root", "fixtures/init/detect/two-python-locks"),
+    ).toEqual({
+      code: 1,
+      stdout: "",
+      stderr:
+        "gate workflow: uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one\n",
+    });
+  });
+});
+
+describe("the rendered workflow with every toolchain row", () => {
+  const EVERY = ["maven", "gradle", "cargo", "uv", "poetry", "pip", "composer", "go"];
+  const rootEntries = ["go.mod", "Cargo.lock", "requirements.txt", "composer.lock"];
+  const TOOLED = [INSTALL, undefined].map((install) =>
+    renderGateWorkflow({ cli: CLI, install, buildTools: EVERY, rootEntries }),
+  );
+  // The parser drops the tag comment: the comments are read from the lines (`usesLines`).
+  const NODE_ONLY = new Set(
+    (["judge", "publish"] as const).flatMap((id) =>
+      job(WITH_INSTALL, id).steps.flatMap((step) => step.uses ?? []),
+    ),
+  );
+  /** The toolchain steps of `steps`: a setup action no plain rendering has, an install per tool. */
+  const toolchainSteps = (steps: Step[]) =>
+    steps.filter(
+      (step) =>
+        (step.uses !== undefined && !NODE_ONLY.has(step.uses)) ||
+        step.name?.startsWith("Install pr/ (") === true,
+    );
+
+  // The cache inputs each setup action gets: setup-go and setup-rust-toolchain cache by default
+  // (the latter through `Swatinem/rust-cache`, run only when `cache` is `true`), and setup-uv on
+  // GitHub-hosted runners (`enable-cache: auto`), so it is turned off; setup-java and setup-python
+  // cache only when `cache` names a build tool (`false` would be refused as one); setup-php has
+  // no cache input.
+  const CACHE_INPUTS: Record<string, Record<string, string>> = {
+    "actions/setup-java": {},
+    "actions-rust-lang/setup-rust-toolchain": { cache: "false" },
+    "astral-sh/setup-uv": { "enable-cache": "false" },
+    "actions/setup-python": {},
+    "shivammathur/setup-php": {},
+    "actions/setup-go": { cache: "false" },
+  };
+
+  it("passes the actions-pinned grammar, each toolchain pin with its tag comment, every cache off", () => {
+    for (const text of TOOLED) {
+      expect(workflowProblems("aletha.yml", text)).toEqual([]);
+      const setups = toolchainSteps(job(text, "judge").steps).filter((step) => step.uses);
+      const actions = setups.map((step) => step.uses?.replace(/@.*$/, "") ?? "");
+      expect(actions).toEqual(Object.keys(CACHE_INPUTS));
+      const plain = new Set(usesLines(WITH_INSTALL));
+      const pins = usesLines(text).filter((line) => !plain.has(line));
+      expect(pins).toHaveLength(setups.length);
+      for (const line of pins) {
+        // setup-php tags its releases without `v` (`2.40.0`).
+        expect(line).toMatch(/^[a-z-]+\/[a-z-]+@[0-9a-f]{40} # v?\d+\.\d+\.\d+$/);
+      }
+      for (const [index, { with: inputs = {} }] of setups.entries()) {
+        const caches = Object.entries(inputs).filter(([key]) => key.includes("cache"));
+        expect(Object.fromEntries(caches)).toEqual(CACHE_INPUTS[actions[index] ?? ""]);
+      }
+      for (const action of actions) {
+        const moved = text.replace(new RegExp(`${action}@[0-9a-f]{40}`), `${action}@v6`);
+        expect(workflowProblems("aletha.yml", moved)).toHaveLength(1);
+      }
+    }
+  });
+
+  it("puts no toolchain step in a job with a write permission, and none in publish", () => {
+    for (const [index, text] of TOOLED.entries()) {
+      for (const { permissions, steps } of Object.values(parse(text).jobs)) {
+        const writes = Object.values(permissions).some((level) => level !== "read");
+        if (writes) expect(toolchainSteps(steps)).toEqual([]);
+      }
+      expect(job(text, "publish")).toEqual(job(BOTH[index] ?? "", "publish"));
+      expect(
+        toolchainSteps(job(text, "judge").steps).map((step) => step.name ?? step.uses),
+      ).toEqual([
+        "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+        "actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30",
+        "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951",
+        "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+        "shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962",
+        "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+        // With their lockfiles cargo, uv, poetry and composer install, pip with requirements.txt;
+        // Go never does (it would write go.sum).
+        "Install pr/ (cargo)",
+        "Install pr/ (uv)",
+        "Install pr/ (poetry)",
+        "Install pr/ (pip)",
+        "Install pr/ (composer)",
+      ]);
+      for (const step of job(text, "judge").steps) {
+        expect(step.run ?? "").not.toContain("${{");
+      }
+    }
+  });
+
+  it("hands no toolchain step a token: setup-php gets an empty github-token and COMPOSER_PROJECT_DIR as its only env", () => {
+    for (const text of TOOLED) {
+      const steps = job(text, "judge").steps;
+      const php = steps.filter((step) => step.uses?.startsWith("shivammathur/setup-php@"));
+      expect(php).toHaveLength(1);
+      // Its default `github-token` is the job's token, which it writes into
+      // `~/.composer/auth.json` for every later step; an empty input keeps the token out.
+      expect(php[0]?.with).toEqual({ coverage: "none", "github-token": "" });
+      expect(php[0]?.env).toEqual({ COMPOSER_PROJECT_DIR: "pr" });
+      for (const step of steps.filter((each) => !php.includes(each))) {
+        expect(step.env).toBeUndefined();
+        expect(Object.keys(step.with ?? {})).not.toContain("token");
+        expect(Object.keys(step.with ?? {})).not.toContain("github-token");
+      }
+      expect(text.split("github.token")).toHaveLength(2);
+      expect(text).not.toContain("COMPOSER_TOKEN");
+      expect(text).not.toContain("secrets");
+    }
   });
 });

@@ -396,6 +396,8 @@ describe("lintVerifySkill", () => {
       "references/requirements-dev.in",
       "uv.lock",
       "poetry.lock",
+      "references/uv.toml",
+      "Poetry.toml",
       "pdm.lock",
       "Pipfile",
       "Pipfile.lock",
@@ -444,6 +446,25 @@ describe("lintVerifySkill", () => {
       .sort()
       .map((path) => `${path}: ${rule}; ${String(fixOf.get(path))}`);
     expect(lines(input)).toEqual(expected);
+  });
+
+  it("refuses the toolchain version files at any depth, one finding per path, and allows .nvmrc and .node-version", () => {
+    const versions = [
+      ".java-version",
+      "references/.sdkmanrc",
+      ".tool-versions",
+      "features/.Python-Version",
+      ".php-version",
+      "references/.go-version",
+    ];
+    const input = withEntries((entries) => [
+      ...entries,
+      ...files(...versions, ".nvmrc", "references/.node-version"),
+    ]);
+    const rule =
+      "not allowed in a generated skill (a protected name, so its PR would wait for a human)";
+    const fix = "the skill runs with the repo's own dependencies";
+    expect(lines(input)).toEqual([...versions].sort().map((path) => `${path}: ${rule}; ${fix}`));
   });
 
   it("allows names that only resemble them, and the folders and wrappers of those builds", () => {

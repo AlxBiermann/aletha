@@ -1,6 +1,18 @@
 import { spawnSync } from "node:child_process";
-import { PACKAGE_MANAGERS, STOP_HOOK_HARNESSES, githubRepo } from "@aletha/core";
-import type { DetectedPackageManager, RepoDetection, StopHookHarness } from "@aletha/core";
+import {
+  PACKAGE_MANAGERS,
+  STOP_HOOK_HARNESSES,
+  githubRepo,
+  isCliLine,
+  isRepoName,
+} from "@aletha/core";
+import type {
+  DetectedPackageManager,
+  RepoDetection,
+  RepoDetectionWithoutPackageJson,
+  RepoStack,
+  StopHookHarness,
+} from "@aletha/core";
 
 /** The options of `aletha init`, as typed. */
 export interface InitOptions {
@@ -10,22 +22,33 @@ export interface InitOptions {
   readonly cli?: string;
 }
 
+/** What a root with `package.json` adds to the inputs: its package manager's lines and its values. */
+interface JavaScriptInputs {
+  /** The repository's ESLint, which runs the ratchet. */
+  readonly eslint: string;
+  /** The install of the gate workflow: from the lockfile, lifecycle scripts off. */
+  readonly install: string;
+  /** The script names of the root `package.json` and the prefix that runs one. */
+  readonly scripts: { readonly names: readonly string[]; readonly run: string };
+  readonly typescript: boolean;
+  readonly stack: RepoStack;
+}
+
 /** What the planners are given: the options, and the detection where an option is absent. */
 export interface InitInputs {
   /** The Aletha CLI's command line in the repository, written into every file that calls it. */
   readonly cli: string;
-  /** The repository's ESLint. */
-  readonly eslint: string;
-  /** The prefix that runs a package script. */
-  readonly run: string;
-  /** The install of the gate workflow: from the lockfile, lifecycle scripts off. */
-  readonly install: string;
+  /**
+   * Null on a root without `package.json`: no script rows, no ratchet, and a workflow without an
+   * npm install step.
+   */
+  readonly javascript: JavaScriptInputs | null;
+  /** The names at the root, as the detection read them; the workflow's toolchain steps use them. */
+  readonly rootEntries: readonly string[];
   readonly harnesses: readonly StopHookHarness[];
   /** `<owner>/<repo>` on GitHub, or null when neither `--repo` nor the remote `origin` names it. */
   readonly repo: string | null;
-  /** The script names of the root `package.json`. */
-  readonly scripts: readonly string[];
-  readonly detection: RepoDetection;
+  readonly detection: RepoDetection | RepoDetectionWithoutPackageJson;
 }
 
 /** Runs git in `root` without inherited `GIT_*` variables; its trimmed stdout, null on failure. */
@@ -74,12 +97,12 @@ function namedHarnesses(
 function optionProblems(options: InitOptions): string[] {
   const problems: string[] = [];
   const { cli, repo } = options;
-  if (cli !== undefined && (cli.trim() === "" || /[\n\r\u2028\u2029\0]/.test(cli))) {
+  if (cli !== undefined && !isCliLine(cli)) {
     problems.push(
-      '--cli: must be the one line that runs the aletha CLI in this repository, such as "npx aletha"',
+      '--cli: must be the one line that runs the aletha CLI in this repository, such as "npx --yes aletha@<version>"',
     );
   }
-  if (repo !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+  if (repo !== undefined && !isRepoName(repo)) {
     problems.push("--repo: must be <owner>/<repo>, the repository's name on GitHub");
   }
   return problems;
@@ -106,41 +129,72 @@ function scriptNames(packageJson: unknown): string[] {
   return typeof scripts === "object" && scripts !== null ? Object.keys(scripts) : [];
 }
 
+/** A root without `package.json` pins no `aletha`: its command line is the user's (#679). */
+const CLI_REQUIRED =
+  '--cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"';
+
+/**
+ * The CLI's command line, `--cli` or the package manager's, and the JavaScript inputs of a root
+ * with `package.json`. A root without one has no default CLI: `cli` is undefined there.
+ */
+function cliAndJavascript(
+  option: string | undefined,
+  { detection, packageJson }: InitSource,
+): { readonly cli: string | undefined; readonly javascript: JavaScriptInputs | null } {
+  if (!detection.packageJson) return { cli: option?.trim(), javascript: null };
+  const manager = PACKAGE_MANAGERS[detection.packageManager.value];
+  return {
+    cli: option?.trim() ?? `${manager.exec} aletha`,
+    javascript: {
+      eslint: `${manager.exec} eslint`,
+      install: workflowInstall(detection.packageManager),
+      scripts: { names: scriptNames(packageJson), run: manager.run },
+      typescript: detection.typescript.value,
+      stack: detection.stack.value,
+    },
+  };
+}
+
 /** What `resolveInputs` reads besides the options. */
 export interface InitSource {
   readonly root: string;
-  readonly detection: RepoDetection;
-  /** The parsed root `package.json`. */
+  readonly detection: RepoDetection | RepoDetectionWithoutPackageJson;
+  /** The parsed root `package.json`; undefined without one. */
   readonly packageJson: unknown;
+  /** The names of the root's entries, as the detection read them. */
+  readonly entries: readonly string[];
 }
 
 /**
  * Joins the options with the detection. Problems, one line each: a `--harness` name that is no
  * stop-hook harness, a `--cli` that is blank or has more than one line, a `--repo` that is not
- * `<owner>/<repo>`. A repository name that is not known at all is no problem here: the planner of
- * the policy file refuses it only when that file has to be written.
+ * `<owner>/<repo>`, and no `--cli` on a root without `package.json`, which pins no `aletha`. A
+ * repository name that is not known at all is no problem here: the planner of the policy file
+ * refuses it only when that file has to be written.
  */
 export function resolveInputs(
   options: InitOptions,
   source: InitSource,
 ): { readonly inputs: InitInputs } | { readonly problems: readonly string[] } {
-  const { root, detection, packageJson } = source;
+  const { root, detection, entries } = source;
   const named =
     options.harness === undefined
       ? { harnesses: detection.harnesses.map((harness): StopHookHarness => harness.value) }
       : namedHarnesses(options.harness);
-  const problems = [...("problems" in named ? named.problems : []), ...optionProblems(options)];
-  if ("problems" in named || problems.length > 0) return { problems };
-  const manager = PACKAGE_MANAGERS[detection.packageManager.value];
+  const { cli, javascript } = cliAndJavascript(options.cli, source);
+  const problems = [
+    ...("problems" in named ? named.problems : []),
+    ...optionProblems(options),
+    ...(cli === undefined ? [CLI_REQUIRED] : []),
+  ];
+  if ("problems" in named || cli === undefined || problems.length > 0) return { problems };
   return {
     inputs: {
-      cli: options.cli?.trim() ?? `${manager.exec} aletha`,
-      eslint: `${manager.exec} eslint`,
-      run: manager.run,
-      install: workflowInstall(detection.packageManager),
+      cli,
+      javascript,
+      rootEntries: entries,
       harnesses: named.harnesses,
       repo: options.repo ?? originRepo(root),
-      scripts: scriptNames(packageJson),
       detection,
     },
   };
