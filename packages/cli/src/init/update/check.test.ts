@@ -82,7 +82,7 @@ const hashOf = (text: string): string =>
   `sha256:${createHash("sha256").update(text).digest("hex")}`;
 
 /** `runUpdate` on `dir` with `flags`, asserting that it leaves the tree byte for byte as it was. */
-function check(dir: string, flags: { readonly repo?: string } = {}) {
+function check(dir: string, flags: { readonly repo?: string; readonly cli?: string } = {}) {
   const before = tree(dir);
   const result = runUpdate({ root: dir, check: true, ...flags });
   expect(tree(dir)).toBe(before);
@@ -284,5 +284,40 @@ describe("aletha update --check", () => {
     expect(result.err[0]).toMatch(/^update: \.aletha\/policy\.json: /);
     expect(result.err).toEqual(initLines);
     expect(result.code).toBe(1);
+  });
+
+  describe("a pinned aletha", () => {
+    /** A Cargo root set up for claude with `cli`. */
+    const pinned = (cli: string): string => {
+      const dir = folder({
+        "Cargo.toml": '[package]\nname = "app"\n',
+        "Cargo.lock": "version = 4\n",
+        ".github/workflows/ci.yml": "",
+      });
+      expect(runInit({ root: dir, cli, repo: "o/r", harness: "claude" }).code).toBe(0);
+      return dir;
+    };
+
+    it("names the files that hold an older release behind", () => {
+      const result = check(pinned("npx --yes aletha@0.0.1"));
+      expect(result.out.slice(-2)).toEqual([
+        "update: 6 current, 4 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created",
+        `update: behind: ${SETTINGS}, .aletha/gate.json, ${WORKFLOW}, AGENTS.md`,
+      ]);
+      expect(result.code).toBe(1);
+    });
+
+    it("keeps a newer release, the unreleased 0.0.0 and a --cli given", () => {
+      for (const [cli, flags] of [
+        ["npx --yes aletha@99.0.0", {}],
+        ["npx --yes aletha@0.0.0", {}],
+        ["npx --yes aletha@0.0.1", { cli: "npx --yes aletha@0.0.1" }],
+      ] as const) {
+        const result = check(pinned(cli), flags);
+        expect(result.out.filter((line) => !line.startsWith("current: ")).slice(0, -2)).toEqual([]);
+        expect(result.out.at(-1)).toBe("update: nothing is behind");
+        expect(result.code).toBe(0);
+      }
+    });
   });
 });

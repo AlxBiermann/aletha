@@ -138,7 +138,7 @@ function scriptNames(packageJson: unknown): string[] {
 const NPM_RELEASE = /^\d+\.\d+\.\d+$/;
 
 /** The command line that runs this aletha's npm release `version`, or undefined for no release. */
-function pinnedCli(version: string): string | undefined {
+export function pinnedCli(version: string): string | undefined {
   return NPM_RELEASE.test(version) && version !== "0.0.0"
     ? `npx --yes aletha@${version}`
     : undefined;

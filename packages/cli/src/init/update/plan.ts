@@ -7,9 +7,11 @@ import {
   readInstalled,
 } from "@aletha/core";
 import type { InstalledManifest } from "@aletha/core";
+// A JSON import, as in `program.ts`: the promoted bundle inlines the version it pins.
+import packageJson from "../../../package.json" with { type: "json" };
 import { readRepoFacts } from "../detect.ts";
 import { inspect, subfolders } from "../setup/files.ts";
-import { resolveInputs } from "../setup/inputs.ts";
+import { pinnedCli, resolveInputs } from "../setup/inputs.ts";
 import type { InitInputs, InitOptions } from "../setup/inputs.ts";
 import { policyProblems } from "../setup/plan.ts";
 import { POLICY_PATH, REPO_UNKNOWN } from "../setup/render.ts";
@@ -65,12 +67,38 @@ function readManifest(root: string): Installed | null | UpdateResult {
   }
 }
 
-/** The options as `init` takes them: each flag given, else the value the manifest records. */
+/** Whether release `version` is newer than release `than`: major, minor and patch compared as numbers. */
+function isNewer(version: string, than: string): boolean {
+  const parts = version.split(".").map(Number);
+  const others = than.split(".").map(Number);
+  const at = parts.findIndex((part, index) => part !== others[index]);
+  return at !== -1 && (parts[at] ?? 0) > (others[at] ?? 0);
+}
+
+/**
+ * The recorded CLI line, moved to `version`, the running aletha's, when it is exactly
+ * `npx --yes aletha@<release>` with an older npm release there; any other line stays (#779).
+ */
+function movedCli(recorded: string, version: string): string {
+  const pinned = /^npx --yes aletha@(.+)$/.exec(recorded)?.[1];
+  const running = pinnedCli(version);
+  if (pinned === undefined || running === undefined || pinnedCli(pinned) !== recorded) {
+    return recorded;
+  }
+  return isNewer(version, pinned) ? running : recorded;
+}
+
+/**
+ * The options as `init` takes them: each flag given, else the value the manifest records, a pinned
+ * aletha release moved to the running one.
+ */
 function withRecorded(
   options: InitOptions,
   recorded: InstalledManifest["inputs"] | undefined,
 ): InitOptions {
-  const cli = options.cli ?? recorded?.cli;
+  const cli =
+    options.cli ??
+    (recorded === undefined ? undefined : movedCli(recorded.cli, packageJson.version));
   const repo = options.repo ?? recorded?.repo ?? undefined;
   return {
     ...(options.harness === undefined ? {} : { harness: options.harness }),
