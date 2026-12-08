@@ -4,6 +4,7 @@ import {
   InstalledError,
   fileState,
   parseInstalled,
+  readInstalled,
   renderInstalled,
 } from "./index.ts";
 import type { InstalledEntry } from "./index.ts";
@@ -29,6 +30,16 @@ function issuesOf(value: unknown): readonly string[] {
     throw error;
   }
   throw new Error("expected parseInstalled to throw");
+}
+
+function readIssuesOf(text: string): readonly string[] {
+  try {
+    readInstalled(text);
+  } catch (error) {
+    if (error instanceof InstalledError) return error.issues;
+    throw error;
+  }
+  throw new Error("expected readInstalled to throw");
 }
 
 describe("renderInstalled", () => {
@@ -101,7 +112,7 @@ describe("parseInstalled", () => {
       }),
     ).toEqual([
       "version: expected 1",
-      "inputs.cli: expected one line",
+      "inputs.cli: expected the one line that runs aletha: not blank, no line break or NUL",
       "inputs.harnesses[0]: expected one of claude, omp, cursor, codex",
       'files["AGENTS.md"].written: expected sha256: and 64 lower-case hex digits',
       'files["../x"]: the path holds a . or .. segment',
@@ -118,18 +129,71 @@ describe("parseInstalled", () => {
           "/etc/passwd": { written: null, rendered: A },
           "": { written: null, rendered: A },
           "a//b": { written: null, rendered: A },
+          "a/./b": { written: null, rendered: A },
+          "a/": { written: null, rendered: A },
           "docs/x.md": { written: null, rendered: A, template: "x" },
         },
       }),
     ).toEqual([
-      "inputs.cli: expected the command line that runs aletha, not a blank one",
+      "inputs.cli: expected the one line that runs aletha: not blank, no line break or NUL",
       "inputs.harnesses: a harness is named twice",
-      "inputs.repo: expected <owner>/<repo>",
+      "inputs.repo: expected <owner>/<repo> of letters, digits, _, . and -",
       'files["/etc/passwd"]: the path is absolute: expected one relative to the root',
       'files[""]: the path is empty',
       'files["a//b"]: the path holds an empty segment',
+      'files["a/./b"]: the path holds a . or .. segment',
+      'files["a/"]: the path holds an empty segment',
       'files["docs/x.md"].template: unknown key',
     ]);
+  });
+
+  it("refuses a cli with a line or paragraph separator or a NUL, as init's --cli", () => {
+    for (const cli of ["npx aletha\u2028rm -rf .", "npx aletha\u2029x", "npx\0aletha"]) {
+      expect(issuesOf({ ...manifest, inputs: { ...manifest.inputs, cli } })).toEqual([
+        "inputs.cli: expected the one line that runs aletha: not blank, no line break or NUL",
+      ]);
+    }
+  });
+
+  it("refuses a repo with characters GitHub names do not hold, as init's --repo", () => {
+    expect(issuesOf({ ...manifest, inputs: { ...manifest.inputs, repo: "a$(id)/b`x`" } })).toEqual([
+      "inputs.repo: expected <owner>/<repo> of letters, digits, _, . and -",
+    ]);
+  });
+
+  it("refuses path keys with a backslash, a control character, a .git segment or __proto__", () => {
+    const entry = { written: null, rendered: A };
+    const paths = ["__proto__", "a\\b", "a\0b", "a\nb", "a\u007fb", ".git/x", "x/.GIT/config"];
+    const files = Object.fromEntries(paths.map((path) => [path, entry]));
+    expect(issuesOf({ ...manifest, files })).toEqual([
+      'files["__proto__"]: the path __proto__ is no file Aletha writes',
+      'files["a\\\\b"]: the path holds a backslash: separate segments with /',
+      'files["a\\u0000b"]: the path holds a control character',
+      'files["a\\nb"]: the path holds a control character',
+      'files["a\u007fb"]: the path holds a control character',
+      'files[".git/x"]: the path is inside .git',
+      'files["x/.GIT/config"]: the path is inside .git',
+    ]);
+  });
+
+  it("readInstalled reads a manifest in any formatting", () => {
+    const text = renderInstalled(parseInstalled(manifest));
+    expect(readInstalled(JSON.stringify(JSON.parse(text)))).toEqual(manifest);
+    expect(readInstalled(text.replaceAll("\n", "\r\n    "))).toEqual(manifest);
+  });
+
+  it("readInstalled refuses a key an object holds twice, naming its place", () => {
+    const text = `{"version":1,"inputs":{"cli":"npx aletha","harnesses":[],"repo":null},"files":{"AGENTS.md":{"written":"${A}","rendered":"${A}","written":"${B}"}}}`;
+    expect(readIssuesOf(text)).toEqual(['files["AGENTS.md"].written: the key appears twice']);
+    expect(readIssuesOf('{"version":1,"version":1}')).toEqual(["version: the key appears twice"]);
+    expect(readIssuesOf('[{"a\\"b":1},{"a\\"b":1,"a\\"b":2}]')).toEqual([
+      '[1]["a\\"b"]: the key appears twice',
+    ]);
+  });
+
+  it("readInstalled refuses a text that is not JSON or longer than 1048576 characters", () => {
+    expect(readIssuesOf("{")).toEqual([expect.stringMatching(/^\(root\): not JSON: /)]);
+    expect(readIssuesOf(" ".repeat(1_048_577))).toEqual(["(root): longer than 1048576 characters"]);
   });
 
   it("refuses what is not an object", () => {

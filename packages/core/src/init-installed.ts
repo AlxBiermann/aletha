@@ -46,16 +46,37 @@ const hash = z
   .string()
   .regex(/^sha256:[0-9a-f]{64}$/, "expected sha256: and 64 lower-case hex digits");
 
-/** Why a manifest path is refused, or null for a relative path without empty, `.` or `..` parts. */
+/**
+ * The `--cli` rule of `aletha init`, and of `inputs.cli`: one line that is not blank, with no line
+ * or paragraph separator and no NUL, since every file that calls the CLI holds it.
+ */
+export function isCliLine(cli: string): boolean {
+  return cli.trim() !== "" && !/[\n\r\u2028\u2029\0]/.test(cli);
+}
+
+/** The `--repo` rule of `aletha init`, and of `inputs.repo`: `<owner>/<repo>` in GitHub's characters. */
+export function isRepoName(repo: string): boolean {
+  return /^[\w.-]+\/[\w.-]+$/.test(repo);
+}
+
+/** Each rule a path key must pass, with the line that refuses it; the first failing one is named. */
+const PATH_RULES: readonly (readonly [(path: string, segments: string[]) => boolean, string])[] = [
+  [(path) => path === "", "the path is empty"],
+  [(path) => /[\u0000-\u001f\u007f]/.test(path), "the path holds a control character"],
+  [(path) => path.includes("\\"), "the path holds a backslash: separate segments with /"],
+  [(path) => path.startsWith("/"), "the path is absolute: expected one relative to the root"],
+  [
+    (_, segments) => segments.some((s) => s === "." || s === ".."),
+    "the path holds a . or .. segment",
+  ],
+  [(_, segments) => segments.includes(""), "the path holds an empty segment"],
+  [(_, segments) => segments.some((s) => s.toLowerCase() === ".git"), "the path is inside .git"],
+];
+
+/** Why a manifest path is refused, or null for a relative path Aletha may write. */
 function pathProblem(path: string): string | null {
-  if (path === "") return "the path is empty";
-  if (path.startsWith("/")) return "the path is absolute: expected one relative to the root";
   const segments = path.split("/");
-  if (segments.some((segment) => segment === "." || segment === "..")) {
-    return "the path holds a . or .. segment";
-  }
-  if (segments.includes("")) return "the path holds an empty segment";
-  return null;
+  return PATH_RULES.find(([refuses]) => refuses(path, segments))?.[1] ?? null;
 }
 
 const relativePath = z.string().superRefine((path, context) => {
@@ -72,12 +93,11 @@ const manifestSchema = z.strictObject({
   inputs: z.strictObject({
     cli: z
       .string()
-      .regex(/\S/, "expected the command line that runs aletha, not a blank one")
-      .regex(/^[^\r\n]*$/, "expected one line"),
+      .refine(isCliLine, "expected the one line that runs aletha: not blank, no line break or NUL"),
     harnesses,
     repo: z
       .string()
-      .regex(/^[^/\s]+\/[^/\s]+$/, "expected <owner>/<repo>")
+      .refine(isRepoName, "expected <owner>/<repo> of letters, digits, _, . and -")
       .nullable(),
   }),
   files: z.record(relativePath, z.strictObject({ written: hash.nullable(), rendered: hash })),
@@ -107,11 +127,95 @@ function issueLines(issue: z.core.$ZodIssue): string[] {
   return [`${keyOf(issue.path)}: ${issue.message}`];
 }
 
+const PROTO_PROBLEM = "the path __proto__ is no file Aletha writes";
+
+/** Whether `value.files` has an own key `__proto__`, which JSON text can hold. */
+function holdsProtoFile(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || !("files" in value)) return false;
+  const { files } = value;
+  return typeof files === "object" && files !== null && Object.hasOwn(files, "__proto__");
+}
+
 /** Validates parsed JSON as a version 1 manifest; throws an `InstalledError` naming each key. */
 export function parseInstalled(value: unknown): InstalledManifest {
   const result = manifestSchema.safeParse(value);
-  if (result.success) return result.data;
-  throw new InstalledError(result.error.issues.flatMap(issueLines));
+  // zod's record skips the key `__proto__` without a word; the manifest would lose the entry.
+  const proto = holdsProtoFile(value) ? [`files["__proto__"]: ${PROTO_PROBLEM}`] : [];
+  if (result.success && proto.length === 0) return result.data;
+  throw new InstalledError([...proto, ...(result.error?.issues.flatMap(issueLines) ?? [])]);
+}
+
+/** The longest manifest text `readInstalled` reads: about 7000 entries. */
+const INSTALLED_MAX_LENGTH = 1_048_576;
+
+/** An object (`keys` holds its keys so far) or an array being scanned, and its current child. */
+interface ScanFrame {
+  readonly keys: Set<string> | null;
+  key: string | number;
+  expectKey: boolean;
+}
+
+/** The index of the quote that closes the JSON string opening at `start`. */
+function stringEnd(text: string, start: number): number {
+  let index = start + 1;
+  while (text[index] !== '"') index += text[index] === "\\" ? 2 : 1;
+  return index;
+}
+
+/** Follows one structural character of JSON text outside strings. */
+function scanStep(char: string | undefined, stack: ScanFrame[]): void {
+  const top = stack.at(-1);
+  if (char === "{") stack.push({ keys: new Set(), key: "", expectKey: true });
+  else if (char === "[") stack.push({ keys: null, key: 0, expectKey: false });
+  else if (char === "}" || char === "]") stack.pop();
+  else if (char === "," && top !== undefined) {
+    if (top.keys === null) top.key = Number(top.key) + 1;
+    else top.expectKey = true;
+  }
+}
+
+/** The key path of the first key an object of valid JSON text holds twice, or null. */
+function duplicateKeyPath(text: string): (string | number)[] | null {
+  const stack: ScanFrame[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    const top = stack.at(-1);
+    if (text[index] !== '"') {
+      scanStep(text[index], stack);
+      continue;
+    }
+    const end = stringEnd(text, index);
+    if (top?.keys && top.expectKey) {
+      const key = JSON.parse(text.slice(index, end + 1)) as string;
+      if (top.keys.has(key)) return [...stack.slice(0, -1).map((frame) => frame.key), key];
+      top.keys.add(key);
+      top.key = key;
+      top.expectKey = false;
+    }
+    index = end;
+  }
+  return null;
+}
+
+/**
+ * Reads the text of `.aletha/installed.json`, in any formatting: refuses a text longer than
+ * 1048576 characters, one that is not JSON, and a key an object holds twice (`JSON.parse` would keep the
+ * last, while a reviewer of the diff reads the first), then checks it as `parseInstalled` does.
+ */
+export function readInstalled(text: string): InstalledManifest {
+  if (text.length > INSTALLED_MAX_LENGTH) {
+    throw new InstalledError([`(root): longer than ${String(INSTALLED_MAX_LENGTH)} characters`]);
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    throw new InstalledError([
+      `(root): not JSON: ${error instanceof Error ? error.message : String(error)}`,
+    ]);
+  }
+  const duplicate = duplicateKeyPath(text);
+  if (duplicate !== null) throw new InstalledError([`${keyOf(duplicate)}: the key appears twice`]);
+  return parseInstalled(value);
 }
 
 /** Two-space JSON with a final newline; paths sorted and harnesses in a fixed order, so equal manifests are equal bytes. */

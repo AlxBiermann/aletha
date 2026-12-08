@@ -21,25 +21,31 @@
 }
 ```
 
-| Key                     | Value                                                                                                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`               | `1`, the only version                                                                                                                                       |
-| `inputs.cli`            | `--cli` as `init` used it: one line, not blank                                                                                                              |
-| `inputs.harnesses`      | the harnesses whose files were rendered, names of `STOP_HOOK_HARNESSES`, each once                                                                          |
-| `inputs.repo`           | `<owner>/<repo>`, or `null` when none was known                                                                                                             |
-| `files.<path>`          | one entry per path Aletha rendered: relative to the root, `/`-separated, not empty, no `.`, `..` or empty segment                                           |
-| `files.<path>.written`  | the hash of the bytes Aletha last wrote there; `null` when Aletha never wrote the path (it was there before, such as an `AGENTS.md` `init` only advises on) |
-| `files.<path>.rendered` | the hash of what Aletha last rendered for the path, written or only shown                                                                                   |
+| Key                     | Value                                                                                                                                                                                     |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`               | `1`, the only version                                                                                                                                                                     |
+| `inputs.cli`            | `--cli` as `init` used it, under `init`'s own rule (`isCliLine`): one line, not blank, no line or paragraph separator, no NUL                                                             |
+| `inputs.harnesses`      | the harnesses whose files were rendered, names of `STOP_HOOK_HARNESSES`, each once                                                                                                        |
+| `inputs.repo`           | `<owner>/<repo>` of letters, digits, `_`, `.` and `-`, `init`'s `--repo` rule (`isRepoName`); `null` when none was known                                                                  |
+| `files.<path>`          | one entry per path Aletha rendered: relative to the root, `/`-separated, not empty, no `.`, `..`, `.git` (any case) or empty segment, no backslash, no control character, not `__proto__` |
+| `files.<path>.written`  | the hash of the bytes Aletha last wrote there; `null` when Aletha never wrote the path (it was there before, such as an `AGENTS.md` `init` only advises on)                               |
+| `files.<path>.rendered` | the hash of what Aletha last rendered for the path, written or only shown                                                                                                                 |
 
 `inputs` are the values that decide the rendered variant, so `update` renders what `init`
 rendered. A hash is `sha256:` and 64 lower-case hex digits of the file's bytes; core checks only
 that form, the caller computes it.
 
-- **Reading.** `parseInstalled(value)` takes parsed JSON and returns the manifest, or throws an
-  `InstalledError` whose `issues` hold one `<key>: <message>` line per problem (the `PolicyError`
-  pattern): a version other than 1, a hash of another form, a refused path, an unknown or repeated
-  harness, a blank or multi-line `cli`, a `repo` that is not `<owner>/<repo>`, and each unknown
-  key. A key names its place as `files["AGENTS.md"].written`, so a path holding dots stays readable.
+- **Reading.** `readInstalled(text)` is what a command calls on the file's text, in any
+  formatting (a repository may run a formatter over it). It refuses a text longer than 1048576
+  characters, one that is not JSON, and a key an object holds twice (`<key>: the key appears
+twice`): `JSON.parse` keeps the last of two, while a person reviewing the diff reads the first.
+  Then it checks the value as `parseInstalled(value)` does, which returns the manifest or throws
+  an `InstalledError` whose `issues` hold one `<key>: <message>` line per problem (the
+  `PolicyError` pattern): a version other than 1, a hash of another form, a refused path, an
+  unknown or repeated harness, a `cli` or `repo` that `init` would refuse as an option, and each
+  unknown key. A key names its place as `files["AGENTS.md"].written`, so a path holding dots stays
+  readable. The values `update` renders hooks, the workflow and the policy from pass the same
+  rules as `init`'s options, so an edited manifest smuggles nothing into them.
 - **Writing.** `renderInstalled(manifest)` gives two-space JSON with a final newline, keys in the
   order above, paths sorted by code unit and harnesses in `STOP_HOOK_HARNESSES` order: equal
   manifests are equal bytes, and a run that changes nothing leaves the file as it was.

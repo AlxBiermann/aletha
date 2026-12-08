@@ -75,7 +75,10 @@ export {
   INSTALLED_PATH,
   InstalledError,
   fileState,
+  isCliLine,
+  isRepoName,
   parseInstalled,
+  readInstalled,
   renderInstalled,
 } from "./init-installed.ts";
 export type {
