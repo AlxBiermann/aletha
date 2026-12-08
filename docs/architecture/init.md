@@ -43,8 +43,9 @@ in common.
    `npx --yes aletha@<version>` (#679, #777). `<version>` is the `version` of
    `packages/cli/package.json`, read through a JSON import, so the bundle carries it inlined
    ([release.md](release.md)); `aletha update` without `--cli` and without a recorded `inputs.cli`
-   falls back to it as well. `repo`: `--repo`, else the GitHub repository the remote `origin` names (https
-   and ssh forms), read only when the root is the top folder of a git work tree, so the remote of
+   falls back to it as well, and moves a recorded older pin to it (#779; "`aletha update`"
+   below). `repo`: `--repo`, else the GitHub repository the remote `origin` names (https and ssh
+   forms), read only when the root is the top folder of a git work tree, so the remote of
    a repository that merely contains the root is not taken. On a root with `package.json` the
    script prefix, the ESLint command (`<exec> eslint`) and the install command come from
    `PACKAGE_MANAGERS`, the presets from `presetsForStack`; on every root the build tools' gate rows
@@ -130,7 +131,11 @@ holds the build tools' rows and the built-ins, no script rows and no `ratchet` r
 workflow has no npm install step, only the build tools' toolchain steps; the hook files of Claude
 Code and omp get the stop hook only, since no gate row has an `edit` command for an edit hook to
 run, and their `hooks:` line says `no edit hook: no row of the gate takes edited files`; and the
-`AGENTS.md` text leaves out the rule about the ratchet's baseline.
+`AGENTS.md` text leaves out the rules about the ratchet's baseline. On a root with `package.json`
+these rules name `ratchetCommands`' `update`, which lowers the baseline, and its `admit`, with the
+rule that the gate accepts admitted counts only in a change to `eslint.config.ratchet.mjs`, the
+root `package.json` or its pnpm, npm, Yarn or Bun lockfile, protected paths the code owner merges
+(#795).
 
 ### Writes stay below the root
 
@@ -248,10 +253,19 @@ What it reads:
   at all is no problem.
 - The inputs: a flag given wins, else the value the manifest records (`inputs`), else `init`'s
   default through `resolveInputs`. The detection is read fresh (`readRepoFacts`, `detectRepo`), so
-  a build tool added since is rendered. The refusals of the detection and the inputs are `init`'s,
-  printed as `update: <problem>`, exit 1. Without a repository from a flag, the manifest or the
-  remote, the policy renders with the `board.repo` of the policy that is there, which `init` kept
-  without one; with no policy there it is refused with `init`'s line
+  a build tool added since is rendered. A recorded `inputs.cli` that is exactly
+  `npx --yes aletha@<release>`, with a release by `init`'s rule (`setup/inputs.ts`, `pinnedCli`:
+  plain `<major>.<minor>.<patch>` without leading zeros, not `0.0.0`) older than the running
+  version (major, minor and patch compared as numbers), becomes
+  `npx --yes aletha@<running version>` when no `--cli` is given (#779; `update/plan.ts`,
+  `movedCli`): hooks and CI then resolve the version that ran `update`. Every templated file
+  holding the line renders with it (an untouched one is `will be replaced`, a changed one shows
+  its difference), and the manifest records the new line. A newer or equal pin, `@0.0.0`, a
+  prerelease, a running version that is no release and any other line (`pnpm exec aletha`,
+  `npx aletha@1`, `npx -y aletha@0.0.1`) stay as recorded. The refusals of the detection and the
+  inputs are `init`'s, printed as `update: <problem>`, exit 1. Without a repository from a flag,
+  the manifest or the remote, the policy renders with the `board.repo` of the policy that is
+  there, which `init` kept without one; with no policy there it is refused with `init`'s line
   `update: .aletha/policy.json: … pass --repo <owner>/<repo>`. A policy file `init` would refuse
   (`setup/plan.ts`, `policyProblems`: not JSON, not a valid policy) is refused with `init`'s lines
   whether the repository is known or not; a symlink or folder there with the entry's problem.

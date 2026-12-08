@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 738,
+  "reviewer": "omp task Review738",
+  "changedHash": "9432e0928fc3e8b2df52fa50d54263c369a0b0e8d971caf3bb375f59d0e03c25",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/body.test.mjs",
+      "line": 134,
+      "summary": "The test rebuilds its own copy of the `stranger` function that start.mjs:262 builds inline, so a wrong login list or a reversed check in start.mjs would still pass; export one pure helper (e.g. `relatedStranger(authors)` in start-decision.mjs) and use it in both start.mjs and the test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/body.test.mjs",
+      "line": 163,
+      "summary": "The `posing` case uses login `aletha-ai-workflow-agent`, which is not in the trusted list, so it passes trivially and never tests a spoofed App; use `{ login: \"app/aletha-ai-workflow-agent\", is_bot: false }` so it checks that `is_bot` is required.",
+      "resolution": "fixed"
+    }
+  ]
+}

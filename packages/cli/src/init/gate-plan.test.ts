@@ -161,6 +161,37 @@ function plannedFix(id: string): string {
   return row?.fix ?? "";
 }
 
+/** Commits everything in `dir` but the `node_modules` link. */
+function commitAll(dir: string, message: string): void {
+  git(dir, "add", "-A", "--", ".", ":!node_modules");
+  git(dir, "commit", "-q", "-m", message);
+}
+
+const OFF_PATH = "off.mjs";
+const SPREAD_OFF = "      ...off,\n";
+const REACT_RULES = "      ...aletha.configs.react.rules,\n";
+
+/**
+ * A planned repository whose `main` turns `aletha/no-use-effect` off through `off.mjs`, which the
+ * ratchet config spreads last over the source files' rules, so its baseline holds no count of
+ * that rule; checked out on a branch. Turning the rule on there stands for a new rule.
+ */
+function ruleOffRepo(name: string): string {
+  const dir = plannedRepo(name);
+  writeFileSync(join(dir, OFF_PATH), 'export default { "aletha/no-use-effect": "off" };\n');
+  const config = join(dir, RATCHET_ESLINT_CONFIG_PATH);
+  const planned = readFileSync(config, "utf8").replace(REACT_RULES, `${REACT_RULES}${SPREAD_OFF}`);
+  writeFileSync(config, `import off from "./${OFF_PATH}";\n${planned}`);
+  expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
+  expect(readFileSync(join(dir, BASELINE), "utf8")).not.toContain("aletha/no-use-effect");
+  commitAll(dir, "rule off");
+  git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+  git(dir, "checkout", "-q", "-b", "upgrade");
+  return dir;
+}
+
+const GREEN_RATCHET = { report: "✔ ratchet\n\ngate: GREEN", green: true };
+
 describe("the planned gate and ratchet config, run by the real tools", SPAWNS, () => {
   it("holds a React app's existing effects in a baseline that only shrinks", async () => {
     const dir = plannedRepo("baseline");
@@ -283,4 +314,40 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
       expect(ratchet.report).toMatch(/^✔ ratchet$/m);
     },
   );
+
+  it("admits a new rule's existing counts in the change that edits the ratchet config", async () => {
+    const dir = ruleOffRepo("admit-config");
+    const config = join(dir, RATCHET_ESLINT_CONFIG_PATH);
+    const text = readFileSync(config, "utf8");
+    writeFileSync(
+      config,
+      text.replace(`import off from "./${OFF_PATH}";\n`, "").replace(SPREAD_OFF, ""),
+    );
+    const before = await gate(dir, ["ratchet"]);
+    expect(before.green).toBe(false);
+    expect(before.report).toContain("src/effects.jsx: aletha/no-use-effect 5 > 0 allowed");
+
+    const admitted = sh(dir, COMMANDS.admit);
+    expect(admitted).toMatchObject({ code: 0 });
+    const allowed = JSON.stringify(JSON.parse(readFileSync(join(dir, BASELINE), "utf8")));
+    expect(allowed).toContain('"src/effects.jsx":{"aletha/no-use-effect":5}');
+    commitAll(dir, "turn no-use-effect on");
+    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
+  });
+
+  it("is red when a branch admits a new rule without changing a listed path", async () => {
+    const dir = ruleOffRepo("admit-unlisted");
+    writeFileSync(join(dir, OFF_PATH), "export default {};\n");
+    expect(sh(dir, COMMANDS.admit)).toMatchObject({ code: 0 });
+    commitAll(dir, "turn no-use-effect on elsewhere");
+    const refused = await gate(dir, ["ratchet"]);
+    expect(refused.green).toBe(false);
+    expect(refused.report).toContain(
+      "is admitted only along with a change to one of eslint.config.ratchet.mjs, package.json, pnpm-lock.yaml",
+    );
+
+    writeFileSync(join(dir, "package.json"), '{ "private": true }\n');
+    commitAll(dir, "the manifest of the upgrade");
+    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
+  });
 });

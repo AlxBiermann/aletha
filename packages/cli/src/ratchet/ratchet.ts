@@ -23,6 +23,7 @@ import type {
   ValueChange,
   ViolationCounts,
 } from "@aletha/core";
+import { baseAdmission, refuseAdmitIfChanged } from "./admit-if-changed.ts";
 import { judgeGrown, readAdded, refuseAdmitFrom, updateAdmitted } from "./admit.ts";
 import type { UpdateAdmitted } from "./admit.ts";
 import { compareWithBase } from "./base.ts";
@@ -38,7 +39,7 @@ const ADMIT_HOW = "enters it only with `aletha ratchet update --admit-new-rules`
 
 /**
  * One run of `aletha ratchet`: its inputs and baseline, the base ref of `check`,
- * `--admit-new-rules`, `--admit-from`, and `--measure` of `update`.
+ * `--admit-new-rules`, `--admit-new-rules-if-changed`, `--admit-from`, and `--measure` of `update`.
  */
 export interface RatchetRun extends RatchetInputs {
   readonly baseline: string;
@@ -46,6 +47,8 @@ export interface RatchetRun extends RatchetInputs {
   readonly admit: boolean;
   /** `--admit-from`: the ESLint JSON report of the same tree linted with the previous config. */
   readonly admitFrom?: string | undefined;
+  /** `check --base --admit-new-rules-if-changed`: admit new rules only when one of these changed. */
+  readonly admitIfChanged?: readonly string[] | undefined;
   readonly measure: boolean;
   /** `check --files`: judge only these files, each against its own baseline entries. */
   readonly files?: readonly string[] | undefined;
@@ -119,8 +122,9 @@ function countedReport(linted: Linted, baseline: Baseline, offenders: Offenders)
 }
 
 /**
- * `compareWithBase`, or `null` without a base. A refusal from it (unknown ref, invalid base file)
- * keeps the `counted` report in front, so neither report is lost.
+ * `compareWithBase` after the lines of `baseAdmission`, or `null` without a base. A refusal from
+ * either (unknown ref, invalid base file, git failure) keeps the `counted` report in front, so
+ * neither report is lost.
  */
 function compareBase(
   run: RatchetRun,
@@ -130,7 +134,9 @@ function compareBase(
 ) {
   if (run.base === undefined) return null;
   try {
-    return compareWithBase(run.baseline, branch, run.base, { newRules: run.admit, added });
+    const { admission, lines } = baseAdmission(run, run.base, added);
+    const report = compareWithBase(run.baseline, branch, run.base, admission);
+    return { failed: report.failed, lines: [...lines, ...report.lines] };
   } catch (error) {
     if (error instanceof RatchetFailure) throw new RatchetFailure([...counted, ...error.lines]);
     throw error;
@@ -418,11 +424,13 @@ function refuseInputs({ eslintJson, sarif, base, admit, files }: RatchetRun): vo
 }
 
 /**
- * Refuses what `refuseInputs` does, and `--admit-new-rules` where it has no meaning: `check`
+ * Refuses what `refuseAdmitIfChanged`, `refuseInputs` and `refuseAdmitFrom` do, and
+ * `--admit-new-rules` where it has no meaning: `check`
  * without a base, `--init`, and next to `--measure` (one run either admits rules or writes the
  * values).
  */
 function refuseUsage(action: "check" | "update" | "init", run: RatchetRun): void {
+  refuseAdmitIfChanged(run);
   refuseInputs(run);
   refuseAdmitFrom(action, run);
   const { base, admit, measure } = run;

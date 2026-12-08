@@ -130,6 +130,32 @@ status: verified
   between `ratchet ok: …` and `ratchet base ok: …`. Counts of rules the base knows, and lost known
   rules, fail as without the flag. Without `--base`, `--admit-new-rules` on `check` is a usage
   error (exit 1): plain `check` compares with the working baseline, which `update` already wrote.
+- `ratchet check --base <ref> --admit-new-rules-if-changed <path…>` (#784): the consumers' way to
+  tie admission to a changed config, as this repo's gate does for `eslint.config.ratchet.js`. It
+  behaves as `--admit-new-rules` when a listed path (relative to the working directory, literal
+  pathspec) differs from Git's merge base of `HEAD` and `<ref>`'s commit, working tree included:
+  the object ids of the merge base's tree and `HEAD`'s differ, or `HEAD`'s and the index's, or a
+  tracked file under it differs in the working tree from the index both byte for byte and from
+  what checking the entry out writes (`git cat-file --filters`; a branch that only adds
+  `.gitattributes` leaves a byte-identical CRLF file, or a mixed one `eol=crlf` rewrites,
+  unchanged, and so does `core.autocrlf`; a locally configured smudge filter may make a local run
+  see less change than CI), or the path holds an untracked, not ignored file; a
+  path absent on both sides is unchanged, present on one side only (added, deleted, renamed)
+  changed. A change only `<ref>` made since the merge base does not count. Git runs without
+  `GIT_DIR` and kin (`gitEnv`, `packages/core/src/git-env.ts`). Then
+  `ratchet base: <path>[, <path>…] differs|differ from the merge base with <ref>: new rules are admitted`
+  (the changed paths only) precedes the base report. Nothing changed, or no merge base: it admits
+  nothing, the new-rule note reads `… is admitted only along with a change to <path>` (several:
+  `one of <path>, <path>`), and without a merge base
+  `ratchet base: no merge base of HEAD and <ref>: new rules are not admitted` comes first. A
+  known rule's rise fails either way. Refused, nothing judged (exit 1): without `--base`
+  (`ratchet check: --admit-new-rules-if-changed needs --base <ref>; …`); next to
+  `--admit-new-rules`, `--files` or `--admit-from`
+  (`ratchet: --admit-new-rules-if-changed and <option> exclude each other; <why>`); a path that
+  is empty, starts with `-` (only reachable as `--admit-new-rules-if-changed=-x`), is absolute,
+  or is the working directory itself (`.`: any change would admit) or outside it
+  (`ratchet check: --admit-new-rules-if-changed: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it`,
+  then each JSON-quoted). Code: `packages/cli/src/ratchet/admit-if-changed.ts`.
 - `ratchet update --admit-from <eslint json>` (#781): admits what a change to the lint config
   adds, per file and rule, and nothing else. The file is `eslint -f json` of the same tree linted
   with the previous config; for each file and rule the config change adds `max(0, now − before)`
@@ -259,7 +285,22 @@ second run exits 1 with exactly the `no new rule` line and leaves the baseline b
 `src/c.ts: prefer-const 1 > 0 allowed on refs/remotes/origin/main` and the line naming
 `--admit-new-rules`; with the flag it exits 0 with exactly `ratchet ok`, the
 `ratchet base: new rule prefer-const admitted: …` line and `ratchet base ok`; the flag without
-`--base` is a usage error. Last, `update` on two violations lowers `prefer-const` to zero, the
+`--base` is a usage error. Then `--admit-new-rules-if-changed eslint.config.js` (a path the copy
+lacks on both sides) exits 1 with the `prefer-const … allowed on …` line and the note
+`… is admitted only along with a change to eslint.config.js, …`; after writing an untracked
+`eslint.config.js`, `--admit-new-rules-if-changed package.json eslint.config.js` exits 0 with
+exactly `ratchet ok`, `ratchet base: eslint.config.js differs from the merge base with …: new rules are admitted`,
+the `new rule prefer-const admitted` line and `ratchet base ok`; against `refs/unrelated` (a root
+commit from `git commit-tree`) it exits 1 with the `no merge base` line first. With
+`one-violation.json` moved by `git mv` to `moved.json`, listing both admits with
+`one-violation.json, moved.json differ …`; a deleted `parse-error.json` admits with
+`parse-error.json differs …`; a baseline initialised from `existing-rule-new-file.json` (an
+`eqeqeq` in `src/c.ts`) exits 1 with exactly the `differs` line, the
+`eqeqeq 1 > 0 allowed on …` line, the summary and the `fix:` line, and the baseline is restored.
+Without `--base`, with `../eslint.config.js`, `.` and `--admit-new-rules-if-changed=-x` (one
+line naming the three), and next to `--admit-new-rules`, `--admit-from` and `--files`, it prints
+exactly its refusal.
+Last, `update` on two violations lowers `prefer-const` to zero, the
 baseline equals the expected bytes with `"cleared": ["prefer-const"]`, and
 `update --admit-new-rules` on three violations exits 1 naming `src/c.ts: prefer-const 1 > 0 allowed`
 and leaves the baseline as it was.

@@ -164,6 +164,18 @@ function driveSetup(name, stack, dir) {
   if (!ratchet.startsWith('import aletha from "eslint-plugin-aletha";\n')) {
     throw new DriveFailure(`${name}: the ratchet config does not import eslint-plugin-aletha`);
   }
+  const agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
+  if (
+    !agents.includes(" ratchet update --eslint-json .aletha/.cache/ratchet-eslint.json`\n") ||
+    !agents.includes(
+      " ratchet update --eslint-json .aletha/.cache/ratchet-eslint.json --admit-new-rules`\n",
+    ) ||
+    !agents.includes("only in a change to that config, the root `package.json` or its pnpm,\n")
+  ) {
+    throw new DriveFailure(
+      `${name}: AGENTS.md does not name the update and admit commands and the paths admission needs`,
+    );
+  }
   expect(`${name}: the written policy is valid`, ["policy", "check", POLICY], dir, {
     exit: 0,
     includes: [`policy ok: ${POLICY}\n`],
@@ -584,9 +596,9 @@ const CARGO_CREATED = [
   MANIFEST,
 ];
 
-/** Fails the drive unless `dir` holds no ratchet config, `text` names no ESLint or baseline. */
+/** Fails the drive unless `dir` holds no ratchet config, `text` names no ESLint, baseline or admission. */
 function expectNoRatchet(label, dir, text) {
-  const named = text.match(/eslint|ratchet|baseline/i);
+  const named = text.match(/eslint|ratchet|baseline|admit/i);
   if (existsSync(join(dir, "eslint.config.ratchet.mjs")) || named !== null) {
     throw new DriveFailure(`${label}: expected no ratchet, found ${named?.[0] ?? "its config"}`);
   }

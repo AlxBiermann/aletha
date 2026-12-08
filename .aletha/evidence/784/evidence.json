@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 784,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A new rule's counts pass when a listed path differs from the merge base",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/admit-if-changed.test.ts -t \"admits a new rule's counts when a listed path differs from the merge base\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/784/P1.txt",
+      "sourceHash": "b5b5657e401ec5181d45736aa05d1b88ded77d7a66da606b6d3dfc5e9b699d6d",
+      "changeHash": "577d9247c7d7059028ae37a2d684ba755e8931dc6c07063ce5449668e2c3d618"
+    },
+    {
+      "id": "P2",
+      "claim": "They are refused when no listed path differs",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/admit-if-changed.test.ts -t \"refuses a new rule's counts when no listed path differs\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/784/P2.txt",
+      "sourceHash": "b5b5657e401ec5181d45736aa05d1b88ded77d7a66da606b6d3dfc5e9b699d6d",
+      "changeHash": "577d9247c7d7059028ae37a2d684ba755e8931dc6c07063ce5449668e2c3d618"
+    },
+    {
+      "id": "P3",
+      "claim": "A known rule's rise stays refused with a changed path",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/admit-if-changed.test.ts -t \"refuses a known rule's rise even when a listed path differs\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/784/P3.txt",
+      "sourceHash": "b5b5657e401ec5181d45736aa05d1b88ded77d7a66da606b6d3dfc5e9b699d6d",
+      "changeHash": "577d9247c7d7059028ae37a2d684ba755e8931dc6c07063ce5449668e2c3d618"
+    },
+    {
+      "id": "P4",
+      "claim": "Uncommitted changes and a path present on one side count as changed; without a merge base nothing is admitted",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/admit-if-changed.test.ts -t \"decides by the merge base\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/784/P4.txt",
+      "sourceHash": "b5b5657e401ec5181d45736aa05d1b88ded77d7a66da606b6d3dfc5e9b699d6d",
+      "changeHash": "577d9247c7d7059028ae37a2d684ba755e8931dc6c07063ce5449668e2c3d618"
+    },
+    {
+      "id": "P5",
+      "claim": "The usage refusals",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/admit-if-changed.test.ts -t \"refuses --admit-new-rules-if-changed without --base\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/784/P5.txt",
+      "sourceHash": "b5b5657e401ec5181d45736aa05d1b88ded77d7a66da606b6d3dfc5e9b699d6d",
+      "changeHash": "577d9247c7d7059028ae37a2d684ba755e8931dc6c07063ce5449668e2c3d618"
+    },
+    {
+      "id": "P6",
+      "claim": "The feature drive runs the option end to end",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "--admit-new-rules-if-changed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/784/P6.txt",
+      "sourceHash": "b5b5657e401ec5181d45736aa05d1b88ded77d7a66da606b6d3dfc5e9b699d6d",
+      "changeHash": "577d9247c7d7059028ae37a2d684ba755e8931dc6c07063ce5449668e2c3d618"
+    },
+    {
+      "id": "P7",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/784/P7.txt",
+      "sourceHash": "b5b5657e401ec5181d45736aa05d1b88ded77d7a66da606b6d3dfc5e9b699d6d",
+      "changeHash": "577d9247c7d7059028ae37a2d684ba755e8931dc6c07063ce5449668e2c3d618"
+    }
+  ]
+}

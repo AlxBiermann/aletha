@@ -48,6 +48,7 @@ import { CANCEL_REASONS } from "../plan.mjs";
 import {
   blockerStates,
   othersInProgress,
+  relatedStranger,
   resumeNotice,
   startRefusal,
   startStatusDecision,
@@ -244,8 +245,11 @@ function refuseOtherWork(repo, state, items, { clean = true } = {}) {
   refuse(state);
 }
 
-/** What `start` prints once the branch is checked out: freeze, ticket, related tickets. */
-function printStarted(tracker, issue, branch, resumed) {
+/**
+ * What `start` prints once the branch is checked out: freeze, ticket, related tickets, the title of
+ * a related issue only when one of `authors` (`overlapAuthors`) wrote it.
+ */
+function printStarted(tracker, { issue, authors }, branch, resumed) {
   say(`branch: ${branch}`);
   if (resumed) say(resumeNotice(branch, commitsNotOnMain()));
   say(freezeOnStart(issue.number, issue.body ?? ""));
@@ -253,7 +257,8 @@ function printStarted(tracker, issue, branch, resumed) {
   say(`# ${issue.title}`);
   say("");
   say((issue.body ?? "").trim());
-  const related = relatedStatusLines(fetchRelated(tracker, parseRelated(issue.body ?? "")));
+  const refs = fetchRelated(tracker, parseRelated(issue.body ?? ""));
+  const related = relatedStatusLines(refs, relatedStranger(authors));
   if (related.length) {
     say("");
     say(related.join("\n"));
@@ -366,5 +371,5 @@ export function cmdStart(args, ctx) {
   }
   if (started.decision.setStatus) tracker.set(started.item?.ref ?? tracker.add(issue), inProgress);
   rmSync(markerPath(n), { force: true });
-  printStarted(tracker, issue, branch, resumed);
+  printStarted(tracker, state, branch, resumed);
 }

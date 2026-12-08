@@ -16,6 +16,24 @@ export const RATCHET_ESLINT_CONFIG_PATH = "eslint.config.ratchet.mjs";
  */
 const ESLINT_REPORT = ".aletha/.cache/ratchet-eslint.json";
 
+/**
+ * The paths whose change on a branch lets the `ratchet` row admit a rule its base does not know
+ * (`--admit-new-rules-if-changed`): the ratchet config, the manifest and every lockfile of
+ * `PACKAGE_MANAGERS` (`init-detect.ts`, which imports from here) in its order, where a plugin
+ * upgrade shows. The policy `init` writes protects each (`INITIAL_PROTECTED_PATHS`), so an
+ * admission rides on a change a human merges.
+ */
+const ADMISSION_PATHS = [
+  RATCHET_ESLINT_CONFIG_PATH,
+  "package.json",
+  "pnpm-lock.yaml",
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "yarn.lock",
+  "bun.lock",
+  "bun.lockb",
+];
+
 const JS_EXTENSIONS = ["js", "mjs", "cjs", "jsx"];
 const TS_EXTENSIONS = ["ts", "mts", "cts", "tsx"];
 const IGNORED = ["node_modules", "dist", "build", "out", ".next", "coverage"];
@@ -96,6 +114,8 @@ export interface RatchetCommands {
   readonly init: string;
   /** Lowers the baseline after a violation was removed. */
   readonly update: string;
+  /** Writes the counts of a rule the baseline does not know: after a plugin upgrade, say. */
+  readonly admit: string;
 }
 
 /** Input a planner refuses; `issues` holds one `<key>: <message>` line per problem. */
@@ -162,17 +182,21 @@ function lintIntoReport(eslint: string): string {
 /**
  * The commands of baseline mode for a repository whose CLI and ESLint run as `cli` and `eslint`:
  * the `ratchet` row of the gate, the command that creates the first baseline (what `init` prints
- * as the next step), and the one that lowers it. Each runs in the repository root under `sh`.
+ * as the next step), the one that lowers it, and the one that admits a new rule's counts. Each
+ * runs in the repository root under `sh`. The row admits a rule its base does not know only on a
+ * branch that changes one of `ADMISSION_PATHS`.
  * Throws an `InitGateError` for a blank or multi-line `cli` or `eslint`.
  */
 export function ratchetCommands({ cli, eslint }: RatchetCommandLines): RatchetCommands {
   refuse(lineIssues({ cli, eslint }));
   const lint = lintIntoReport(eslint.trim());
   const ratchet = `${cli.trim()} ratchet`;
+  const admission = `--admit-new-rules-if-changed ${ADMISSION_PATHS.join(" ")}`;
   return {
-    check: `${lint} && ${ratchet} check --eslint-json ${ESLINT_REPORT} --base ${DEFAULT_BASE}`,
+    check: `${lint} && ${ratchet} check --eslint-json ${ESLINT_REPORT} --base ${DEFAULT_BASE} ${admission}`,
     init: `${lint} && ${ratchet} update --init --eslint-json ${ESLINT_REPORT}`,
     update: `${lint} && ${ratchet} update --eslint-json ${ESLINT_REPORT}`,
+    admit: `${lint} && ${ratchet} update --eslint-json ${ESLINT_REPORT} --admit-new-rules`,
   };
 }
 
@@ -230,7 +254,7 @@ function ratchetCheck(lines: RatchetCommandLines, typescript: boolean): InitialG
     run: commands.check,
     edit: ratchetEdit(lines, typescript),
     phase: "static",
-    fix: `ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports; no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with \`${commands.update}\``,
+    fix: `ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports; no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with \`${commands.update}\`; after upgrading eslint-plugin-aletha or turning a rule on in ${RATCHET_ESLINT_CONFIG_PATH}, admit the new rule's existing violations with \`${commands.admit}\` and commit .aletha/baseline.json in the same change`,
   };
 }
 

@@ -23,6 +23,15 @@ status: verified
   repository); without one there `pass --repo` refuses. A policy file `init` would refuse (not
   JSON, `{"version": 1}`) is refused with `init`'s lines whether the repository is known or not;
   a symlink there with the entry's problem.
+- A pinned release moves forward (#779): without `--cli`, a recorded `inputs.cli` that is exactly
+  `npx --yes aletha@<release>` (plain `<major>.<minor>.<patch>` without leading zeros, not
+  `0.0.0`, `init`'s rule) older than the running version (major, minor, patch as numbers) becomes
+  `npx --yes aletha@<running version>`: every templated file holding it (hook file, gate config,
+  workflow, `AGENTS.md`) renders with it, so untouched ones are `will be replaced` (behind) and
+  replaced on a write, and the manifest records the new line. A newer or equal release, `@0.0.0`,
+  a prerelease, any other line and a `--cli` given stay as they are; the drive keeps one other
+  form, and `packages/cli/src/init/update/check.test.ts` asserts the rest (`npx -y aletha@0.0.1`,
+  `npx aletha@1`, `pnpm exec aletha`, `@00.0.1`, `0.9.0` to `0.10.0`).
 - A manifest that is not JSON or that `readInstalled` refuses (a hash `md5:0`):
   `update: .aletha/installed.json: ` and the issue, exit 1.
 - The paths, in `init`'s report order: each file of the generator skill's template, each wired
@@ -98,7 +107,14 @@ recording that text: `will be replaced: .github/workflows/aletha.yml`,
 `update: 1 replaced, 0 created, 1 changed locally, 0 deleted locally` and the `git add … && git commit`
 line, exit 0. `update --check` after it: `update: nothing is behind`, exit 0. A second `update`
 leaves the tree as it was and reports `kept: .aletha/installed.json`. Last a manifest `{` with
-`update: .aletha/installed.json: (root): not JSON: `, exit 1.
+`update: .aletha/installed.json: (root): not JSON: `, exit 1. Then, in a second Cargo copy, `init`
+with `--cli "npx --yes aletha@0.0.1"`: `update --check` names `.claude/settings.json`,
+`.aletha/gate.json`, `.github/workflows/aletha.yml` and `AGENTS.md` `will be replaced` and behind,
+exit 1; `update` replaces those four and `updated: .aletha/installed.json`, the manifest's
+`inputs.cli` is `npx --yes aletha@<version>` with the `version` of `packages/cli/package.json`,
+and `update --check` after it says `update: nothing is behind`, exit 0. Last, in a third Cargo
+copy set up with `--cli "pnpm dlx aletha@0.0.1"`, a line of another form: `update --check` names
+those four files `current` and says `update: nothing is behind`, exit 0.
 
 ## Gotchas
 

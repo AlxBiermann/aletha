@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 784,
+  "reviewer": "omp task Review784",
+  "changedHash": "577d9247c7d7059028ae37a2d684ba755e8931dc6c07063ce5449668e2c3d618",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/admit-if-changed.ts",
+      "line": 91,
+      "summary": "differs() compares the working tree through git's clean conversion, so a branch that only adds an unprotected `.gitattributes` (e.g. `package.json text`) makes a byte-identical CRLF package.json read as changed and admits new rules (reproduced: fresh clone, exit 0, 'package.json differs'); decide on raw content instead, e.g. tree-to-tree `git diff --quiet <merge base> HEAD -- <path>` plus `--cached` and a `git hash-object --no-filters` compare of the worktree file against `<merge base>:<path>`, with a test that commits only a `.gitattributes` change and expects nothing admitted.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/admit-if-changed.ts",
+      "line": 45,
+      "summary": "pathspec() turns a path that resolves to the working directory into '.', so `--admit-new-rules-if-changed .` admits new rules on any change at all (verified: exit 0 with '. differs') and quietly becomes `--admit-new-rules`; refuse a path that is the working directory, like the other refused paths, and add it to the refusal test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/base.ts",
+      "line": 26,
+      "summary": "git() now also decides admission but still inherits GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE/GIT_*_PATHSPECS from the caller (it failed closed in probes, but a hook-set GIT_INDEX_FILE still affects the untracked check); pass the hook's gitEnv(process.env) as #731 does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/ratchet.mjs",
+      "line": 343,
+      "summary": "The feature map claims the clashes with --files and --admit-from, the '-x' refusal, deletion and rename as changed, and a known rule's rise failing with a changed path, but the driver only drives the --admit-new-rules clash and '../'; add those cases to driveIfChanged or narrow the map's claims to what the driver asserts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/admit-if-changed.ts",
+      "line": 150,
+      "summary": "workTreeDiffers still admits on a byte-identical committed file: with a mixed-line-ending package.json on the base and a branch that only adds `.gitattributes` `package.json eol=crlf`, a plain fresh clone writes all-CRLF bytes, so both the raw-hash check and `git diff --quiet` differ and the run exits 0 ('package.json differs …: new rules are admitted'; repro /tmp/rv784/v/C2-mixed-eolcrlf.c); count the working tree as changed only when its raw bytes differ from `git cat-file --filters :<file>` (what checkout of the index entry writes, byte-identical in the repro), replacing the hash+diff conjunction, and add this case as a test expecting nothing admitted.",
+      "resolution": "fixed"
+    }
+  ]
+}

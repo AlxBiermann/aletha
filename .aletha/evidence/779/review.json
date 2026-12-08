@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 779,
+  "reviewer": "omp task Review779",
+  "changedHash": "f425e6dd8b640f11ddd851a12e5ebbc22eb35410e0330ed638878d1f864c7d6c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/update/plan.ts",
+      "line": 71,
+      "summary": "isNewer/movedCli are private and only reached through the fixed running version (0.1.0), so no test separates numeric from string comparison (the 0.0.1 and 99.0.0 cases pass under a plain `version > pinned` too); export them, or test a pure helper that takes the version as a parameter, with cases like 0.9.0 vs 0.10.0, equal, and prerelease.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/update/check.test.ts",
+      "line": 310,
+      "summary": "The 'keeps' test covers @99.0.0, @0.0.0 and a --cli given, but not the other line forms the ticket and maps name (`pnpm exec aletha`, `npx aletha@1`, `npx -y aletha@0.0.1`, a prerelease); add them so a loosened regex or a dropped pinnedCli guard fails a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/update.md",
+      "line": 26,
+      "summary": "The map says a newer or equal release, @0.0.0, any other line and a --cli given stay, but the driver asserts only the moving case; add a case that keeps a line (e.g. `pnpm dlx aletha@0.0.1`), or point the claim at check.test.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/inputs.ts",
+      "line": 138,
+      "summary": "NPM_RELEASE (#777's rule, now reused by update) accepts leading zeros, so `npx --yes aletha@00.0.1` is treated as a release and moved (seen in the probe); tighten it to `^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$` in a follow-up.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init.md",
+      "line": 46,
+      "summary": "The added sentences on lines 46 and 259 run far past the file's wrap width; rewrap them to match the surrounding paragraph.",
+      "resolution": "fixed"
+    }
+  ]
+}
