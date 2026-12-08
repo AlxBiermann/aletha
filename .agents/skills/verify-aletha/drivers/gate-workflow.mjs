@@ -60,13 +60,14 @@ function jobsApart(args, cwd) {
   console.log("ok\n");
 }
 
+// Go in `judge`, and no install step of its own: `go mod download` would write missing `go.sum`
+// lines, so the gate would judge a tree the pull request does not hold.
 const SETUP_GO =
   "          node-version: 24\n" +
   "      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0\n" +
-  "        with:\n          go-version-file: pr/go.mod\n          cache: false\n";
-const GO_INSTALL =
-  `${INSTALL_PR}      - name: Install pr/ (go)\n        working-directory: pr\n` +
-  "        run: go mod download\n      - name: Gate, static phase\n";
+  "        with:\n          go-version-file: pr/go.mod\n          cache: false\n" +
+  "      - name: Install base/\n";
+const GO_NO_INSTALL = `${INSTALL_PR}      - name: Gate, static phase\n`;
 
 // The JDK of a Gradle root, from its `.java-version`, and no install step after the `--install`.
 const SETUP_JAVA =
@@ -127,11 +128,12 @@ function driveRoot(dir) {
   const go = copyFixture("gate-workflow/go");
   const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL, "--root", go];
   expectRun({
-    label: "--root on a Go root sets up Go after Node 24 and downloads its modules in pr/",
+    label:
+      "--root on a Go root without go.sum sets up Go after Node 24 and installs nothing in pr/",
     args,
     cwd: dir,
     exit: 0,
-    includes: [SETUP_GO, GO_INSTALL],
+    includes: [SETUP_GO, GO_NO_INSTALL],
   });
   jobsApart(args, dir);
   const plain = aletha(["gate", "workflow", "--cli", CLI], dir).out;
