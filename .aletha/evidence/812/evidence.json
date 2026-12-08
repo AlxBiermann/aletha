@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "issue": 812,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The lockfile matches the manifest, without network or the fixture's packages",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'pnpm --dir fixtures/reference/angular install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/812/P1.txt",
+      "sourceHash": "c3dd3d6ac859ae88a87e62914484f118ddada962fea7ee777c424cedbc343ae4",
+      "changeHash": "dfa2a9b975af47d993350272237f0ed99ae23e6c3d1d253860b06a27ae1dd27c"
+    },
+    {
+      "id": "P2",
+      "claim": "A drifted manifest is rejected",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'sed -i.bak \"s/\\\"rxjs\\\": \\\"7\\.8\\.2\\\"/\\\"rxjs\\\": \\\"7.8.1\\\"/\" fixtures/reference/angular/package.json && pnpm --dir fixtures/reference/angular install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true'",
+      "expectExit": 1,
+      "expectOutput": "specifiers in the lockfile don't match",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/812/P2.txt",
+      "sourceHash": "c3dd3d6ac859ae88a87e62914484f118ddada962fea7ee777c424cedbc343ae4",
+      "changeHash": "dfa2a9b975af47d993350272237f0ed99ae23e6c3d1d253860b06a27ae1dd27c"
+    },
+    {
+      "id": "P3",
+      "claim": "The root workspace does not contain the fixture",
+      "command": "pnpm ls -r --depth -1 --json | node -e 'const p = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); const f = p.filter((x) => x.path.includes(\"/fixtures/\")).length; console.log(\"projects: \" + p.length + \", under fixtures/: \" + f); process.exit(f === 0 && p.length > 1 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "under fixtures/: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/812/P3.txt",
+      "sourceHash": "c3dd3d6ac859ae88a87e62914484f118ddada962fea7ee777c424cedbc343ae4",
+      "changeHash": "dfa2a9b975af47d993350272237f0ed99ae23e6c3d1d253860b06a27ae1dd27c"
+    },
+    {
+      "id": "P4",
+      "claim": "The manifest, workspace file, lockfile and TypeScript config need the owner",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/angular)",
+      "expectExit": 1,
+      "expectOutput": "fixtures/reference/angular/tsconfig[^ ]*\\.json ← \\*\\*/tsconfig\\*\\.json",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/812/P4.txt",
+      "sourceHash": "c3dd3d6ac859ae88a87e62914484f118ddada962fea7ee777c424cedbc343ae4",
+      "changeHash": "dfa2a9b975af47d993350272237f0ed99ae23e6c3d1d253860b06a27ae1dd27c"
+    },
+    {
+      "id": "P5",
+      "claim": "No other file of the fixture is protected",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/angular | grep -vE '^fixtures/reference/angular/(package\\.json|pnpm-lock\\.yaml|pnpm-workspace\\.yaml|tsconfig[^/]*\\.json)$')",
+      "expectExit": 0,
+      "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/812/P5.txt",
+      "sourceHash": "c3dd3d6ac859ae88a87e62914484f118ddada962fea7ee777c424cedbc343ae4",
+      "changeHash": "dfa2a9b975af47d993350272237f0ed99ae23e6c3d1d253860b06a27ae1dd27c"
+    },
+    {
+      "id": "P6",
+      "claim": "The fixture carries no agent hints",
+      "command": "git ls-files fixtures/reference/angular | node -e 'const f = require(\"node:fs\").readFileSync(0, \"utf8\").split(\"\\n\").filter(Boolean); const bad = f.filter((p) => /\\/(AGENTS|CLAUDE)\\.md$|\\/\\.agents\\/|eslint\\.config\\./.test(p)); console.log(\"files: \" + f.length + \", agent or lint files: \" + bad.length); process.exit(f.length > 0 && bad.length === 0 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "agent or lint files: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/812/P6.txt",
+      "sourceHash": "c3dd3d6ac859ae88a87e62914484f118ddada962fea7ee777c424cedbc343ae4",
+      "changeHash": "dfa2a9b975af47d993350272237f0ed99ae23e6c3d1d253860b06a27ae1dd27c"
+    },
+    {
+      "id": "P7",
+      "claim": "Root ESLint lints only the fixture's Node file, cleanly",
+      "command": "pnpm exec eslint --max-warnings 0 --format json fixtures/reference/angular | node -e 'const r = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); const f = r.map((x) => require(\"node:path\").relative(process.cwd(), x.filePath)).sort(); console.log(\"linted: \" + f.join(\" \")); process.exit(r.some((x) => x.errorCount + x.warningCount > 0) ? 1 : 0)'",
+      "expectExit": 0,
+      "expectOutput": "^linted: fixtures/reference/angular/smoke\\.mjs$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/812/P7.txt",
+      "sourceHash": "c3dd3d6ac859ae88a87e62914484f118ddada962fea7ee777c424cedbc343ae4",
+      "changeHash": "dfa2a9b975af47d993350272237f0ed99ae23e6c3d1d253860b06a27ae1dd27c"
+    },
+    {
+      "id": "P8",
+      "claim": "the verify-aletha driver harness is ready (doctor)",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs doctor",
+      "expectExit": 0,
+      "expectOutput": "^doctor: ready$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/812/P8.txt",
+      "sourceHash": "c3dd3d6ac859ae88a87e62914484f118ddada962fea7ee777c424cedbc343ae4",
+      "changeHash": "dfa2a9b975af47d993350272237f0ed99ae23e6c3d1d253860b06a27ae1dd27c"
+    },
+    {
+      "id": "P9",
+      "claim": "Without the fixture's install the smoke fails closed and names it",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node fixtures/reference/angular/smoke.mjs'",
+      "expectExit": 1,
+      "expectOutput": "^smoke failed: angular: .*pnpm --dir fixtures/reference/angular install",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/812/P9.txt",
+      "sourceHash": "c3dd3d6ac859ae88a87e62914484f118ddada962fea7ee777c424cedbc343ae4",
+      "changeHash": "dfa2a9b975af47d993350272237f0ed99ae23e6c3d1d253860b06a27ae1dd27c"
+    }
+  ]
+}
