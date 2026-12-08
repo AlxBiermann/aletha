@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 735,
+  "reviewer": "omp task Review735",
+  "changedHash": "c0a88b13327ee377efd33952ecdd2d034863261a96a1af3e9cd5331d0d50bc0d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/next-decision.mjs",
+      "line": 318,
+      "summary": "strangerLine prints the stranger-controlled issue title into the agent's stdout, which leaves a small prompt-injection channel that #673 aims to close (the same concern #738 has for Related titles); print only `#<N>` and the author, or treat it as a follow-up under #738, since the ticket text asked for `<title>`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/735/summary.md",
+      "line": null,
+      "summary": "The summary names the App `trellis-ai-workflow-agent`, but live gh output shows the slug is `aletha-ai-workflow-agent`; fix the example spellings.",
+      "resolution": "fixed"
+    }
+  ]
+}
