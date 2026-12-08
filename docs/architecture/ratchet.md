@@ -126,10 +126,14 @@
     decides as the push will. A path is changed when it differs in object ids between the
     merge base's tree and `HEAD`'s, or `HEAD`'s and the index (an edit, a deletion, either side
     of a rename), when a tracked file under it differs in the working tree from the index both
-    byte for byte and through `git diff` (so neither a branch that only changes
-    `.gitattributes`, which would make git's clean filter re-read a byte-identical CRLF file as
-    changed, nor `core.autocrlf`'s checkout conversion counts), or when it holds an untracked
-    file git does not ignore (a new config not yet added). A path absent on both sides is
+    byte for byte and from what checking the index entry out writes
+    (`git cat-file --filters :./<file>`: end-of-line conversion, `ident`, filter drivers), or
+    when it holds an untracked file git does not ignore (a new config not yet added). So
+    neither a branch that only changes `.gitattributes` (git's clean filter would re-read a
+    byte-identical CRLF file as changed; an `eol=crlf` would rewrite a mixed one on checkout)
+    nor `core.autocrlf` counts. A smudge filter configured only locally can make a local run
+    see a file as unchanged that CI, without it, sees as changed: accepted, CI decides. A path
+    absent on both sides is
     unchanged. Without a merge base (a shallow clone, unrelated
     histories) nothing is admitted and
     `ratchet base: no merge base of HEAD and <ref>: new rules are not admitted` comes first.

@@ -135,9 +135,11 @@ status: verified
   behaves as `--admit-new-rules` when a listed path (relative to the working directory, literal
   pathspec) differs from Git's merge base of `HEAD` and `<ref>`'s commit, working tree included:
   the object ids of the merge base's tree and `HEAD`'s differ, or `HEAD`'s and the index's, or a
-  tracked file under it differs in the working tree from the index both byte for byte and through
-  `git diff` (a branch that only adds `.gitattributes` leaves a byte-identical CRLF file
-  unchanged, and so does `core.autocrlf`), or the path holds an untracked, not ignored file; a
+  tracked file under it differs in the working tree from the index both byte for byte and from
+  what checking the entry out writes (`git cat-file --filters`; a branch that only adds
+  `.gitattributes` leaves a byte-identical CRLF file, or a mixed one `eol=crlf` rewrites,
+  unchanged, and so does `core.autocrlf`; a locally configured smudge filter may make a local run
+  see less change than CI), or the path holds an untracked, not ignored file; a
   path absent on both sides is unchanged, present on one side only (added, deleted, renamed)
   changed. A change only `<ref>` made since the merge base does not count. Git runs without
   `GIT_DIR` and kin (`gitEnv`, `packages/core/src/git-env.ts`). Then

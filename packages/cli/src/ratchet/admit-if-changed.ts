@@ -1,6 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
+import { gitEnv } from "@aletha/core";
 import type { LintReport } from "@aletha/core";
 import { git, resolveCommit } from "./base.ts";
 import type { Admission } from "./base.ts";
@@ -116,38 +118,55 @@ function blobId(content: Buffer, oid: string): string {
 }
 
 /**
- * Whether the working-tree file `file` differs from its index entry (`mode`, `oid`) byte for byte,
- * as `git hash-object --no-filters` would see it: no clean filter or end-of-line conversion of
- * `.gitattributes` applies. Missing, or of another kind, is changed; a submodule is judged
- * through the trees and the index only.
+ * The bytes a checkout of the index entry of `file` (relative to the working directory) writes:
+ * `git cat-file --filters`, so end-of-line conversion, `ident` and filter drivers apply as they
+ * would in a fresh clone of this tree.
  */
-function fileDiffers(file: string, mode: string, oid: string): boolean {
+function checkoutBytes(file: string, path: string): Buffer {
+  const result = spawnSync("git", ["cat-file", "--filters", `:./${file}`], {
+    env: gitEnv(process.env),
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (result.error) throw new RatchetFailure([`ratchet: cannot run git: ${result.error.message}`]);
+  if (result.status !== 0) {
+    const stderr = result.stderr.toString().trim();
+    throw new RatchetFailure([`ratchet: cannot compare ${path} with the merge base: ${stderr}`]);
+  }
+  return result.stdout;
+}
+
+/**
+ * Whether the working-tree file `file` differs from its index entry (`mode`, `oid`): missing, or
+ * of another kind, is changed; a symlink by its target; a regular file only when its bytes differ
+ * both from the blob (as `git hash-object --no-filters` sees them) and from what checking the blob
+ * out writes (`checkoutBytes`). So neither a branch that only changes `.gitattributes` nor a
+ * checkout's conversion (`core.autocrlf`, `eol`) makes an unchanged file count. A submodule is
+ * judged through the trees and the index only.
+ */
+function fileDiffers(file: string, entry: { mode: string; oid: string }, path: string): boolean {
+  const { mode, oid } = entry;
   if (mode === SUBMODULE) return false;
   const stat = lstatSync(file, { throwIfNoEntry: false });
   if (stat === undefined) return true;
   if (mode === SYMLINK) {
     return !stat.isSymbolicLink() || blobId(Buffer.from(readlinkSync(file)), oid) !== oid;
   }
-  return !stat.isFile() || blobId(readFileSync(file), oid) !== oid;
+  if (!stat.isFile()) return true;
+  const content = readFileSync(file);
+  return blobId(content, oid) !== oid && !content.equals(checkoutBytes(file, path));
 }
 
-/**
- * Whether a tracked file under `spec` differs in the working tree from the index: byte for byte
- * (`fileDiffers`), so a branch that only changes `.gitattributes` leaves a byte-identical file
- * unchanged, and also through git's own comparison (`git diff --quiet` of those files), so the
- * end-of-line conversion of a checkout (`core.autocrlf`) changes nothing either.
- */
+/** Whether a tracked file under `spec` differs in the working tree from the index (`fileDiffers`). */
 function workTreeDiffers(spec: string, path: string): boolean {
   const listed = gitOut(["--literal-pathspecs", "ls-files", "-z", "--stage", "--", spec], path);
-  const differing = listed
+  return listed
     .split("\0")
     .filter((entry) => entry !== "")
-    .flatMap((entry) => {
+    .some((entry) => {
       const [meta = "", file = ""] = entry.split("\t");
       const [mode = "", oid = ""] = meta.split(" ");
-      return fileDiffers(file, mode, oid) ? [file] : [];
+      return fileDiffers(file, { mode, oid }, path);
     });
-  return differing.length > 0 && diffFinds(["--", ...differing], path);
 }
 
 /**

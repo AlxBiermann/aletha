@@ -166,6 +166,28 @@ describe("aletha ratchet check --base --admit-new-rules-if-changed", () => {
       });
     });
 
+    it("does not count a mixed line-ending file a branch's eol=crlf rewrites on checkout", () => {
+      const dir = branch(THREE);
+      git(dir, "switch", "-q", "main");
+      writeFileSync(join(dir, "package.json"), '{\r\n"a":1\n}\n');
+      git(dir, "add", "package.json");
+      git(dir, "commit", "-qm", "a mixed manifest", "--", "package.json");
+      git(dir, "update-ref", BASE, "HEAD");
+      git(dir, "switch", "-q", "feature");
+      git(dir, "merge", "-q", "--ff-only", "main");
+      writeFileSync(join(dir, ".gitattributes"), "package.json eol=crlf\n");
+      git(dir, "add", ".gitattributes");
+      git(dir, "commit", "-qm", "check the manifest out with CRLF", "--", ".gitattributes");
+      // A fresh checkout under the new attributes writes every line ending as CRLF.
+      rmSync(join(dir, "package.json"));
+      git(dir, "checkout", "--", "package.json");
+      git(dir, "read-tree", "HEAD");
+      expect(ifChanged(dir, THREE, "package.json")).toEqual({
+        code: 1,
+        out: NOT_ADMITTED("package.json"),
+      });
+    });
+
     it("ignores a change only <ref> made since the merge base", () => {
       const dir = branch(THREE);
       git(dir, "switch", "-q", "main");
