@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 732,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A session whose work tree is unchanged since its recorded start may stop on a red ticket branch with the stderr note, the gate not run, the loop guard's saved state of another session left byte for byte and no usage line written",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/untouched.test.ts -t allows",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/732/P1.txt",
+      "sourceHash": "6513329f4a948e5a42ec5bfa50e97820107737a239d58d6bd353e16e05f54485",
+      "changeHash": "996256858092f3747b0cdcaefc1009c33e5cfe531840272129fd79de195a43af"
+    },
+    {
+      "id": "P2",
+      "claim": "It is blocked as today when it wrote a file through the shell after its start, committed, has no start record, has an invalid record, or sends no session id",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/untouched.test.ts -t gates",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/732/P2.txt",
+      "sourceHash": "6513329f4a948e5a42ec5bfa50e97820107737a239d58d6bd353e16e05f54485",
+      "changeHash": "996256858092f3747b0cdcaefc1009c33e5cfe531840272129fd79de195a43af"
+    },
+    {
+      "id": "P3",
+      "claim": "The driver records a start, stops without a change on the red fixture branch (allowed, the note on stderr), then writes a file and stops again (blocked)",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop",
+      "expectExit": 0,
+      "expectOutput": "changed nothing[\\s\\S]*drive hook-stop: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/732/P3.txt",
+      "sourceHash": "6513329f4a948e5a42ec5bfa50e97820107737a239d58d6bd353e16e05f54485",
+      "changeHash": "996256858092f3747b0cdcaefc1009c33e5cfe531840272129fd79de195a43af"
+    }
+  ]
+}
