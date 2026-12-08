@@ -21,10 +21,10 @@ gets `session_start` and `session_switch` handlers. Cursor and Codex are unchang
 - The omp module's text moved to `packages/core/src/init-hooks-omp.ts`, a file the ticket's Scope
   did not list (added to it): with the new handlers, `init-hooks.ts` would have gone over the
   400-line limit.
-
 - The `init` feature driver (`.agents/skills/verify-aletha/drivers/init.mjs`, added to the
   ticket's Scope after review) now checks the start hook in Claude Code's file and the omp module,
   with and without an edit hook.
+
 ## After merge
 
 none
