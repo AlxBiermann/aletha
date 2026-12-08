@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "issue": 743,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "On a repository without any of the files, init writes .aletha/installed.json whose files hold exactly the templated paths it created, each with the SHA-256 of the file on disk, and whose inputs hold the --cli, harnesses and --repo",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"installed manifest\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/743/P1.txt",
+      "sourceHash": "36469f772711bc091d16d2ea9b61257767f4fb9876116b799ea8fde123e5d9ac",
+      "changeHash": "2a2183885bf18bb68c1a35ab33b460dda2f55124ab3a855af52105762ae53b8a"
+    },
+    {
+      "id": "P2",
+      "claim": "A second run reports kept: .aletha/installed.json, 0 created, 0 updated, 13 kept, and leaves the tree byte for byte",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"changes nothing on a second run\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/743/P2.txt",
+      "sourceHash": "36469f772711bc091d16d2ea9b61257767f4fb9876116b799ea8fde123e5d9ac",
+      "changeHash": "2a2183885bf18bb68c1a35ab33b460dda2f55124ab3a855af52105762ae53b8a"
+    },
+    {
+      "id": "P3",
+      "claim": "A later run with one more harness creates that harness's hook file, adds the harness to the manifest's inputs (updated: .aletha/installed.json) and records no file it kept",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"adds only the harness that is missing\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/743/P3.txt",
+      "sourceHash": "36469f772711bc091d16d2ea9b61257767f4fb9876116b799ea8fde123e5d9ac",
+      "changeHash": "2a2183885bf18bb68c1a35ab33b460dda2f55124ab3a855af52105762ae53b8a"
+    },
+    {
+      "id": "P4",
+      "claim": "An existing .aletha/installed.json that is not JSON, and one with a hash md5:…, are refused with the path and the fix, and nothing is written",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/refusals.test.ts -t \"installed manifest\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/743/P4.txt",
+      "sourceHash": "36469f772711bc091d16d2ea9b61257767f4fb9876116b799ea8fde123e5d9ac",
+      "changeHash": "2a2183885bf18bb68c1a35ab33b460dda2f55124ab3a855af52105762ae53b8a"
+    },
+    {
+      "id": "P5",
+      "claim": "The init driver passes with the manifest in the report",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/743/P5.txt",
+      "sourceHash": "36469f772711bc091d16d2ea9b61257767f4fb9876116b799ea8fde123e5d9ac",
+      "changeHash": "2a2183885bf18bb68c1a35ab33b460dda2f55124ab3a855af52105762ae53b8a"
+    },
+    {
+      "id": "P6",
+      "claim": "The verify install driver still passes after the template export",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/743/P6.txt",
+      "sourceHash": "36469f772711bc091d16d2ea9b61257767f4fb9876116b799ea8fde123e5d9ac",
+      "changeHash": "2a2183885bf18bb68c1a35ab33b460dda2f55124ab3a855af52105762ae53b8a"
+    },
+    {
+      "id": "P7",
+      "claim": "The verify lint driver still passes with the new export of verify-skill/index.ts",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-lint",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/743/P7.txt",
+      "sourceHash": "36469f772711bc091d16d2ea9b61257767f4fb9876116b799ea8fde123e5d9ac",
+      "changeHash": "2a2183885bf18bb68c1a35ab33b460dda2f55124ab3a855af52105762ae53b8a"
+    },
+    {
+      "id": "P8",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/743/P8.txt",
+      "sourceHash": "36469f772711bc091d16d2ea9b61257767f4fb9876116b799ea8fde123e5d9ac",
+      "changeHash": "2a2183885bf18bb68c1a35ab33b460dda2f55124ab3a855af52105762ae53b8a"
+    }
+  ]
+}
