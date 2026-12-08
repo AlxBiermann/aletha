@@ -417,13 +417,14 @@ function driveRefusals() {
   }
   const bare = makeTempDir();
   expect(
-    "a folder with no manifest is refused, naming package.json",
+    "a folder with no manifest is refused, naming every manifest init sets up",
     ["init", "--repo", "acme/x"],
     bare,
     {
       exit: 1,
       includes: [
-        "init: no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json\n",
+        "init: no manifest init knows at the root: init reads package.json, pom.xml, ",
+        "Cargo.toml, pyproject.toml, requirements.txt, composer.json, go.mod and go.work; run it in the folder that holds one\n",
       ],
     },
   );
@@ -441,24 +442,108 @@ function driveRefusals() {
   if (board.repo !== "acme/shop") throw new DriveFailure(`board.repo is ${board.repo}`);
 }
 
-/** A Cargo root without package.json: its six detection lines, then the refusal; nothing written. */
+const CARGO_DETECTION =
+  "stack: none (no package.json)\npackage manager: none (no package.json)\ntypescript: no\nbuild tools: cargo (Cargo.toml)\nharness: none\n";
+const CARGO_CREATED = [
+  ".agents/skills/create-verification-skill",
+  ".claude/skills",
+  SETTINGS,
+  ".codex/hooks.json",
+  OMP_HOOK,
+  POLICY,
+  ".aletha/gate.json",
+  ".aletha/corrections.jsonl",
+  WORKFLOW,
+  "AGENTS.md",
+  ".gitignore",
+];
+
+/** Fails the drive unless `dir` holds no ratchet config, `text` names no ESLint or baseline. */
+function expectNoRatchet(label, dir, text) {
+  const named = text.match(/eslint|ratchet|baseline/i);
+  if (existsSync(join(dir, "eslint.config.ratchet.mjs")) || named !== null) {
+    throw new DriveFailure(`${label}: expected no ratchet, found ${named?.[0] ?? "its config"}`);
+  }
+}
+
+/**
+ * A Cargo root without package.json: without `--cli` its six detection lines, then the refusal,
+ * nothing written. With `--cli` it is set up: the cargo row and the built-ins, no ratchet, a
+ * workflow without an install step; a second run keeps every path.
+ */
 function driveCargoRoot() {
   const dir = makeTempDir();
   cpSync(join(FIXTURES, CARGO), dir, { recursive: true });
+  mkdirSync(join(dir, ".github/workflows"), { recursive: true });
+  writeFileSync(join(dir, ".github/workflows/ci.yml"), "");
   const before = listing(dir);
+  const args = ["init", "--repo", "acme/crate", "--harness", "claude,codex,omp"];
+  expect("a Cargo root without package.json and without --cli is refused", args, dir, {
+    exit: 1,
+    includes: [
+      CARGO_DETECTION,
+      'init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"\ninit: nothing was written\n',
+    ],
+  });
+  if (listing(dir) !== before) throw new DriveFailure("the refused Cargo run wrote something");
   expect(
-    "a Cargo root without package.json is detected, then refused",
-    ["init", "--repo", "acme/crate", "--harness", ALL_HARNESSES],
+    "a --repo that is no <owner>/<repo>: the detection, the option's line, nothing written",
+    ["init", "--repo", "crate", "--cli", CLI],
     dir,
     {
       exit: 1,
       includes: [
-        "stack: none (no package.json)\npackage manager: none (no package.json)\ntypescript: no\nbuild tools: cargo (Cargo.toml)\nharness: none\nci: none\n",
-        "init: no package.json at the root: init detects the build tools above but does not set them up yet; ",
+        CARGO_DETECTION,
+        "init: --repo: must be <owner>/<repo>, the repository's name on GitHub\ninit: nothing was written\n",
       ],
     },
   );
-  if (listing(dir) !== before) throw new DriveFailure("the refused Cargo run wrote something");
+  if (listing(dir) !== before) throw new DriveFailure("the refused --repo run wrote something");
+  const out = expect("with --cli the Cargo root is set up", [...args, "--cli", CLI], dir, {
+    exit: 0,
+    includes: [
+      CARGO_DETECTION,
+      `${CARGO_CREATED.map((path) => `created: ${path}`).join("\n")}\n`,
+      "init: 11 created, 0 updated, 0 kept\n",
+      "hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files\n",
+      "hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files\n",
+    ],
+  });
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  const rows = checks.map(({ id, run }) => (run === undefined ? id : `${id}=${run}`)).join(", ");
+  console.log(`## Cargo root: rows of .aletha/gate.json\n${rows}`);
+  if (rows !== "cargo-test=cargo test, skills, corrections, feature-map, map-drift") {
+    throw new DriveFailure(`Cargo root: unexpected rows ${rows}`);
+  }
+  const workflow = readFileSync(join(dir, WORKFLOW), "utf8");
+  if (workflow.includes("- name: Install")) throw new DriveFailure("the workflow installs");
+  if (readFileSync(join(dir, SETTINGS), "utf8").includes("hook edit")) {
+    throw new DriveFailure("Claude Code got an edit hook that runs no row");
+  }
+  if (/EDIT_COMMAND|hook edit|tool_result/.test(readFileSync(join(dir, OMP_HOOK), "utf8"))) {
+    throw new DriveFailure("the omp module got an edit handler that runs no row");
+  }
+  expectNoRatchet(
+    "Cargo root",
+    dir,
+    `${out.slice(out.indexOf("next:"))}${readFileSync(join(dir, "AGENTS.md"), "utf8")}`,
+  );
+  console.log(
+    "ok: no ratchet config, no install step, no edit hook, no eslint or baseline named\n",
+  );
+  expect(
+    "the gate accepts the config; skills and corrections are green",
+    ["gate", "run", "--only", "skills,corrections"],
+    dir,
+    {
+      exit: 0,
+      includes: ["gate: GREEN\n"],
+    },
+  );
+  expect("a second run keeps every path", [...args, "--cli", CLI], dir, {
+    exit: 0,
+    includes: ["init: 0 created, 0 updated, 11 kept\n"],
+  });
 }
 
 /** A copy of the mixed fixture (`package.json`, `package-lock.json`, `pom.xml`) plus `files`. */

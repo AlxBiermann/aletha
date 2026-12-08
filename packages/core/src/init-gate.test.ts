@@ -12,7 +12,7 @@ import {
   ratchetEslintConfig,
 } from "./index.ts";
 
-const PNPM = { run: "pnpm run", cli: "pnpm exec aletha", eslint: "pnpm exec eslint" };
+const PNPM = { cli: "pnpm exec aletha", eslint: "pnpm exec eslint" };
 const PLAN = { ...PNPM, typescript: false };
 const REPORT = ".aletha/.cache/ratchet-eslint.json";
 const LINT = `mkdir -p .aletha/.cache && rm -f ${REPORT} && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file ${REPORT} . || [ "$?" -eq 1 ]; }`;
@@ -32,7 +32,10 @@ function issuesOf(plan: () => unknown): readonly string[] {
 
 describe("initialGateConfig", () => {
   it("lists the repo's scripts in the gate's order, then the ratchet, then the built-ins", () => {
-    const config = initialGateConfig({ ...PLAN, scripts: ["test", "build", "typecheck", "lint"] });
+    const config = initialGateConfig({
+      ...PLAN,
+      scripts: { names: ["test", "build", "typecheck", "lint"], run: "pnpm run" },
+    });
     expect(config.checks.map(({ id, run, use }) => use ?? `${id}=${run ?? ""}`)).toEqual([
       "lint=pnpm run lint",
       "typecheck=pnpm run typecheck",
@@ -47,7 +50,10 @@ describe("initialGateConfig", () => {
   });
 
   it("is a config the gate's parser accepts, as written to and read from a file", () => {
-    const planned = initialGateConfig({ ...PLAN, scripts: ["lint", "test"] });
+    const planned = initialGateConfig({
+      ...PLAN,
+      scripts: { names: ["lint", "test"], run: "pnpm run" },
+    });
     const parsed = parseGateConfig(JSON.parse(JSON.stringify(planned)));
     expect(parsed.checks.map((check) => `${check.id}:${checkPhase(check)}`)).toEqual([
       "lint:exec",
@@ -63,7 +69,10 @@ describe("initialGateConfig", () => {
   });
 
   it("has only the ratchet and the built-ins for a repo without those scripts", () => {
-    const config = initialGateConfig({ ...PLAN, scripts: ["build", "lint:fix", "pretest"] });
+    const config = initialGateConfig({
+      ...PLAN,
+      scripts: { names: ["build", "lint:fix", "pretest"], run: "pnpm run" },
+    });
     expect(config.checks.map((check) => check.id)).toEqual([
       "ratchet",
       "skills",
@@ -75,9 +84,7 @@ describe("initialGateConfig", () => {
   });
 
   it("gives each row an adopter can not follow by default its own fix, naming the repo's CLI", () => {
-    const fixes = new Map(
-      initialGateConfig({ ...PLAN, scripts: [] }).checks.map(({ id, fix }) => [id, fix]),
-    );
+    const fixes = new Map(initialGateConfig(PLAN).checks.map(({ id, fix }) => [id, fix]));
     const commands = ratchetCommands(PNPM);
     expect(fixes.get("skills")).toBeUndefined();
     expect(fixes.get("ratchet")).toContain(`\`${commands.init}\``);
@@ -94,21 +101,23 @@ describe("initialGateConfig", () => {
 
   it("refuses blank and multi-line command lines, naming each key", () => {
     const input = {
-      scripts: ["lint"],
-      run: " ",
+      scripts: { names: ["lint"], run: " " },
       cli: "aletha\n--x",
       eslint: "",
       typescript: false,
     };
     expect(issuesOf(() => initialGateConfig(input))).toEqual([
-      "run: must not be blank",
+      "scripts.run: must not be blank",
       "cli: must be one line",
       "eslint: must not be blank",
     ]);
   });
 
   it("gives the ratchet row an edit command over {files} with a report of its own per run, and the script rows none, as the parser reads it", () => {
-    const planned = initialGateConfig({ ...PLAN, scripts: ["lint", "typecheck", "test"] });
+    const planned = initialGateConfig({
+      ...PLAN,
+      scripts: { names: ["lint", "typecheck", "test"], run: "pnpm run" },
+    });
     const parsed = parseGateConfig(JSON.parse(JSON.stringify(planned)));
     expect(parsed.checks.filter(hasEdit).map((check) => check.id)).toEqual(["ratchet"]);
     const ratchet = parsed.checks.find((check) => check.id === "ratchet");
@@ -123,9 +132,8 @@ describe("initialGateConfig", () => {
 
   it("selects for the ratchet edit the extensions the ratchet config judges, TypeScript only with typescript", () => {
     const edit = (typescript: boolean) =>
-      initialGateConfig({ ...PNPM, scripts: [], typescript }).checks.find(
-        (check) => check.id === "ratchet",
-      )?.edit ?? "";
+      initialGateConfig({ ...PNPM, typescript }).checks.find((check) => check.id === "ratchet")
+        ?.edit ?? "";
     expect(edit(false)).toContain(") ;; *.js|*.mjs|*.cjs|*.jsx) set --");
     expect(edit(true)).toContain(") ;; *.js|*.mjs|*.cjs|*.jsx|*.ts|*.mts|*.cts|*.tsx) set --");
     const config = ratchetEslintConfig({ presets: [], typescript: true, plugin: "p" });
@@ -140,7 +148,11 @@ describe("initialGateConfig: build checks", () => {
       { id: "maven-verify", run: " ./mvnw -B verify " },
       { id: "go-test", run: "go test ./..." },
     ];
-    const planned = initialGateConfig({ ...PLAN, scripts: ["test", "lint"], buildChecks });
+    const planned = initialGateConfig({
+      ...PLAN,
+      scripts: { names: ["test", "lint"], run: "pnpm run" },
+      buildChecks,
+    });
     const parsed = parseGateConfig(JSON.parse(JSON.stringify(planned)));
     expect(parsed.checks.slice(0, 5).map((check) => `${check.id}:${checkPhase(check)}`)).toEqual([
       "lint:exec",
@@ -159,15 +171,29 @@ describe("initialGateConfig: build checks", () => {
 describe("initialGateConfig without eslint", () => {
   it("plans no ratchet row, keeps the other rows, and the parser accepts it", () => {
     const planned = initialGateConfig({
-      run: "npm run",
       cli: "npx aletha",
       typescript: false,
-      scripts: ["test"],
+      scripts: { names: ["test"], run: "npm run" },
       buildChecks: [{ id: "cargo-test", run: "cargo test --locked" }],
     });
     const parsed = parseGateConfig(JSON.parse(JSON.stringify(planned)));
     expect(parsed.checks.map((check) => check.id)).toEqual([
       "test",
+      "cargo-test",
+      "skills",
+      "corrections",
+      "feature-map",
+      "map-drift",
+    ]);
+  });
+
+  it("plans no script row without scripts, as for a root without package.json", () => {
+    const planned = initialGateConfig({
+      cli: "npx --yes aletha@0.0.0",
+      typescript: false,
+      buildChecks: [{ id: "cargo-test", run: "cargo test --locked" }],
+    });
+    expect(planned.checks.map((check) => check.id)).toEqual([
       "cargo-test",
       "skills",
       "corrections",
@@ -185,7 +211,7 @@ describe("initialGateConfig refuses build checks", () => {
       { id: "\t", run: "cargo test" },
       { id: "phpunit\nlint", run: "vendor/bin/phpunit" },
     ];
-    expect(issuesOf(() => initialGateConfig({ ...PLAN, scripts: [], buildChecks }))).toEqual([
+    expect(issuesOf(() => initialGateConfig({ ...PLAN, buildChecks }))).toEqual([
       "buildChecks.0.run: must not be blank",
       "buildChecks.1.run: must be one line",
       "buildChecks.2.id: must not be blank",
@@ -198,7 +224,7 @@ describe("initialGateConfig refuses build checks", () => {
       { id: "Maven_Verify", run: "mvn -B verify" },
       { id: "-go-test", run: "go test ./..." },
     ];
-    expect(issuesOf(() => initialGateConfig({ ...PLAN, scripts: [], buildChecks }))).toEqual([
+    expect(issuesOf(() => initialGateConfig({ ...PLAN, buildChecks }))).toEqual([
       "buildChecks.0.id: expected a kebab-case id (a-z, 0-9, -)",
       "buildChecks.1.id: expected a kebab-case id (a-z, 0-9, -)",
     ]);
@@ -212,7 +238,8 @@ describe("initialGateConfig refuses build checks", () => {
       { id: "ratchet", run: "cargo test" },
       { id: "skills", run: "gradle check" },
     ];
-    const plan = () => initialGateConfig({ ...PLAN, scripts: ["test"], buildChecks });
+    const plan = () =>
+      initialGateConfig({ ...PLAN, scripts: { names: ["test"], run: "pnpm run" }, buildChecks });
     expect(issuesOf(plan)).toEqual([
       'buildChecks.0.id: "test" repeats the id of another row',
       'buildChecks.2.id: "pytest" repeats the id of another row',
