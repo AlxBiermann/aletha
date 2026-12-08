@@ -35,7 +35,6 @@ import {
   tail,
   ticketPr,
   ticketPrUrls,
-  trustedAuthor,
   trustedMainRed,
 } from "../github.mjs";
 import {
@@ -47,9 +46,9 @@ import {
 } from "../overlap.mjs";
 import { CANCEL_REASONS } from "../plan.mjs";
 import {
-  authorText,
   blockerStates,
   othersInProgress,
+  relatedStranger,
   resumeNotice,
   startRefusal,
   startStatusDecision,
@@ -259,8 +258,7 @@ function printStarted(tracker, { issue, authors }, branch, resumed) {
   say("");
   say((issue.body ?? "").trim());
   const refs = fetchRelated(tracker, parseRelated(issue.body ?? ""));
-  const stranger = (ref) => (trustedAuthor(ref, authors) ? null : authorText(ref));
-  const related = relatedStatusLines(refs, stranger);
+  const related = relatedStatusLines(refs, relatedStranger(authors));
   if (related.length) {
     say("");
     say(related.join("\n"));
