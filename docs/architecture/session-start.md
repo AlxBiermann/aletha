@@ -2,11 +2,11 @@
 
 `aletha hook start --harness claude|omp` (`packages/cli/src/hook/start.ts`, #731) records the
 state of the git work tree a harness session starts on, so the stop hook can tell whether that
-session changed anything (#646, PRD H-1). Today the stop hook decides from the branch alone: every
-session ending in a checkout on a ticket branch gets that ticket's red gate and, in its third round,
-the order to hand the ticket over, also a session that only answered a question while another
-session worked the ticket in the same checkout. The stop hook's use of the record is #732; `aletha
-init` wiring the start hook is #733; this repository's own hook files are #734.
+session changed anything (#646, PRD H-1). Before #732 the stop hook decided from the branch alone:
+every session ending in a checkout on a ticket branch got that ticket's red gate and, in its third
+round, the order to hand the ticket over, also a session that only answered a question while
+another session worked the ticket in the same checkout. `aletha init` wiring the start hook is
+#733; this repository's own hook files are #734.
 
 - **Why not the edit hook.** The edit hook (`hook:edit`) sees the session's edit-tool calls and
   could note the session id on each. A change written through the shell (`sed`, a generator,
@@ -55,21 +55,44 @@ init` wiring the start hook is #733; this repository's own hook files are #734.
   too: status lists the directory, which hashes as the constant `other`, and git does not look
   inside a nested repository; of a submodule only its status line counts (a new commit, or its
   first dirty file turning it `S.M.`), not a further edit. The stop hook's token usage file
-  under `.aletha/evidence/<N>/` is in the tree, so #732 compares before it records usage.
+  under `.aletha/evidence/<N>/` is in the tree, so the stop hook compares before it records usage.
 - **Cost.** Only what status lists is read: git walks the untracked directories once (it does
   anyway for `git status`), and each listed file is read whole, in 64 KiB chunks. The cost grows
-  with the bytes of the listed files, at every start and, after #732, at every stop: 2000 small
-  untracked files took 0.2 to 0.3 s on a laptop (Apple silicon, 2026-12-08), and the review
-  measured 3.5 s for one untracked 1 GiB file. A clean tree costs three git calls and no file
-  read. Keep large generated files ignored.
+  with the bytes of the listed files, at every start and at every stop of a recorded session on a
+  ticket branch: 2000 small untracked files took 0.2 to 0.3 s on a laptop (Apple silicon,
+  2026-12-08), and the review measured 3.5 s for one untracked 1 GiB file. A clean tree costs
+  three git calls and no file read. Keep large generated files ignored.
 - **Output.** The hook always exits 0 with empty stdout: Claude Code adds a `SessionStart` hook's
   stdout to the session's context. No session id, no git work tree, a git failure, a listed file
   that cannot be read, a symlink on the record's folder or a write failure record nothing and say
   why in one stderr line, `hook start: <cause>; nothing recorded`; a file system error is named by
-  its code, never by an absolute path. A session without a record is judged as today.
+  its code, never by an absolute path. A session without a record is gated as before.
+- **The stop hook** (`aletha hook stop`, `packages/cli/src/hook/stop.ts`, #732). On a ticket
+  branch without its `blocked-<N>` marker it first reads the record of the stop's session (the
+  stop input's session id, read by the harness's codec) with `parseSessionStart`, then takes the
+  work tree's fingerprint. When the record is there and the two are equal, the session changed
+  nothing: the stop is allowed in the harness's allow format and stderr says
+  `hook stop: this session changed nothing in the work tree since it started, so the gate of #<N> is left to the session working on it; the stop goes through.`
+  The gate does not run; the loop guard's state is neither saved nor removed, since it may be the
+  working session's; no usage line is recorded for ticket N, since the session did not work on
+  it ([token usage](usage.md)). Everything else is gated exactly as before: no session id on
+  stdin, no record (a harness without a start hook, a failed start), an unreadable or invalid
+  record or one of another id, any difference in the fingerprint, whoever or whatever made it,
+  and a fingerprint that cannot be taken (git fails, a listed file cannot be read): the decision
+  fails closed. The check compares the end state only: a session that changed files and changed
+  them back left the tree as it found it and is untouched by definition. So are a session that
+  stashes its edits (`git stash`), one that commits and resets the branch back to where it
+  started, and one that commits on another branch and switches back: the gate never judged
+  stashed work or a commit no longer checked out, and a push of that commit is still gated by
+  pre-push and CI. `refs/stash` is shared by every worktree of the repository, so it must not
+  enter one worktree's fingerprint. The fingerprint is taken before any usage line is written:
+  written first, the session's own usage line would make every session look changed.
 - **Still open.** Two sessions editing one checkout at once still share one verdict: the
   fingerprint cannot tell whose change it is. That stays with `wip.maxInProgress` and worktrees
-  ([parallel work](parallel-work.md)). A harness without a start event keeps today's behaviour.
+  ([parallel work](parallel-work.md)). So does a change another session makes while this one
+  runs: a stop of the working session in between appends to its usage file in
+  `.aletha/evidence/<N>/` (unless the policy keeps usage local), and the session that only
+  answered a question is then gated. A harness without a start event keeps today's behaviour.
 - **Trust.** The record has the trust of the `blocked-<N>` marker: an agent can write either, and
   so could write a record matching the tree it leaves. Like the marker, it only lets a session
   stop; pre-push and CI still gate the merge.

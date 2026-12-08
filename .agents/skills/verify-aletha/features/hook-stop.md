@@ -9,6 +9,7 @@ covers:
   - "packages/cli/src/hook/usage*"
   - "packages/cli/src/hook/start*"
   - "packages/cli/src/hook/fingerprint*"
+  - "packages/cli/src/hook/untouched.test.ts"
   - "packages/core/src/stop-guard*"
   - "packages/core/src/session-start*"
   - "fixtures/hook/repo/**"
@@ -134,16 +135,30 @@ status: verified
   a symlink on the record's folder (`hook start: .aletha/.cache is a symlink; nothing recorded`),
   a file that cannot be read (`hook start: EACCES; nothing recorded`) or a write failure
   (`hook start: cannot write <path> (<code>); nothing recorded`) record nothing. A missing or
-  unknown `--harness` is a usage error naming `claude, omp` (exit 1). The stop hook does not read
-  the records yet (#732); `packages/cli/src/hook/start.test.ts`, `fingerprint.test.ts` and
+  unknown `--harness` is a usage error naming `claude, omp` (exit 1);
+  `packages/cli/src/hook/start.test.ts`, `fingerprint.test.ts` and
   `packages/core/src/session-start.test.ts` prove the cases.
-- Case table (`packages/cli/src/hook/hook.test.ts` proves every row; the driver drives the rows
-  marked "driven"):
+- A session that changed nothing (#732, `docs/architecture/session-start.md`): on a ticket branch
+  without its `blocked-<N>` marker the stop hook first reads the record of the stop's session
+  (`session` of the stop input, any codec). When it is there, valid for that id, and the work
+  tree's fingerprint now equals the recorded one, the stop is allowed in the harness's allow format
+  with the stderr line
+  `hook stop: this session changed nothing in the work tree since it started, so the gate of #<N> is left to the session working on it; the stop goes through.`:
+  the gate does not run, the loop guard's state is neither saved nor removed (it may be the
+  working session's), and no usage line is recorded for ticket N. The fingerprint is taken before
+  anything is recorded, since the usage file is in the work tree. No session id, no record, an
+  invalid record or another id's, any difference in the fingerprint (whoever made it), and a
+  fingerprint that cannot be taken (git fails, a listed file cannot be read) are gated as before.
+  A session that changed files and changed them back is untouched.
+- Case table (`packages/cli/src/hook/hook.test.ts` proves every row, `untouched.test.ts` the
+  rows of a recorded session; the driver drives the rows marked "driven"):
 
   | Case                                                                             | Verdict                                                                                                                                                        |
   | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
   | not a ticket branch, detached HEAD (driven)                                      | allow; the gate does not run; state untouched                                                                                                                  |
   | ticket branch with its `blocked-<N>` marker (driven)                             | allow                                                                                                                                                          |
+  | the stop's session has a start record and the fingerprint is unchanged (driven)  | allow; stderr note; the gate does not run; state untouched; no usage line                                                                                      |
+  | that session changed the tree (driven), or no session id, record or valid record | gated as the other rows say                                                                                                                                    |
   | gate green (driven)                                                              | allow; state removed                                                                                                                                           |
   | gate red, also checks timed out or not run in the budget (driven)                | block with the report; loop guard (red driven)                                                                                                                 |
   | budget cut off, every red check timed out or not run (driven)                    | allow; stderr names those checks; state untouched, no round counted                                                                                            |

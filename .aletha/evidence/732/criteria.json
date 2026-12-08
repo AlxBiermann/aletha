@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 732,
+  "hash": "c521753131313cf9e883a9427ab0ee64a924c6ee99b268530c728aad686ddc2b",
+  "criteria": "- [ ] **P1** A session whose work tree is unchanged since its recorded start may stop on a red ticket branch with the stderr note, the gate not run, the loop guard's saved state of another session left byte for byte and no usage line written: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/untouched.test.ts -t \"allows\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** It is blocked as today when it wrote a file through the shell after its start, committed, has no start record, has an invalid record, or sends no session id: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/untouched.test.ts -t \"gates\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The driver records a start, stops without a change on the red fixture branch (allowed, the note on stderr), then writes a file and stops again (blocked): `node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop` exits 0 and its output matches `changed nothing[\\s\\S]*drive hook-stop: ok`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}
