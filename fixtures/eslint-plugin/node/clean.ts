@@ -18,3 +18,12 @@ export const stop = (handle: number): void => {
 export function schedule(setTimeout: (run: () => void) => void, run: () => void): void {
   setTimeout(run);
 }
+
+export function readIfPresent(read: () => string): string | undefined {
+  try {
+    return read();
+  } catch (error) {
+    if (!(error instanceof Error) || !("code" in error) || error.code !== "ENOENT") throw error;
+    return undefined;
+  }
+}
