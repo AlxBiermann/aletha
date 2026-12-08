@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 764,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A subagent session from the main checkout that worked in this linked worktree gets its usage line into the merged bundle",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/subagents.test.ts -t 'counts a subagent session that ran from the main checkout and worked in this work tree'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/764/P1.txt",
+      "sourceHash": "593478ef41d1c25ba5a456bdf476d2b5630fca422517844aa0749da90c701af8",
+      "changeHash": "28b8435236ecd08278ebe49b1a33c1b215374f071709f15aa00080402ce56f83"
+    },
+    {
+      "id": "P2",
+      "claim": "A subagent session whose cwd is the work tree counts at any depth",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/subagents.test.ts -t 'counts a subagent session that ran in this work tree at any depth'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/764/P2.txt",
+      "sourceHash": "593478ef41d1c25ba5a456bdf476d2b5630fca422517844aa0749da90c701af8",
+      "changeHash": "28b8435236ecd08278ebe49b1a33c1b215374f071709f15aa00080402ce56f83"
+    },
+    {
+      "id": "P3",
+      "claim": "Subagents of other work trees, outside the repository, before the branch, and the orchestrator are left out",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/subagents.test.ts -t 'leaves out subagents of other work trees and the orchestrator'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/764/P3.txt",
+      "sourceHash": "593478ef41d1c25ba5a456bdf476d2b5630fca422517844aa0749da90c701af8",
+      "changeHash": "28b8435236ecd08278ebe49b1a33c1b215374f071709f15aa00080402ce56f83"
+    },
+    {
+      "id": "P4",
+      "claim": "The existing usage record behaviour holds",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/record.test.ts -t 'aletha usage record'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/764/P4.txt",
+      "sourceHash": "593478ef41d1c25ba5a456bdf476d2b5630fca422517844aa0749da90c701af8",
+      "changeHash": "28b8435236ecd08278ebe49b1a33c1b215374f071709f15aa00080402ce56f83"
+    }
+  ]
+}
