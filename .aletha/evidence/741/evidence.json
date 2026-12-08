@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 741,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "lineDiff returns the empty string for equal texts and the hunks diff -u prints for a changed, an added and a removed line",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/line-diff.test.ts -t hunks",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/741/P1.txt",
+      "sourceHash": "6eaa69f57ade2e7c645eaa50813d0bf94931f7d50138f960fdaf0f3280980504",
+      "changeHash": "b1ecf8cf60c5ea507ce52281a1b18441bfffee49cc69c7957b92fecb89906a83"
+    },
+    {
+      "id": "P2",
+      "claim": "Changes more than six lines apart give two hunks, closer ones one; a text without a final newline is marked",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/line-diff.test.ts -t context",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/741/P2.txt",
+      "sourceHash": "6eaa69f57ade2e7c645eaa50813d0bf94931f7d50138f960fdaf0f3280980504",
+      "changeHash": "b1ecf8cf60c5ea507ce52281a1b18441bfffee49cc69c7957b92fecb89906a83"
+    },
+    {
+      "id": "P3",
+      "claim": "ANSI escapes, bidi overrides and CR print as \\u{…}, never raw",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/line-diff.test.ts -t unprintable",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/741/P3.txt",
+      "sourceHash": "6eaa69f57ade2e7c645eaa50813d0bf94931f7d50138f960fdaf0f3280980504",
+      "changeHash": "b1ecf8cf60c5ea507ce52281a1b18441bfffee49cc69c7957b92fecb89906a83"
+    }
+  ]
+}
