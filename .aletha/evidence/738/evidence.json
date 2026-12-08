@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 738,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A related issue the owner or the App wrote is printed with its title",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/body.test.mjs -t 'an open reference'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/738/P1.txt",
+      "sourceHash": "ba975d4db6f67c8a387d8617993c0491e809a5c7f01babeed0d53e4f8f5f6d3b",
+      "changeHash": "f2181f0010e6060cfc45b79586c03ed12c51a33bcd6070ac0c25cb94d44b33da"
+    },
+    {
+      "id": "P2",
+      "claim": "A related issue a stranger or nobody wrote is printed without its title, its author named",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/body.test.mjs -t 'withholds the title'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/738/P2.txt",
+      "sourceHash": "ba975d4db6f67c8a387d8617993c0491e809a5c7f01babeed0d53e4f8f5f6d3b",
+      "changeHash": "f2181f0010e6060cfc45b79586c03ed12c51a33bcd6070ac0c25cb94d44b33da"
+    }
+  ]
+}
