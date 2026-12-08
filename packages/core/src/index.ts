@@ -155,6 +155,7 @@ export * from "./repo-signals.ts";
 export {
   chapterFileRefusal,
   fileRefusal,
+  inEvidenceFolder,
   noRunRefusal,
   plannedArtifacts,
   printedArtifacts,

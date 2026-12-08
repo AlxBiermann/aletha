@@ -2,6 +2,7 @@
 // `tools/ticket/commands/`; this file dispatches and prints usage errors and refusals.
 import { actorFor } from "./ticket/actor.mjs";
 import { UsageError, commandContext } from "./ticket/cli.mjs";
+import { cmdAnswers } from "./ticket/commands/answers.mjs";
 import { cmdBlock } from "./ticket/commands/block.mjs";
 import { cmdCoverage } from "./ticket/commands/coverage.mjs";
 import { cmdLint } from "./ticket/commands/lint.mjs";
@@ -23,6 +24,7 @@ const USAGE = `usage:
   node tools/ticket.mjs coverage [--root <dir>]
   node tools/ticket.mjs ship [--criteria-changed "<reason>"]
   node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs answers <N>
   ${KEEP_CURRENT_USAGE}
   node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]`;
 
@@ -34,6 +36,7 @@ const COMMANDS = {
   coverage: cmdCoverage,
   ship: cmdShip,
   block: cmdBlock,
+  answers: cmdAnswers,
   "keep-current": keepCurrentCommand,
   "migrate-labels": cmdMigrateLabels,
 };

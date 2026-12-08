@@ -94,12 +94,12 @@ const CASES = [
   [
     "SKILL.md: a missing section",
     (s) => replace(join(s, "SKILL.md"), "## Cleanup\n", ""),
-    ['verify-ok/SKILL.md:34 missing section "## Cleanup"'],
+    ['verify-ok/SKILL.md:35 missing section "## Cleanup"'],
   ],
   [
     "SKILL.md: a placeholder",
     (s) => appendFileSync(join(s, "SKILL.md"), "\nStart it with <command>.\n"),
-    ['verify-ok/SKILL.md:39 placeholder "<command>"'],
+    ['verify-ok/SKILL.md:40 placeholder "<command>"'],
   ],
   [
     "feature map: the map lint's finding, at its line",
@@ -241,7 +241,7 @@ export default function drive() {
     exit: 1,
     out: [
       "verify-ok/app.mjs: missing; it exports doctor(ctx) and launch(ctx)",
-      'verify-ok/SKILL.md:39 placeholder "TBD"',
+      'verify-ok/SKILL.md:40 placeholder "TBD"',
       "verify-ok/features/counter.md: no driver drivers/counter.mjs; add the driver or remove the map",
       `verify-ok/package.json: ${PROTECTED}; the skill runs with the repo's own dependencies`,
       "verify lint: 4 finding(s) in verify-ok",

@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 770,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every committed verify-skill fixture names aletha evidence artifacts",
+      "command": "node -e \"const fs=require('fs'),p=require('path');const w=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?w(p.join(d,e.name)):e.name==='SKILL.md'?[p.join(d,e.name)]:[]);const miss=[...w('fixtures/verify-generated'),'fixtures/verify-skill/verify-ok/SKILL.md'].filter(f=>!fs.readFileSync(f,'utf8').includes('aletha evidence artifacts'));console.log(miss.length?'missing: '+miss.join(' '):'all fixtures name it')\"",
+      "expectExit": 0,
+      "expectOutput": "^all fixtures name it$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/770/P1.txt",
+      "sourceHash": "d327836a6a8c277e899f22694f94ac922d3ea266e649dec520b44dca329a6af5",
+      "changeHash": "86c78f2d9b810d5ae7a6be573333f98b051797d8e9a46afad3d57df6af79f201"
+    },
+    {
+      "id": "P2",
+      "claim": "The verify-lint driver passes with the moved lines",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-lint",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-lint: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/770/P2.txt",
+      "sourceHash": "d327836a6a8c277e899f22694f94ac922d3ea266e649dec520b44dca329a6af5",
+      "changeHash": "86c78f2d9b810d5ae7a6be573333f98b051797d8e9a46afad3d57df6af79f201"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/770/P3.txt",
+      "sourceHash": "d327836a6a8c277e899f22694f94ac922d3ea266e649dec520b44dca329a6af5",
+      "changeHash": "86c78f2d9b810d5ae7a6be573333f98b051797d8e9a46afad3d57df6af79f201"
+    }
+  ]
+}

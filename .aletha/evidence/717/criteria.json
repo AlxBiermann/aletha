@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 717,
+  "hash": "a1ac68742d393a7711e2e326029ab3f3ad6a470e181c5921b957316cf935b84b",
+  "criteria": "- [ ] **P1** A tag on a commit the destination's `main` holds runs no gate, also with no local `origin/main` and with `origin/main` pointing elsewhere; lightweight and annotated: `pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs -t \"remote's main holds\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Rejecting: with `refs/remotes/origin/main` forged onto the tagged commit while the destination's `main` lacks it, the hook runs the gate; so it does when the destination is unreachable, has no `main`, or its `main` sha is not in the local object store: `pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs -t \"runs the gate for a tag\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The rest of the hook is unchanged: a push to `main` is refused before any gate, a branch push runs the gate, a deletion runs none: `pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs -t \"pre-push\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `grep -q \"before every push that publishes commits\" AGENTS.md` exits 0.\n- [ ] **P5** `grep -q \"every push that publishes commits\" docs/architecture/one-command.md` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

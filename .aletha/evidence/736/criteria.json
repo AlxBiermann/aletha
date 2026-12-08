@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 736,
+  "hash": "65f5eabaa9793c4a92d400884f71395d2ffae55b6c1eafee0d2ae7b1bae50fcd",
+  "criteria": "- [ ] **P1** The owner's comments are printed oldest first with author and date; a stranger's and the App's are not, also when one quotes the owner: `pnpm exec vitest run --config vitest.config.ts tools/ticket/commands/answers.test.mjs -t \"owner's comments\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Rejecting: without `codeOwner` the command refuses, and an issue with only strangers' comments prints the no-comment line: `pnpm exec vitest run --config vitest.config.ts tools/ticket/commands/answers.test.mjs -t \"no owner\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Rejecting: `node tools/ticket.mjs answers` without a number exits 1 and prints the usage line `node tools/ticket.mjs answers <N>`.\n- [ ] **P4** `grep -q \"ticket.mjs answers\" .agents/skills/work-ticket/SKILL.md` exits 0.\n- [ ] **P5** `grep -q \"ticket.mjs answers\" docs/architecture/ticket-tracker.md` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

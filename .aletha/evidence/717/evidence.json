@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "issue": 717,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A tag on a commit the destination's main holds runs no gate, with no or a misplaced local origin/main, lightweight and annotated",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs -t 'remote'\\''s main holds'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/717/P1.txt",
+      "sourceHash": "6cc020df88fcabe09667d0036993d730858a91d8e93f28fdfc1d8dc7cae0c155",
+      "changeHash": "07afc3fc5246ac5b3edd3cbad3dd42b5b519dfcc8deec3e5866120e35d4d264e"
+    },
+    {
+      "id": "P2",
+      "claim": "The hook runs the gate for a tag with a forged origin/main, an unreachable destination, no main, a main not in the local store, or a destination ls-remote would resolve elsewhere",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs -t 'runs the gate for a tag'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/717/P2.txt",
+      "sourceHash": "6cc020df88fcabe09667d0036993d730858a91d8e93f28fdfc1d8dc7cae0c155",
+      "changeHash": "07afc3fc5246ac5b3edd3cbad3dd42b5b519dfcc8deec3e5866120e35d4d264e"
+    },
+    {
+      "id": "P3",
+      "claim": "A push to main is refused first, a branch push runs the gate, a deletion runs none",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs -t pre-push",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/717/P3.txt",
+      "sourceHash": "6cc020df88fcabe09667d0036993d730858a91d8e93f28fdfc1d8dc7cae0c155",
+      "changeHash": "07afc3fc5246ac5b3edd3cbad3dd42b5b519dfcc8deec3e5866120e35d4d264e"
+    },
+    {
+      "id": "P4",
+      "claim": "AGENTS.md says the suite runs before every push that publishes commits",
+      "command": "grep -q 'before every push that publishes commits' AGENTS.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/717/P4.txt",
+      "sourceHash": "f626995b901346de29064343d0f4d9316e9ac9f89ffa8316fa7ac7c32e1afafe",
+      "changeHash": "07afc3fc5246ac5b3edd3cbad3dd42b5b519dfcc8deec3e5866120e35d4d264e"
+    },
+    {
+      "id": "P5",
+      "claim": "one-command.md says the suite runs in pre-push for every push that publishes commits",
+      "command": "grep -q 'every push that publishes commits' docs/architecture/one-command.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/717/P5.txt",
+      "sourceHash": "f626995b901346de29064343d0f4d9316e9ac9f89ffa8316fa7ac7c32e1afafe",
+      "changeHash": "07afc3fc5246ac5b3edd3cbad3dd42b5b519dfcc8deec3e5866120e35d4d264e"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/717/P6.txt",
+      "sourceHash": "6cc020df88fcabe09667d0036993d730858a91d8e93f28fdfc1d8dc7cae0c155",
+      "changeHash": "07afc3fc5246ac5b3edd3cbad3dd42b5b519dfcc8deec3e5866120e35d4d264e"
+    }
+  ]
+}

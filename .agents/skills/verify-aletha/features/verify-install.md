@@ -77,7 +77,10 @@ status: verified
   check after a drive, how pnpm passes `--`, and what step 4.6 commits. Since #523 the `Cleanup`
   bullet of `references/web.md` says the browser session is closed however a drive ends (by
   `aletha verify cleanup` after a `kill -9`), and the generator's `Cleanup` bullet names the
-  session among what `aletha verify cleanup` handles.
+  session among what `aletha verify cleanup` handles. Since #766 the generator's `Evidence`
+  bullet and the `## Evidence` section of `references/web.md` name the pair
+  `aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`, then
+  `aletha evidence artifacts P1`, with fixed `--name`s.
 
 ## How to get to it (user POV)
 
