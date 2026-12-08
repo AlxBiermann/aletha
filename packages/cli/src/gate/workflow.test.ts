@@ -391,13 +391,16 @@ describe("aletha gate workflow", () => {
       stderr: "",
     });
     // Maven (beside npm) and Gradle get the JDK, from `.java-version` when the root has one;
-    // Cargo gets its toolchain, and a locked fetch only with `Cargo.lock`; Composer gets PHP, from
-    // `.php-version`, and its install with `composer.lock`.
+    // Cargo gets its toolchain, and a locked fetch only with `Cargo.lock`; uv gets uv and a locked
+    // sync; pip gets Python from `.python-version` and installs `requirements.txt`; Composer gets
+    // PHP, from `.php-version`, and its install with `composer.lock`.
     const tooled: [string, string, string[]][] = [
       ["init/detect/mixed", "maven", ["pom.xml"]],
       ["gate-workflow/gradle", "gradle", [".java-version", "build.gradle.kts"]],
       ["init/detect/cargo", "cargo", ["Cargo.toml"]],
       ["gate-workflow/cargo", "cargo", ["Cargo.lock", "Cargo.toml", "rust-toolchain.toml"]],
+      ["gate-workflow/uv", "uv", [".python-version", "pyproject.toml", "uv.lock"]],
+      ["gate-workflow/pip", "pip", [".python-version", "requirements.txt"]],
       ["gate-workflow/composer", "composer", [".php-version", "composer.json", "composer.lock"]],
     ];
     for (const [root, tool, rootEntries] of tooled) {
@@ -414,12 +417,14 @@ describe("aletha gate workflow", () => {
     }
   });
 
-  it("--root with package.json lists rival Python lockfiles as the detection does: Go still gets its toolchain", () => {
+  it("--root with package.json lists rival Python lockfiles as the detection does: neither gets a toolchain, Go still does", () => {
     const root = mkdtempSync(join(tmpdir(), "aletha-gate-workflow-"));
     try {
       for (const name of ["package.json", "pyproject.toml", "uv.lock", "poetry.lock", "go.mod"]) {
         writeFileSync(join(root, name), "");
       }
+      // The stale lockfile's install would fail the judge before the gate, as `init` leaves both
+      // gate rows out.
       expect(workflowCommand("--cli", CLI, "--root", root)).toEqual({
         code: 0,
         stdout: renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.mod"] }),
@@ -451,7 +456,7 @@ describe("aletha gate workflow", () => {
 
 describe("the rendered workflow with every toolchain row", () => {
   const EVERY = ["maven", "gradle", "cargo", "uv", "poetry", "pip", "composer", "go"];
-  const rootEntries = ["go.mod", "Cargo.lock", "composer.lock"];
+  const rootEntries = ["go.mod", "Cargo.lock", "requirements.txt", "composer.lock"];
   const TOOLED = [INSTALL, undefined].map((install) =>
     renderGateWorkflow({ cli: CLI, install, buildTools: EVERY, rootEntries }),
   );
@@ -470,12 +475,15 @@ describe("the rendered workflow with every toolchain row", () => {
     );
 
   // The cache inputs each setup action gets: setup-go and setup-rust-toolchain cache by default
-  // (the latter through `Swatinem/rust-cache`, run only when `cache` is `true`), so it is turned
-  // off; setup-java caches only when `cache` names a build tool (`false` would be refused as one);
-  // setup-php has no cache input.
+  // (the latter through `Swatinem/rust-cache`, run only when `cache` is `true`), and setup-uv on
+  // GitHub-hosted runners (`enable-cache: auto`), so it is turned off; setup-java and setup-python
+  // cache only when `cache` names a build tool (`false` would be refused as one); setup-php has
+  // no cache input.
   const CACHE_INPUTS: Record<string, Record<string, string>> = {
     "actions/setup-java": {},
     "actions-rust-lang/setup-rust-toolchain": { cache: "false" },
+    "astral-sh/setup-uv": { "enable-cache": "false" },
+    "actions/setup-python": {},
     "shivammathur/setup-php": {},
     "actions/setup-go": { cache: "false" },
   };
@@ -516,10 +524,16 @@ describe("the rendered workflow with every toolchain row", () => {
       ).toEqual([
         "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
         "actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30",
+        "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951",
+        "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
         "shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962",
         "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
-        // With their lockfiles cargo and composer install; Go never does (it would write go.sum).
+        // With their lockfiles cargo, uv, poetry and composer install, pip with requirements.txt;
+        // Go never does (it would write go.sum).
         "Install pr/ (cargo)",
+        "Install pr/ (uv)",
+        "Install pr/ (poetry)",
+        "Install pr/ (pip)",
         "Install pr/ (composer)",
       ]);
       for (const step of job(text, "judge").steps) {
