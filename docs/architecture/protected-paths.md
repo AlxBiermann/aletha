@@ -85,8 +85,12 @@
     steered by a stranger's ticket text could change `packages/` (the published product) with only
     the second agent's review in between, which reads the same text. `shipPlan` puts
     `#<N> was written by @<login>, not by the code owner: a human merges` first among its reasons,
-    before the protected hits; without hits the PR's merge to-do names it. This backs up #735 for
-    a ticket started before it or by hand; a ticket the owner or the App wrote ships as before.
+    before the protected hits, and the PR's to-dos name it (in the merge to-do without hits, as its
+    own to-do before the files with them). This backs up #735 for a ticket started before it or by
+    hand; a ticket the owner or the App wrote ships as before. The rule runs only in `ship`, which
+    then leaves auto-merge off: CI's `protected-paths` check still passes such a PR when it touches
+    no protected file, so anything else that enables auto-merge on it merges it unreviewed until
+    #789 makes the check withhold approval for a stranger's ticket.
   - **Where the rule runs.** CI's `protected-paths` job (base branch's Stage 0 and policy, so a PR
     that changes the lists is judged by the old ones), `ship` (`shipProtectedHits`: the union of
     `origin/main`'s and the branch's `protectedPaths` first, then `(outside agentPaths)` for a file

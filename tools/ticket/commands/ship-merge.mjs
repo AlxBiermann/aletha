@@ -144,20 +144,34 @@ function settlePlan(inputs, repo, head, kind) {
   return plan;
 }
 
-/** The owner's to-do of an `--allow-overlap` start (null: none); reads a login only for one. */
-function shipOverlapTodo({ repo, n, facts, policy }) {
+/**
+ * The owner's to-do of an `--allow-overlap` start (null: none); `whoami` (the ambient login, read
+ * once per ship) is asked only for one.
+ */
+function shipOverlapTodo({ repo, n, facts, policy }, whoami) {
   const comments = issueComments(repo, n);
   if (!comments.some((comment) => (comment.body ?? "").startsWith(OVERLAP_COMMENT))) return null;
-  return overlapTodo(comments, overlapAuthors(facts, policy.codeOwner, ambientLogin));
+  return overlapTodo(comments, overlapAuthors(facts, policy.codeOwner, whoami));
 }
 
 /**
- * The ticket's author as `shipPlan` takes it: trusted when it is the code owner or the identity
- * `ship` acts as (`overlapAuthors`, the set `next` and `start` trust, #735).
+ * The author of ticket `n` (`issue` as `gh issue view --json author` reads it) as `shipPlan`
+ * takes it: trusted when it is `codeOwner` or the identity `ship` acts as (`overlapAuthors` over
+ * `facts` and `whoami`, the set `next` and `start` trust, #735). Pure.
  */
-function ticketAuthor({ n, issue, facts, policy }) {
-  const trusted = trustedAuthor(issue, overlapAuthors(facts, policy.codeOwner, ambientLogin));
+export function ticketAuthor({ n, issue, facts, codeOwner, whoami }) {
+  const trusted = trustedAuthor(issue, overlapAuthors(facts, codeOwner, whoami));
   return { number: n, login: authorLogin(issue), trusted };
+}
+
+/** `read` behind a cache: called at most once, on the first call. */
+function once(read) {
+  let value;
+  let done = false;
+  return () => {
+    if (!done) [value, done] = [read(), true];
+    return value;
+  };
 }
 
 /**
@@ -168,6 +182,7 @@ function ticketAuthor({ n, issue, facts, policy }) {
  */
 export function openShipPr(s) {
   const { n, policy, facts, earlier } = s;
+  const whoami = once(ambientLogin);
   const hits = shipProtectedHits(s.changed, basePolicy(), policy);
   const frozen = frozenCriteria(n);
   const parts = {
@@ -180,12 +195,12 @@ export function openShipPr(s) {
     frozen,
     facts,
     opener: earlier?.author?.login ?? (facts.kind === "app" ? facts.login : null),
-    overlap: shipOverlapTodo(s),
+    overlap: shipOverlapTodo(s, whoami),
     outsideScope: s.outsideScope,
     policy,
   };
   const inputs = {
-    author: ticketAuthor(s),
+    author: ticketAuthor({ n, issue: s.issue, facts, codeOwner: policy.codeOwner, whoami }),
     hits,
     autoMerge: policy.autoMerge,
     protectedCheck: null,

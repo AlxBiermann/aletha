@@ -7,7 +7,7 @@ import {
   protectedFiles,
 } from "../gate/checks/protected-paths.mjs";
 import { EXPECTED_RULESET_FILE, RULESET_BRANCH, rulesetProblems } from "../lib/ruleset.mjs";
-import { BYPASS_BUTTON, codeOwnerMerge } from "./summary.mjs";
+import { BYPASS_BUTTON, authorLine, authorReason, codeOwnerMerge } from "./summary.mjs";
 
 /** The check that runs base-branch code on the PR's file list (protected-paths.yml). */
 export const PROTECTED_CHECK = "protected-paths";
@@ -105,13 +105,6 @@ function rulesetReason({ problems, error }) {
   return `${subject} differs from ${EXPECTED_RULESET_FILE}: ${problems.join("; ")}`;
 }
 
-/** The reason a ticket by an untrusted author (`shipPlan`'s `author`) sends its PR to a human. */
-function authorReason(author) {
-  if (author === null || author.trusted) return null;
-  const who = author.login === null ? "an unknown author" : `@${author.login}`;
-  return `#${author.number} was written by ${who}, not by the code owner: a human merges`;
-}
-
 /**
  * Why a human must merge, as the lines `ship` prints under `awaiting human merge`, or null when
  * nothing known so far requires it: the ticket's author first, then the protected hits. The
@@ -133,7 +126,8 @@ function humanReason({ author, hits, autoMerge, protectedCheck, ruleset }) {
  * What `ship` does once the PR exists. Inputs:
  * - `author`: the ticket's author as `{ number, login, trusted }` (`login` in REST's spelling or
  *   null, `trusted` from `trustedAuthor` over `overlapAuthors`: the code owner and the agent's
- *   identity); an untrusted one takes the human path whatever the PR touches. Null: not checked;
+ *   identity); an untrusted one takes the human path whatever the PR touches. Required unless
+ *   `refused`: no plan settles without it;
  * - `hits`: protected files from `shipProtectedHits`;
  * - `autoMerge`: `policy.autoMerge` (`enabled`, `mode`);
  * - `protectedCheck`: conclusion of the `protected-paths` check on the PR head (it runs
@@ -154,7 +148,7 @@ function humanReason({ author, hits, autoMerge, protectedCheck, ruleset }) {
  * null); `status` is the board status the ticket must hold afterwards.
  */
 export function shipPlan({
-  author = null,
+  author,
   hits,
   autoMerge,
   protectedCheck,
@@ -166,6 +160,7 @@ export function shipPlan({
 }) {
   const plan = { disarm: armed, arm: false, wait: null, status: "In review", reason: null };
   if (refused) return refusedPlan(plan, { armed, mergeRefused, keepArmed });
+  if (author === undefined) throw new Error("shipPlan: the ticket's author is required");
   const reason = humanReason({ author, hits, autoMerge, protectedCheck, ruleset });
   if (reason !== null) {
     // protected-paths is red by design on protected files; the required checks must still be
@@ -194,10 +189,14 @@ export const CANCEL_REASONS = {
   start: "work resumes on it",
 };
 
-/** Why the human path of a settled plan (`hits`, `plan.reason`) cancels auto-merge. */
+/**
+ * Why the human path of a settled plan (`hits`, `plan.reason`) cancels auto-merge. The ticket
+ * author's line already says "a human merges", so it stands alone.
+ */
 export function humanCancelReason(hits, reason) {
   if (hits.length > 0) return "it changes protected paths, so a human merges";
-  return `a human merges: ${String(reason).split("\n")[0]}`;
+  const line = String(reason).split("\n")[0];
+  return authorLine(line) === null ? `a human merges: ${line}` : line;
 }
 
 function isLogin(login, other) {

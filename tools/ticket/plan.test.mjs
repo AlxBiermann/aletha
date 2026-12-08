@@ -6,7 +6,7 @@ import { humanMergeFiles } from "../gate/checks/protected-paths.mjs";
 import { loadPolicy } from "../lib/policy.mjs";
 import { bypassActors, expectedRulesetFromText } from "../lib/ruleset.mjs";
 import { appActor } from "./actor.mjs";
-import { authorLogin, readLiveRuleset, trustedAuthor, useActor } from "./github.mjs";
+import { readLiveRuleset, useActor } from "./github.mjs";
 import {
   CANCEL_REASONS,
   autoMergeCancelLine,
@@ -16,35 +16,38 @@ import {
   shipProtectedHits,
   shipRunsGate,
 } from "./plan.mjs";
-import { overlapAuthors, ownerTodos } from "./summary.mjs";
+import { ownerTodos } from "./summary.mjs";
 import { checksState, watchVerdict } from "./wait.mjs";
+import { ticketAuthor } from "./commands/ship-merge.mjs";
 
 const OWNER = "AlxBiermann";
 const APP_SLUG = "aletha-ai-workflow-agent";
-/** The logins `ship` trusts under the App: the code owner and the App's bot. */
-const TRUSTED = overlapAuthors({ kind: "app", login: `${APP_SLUG}[bot]` }, OWNER, () => null);
+const APP = { kind: "app", login: `${APP_SLUG}[bot]` };
 
-/** `shipPlan`'s `author` for ticket #742 by `author` (`gh` JSON), as `ship` builds it. */
-function ticketAuthor(author) {
-  const issue = { number: 742, author };
-  return { number: 742, login: authorLogin(issue), trusted: trustedAuthor(issue, TRUSTED) };
+/** `shipPlan`'s `author` for ticket #742 by `author` (`gh` JSON), as `ship` builds it under the App. */
+function authorOf(author, facts = APP, whoami = () => null) {
+  return ticketAuthor({ n: 742, issue: { number: 742, author }, facts, codeOwner: OWNER, whoami });
 }
+
+/** A ticket the code owner wrote: no reason for a human on its own. */
+const OWNED = authorOf({ is_bot: false, login: OWNER });
 
 describe("ship plan", () => {
   const native = { enabled: true, mode: "native" };
   const hit = { file: "tools/x.mjs", pattern: "tools/**" };
   const human = { path: "human", disarm: true, arm: false, wait: "required", status: "In review" };
   const fine = { problems: [], error: null };
-  const green = { hits: [], autoMerge: native, protectedCheck: "success", armed: false };
+  const settling = { author: OWNED, armed: false };
+  const green = { ...settling, hits: [], autoMerge: native, protectedCheck: "success" };
 
   it("protected hits take the human path with a disarm step and list the files", () => {
-    const plan = shipPlan({ hits: [hit], autoMerge: native, protectedCheck: null, armed: false });
+    const plan = shipPlan({ ...settling, hits: [hit], autoMerge: native, protectedCheck: null });
     expect(plan).toEqual({ ...human, reason: "tools/x.mjs ← tools/**" });
   });
 
   it("no local hits but a failed protected-paths check take the human path", () => {
     for (const protectedCheck of ["failure", "cancelled", "timed_out"]) {
-      const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck, armed: false });
+      const plan = shipPlan({ ...settling, hits: [], autoMerge: native, protectedCheck });
       expect(plan).toEqual({
         ...human,
         reason: `check protected-paths concluded ${protectedCheck} on the PR head`,
@@ -124,7 +127,7 @@ describe("ship plan", () => {
       { hits: [], autoMerge: native, protectedCheck: "failure" },
       { hits: [], autoMerge: { enabled: false, mode: "native" }, protectedCheck: "success" },
     ]) {
-      expect(shipPlan({ ...inputs, armed: false })).toMatchObject({ path: "human" });
+      expect(shipPlan({ ...settling, ...inputs })).toMatchObject({ path: "human" });
     }
   });
 
@@ -168,17 +171,20 @@ describe("ship plan", () => {
 
   it("the expected ruleset arms auto-merge for a ticket the code owner or the App wrote", () => {
     for (const author of [
-      { is_bot: false, login: "alxbiermann" },
-      { is_bot: true, login: `app/${APP_SLUG}` },
+      authorOf({ is_bot: false, login: "alxbiermann" }),
+      authorOf({ is_bot: true, login: `app/${APP_SLUG}` }),
+      authorOf({ is_bot: false, login: "agent-login" }, { kind: "shared" }, () => "agent-login"),
     ]) {
-      const plan = shipPlan({ ...green, author: ticketAuthor(author), ruleset: fine });
+      const plan = shipPlan({ ...green, author, ruleset: fine });
       expect(plan).toMatchObject({ path: "merge", arm: true, reason: null });
     }
   });
 
   describe("ticket author", () => {
-    const stranger = ticketAuthor({ is_bot: false, login: "stranger" });
+    const stranger = authorOf({ is_bot: false, login: "stranger" });
     const reason = "#742 was written by @stranger, not by the code owner: a human merges";
+    const todos = (plan, hits) =>
+      ownerTodos({ plan, hits, opener: null, codeOwner: OWNER, afterMerge: [] });
 
     it("a stranger's ticket inside agentPaths takes the human path naming the author", () => {
       const repo = loadPolicy();
@@ -186,10 +192,10 @@ describe("ship plan", () => {
       expect(hits).toEqual([]);
       const plan = shipPlan({ ...green, hits, author: stranger });
       expect(plan).toEqual({ ...human, reason });
-      const todo = ownerTodos({ plan, hits, opener: null, codeOwner: OWNER, afterMerge: [] });
-      expect(todo[0]).toBe(
+      expect(todos(plan, hits)[0]).toBe(
         `Merge by hand ("Squash and merge" once the checks are green): ${reason}.`,
       );
+      expect(humanCancelReason(hits, plan.reason)).toBe(reason);
     });
 
     it("a stranger's ticket goes to a human before the check or the ruleset is read", () => {
@@ -197,23 +203,38 @@ describe("ship plan", () => {
       expect(plan).toEqual({ ...human, reason });
     });
 
-    it("names the author first, then the protected hits", () => {
+    it("names the author first, then the protected hits, in the reason and the to-dos", () => {
       const plan = shipPlan({ ...green, hits: [hit], author: stranger });
       expect(plan.reason).toBe(`${reason}\ntools/x.mjs ← tools/**`);
+      expect(todos(plan, [hit]).slice(2)).toEqual([
+        `${reason}.`,
+        "1 file needs a human: `tools/x.mjs` ← `tools/**`.",
+      ]);
+      const owned = shipPlan({ ...green, hits: [hit], author: OWNED });
+      expect(todos(owned, [hit]).slice(2)).toEqual([
+        "1 file needs a human: `tools/x.mjs` ← `tools/**`.",
+      ]);
     });
 
-    it("another bot, the App's login without is_bot and no author are not trusted", () => {
+    it("another bot, the App's login without is_bot, a stranger as ambient login, and no author are not trusted", () => {
       const cases = [
-        [{ is_bot: true, login: "app/dependabot" }, "@dependabot[bot]"],
-        [{ is_bot: false, login: `app/${APP_SLUG}` }, `@app/${APP_SLUG}`],
-        [null, "an unknown author"],
+        [authorOf({ is_bot: true, login: "app/dependabot" }), "@dependabot[bot]"],
+        [authorOf({ is_bot: false, login: `app/${APP_SLUG}` }), `@app/${APP_SLUG}`],
+        [authorOf({ login: "eve" }, { kind: "shared" }, () => "agent-login"), "@eve"],
+        [authorOf(null), "an unknown author"],
       ];
       for (const [author, who] of cases) {
-        const plan = shipPlan({ ...green, author: ticketAuthor(author), ruleset: fine });
+        const plan = shipPlan({ ...green, author, ruleset: fine });
         expect(plan.reason).toBe(
           `#742 was written by ${who}, not by the code owner: a human merges`,
         );
       }
+    });
+
+    it("a settling plan without the ticket author throws; a refusal needs none", () => {
+      const inputs = { hits: [], autoMerge: native, protectedCheck: "success", armed: false };
+      expect(() => shipPlan(inputs)).toThrow("the ticket's author is required");
+      expect(shipPlan({ ...inputs, refused: true })).toMatchObject({ path: "refuse" });
     });
   });
 
@@ -223,7 +244,7 @@ describe("ship plan", () => {
       { hits: [], autoMerge: native, protectedCheck: "failure" },
       { hits: [], autoMerge: { enabled: false, mode: "native" }, protectedCheck: "success" },
     ]) {
-      expect(shipPlan({ ...inputs, armed: false })).toMatchObject({
+      expect(shipPlan({ ...settling, ...inputs })).toMatchObject({
         path: "human",
         wait: "required",
       });
@@ -363,6 +384,7 @@ describe("ruleset by identity", () => {
   const expected = RULESET;
   const NOTE = APP_NOTE;
   const green = {
+    author: OWNED,
     hits: [],
     autoMerge: { enabled: true, mode: "native" },
     protectedCheck: "success",
