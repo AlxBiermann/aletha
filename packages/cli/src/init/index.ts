@@ -1,7 +1,10 @@
 import { Command } from "commander";
 import { initDetect } from "./detect.ts";
+import { pinnedCliHelp } from "./setup/inputs.ts";
 import type { InitOptions } from "./setup/inputs.ts";
 import { runInit } from "./setup/run.ts";
+import { runUpdate } from "./update/run.ts";
+import type { UpdateOptions } from "./update/run.ts";
 
 function print(code: number, out: readonly string[], err: readonly string[]): void {
   for (const line of out) console.log(line);
@@ -32,7 +35,7 @@ export function initCommand(): Command {
     )
     .option(
       "--cli <command line>",
-      "how the repository runs the aletha CLI, written into every file that calls it (default: the package manager's, such as `pnpm exec aletha`; required on a root without package.json)",
+      `how the repository runs the aletha CLI, written into every file that calls it (default: the package manager's, such as \`pnpm exec aletha\`; on a root without package.json ${pinnedCliHelp()})`,
     )
     .action((options: InitOptions) => {
       const { code, out, err } = runInit(options);
@@ -51,4 +54,35 @@ export function initCommand(): Command {
       print(code, code === 0 ? lines : [], code === 0 ? [] : lines);
     });
   return init;
+}
+
+/**
+ * `aletha update` (#581, #745): brings the files `aletha init` wrote from a template up to what
+ * this Aletha renders for the repository. It replaces what nobody changed, creates what is new,
+ * shows the difference for what was changed locally, and rewrites `.aletha/installed.json` last.
+ * With `--check` it writes nothing and exits 1 when a file is behind.
+ */
+export function updateCommand(): Command {
+  return new Command("update")
+    .description(
+      "bring the files aletha init wrote from a template up to what this aletha renders: replace what nobody changed, create what is new, show the difference for what was changed locally",
+    )
+    .option("--check", "write nothing; name each file's state and exit 1 when one is behind")
+    .option("--root <dir>", "the repository's root folder (default: the working directory)")
+    .option(
+      "--harness <names>",
+      "the harnesses whose hook files to update, separated by commas (default: those .aletha/installed.json records, else the detected ones)",
+    )
+    .option(
+      "--repo <owner/repo>",
+      "the repository on GitHub (default: the recorded one, else the one the git remote origin names)",
+    )
+    .option(
+      "--cli <command line>",
+      `how the repository runs the aletha CLI (default: the recorded one, else the package manager's; on a root without package.json ${pinnedCliHelp()})`,
+    )
+    .action((options: UpdateOptions) => {
+      const { code, out, err } = runUpdate(options);
+      print(code, out, err);
+    });
 }

@@ -148,28 +148,29 @@ describe("aletha init: one refusal leaves everything unwritten", () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
-  it("requires --cli on a root with no package.json, after printing its detection, writing nothing", () => {
-    const dir = mkdtempSync(join(SCRATCH, "cargo-"));
-    writeFileSync(join(dir, "Cargo.toml"), '[package]\nname = "app"\n');
-    const before = tree(dir);
-    const result = runInit({ root: dir, repo: "acme/shop", harness: ALL });
-    expect(result).toEqual({
-      code: 1,
-      out: [
-        "stack: none (no package.json)",
-        "package manager: none (no package.json)",
-        "typescript: no",
-        "build tools: cargo (Cargo.toml)",
-        "harness: none",
-        "ci: none",
-      ],
-      err: [
-        'init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"',
-        "init: nothing was written",
-      ],
-    });
-    expect(tree(dir)).toBe(before);
-  });
+  it.each([
+    ["not JSON", "{ not json", /^\(root\): not JSON: .+/],
+    [
+      "a hash md5:…",
+      `${JSON.stringify({
+        version: 1,
+        inputs: { cli: "npx aletha", harnesses: [], repo: null },
+        files: { "AGENTS.md": { written: null, rendered: `md5:${"0".repeat(32)}` } },
+      })}\n`,
+      /^files\["AGENTS\.md"\]\.rendered: expected sha256: and 64 lower-case hex digits/,
+    ],
+  ])(
+    "refuses an installed manifest that is %s, with the path and the fix",
+    (_kind, text, issue) => {
+      const lines = refusedRun(repo({ ".aletha/installed.json": text }));
+      expect(lines).toHaveLength(1);
+      const prefix = "init: .aletha/installed.json: ";
+      const suffix = "; correct the file or move it away, then run again";
+      expect(lines[0]?.startsWith(prefix)).toBe(true);
+      expect(lines[0]?.endsWith(suffix)).toBe(true);
+      expect(lines[0]?.slice(prefix.length, -suffix.length)).toMatch(issue);
+    },
+  );
 });
 
 describe("aletha init: writes stay below the root", () => {

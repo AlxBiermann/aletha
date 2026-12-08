@@ -84,7 +84,8 @@ per problem.
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect`. It copies each reference
 fixture under `fixtures/reference/` without its install and build output (`node_modules`, `dist`,
 `.next`) and asserts the exact six lines, the package manager line built from the fixture's own
-`packageManager` field. In a copy of `fixtures/init/detect/harnesses/` it asserts the four
+`packageManager` field. It runs `init --help` and asserts the `--cli` default on a root without
+package.json, `npx --yes aletha@<version>` with the version of `packages/cli/package.json`. In a copy of `fixtures/init/detect/harnesses/` it asserts the four
 harnesses, the workflow file and `npm (package-lock.json)`, and that the run left every path and
 every file's content as it was; then it adds a workflow file whose name holds a line break and a
 forged line, and asserts the refusal with the name escaped. In a copy of
@@ -101,6 +102,9 @@ manifest.
 
 ## Gotchas
 
+- `packages/cli/src/init/index.ts` also registers `aletha update` and `aletha update --check`
+  (feature map `update`), which read the detection fresh through `readRepoFacts` and
+  `detectRepo` on every run.
 - The reference fixtures carry a `pnpm-workspace.yaml` and no workspace packages; detection reads
   neither that file nor a `workspaces` key, so a real monorepo root with its framework in a
   workspace package prints `stack: node`.
@@ -120,8 +124,9 @@ manifest.
 - A fact names one entry per value: with `.claude` and `CLAUDE.md` both there, the line shows
   `.claude`, the first of the row.
 - `aletha init` without a subcommand is the setup itself (feature `init`, #468); it prints these
-  six lines first and writes files; on a root without `package.json` it prints them and needs
-  `--cli`. `init detect` stays the command that writes nothing, and its refusals keep the prefix
+  six lines first and writes files; on a root without `package.json` it writes the running CLI's
+  npm release `npx --yes aletha@<version>` unless `--cli` names another line (its `--cli` help
+  says so). `init detect` stays the command that writes nothing, and its refusals keep the prefix
   `init detect:` where the setup prints `init:`. On a folder with no manifest at all both print
   the same line, naming every manifest `init detect` knows.
 - Build tools are found by the names of the root's entries, whatever their kind: a folder named

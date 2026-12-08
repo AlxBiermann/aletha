@@ -477,36 +477,65 @@ function expectStage0RerunKeeps(repo) {
   console.log("ok\n");
 }
 
-/** A proof that prints `screenshot-1.png` is refused and leaves `evidence.json` as it was. */
-function expectAutoNumberedRefused(repo) {
+/**
+ * Proof `id` (`claim`, `command`) passes, `evidence artifacts <id>` is refused with `refusal`
+ * (the line after `evidence artifacts: `), and `evidence.json` stays as it was.
+ */
+function expectArtifactsRefused(repo, { id, claim, command, label, refusal }) {
   expectRun({
-    label: "a second proof prints an auto-numbered screenshot",
-    args: [
-      "evidence",
-      "run",
-      "P2",
-      "prints screenshot-1.png",
-      "--",
-      "node media/demo.mjs --auto-numbered",
-    ],
+    label: `a proof ${claim}`,
+    args: ["evidence", "run", id, claim, "--", command],
     cwd: repo,
     exit: 0,
   });
   const file = join(repo, ".aletha/evidence/1/evidence.json");
   const before = readFileSync(file, "utf8");
   expectRun({
-    label: "artifacts refuses the auto-numbered name",
-    args: ["evidence", "artifacts", "P2"],
+    label,
+    args: ["evidence", "artifacts", id],
     cwd: repo,
     exit: 1,
-    includes: [
-      `evidence artifacts: P2 prints screenshot ${MEDIA}/screenshot-1.png, an auto-numbered name`,
-    ],
+    includes: [`evidence artifacts: ${refusal}`],
   });
   if (readFileSync(file, "utf8") !== before) {
-    throw new DriveFailure("evidence artifacts P2: the refusal changed evidence.json");
+    throw new DriveFailure(`evidence artifacts ${id}: the refusal changed evidence.json`);
   }
   console.log("evidence.json: unchanged by the refusal\n");
+}
+
+const EVIDENCE_FOLDER_REFUSAL =
+  "the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder";
+
+/**
+ * A proof that prints `screenshot-1.png` is refused; so is one that prints a path inside the
+ * evidence folder in mixed case (`./.Aletha/Evidence/1/home.png`, normalised first; refused
+ * before the file is looked for, so it need not exist), and one whose path reaches the folder
+ * through a symlinked directory (`media/ev` → `../.aletha/evidence/media`, outside any bundle
+ * folder); each leaves `evidence.json` as it was.
+ */
+function expectArtifactRefusals(repo) {
+  expectArtifactsRefused(repo, {
+    id: "P2",
+    claim: "prints screenshot-1.png",
+    command: "node media/demo.mjs --auto-numbered",
+    label: "artifacts refuses the auto-numbered name",
+    refusal: `P2 prints screenshot ${MEDIA}/screenshot-1.png, an auto-numbered name`,
+  });
+  expectArtifactsRefused(repo, {
+    id: "P4",
+    claim: "prints a path in the evidence folder",
+    command: "echo 'artifact: screenshot ./.Aletha/Evidence/1/home.png'",
+    label: "artifacts refuses a path inside the evidence folder, in any case",
+    refusal: `P4 prints ./.Aletha/Evidence/1/home.png, inside ${EVIDENCE_FOLDER_REFUSAL}`,
+  });
+  expectArtifactsRefused(repo, {
+    id: "P5",
+    claim: "prints a path that reaches the evidence folder through a symlink",
+    command:
+      "mkdir -p .aletha/evidence/media && printf x > .aletha/evidence/media/home.png && ln -sfn ../.aletha/evidence/media media/ev && echo 'artifact: screenshot media/ev/home.png'",
+    label: "artifacts refuses a path that resolves into the evidence folder through a symlink",
+    refusal: `P5 prints screenshot media/ev/home.png, which resolves through a symbolic link inside ${EVIDENCE_FOLDER_REFUSAL}`,
+  });
 }
 
 /** The exact output of `evidence artifacts P1` for the media proof's three files. */
@@ -553,7 +582,10 @@ function expectProductKeepsAndRunDrops(repo) {
   console.log("");
 }
 
-/** The media proof's files become P1's `artifacts`, which both writers keep; numbered names fail. */
+/**
+ * The media proof's files become P1's `artifacts`, which both writers keep; numbered names and
+ * paths inside the evidence folder fail.
+ */
 function driveEvidenceArtifacts(repo, prefix) {
   prepareMediaRepo(repo, prefix);
   expectRun({
@@ -578,7 +610,7 @@ function driveEvidenceArtifacts(repo, prefix) {
   console.log("tools/lib/evidence-bundle.mjs: reads P1's artifacts as written\n");
   expectStage0RerunKeeps(repo);
   expectProductKeepsAndRunDrops(repo);
-  expectAutoNumberedRefused(repo);
+  expectArtifactRefusals(repo);
 }
 
 const PAGE = ".aletha/.cache/evidence/1/evidence-1.html";

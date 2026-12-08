@@ -1,5 +1,6 @@
 // Driver of features/init.md: `aletha init`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
@@ -10,13 +11,14 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import {
   BIN,
   DriveFailure,
   ENV,
   FIXTURES,
   OWNER_MARKER,
+  ROOT,
   git,
   initRepo,
   makeTempDir,
@@ -49,6 +51,8 @@ const POLICY = ".aletha/policy.json";
 const SETTINGS = ".claude/settings.json";
 const WORKFLOW = ".github/workflows/aletha.yml";
 const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
+const MANIFEST = ".aletha/installed.json";
+const GENERATOR = ".agents/skills/create-verification-skill";
 const CREATED = [
   ".agents/skills/create-verification-skill",
   ".claude/skills",
@@ -62,6 +66,7 @@ const CREATED = [
   "eslint.config.ratchet.mjs",
   "AGENTS.md",
   ".gitignore",
+  MANIFEST,
 ];
 /** The `hooks:` lines of a run over every harness, between the paths and the counts. */
 const HOOK_LINES = [
@@ -91,7 +96,7 @@ function run(label, args, cwd) {
   });
   if (result.error) throw result.error;
   const out = result.stdout + result.stderr;
-  const shown = args.map((arg) => (arg === CLI ? `"${arg}"` : arg)).join(" ");
+  const shown = args.map((arg) => (arg.includes(" ") ? `"${arg}"` : arg)).join(" ");
   console.log(masked(`## ${label}\n$ aletha ${shown}   (cwd: temp repository)`));
   process.stdout.write(masked(out));
   console.log(`exit ${result.status}`);
@@ -167,6 +172,47 @@ function driveSetup(name, stack, dir) {
     exit: 0,
     includes: ["skills ok: 1 skill(s)\n"],
   });
+  expectManifest(name, dir, {
+    inputs: { cli: CLI, harnesses: ["claude", "omp", "cursor", "codex"], repo: `acme/${name}` },
+    templated: [POLICY, ".aletha/gate.json", "eslint.config.ratchet.mjs", "AGENTS.md"],
+  });
+}
+
+/** `sha256:` and the hex SHA-256 of the file's bytes, as `.aletha/installed.json` records it. */
+const hashOnDisk = (dir, path) =>
+  `sha256:${createHash("sha256")
+    .update(readFileSync(join(dir, path)))
+    .digest("hex")}`;
+
+/**
+ * Fails the drive unless `.aletha/installed.json` holds the run's `inputs` and an entry for each
+ * file of the generator skill and each of `templated`, and nothing else, each entry's `written`
+ * and `rendered` the SHA-256 of the file on disk.
+ */
+function expectManifest(label, dir, { inputs, templated }) {
+  const { inputs: recorded, files } = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8"));
+  const skill = readdirSync(join(dir, GENERATOR), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"));
+  const expected = [...skill, ...templated].sort();
+  const paths = Object.keys(files).sort();
+  const stale = paths.filter(
+    (path) =>
+      files[path].written !== hashOnDisk(dir, path) || files[path].rendered !== files[path].written,
+  );
+  console.log(
+    `## ${label}: ${MANIFEST}\ninputs: ${masked(JSON.stringify(recorded))}\nfiles: ${paths.join(", ")}`,
+  );
+  if (
+    JSON.stringify(recorded) !== JSON.stringify(inputs) ||
+    paths.join() !== expected.join() ||
+    stale.length > 0
+  ) {
+    throw new DriveFailure(
+      `${label}: ${MANIFEST} records ${masked(JSON.stringify(recorded))} and ${paths.join()}; expected ${masked(JSON.stringify(inputs))} and ${expected.join()}, each with the file's hash; wrong hash: ${stale.join()}`,
+    );
+  }
+  console.log("ok: each entry holds the SHA-256 of the file on disk\n");
 }
 
 /** The written gate config is accepted: two rows green at once, the map rows red until a skill exists. */
@@ -318,7 +364,7 @@ function driveEditHooks(name, dir) {
  * claude`, and the omp module's `START_COMMAND` with its `session_start` and `session_switch`
  * handlers.
  */
-function expectStartHooks(name, dir) {
+function expectStartHooks(name, dir, cli = CLI) {
   const { hooks } = JSON.parse(readFileSync(join(dir, SETTINGS), "utf8"));
   const group = hooks.SessionStart?.at(-1);
   const handler = group?.hooks?.[0];
@@ -330,8 +376,8 @@ function expectStartHooks(name, dir) {
   ];
   console.log(masked(`## ${name}: both hook files hold the start hook\n${lines.join("\n")}`));
   const expected = [
-    `${SETTINGS} SessionStart (matcher none, timeout 30): ${CLI} hook start --harness claude`,
-    `const START_COMMAND = ${JSON.stringify(`${CLI} hook start --harness omp`)};`,
+    `${SETTINGS} SessionStart (matcher none, timeout 30): ${cli} hook start --harness claude`,
+    `const START_COMMAND = ${JSON.stringify(`${cli} hook start --harness omp`)};`,
     '  pi.on("session_start", (_event, ctx) => {',
     '  pi.on("session_switch", (_event, ctx) => {',
   ];
@@ -383,7 +429,7 @@ function driveExisting() {
         `updated: ${SETTINGS}\n`,
         `created: ${WORKFLOW}\n`,
         "kept: AGENTS.md\n",
-        "init: 8 created, 1 updated, 1 kept\n",
+        "init: 9 created, 1 updated, 1 kept\n",
         "AGENTS.md is yours and was not touched. Add this to it:\n\n   ## The gate\n",
       ],
     },
@@ -411,6 +457,55 @@ function driveExisting() {
     throw new DriveFailure(`${WORKFLOW} differs from the output of gate workflow`);
   }
   console.log("ok\n");
+  driveManifestRuns(dir);
+}
+
+/**
+ * On the repository of `driveExisting`: the manifest has no entry for the kept `AGENTS.md`; a run
+ * that adds a harness reports it `updated` with the harness added and no new entry; a manifest
+ * that is not JSON or holds an `md5:` hash stops the run with nothing written.
+ */
+function driveManifestRuns(dir) {
+  const templated = [POLICY, ".aletha/gate.json", "eslint.config.ratchet.mjs", WORKFLOW];
+  const inputs = { cli: CLI, harnesses: ["claude"], repo: "acme/next" };
+  expectManifest("existing files", dir, { inputs, templated });
+  expect(
+    "one more harness: its hook file created, the manifest updated",
+    initArgs("next", ["--harness", "claude,cursor"]),
+    dir,
+    {
+      exit: 0,
+      includes: [
+        "created: .cursor/hooks.json\n",
+        `updated: ${MANIFEST}\n`,
+        "init: 1 created, 1 updated, ",
+      ],
+    },
+  );
+  expectManifest("one more harness", dir, {
+    inputs: { ...inputs, harnesses: ["claude", "cursor"] },
+    templated,
+  });
+  const md5 = readFileSync(join(dir, MANIFEST), "utf8").replace(/"sha256:[0-9a-f]{64}"/, '"md5:0"');
+  for (const [label, text, issue] of [
+    ["is not JSON", "{ not json", "(root): not JSON: "],
+    ["holds an md5: hash", md5, `files[".agents/skills/create-verification-skill/SKILL.md"].`],
+  ]) {
+    writeFileSync(join(dir, MANIFEST), text);
+    const before = listing(dir);
+    const out = expect(`a manifest that ${label} stops the run`, initArgs("next"), dir, {
+      exit: 1,
+      includes: [`init: ${MANIFEST}: ${issue}`, "init: nothing was written\n"],
+    });
+    const line = out.split("\n").find((entry) => entry.startsWith(`init: ${MANIFEST}: `));
+    if (
+      !line?.endsWith("; correct the file or move it away, then run again") ||
+      listing(dir) !== before ||
+      readFileSync(join(dir, MANIFEST), "utf8") !== text
+    ) {
+      throw new DriveFailure(`a manifest that ${label}: no fix named, or something was written`);
+    }
+  }
 }
 
 /** Every path below `dir` but `.git`: what a refused run leaves as it was. */
@@ -486,6 +581,7 @@ const CARGO_CREATED = [
   WORKFLOW,
   "AGENTS.md",
   ".gitignore",
+  MANIFEST,
 ];
 
 /** Fails the drive unless `dir` holds no ratchet config, `text` names no ESLint or baseline. */
@@ -496,10 +592,14 @@ function expectNoRatchet(label, dir, text) {
   }
 }
 
+/** What `init` writes as the CLI on a root without package.json: this checkout's npm release. */
+const PINNED = `npx --yes aletha@${JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8")).version}`;
+
 /**
- * A Cargo root (with `Cargo.lock`) without package.json: without `--cli` its six detection lines,
- * then the refusal, nothing written. With `--cli` it is set up: the cargo row and the built-ins,
- * no ratchet, a workflow with the Rust toolchain and no npm install; a second run keeps every path.
+ * A Cargo root (with `Cargo.lock`) without package.json: a bad `--repo` is refused after its six
+ * detection lines, nothing written. Without `--cli` it is set up with this aletha's npm release
+ * pinned as the CLI: the cargo row and the built-ins, no ratchet, a workflow with the Rust
+ * toolchain and no npm install; a second run keeps every path.
  */
 function driveCargoRoot() {
   const dir = makeTempDir();
@@ -509,14 +609,6 @@ function driveCargoRoot() {
   writeFileSync(join(dir, "Cargo.lock"), "version = 4\n");
   const before = listing(dir);
   const args = ["init", "--repo", "acme/crate", "--harness", "claude,codex,omp"];
-  expect("a Cargo root without package.json and without --cli is refused", args, dir, {
-    exit: 1,
-    includes: [
-      CARGO_DETECTION,
-      'init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"\ninit: nothing was written\n',
-    ],
-  });
-  if (listing(dir) !== before) throw new DriveFailure("the refused Cargo run wrote something");
   expect(
     "a --repo that is no <owner>/<repo>: the detection, the option's line, nothing written",
     ["init", "--repo", "crate", "--cli", CLI],
@@ -530,12 +622,12 @@ function driveCargoRoot() {
     },
   );
   if (listing(dir) !== before) throw new DriveFailure("the refused --repo run wrote something");
-  const out = expect("with --cli the Cargo root is set up", [...args, "--cli", CLI], dir, {
+  const out = expect("without --cli the Cargo root is set up, pinning this release", args, dir, {
     exit: 0,
     includes: [
       CARGO_DETECTION,
       `${CARGO_CREATED.map((path) => `created: ${path}`).join("\n")}\n`,
-      "init: 11 created, 0 updated, 0 kept\n",
+      "init: 12 created, 0 updated, 0 kept\n",
       "hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files\n",
       "hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files\n",
     ],
@@ -546,14 +638,23 @@ function driveCargoRoot() {
   if (rows !== "cargo-test=cargo test --locked, skills, corrections, feature-map, map-drift") {
     throw new DriveFailure(`Cargo root: unexpected rows ${rows}`);
   }
-  expectCargoWorkflow(dir);
-  if (readFileSync(join(dir, SETTINGS), "utf8").includes("hook edit")) {
+  expectCargoWorkflow(dir, PINNED);
+  const settings = readFileSync(join(dir, SETTINGS), "utf8");
+  if (!settings.includes(`${PINNED} hook stop --harness claude`)) {
+    throw new DriveFailure(`Claude Code's stop hook does not run ${PINNED}`);
+  }
+  console.log(`ok: ${SETTINGS} runs ${PINNED} hook stop --harness claude\n`);
+  if (settings.includes("hook edit")) {
     throw new DriveFailure("Claude Code got an edit hook that runs no row");
   }
   if (/EDIT_COMMAND|hook edit|tool_result/.test(readFileSync(join(dir, OMP_HOOK), "utf8"))) {
     throw new DriveFailure("the omp module got an edit handler that runs no row");
   }
-  expectStartHooks("Cargo root", dir);
+  expectStartHooks("Cargo root", dir, PINNED);
+  expectManifest("Cargo root", dir, {
+    inputs: { cli: PINNED, harnesses: ["claude", "omp", "codex"], repo: "acme/crate" },
+    templated: [POLICY, ".aletha/gate.json", WORKFLOW, "AGENTS.md"],
+  });
   expectNoRatchet(
     "Cargo root",
     dir,
@@ -569,9 +670,9 @@ function driveCargoRoot() {
       includes: ["gate: GREEN\n"],
     },
   );
-  expect("a second run keeps every path", [...args, "--cli", CLI], dir, {
+  expect("a second run keeps every path", args, dir, {
     exit: 0,
-    includes: ["init: 0 created, 0 updated, 11 kept\n"],
+    includes: ["init: 0 created, 0 updated, 12 kept\n"],
   });
 }
 
@@ -579,7 +680,7 @@ function driveCargoRoot() {
  * The workflow of the Cargo root: the Rust toolchain set up and `cargo fetch --locked` in `pr/`,
  * no npm install, and the same text as `gate workflow --root .` prints there.
  */
-function expectCargoWorkflow(dir) {
+function expectCargoWorkflow(dir, cli) {
   const workflow = readFileSync(join(dir, WORKFLOW), "utf8");
   const fetch =
     "- name: Install pr/ (cargo)\n        working-directory: pr\n        run: cargo fetch --locked\n";
@@ -594,7 +695,7 @@ function expectCargoWorkflow(dir) {
   }
   const rendered = run(
     "the Cargo root's workflow is what gate workflow --root . renders there",
-    ["gate", "workflow", "--cli", CLI, "--root", "."],
+    ["gate", "workflow", "--cli", cli, "--root", "."],
     dir,
   );
   if (rendered.code !== 0 || rendered.out !== workflow) {

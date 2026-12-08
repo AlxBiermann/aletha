@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 773,
+  "hash": "d17f71a3f839a516dcbfdc9ffe5b5c32a7d1034bae8a8ca90eec4cd34d6c93ad",
+  "criteria": "- [ ] **P1** A printed path inside `.aletha/evidence/` is refused, one under `.aletha/.cache/drive/` is planned: `pnpm exec vitest run --config vitest.config.ts packages/core/src/evidence-artifacts.test.ts -t \"evidence folder\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The `evidence` driver passes with the refusal case: `node .agents/skills/verify-aletha/scripts/drive.mjs evidence` exits 0.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

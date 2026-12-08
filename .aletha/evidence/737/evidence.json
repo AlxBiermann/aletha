@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 737,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "a differing live fork PR approval policy is one difference line, and --apply writes the expected section with one PUT to actions/permissions/fork-pr-contributor-approval, then is in sync",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/setup/github.test.mjs -t 'fork pull request approval'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/737/P1.txt",
+      "sourceHash": "6f5f2b27a8d8326658e290e3a5d48db48b2e7404b8336a0f054308b5ae7f9e4f",
+      "changeHash": "31438afbb359e9cd215b92e1dd15160e1a026a6551573c9ac7a84f67b345dc5a"
+    },
+    {
+      "id": "P2",
+      "claim": "parseRepoSettings refuses an unknown approval_policy and a missing fork_pr_approval section, naming the key",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/setup/github.test.mjs -t parseRepoSettings",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/737/P2.txt",
+      "sourceHash": "6f5f2b27a8d8326658e290e3a5d48db48b2e7404b8336a0f054308b5ae7f9e4f",
+      "changeHash": "31438afbb359e9cd215b92e1dd15160e1a026a6551573c9ac7a84f67b345dc5a"
+    },
+    {
+      "id": "P3",
+      "claim": "the expected settings with the fork_pr_approval section pass the offline check",
+      "command": "node tools/setup/github.mjs --offline-check",
+      "expectExit": 0,
+      "expectOutput": "^setup: expected files ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/737/P3.txt",
+      "sourceHash": "6f5f2b27a8d8326658e290e3a5d48db48b2e7404b8336a0f054308b5ae7f9e4f",
+      "changeHash": "31438afbb359e9cd215b92e1dd15160e1a026a6551573c9ac7a84f67b345dc5a"
+    },
+    {
+      "id": "P4",
+      "claim": "the ruleset doc names the fork-pr-contributor-approval endpoint",
+      "command": "grep -q fork-pr-contributor-approval docs/architecture/ruleset.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/737/P4.txt",
+      "sourceHash": "6f5f2b27a8d8326658e290e3a5d48db48b2e7404b8336a0f054308b5ae7f9e4f",
+      "changeHash": "31438afbb359e9cd215b92e1dd15160e1a026a6551573c9ac7a84f67b345dc5a"
+    },
+    {
+      "id": "P5",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/737/P5.txt",
+      "sourceHash": "6f5f2b27a8d8326658e290e3a5d48db48b2e7404b8336a0f054308b5ae7f9e4f",
+      "changeHash": "31438afbb359e9cd215b92e1dd15160e1a026a6551573c9ac7a84f67b345dc5a"
+    }
+  ]
+}

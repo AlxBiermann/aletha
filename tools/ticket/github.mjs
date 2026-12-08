@@ -209,19 +209,38 @@ export const ambientGh = (args, opts = {}) => gh(args, { ...opts, ambient: true 
 export const ambientGhOk = (args) => ghOk(args, { ambient: true });
 export const ambientGhJson = (args) => ghJson(args, { ambient: true });
 
-/** Issue `n` of `repo`; `comments` adds its comments (oldest first). */
+/**
+ * Issue `n` of `repo`; `comments` adds its comments (oldest first). Their authors carry no bot
+ * flag (an App's bot shows as its plain slug, a login any user may register): to trust a comment
+ * by its author, read it through `issueComments`.
+ */
 export function fetchIssue(repo, n, { comments = false } = {}) {
   const fields = comments ? `${ISSUE_FIELDS},comments` : ISSUE_FIELDS;
   return ghJson(["issue", "view", String(n), "-R", repo, "--json", fields]);
 }
 
 /**
- * Every open issue of `repo` as a map number → `{ number, title, state, body }`, in one call
- * (`next` and `start` read the Scopes of the tickets in flight from it); refuses at
- * `BODIES_LIMIT`, as the label tracker does.
+ * The comments of issue `n` of `repo`, oldest first, as REST names their authors:
+ * `{ user: { login, type }, body }`, an App's bot `<slug>[bot]` with `type` `Bot`, a login no user
+ * account can have. `gh issue view --json comments` names the App's bot `<slug>` without a bot
+ * flag, a login any user may register.
+ */
+export function issueComments(repo, n) {
+  const jq = ".[] | {user: {login: .user.login, type: .user.type}, body}";
+  const args = ["api", "--paginate", `repos/${repo}/issues/${n}/comments?per_page=100`, "--jq", jq];
+  return ghOk(args)
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => parseGhJson(args, line));
+}
+
+/**
+ * Every open issue of `repo` as a map number → `{ number, title, state, body, author }`, in one
+ * call (`next` and `start` read the Scopes of the tickets in flight from it, `next` the authors of
+ * the Ready ones); refuses at `BODIES_LIMIT`, as the label tracker does.
  */
 export function openIssueBodies(repo) {
-  const fields = "number,title,state,body";
+  const fields = "number,title,state,body,author";
   const args = ["issue", "list", "-R", repo, "--state", "open", "--json", fields];
   const list = ghJson([...args, "--limit", String(BODIES_LIMIT)]);
   if (list.length >= BODIES_LIMIT) {
@@ -301,18 +320,39 @@ export function fetchRelated(board, refs) {
 }
 
 /**
+ * The login of `issue`'s author (`author` in `gh` JSON, `user` in REST) in REST's spelling, or null
+ * without one: `gh` JSON names an App's bot `{ is_bot: true, login: "app/<slug>" }`, REST
+ * `<slug>[bot]`, a login no user can have.
+ */
+export function authorLogin(issue) {
+  const author = issue.author ?? issue.user ?? null;
+  const login = author?.login;
+  if (typeof login !== "string") return null;
+  return author.is_bot === true && login.startsWith("app/") ? `${login.slice(4)}[bot]` : login;
+}
+
+/**
+ * Whether `issue`'s author has one of `logins` (`overlapAuthors`: the code owner and the acting
+ * identity), compared without case; `<slug>[bot]` matches `gh` JSON's App spelling too. A missing
+ * author is untrusted: a label anyone set counts for nothing, the author decides.
+ */
+export function trustedAuthor(issue, logins) {
+  const login = authorLogin(issue)?.toLowerCase();
+  return login !== undefined && logins.some((trusted) => trusted.toLowerCase() === login);
+}
+
+/**
  * Whether `issue` is a `main-red` ticket CI filed: it has the label and its author is the Actions
- * bot (`gh` JSON: `author: { is_bot: true, login: "app/github-actions" }`; REST: login
- * `github-actions[bot]`, a login no user can have). A label anyone set counts for nothing.
+ * bot (`authorLogin` `github-actions[bot]`). A label anyone set counts for nothing.
  */
 export function trustedMainRed(issue) {
-  if (!hasLabel(issue, "main-red")) return false;
-  const author = issue.author ?? issue.user ?? null;
-  if (typeof author !== "object" || author === null) return false;
-  return (
-    (author.is_bot === true && author.login === "app/github-actions") ||
-    author.login === "github-actions[bot]"
-  );
+  return hasLabel(issue, "main-red") && authorLogin(issue) === "github-actions[bot]";
+}
+
+/** The login the ambient `gh` acts as (the shared identity), or null when it cannot be read. */
+export function ambientLogin() {
+  const result = gh(["api", "user", "--jq", ".login"]);
+  return result.code === 0 ? result.stdout.trim() || null : null;
 }
 
 /** Paths from `git status --porcelain=v1 -z` (both sides of renames and copies). */

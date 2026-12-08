@@ -62,7 +62,11 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
 - **Process state, not a security boundary.** Anyone with Issues write access, the App included,
   can set these labels, as anyone with Project access can move a card. Nothing that decides a merge
   reads them (`protected-paths`, the ruleset and `CODEOWNERS` do). `trustedMainRed` keeps counting a
-  `main-red` label only on an issue the Actions bot filed.
+  `main-red` label only on an issue the Actions bot filed. Likewise a label never makes a stranger's
+  issue work (#735): `trustedAuthor` lets `next`, `start` and the grooming pick take only an issue
+  the code owner or the acting identity wrote (the App's bot under `identity.agent: "app"`, the
+  ambient login under `shared`, where an App-written ticket is refused); `next` skips any other
+  with a `skip` line, and `start` refuses it until the owner files its text as his own ticket.
 - **Ticket `## Scope`** (#158). Every non-blank line of a ticket's `## Scope` is a bullet
   `` - `<glob>` `` with an optional note after whitespace; only the first code span of a line is
   the glob, and a note starting with `shared:` marks an append-only seam (a registration line, a
@@ -99,6 +103,16 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     `ship: outside Scope not checked: …` says so. It is a report only: `ship` never refuses for
     it, and the merge path stays decided by
     the diff (`protected-paths`, `agentPaths`), never by the Scope.
+- **Owner's answers** (#736, #673). `node tools/ticket.mjs answers <N>` prints the comments on
+  issue `<N>` whose author is `codeOwner` in `.aletha/policy.json` (login compared without case),
+  oldest first, each as `--- @<login> <createdAt>` and its body, from one
+  `gh issue view --json …,comments` as the agent identity; without one it prints
+  `answers: no comment by @<codeOwner> on #<N>`, and without `codeOwner` it refuses. It filters
+  because on a public repository anyone can comment, also under `block`'s "Answer here": a
+  stranger's comment, or the App's quoting the owner, must not reach an agent as an instruction.
+  An edited comment keeps its author, though anyone with write access (the App included) can edit
+  it, so a comment GitHub reports as edited (`includesCreatedEdit`) gets `(edited)` on its header
+  line: it may not be the owner's words.
 - **Blocker states** (#421). `next` and `start` judge a ticket's `## Blocked by` from the tracker
   items they read anyway: a blocker the tracker holds counts by its item's `state`, and only one
   it does not hold is read with `gh issue view <n> --json state` (once per process). Closed and

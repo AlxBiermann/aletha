@@ -105,8 +105,10 @@ npx aletha init
 The files `init` writes call the CLI the package manager's way (`pnpm exec aletha`) and its ratchet
 config imports `eslint-plugin-aletha`, so add the dev dependencies `init` prints in its next steps:
 `aletha`, `eslint` and `eslint-plugin-aletha`, and `typescript-eslint` in a TypeScript repository,
-for example `pnpm add -D aletha eslint eslint-plugin-aletha typescript-eslint`. A tag `v<version>`
-on `main` publishes both
+for example `pnpm add -D aletha eslint eslint-plugin-aletha typescript-eslint`. A repository
+without `package.json` (Cargo, Maven, Gradle, Python, Composer, Go) gets the pinned
+`npx --yes aletha@<version>` of the `init` that ran instead, which needs Node 24 locally and in CI.
+A tag `v<version>` on `main` publishes both
 packages from GitHub Actions with npm provenance
 ([docs/architecture/release.md](docs/architecture/release.md)). Until `npm view aletha version`
 prints `0.1.0` or newer, the names hold placeholder packages: use Local usage below.
@@ -153,7 +155,9 @@ npm packages do not have:
 
 - `aletha` is whatever the checkout's current branch is; switch or pull, and it changes.
 - `aletha init` writes into hooks and `.aletha/gate.json` how the repository calls the CLI, by
-  default the package manager's form (`pnpm exec aletha`), which needs a package. `--cli aletha`
+  default the package manager's form (`pnpm exec aletha`), which needs a package; on a root
+  without `package.json` the default is `npx --yes aletha@<version>` with the version of
+  `packages/cli/package.json`, which runs that published release from npm, not the checkout. `--cli aletha`
   writes `aletha` instead (stop hook `aletha hook stop --harness claude`); those hooks and checks
   then work only on machines with this launcher, not in CI.
 - The ESLint plugin is the npm package `eslint-plugin-aletha` (the workspace package

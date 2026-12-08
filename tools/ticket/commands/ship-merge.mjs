@@ -19,9 +19,11 @@ import {
   ArmedRefusal,
   MergeRefusal,
   Refusal,
+  ambientLogin,
   gh,
   git,
   gitOk,
+  issueComments,
   mergePr,
   readLiveRuleset,
   tail,
@@ -140,15 +142,9 @@ function settlePlan(inputs, repo, head, kind) {
   return plan;
 }
 
-/** The login the ambient `gh` acts as (the shared identity), or null when it cannot be read. */
-function ambientLogin() {
-  const result = gh(["api", "user", "--jq", ".login"]);
-  return result.code === 0 ? result.stdout.trim() || null : null;
-}
-
 /** The owner's to-do of an `--allow-overlap` start (null: none); reads a login only for one. */
-function shipOverlapTodo({ issue, facts, policy }) {
-  const comments = issue.comments ?? [];
+function shipOverlapTodo({ repo, n, facts, policy }) {
+  const comments = issueComments(repo, n);
   if (!comments.some((comment) => (comment.body ?? "").startsWith(OVERLAP_COMMENT))) return null;
   return overlapTodo(comments, overlapAuthors(facts, policy.codeOwner, ambientLogin));
 }

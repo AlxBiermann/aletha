@@ -66,7 +66,9 @@
     `pnpm exec eslint --config eslint.config.ratchet.js` by hand falls back to the config's own
     checkout's bundle. Never `packages/eslint-plugin/src`: a rule changed there reaches this
     repo's ratchet only through a promote PR. A new timer is red with the rule's message and
-    its fix text under the count.
+    its fix text under the count. `"aletha/no-swallowed-catch": "off"` sits on its own line
+    too (#767): a promote PR does not change this config, so the rule would arrive with its
+    existing violations and turn `main` red; #769 turns it on and admits its counts.
   - **The `test` preset (#380).** Vitest's test files (`packages/*/src/**/*.test.ts` and
     `tools/**/*.test.mjs`, the globs of `vitest.config.ts`) have their own entry with only
     `configs.test`'s rules from the same bundle: `aletha/no-flake-workarounds` (no `skip`,
@@ -97,6 +99,20 @@
     two timers first (#283 tracks the general case). #380 is the first PR that admits existing
     violations with a judge on `main` that already passes `--admit-new-rules`: that PR is the
     admission, and the owner's merge of its protected config change is the approval.
+    A known rule whose scope or threshold changes (`max-lines` for test files, #613) cannot
+    enter that way: every new count is a grown known rule.
+    `ratchet update --admit-from <eslint json>` and
+    `ratchet check --base <ref> --admit-from <eslint json>` (#781) take the ESLint
+    report of the same tree linted with the previous config and admit, per file and rule, only
+    what the config change adds: a rise of at most `max(0, now − before)` counts, and for a
+    measured rule the values `now` holds that `before` lacks (the rest of the list is compared
+    as always). A rise both runs report is the code's and is refused. Each admission is named
+    (`admitted by the config change: <file>: <rule> <old> → <new>`, under `check --base` with
+    the prefix `ratchet base: `). It excludes `--admit-new-rules`, `--files`, `--init`,
+    `--measure` and `--sarif` (the previous config's run covers ESLint only). The pure split is
+    `packages/core/src/baseline-admit.ts`, the CLI wiring `packages/cli/src/ratchet/admit.ts`;
+    `ratchet.mjs` does not pass it yet (#782 adds the second ESLint run with the merge base's
+    config).
   - A branch behind `main` whose baseline is above `main`'s for entries it did not touch (`main`
     lowered them) is red until it merges `origin/main`, as `ship` does first. A judged tree
     without the baseline is red; when `origin/main` has one the output says to merge it (a
