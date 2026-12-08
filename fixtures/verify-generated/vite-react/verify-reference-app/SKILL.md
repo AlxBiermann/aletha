@@ -64,8 +64,8 @@ asserting `Errors: 0`. Features: `counter`, `todos`, `dark-mode`.
 
 ## Evidence
 
-Capture a drive as a proof with `aletha evidence run …`, for example
-`aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`.
+Capture a drive as a proof, then register the files it wrote (each with a fixed `--name`):
+`aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`, then `aletha evidence artifacts P1`.
 
 Besides the transcript on standard output, each drive leaves its files in the session's output
 directory `.aletha/.cache/drive/verify-reference-app-<feature>/` at the top of this git

@@ -153,7 +153,10 @@ followed.
   `verify-aletha` skill, whose `reference-*` drivers drive the same apps. The folder it wrote is
   then committed here byte for byte and never edited: where the generator's text leads wrong, the
   template under `packages/cli/src/verify-skill/template/create-verification-skill/` is fixed and
-  the skill generated again. It sits beside the fixture, not inside (**No Aletha hints inside**),
+  the skill generated again. One exception (#770): when the template's Evidence section changes the
+  commands it names (the `aletha evidence run` then `aletha evidence artifacts` pair of #766), the
+  committed `SKILL.md` files take the new commands by hand, since no run record binds `SKILL.md`.
+  It sits beside the fixture, not inside (**No Aletha hints inside**),
   holds no protected name, and its maps' `covers` are relative to the fixture's root, so
   `gate:feature-map` and `gate:map-drift` do not read them. `format` does not read them either
   (#506): `fixtures/verify-generated` is in `.prettierignore`, because the generator runs the
