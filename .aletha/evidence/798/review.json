@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 798,
+  "reviewer": "omp task Review798",
+  "changedHash": "3bc9915e53ea728a073b46ec8ce05a9616c45f3e06c9f96b631c16b45549b056",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/798/summary.md",
+      "line": 30,
+      "summary": "Under \"Risks and deviations\" the summary does not say that a root with `@angular/core` next to `vite` and `react` (for example an Nx monorepo with Angular and React apps) used to be `vite-react` and got the `react` preset, and is now `angular` with only `node` (because `presetsForStack(\"angular\")` returns `[]`), so its React code loses the react rules until the Angular preset lands; add that risk, or ask the owner to confirm this row order is wanted for mixed monorepos.",
+      "resolution": "fixed"
+    }
+  ]
+}
