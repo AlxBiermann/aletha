@@ -1,7 +1,6 @@
 import {
   INSTALLED_PATH,
   InstalledError,
-  PolicyError,
   detectRepo,
   onOneLine,
   parsePolicy,
@@ -12,6 +11,7 @@ import { readRepoFacts } from "../detect.ts";
 import { inspect, subfolders } from "../setup/files.ts";
 import { resolveInputs } from "../setup/inputs.ts";
 import type { InitInputs, InitOptions } from "../setup/inputs.ts";
+import { policyProblems } from "../setup/plan.ts";
 import { POLICY_PATH, REPO_UNKNOWN } from "../setup/render.ts";
 import { SKILLS, VERIFY_SKILL } from "../setup/steps.ts";
 import { pathStates } from "./states.ts";
@@ -127,18 +127,17 @@ function report(states: readonly PathState[], verifyLines: readonly string[]): U
 
 /**
  * The repository the policy renders with: the input, else the `board.repo` of the policy that is
- * there, as `init` keeps that policy without a known repository. Null when neither names one.
+ * there, as `init` keeps that policy without a known repository. Without either, the lines `init`
+ * refuses the policy path with: `pass --repo` when it is absent, else the entry's problem or the
+ * reader's issues.
  */
-function policyRepo(root: string, inputs: InitInputs): string | null {
+function policyRepo(root: string, inputs: InitInputs): string | readonly string[] {
   if (inputs.repo !== null) return inputs.repo;
+  const problems = policyProblems(root, inputs);
+  if (problems.length > 0) return problems;
   const entry = inspect(root, POLICY_PATH);
-  if (entry.kind !== "file") return null;
-  try {
-    return parsePolicy(JSON.parse(entry.text)).board.repo;
-  } catch (error) {
-    if (error instanceof SyntaxError || error instanceof PolicyError) return null;
-    throw error;
-  }
+  if (entry.kind !== "file") return [`${POLICY_PATH}: ${REPO_UNKNOWN}`];
+  return parsePolicy(JSON.parse(entry.text)).board.repo;
 }
 
 /**
@@ -153,7 +152,7 @@ export function runUpdate(options: InitOptions): UpdateResult {
   const inputs = inputsFor(options, root, manifest);
   if ("code" in inputs) return inputs;
   const repo = policyRepo(root, inputs);
-  if (repo === null) return refused([`${POLICY_PATH}: ${REPO_UNKNOWN}`]);
+  if (typeof repo !== "string") return refused(repo);
   const checked = pathStates(root, { ...inputs, repo }, manifest);
   if ("problems" in checked) return refused(checked.problems);
   return report(checked.states, verifySkillLines(root, inputs.cli));

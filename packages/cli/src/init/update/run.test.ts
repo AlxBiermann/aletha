@@ -185,6 +185,47 @@ describe("aletha update --check", () => {
     expect(result.code).toBe(0);
   });
 
+  it("names a folder and a symlinked folder inside the generator skill changed locally, not behind, as init keeps the skill", () => {
+    const dir = initialized();
+    const skill = ".agents/skills/create-verification-skill";
+    rmSync(join(dir, skill, "SKILL.md"));
+    mkdirSync(join(dir, skill, "SKILL.md"));
+    rmSync(join(dir, skill, "references"), { recursive: true });
+    mkdirSync(join(dir, "elsewhere"));
+    symlinkSync("../../../elsewhere", join(dir, skill, "references"));
+    expect(runInit({ root: dir, harness: "claude,codex,cursor,omp" }).code).toBe(0);
+    const result = check(dir);
+    expect(result.err).toEqual([]);
+    expect(result.out.filter((line) => line.includes(skill))).toEqual(
+      GENERATOR_FILES.map((path) => `changed locally: ${path}`),
+    );
+    expect(result.out.at(-1)).toBe("update: nothing is behind");
+    expect(result.code).toBe(0);
+  });
+
+  it("refuses a policy init refuses when no repository is known, with init's lines", () => {
+    const dir = initialized();
+    rmSync(join(dir, MANIFEST_PATH));
+    rmSync(join(dir, POLICY));
+    symlinkSync("../package.json", join(dir, POLICY));
+    const initLines = (): string[] =>
+      runInit({ root: dir, harness: "claude,codex,cursor,omp" })
+        .err.filter((line) => line !== "init: nothing was written")
+        .map((line) => line.replace(/^init: /, "update: "));
+    const linked = check(dir);
+    expect(linked.err).toEqual([
+      "update: .aletha/policy.json: is a symlink to ../package.json: init reads and writes regular files only; put the file itself there",
+    ]);
+    expect(linked.err).toEqual(initLines());
+    expect(linked.code).toBe(1);
+    rmSync(join(dir, POLICY));
+    writeFileSync(join(dir, POLICY), "{");
+    const broken = check(dir);
+    expect(broken.err[0]).toMatch(/^update: \.aletha\/policy\.json: is not JSON \(/);
+    expect(broken.err).toEqual(initLines());
+    expect(broken.code).toBe(1);
+  });
+
   it("takes the repository from the policy init kept without one, and refuses only without a policy", () => {
     const dir = initialized();
     rmSync(join(dir, MANIFEST_PATH));

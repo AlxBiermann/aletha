@@ -49,23 +49,30 @@ function entryProblem(path: string, entry: Exclude<Entry, { kind: "absent" | "fi
 }
 
 /**
- * The state of a file rendered as `bytes`: `fileState` with the hashes and the path's record. A
- * link where `init` keeps one (`keepsLink`: `AGENTS.md`, a file inside the generator skill's
- * folder) is the repository's own: `changed locally` and not behind, as `init` never writes
- * through it. Any other entry that is no regular file refuses the run, as `init` refuses it.
+ * Whether `init` keeps the entry at `path`, which is neither absent nor a regular file, as the
+ * repository's own: a link at `AGENTS.md`, and anything below the generator skill's folder when
+ * that is a real folder (`init` keeps it as a whole: a folder, a link, or a symlinked folder on
+ * the way). A block at or above that folder, and every other such entry, `init` refuses.
+ */
+function keptByInit(root: string, path: string, entry: Entry): boolean {
+  if (path === AGENTS_PATH) return entry.kind === "link";
+  return path.startsWith(`${GENERATOR_PATH}/`) && inspect(root, GENERATOR_PATH).kind === "folder";
+}
+
+/**
+ * The state of a file rendered as `bytes`: `fileState` with the hashes and the path's record. An
+ * entry `init` keeps (`keptByInit`) is `changed locally` and not behind, as `init` never writes
+ * there; any other entry that is no regular file refuses the run, as `init` refuses it.
  */
 function templatedState(
   root: string,
   path: string,
   bytes: string | Uint8Array,
-  {
-    manifest,
-    keepsLink,
-  }: { readonly manifest: InstalledManifest | null; readonly keepsLink: boolean },
+  manifest: InstalledManifest | null,
 ): Checked {
   const entry = inspect(root, path);
-  if (entry.kind === "link" && keepsLink) return { path, state: "changed locally", behind: false };
   if (entry.kind !== "absent" && entry.kind !== "file") {
+    if (keptByInit(root, path, entry)) return { path, state: "changed locally", behind: false };
     return { problems: [entryProblem(path, entry)] };
   }
   const present = entry.kind === "file" ? hashOf(readBytes(join(root, path))) : null;
@@ -86,7 +93,7 @@ function renderedState(
   } catch (error) {
     return { problems: issuesOf(error).map((issue) => `${path}: ${issue}`) };
   }
-  return templatedState(root, path, text, { manifest, keepsLink: path === AGENTS_PATH });
+  return templatedState(root, path, text, manifest);
 }
 
 /**
@@ -129,7 +136,7 @@ export function pathStates(
   ];
   const checked: Checked[] = [
     ...generatorTemplate().map(({ path, bytes }) =>
-      templatedState(root, `${GENERATOR_PATH}/${path}`, bytes, { manifest, keepsLink: true }),
+      templatedState(root, `${GENERATOR_PATH}/${path}`, bytes, manifest),
     ),
     ...harnesses.map((harness) => hookState(root, { harness, cli, editRows })),
     ...renderings.map((rendering) => renderedState(root, rendering, manifest)),

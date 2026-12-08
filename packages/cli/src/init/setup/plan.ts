@@ -146,6 +146,15 @@ function planPolicy(root: string, inputs: InitInputs): Planned {
   });
 }
 
+/**
+ * The lines `init` refuses `.aletha/policy.json` with for `inputs`, each `<path>: <problem>`; none
+ * when it would write or keep it. `aletha update` asks this before it reads a kept policy.
+ */
+export function policyProblems(root: string, inputs: InitInputs): readonly string[] {
+  const planned = planPolicy(root, inputs);
+  return "problems" in planned ? planned.problems : [];
+}
+
 function planGateConfig(root: string, inputs: InitInputs): Planned {
   const fix = "correct the file or move it away, then run again";
   return planFile(root, {

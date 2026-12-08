@@ -247,8 +247,10 @@ What it reads:
   a build tool added since is rendered. The refusals of the detection and the inputs are `init`'s,
   printed as `update: <problem>`, exit 1. Without a repository from a flag, the manifest or the
   remote, the policy renders with the `board.repo` of the policy that is there, which `init` kept
-  without one; only when no readable policy is there is the run refused, as `init` refuses it
-  (`update: .aletha/policy.json: … pass --repo <owner>/<repo>`).
+  without one. A policy `init` would refuse then is refused with `init`'s own lines
+  (`setup/plan.ts`, `policyProblems`): `update: .aletha/policy.json: … pass --repo <owner>/<repo>`
+  when it is absent, the entry's problem for a symlink or folder, the reader's issues for one that
+  is not JSON or not a valid policy.
 
 The paths, in `init`'s report order: each file of the generator skill's template, each wired
 harness's hook file, `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`
@@ -270,11 +272,13 @@ file the merge refuses refuses the run, as in `init`. Without a manifest every c
 file is `changed locally` and behind.
 
 An entry that is no regular file follows `init` too. A symlink at `AGENTS.md` (which `init` keeps)
-or at a file inside the generator skill's folder (which `init` keeps as a whole) is the
-repository's own: `changed locally` and not behind. A symlink, folder or blocked path anywhere
-else (a hook file, the policy, the gate config, the ratchet config, the workflow), a folder at
-`AGENTS.md`, and a symlink in place of the generator skill's folder or one above it refuse the
-run with `update: <path>: <problem>`, as `init` refuses them.
+is the repository's own: `changed locally` and not behind. So is anything below the generator
+skill's folder while that is a real folder, which `init` keeps as a whole: a folder or a symlink
+at a template file's path (`create-verification-skill/SKILL.md/`), or a symlinked folder on the
+way (`references` pointing elsewhere). A symlink, folder or blocked path anywhere else (a hook
+file, the policy, the gate config, the ratchet config, the workflow), a folder at `AGENTS.md`,
+and a symlink in place of the generator skill's folder or of a folder above it refuse the run
+with `update: <path>: <problem>`, as `init` refuses them.
 
 Output: `<state>: <path>` per path; for each `verify-*` skill folder a `not updated:` line naming
 the `create-verification-skill` skill and `<cli> verify lint .agents/skills/<name> --require-verified`
