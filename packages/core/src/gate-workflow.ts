@@ -125,6 +125,12 @@ interface Toolchain {
   readonly with: (entries: ReadonlySet<string>) => readonly string[];
   /** Its `env:`, `<key>: <value>`; never a token. None: no `env:` block. */
   readonly env?: readonly string[];
+  /**
+   * The gate step's `env:`, `<key>: <value>`: where the install put the environment, so a static
+   * row that runs the tool in `pr/` finds it there. Never a token, never a value from the pull
+   * request. None: the gate step gets nothing from this row.
+   */
+  readonly gateEnv?: readonly string[];
   /** The command that downloads the dependencies in `pr/`, from the root's names; null: none. */
   readonly install: (entries: ReadonlySet<string>) => string | null;
 }
@@ -161,6 +167,43 @@ const PYTHON: Omit<Toolchain, "install"> = {
 };
 
 /**
+ * A variable the install sets in its shell and the gate step in its `env:`, from one constant, so
+ * the two cannot drift. `temp`: the value is that directory under the runner's temp directory.
+ */
+interface Setting {
+  readonly name: string;
+  readonly value: string | { readonly temp: string };
+}
+
+/** `settings` as the assignments that start an install command. */
+function assignments(settings: readonly Setting[]): string {
+  return settings
+    .map(({ name, value }) =>
+      typeof value === "string" ? `${name}=${value}` : `${name}="$RUNNER_TEMP/${value.temp}"`,
+    )
+    .join(" ");
+}
+
+/** `settings` as `env:` lines of the gate step. */
+function envLines(settings: readonly Setting[]): string[] {
+  return settings.map(({ name, value }) =>
+    typeof value === "string" ? `${name}: ${value}` : `${name}: \${{ runner.temp }}/${value.temp}`,
+  );
+}
+
+/** Where `uv sync` puts the environment: outside `pr/`, which `uv run --no-sync` then uses. */
+const UV_ENVIRONMENT: readonly Setting[] = [
+  { name: "UV_PROJECT_ENVIRONMENT", value: { temp: "aletha-uv-venv" } },
+];
+
+/** Where Poetry puts the environment, whatever a `poetry.toml` says; `poetry run` finds it there. */
+const POETRY_ENVIRONMENT: readonly Setting[] = [
+  { name: "POETRY_VIRTUALENVS_CREATE", value: "true" },
+  { name: "POETRY_VIRTUALENVS_IN_PROJECT", value: "false" },
+  { name: "POETRY_VIRTUALENVS_PATH", value: { temp: "aletha-poetry-venvs" } },
+];
+
+/**
  * One row per build tool, in the order of the build tool table of `init-detect.ts`. A setup
  * action's cache would be written from the pull request's tree (zizmor `cache-poisoning`), so a
  * row turns off every cache its action makes by default.
@@ -189,11 +232,13 @@ const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain>> = {
     // workspace members even then: `--no-install-workspace` (not `--no-install-project`) leaves
     // them out. `--locked` refuses a `uv.lock` that does not match `pyproject.toml` instead of
     // writing it. The environment lives outside `pr/`, since `uv sync` too would reuse a committed
-    // `pr/.venv`. No problem matcher: it would annotate the pull request from later steps' output.
+    // `pr/.venv`; the gate step gets the same `UV_PROJECT_ENVIRONMENT`. No problem matcher: it
+    // would annotate the pull request from later steps' output.
     action: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
     with: () => ["enable-cache: false", "add-problem-matchers: false"],
+    gateEnv: envLines(UV_ENVIRONMENT),
     install: () =>
-      'UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/aletha-uv-venv" uv sync --locked --no-install-workspace --no-build',
+      `${assignments(UV_ENVIRONMENT)} uv sync --locked --no-install-workspace --no-build`,
   },
   poetry: {
     // The environment outranks a `poetry.toml` in the tree: its `installer.no-binary` naming a
@@ -201,10 +246,12 @@ const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain>> = {
     // settings would put the environment in `pr/`, where Poetry reuses one the pull request
     // commits and starts its `bin/python`. Poetry builds path, Git and URL dependencies whatever
     // the policy: `--no-directory` keeps path dependencies, which come from the pull request's
-    // tree, out. An outdated `poetry.lock` fails the install.
+    // tree, out. An outdated `poetry.lock` fails the install. The gate step gets the same
+    // `virtualenvs` settings.
     ...PYTHON,
+    gateEnv: envLines(POETRY_ENVIRONMENT),
     install: () =>
-      'pipx install poetry==2.5.2 && POETRY_VIRTUALENVS_CREATE=true POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH="$RUNNER_TEMP/aletha-poetry-venvs" POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction',
+      `pipx install poetry==2.5.2 && ${assignments(POETRY_ENVIRONMENT)} POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction`,
   },
   pip: {
     // A `pyproject.toml` alone installs its dependencies only by building the project. pip builds
@@ -268,14 +315,19 @@ function buildToolProblems(buildTools: readonly string[]): string[] {
 interface ToolchainSteps {
   readonly setups: readonly string[];
   readonly installs: readonly string[];
+  /** The gate step's `env:` lines; empty: no `env:` block. */
+  readonly gateEnv: readonly string[];
+}
+
+/** A step's `env:` block of `lines`; none for none. */
+function envBlock(lines: readonly string[] = []): string[] {
+  return lines.length === 0 ? [] : ["        env:", ...lines.map((line) => `          ${line}`)];
 }
 
 /** The setup step of `row`: its pinned action, `with:` inputs and `env:`. */
 function setupStep(row: Toolchain, entries: ReadonlySet<string>): string[] {
   const inputs = row.with(entries).map((input) => `          ${input}`);
-  const env =
-    row.env === undefined ? [] : ["        env:", ...row.env.map((v) => `          ${v}`)];
-  return [`      - uses: ${row.action}`, "        with:", ...inputs, ...env];
+  return [`      - uses: ${row.action}`, "        with:", ...inputs, ...envBlock(row.env)];
 }
 
 /** The steps for `buildTools`, in table order; one setup step per distinct action. */
@@ -287,8 +339,10 @@ function toolchainSteps(
   const actions = new Set<string>();
   const setups: string[] = [];
   const installs: string[] = [];
+  const gateEnv: string[] = [];
   for (const tool of KNOWN_BUILD_TOOLS.filter((name) => buildTools.includes(name))) {
     const row = TOOLCHAINS[tool];
+    gateEnv.push(...(row.gateEnv ?? []));
     if (!actions.has(row.action)) {
       actions.add(row.action);
       setups.push(...setupStep(row, entries));
@@ -301,7 +355,7 @@ function toolchainSteps(
       `        run: ${yamlScalar(command)}`,
     );
   }
-  return { setups, installs };
+  return { setups, installs, gateEnv };
 }
 
 /** The job that reads the pull request: `contents: read`, no token in any step. */
@@ -332,6 +386,7 @@ function judgeJob(cli: string, install: string | undefined, toolchain: Toolchain
     ...toolchain.installs,
     "      - name: Gate, static phase",
     "        working-directory: base",
+    ...envBlock(toolchain.gateEnv),
     `        run: ${yamlScalar(`${cli} gate run --phase static --root ../pr --results ${RESULTS}`)}`,
     "      # After a red gate too: that is when the red check runs are needed.",
     "      - name: Hand the results to the publishing job",
