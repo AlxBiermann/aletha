@@ -19,10 +19,10 @@ one line that names the evidence folder and tells the proof to write under
 
 none
 
+## Risks and deviations
+
 - The check reads the printed path only: a symlinked directory inside the repository that points
   into `.aletha/evidence/` is not caught by it (no ticket asked for that).
-  into `.aletha/evidence/` is not caught by this refusal; a media file there would still make the
-  bundle invalid (stray file in the bundle folder).
 
 ## Untested until merge
 
