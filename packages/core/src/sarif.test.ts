@@ -250,6 +250,23 @@ describe("parseSarifResults", () => {
     ]);
   });
 
+  it("reads a rule index whose toolComponent names the driver itself from the driver's rules", () => {
+    const [file] = parseSarifResults(
+      log(
+        run(
+          "ruff",
+          [
+            at("a.py", { rule: { index: 0, toolComponent: { index: -1 } } }),
+            at("a.py", { rule: { index: 1, toolComponent: { name: "ruff" } } }),
+          ],
+          {},
+          [{ id: "C901" }, { id: "E501" }],
+        ),
+      ),
+    );
+    expect(file?.messages.map((m) => m.ruleId)).toEqual(["ruff/C901", "ruff/E501"]);
+  });
+
   it("counts per file and rule through countViolations, rule-less results apart", () => {
     const parsed = parseSarifResults(
       log(
@@ -321,14 +338,19 @@ describe("parseSarifResults", () => {
       ),
       "runs.0.invocations.1.executionSuccessful: false: the tool did not finish, so its results are incomplete",
     ],
-    [
-      "a rule index into a tool extension",
-      log(
-        run("ruff", [at("a.py", { rule: { index: 0, toolComponent: { index: 0 } } })], {}, [
-          { id: "C901" },
-        ]),
-      ),
+    ...[
+      { index: 0 },
+      { name: "ruff-plugin" },
+      { guid: "1e7d6f02-0000-4000-8000-000000000000" },
+    ].map((toolComponent) => [
+      `a rule index into a tool extension (${JSON.stringify(toolComponent)})`,
+      log(run("ruff", [at("a.py", { rule: { index: 0, toolComponent } })], {}, [{ id: "C901" }])),
       "runs.0.results.0.rule.toolComponent: a rule of a tool extension is not read by index",
+    ]),
+    [
+      "an occurrenceCount above the bound",
+      log(run("pmd", [at("A.java", { ruleId: "GodClass", occurrenceCount: 100_001 })])),
+      "runs.0.results.0.occurrenceCount: expected at most 100000 occurrences of one result",
     ],
     [
       "a file: URI on another host",

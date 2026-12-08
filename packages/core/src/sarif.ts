@@ -29,6 +29,12 @@ const index = z
   .optional()
   .transform((value) => (value === -1 ? undefined : value));
 
+/**
+ * The most occurrences one result may fold together. A count above it is refused rather than
+ * expanded, so a broken or hostile log cannot exhaust memory.
+ */
+const MAX_OCCURRENCES = 100_000;
+
 const artifactLocationSchema = z.looseObject({
   uri: z.string().min(1).optional(),
   uriBaseId: z.string().min(1).optional(),
@@ -40,10 +46,21 @@ const resultSchema = z.looseObject({
   ruleId: z.string().min(1, "expected a non-empty rule id").optional(),
   ruleIndex: index,
   rule: z
-    .looseObject({ id: z.string().min(1).optional(), index, toolComponent: z.unknown().optional() })
+    .looseObject({
+      id: z.string().min(1).optional(),
+      index,
+      toolComponent: z
+        .looseObject({ index, name: z.string().optional(), guid: z.string().optional() })
+        .optional(),
+    })
     .optional(),
   kind: z.string().optional(),
-  occurrenceCount: z.number().int().min(1).optional(),
+  occurrenceCount: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_OCCURRENCES, `expected at most ${String(MAX_OCCURRENCES)} occurrences of one result`)
+    .optional(),
   message: z.looseObject({ text: z.string().optional(), id: z.string().optional() }).optional(),
   locations: z
     .array(
@@ -102,12 +119,27 @@ type Resolved<T> = { readonly value: T } | { readonly path: PropertyKey[]; reado
 
 const failed = (path: PropertyKey[], issue: string): Resolved<never> => ({ path, issue });
 
+/**
+ * Whether `result`'s rule reference points into a tool extension (`run.tool.extensions`) instead of
+ * the driver: a `toolComponent` with an index, a guid, or a name other than the driver's.
+ */
+function inExtension(run: Run, result: Result): boolean {
+  const component = result.rule?.toolComponent;
+  if (component === undefined) return false;
+  const { index: position, guid, name } = component;
+  return (
+    position !== undefined ||
+    guid !== undefined ||
+    (name ?? run.tool.driver.name) !== run.tool.driver.name
+  );
+}
+
 /** The rule `result` points at by index, in the driver's rules; null when it names none. */
 function ruleByIndex(run: Run, result: Result, at: PropertyKey[]): Resolved<string | null> {
   const { ruleIndex, rule } = result;
   const position = ruleIndex ?? rule?.index;
   if (position === undefined) return { value: null };
-  if (rule?.toolComponent !== undefined) {
+  if (inExtension(run, result)) {
     const issue = "a rule of a tool extension is not read by index; let the tool write ruleId";
     return failed([...at, "rule", "toolComponent"], issue);
   }
@@ -262,7 +294,7 @@ function readRun(run: Run, r: number, files: Map<string, SarifMessage[]>, issues
     }
     const message = messageOf(result, ruleId.value);
     const messages = files.get(filePath.value) ?? [];
-    messages.push(...Array.from({ length: result.occurrenceCount ?? 1 }, () => message));
+    for (let n = result.occurrenceCount ?? 1; n > 0; n--) messages.push(message);
     files.set(filePath.value, messages);
   });
 }
