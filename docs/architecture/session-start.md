@@ -1,0 +1,61 @@
+# The session-start record
+
+`aletha hook start --harness claude|omp` (`packages/cli/src/hook/start.ts`, #731) records the
+state of the git work tree a harness session starts on, so the stop hook can tell whether that
+session changed anything (#646, PRD H-1). Today the stop hook decides from the branch alone: every
+session ending in a checkout on a ticket branch gets that ticket's red gate and, in its third round,
+the order to hand the ticket over, also a session that only answered a question while another
+session worked the ticket in the same checkout. The stop hook's use of the record is #732; `aletha
+init` wiring the start hook is #733; this repository's own hook files are #734.
+
+- **Why not the edit hook.** The edit hook (`hook:edit`) sees the session's edit-tool calls and
+  could note the session id on each. A change written through the shell (`sed`, a generator,
+  `git apply`, `git commit`) passes no edit hook, so attribution by edit calls would let a session
+  that changed files that way stop without a gate. The record instead compares states: whatever
+  tool made a change, git sees it.
+- **The record.** `.aletha/.cache/sessions/<sha256 of the session id>.json` under the work
+  tree's top level, `{ "session": "<id>", "fingerprint": "<64 lowercase hex>" }` on one line
+  (`sessionStartPath` and `parseSessionStart` in `packages/core/src/session-start.ts`). The file
+  name is the hash, so any id gives one safe name. Content that is not JSON, lacks a field, has an
+  empty session id or a fingerprint that is not 64 lowercase hex characters reads as no record; a
+  record whose `session` is another id reads as none too. `.aletha/.cache/` is git-ignored, so
+  every worktree has its own records ([worktrees](worktrees.md)).
+- **First record wins.** A later start with the same id keeps the record: Claude Code sends
+  `SessionStart` again on `resume`, `compact` and `clear` (`source`), possibly with the same id, and
+  omp's extension calls the hook on `session_start` and `session_switch`. If a restart could
+  replace the record, a session could launder its own edits by restarting before it stops. The
+  record is written as a temp file hard-linked to its name, which fails when a record exists, so of
+  two starts at once the first keeps it; an invalid record is replaced. Nothing removes records:
+  they are a few bytes each, in a git-ignored cache.
+- **The fingerprint** (`workTreeFingerprint` in `packages/cli/src/hook/fingerprint.ts`, which
+  the stop hook reuses) is sha256 over, each part followed by a NUL: the checked-out branch
+  (`git symbolic-ref HEAD`, `detached` without one); HEAD's oid (`unborn` before the first
+  commit); `git status --porcelain=v2 -z --untracked-files=all` as bytes; and for every path that
+  status lists (a rename's original path too), what the work tree holds there: `absent`, a
+  symlink's target (hashed, never followed), a regular file's executable bit and content hash, or
+  `other` (a directory: a nested repository or a submodule, whose state git reports in the status
+  line itself). So a second edit of an already modified file, a new untracked file, a staged
+  change, a commit and a checkout each change it. Paths are raw bytes from `-z`, so a name with a
+  space or a newline is one path. git runs with `--no-optional-locks`, so taking a fingerprint
+  never rewrites the index under another git command.
+- **What it leaves out.** Git-ignored files do not count: status does not list them, and
+  `node_modules`, build output and logs change on their own. A session that only writes ignored
+  files counts as having changed nothing; such files do not reach a commit unless forced. Aletha's
+  own `.aletha/.cache/` is left out by a pathspec, ignored or not, since the hooks write there
+  while the session runs (these records, the stop hook's state, `blocked-<N>`). The stop hook's
+  token usage file under `.aletha/evidence/<N>/` is in the tree, so #732 compares before it
+  records usage.
+- **Cost.** Only what status lists is read: git walks the untracked directories once (it does
+  anyway for `git status`), and each listed file is read once in 64 KiB chunks. A large
+  untracked, not ignored directory costs one read per file: 2000 small files took 0.2 to 0.3 s on
+  a laptop (Apple silicon, 2026-12-08). A clean tree costs three git calls and no file read.
+- **Output.** The hook always exits 0 with empty stdout: Claude Code adds a `SessionStart` hook's
+  stdout to the session's context. No session id, no git work tree, a git failure or a write
+  failure record nothing and say why in one stderr line,
+  `hook start: <cause>; nothing recorded`. A session without a record is judged as today.
+- **Still open.** Two sessions editing one checkout at once still share one verdict: the
+  fingerprint cannot tell whose change it is. That stays with `wip.maxInProgress` and worktrees
+  ([parallel work](parallel-work.md)). A harness without a start event keeps today's behaviour.
+- **Trust.** The record has the trust of the `blocked-<N>` marker: an agent can write either, and
+  so could write a record matching the tree it leaves. Like the marker, it only lets a session
+  stop; pre-push and CI still gate the merge.

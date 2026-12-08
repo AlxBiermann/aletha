@@ -7,11 +7,14 @@ covers:
   - "packages/cli/src/hook/index.ts"
   - "packages/cli/src/hook/hook.test.ts"
   - "packages/cli/src/hook/usage*"
+  - "packages/cli/src/hook/start*"
+  - "packages/cli/src/hook/fingerprint*"
   - "packages/core/src/stop-guard*"
+  - "packages/core/src/session-start*"
   - "fixtures/hook/repo/**"
   - "fixtures/hook/input/**"
   - "fixtures/usage/**"
-last_verified: 2026-12-05
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -110,6 +113,25 @@ status: verified
   `hook stop: token usage not recorded: line 1: not JSON`, the verdict unchanged. The hook module
   exports this recording (`recordUsage`) for `aletha usage record` (#640), which records a ticket's
   sessions the same way without a stop.
+- Session start (#731, `docs/architecture/session-start.md`): `aletha hook start --harness
+claude|omp` is the hook a harness calls when a session starts. It reads `session_id` from stdin
+  (Claude Code's `SessionStart` also sends `source`: `startup`, `resume`, `clear`, `compact`; omp's
+  extension sends `{"session_id": …}` from `session_start` and `session_switch`) and writes
+  `.aletha/.cache/sessions/<sha256 of the id>.json` =
+  `{"session":"<id>","fingerprint":"<64 hex>"}` under the work tree's top level. The first record
+  of an id wins: a later start of the same id, whatever its `source`, keeps it; an invalid record
+  or one of another id is replaced. The fingerprint (`workTreeFingerprint`,
+  `packages/cli/src/hook/fingerprint.ts`) is sha256 over the branch (`detached` without one),
+  HEAD's oid (`unborn` before the first commit), `git status --porcelain=v2 -z
+--untracked-files=all` and what the work tree holds at every listed path (absent, a symlink's
+  target, a file's executable bit and content hash, or `other` for a directory); git-ignored files
+  and `.aletha/.cache/` are left out. Exit 0 with empty stdout every time; no session id
+  (`hook start: stdin names no session_id; nothing recorded`), no git work tree
+  (`hook start: the working directory is not in a git work tree; nothing recorded`), a git or
+  write failure (`hook start: cannot write <path> (<code>); nothing recorded`) record nothing.
+  A missing or unknown `--harness` is a usage error naming `claude, omp` (exit 1). The stop hook
+  does not read the records yet (#732); `packages/cli/src/hook/start.test.ts`,
+  `fingerprint.test.ts` and `packages/core/src/session-start.test.ts` prove the cases.
 - Case table (`packages/cli/src/hook/hook.test.ts` proves every row; the driver drives the rows
   marked "driven"):
 
@@ -254,7 +276,13 @@ on stderr, and the state file still reads `blocks` 1; `red-cut-off.json` then bl
 stop with `red-first`'s output and `waits` timed out, counted as round 1. Last, with a copy of
 `fixtures/usage/claude-transcript.jsonl` named as `transcript_path`, a green stop on the ticket
 branch writes one line to `.aletha/evidence/7/usage.jsonl` (two models, opus first), and a second
-stop of the same session adds none.
+stop of the same session adds none. Then `hook start`: Claude Code's `SessionStart` input
+(`session_id` `s-start`, `source` `startup`) exits 0 with empty stdout and stderr and writes one
+record of `s-start` with a 64-hex fingerprint; after an edit of the tracked `red.json`, the same
+session's `resume` and omp's `{"session_id":"s-start"}` leave that record byte for byte; `{}` says
+`hook start: stdin names no session_id; nothing recorded` and an empty temp directory says
+`hook start: the working directory is not in a git work tree; nothing recorded`, both on stderr
+with empty stdout, and the copy still holds one record.
 
 ## Gotchas
 
