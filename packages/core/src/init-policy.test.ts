@@ -202,6 +202,13 @@ describe("initialPolicy", () => {
     expect(protectedFiles(free, policy.protectedPaths)).toEqual([]);
   });
 
+  it("protects the python settings files uv.toml and poetry.toml at the root and in a subfolder", () => {
+    const steering = ["uv.toml", "poetry.toml", "backend/uv.toml", "services/api/poetry.toml"];
+    expect(protectedFiles(steering, policy.protectedPaths).map(({ file }) => file)).toEqual(
+      steering,
+    );
+  });
+
   it("leaves source and test-runner config of those languages to the agent", () => {
     const free = [
       "src/main/java/App.java",

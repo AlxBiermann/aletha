@@ -196,12 +196,16 @@ exec node "$BIN" "$@"</code></pre>
 <span class="out">stack: next (dependency next)</span>
 <span class="out">package manager: pnpm (packageManager pnpm@11.25.0)</span>
 <span class="out">typescript: no</span>
+<span class="out">build tools: none</span>
 <span class="out">harness: none</span>
 <span class="out">ci: none</span></code></pre>
           <p>
             The values above are an example; yours describe your repository.
-            <code>init detect</code> always prints these five lines, each with the fact it rests on
-            in brackets. <a href="first-day.html">First day with <code>aletha init</code></a>
+            <code>init detect</code> prints these six lines, each value with the fact it rests on in
+            brackets; a value without one, such as <code>build tools: none</code>, is bare. Where
+            the facts decide nothing, such as in a folder with no manifest, it prints one line that
+            names the fix instead.
+            <a href="first-day.html">First day with <code>aletha init</code></a>
             explains what each line means.
           </p>
         </section>

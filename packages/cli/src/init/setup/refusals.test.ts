@@ -300,8 +300,10 @@ describe("aletha init: what it prints of a repository and what it cannot read", 
   it.each([
     [{ cli: "npx aletha\nrm -rf ." }, /^init: --cli: must be the one line/],
     [{ cli: "npx\0aletha" }, /^init: --cli: must be the one line/],
+    [{ cli: "npx aletha\u0085rm -rf ." }, /^init: --cli: must be the one line/],
     [{ harness: "claude," }, /^init: --harness: "" is no harness init wires/],
     [{ repo: "acme/shop/extra" }, /^init: --repo: must be <owner>\/<repo>/],
+    [{ repo: "../.." }, /^init: --repo: must be <owner>\/<repo>/],
   ])("refuses the options %j", (options, line) => {
     const dir = repo();
     const before = tree(dir);

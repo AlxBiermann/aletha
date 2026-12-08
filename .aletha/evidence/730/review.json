@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 730,
+  "reviewer": "omp task Review730",
+  "changedHash": "af56b22384cdafac65f216d9422ab62c9954650aff04996d068ea72103ae00f6",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 38,
+      "summary": "\"Still exposed\" now says the default protected paths hold every file the Python rows obey, but `pip install -r requirements.txt` also follows `-r`/`-c` lines to files of any name (e.g. `constraints.txt`, `deps/base.txt`) that `**/requirements*.txt` and `**/requirements/*.txt` miss; name these included files as exposed (or open a follow-up ticket to protect them) instead of implying the list is complete.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/verify-lint.md",
+      "line": 44,
+      "summary": "The new clause \"since #730 uv's and Poetry's settings `uv.toml` and `poetry.toml`, and since #714 the toolchain version files\" puts #730 before #714; move it after the #714 clause, or into the #693 name list, so the history reads in order.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 38,
+      "summary": "\"both groups with the fix 'the skill runs with the repo's own dependencies'\" ties that fix to the #714 and #730 names alone, but in verify-skill.ts the #693 manifests and lockfiles (pom.xml, Cargo.lock, pyproject.toml, requirements*.txt, composer.json, go.sum) get it too, and the #693 lint config names (ruff.toml, phpstan*.neon*, .golangci.*) get 'the skill is plain .mjs under the repo's own config'; give each group its fix: dependencies for manifests, lockfiles, version files and uv.toml/poetry.toml, plain .mjs for lint and compiler config.",
+      "resolution": "fixed"
+    }
+  ]
+}

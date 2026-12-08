@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 669,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A tag on a commit on origin/main runs no gate; a tag outside main and a branch push run it; a push to main is refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs -t tag",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/669/P1.txt",
+      "sourceHash": "fd926eceef2968f272ee12e4cb6494c3e92757716665af1aa7f6de401b4f3986",
+      "changeHash": "488ab91c5f2294dd4b8a11cc87ccae9fa8a734bfbe46260856ec91d517238830"
+    },
+    {
+      "id": "P2",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/669/P2.txt",
+      "sourceHash": "fd926eceef2968f272ee12e4cb6494c3e92757716665af1aa7f6de401b4f3986",
+      "changeHash": "488ab91c5f2294dd4b8a11cc87ccae9fa8a734bfbe46260856ec91d517238830"
+    }
+  ]
+}
