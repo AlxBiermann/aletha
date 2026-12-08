@@ -2,6 +2,7 @@ import { Command } from "commander";
 import { initDetect } from "./detect.ts";
 import type { InitOptions } from "./setup/inputs.ts";
 import { runInit } from "./setup/run.ts";
+import { runUpdate } from "./update/run.ts";
 
 function print(code: number, out: readonly string[], err: readonly string[]): void {
   for (const line of out) console.log(line);
@@ -51,4 +52,34 @@ export function initCommand(): Command {
       print(code, code === 0 ? lines : [], code === 0 ? [] : lines);
     });
   return init;
+}
+
+/**
+ * `aletha update --check` (#581): per file `aletha init` writes from a template, whether it is
+ * behind what this Aletha renders for the repository; writes nothing and exits 1 when one is. The
+ * mode that writes is not there yet, so `--check` is required.
+ */
+export function updateCommand(): Command {
+  return new Command("update")
+    .description(
+      "name each file aletha init wrote from a template that is behind what this aletha renders: current, will be replaced, changed locally, deleted locally or will be created",
+    )
+    .requiredOption("--check", "write nothing; exit 1 when a file is behind (required for now)")
+    .option("--root <dir>", "the repository's root folder (default: the working directory)")
+    .option(
+      "--harness <names>",
+      "the harnesses whose hook files to check, separated by commas (default: those .aletha/installed.json records, else the detected ones)",
+    )
+    .option(
+      "--repo <owner/repo>",
+      "the repository on GitHub (default: the recorded one, else the one the git remote origin names)",
+    )
+    .option(
+      "--cli <command line>",
+      "how the repository runs the aletha CLI (default: the recorded one, else the package manager's)",
+    )
+    .action((options: InitOptions) => {
+      const { code, out, err } = runUpdate(options);
+      print(code, out, err);
+    });
 }
