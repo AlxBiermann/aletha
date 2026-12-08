@@ -88,6 +88,16 @@
       "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
     },
     {
+      "id": "P9",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P9.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    },
+    {
       "id": "P10",
       "claim": "drive web refuses an --out with a control character before Playwright runs",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/drive-web.test.ts -t \"an output directory with a line break, without spawning Playwright\"",
