@@ -390,8 +390,20 @@ describe("aletha gate workflow", () => {
       stdout: renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.mod"] }),
       stderr: "",
     });
+    // Maven (beside npm) and Gradle get the JDK, from `.java-version` when the root has one.
+    const jdk: [string, string, string[]][] = [
+      ["init/detect/mixed", "maven", ["pom.xml"]],
+      ["gate-workflow/gradle", "gradle", [".java-version", "build.gradle.kts"]],
+    ];
+    for (const [root, tool, rootEntries] of jdk) {
+      expect(workflowCommand("--cli", CLI, "--root", `fixtures/${root}`)).toEqual({
+        code: 0,
+        stdout: renderGateWorkflow({ cli: CLI, buildTools: [tool], rootEntries }),
+        stderr: "",
+      });
+    }
     // No build tool, or one without a toolchain row yet: the file of no build tools.
-    for (const root of ["harnesses", "no-manifest", "mixed", "cargo"]) {
+    for (const root of ["harnesses", "no-manifest", "cargo"]) {
       const result = workflowCommand("--cli", CLI, "--root", `fixtures/init/detect/${root}`);
       expect(result).toEqual({ code: 0, stdout: WITHOUT_INSTALL, stderr: "" });
     }
@@ -451,24 +463,33 @@ describe("the rendered workflow with every toolchain row", () => {
         step.name?.startsWith("Install pr/ (") === true,
     );
 
+  // The cache inputs each setup action gets: setup-go caches by default, so it is turned off;
+  // setup-java caches only when `cache` names a build tool (`false` would be refused as one).
+  const CACHE_INPUTS: Record<string, Record<string, string>> = {
+    "actions/setup-java": {},
+    "actions/setup-go": { cache: "false" },
+  };
+
   it("passes the actions-pinned grammar, each toolchain pin with its tag comment, every cache off", () => {
     for (const text of TOOLED) {
       expect(workflowProblems("aletha.yml", text)).toEqual([]);
       const setups = toolchainSteps(job(text, "judge").steps).filter((step) => step.uses);
-      expect(setups.map((step) => step.uses?.replace(/@.*$/, ""))).toEqual(["actions/setup-go"]);
+      const actions = setups.map((step) => step.uses?.replace(/@.*$/, "") ?? "");
+      expect(actions).toEqual(Object.keys(CACHE_INPUTS));
       const plain = new Set(usesLines(WITH_INSTALL));
       const pins = usesLines(text).filter((line) => !plain.has(line));
       expect(pins).toHaveLength(setups.length);
       for (const line of pins) {
         expect(line).toMatch(/^[a-z-]+\/[a-z-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
       }
-      for (const { with: inputs = {} } of setups) {
+      for (const [index, { with: inputs = {} }] of setups.entries()) {
         const caches = Object.entries(inputs).filter(([key]) => key.includes("cache"));
-        expect(caches.length).toBeGreaterThan(0);
-        for (const [, value] of caches) expect(value).toBe("false");
+        expect(Object.fromEntries(caches)).toEqual(CACHE_INPUTS[actions[index] ?? ""]);
       }
-      const moved = text.replace(/actions\/setup-go@[0-9a-f]{40}/, "actions/setup-go@v7");
-      expect(workflowProblems("aletha.yml", moved)).toHaveLength(1);
+      for (const action of actions) {
+        const moved = text.replace(new RegExp(`${action}@[0-9a-f]{40}`), `${action}@v6`);
+        expect(workflowProblems("aletha.yml", moved)).toHaveLength(1);
+      }
     }
   });
 
@@ -481,7 +502,11 @@ describe("the rendered workflow with every toolchain row", () => {
       expect(job(text, "publish")).toEqual(job(BOTH[index] ?? "", "publish"));
       expect(
         toolchainSteps(job(text, "judge").steps).map((step) => step.name ?? step.uses),
-      ).toEqual(["actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5", "Install pr/ (go)"]);
+      ).toEqual([
+        "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+        "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+        "Install pr/ (go)",
+      ]);
       for (const step of job(text, "judge").steps) {
         expect(step.env).toBeUndefined();
         expect(step.run ?? "").not.toContain("${{");

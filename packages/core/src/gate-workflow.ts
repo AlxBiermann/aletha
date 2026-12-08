@@ -121,11 +121,29 @@ const BASE_CHECKOUT = [
 interface Toolchain {
   /** The setup action, pinned by full commit SHA with the tag in a trailing comment. */
   readonly action: string;
-  /** Its `with:` inputs, `<key>: <value>`, from the root's names; any cache input is off. */
+  /** Its `with:` inputs, `<key>: <value>`, from the root's names; no cache it makes is on. */
   readonly with: (entries: ReadonlySet<string>) => readonly string[];
   /** The command that downloads the dependencies in `pr/`, from the root's names; null: none. */
   readonly install: (entries: ReadonlySet<string>) => string | null;
 }
+
+// The files `actions/setup-java` reads a Java version from, in the order a root's is taken.
+const JAVA_VERSION_FILES = [".java-version", ".sdkmanrc", ".tool-versions"] as const;
+
+/**
+ * Maven and Gradle share the JDK. No install command: every Maven or Gradle run executes code the
+ * pull request controls (extensions, build scripts, the wrapper and its download URL), and the
+ * install steps here run none. `actions/setup-java` caches only when its `cache` input is set.
+ */
+const JDK: Toolchain = {
+  action: "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0",
+  with: (entries) => {
+    const file = JAVA_VERSION_FILES.find((name) => entries.has(name));
+    const version = file === undefined ? "java-version: latest" : `java-version-file: pr/${file}`;
+    return ["distribution: temurin", version];
+  },
+  install: () => null,
+};
 
 /**
  * One row per build tool, in the order of the build tool table of `init-detect.ts`; null: no
@@ -133,8 +151,8 @@ interface Toolchain {
  * (zizmor `cache-poisoning`), so a row turns off every cache its action makes by default.
  */
 const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain | null>> = {
-  maven: null,
-  gradle: null,
+  maven: JDK,
+  gradle: JDK,
   cargo: null,
   uv: null,
   poetry: null,
