@@ -45,7 +45,7 @@ const SIGNALS = {
   verified:
     "  [met] the verify skill ran end to end: verified-features 1 (needs >= 1): 1 of 1 feature map(s) under .agents/skills/verify-<app>/features/<id>.md verified by their run record",
   baseline:
-    '  [met] presets in baseline mode: ratchet-baseline 1 (needs >= 1): .aletha/baseline.json is valid, eslint.config.ratchet.mjs exists, check "ratchet" of .aletha/gate.json runs ratchet check',
+    '  [met] presets in baseline mode: ratchet-baseline 1 (needs >= 1): .aletha/baseline.json is valid, check "ratchet" of .aletha/gate.json runs ratchet check with --eslint-json, eslint.config.ratchet.mjs exists',
   hooks:
     "  [met] stop gate active: stop-hooks 1 (needs >= 1): the stop command is wired for claude (.claude/settings.json)",
   workflows:
@@ -60,17 +60,17 @@ const NO_RECORD = `  [open] the verify skill ran end to end: verified-features 0
 const LIMITS = [
   "repository signals are files at the judged commit; not shown:",
   "  verified-features: does not show which revision of the app the recorded run drove, that the feature still passes, or that the command wrote the record (a record written by hand with the right hashes passes)",
-  "  ratchet-baseline: does not show which rules or presets the ESLint config applies (it is code and is never run), that the row's command really reaches `aletha ratchet check`, or that the baseline came from a lint run of this tree",
+  "  ratchet-baseline: does not show which rules or presets the ESLint config applies (it is code and is never run), which tool writes the SARIF file or that any linter in the row produces the named report (the flag is matched in the text, the producer is not judged), that the row's command really reaches `aletha ratchet check`, or that the baseline came from a lint run of this tree",
   "  stop-hooks: does not show that anyone uses the harness, that it loads project hooks on a developer's machine (trust prompts, hooks switched off), that the command resolves there, or that a session was ever held by the gate",
   '  gate-workflows: does not show that a ruleset or branch protection requires the check runs (a repository setting, not a file: the criterion\'s word "required" is not proven), that Actions is enabled, or that the workflow ever ran or passed',
   "  enforced-classes: does not show that the named check exists, that it runs, or that it fails on the cited mistake; the prefixes gate:, ci: and hook: are a naming convention and are not compared with .aletha/gate.json, the workflows or the hook files",
 ];
 
 /**
- * The whole output for one day of the temp repository. The lines of the four signals that never
+ * The whole output for one day of the temp repository. The lines of the three signals that never
  * change and the level lines are written here once; each case gives its window line, the number
- * of met criteria of levels 0, 2 and 3, the line of the verify signal, the four criterion lines
- * that rest on the row, the reached level and the demotion line.
+ * of met criteria of levels 0, 2 and 3, the lines of the verify and ratchet signals, the four
+ * criterion lines that rest on the row, the reached level and the demotion line.
  */
 function report({
   window,
@@ -81,14 +81,15 @@ function report({
   flake = FLAKE_EMPTY,
   ...rest
 }) {
-  const { revert, reached, demotion = QUIET, empty = true } = rest;
+  const { revert, reached, demotion = QUIET, empty = true, baseline = SIGNALS.baseline } = rest;
+  const guarded = baseline.startsWith("  [met]") ? 3 : 2;
   return [
     window,
     `level 0 Verified: ${met[0]} of 2 criteria met`,
     verified,
     evidence,
-    "level 1 Guarded: 3 of 3 criteria met",
-    SIGNALS.baseline,
+    `level 1 Guarded: ${guarded} of 3 criteria met`,
+    baseline,
     SIGNALS.hooks,
     SIGNALS.workflows,
     `level 2 Proven: ${met[1]} of 3 criteria met`,
@@ -338,11 +339,75 @@ function driveGithub(repo) {
   });
 }
 
+/** The `ratchet` row of the fixture's gate config with `run` in place of its own. */
+function ratchetRow(repo, run) {
+  const path = join(repo, ".aletha/gate.json");
+  const gate = JSON.parse(readFileSync(path, "utf8"));
+  for (const check of gate.checks) if (check.id === "ratchet") check.run = run;
+  return `${JSON.stringify(gate, null, 2)}\n`;
+}
+
+/**
+ * A change on 11-08 whose ratchet row reads only SARIF and whose tree holds no
+ * `eslint.config.ratchet.*`: `ratchet-baseline` stays 1. The next change makes the row read only
+ * ESLint's report: 0, naming the missing config. The one-day window of 11-08 holds just them.
+ */
+function driveRatchetInputs(repo) {
+  const output = ".aletha/.cache/ruff.sarif";
+  const sarif = `{ ruff check --output-format sarif --output-file ${output} . || [ "$?" -eq 1 ]; } && npx aletha ratchet check --sarif ${output} --base refs/remotes/origin/main`;
+  rmSync(join(repo, "eslint.config.ratchet.mjs"));
+  commitAt(repo, "chore: the ratchet reads ruff's SARIF (#21)", "2026-11-08T09:00:00Z", {
+    ".aletha/gate.json": ratchetRow(repo, sarif),
+  });
+  /** The day of 11-08 with `changes` changes, none with evidence. */
+  const day = (changes, baseline) => {
+    const small = `sample too small: changes ${changes} (needs >= 20)`;
+    return report({
+      window: `2026-11-08: 1 day, 2026-11-08 to 2026-11-08, ${changes} change${changes === 1 ? "" : "s"}`,
+      met: [0, 1, 0],
+      verified: NO_RECORD,
+      evidence: "  [open] first PR with evidence merged: evidence_changes 0 (needs >= 1)",
+      share: `${SHARE} ${small}`,
+      revert: `  [open] ${REVERT} ${small}`,
+      reached: "none (level 0 is open)",
+      baseline,
+    });
+  };
+  const args = ["level", "--until", "2026-11-08", "--window", "1"];
+  expectExact({
+    label:
+      "a commit whose ratchet row reads only --sarif and whose tree has no eslint.config.ratchet.*: ratchet-baseline 1, naming the check and its input",
+    args,
+    cwd: repo,
+    exit: 0,
+    out: day(
+      1,
+      '  [met] presets in baseline mode: ratchet-baseline 1 (needs >= 1): .aletha/baseline.json is valid, check "ratchet" of .aletha/gate.json runs ratchet check with --sarif',
+    ),
+  });
+  const eslint = "npx aletha ratchet check --eslint-json .aletha/.cache/ratchet-eslint.json";
+  commitAt(repo, "chore: the ratchet reads ESLint's report (#22)", "2026-11-08T10:00:00Z", {
+    ".aletha/gate.json": ratchetRow(repo, eslint),
+  });
+  expectExact({
+    label:
+      "the same row changed to read only --eslint-json, still without the config: ratchet-baseline 0, naming the missing config; level 1 open",
+    args,
+    cwd: repo,
+    exit: 0,
+    out: day(
+      2,
+      '  [open] presets in baseline mode: ratchet-baseline 0 (needs >= 1): check "ratchet" of .aletha/gate.json runs ratchet check with --eslint-json, but there is no eslint.config.ratchet.js, eslint.config.ratchet.mjs, eslint.config.ratchet.cjs in the repository root',
+    ),
+  });
+}
+
 export default function drive() {
   const repo = buildRepo();
   driveSignals(repo);
   driveSample(repo);
   driveGithub(repo);
+  driveRatchetInputs(repo);
   expectExact({
     label: "an impossible date is refused with the reader's line, naming the option",
     args: ["level", "--until", "2026-02-30"],

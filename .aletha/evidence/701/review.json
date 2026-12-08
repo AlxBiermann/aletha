@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 701,
+  "reviewer": "omp task Review701",
+  "changedHash": "2677c5e8e7700ddd319474d7f0e1a22972a4633bd2ce31b7bfc30a30588b74d4",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/repo-signals.ts",
+      "line": 55,
+      "summary": "the input regexes `/\\s--sarif(?:[\\s=]|$)/` and `/\\s--eslint-json(?:[\\s=]|$)/` accept a flag with no value (`ratchet check --sarif`, `--sarif=`, `--sarif; ruff` all give 1). Require a non-blank value after the blank or `=`, and add these as rejecting cases to the \"row without an input\" test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/repo-signals.test.ts",
+      "line": 312,
+      "summary": "P1's several-files row uses `--files src/a.py --sarif a.sarif b.sarif`, which the CLI always refuses (`--files` next to `--sarif`); use a row the CLI accepts, e.g. `aletha ratchet check --sarif a.sarif b.sarif --base origin/main`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/701/summary.md",
+      "line": 30,
+      "summary": "once 1 is fixed, nothing to add; make sure Risks/deviations stay accurate.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/level-signals.md",
+      "line": 37,
+      "summary": "\"Not counted\" should say `ratchet check` only in a check's `fix` or `edit` text.",
+      "resolution": "fixed"
+    }
+  ]
+}
