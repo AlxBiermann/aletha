@@ -636,10 +636,59 @@ function driveMixedRoot() {
   ]);
 }
 
+/**
+ * The mixed root on GitHub Actions: its judge runs setup-node, setup-java, then the npm installs,
+ * the same text as `gate workflow --install … --root .` prints there.
+ */
+function driveMixedWorkflow() {
+  const dir = mixedRepo();
+  mkdirSync(join(dir, ".github/workflows"), { recursive: true });
+  writeFileSync(join(dir, ".github/workflows/ci.yml"), "");
+  expect("package.json and pom.xml on GitHub Actions: the workflow", initArgs("mixed"), dir, {
+    exit: 0,
+    includes: [`created: ${WORKFLOW}\n`],
+  });
+  const workflow = readFileSync(join(dir, WORKFLOW), "utf8");
+  const judge = workflow.slice(workflow.indexOf("  judge:"), workflow.indexOf("  publish:"));
+  const steps = [
+    "uses: actions/setup-node@",
+    "uses: actions/setup-java@",
+    "- name: Install base/",
+    "- name: Install pr/",
+  ].map((needle) => judge.indexOf(needle));
+  if (steps.some((at, index) => at < 0 || (index > 0 && at <= steps[index - 1]))) {
+    throw new DriveFailure("the mixed root's judge does not run setup-node, setup-java, installs");
+  }
+  const rendered = run(
+    "the mixed root's workflow is what gate workflow --install … --root . renders there",
+    ["gate", "workflow", "--cli", CLI, "--install", "npm ci --ignore-scripts", "--root", "."],
+    dir,
+  );
+  if (rendered.code !== 0 || rendered.out !== workflow) {
+    throw new DriveFailure(`${WORKFLOW} of the mixed root differs from gate workflow --root .`);
+  }
+  console.log("ok: setup-node, setup-java, then the npm installs\n");
+}
+
+/** A Cargo root without GitHub Actions: no workflow, and the next step's command names `--root .`. */
+function driveCargoWithoutCi() {
+  const dir = makeTempDir();
+  cpSync(join(FIXTURES, CARGO), dir, { recursive: true });
+  writeFileSync(join(dir, "Cargo.lock"), "version = 4\n");
+  const args = ["init", "--repo", "acme/crate", "--harness", "codex", "--cli", CLI];
+  expect("a Cargo root without GitHub Actions: the gate workflow step", args, dir, {
+    exit: 0,
+    includes: [`   ${CLI} gate workflow --cli ${quote(CLI)} --root .\n`],
+  });
+  if (existsSync(join(dir, WORKFLOW))) throw new DriveFailure("a workflow was written without CI");
+}
+
 export default function drive() {
   for (const [name, stack] of Object.entries(REFERENCE)) driveReference(name, stack);
   driveExisting();
   driveRefusals();
   driveCargoRoot();
   driveMixedRoot();
+  driveMixedWorkflow();
+  driveCargoWithoutCi();
 }

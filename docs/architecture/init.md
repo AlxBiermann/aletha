@@ -166,6 +166,11 @@ plugin or the ratchet's baseline.
   lockfile. That the packages can be installed from npm is the publishable build's job (#30).
 - On a root without `package.json`: the command line that runs the CLI (`--cli`, until #679 picks
   a default).
+- Refreshing a workflow written before `init` passed the build tools: a second run keeps the
+  existing `.github/workflows/aletha.yml` and reports `kept`, so a root set up earlier has no
+  toolchain steps until `<cli> gate workflow --cli … --install … --root . > .github/workflows/aletha.yml`
+  rewrites it (no `--install` on a root without `package.json`), or until `aletha update` (#581)
+  brings the written files up to date.
 - The first baseline, the `verify-<app>` skill, the commit, and the ruleset that makes the check
   runs required.
 - The policy's later decisions: code owner, agent paths, identity, tracker, auto-merge

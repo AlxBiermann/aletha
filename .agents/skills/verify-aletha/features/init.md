@@ -160,7 +160,11 @@ copies of `fixtures/init/detect/mixed/`
 added, `test=npm run test`, `maven-verify=./mvnw -B verify`, `ratchet (static)`; with
 `pyproject.toml`, `uv.lock` and `poetry.lock` added, exit 0, the next step naming
 `uv.lock (uv) and poetry.lock (poetry)` and both candidate `pytest` rows, and only `maven-verify`
-before `ratchet`.
+before `ratchet`; with an empty `.github/workflows/ci.yml` added, a written workflow whose `judge`
+runs `actions/setup-node`, `actions/setup-java`, then `Install base/` and `Install pr/`, equal to
+the output of `gate workflow --cli … --install 'npm ci --ignore-scripts' --root .` there. Then a
+copy of the Cargo fixture with `Cargo.lock` and no GitHub Actions: no workflow, and the next step
+`<cli> gate workflow --cli '<cli>' --root .`.
 
 ## Gotchas
 
