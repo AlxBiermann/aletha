@@ -1,0 +1,97 @@
+---
+covers:
+  - "packages/eslint-plugin/src/rules/no-unmanaged-subscribe*"
+  - "fixtures/eslint-plugin/angular/**"
+  - "fixtures/eslint-plugin/angular-preset.config.mjs"
+last_verified: 2026-12-09
+status: verified
+---
+
+# eslint-angular-preset
+
+## Sub-features
+
+- `configs.angular` of `@aletha/eslint-plugin` (`packages/eslint-plugin/src/index.ts`) is a flat
+  config named `aletha/angular` that registers the plugin as `aletha` and sets
+  `aletha/no-unmanaged-subscribe` to `error`. Like `configs.node` it has no `files` and no
+  `ignores`, and it stacks with the other presets: all register the same plugin object. The
+  plugin's `index.ts`, `message-contract.ts` and `plugin.test.ts` belong to feature
+  `eslint-node-preset`; `messageContract` checks every preset, `angular` included.
+- `aletha/no-unmanaged-subscribe` (`meta.type: "problem"`, no options, no autofix, no suggestion:
+  which teardown fits is the author's call) reports every call `<receiver>.subscribe(…)`, also
+  `<receiver>["subscribe"](…)` and a template-literal key, at the call, inside a class decorated
+  with `Component` or `Directive` imported by name from `@angular/core` (also renamed,
+  `@Component({…})` or bare `@Component`), in the code that runs when an instance is set up: the
+  constructor, instance property initializers, and the instance methods `ngOnInit`,
+  `ngOnChanges`, `ngAfterContentInit` and `ngAfterViewInit`, functions nested in them included.
+  TypeScript's `as`, `!` and `satisfies` around the receiver change nothing.
+- Not reported: a receiver `<source>.pipe(…)` whose last argument is a call of
+  `takeUntilDestroyed` imported by name from `@angular/core/rxjs-interop` (also renamed); a
+  `subscribe` in any other method (an event handler's request completes; `ngOnDestroy`), in a
+  static initializer or static block, or in a class nested in the setup code; classes without
+  either decorator (an `@Injectable` service, a plain class); a local `Component` decorator or
+  one from another module; type-only imports (`import type`, `import { type Component }`).
+  Scope analysis decides what comes from Angular: a `takeUntilDestroyed` from another module is
+  no exemption, and a `takeUntilDestroyed` before another operator in the `pipe` ends nothing, so
+  both are reported.
+- Out of reach: a namespace import (`import * as ng from "@angular/core"; @ng.Component`), a
+  `subscribe` in a setup method that the component inherits from a base class, a computed key
+  that is not a literal (`obs[key](…)`), and a subscription through a helper the rule cannot
+  follow (`this.watch(obs)` that subscribes elsewhere).
+- Message, with the receiver shortened to its last member (`this.route.params` → `params`,
+  `this.#items` → `#items`, a call → `get(…)`, `interval(…)`, `pipe(…)`): "`params.subscribe()`
+  keeps running after the component is destroyed. Fix: bind the observable in the template with
+  the `async` pipe, turn it into a signal with `toSignal()`, or end it with
+  `.pipe(takeUntilDestroyed(this.destroyRef))` right before `subscribe`."
+
+## How to get to it (user POV)
+
+A consumer's flat config imports the plugin, sets `typescript-eslint`'s parser (decorators) and
+adds both presets. The fixture config `fixtures/eslint-plugin/angular-preset.config.mjs` is that
+consumer:
+
+    import tseslint from "typescript-eslint";
+    import aletha from "../../packages/eslint-plugin/src/index.ts";
+
+    export default [
+      { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } },
+      aletha.configs.node,
+      aletha.configs.angular,
+    ];
+
+From the repo root, `pnpm exec eslint --config fixtures/eslint-plugin/angular-preset.config.mjs fixtures/eslint-plugin/angular/subscriptions.ts`
+prints four errors, each ending in `aletha/no-unmanaged-subscribe`, and exits 1; on
+`fixtures/eslint-plugin/angular/clean.ts` it prints nothing and exits 0. This repo has no Angular
+code and no Angular dependency: the rule reads import sources only, and nothing here loads the
+preset but the fixtures. The promoted bundle `tools/vendor/eslint-plugin.mjs` gets the preset with
+the next routine promote (`docs/architecture/eslint-plugin.md`).
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs eslint-angular-preset`. It runs the
+repo's ESLint (`node_modules/eslint/bin/eslint.js`) from the repo root with
+`--config fixtures/eslint-plugin/angular-preset.config.mjs --format json` (ESLint writes nothing,
+so there is no temp copy) and asserts exact reports, all `aletha/no-unmanaged-subscribe`, each
+message containing `. Fix: `:
+
+- `fixtures/eslint-plugin/angular/subscriptions.ts` exits 1 with `11:28 interval(…)` (a property
+  initializer of a component decorated through the alias `NgComponent`), `16:5 params` (the
+  constructor), `20:5 get(…)` (a bracket `["subscribe"]` in `ngOnInit`) and `38:26 pipe(…)` (an
+  arrow function nested in a directive's `ngAfterViewInit`); the event
+  handler `save()` and the `pipe(takeUntilDestroyed(this.destroyRef))` subscription are not
+  reported.
+- `fixtures/eslint-plugin/angular/clean.ts` (an `@Injectable` service that subscribes in its
+  constructor, `toSignal`, a template-bound observable, `takeUntilDestroyed` in `ngOnInit`, an
+  event handler) exits 0 with no message.
+
+## Gotchas
+
+- The stacked `node` preset reports comments, timers and swallowing `catch` clauses: the fixtures
+  have none (`interval` from `rxjs` is no global timer), so every report is
+  `aletha/no-unmanaged-subscribe`; a comment added to a fixture changes the driver's expected
+  reports.
+- ESLint's default parser reads no TypeScript decorators: the consumer needs `typescript-eslint`'s
+  parser, which the fixture config sets for `**/*.ts`.
+- Nothing type-checks or installs the fixtures' imports (`@angular/core`, `rxjs`): they are text
+  for ESLint only.
+- ESLint's stylish output drops the message's final full stop; the JSON output keeps it.
