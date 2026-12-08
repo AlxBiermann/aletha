@@ -20,6 +20,7 @@ import {
   MergeRefusal,
   Refusal,
   ambientLogin,
+  authorLogin,
   gh,
   git,
   gitOk,
@@ -27,6 +28,7 @@ import {
   mergePr,
   readLiveRuleset,
   tail,
+  trustedAuthor,
   upsertPr,
 } from "../github.mjs";
 import {
@@ -150,6 +152,15 @@ function shipOverlapTodo({ repo, n, facts, policy }) {
 }
 
 /**
+ * The ticket's author as `shipPlan` takes it: trusted when it is the code owner or the identity
+ * `ship` acts as (`overlapAuthors`, the set `next` and `start` trust, #735).
+ */
+function ticketAuthor({ n, issue, facts, policy }) {
+  const trusted = trustedAuthor(issue, overlapAuthors(facts, policy.codeOwner, ambientLogin));
+  return { number: n, login: authorLogin(issue), trusted };
+}
+
+/**
  * (6) pull request; protection comes from main's policy and this branch's, never this one alone.
  * A new PR shows the to-dos known now and is edited once the plan settles only if they change;
  * an open one keeps its body until then, so a re-ship edits it (and restarts CI) at most once.
@@ -173,7 +184,13 @@ export function openShipPr(s) {
     outsideScope: s.outsideScope,
     policy,
   };
-  const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };
+  const inputs = {
+    author: ticketAuthor(s),
+    hits,
+    autoMerge: policy.autoMerge,
+    protectedCheck: null,
+    armed: false,
+  };
   const opened = earlier === null ? shipPrBody(parts, shipPlan(inputs)) : null;
   const pr = opened === null ? earlier : upsertPr(s.repo, s.branch, s.title, opened);
   say(`ship: PR ${pr.url}`);
@@ -181,8 +198,9 @@ export function openShipPr(s) {
 }
 
 /**
- * (8) protected paths, a failed protected-paths check, auto-merge disabled, or a ruleset on main
- * that differs from the expected one: a human merges. A linked worktree stays (`finishPlan`).
+ * (8) a ticket by an untrusted author, protected paths, a failed protected-paths check,
+ * auto-merge disabled, or a ruleset on main that differs from the expected one: a human merges.
+ * A linked worktree stays (`finishPlan`).
  */
 function awaitHumanMerge(s, plan) {
   const { n, board, pr } = s;

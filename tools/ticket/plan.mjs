@@ -105,13 +105,23 @@ function rulesetReason({ problems, error }) {
   return `${subject} differs from ${EXPECTED_RULESET_FILE}: ${problems.join("; ")}`;
 }
 
+/** The reason a ticket by an untrusted author (`shipPlan`'s `author`) sends its PR to a human. */
+function authorReason(author) {
+  if (author === null || author.trusted) return null;
+  const who = author.login === null ? "an unknown author" : `@${author.login}`;
+  return `#${author.number} was written by ${who}, not by the code owner: a human merges`;
+}
+
 /**
  * Why a human must merge, as the lines `ship` prints under `awaiting human merge`, or null when
- * nothing known so far requires it. The ruleset is consulted last and only once read, so a PR that
- * takes the human path for another reason never needs it.
+ * nothing known so far requires it: the ticket's author first, then the protected hits. The
+ * ruleset is consulted last and only once read, so a PR that takes the human path for another
+ * reason never needs it.
  */
-function humanReason({ hits, autoMerge, protectedCheck, ruleset }) {
-  if (hits.length > 0) return hits.map((hit) => `${hit.file} ← ${hit.pattern}`).join("\n");
+function humanReason({ author, hits, autoMerge, protectedCheck, ruleset }) {
+  const lines = [authorReason(author), ...hits.map((hit) => `${hit.file} ← ${hit.pattern}`)];
+  const known = lines.filter((line) => line !== null);
+  if (known.length > 0) return known.join("\n");
   if (!autoMerge.enabled) return "autoMerge.enabled is false in .aletha/policy.json";
   if (protectedCheck !== null && protectedCheck !== "success") {
     return `check ${PROTECTED_CHECK} concluded ${protectedCheck} on the PR head`;
@@ -121,6 +131,9 @@ function humanReason({ hits, autoMerge, protectedCheck, ruleset }) {
 
 /**
  * What `ship` does once the PR exists. Inputs:
+ * - `author`: the ticket's author as `{ number, login, trusted }` (`login` in REST's spelling or
+ *   null, `trusted` from `trustedAuthor` over `overlapAuthors`: the code owner and the agent's
+ *   identity); an untrusted one takes the human path whatever the PR touches. Null: not checked;
  * - `hits`: protected files from `shipProtectedHits`;
  * - `autoMerge`: `policy.autoMerge` (`enabled`, `mode`);
  * - `protectedCheck`: conclusion of the `protected-paths` check on the PR head (it runs
@@ -141,6 +154,7 @@ function humanReason({ hits, autoMerge, protectedCheck, ruleset }) {
  * null); `status` is the board status the ticket must hold afterwards.
  */
 export function shipPlan({
+  author = null,
   hits,
   autoMerge,
   protectedCheck,
@@ -152,7 +166,7 @@ export function shipPlan({
 }) {
   const plan = { disarm: armed, arm: false, wait: null, status: "In review", reason: null };
   if (refused) return refusedPlan(plan, { armed, mergeRefused, keepArmed });
-  const reason = humanReason({ hits, autoMerge, protectedCheck, ruleset });
+  const reason = humanReason({ author, hits, autoMerge, protectedCheck, ruleset });
   if (reason !== null) {
     // protected-paths is red by design on protected files; the required checks must still be
     // green. The ruleset is read only when nothing else sends the PR to a human, so a ruleset
