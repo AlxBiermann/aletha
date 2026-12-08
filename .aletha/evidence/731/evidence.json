@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 731,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A session's first start writes its record, a second start of the same session keeps it, and a start without a session id or outside a git work tree writes nothing and exits 0 with empty stdout",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/start.test.ts -t 'hook start'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/731/P1.txt",
+      "sourceHash": "0031c6123098b4d3e05b253f42c4c8237d047654c389df3df4ee14ee5fbafe58",
+      "changeHash": "aeea8b26e7b13d3fca37c6cf92c9a92b42e5a217f33daf98dc7dcb02e893a6d9"
+    },
+    {
+      "id": "P2",
+      "claim": "The fingerprint changes on a shell edit of an already modified file, a new untracked file, a staged change, a commit and a checkout of another branch, and stays the same for an edit of a git-ignored file",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/fingerprint.test.ts -t fingerprint",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/731/P2.txt",
+      "sourceHash": "0031c6123098b4d3e05b253f42c4c8237d047654c389df3df4ee14ee5fbafe58",
+      "changeHash": "aeea8b26e7b13d3fca37c6cf92c9a92b42e5a217f33daf98dc7dcb02e893a6d9"
+    },
+    {
+      "id": "P3",
+      "claim": "A record that is not JSON, lacks a field or has a fingerprint that is not 64 hex characters reads as none",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/session-start.test.ts -t parseSessionStart",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/731/P3.txt",
+      "sourceHash": "0031c6123098b4d3e05b253f42c4c8237d047654c389df3df4ee14ee5fbafe58",
+      "changeHash": "aeea8b26e7b13d3fca37c6cf92c9a92b42e5a217f33daf98dc7dcb02e893a6d9"
+    },
+    {
+      "id": "P4",
+      "claim": "The driver runs aletha hook start --harness claude in a fixture copy and shows the written record",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop",
+      "expectExit": 0,
+      "expectOutput": "hook start[\\s\\S]*drive hook-stop: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/731/P4.txt",
+      "sourceHash": "0031c6123098b4d3e05b253f42c4c8237d047654c389df3df4ee14ee5fbafe58",
+      "changeHash": "aeea8b26e7b13d3fca37c6cf92c9a92b42e5a217f33daf98dc7dcb02e893a6d9"
+    },
+    {
+      "id": "P5",
+      "claim": "The edit hook, whose command file changes, still drives",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs hook-edit",
+      "expectExit": 0,
+      "expectOutput": "drive hook-edit: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/731/P5.txt",
+      "sourceHash": "0031c6123098b4d3e05b253f42c4c8237d047654c389df3df4ee14ee5fbafe58",
+      "changeHash": "aeea8b26e7b13d3fca37c6cf92c9a92b42e5a217f33daf98dc7dcb02e893a6d9"
+    }
+  ]
+}
