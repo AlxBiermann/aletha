@@ -20,7 +20,8 @@ status: verified
   else the detected ones, and none is allowed. The CLI's command line, written into every file
   that calls it, is `--cli`, else the package manager's (`pnpm exec aletha`, `npx aletha`); on a
   root without `package.json` it is this aletha's npm release, `npx --yes aletha@<version>` with
-  the `version` of `packages/cli/package.json` (`0.1.0` in a checkout). The
+  the `version` of `packages/cli/package.json` (`0.1.0` in a checkout); `aletha update` moves a
+  recorded older pin of that form to the running release (the `update` map, #779). The
   repository is `--repo`, else the GitHub repository of the remote `origin` (https and ssh forms)
   when the root is the top folder of a git work tree.
 - The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator

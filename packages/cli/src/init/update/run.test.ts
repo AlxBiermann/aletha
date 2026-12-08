@@ -289,4 +289,24 @@ describe("aletha update", () => {
     );
     expect(second.code).toBe(0);
   });
+
+  it("moves a pinned aletha release to the running one in every file that holds it", () => {
+    const dir = folder(CARGO);
+    expect(
+      runInit({ root: dir, cli: "npx --yes aletha@0.0.1", repo: "o/r", harness: "claude" }).code,
+    ).toBe(0);
+    const cli = `npx --yes aletha@${packageJson.version}`;
+    const fresh = folder(CARGO);
+    expect(runInit({ root: fresh, cli, repo: "o/r", harness: "claude" }).code).toBe(0);
+    const result = runUpdate({ root: dir });
+    expect(result.err).toEqual([]);
+    const moved = [SETTINGS, GATE, WORKFLOW, "AGENTS.md"];
+    expect(result.out.filter((line) => line.startsWith("replaced: "))).toEqual(
+      moved.map((path) => `replaced: ${path}`),
+    );
+    for (const path of moved) expect(read(dir, path)).toBe(read(fresh, path));
+    expect(readInstalled(read(dir, MANIFEST)).inputs.cli).toBe(cli);
+    expect(green(dir).out.at(-1)).toBe("update: nothing is behind");
+    expect(green(dir).code).toBe(0);
+  });
 });
