@@ -4,6 +4,6 @@
 
  Test Files  2 passed (2)
       Tests  32 passed (32)
-   Start at  20:47:57
-   Duration  708ms (tests 62%, import 21%, transform 15%, worker 2%)
+   Start at  20:58:23
+   Duration  113ms (tests 54%, import 26%, transform 13%, worker 6%)
 
