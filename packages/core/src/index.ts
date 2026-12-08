@@ -72,6 +72,21 @@ export type {
 export { INITIAL_PROTECTED_PATHS, initialPolicy } from "./init-policy.ts";
 export type { InitialPolicyAnswers } from "./init-policy.ts";
 export {
+  INSTALLED_PATH,
+  InstalledError,
+  fileState,
+  parseInstalled,
+  renderInstalled,
+} from "./init-installed.ts";
+export type {
+  FileState,
+  FileStateName,
+  FileStateRequest,
+  InstalledEntry,
+  InstalledInputs,
+  InstalledManifest,
+} from "./init-installed.ts";
+export {
   SIGNAL_PREFIXES,
   WORKAROUND_TAGS,
   addedWorkaroundComments,

@@ -14,8 +14,10 @@ package manager, harness and CI; step 2: it puts the skills, the hooks and the f
   (`planStopHook`, #462, [init-hooks.md](init-hooks.md)), the first `.aletha/policy.json`
   (`initialPolicy`, #463, [init-policy.md](init-policy.md)), the first `.aletha/gate.json` with the
   guardrail presets in baseline mode (`initialGateConfig`, `ratchetEslintConfig`, #464,
-  [init-gate.md](init-gate.md)), and the gate workflow (`renderGateWorkflow`, #466,
-  [gate-workflow.md](gate-workflow.md)).
+  [init-gate.md](init-gate.md)), the gate workflow (`renderGateWorkflow`, #466,
+  [gate-workflow.md](gate-workflow.md)), and the record of what was written,
+  `.aletha/installed.json` (`parseInstalled`, `renderInstalled`, `fileState`, #739,
+  [init-installed.md](init-installed.md)).
 - **The wiring** (#468): `aletha init` itself, in `packages/cli/src/init/setup/`. It is the only
   part that writes: it detects, plans every path before it writes the first, and never overwrites
   what a repository already has. "The wiring" below describes it.
