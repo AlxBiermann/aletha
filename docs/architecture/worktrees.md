@@ -22,7 +22,8 @@
     runs its own `pre-push`. Per worktree: `node_modules` (without it every gate check that needs
     a tool is red with `<root>/node_modules/.bin/<tool> not found; run pnpm install in <root>`),
     `.aletha/.cache/` (the stop hook's `stop-state.json` and `blocked-<N>`; `block <N>` writes its
-    marker into the worktree that holds #N's branch), and other ignored files. Every tool takes
+    marker into the worktree that holds #N's branch; the session-start records under `sessions/`,
+    [session start](session-start.md)), and other ignored files. Every tool takes
     `ROOT` from its own file, so evidence, `with-copy.mjs`, the stop hook and the launcher act on
     the worktree they run from.
   - **`ship` in a linked worktree** never runs `git checkout main` (the main checkout has it).

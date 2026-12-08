@@ -72,6 +72,24 @@ export type {
 export { INITIAL_PROTECTED_PATHS, initialPolicy } from "./init-policy.ts";
 export type { InitialPolicyAnswers } from "./init-policy.ts";
 export {
+  INSTALLED_PATH,
+  InstalledError,
+  fileState,
+  isCliLine,
+  isRepoName,
+  parseInstalled,
+  readInstalled,
+  renderInstalled,
+} from "./init-installed.ts";
+export type {
+  FileState,
+  FileStateName,
+  FileStateRequest,
+  InstalledEntry,
+  InstalledInputs,
+  InstalledManifest,
+} from "./init-installed.ts";
+export {
   SIGNAL_PREFIXES,
   WORKAROUND_TAGS,
   addedWorkaroundComments,
@@ -306,6 +324,8 @@ export {
 } from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";
 export { ReviewError, parseReviewRecord, reviewRecordGlobs } from "./review.ts";
+export { parseSessionStart, sessionStartPath } from "./session-start.ts";
+export type { SessionStart } from "./session-start.ts";
 export * from "./skill.ts";
 export {
   DEFAULT_STOP_ROUNDS,
