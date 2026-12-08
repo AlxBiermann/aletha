@@ -16,6 +16,11 @@ $ node tools/gate/launch.mjs --phase static
 ✔ ratchet
 ✔ evidence
 ✔ proof-rules
-✔ review
+✖ review
 
-gate: GREEN
+✖ review
+.aletha/evidence/734/review.json: "changedHash" is stale: the branch's own change differs from the reviewed one (its edit, or a merge of main inside or within 3 lines of its hunks; now c9b73a02613be0642bea1a1d237ddb021f495c3d7f5562530dc9dfbc4a5cd82f); send the reviewer the diff since the reviewed commit
+fix: have a second agent review the diff and record review.json: follow the review-pr skill (.agents/skills/review-pr/SKILL.md)
+
+gate: RED (review)
+[ELIFECYCLE] Command failed with exit code 1.
