@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 739,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "parseInstalled accepts a valid manifest and renderInstalled gives the same bytes in any key order",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-installed.test.ts -t renderInstalled",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/739/P1.txt",
+      "sourceHash": "f0be81f30fbba878a991d4ca40bc9cc9b56a83b0ec2540cad548830be88b2727",
+      "changeHash": "91d8d56430596f692523f32e391fa4cc0afa0ebc0031ab398c43b2f8bb8b6158"
+    },
+    {
+      "id": "P2",
+      "claim": "parseInstalled refuses, one line per key, a version 2, an md5 hash, a ../x path, a vim harness, a two-line cli and an unknown key",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-installed.test.ts -t parseInstalled",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/739/P2.txt",
+      "sourceHash": "f0be81f30fbba878a991d4ca40bc9cc9b56a83b0ec2540cad548830be88b2727",
+      "changeHash": "91d8d56430596f692523f32e391fa4cc0afa0ebc0031ab398c43b2f8bb8b6158"
+    },
+    {
+      "id": "P3",
+      "claim": "fileState gives each of the five rows with its behind, a changed file behind until its entry records the new rendering",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-installed.test.ts -t fileState",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/739/P3.txt",
+      "sourceHash": "f0be81f30fbba878a991d4ca40bc9cc9b56a83b0ec2540cad548830be88b2727",
+      "changeHash": "91d8d56430596f692523f32e391fa4cc0afa0ebc0031ab398c43b2f8bb8b6158"
+    }
+  ]
+}
