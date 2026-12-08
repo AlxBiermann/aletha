@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 714,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The planned policy protects each toolchain version file at the root and in a subfolder and leaves .nvmrc and .node-version to the agent",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t 'toolchain version files'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/714/P1.txt",
+      "sourceHash": "541e94b9843788ca92731911fa571d5cc662ddb7711ae5de2e4b2d3812e5abae",
+      "changeHash": "28dea63253818e66a8a2a5fece8043a8adbc49b7a132e586fde8d61e8c300b11"
+    },
+    {
+      "id": "P2",
+      "claim": "A generated skill holding a toolchain version file is refused, one finding per path",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill.test.ts -t 'toolchain version files'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/714/P2.txt",
+      "sourceHash": "541e94b9843788ca92731911fa571d5cc662ddb7711ae5de2e4b2d3812e5abae",
+      "changeHash": "28dea63253818e66a8a2a5fece8043a8adbc49b7a132e586fde8d61e8c300b11"
+    }
+  ]
+}
