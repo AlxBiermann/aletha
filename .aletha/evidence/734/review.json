@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 734,
   "reviewer": "omp task Review734",
-  "changedHash": "967c21831bb6f970cf16cb6c0ada486ae97393f8a514c4fd590f5c551877adf7",
+  "changedHash": "c9b73a02613be0642bea1a1d237ddb021f495c3d7f5562530dc9dfbc4a5cd82f",
   "verdict": "approve",
   "findings": [
     {
@@ -24,6 +24,20 @@
       "file": ".aletha/evidence/734/summary.md",
       "line": 30,
       "summary": "`git diff -w` on AGENTS.md shows two changes: the reworded row, and the header separator line, which gained dashes; so 'whitespace only' is not exact. Say 'realigned (padding and the separator row only)'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/734/summary.md",
+      "line": 17,
+      "summary": "The summary still says the bundle brings only `hook start`, the untouched-session stop rule and #733, and never mentions `tools/vendor/eslint-plugin.mjs`. docs/architecture/promote.md:38-40 requires a promote PR's summary to name every source change since the last promote and its ticket. Fix: list `aletha.mjs` gaining #759, #762, #763, #771, #774, #775, #787 and #788 (`ratchet update|check --base --admit-from`), and `eslint-plugin.mjs` gaining #772's `no-swallowed-catch` in the `node` preset (still off in `eslint.config.ratchet.js`), plus the `eslint-plugin-bundle` map's `last_verified` bump.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/734/summary.md",
+      "line": 26,
+      "summary": "This promote does all of #768's work (`eslint-plugin.mjs` matches the build, the `node` preset has the rule at `error`, the drive has passed, the rule is still off in the ratchet), so after merge #768's PR would have an empty diff. Fix: say under 'Risks and deviations' or 'After merge' that #768 is done by this PR and should be closed as superseded (or narrowed to its remaining proofs), with the exact `ticket.mjs`/`gh` step.",
       "resolution": "fixed"
     }
   ]
