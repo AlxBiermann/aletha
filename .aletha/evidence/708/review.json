@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 708,
+  "reviewer": "omp task Review708",
+  "changedHash": "eedd3409a07e1ac37903e75c598868a5473450f533c79611c470d166e4eaafa4",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 131,
+      "summary": "A root whose `.sdkmanrc` or `.tool-versions` exists but has no `java` entry (for example a Maven repo whose asdf `.tool-versions` holds only `nodejs`) gets `java-version-file: pr/.tool-versions`; setup-java v6.3.0 (`src/setup-java.ts` / `getVersionFromFileContent`) then throws 'No supported version was found in file …', so `judge` is always red and the required checks stay pending, and since the renderer reads names only, state this case and its remedy (add a `.java-version` or a `java` line) in docs/architecture/gate-workflow.md and the feature map's Gotchas, or limit the version files to `.java-version`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 32,
+      "summary": "The protected-paths sentence says only `.sdkmanrc` can name the distribution, but setup-java v6.3.0 also takes it from an asdf vendor prefix in `.tool-versions` (`mapAsdfDistribution`); name both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/708/criteria.json",
+      "line": null,
+      "summary": "P1's frozen claim (and the issue's Goal bullet, and the P1 claim in evidence.json) still say 'the version file by its order or java-version: latest', but the renderer now reads only `.java-version`; edit the issue's P1 text and Goal to '`java-version-file: pr/.java-version` when the root has one, else `java-version: latest`', rerun `node tools/evidence.mjs run P1` with the matching claim, and ship with `node tools/ticket.mjs ship --criteria-changed \"P1: only .java-version is read; .sdkmanrc/.tool-versions may lack a Java entry and fail setup-java\"`.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -194,12 +194,66 @@ describe("renderGateWorkflow with build tools", () => {
   it("adds no step for a build tool without a toolchain row, nor for none", () => {
     const plain = renderGateWorkflow({ cli: CLI, install: INSTALL });
     expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: [] })).toBe(plain);
-    expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: ["maven", "uv"] })).toBe(
+    expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: ["cargo", "uv"] })).toBe(
       plain,
     );
     expect(renderGateWorkflow({ cli: CLI, buildTools: ALL, rootEntries: ["go.mod"] })).toBe(
-      renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.mod"] }),
+      renderGateWorkflow({ cli: CLI, buildTools: ["gradle", "go"], rootEntries: ["go.mod"] }),
     );
+  });
+
+  const setupJava = (version: string) => [
+    "      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0",
+    "        with:",
+    "          distribution: temurin",
+    `          ${version}`,
+  ];
+
+  it("sets up the jdk once for Maven, Gradle and both, with no install step of its own", () => {
+    for (const buildTools of [["maven"], ["gradle"], ["maven", "gradle"], ["gradle", "maven"]]) {
+      const rootEntries = ["pom.xml", "build.gradle.kts"];
+      expect(
+        nodeToGate(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools, rootEntries })),
+      ).toEqual([
+        "          node-version: 24",
+        ...setupJava("java-version: latest"),
+        ...install("base"),
+        ...install("pr"),
+        GATE,
+      ]);
+      expect(nodeToGate(renderGateWorkflow({ cli: CLI, buildTools, rootEntries }))).toEqual([
+        "          node-version: 24",
+        ...setupJava("java-version: latest"),
+        GATE,
+      ]);
+    }
+  });
+
+  it("takes the jdk version from .java-version only; .sdkmanrc or .tool-versions gives latest", () => {
+    const cases: [string[], string][] = [
+      [
+        [".tool-versions", ".sdkmanrc", ".java-version", "pom.xml"],
+        "java-version-file: pr/.java-version",
+      ],
+      [[".sdkmanrc", "pom.xml"], "java-version: latest"],
+      [[".tool-versions", "pom.xml"], "java-version: latest"],
+    ];
+    for (const [rootEntries, version] of cases) {
+      const text = renderGateWorkflow({ cli: CLI, buildTools: ["maven", "gradle"], rootEntries });
+      expect(nodeToGate(text)).toEqual(["          node-version: 24", ...setupJava(version), GATE]);
+    }
+  });
+
+  it("puts the jdk before Go, in table order, and only Go installs in pr/", () => {
+    const rootEntries = ["go.mod", "pom.xml", ".java-version"];
+    const text = renderGateWorkflow({ cli: CLI, buildTools: ["go", "maven"], rootEntries });
+    expect(nodeToGate(text)).toEqual([
+      "          node-version: 24",
+      ...setupJava("java-version-file: pr/.java-version"),
+      ...SETUP_GO,
+      ...GO_INSTALL,
+      GATE,
+    ]);
   });
 
   it("renders the publish job byte for byte the same: publish without toolchain", () => {
