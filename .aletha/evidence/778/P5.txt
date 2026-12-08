@@ -1,0 +1,10 @@
+- [stack-packs.md](architecture/stack-packs.md): Stack packs (G-4, G-6) and framework presets (G-7): the six parts of a stack pack, ast-grep as the engine for Aletha's own rules outside JS, Packaging, Framework presets, Fixtures outside JavaScript.
+  converting. It does not: `ast-grep scan --format sarif` writes SARIF itself
+| Aletha's own rules           | no comments, no flake workarounds, no imperative timers, written for ast-grep (next section)                                                                                                                                                                                                                                                     | #682         |
+## Engine for Aletha's own rules outside JS: ast-grep
+  [ast-grep](https://ast-grep.github.io/) rules: MIT licensed, one binary, rules in YAML, and no
+- **SARIF without a conversion step.** The decision assumed ast-grep's JSON output would need
+  converting. It does not: `ast-grep scan --format sarif` writes SARIF itself
+  (<https://ast-grep.github.io/reference/cli/scan.html>), so its log reaches the ratchet through
+- **A framework's ESLint preset** goes where #273 decides for framework packages; until then it
+- **The verifier part of a stack** (V-1's knowledge in a `verify-<app>` skill) is a #273 package.
