@@ -309,6 +309,36 @@ function driveEditHooks(name, dir) {
     );
   }
   console.log("ok\n");
+  expectStartHooks(name, dir);
+}
+
+/**
+ * Claude Code's file and the omp module hold the session-start hook, with or without an edit hook
+ * (#733): a `SessionStart` group without a matcher (timeout 30) running `hook start --harness
+ * claude`, and the omp module's `START_COMMAND` with its `session_start` and `session_switch`
+ * handlers.
+ */
+function expectStartHooks(name, dir) {
+  const { hooks } = JSON.parse(readFileSync(join(dir, SETTINGS), "utf8"));
+  const group = hooks.SessionStart?.at(-1);
+  const handler = group?.hooks?.[0];
+  const module = readFileSync(join(dir, OMP_HOOK), "utf8").split("\n");
+  const lines = [
+    `${SETTINGS} SessionStart (matcher ${group?.matcher ?? "none"}, timeout ${handler?.timeout}): ${handler?.command}`,
+    ...module.filter((line) => line.startsWith("const START_COMMAND = ")),
+    ...module.filter((line) => /^ {2}pi\.on\("session_(start|switch)"/.test(line)),
+  ];
+  console.log(masked(`## ${name}: both hook files hold the start hook\n${lines.join("\n")}`));
+  const expected = [
+    `${SETTINGS} SessionStart (matcher none, timeout 30): ${CLI} hook start --harness claude`,
+    `const START_COMMAND = ${JSON.stringify(`${CLI} hook start --harness omp`)};`,
+    '  pi.on("session_start", (_event, ctx) => {',
+    '  pi.on("session_switch", (_event, ctx) => {',
+  ];
+  if (lines.join("\n") !== expected.join("\n")) {
+    throw new DriveFailure(`${name}: the hook files lack the session-start hook`);
+  }
+  console.log("ok\n");
 }
 
 function driveReference(name, stack) {
@@ -523,6 +553,7 @@ function driveCargoRoot() {
   if (/EDIT_COMMAND|hook edit|tool_result/.test(readFileSync(join(dir, OMP_HOOK), "utf8"))) {
     throw new DriveFailure("the omp module got an edit handler that runs no row");
   }
+  expectStartHooks("Cargo root", dir);
   expectNoRatchet(
     "Cargo root",
     dir,

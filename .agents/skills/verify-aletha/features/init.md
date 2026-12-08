@@ -132,7 +132,10 @@ report names `ratchet` red. Both hook files hold the stop and the edit command (
 `Stop` and `PostToolUse` with matcher and timeout, the omp module's `STOP_COMMAND` and
 `EDIT_COMMAND` lines and its `tool_result` handler), and the written Claude Code edit command, run
 with a `PostToolUse` payload for `package.json`, exits 0 without output: the `ratchet` row's
-`edit` leaves out a file its config does not judge. The rows of the written `.aletha/gate.json`
+`edit` leaves out a file its config does not judge. Both hook files hold the start hook too: in
+`.claude/settings.json` a `SessionStart` group without a matcher, timeout 30, running
+`<cli> hook start --harness claude`, and in the omp module the `START_COMMAND` line and its
+`session_start` and `session_switch` handlers. The rows of the written `.aletha/gate.json`
 with an `edit` are exactly `ratchet`, and its `edit` runs `ratchet check --files`. A second `init` reports `0 created, 0 updated, 12 kept` and leaves the
 work tree without a difference. Then on `next` with an `AGENTS.md`, the hook file of
 `fixtures/init/hooks/` and an empty workflow file: `AGENTS.md` is kept with the text to add, the
@@ -152,7 +155,8 @@ lines, the counts and the `hooks: claude: stop hook …; no edit hook` and
 `actions-rust-lang/setup-rust-toolchain` step and the step `Install pr/ (cargo)` running
 `cargo fetch --locked`, no npm install and no `corepack`, equal to the output of
 `gate workflow --cli … --root .` in that folder, no `hook edit` in `.claude/settings.json`,
-no `EDIT_COMMAND`, `hook edit` or `tool_result` in `.omp/hooks/pre/aletha.ts`, no `eslint`,
+no `EDIT_COMMAND`, `hook edit` or `tool_result` in `.omp/hooks/pre/aletha.ts`, the same start
+hook in both files, no `eslint`,
 `ratchet` or `baseline` in the next steps and the `AGENTS.md`, `gate run --only skills,corrections`
 green, and a second run with `11 kept`. Last, in
 copies of `fixtures/init/detect/mixed/`
