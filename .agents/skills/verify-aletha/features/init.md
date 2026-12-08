@@ -71,8 +71,10 @@ status: verified
   of a planned file; its target is printed with control characters escaped. A new file and the
   link are created exclusively and an existing file is opened without following a link.
 - Refused after the detection lines, one `init:` line each, then `init: nothing was written`,
-  exit 1: a `--harness` name that is none of the four, a `--cli` that is blank or has more than
-  one line, a `--repo` that is not an owner and a name with one slash, and no `--cli` on a root
+  exit 1: a `--harness` name that is none of the four, a `--cli` that is blank or holds a line
+  break, a line or paragraph separator or NUL (core's `isCliLine`), a `--repo` that is not
+  `<owner>/<repo>` of letters, digits, `_`, `.` and `-` (core's `isRepoName`; both rules are also
+  those of `.aletha/installed.json`'s `inputs`), and no `--cli` on a root
   without `package.json`:
   `init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"`.
   What the detection refuses (no manifest, two managers' lockfiles and the rest of `init-detect`)
