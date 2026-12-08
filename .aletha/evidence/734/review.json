@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 734,
+  "reviewer": "omp task Review734",
+  "changedHash": "967c21831bb6f970cf16cb6c0ada486ae97393f8a514c4fd590f5c551877adf7",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".omp/hooks/pre/aletha.ts",
+      "line": 125,
+      "summary": "omp extensions run in-process and `session_start` fires for every subagent too, but `session_stop` never does. So each subagent spawn blocks omp's shared event loop with a synchronous ~0.2 s launcher run (up to 25–30 s on a large untracked tree) and writes a record nothing ever reads; return early when `ctx.agent?.kind === \"sub\"`. Keep the main-session spawn synchronous, as it is now, so the record exists before the first tool runs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "AGENTS.md",
+      "line": 76,
+      "summary": "\"until round 3 says to hand over\" no longer says whose round it is; write \"until the stop hook's round 3 says to hand over\" (or similar) so the rule names its enforcer, even if the cell gets wider.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/734/summary.md",
+      "line": 30,
+      "summary": "`git diff -w` on AGENTS.md shows two changes: the reworded row, and the header separator line, which gained dashes; so 'whitespace only' is not exact. Say 'realigned (padding and the separator row only)'.",
+      "resolution": "fixed"
+    }
+  ]
+}

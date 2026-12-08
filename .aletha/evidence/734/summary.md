@@ -27,8 +27,8 @@ held by that ticket's red gate; a session that changed any file is gated as befo
 ## Risks and deviations
 
 The reworded `AGENTS.md` row is wider than the rule table's first column, so Prettier realigned
-every row of the table (whitespace only); a branch that edits another row (#717) merges with a
-conflict there.
+every row of the table (padding and the separator row only); a branch that edits another row
+(#717) merges with a conflict there.
 
 ## Untested until merge
 
