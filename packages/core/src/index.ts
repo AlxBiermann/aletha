@@ -27,6 +27,7 @@ export {
   valueChanges,
 } from "./baseline-values.ts";
 export type { MeasuredValues, UnreadableValue, ValueChange } from "./baseline-values.ts";
+export * from "./sarif.ts";
 export { CONTEXT_LINES, changeKey, fileHunks, staleReason } from "./change-key.ts";
 export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";

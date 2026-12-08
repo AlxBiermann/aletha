@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/baseline*"
   - "packages/cli/src/ratchet/**"
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -268,3 +268,6 @@ equal to `baseline-measured.json`; the same `check` now exits 1 naming the grown
   root; only `--base` calls git.
 - Proofs never touch this repo's own `.aletha/baseline.json`; the tests pass `--baseline` inside
   their temp directory, the driver uses the default path inside its temp copy.
+- `packages/core/src/baseline.ts` also exports `keyPath` and `parseWith` for the SARIF parser
+  `packages/core/src/sarif.ts` (#694), which the CLI does not call yet (#695): an edit to those
+  helpers changes the refusal text of `--eslint-json` and of a SARIF log alike.

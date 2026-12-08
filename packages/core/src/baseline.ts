@@ -144,7 +144,7 @@ type EslintMessage = z.infer<typeof eslintMessageSchema>;
 type EslintResult = z.infer<typeof eslintResultsSchema>[number];
 
 /** `counts."src/a.ts".eqeqeq`: identifier-like segments bare, others JSON-quoted. */
-function keyPath(path: readonly PropertyKey[]): string {
+export function keyPath(path: readonly PropertyKey[]): string {
   if (path.length === 0) return "(root)";
   return path
     .map((segment) =>
@@ -155,7 +155,8 @@ function keyPath(path: readonly PropertyKey[]): string {
     .join(".");
 }
 
-function parseWith<T>(schema: z.ZodType<T>, input: unknown): T {
+/** `schema`'s parse of `input`, or a `RatchetInputError` with one `<key path>: <message>` per issue. */
+export function parseWith<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
   if (result.success) return result.data;
   throw new RatchetInputError(
