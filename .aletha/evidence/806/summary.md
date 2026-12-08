@@ -11,13 +11,13 @@ The ticket asked for the two dependencies Aletha's own rules outside JavaScript 
 
 ## After merge
 
-Run `pnpm install` once in each existing checkout, so its `node_modules` gets the ast-grep binary.
+- Run `pnpm install` once in each existing checkout, so its `node_modules` gets the ast-grep binary.
 
 ## Risks and deviations
 
 - Each `ast-grep` call prints `[warn] postinstall script did not run; falling back to runtime binary resolution.` on stderr, because the install script is declined on purpose; stdout is unchanged, so scripts that read the version or the findings are not affected.
 - #805 and #826 also change `pnpm-lock.yaml`; whichever merges later needs its lockfile regenerated with `pnpm install` after merging `main`.
 
-none
+## Untested until merge
 
-`pnpm install --frozen-lockfile` on CI's Linux runner, which pulls the `linux-x64-gnu` platform package instead of the macOS one measured here; CI's `gate` job runs it before merge.
+none
