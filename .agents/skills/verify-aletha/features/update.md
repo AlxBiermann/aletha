@@ -10,18 +10,19 @@ status: verified
 
 ## Sub-features
 
-- `aletha update --check [--root DIR] [--harness NAMES] [--repo OWNER/REPO] [--cli COMMAND-LINE]`
-  says, per file `aletha init` writes from a template, whether it is behind what this Aletha
-  renders now (#581). It writes nothing: the tree is byte for byte as before, mtimes included.
-- `--check` is required until the writing mode exists (#745): `aletha update` alone is refused by
-  commander with `error: required option '--check' not specified`, exit 1.
+- `aletha update [--check] [--root DIR] [--harness NAMES] [--repo OWNER/REPO] [--cli COMMAND-LINE]`
+  compares, per file `aletha init` writes from a template, what is there with what this Aletha
+  renders now (#581). With `--check` it writes nothing: the tree is byte for byte as before,
+  mtimes included. Without it (#745) it plans the same way, refuses the same way and writes
+  nothing while a path is refused, then writes (see the last sub-features).
 - Inputs: a flag given wins, else the value `.aletha/installed.json` records, else `init`'s
   default. The detection is read fresh, so a build tool added since is rendered. The refusals of
   the detection and the inputs are `init`'s, printed as `update: ` and the problem, exit 1.
   Without a repository from a flag, the manifest or the remote, the policy renders with the
   `board.repo` of the policy that is there (`init` keeps a policy without knowing the
-  repository); a policy `init` would refuse then is refused with `init`'s lines: `pass --repo`
-  when it is absent, the entry's problem for a symlink, the reader's issues when it is not JSON.
+  repository); without one there `pass --repo` refuses. A policy file `init` would refuse (not
+  JSON, `{"version": 1}`) is refused with `init`'s lines whether the repository is known or not;
+  a symlink there with the entry's problem.
 - A manifest that is not JSON or that `readInstalled` refuses (a hash `md5:0`):
   `update: .aletha/installed.json: ` and the issue, exit 1.
 - The paths, in `init`'s report order: each file of the generator skill's template, each wired
@@ -44,12 +45,39 @@ status: verified
   the paths behind (exit 1) or `update: nothing is behind` (exit 0). Behind: `will be replaced`,
   `will be created`, and `changed locally` unless the manifest records the current rendering (a
   file edited after `init` is not behind; on a repository without a manifest it is).
+- Without `--check`: each path is inspected again from the root right before its write and
+  written only while it is what was read (same text, or still absent); a folder on the way that
+  became a link or a file edited since planning stops the run. `will be replaced` is written with
+  `replaceFile` (`O_NOFOLLOW`, so a link put there after that check is not written through) as `replaced: <path>`; `will be created` with
+  `createFile` (exclusive) as `created: <path>`, or the whole generator skill by
+  `installGenerator` when its folder is absent and every file of it is new. `current` is named;
+  `changed locally` is not written and is followed by the diff (`lineDiff`) from the file to the
+  rendering, headed `--- <path> (this repository)` and `+++ <path> (aletha <version>)`; a link
+  `init` keeps gets no diff. `deleted locally` is not written:
+  `deleted locally: <path>: aletha init creates it again` (inside a generator skill that is
+  there: `… with the whole skill, once .agents/skills/create-verification-skill is moved away`).
+- Then `.aletha/installed.json`, last: a written or `current` file records its hash as `written`
+  and `rendered`; a `changed locally` file records the rendering it was shown as `rendered`
+  (keeping its `written`, or without an entry with that rendering as `written` too), so `--check`
+  is green on it after one `update` until the template changes again; `inputs` are the run's.
+  `created:`, `updated:` or `kept:` with the path.
+- Then `protected: <path>, …: commit them on a branch; the pull request waits for a human merge`
+  for the written paths the repository's policy protects (`protectedFiles`), the counts
+  `update: <a> replaced, <b> created, <c> changed locally, <d> deleted locally` and, when it wrote
+  something, `git add <paths> .aletha/installed.json && git commit -m "chore: update aletha files"`.
+  Exit 0. A second run writes nothing and reports `kept: .aletha/installed.json`.
+- A write that fails (`EACCES`, a link put there, a parent folder swapped for a link, a file
+  edited since planning) stops the run:
+  `update: <path>: could not be written (<cause>): …` and
+  `update: stopped after <n> of <m> paths; … .aletha/installed.json was not written: …`, exit 1.
+  The manifest stays as it was, so the next run sees the written files `current` and goes on.
 
 ## How to get to it (user POV)
 
-In a repository set up by `aletha init`, run `aletha update --check`, by hand or as a gate row or
-CI step. During development the command is `node packages/cli/src/bin.ts update --check`. A user
-sees one line per file with its state, the counts, and which files are behind.
+In a repository set up by `aletha init`, run `aletha update` after upgrading Aletha, or
+`aletha update --check` as a gate row or CI step. During development the command is
+`node packages/cli/src/bin.ts update`. A user sees one line per file with its state or what was
+written, the diff of each file changed locally, the protected paths written, and the commit to make.
 
 ## Driving it with the CLI harness
 
@@ -63,8 +91,14 @@ policy, gate config, workflow, `AGENTS.md`), the `not updated:` line of `verify-
 appended to `AGENTS.md`: `changed locally: AGENTS.md` and still exit 0. With the workflow replaced
 by `gate workflow --cli …` (no build tools, what an older Aletha wrote) and its manifest entry
 recording that text: `will be replaced: .github/workflows/aletha.yml`,
-`update: behind: .github/workflows/aletha.yml`, exit 1. Then `update` without `--check` is refused
-by commander, and a manifest `{` with `update: .aletha/installed.json: (root): not JSON: `, exit 1.
+`update: behind: .github/workflows/aletha.yml`, exit 1. Then `update` writes:
+`replaced: .github/workflows/aletha.yml`, `changed locally: AGENTS.md` with the diff headed
+`--- AGENTS.md (this repository)` and the removed line `-Our own rule.`,
+`updated: .aletha/installed.json`, the `protected:` line naming the workflow,
+`update: 1 replaced, 0 created, 1 changed locally, 0 deleted locally` and the `git add … && git commit`
+line, exit 0. `update --check` after it: `update: nothing is behind`, exit 0. A second `update`
+leaves the tree as it was and reports `kept: .aletha/installed.json`. Last a manifest `{` with
+`update: .aletha/installed.json: (root): not JSON: `, exit 1.
 
 ## Gotchas
 
@@ -75,5 +109,8 @@ by commander, and a manifest `{` with `update: .aletha/installed.json: (root): n
   same text `init` wrote.
 - A symlinked `AGENTS.md`, a folder and a symlinked folder inside the generator skill, a symlink
   at the policy, a hook file `init` cannot merge, a policy `init` kept without a repository and
-  one it refuses without one are asserted in `packages/cli/src/init/update/run.test.ts`, not
-  driven here; which entries `init` keeps and which it refuses is in the `init` map.
+  one it refuses are asserted in `packages/cli/src/init/update/check.test.ts`; the writing mode's
+  refusal, a link put at a planned path after planning, a write that fails and the rerun, the
+  adoption of a repository without a manifest and the whole generator skill created are asserted
+  in `packages/cli/src/init/update/run.test.ts`. None is driven here; which entries `init` keeps
+  and which it refuses is in the `init` map.

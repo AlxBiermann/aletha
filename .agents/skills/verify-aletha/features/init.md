@@ -196,8 +196,9 @@ copy of the Cargo fixture with `Cargo.lock` and no GitHub Actions: no workflow, 
 ## Gotchas
 
 - What a templated path renders, independent of what is there, and the merge of a hook file live
-  in `packages/cli/src/init/setup/render.ts`, which `aletha update --check` uses too (feature map
-  `update`): a change there changes what both commands write or compare, so drive both.
+  in `packages/cli/src/init/setup/render.ts`, which `aletha update` uses too (feature map
+  `update`): a change there changes what both commands write or compare, so drive both. The
+  `update` command itself is registered next to `init` in `packages/cli/src/init/index.ts`.
 - The reference fixtures have none of the scripts `lint`, `typecheck` and `test`, so their planned
   gate has no script row; the script rows are asserted in `packages/cli/src/init/setup/run.test.ts`
   with the fixture `fixtures/init/hooks/`.
