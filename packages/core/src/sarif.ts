@@ -21,20 +21,29 @@ export interface SarifFileResult {
   readonly messages: readonly SarifMessage[];
 }
 
-const index = z.number().int().nonnegative();
+/** SARIF's index fields: `-1`, their default, means "no index". */
+const index = z
+  .number()
+  .int()
+  .min(-1)
+  .optional()
+  .transform((value) => (value === -1 ? undefined : value));
 
 const artifactLocationSchema = z.looseObject({
   uri: z.string().min(1).optional(),
   uriBaseId: z.string().min(1).optional(),
-  index: index.optional(),
+  index,
 });
 type ArtifactLocation = z.infer<typeof artifactLocationSchema>;
 
 const resultSchema = z.looseObject({
   ruleId: z.string().min(1, "expected a non-empty rule id").optional(),
-  ruleIndex: index.optional(),
-  rule: z.looseObject({ id: z.string().min(1).optional(), index: index.optional() }).optional(),
+  ruleIndex: index,
+  rule: z
+    .looseObject({ id: z.string().min(1).optional(), index, toolComponent: z.unknown().optional() })
+    .optional(),
   kind: z.string().optional(),
+  occurrenceCount: z.number().int().min(1).optional(),
   message: z.looseObject({ text: z.string().optional(), id: z.string().optional() }).optional(),
   locations: z
     .array(
@@ -63,6 +72,7 @@ const runSchema = z.looseObject({
       rules: z.array(z.looseObject({ id: z.string().min(1) })).optional(),
     }),
   }),
+  invocations: z.array(z.looseObject({ executionSuccessful: z.boolean().optional() })).optional(),
   originalUriBaseIds: z
     .record(
       z.string(),
@@ -72,7 +82,7 @@ const runSchema = z.looseObject({
   artifacts: z.array(z.looseObject({ location: artifactLocationSchema.optional() })).optional(),
   results: z.array(resultSchema, {
     error: (issue) =>
-      issue.input === undefined
+      issue.input === undefined || issue.input === null
         ? "missing: a run without results did not determine them; let the tool write its results (an empty list when it found nothing)"
         : "expected an array of results",
   }),
@@ -84,22 +94,34 @@ const logSchema = z.looseObject({
   runs: z.array(runSchema).min(1, "expected at least one run"),
 });
 
+/** A URI that starts with a scheme; group 1 is the scheme. */
+const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+
 /** A resolved value, or the key path and message of why it cannot be. */
 type Resolved<T> = { readonly value: T } | { readonly path: PropertyKey[]; readonly issue: string };
 
 const failed = (path: PropertyKey[], issue: string): Resolved<never> => ({ path, issue });
 
+/** The rule `result` points at by index, in the driver's rules; null when it names none. */
+function ruleByIndex(run: Run, result: Result, at: PropertyKey[]): Resolved<string | null> {
+  const { ruleIndex, rule } = result;
+  const position = ruleIndex ?? rule?.index;
+  if (position === undefined) return { value: null };
+  if (rule?.toolComponent !== undefined) {
+    const issue = "a rule of a tool extension is not read by index; let the tool write ruleId";
+    return failed([...at, "rule", "toolComponent"], issue);
+  }
+  const found = run.tool.driver.rules?.[position];
+  if (found !== undefined) return { value: `${run.tool.driver.name}/${found.id}` };
+  const key = ruleIndex === undefined ? ["rule", "index"] : ["ruleIndex"];
+  return failed([...at, ...key], `rule ${String(position)} is not in tool.driver.rules`);
+}
+
 /** The rule id of `result`, prefixed with its tool; null when the result names no rule. */
 function ruleIdOf(run: Run, result: Result, at: PropertyKey[]): Resolved<string | null> {
-  const prefix = (id: string) => ({ value: `${run.tool.driver.name}/${id}` });
   const named = result.ruleId ?? result.rule?.id;
-  if (named !== undefined) return prefix(named);
-  const ruleIndex = result.ruleIndex ?? result.rule?.index;
-  if (ruleIndex === undefined) return { value: null };
-  const rule = run.tool.driver.rules?.[ruleIndex];
-  if (rule !== undefined) return prefix(rule.id);
-  const key = result.ruleIndex === undefined ? ["rule", "index"] : ["ruleIndex"];
-  return failed([...at, ...key], `rule ${String(ruleIndex)} is not in tool.driver.rules`);
+  if (named === undefined) return ruleByIndex(run, result, at);
+  return { value: `${run.tool.driver.name}/${named}` };
 }
 
 /** Where a URI is being resolved: its run, the key of the `uriBaseId` at hand, the bases seen. */
@@ -109,6 +131,17 @@ interface UriChain {
   readonly seen: readonly string[];
 }
 
+/** `uri` below the base URI `base`: RFC 3986 resolution when the base is absolute. */
+function below(base: string, uri: string, baseAt: PropertyKey[]): Resolved<string> {
+  const folder = base.endsWith("/") ? base : `${base}/`;
+  if (!SCHEME.test(folder)) return { value: uri.startsWith("/") ? uri : `${folder}${uri}` };
+  try {
+    return { value: new URL(uri, folder).href };
+  } catch {
+    return failed(baseAt, `"${base}" is not a valid base URI`);
+  }
+}
+
 /** `uri` against the base `baseId` names, following chained bases until one is absolute. */
 function againstBase(
   run: Run,
@@ -116,27 +149,39 @@ function againstBase(
   baseId: string | undefined,
   { runAt, at, seen }: UriChain,
 ): Resolved<string> {
-  if (baseId === undefined || /^[a-z][a-z0-9+.-]*:/i.test(uri)) return { value: uri };
+  if (baseId === undefined || SCHEME.test(uri)) return { value: uri };
   const base = run.originalUriBaseIds?.[baseId];
   const baseAt = [...runAt, "originalUriBaseIds", baseId];
   if (base === undefined) return failed(at, `"${baseId}" is not in originalUriBaseIds`);
   if (seen.includes(baseId)) return failed(baseAt, "the uriBaseId chain returns to itself");
   if (base.uri === undefined) return failed(baseAt, "has no uri, so a path below it is unknown");
-  const joined = base.uri.endsWith("/") ? `${base.uri}${uri}` : `${base.uri}/${uri}`;
+  const joined = below(base.uri, uri, baseAt);
+  if (!("value" in joined)) return joined;
   const next = { runAt, at: [...baseAt, "uriBaseId"], seen: [...seen, baseId] };
-  return againstBase(run, joined, base.uriBaseId, next);
+  return againstBase(run, joined.value, base.uriBaseId, next);
 }
 
-/** A resolved URI as a file path: a `file:` URI absolute, anything else relative; both decoded. */
+/** The local path of a `file:` URL; a drive letter keeps its Windows form (`C:/…`). */
+function localPath(url: URL, uri: string, at: PropertyKey[]): Resolved<string> {
+  if (url.host !== "" && url.host !== "localhost") {
+    return failed(at, `"${uri}" names the host "${url.host}": only local files can be counted`);
+  }
+  const path = decodeURIComponent(url.pathname);
+  return { value: /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path };
+}
+
+/**
+ * A resolved URI as a file path: a `file:` URI absolute, anything else relative; both
+ * percent-decoded and without query or fragment.
+ */
 function toFilePath(uri: string, at: PropertyKey[]): Resolved<string> {
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(uri)?.[1];
+  const scheme = SCHEME.exec(uri)?.[1];
   if (scheme !== undefined && scheme.toLowerCase() !== "file") {
     return failed(at, `"${uri}" is no file URI and no relative path`);
   }
   try {
-    if (scheme === undefined) return { value: decodeURIComponent(uri) };
-    const path = decodeURIComponent(new URL(uri).pathname);
-    return { value: /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path };
+    if (scheme === undefined) return { value: decodeURIComponent(uri.replace(/[?#].*$/s, "")) };
+    return localPath(new URL(uri), uri, at);
   } catch {
     return failed(at, `"${uri}" is not a valid URI`);
   }
@@ -187,41 +232,54 @@ function messageOf(result: Result, ruleId: string | null): SarifMessage {
   };
 }
 
-/** The message of `result` with its file, or the issue that keeps it from being counted. */
-function readResult(
-  run: Run,
-  result: Result,
-  at: PropertyKey[],
-): Resolved<{ readonly filePath: string; readonly message: SarifMessage }> {
-  const ruleId = ruleIdOf(run, result, at);
-  if (!("value" in ruleId)) return ruleId;
-  const filePath = filePathOf(run, result, at);
-  if (!("value" in filePath)) return filePath;
-  return { value: { filePath: filePath.value, message: messageOf(result, ruleId.value) } };
+/** The `<key path>: <message>` lines of the failed ones among `resolved`. */
+function issueLines(...resolved: readonly Resolved<unknown>[]): string[] {
+  return resolved.flatMap((one) => ("value" in one ? [] : [`${keyPath(one.path)}: ${one.issue}`]));
+}
+
+/**
+ * Adds the violations of run `r` to `files`, one message per occurrence, and every problem to
+ * `issues`. A run whose tool did not finish (`executionSuccessful: false`) is a problem: its
+ * results are incomplete, so reading them would let violations through.
+ */
+function readRun(run: Run, r: number, files: Map<string, SarifMessage[]>, issues: string[]): void {
+  const failedAt = run.invocations?.findIndex((one) => one.executionSuccessful === false) ?? -1;
+  if (failedAt >= 0) {
+    const issue = "false: the tool did not finish, so its results are incomplete; fix its run";
+    issues.push(
+      `${keyPath(["runs", r, "invocations", failedAt, "executionSuccessful"])}: ${issue}`,
+    );
+    return;
+  }
+  run.results.forEach((result, i) => {
+    if (result.kind === "pass" || result.kind === "notApplicable") return;
+    const at = ["runs", r, "results", i];
+    const ruleId = ruleIdOf(run, result, at);
+    const filePath = filePathOf(run, result, at);
+    if (!("value" in ruleId) || !("value" in filePath)) {
+      issues.push(...issueLines(ruleId, filePath));
+      return;
+    }
+    const message = messageOf(result, ruleId.value);
+    const messages = files.get(filePath.value) ?? [];
+    messages.push(...Array.from({ length: result.occurrenceCount ?? 1 }, () => message));
+    files.set(filePath.value, messages);
+  });
 }
 
 /**
  * Reads a parsed SARIF 2.1.0 log into one entry per file, files in the order they first appear,
  * every run of the log merged. Results of kind `pass` and `notApplicable` are dropped; every other
- * result counts, a suppressed one too (the ratchet's protected config is where a rule is switched
- * off). Throws a `RatchetInputError` with one `<key path>: <message>` line per problem.
+ * result counts `occurrenceCount` times, a suppressed one too (the ratchet's protected config is
+ * where a rule is switched off). Throws a `RatchetInputError` with one `<key path>: <message>`
+ * line per problem.
  */
 export function parseSarifResults(input: unknown): SarifFileResult[] {
   const log = parseWith(logSchema, input);
   const files = new Map<string, SarifMessage[]>();
   const issues: string[] = [];
   log.runs.forEach((run, r) => {
-    run.results.forEach((result, i) => {
-      if (result.kind === "pass" || result.kind === "notApplicable") return;
-      const read = readResult(run, result, ["runs", r, "results", i]);
-      if (!("value" in read)) {
-        issues.push(`${keyPath(read.path)}: ${read.issue}`);
-        return;
-      }
-      const messages = files.get(read.value.filePath) ?? [];
-      messages.push(read.value.message);
-      files.set(read.value.filePath, messages);
-    });
+    readRun(run, r, files, issues);
   });
   if (issues.length > 0) throw new RatchetInputError(issues);
   return [...files].map(([filePath, messages]) => ({ filePath, messages }));

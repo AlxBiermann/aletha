@@ -145,6 +145,81 @@ describe("parseSarifResults", () => {
     expect(file?.messages[0]?.message).toBe("default");
   });
 
+  it("reads ruleId before rule.id, ruleIndex before rule.index and a uri before an artifact index", () => {
+    const results = parseSarifResults(
+      log(
+        run(
+          "ruff",
+          [
+            at("a.py", { ruleId: "F401", rule: { id: "E501" } }),
+            at("a.py", { ruleIndex: 1, rule: { index: 0 } }),
+            {
+              ruleId: "C901",
+              locations: [{ physicalLocation: { artifactLocation: { uri: "own.py", index: 0 } } }],
+            },
+          ],
+          { artifacts: [{ location: { uri: "artifact.py" } }] },
+          [{ id: "C901" }, { id: "PLR0913" }],
+        ),
+      ),
+    );
+    expect(
+      results.map(({ filePath, messages }) => [filePath, messages.map((m) => m.ruleId)]),
+    ).toEqual([
+      ["a.py", ["ruff/F401", "ruff/PLR0913"]],
+      ["own.py", ["ruff/C901"]],
+    ]);
+  });
+
+  it("reads an index of -1 as no index, as SARIF's default", () => {
+    const results = parseSarifResults(
+      log(
+        run("ruff", [
+          at("a.py", { ruleId: "C901", ruleIndex: -1 }),
+          at("a.py", { ruleIndex: -1, rule: { index: -1 } }),
+          {
+            ruleId: "C901",
+            locations: [{ physicalLocation: { artifactLocation: { uri: "b.py", index: -1 } } }],
+          },
+        ]),
+      ),
+    );
+    expect(
+      results.map(({ filePath, messages }) => [filePath, messages.map((m) => m.ruleId)]),
+    ).toEqual([
+      ["a.py", ["ruff/C901", null]],
+      ["b.py", ["ruff/C901"]],
+    ]);
+  });
+
+  it("reads a path-absolute reference below a file: base, and drops query and fragment", () => {
+    const results = parseSarifResults(
+      log(
+        run(
+          "ruff",
+          [
+            {
+              ruleId: "C901",
+              locations: [
+                { physicalLocation: { artifactLocation: { uri: "/x/a.py", uriBaseId: "ROOT" } } },
+              ],
+            },
+            at("b.py#L3", { ruleId: "C901" }),
+            at("c.py?v=1", { ruleId: "C901" }),
+            at("file://localhost/work/d.py#L9", { ruleId: "C901" }),
+          ],
+          { originalUriBaseIds: { ROOT: { uri: "file:///r/" } } },
+        ),
+      ),
+    );
+    expect(results.map(({ filePath }) => filePath)).toEqual([
+      "/x/a.py",
+      "b.py",
+      "c.py",
+      "/work/d.py",
+    ]);
+  });
+
   it("counts every kind but pass and notApplicable, and a suppressed result", () => {
     const results = parseSarifResults(
       log(
@@ -161,6 +236,17 @@ describe("parseSarifResults", () => {
     );
     expect(results.map(({ filePath, messages }) => [filePath, messages.length])).toEqual([
       ["A.java", 5],
+    ]);
+  });
+
+  it("counts a result occurrenceCount times", () => {
+    const [file] = parseSarifResults(
+      log(run("pmd", [at("A.java", { ruleId: "GodClass", occurrenceCount: 3 })])),
+    );
+    expect(file?.messages.map((m) => m.ruleId)).toEqual([
+      "pmd/GodClass",
+      "pmd/GodClass",
+      "pmd/GodClass",
     ]);
   });
 
@@ -200,17 +286,54 @@ describe("parseSarifResults", () => {
       { version: "2.0.0", runs: [run("ruff", [])] },
       "version: expected SARIF version 2.1.0",
     ],
-    ["no runs key", { version: "2.1.0" }, "runs: "],
+    [
+      "no runs key",
+      { version: "2.1.0" },
+      "runs: Invalid input: expected array, received undefined",
+    ],
     ["an empty runs list", log(), "runs: expected at least one run"],
     [
       "a run without a tool name",
       log({ tool: { driver: {} }, results: [] }),
-      "runs.0.tool.driver.name: ",
+      "runs.0.tool.driver.name: Invalid input: expected string, received undefined",
+    ],
+    [
+      "a run whose tool name is empty",
+      log({ tool: { driver: { name: "" } }, results: [] }),
+      "runs.0.tool.driver.name: expected the tool's name, the prefix of its rule ids",
     ],
     [
       "a run without results",
       log({ tool: { driver: { name: "ruff" } } }),
       "runs.0.results: missing: a run without results did not determine them",
+    ],
+    [
+      "a run whose results are null",
+      log({ tool: { driver: { name: "ruff" } }, results: null }),
+      "runs.0.results: missing: a run without results did not determine them",
+    ],
+    [
+      "a run whose tool did not finish",
+      log(
+        run("ruff", [at("a.py", { ruleId: "C901" })], {
+          invocations: [{ executionSuccessful: true }, { executionSuccessful: false }],
+        }),
+      ),
+      "runs.0.invocations.1.executionSuccessful: false: the tool did not finish, so its results are incomplete",
+    ],
+    [
+      "a rule index into a tool extension",
+      log(
+        run("ruff", [at("a.py", { rule: { index: 0, toolComponent: { index: 0 } } })], {}, [
+          { id: "C901" },
+        ]),
+      ),
+      "runs.0.results.0.rule.toolComponent: a rule of a tool extension is not read by index",
+    ],
+    [
+      "a file: URI on another host",
+      log(run("ruff", [at("file://server/share/a.py", { ruleId: "C901" })])),
+      'runs.0.results.0.locations.0.physicalLocation.artifactLocation.uri: "file://server/share/a.py" names the host "server"',
     ],
     [
       "a result without a location",
@@ -334,19 +457,24 @@ describe("parseSarifResults", () => {
     expect(issues[0]).toContain(issue);
   });
 
-  it("refuses every bad result of a log at once, one issue each", () => {
+  it("refuses every bad result of a log at once, each problem of a result on its own line", () => {
     const issues = issuesOf(
       log(
         run("ruff", [
           at("a.py", { ruleIndex: 0 }),
           { ruleId: "C901" },
+          { ruleIndex: 4 },
           at("ok.py", { ruleId: "C901" }),
         ]),
       ),
     );
+    const missing =
+      "a result without a file location cannot be counted per file; let the tool report where it found it";
     expect(issues).toEqual([
       "runs.0.results.0.ruleIndex: rule 0 is not in tool.driver.rules",
-      "runs.0.results.1.locations: a result without a file location cannot be counted per file; let the tool report where it found it",
+      `runs.0.results.1.locations: ${missing}`,
+      "runs.0.results.2.ruleIndex: rule 4 is not in tool.driver.rules",
+      `runs.0.results.2.locations: ${missing}`,
     ]);
   });
 });

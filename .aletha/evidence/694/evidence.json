@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 694,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A log is read into per-file messages: rule id from its three sources, paths from relative and file: URIs, chained bases, artifact index and percent-encoding, region, runs merged, rule-less results",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/sarif.test.ts -t reads",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/694/P1.txt",
+      "sourceHash": "c480c2840f467c9baf4f48fd80c0dfc9cc0748dba284db2aa9eb5f28f90e454e",
+      "changeHash": "adc75acf6326093723344347f592cab61c1b97a55d83e53354203ceb23c4bdf9"
+    },
+    {
+      "id": "P2",
+      "claim": "pass and notApplicable are dropped, other kinds and suppressed results counted, countViolations gives per-file counts and rule-less messages",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/sarif.test.ts -t counts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/694/P2.txt",
+      "sourceHash": "c480c2840f467c9baf4f48fd80c0dfc9cc0748dba284db2aa9eb5f28f90e454e",
+      "changeHash": "adc75acf6326093723344347f592cab61c1b97a55d83e53354203ceb23c4bdf9"
+    },
+    {
+      "id": "P3",
+      "claim": "Each refusal throws a RatchetInputError whose issue names the key path",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/sarif.test.ts -t refuses",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/694/P3.txt",
+      "sourceHash": "c480c2840f467c9baf4f48fd80c0dfc9cc0748dba284db2aa9eb5f28f90e454e",
+      "changeHash": "adc75acf6326093723344347f592cab61c1b97a55d83e53354203ceb23c4bdf9"
+    }
+  ]
+}
