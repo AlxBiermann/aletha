@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 707,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A Go root's judge gets the pinned setup-go step after Node 24 and go mod download in pr/ before the gate",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t 'build tools'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/707/P1.txt",
+      "sourceHash": "155a064807e68f49c18555c24fcf73db166b6ee8d10ac00c55dc424f175dd63c",
+      "changeHash": "9d5c3a0c03380f57bd26dade29cb8535b28817360e9e436309da67aecbfc8839"
+    },
+    {
+      "id": "P2",
+      "claim": "The publish job is the same text with and without build tools",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t 'publish without toolchain'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/707/P2.txt",
+      "sourceHash": "155a064807e68f49c18555c24fcf73db166b6ee8d10ac00c55dc424f175dd63c",
+      "changeHash": "9d5c3a0c03380f57bd26dade29cb8535b28817360e9e436309da67aecbfc8839"
+    },
+    {
+      "id": "P3",
+      "claim": "An unknown or repeated build tool is refused naming it",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t 'refuses build tools'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/707/P3.txt",
+      "sourceHash": "155a064807e68f49c18555c24fcf73db166b6ee8d10ac00c55dc424f175dd63c",
+      "changeHash": "9d5c3a0c03380f57bd26dade29cb8535b28817360e9e436309da67aecbfc8839"
+    },
+    {
+      "id": "P4",
+      "claim": "With every row: actions-pinned grammar, tag comments, caches off, no toolchain step in a writing job",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/workflow.test.ts -t toolchain",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/707/P4.txt",
+      "sourceHash": "155a064807e68f49c18555c24fcf73db166b6ee8d10ac00c55dc424f175dd63c",
+      "changeHash": "9d5c3a0c03380f57bd26dade29cb8535b28817360e9e436309da67aecbfc8839"
+    },
+    {
+      "id": "P5",
+      "claim": "--root on a Go root prints the pinned setup-go step",
+      "command": "node packages/cli/src/bin.ts gate workflow --cli 'npx --yes aletha@0.0.0' --root fixtures/gate-workflow/go",
+      "expectExit": 0,
+      "expectOutput": "uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7\\.1\\.0\\n        with:\\n          go-version-file: pr/go\\.mod\\n          cache: false\\n",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/707/P5.txt",
+      "sourceHash": "155a064807e68f49c18555c24fcf73db166b6ee8d10ac00c55dc424f175dd63c",
+      "changeHash": "9d5c3a0c03380f57bd26dade29cb8535b28817360e9e436309da67aecbfc8839"
+    },
+    {
+      "id": "P6",
+      "claim": "--root on a missing directory is refused",
+      "command": "node packages/cli/src/bin.ts gate workflow --cli x --root fixtures/gate-workflow/missing",
+      "expectExit": 1,
+      "expectOutput": "^gate workflow: --root: ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/707/P6.txt",
+      "sourceHash": "155a064807e68f49c18555c24fcf73db166b6ee8d10ac00c55dc424f175dd63c",
+      "changeHash": "9d5c3a0c03380f57bd26dade29cb8535b28817360e9e436309da67aecbfc8839"
+    },
+    {
+      "id": "P7",
+      "claim": "--root on a root with uv.lock and poetry.lock is refused as the detection refuses it",
+      "command": "node packages/cli/src/bin.ts gate workflow --cli x --root fixtures/init/detect/two-python-locks",
+      "expectExit": 1,
+      "expectOutput": "^gate workflow: uv\\.lock \\(uv\\) and poetry\\.lock \\(poetry\\) .*delete",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/707/P7.txt",
+      "sourceHash": "155a064807e68f49c18555c24fcf73db166b6ee8d10ac00c55dc424f175dd63c",
+      "changeHash": "9d5c3a0c03380f57bd26dade29cb8535b28817360e9e436309da67aecbfc8839"
+    },
+    {
+      "id": "P8",
+      "claim": "The gate-workflow driver passes with the Go root",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/707/P8.txt",
+      "sourceHash": "155a064807e68f49c18555c24fcf73db166b6ee8d10ac00c55dc424f175dd63c",
+      "changeHash": "9d5c3a0c03380f57bd26dade29cb8535b28817360e9e436309da67aecbfc8839"
+    }
+  ]
+}
