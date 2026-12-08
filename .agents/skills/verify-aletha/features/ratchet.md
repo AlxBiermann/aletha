@@ -151,8 +151,11 @@ status: verified
   logs, read by `parseSarifResults` of `packages/core/src/sarif.ts`, #694) next to or instead of
   `--eslint-json`; one of the two is required, otherwise
   `ratchet: no input; give --eslint-json <file> …, --sarif <file…> …, or both` (exit 1). Rule ids
-  are `<tool>/<rule>` (`ruff/C901`, `golangci-lint/funlen`), so they never meet ESLint's; all
-  inputs merge into one count map, and a file two inputs report adds up. A log the parser refuses
+  are `<tool>/<rule>` (`ruff/C901`, `golangci-lint/funlen`): distinct from ESLint's core rules and
+  from other tools, but an ESLint plugin id (`react/jsx-key`) has the same shape, so a tool must
+  not share its name with a plugin of the repo; all inputs merge into one count map, and a file
+  two inputs report adds up. The same `--sarif` path given twice is refused. A log the parser
+  refuses
   prints `sarif invalid: <file>` and its issues indented; a path outside the working directory,
   a Windows drive-letter path (`C:/work/a.py`) included, prints
   `sarif invalid: <file>: file(s) outside the working directory; run aletha from the directory the tool ran in`
@@ -247,13 +250,23 @@ prints `lowered: src/a.js: complexity value 13 → 12` and writes `[12]`. Then, 
 exactly the schema 1 notice and `ratchet ok`; `update --measure` on `measured.json` writes a file
 equal to `baseline-measured.json`; the same `check` now exits 1 naming the grown value.
 
+In the fourth copy it drives the SARIF input with `sarif-two.json` (ruff: `app/main.py` `C901`,
+`app/db.py` `F401`) and `sarif-three.json` (the two plus `app/api.py` `C901`): `update --init`
+with `--eslint-json two-violations.json --sarif sarif-two.json` writes one baseline whose counts
+are exactly the two ESLint ones and `ruff/C901`, `ruff/F401`; `check` with `sarif-three.json`
+exits 1 with exactly `app/api.py: ruff/C901 1 > 0 allowed`, its message, the summary and the
+`fix:` line; `check --files app/main.py` next to `--sarif` exits 1 with exactly the
+`--files and --sarif exclude each other` line.
+
 ## Gotchas
 
 - Run `aletha` from the directory ESLint ran in. ESLint writes absolute paths under its own
   working directory with symlinks resolved (`/private/var/…` on macOS for a `/var/…` temp dir);
   the driver builds absolute paths from `realpathSync` for that reason.
-- The ESLint JSON must cover every file the baseline covers. Lint a subset and `check` passes
-  trivially for the rest, and `update` drops their entries (stricter, never looser).
+- The inputs must cover every file the baseline covers: pass every input the baseline was built
+  from (the ESLint report and each SARIF log) on every run. Lint a subset, or leave out an input,
+  and `check` passes trivially for the rest, and `update` drops their entries (stricter, never
+  looser).
 - A renamed file loses its entries: its violations count as new under the new name, and `update`
   refuses. Fix them. Raising the baseline (a fresh `--init`, `--admit-new-rules`) is an owner
   decision, not an agent's: ask with `node tools/ticket.mjs block`.
@@ -288,5 +301,7 @@ equal to `baseline-measured.json`; the same `check` now exits 1 naming the grown
 - `packages/core/src/baseline.ts` also exports `keyPath` and `parseWith` for the SARIF parser
   `packages/core/src/sarif.ts`: an edit to those helpers changes the refusal text of
   `--eslint-json` and of `--sarif` alike.
-- `--sarif` takes several files; commander ends the list at the next option, so put `--sarif`
-  after `--eslint-json` or before `--baseline`, never before a positional argument.
+- `--sarif` takes every argument up to the next option as a log file. `--sarif` with no file
+  takes the next option as one (`--sarif --baseline b.json` reads `--baseline` as a log), and an
+  argument after the files is read as a log too; both are then refused as unreadable, never
+  ignored.

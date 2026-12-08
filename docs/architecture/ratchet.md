@@ -131,8 +131,11 @@
   messages `countViolations` takes; `aletha ratchet check|update --sarif <file…>` feeds it, next to
   or instead of `--eslint-json` (`packages/cli/src/ratchet/inputs.ts` reads and merges the
   inputs). The baseline format does not change: a SARIF rule id is `<tool.driver.name>/<rule>`
-  (`ruff/C901`), so it never meets ESLint's bare ids or another tool's, and one baseline holds
-  every tool's counts. What the parser reads, so that nothing leaks past the ratchet:
+  (`ruff/C901`), distinct from ESLint's core rules and from other tools, and one baseline holds
+  every tool's counts. An ESLint plugin id (`react/jsx-key`) has the same shape, so a SARIF tool
+  named like a plugin of the repo would share its counts, and a fixed ESLint violation could
+  offset a new one of the tool: a repository gives no tool such a name. What the parser reads, so
+  that nothing leaks past the ratchet:
   - every result counts except kind `pass` and `notApplicable`, as often as its
     `occurrenceCount` says, a suppressed one too (the protected config is where a rule is
     switched off, as `noInlineConfig` does for ESLint); one log holds at most 1,000,000;

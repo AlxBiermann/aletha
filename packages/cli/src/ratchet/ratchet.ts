@@ -372,15 +372,19 @@ function init(run: RatchetRun): void {
 }
 
 /**
- * Refuses a run without an input, and `--files` next to `--base`, `--admit-new-rules` or
- * `--sarif`: a SARIF log lists only files with results, so a file the tool never analysed would
- * pass as clean.
+ * Refuses a run without an input, a SARIF log named twice (it would count twice), and `--files`
+ * next to `--base`, `--admit-new-rules` or `--sarif`: a SARIF log lists only files with results,
+ * so a file the tool never analysed would pass as clean.
  */
 function refuseInputs({ eslintJson, sarif, base, admit, files }: RatchetRun): void {
   if (eslintJson === undefined && sarif.length === 0) {
     throw new RatchetFailure([
       "ratchet: no input; give --eslint-json <file> (the output of `eslint -f json`), --sarif <file…> (SARIF 2.1.0 logs), or both",
     ]);
+  }
+  const twice = sarif.find((path, i) => sarif.indexOf(path) !== i);
+  if (twice !== undefined) {
+    throw new RatchetFailure([`ratchet: --sarif names ${twice} twice; each log counts once`]);
   }
   if (files === undefined) return;
   const clash =

@@ -106,9 +106,10 @@ function inRepo(reported: readonly Reported[], header: string, ranIn: string): I
 }
 
 /**
- * Reads every input and merges them: a file two inputs report adds up, and the rule ids never
- * collide (ESLint's bare, SARIF's `<tool>/<rule>`). Reads the value of every message of a measured
- * rule; one without a readable number is a refusal.
+ * Reads every input and merges them: a file two inputs report adds up. ESLint's ids and SARIF's
+ * `<tool>/<rule>` share one count map, so a SARIF tool must not be named like an ESLint plugin of
+ * the repo. Reads the value of every message of a measured rule; one without a readable number is
+ * a refusal.
  */
 export function readLinted({ eslintJson, sarif }: RatchetInputs): Linted {
   const files: InRepo[] = [];

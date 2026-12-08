@@ -482,9 +482,19 @@ function driveSarif(dir) {
     exit: 0,
     out: "ratchet update --init: wrote .aletha/baseline.json, 4 violation(s) in 4 file(s)\n",
   });
-  process.stdout.write(
-    `$ cat .aletha/baseline.json\n${readFileSync(join(dir, BASELINE), "utf8")}\n`,
-  );
+  const written = JSON.parse(readFileSync(join(dir, BASELINE), "utf8"));
+  const expected = {
+    "app/db.py": { "ruff/F401": 1 },
+    "app/main.py": { "ruff/C901": 1 },
+    "src/a.ts": { "no-unused-vars": 1 },
+    "src/b.ts": { eqeqeq: 1 },
+  };
+  if (JSON.stringify(written.counts) !== JSON.stringify(expected)) {
+    throw new DriveFailure(
+      `sarif: the baseline counts are not the expected ones:\n${JSON.stringify(written.counts)}`,
+    );
+  }
+  console.log(`## sarif: the baseline holds ruff/C901 and ruff/F401 next to ESLint's rules\nok\n`);
   expectExact({
     label: "sarif: check refuses a new violation in the SARIF log, named as ruff/C901",
     args: [

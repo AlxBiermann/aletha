@@ -239,6 +239,17 @@ describe("aletha ratchet --sarif", () => {
       });
       expect(read(dir)).toBe(before);
     });
+
+    it("refuses the same log named twice, which would count twice", () => {
+      const { dir, before } = initialised();
+      const out = `ratchet: --sarif names ${RUFF_TWO} twice; each log counts once\n`;
+      expect(ratchet(dir, "update", ["--sarif", RUFF_TWO, GOLANGCI, RUFF_TWO])).toEqual({
+        code: 1,
+        out,
+      });
+      expect(ratchet(dir, "check", ["--sarif", RUFF_TWO, RUFF_TWO])).toEqual({ code: 1, out });
+      expect(read(dir)).toBe(before);
+    });
   });
 
   describe("--admit-new-rules", () => {
