@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 742,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "a ticket a stranger wrote takes the human path with the author named, also when its PR touches only agentPaths",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/plan.test.mjs -t 'ticket author'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/742/P1.txt",
+      "sourceHash": "be733e98647a4287f7725b00528b42078626983f891b374c9caa0bffdfaa66d0",
+      "changeHash": "b9bb9831f3da2847f3f3f7cf2c82f44a61444852b2020d50600690693d2cd67a"
+    },
+    {
+      "id": "P2",
+      "claim": "a ticket the owner or the App wrote with no protected hits still arms auto-merge on the expected ruleset",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/plan.test.mjs -t 'the expected ruleset arms auto-merge'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/742/P2.txt",
+      "sourceHash": "be733e98647a4287f7725b00528b42078626983f891b374c9caa0bffdfaa66d0",
+      "changeHash": "b9bb9831f3da2847f3f3f7cf2c82f44a61444852b2020d50600690693d2cd67a"
+    }
+  ]
+}
