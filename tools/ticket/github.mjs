@@ -209,10 +209,24 @@ export const ambientGh = (args, opts = {}) => gh(args, { ...opts, ambient: true 
 export const ambientGhOk = (args) => ghOk(args, { ambient: true });
 export const ambientGhJson = (args) => ghJson(args, { ambient: true });
 
-/** Issue `n` of `repo`; `comments` adds its comments (oldest first). */
-export function fetchIssue(repo, n, { comments = false } = {}) {
-  const fields = comments ? `${ISSUE_FIELDS},comments` : ISSUE_FIELDS;
-  return ghJson(["issue", "view", String(n), "-R", repo, "--json", fields]);
+/** Issue `n` of `repo`. */
+export function fetchIssue(repo, n) {
+  return ghJson(["issue", "view", String(n), "-R", repo, "--json", ISSUE_FIELDS]);
+}
+
+/**
+ * The comments of issue `n` of `repo`, oldest first, as REST names their authors:
+ * `{ user: { login, type }, body }`, an App's bot `<slug>[bot]` with `type` `Bot`, a login no user
+ * account can have. `gh issue view --json comments` names the App's bot `<slug>` without a bot
+ * flag, a login any user may register.
+ */
+export function issueComments(repo, n) {
+  const jq = ".[] | {user: {login: .user.login, type: .user.type}, body}";
+  const args = ["api", "--paginate", `repos/${repo}/issues/${n}/comments?per_page=100`, "--jq", jq];
+  return ghOk(args)
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => parseGhJson(args, line));
 }
 
 /**

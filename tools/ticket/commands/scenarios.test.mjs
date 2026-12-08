@@ -60,6 +60,13 @@ if (group === "issue" && verb === "comment") {
   fs.writeFileSync(file, JSON.stringify(state));
   out({});
 }
+// REST comments of an issue, one JSON line each as \`--jq\` prints them: those \`issue comment\` wrote.
+const comments = /^repos\\/[^/]+\\/[^/]+\\/issues\\/(\\d+)\\/comments/.exec(args[2] ?? "");
+if (group === "api" && verb === "--paginate" && comments) {
+  const own = (state.comments ?? []).filter((c) => c.issue === Number(comments[1]));
+  process.stdout.write(own.map((c) => JSON.stringify({ user: null, body: c.body }) + "\\n").join(""));
+  process.exit(0);
+}
 if (group === "pr" && verb === "list") {
   out(flag("--state") === "merged" ? ((state.merged ?? {})[flag("--head")] ?? []) : (state.prs ?? []));
 }
