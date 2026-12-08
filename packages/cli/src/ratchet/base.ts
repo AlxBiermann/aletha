@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { join, parse, relative, resolve, sep } from "node:path";
-import { admitNewRules, compareCounts, forgottenRules, knownRules } from "@aletha/core";
+import { admitNewRules, compareCounts, forgottenRules, gitEnv, knownRules } from "@aletha/core";
 import type { Baseline, CountChange, LintReport } from "@aletha/core";
 import { admittedLines, judgeGrown } from "./admit.ts";
 import { RatchetFailure, newRuleNote, parseBaselineText } from "./failure.ts";
@@ -17,8 +17,8 @@ const FIX_FORGOTTEN =
 const REGULAR_FILE = ["100644", "100755"];
 
 /**
- * Runs git in the working directory; `{ ok, status, stdout, stderr }`, or a refusal if git cannot
- * run.
+ * Runs git in the working directory, without the variables that point it at another repository,
+ * index or work tree (`gitEnv`); `{ ok, status, stdout, stderr }`, or a refusal if git cannot run.
  */
 export function git(args: readonly string[]): {
   ok: boolean;
@@ -26,7 +26,8 @@ export function git(args: readonly string[]): {
   stdout: string;
   stderr: string;
 } {
-  const result = spawnSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const env = gitEnv(process.env);
+  const result = spawnSync("git", args, { encoding: "utf8", env, maxBuffer: 256 * 1024 * 1024 });
   if (result.error) throw new RatchetFailure([`ratchet: cannot run git: ${result.error.message}`]);
   const { status, stdout } = result;
   return { ok: status === 0, status, stdout, stderr: result.stderr.trim() };

@@ -123,16 +123,21 @@
     only along with a change to the listed paths. The merge base, not `<ref>` itself, so a
     change `main` made after the branch left it does not count, and the working tree is
     compared, not `HEAD`, so the run that judges uncommitted work (the stop hook, a local gate)
-    decides as the push will: a path is changed when
-    `git --literal-pathspecs diff --quiet --no-ext-diff <merge base> -- <path>` exits 1 (an
-    edit, staged or not; a deletion; the old side of a rename), or when it holds an untracked
-    file git does not ignore (`git diff` does not see one: a new config not yet added). A path
-    absent on both sides is unchanged. Without a merge base (a shallow clone, unrelated
+    decides as the push will. A path is changed when it differs in object ids between the
+    merge base's tree and `HEAD`'s, or `HEAD`'s and the index (an edit, a deletion, either side
+    of a rename), when a tracked file under it differs in the working tree from the index both
+    byte for byte and through `git diff` (so neither a branch that only changes
+    `.gitattributes`, which would make git's clean filter re-read a byte-identical CRLF file as
+    changed, nor `core.autocrlf`'s checkout conversion counts), or when it holds an untracked
+    file git does not ignore (a new config not yet added). A path absent on both sides is
+    unchanged. Without a merge base (a shallow clone, unrelated
     histories) nothing is admitted and
     `ratchet base: no merge base of HEAD and <ref>: new rules are not admitted` comes first.
+    Git runs without the variables that point it elsewhere (`gitEnv`, `GIT_DIR` and kin).
     Refused, nothing judged: without `--base`; next to `--admit-new-rules`, `--files` or
-    `--admit-from`; a path that is empty, starts with `-`, is absolute or leads outside the
-    working directory. The code is `packages/cli/src/ratchet/admit-if-changed.ts`; #785 makes
+    `--admit-from`; a path that is empty, starts with `-`, is absolute, or is the working
+    directory itself (any change would admit) or outside it. The code is
+    `packages/cli/src/ratchet/admit-if-changed.ts`; #785 makes
     `aletha init`'s ratchet row pass it.
   - A branch behind `main` whose baseline is above `main`'s for entries it did not touch (`main`
     lowered them) is red until it merges `origin/main`, as `ship` does first. A judged tree

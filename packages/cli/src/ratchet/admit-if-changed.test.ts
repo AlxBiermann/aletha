@@ -125,7 +125,7 @@ describe("aletha ratchet check --base --admit-new-rules-if-changed", () => {
   });
 
   describe("decides by the merge base", () => {
-    it("counts an uncommitted change, an untracked file and a deleted path as changed", () => {
+    it("counts an uncommitted change, an untracked file, a rename and a deletion as changed", () => {
       const dir = branch(THREE);
       writeFileSync(join(dir, CONFIG), "export default [{}];\n");
       expect(ifChanged(dir, THREE, CONFIG)).toEqual({ code: 0, out: ADMITTED(CONFIG) });
@@ -140,6 +140,29 @@ describe("aletha ratchet check --base --admit-new-rules-if-changed", () => {
       expect(ifChanged(dir, THREE, CONFIG, "renamed.config.js")).toEqual({
         code: 0,
         out: ADMITTED(`${CONFIG}, renamed.config.js`, "differ"),
+      });
+      git(dir, "mv", "renamed.config.js", CONFIG);
+      rmSync(join(dir, CONFIG));
+      expect(ifChanged(dir, THREE, CONFIG)).toEqual({ code: 0, out: ADMITTED(CONFIG) });
+    });
+
+    it("does not count a byte-identical file whose attributes alone the branch changed", () => {
+      const dir = branch(THREE);
+      git(dir, "switch", "-q", "main");
+      writeFileSync(join(dir, "package.json"), '{\r\n  "name": "x"\r\n}\r\n');
+      git(dir, "add", "package.json");
+      git(dir, "commit", "-qm", "a CRLF manifest", "--", "package.json");
+      git(dir, "update-ref", BASE, "HEAD");
+      git(dir, "switch", "-q", "feature");
+      git(dir, "merge", "-q", "--ff-only", "main");
+      writeFileSync(join(dir, ".gitattributes"), "package.json text\n");
+      git(dir, "add", ".gitattributes");
+      git(dir, "commit", "-qm", "normalize the manifest", "--", ".gitattributes");
+      // An index without stat data, as in a fresh clone: git re-reads the file through its filters.
+      git(dir, "read-tree", "HEAD");
+      expect(ifChanged(dir, THREE, "package.json")).toEqual({
+        code: 1,
+        out: NOT_ADMITTED("package.json"),
       });
     });
 
@@ -167,7 +190,7 @@ describe("aletha ratchet check --base --admit-new-rules-if-changed", () => {
     });
   });
 
-  it("refuses --admit-new-rules-if-changed without --base, next to an option it excludes, and with a path outside the working directory", () => {
+  it("refuses --admit-new-rules-if-changed without --base, next to an option it excludes, and with a path outside or at the working directory", () => {
     const dir = branch(THREE);
     const clash = (option: string, why: string) => ({
       code: 1,
@@ -186,12 +209,12 @@ describe("aletha ratchet check --base --admit-new-rules-if-changed", () => {
     expect(ifChanged(dir, THREE, CONFIG, "--admit-from", THREE)).toEqual(
       clash("--admit-from", "--admit-from admits what the config change adds, new rules included"),
     );
-    const paths = [IF_CHANGED, "/etc/passwd", "../x", "a/../../x", `${IF_CHANGED}=-x`];
+    const paths = [IF_CHANGED, "/etc/passwd", "../x", "a/../../x", ".", `${IF_CHANGED}=-x`];
     expect(ratchet(dir, THREE, "--base", BASE, ...paths)).toEqual({
       code: 1,
       out:
-        `ratchet check: ${IF_CHANGED}: path(s) empty, starting with -, absolute or leading outside the working directory; list paths relative to it\n` +
-        '  "/etc/passwd"\n  "../x"\n  "a/../../x"\n  "-x"\n',
+        `ratchet check: ${IF_CHANGED}: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it\n` +
+        '  "/etc/passwd"\n  "../x"\n  "a/../../x"\n  "."\n  "-x"\n',
     });
   });
 });

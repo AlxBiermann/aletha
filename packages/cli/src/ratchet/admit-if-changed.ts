@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { LintReport } from "@aletha/core";
 import { git, resolveCommit } from "./base.ts";
@@ -5,6 +7,10 @@ import type { Admission } from "./base.ts";
 import { RatchetFailure } from "./failure.ts";
 
 const OPTION = "--admit-new-rules-if-changed";
+const QUIET_DIFF = ["--literal-pathspecs", "diff", "--quiet", "--no-ext-diff"];
+const SUBMODULE = "160000";
+const SYMLINK = "120000";
+const REFUSED_PATHS = `ratchet check: ${OPTION}: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it`;
 
 /** The options `--admit-new-rules-if-changed` depends on, as one ratchet run holds them. */
 interface IfChangedUsage {
@@ -34,15 +40,15 @@ const CLASHES: readonly (readonly [string, (usage: IfChangedUsage) => boolean, s
 ];
 
 /**
- * `path` as a git pathspec relative to the working directory (POSIX, `.` for the directory
- * itself), or `null` for a path that is empty, starts with `-` (git would read an option), is
- * absolute or leads outside the working directory.
+ * `path` as a git pathspec relative to the working directory (POSIX), or `null` for a path that is
+ * empty, starts with `-` (git would read an option), is absolute, or is the working directory
+ * itself (any change would admit) or outside it.
  */
 function pathspec(path: string): string | null {
   if (path === "" || path.startsWith("-") || isAbsolute(path)) return null;
   const rel = relative(process.cwd(), resolve(path));
-  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
-  return rel === "" ? "." : rel.split(sep).join("/");
+  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
+  return rel.split(sep).join("/");
 }
 
 /**
@@ -65,7 +71,7 @@ export function refuseAdmitIfChanged(usage: IfChangedUsage): void {
   const refused = paths.filter((path) => pathspec(path) === null);
   if (refused.length > 0) {
     throw new RatchetFailure([
-      `ratchet check: ${OPTION}: path(s) empty, starting with -, absolute or leading outside the working directory; list paths relative to it`,
+      REFUSED_PATHS,
       ...refused.map((path) => `  ${JSON.stringify(path)}`),
     ]);
   }
@@ -81,24 +87,82 @@ function mergeBase(ref: string): string | null {
   ]);
 }
 
+/** The stdout of git `args`; a refusal naming `path` when git fails. */
+function gitOut(args: readonly string[], path: string): string {
+  const result = git(args);
+  if (!result.ok) {
+    throw new RatchetFailure([
+      `ratchet: cannot compare ${path} with the merge base: ${result.stderr}`,
+    ]);
+  }
+  return result.stdout;
+}
+
+/** Whether `git diff --quiet` with `args` finds a difference (exit 1); any other failure refuses. */
+function diffFinds(args: readonly string[], path: string): boolean {
+  const result = git([...QUIET_DIFF, ...args]);
+  if (result.status === 1) return true;
+  if (result.ok) return false;
+  throw new RatchetFailure([
+    `ratchet: cannot compare ${path} with the merge base: ${result.stderr}`,
+  ]);
+}
+
+/** The git object id of a blob holding `content`, in the hash of the repo (`oid`'s length). */
+function blobId(content: Buffer, oid: string): string {
+  const hash = createHash(oid.length === 64 ? "sha256" : "sha1");
+  hash.update(`blob ${String(content.length)}\0`);
+  return hash.update(content).digest("hex");
+}
+
 /**
- * Whether `path` differs from `commit`, working tree included: `git diff --quiet` exits 1, or
- * the path holds an untracked file git does not ignore (`git diff` does not see one). A path
- * absent on both sides is unchanged; present on one side only (added, deleted, renamed) changed.
+ * Whether the working-tree file `file` differs from its index entry (`mode`, `oid`) byte for byte,
+ * as `git hash-object --no-filters` would see it: no clean filter or end-of-line conversion of
+ * `.gitattributes` applies. Missing, or of another kind, is changed; a submodule is judged
+ * through the trees and the index only.
+ */
+function fileDiffers(file: string, mode: string, oid: string): boolean {
+  if (mode === SUBMODULE) return false;
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (stat === undefined) return true;
+  if (mode === SYMLINK) {
+    return !stat.isSymbolicLink() || blobId(Buffer.from(readlinkSync(file)), oid) !== oid;
+  }
+  return !stat.isFile() || blobId(readFileSync(file), oid) !== oid;
+}
+
+/**
+ * Whether a tracked file under `spec` differs in the working tree from the index: byte for byte
+ * (`fileDiffers`), so a branch that only changes `.gitattributes` leaves a byte-identical file
+ * unchanged, and also through git's own comparison (`git diff --quiet` of those files), so the
+ * end-of-line conversion of a checkout (`core.autocrlf`) changes nothing either.
+ */
+function workTreeDiffers(spec: string, path: string): boolean {
+  const listed = gitOut(["--literal-pathspecs", "ls-files", "-z", "--stage", "--", spec], path);
+  const differing = listed
+    .split("\0")
+    .filter((entry) => entry !== "")
+    .flatMap((entry) => {
+      const [meta = "", file = ""] = entry.split("\t");
+      const [mode = "", oid = ""] = meta.split(" ");
+      return fileDiffers(file, mode, oid) ? [file] : [];
+    });
+  return differing.length > 0 && diffFinds(["--", ...differing], path);
+}
+
+/**
+ * Whether `path` differs from `commit`, working tree included: the trees of `commit` and `HEAD`,
+ * `HEAD` and the index (object ids, no conversion), the index and the working tree
+ * (`workTreeDiffers`), or an untracked file git does not ignore. A path absent on both sides is
+ * unchanged; present on one side only (added, deleted, renamed) changed.
  */
 function differs(commit: string, path: string): boolean {
   const spec = pathspec(path) ?? path;
-  const diff = git(["--literal-pathspecs", "diff", "--quiet", "--no-ext-diff", commit, "--", spec]);
-  if (diff.status === 1) return true;
-  const untracked = diff.ok
-    ? git(["--literal-pathspecs", "ls-files", "-z", "--others", "--exclude-standard", "--", spec])
-    : diff;
-  if (!untracked.ok) {
-    throw new RatchetFailure([
-      `ratchet: cannot compare ${path} with the merge base: ${untracked.stderr}`,
-    ]);
-  }
-  return untracked.stdout !== "";
+  if (diffFinds([commit, "HEAD", "--", spec], path)) return true;
+  if (diffFinds(["--cached", "HEAD", "--", spec], path)) return true;
+  const others = ["--literal-pathspecs", "ls-files", "-z", "--others", "--exclude-standard"];
+  if (gitOut([...others, "--", spec], path) !== "") return true;
+  return workTreeDiffers(spec, path);
 }
 
 /** What `check --base` admits and the lines that say why, printed before its base report. */
