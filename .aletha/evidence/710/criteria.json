@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 710,
+  "hash": "d06f927851d59bb7c129b1bdf4ad6681f29f677bb70515095cec717cb7daf528",
+  "criteria": "- [ ] **P1** A uv root gets the pinned `astral-sh/setup-uv` step with `working-directory: pr` and `enable-cache: false` and the `uv sync` install: `pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t \"uv\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Poetry and pip roots get one `actions/setup-python` step with the version file by its order or `python-version: 3.x`, Poetry's only-binary install, pip's install of `requirements.txt` and none for `pyproject.toml` alone: `pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t \"python\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** A uv root prints the step and the install: `node packages/cli/src/bin.ts gate workflow --cli \"npx --yes aletha@0.0.0\" --root fixtures/gate-workflow/uv` exits 0 and its output matches `uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10\\.4\\.2\\n        with:\\n          working-directory: pr\\n          enable-cache: false\\n[\\s\\S]*run: uv sync --locked --no-install-project --no-build\\n`.\n- [ ] **P4** A pip root with `requirements.txt` and `.python-version` prints the version file and the binary-only install: `node packages/cli/src/bin.ts gate workflow --cli \"npx --yes aletha@0.0.0\" --root fixtures/gate-workflow/pip` exits 0 and its output matches `python-version-file: pr/\\.python-version\\n[\\s\\S]*--only-binary :all: -r requirements\\.txt`.\n- [ ] **P5** The `gate-workflow` driver passes with the uv root: `node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": [
+    {
+      "at": "2026-12-08",
+      "hash": "5ed7e25b93f79669cfa6988e0e42553722fd54244804f547f51a10c9d3f462fc",
+      "reason": "P1/P2 claims: P2 version from .python-version only (setup-python falls back to the runner's system Python); P1/P3: setup-uv without working-directory (review: its uv python find in pr/ ran a committed .venv/bin/python) and with add-problem-matchers: false; UV_PROJECT_ENVIRONMENT=... uv sync --no-install-workspace (uv builds workspace members under --no-build; environment outside pr/); P4: python -I -m pip (review: a planted pip.py ran)"
+    }
+  ]
+}

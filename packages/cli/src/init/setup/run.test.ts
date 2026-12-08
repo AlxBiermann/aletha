@@ -418,10 +418,20 @@ describe("aletha init: the inputs", () => {
     ]);
   });
 
-  it("sets up rival Python lockfiles without their build tool rows and names both as a next step", () => {
-    const dir = repo({ "pyproject.toml": "", "uv.lock": "", "poetry.lock": "", "go.mod": "" });
+  it("sets up rival Python lockfiles without their build tool rows or toolchains and names both as a next step", () => {
+    const dir = repo({
+      "pyproject.toml": "",
+      "uv.lock": "",
+      "poetry.lock": "",
+      "go.mod": "",
+      ".github/workflows/ci.yml": "",
+    });
     const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
     expect(result.code).toBe(0);
+    // The stale lockfile's install would fail the judge before the gate: neither tool is set up.
+    const workflow = read(dir, ".github/workflows/aletha.yml");
+    expect(workflow).toContain("uses: actions/setup-go@");
+    expect(workflow).not.toMatch(/setup-uv|setup-python|Install pr\/ \((?:uv|poetry)\)/);
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(gate.checks.slice(0, 3).map((check) => check.id)).toEqual([
       "test",
