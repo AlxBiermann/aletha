@@ -10,19 +10,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/717/P1.txt",
-      "sourceHash": "532930e40022b879cd0b8f2aba0349101ef07fc254c237367ec772d80c6cca6f",
-      "changeHash": "012d1958f4bdb8b63ff670b7952b3aaab6b9a076aecffdaffab99d53d89a40ea"
+      "sourceHash": "6cc020df88fcabe09667d0036993d730858a91d8e93f28fdfc1d8dc7cae0c155",
+      "changeHash": "07afc3fc5246ac5b3edd3cbad3dd42b5b519dfcc8deec3e5866120e35d4d264e"
     },
     {
       "id": "P2",
-      "claim": "The hook runs the gate for a tag with a forged origin/main, an unreachable destination, no main, or a main not in the local store",
+      "claim": "The hook runs the gate for a tag with a forged origin/main, an unreachable destination, no main, a main not in the local store, or a destination ls-remote would resolve elsewhere",
       "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs -t 'runs the gate for a tag'",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/717/P2.txt",
-      "sourceHash": "532930e40022b879cd0b8f2aba0349101ef07fc254c237367ec772d80c6cca6f",
-      "changeHash": "012d1958f4bdb8b63ff670b7952b3aaab6b9a076aecffdaffab99d53d89a40ea"
+      "sourceHash": "6cc020df88fcabe09667d0036993d730858a91d8e93f28fdfc1d8dc7cae0c155",
+      "changeHash": "07afc3fc5246ac5b3edd3cbad3dd42b5b519dfcc8deec3e5866120e35d4d264e"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/717/P3.txt",
-      "sourceHash": "532930e40022b879cd0b8f2aba0349101ef07fc254c237367ec772d80c6cca6f",
-      "changeHash": "012d1958f4bdb8b63ff670b7952b3aaab6b9a076aecffdaffab99d53d89a40ea"
+      "sourceHash": "6cc020df88fcabe09667d0036993d730858a91d8e93f28fdfc1d8dc7cae0c155",
+      "changeHash": "07afc3fc5246ac5b3edd3cbad3dd42b5b519dfcc8deec3e5866120e35d4d264e"
     },
     {
       "id": "P4",
