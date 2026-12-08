@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 744,
+  "reviewer": "omp task Review744",
+  "changedHash": "320fac8df74c7562db31ce93158f268a898b1ff4faf3298e623224677b7f643f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/init/update/states.ts",
+      "line": 56,
+      "summary": "A symlinked `AGENTS.md` (for example `AGENTS.md -> CLAUDE.md`) passes `init` (`planAgents` keeps a link and exits 0), but `presentHash`/`entryProblem` refuse the whole run (`update: AGENTS.md: is a link where a file is needed…`, exit 1), so on such a repository `update --check` can never pass; probed in a temp root set up by `init`. Fix: treat a link at `AGENTS.md` the way `init` does (report it as kept or `changed locally`, do not refuse), add a test, and correct the claims in docs/architecture/init.md and features/update.md that link refusals match `init`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/update/run.ts",
+      "line": 132,
+      "summary": "A repository whose manifest records `repo: null` (init run over an existing policy with no remote and no --repo, init exit 0) has every `update --check` refused with `pass --repo`, although `init` refuses only when the policy is absent; probed. Fix: when the policy exists, take the repo from it (or refuse only when it is absent, as `init` does).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/update/states.ts",
+      "line": 35,
+      "summary": "`hashOf` repeats the one in `setup/installed.ts`, and `SKILLS` in update/run.ts repeats the constant in `setup/steps.ts` (checklist item 14). Fix: export each once and import it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/update/states.ts",
+      "line": 67,
+      "summary": "`init` keeps the generator skill folder as a whole even with a folder at a template file path (e.g. `create-verification-skill/SKILL.md/`) or a symlinked subfolder inside it (e.g. `references -> elsewhere`), exit 0, but `update --check` refuses the run with `is a folder where a file is needed` or `references is a symlink` (probed, exit 1), and the `init.md` section and `features/update.md` don't name these cases. Fix: when `keepsLink` is set, treat a folder or a path blocked below `GENERATOR_PATH` like a link (`changed locally`, not behind); refuse only when the block is at or above `GENERATOR_PATH`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/update/run.ts",
+      "line": 135,
+      "summary": "With no repository known, a policy that is a symlink or not JSON is refused with 'the repository's name on GitHub is not known … pass --repo', where `init` names the real problem (`is a symlink to …` or `is not JSON …`), so the suggested fix is wrong. Fix: return REPO_UNKNOWN only when the policy is absent; otherwise refuse with the entry's problem or the parse issue.",
+      "resolution": "fixed"
+    }
+  ]
+}
