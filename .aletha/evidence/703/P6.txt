@@ -766,7 +766,9 @@ next:
    node <BIN> init --harness <name>
 4. No GitHub Actions workflow was found, so none was written. The required checks aletha/guardrails, aletha/evidence and aletha/feature-map need this workflow as .github/workflows/aletha.yml:
    node <BIN> gate workflow --cli 'node <BIN>' --install 'npm ci --ignore-scripts'
-5. uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one, then add the remaining tool's test row to .aletha/gate.json: init wrote none for either.
+5. uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one, then add the remaining tool's row to the checks of .aletha/gate.json, after the script rows (init wrote neither), one of:
+   {"id":"pytest","run":"poetry run pytest"}
+   {"id":"pytest","run":"uv run pytest"}
 6. Commit what init wrote:
    git add .agents/skills/create-verification-skill .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl eslint.config.ratchet.mjs AGENTS.md .gitignore && git commit -m "chore: set up aletha"
 7. Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
