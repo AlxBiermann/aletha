@@ -15,7 +15,8 @@ version of the `aletha` that ran (`0.1.0` today). `--cli` still wins on every ro
   as `0.2.0-rc.1` or build metadata keeps a refusal that now names the version:
   `init: --cli: no package.json here pins aletha, and this aletha (<version>) is no npm release to pin: …`.
 - `aletha update` without `--cli` and without a recorded `inputs.cli` gets the same pinned line.
-- The `--cli` help of `init` and `update` names the pinned default.
+- The `--cli` help of `init` and `update` prints the real pinned line (`npx --yes aletha@0.1.0`
+  today), or says that a version that is no npm release has none, so `--cli` is required.
 - Docs (`docs/architecture/init.md`, `docs/architecture/init-gate.md`, README "Install") and the
   feature maps `init` and `init-detect` describe the default; the `init` driver now sets up the
   Cargo copy without `--cli` and checks the pinned line.

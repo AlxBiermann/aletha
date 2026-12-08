@@ -31,6 +31,11 @@ ci: none
 exit 0
 ok
 
+## init --help: the --cli option
+$ aletha init --help
+--cli <command line> how the repository runs the aletha CLI, written into every file that calls it (default: the package manager's, such as `pnpm exec aletha`; on a root without package.json `npx --yes aletha@0.1.0`) -h, --help display help for command Commands: detect [options] name the repository's stack, package manager, TypeScript, harnesses and CI, each with the fact it rests on; writes nothing 
+ok: the --cli help names on a root without package.json `npx --yes aletha@0.1.0`)
+
 ## four harnesses, a workflow file and npm by its lockfile are found
 $ aletha init detect --root .   (cwd: temp copy)
 stack: node (no dependency electron, next, or vite with react)

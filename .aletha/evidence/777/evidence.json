@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/777/P1.txt",
-      "sourceHash": "f18ebf7c16fc118ffe307e63f57216a0813c6dcdafc57237d8fcacc34dc25cf4",
-      "changeHash": "a34601cc51053a00fb314d743de87836f4328b0c588c4ca24dd6519bebe9ace7"
+      "sourceHash": "e571a8a0ea9fc0bf9a1f76db17b47e00bd9c3e8045ad3139a99154c3ed09e0f3",
+      "changeHash": "29d0fad976bcd9e4d35d024d54cc444b9e46547686f1724005cdcdb2831f3dc4"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/777/P2.txt",
-      "sourceHash": "f18ebf7c16fc118ffe307e63f57216a0813c6dcdafc57237d8fcacc34dc25cf4",
-      "changeHash": "a34601cc51053a00fb314d743de87836f4328b0c588c4ca24dd6519bebe9ace7"
+      "sourceHash": "e571a8a0ea9fc0bf9a1f76db17b47e00bd9c3e8045ad3139a99154c3ed09e0f3",
+      "changeHash": "29d0fad976bcd9e4d35d024d54cc444b9e46547686f1724005cdcdb2831f3dc4"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/777/P3.txt",
-      "sourceHash": "f18ebf7c16fc118ffe307e63f57216a0813c6dcdafc57237d8fcacc34dc25cf4",
-      "changeHash": "a34601cc51053a00fb314d743de87836f4328b0c588c4ca24dd6519bebe9ace7"
+      "sourceHash": "e571a8a0ea9fc0bf9a1f76db17b47e00bd9c3e8045ad3139a99154c3ed09e0f3",
+      "changeHash": "29d0fad976bcd9e4d35d024d54cc444b9e46547686f1724005cdcdb2831f3dc4"
     },
     {
       "id": "P4",
@@ -43,19 +43,19 @@
       "expectOutput": "ok: \\.claude/settings\\.json runs npx --yes aletha@[0-9]+\\.[0-9]+\\.[0-9]+ hook stop --harness claude[\\s\\S]*drive init: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/777/P4.txt",
-      "sourceHash": "f18ebf7c16fc118ffe307e63f57216a0813c6dcdafc57237d8fcacc34dc25cf4",
-      "changeHash": "a34601cc51053a00fb314d743de87836f4328b0c588c4ca24dd6519bebe9ace7"
+      "sourceHash": "e571a8a0ea9fc0bf9a1f76db17b47e00bd9c3e8045ad3139a99154c3ed09e0f3",
+      "changeHash": "29d0fad976bcd9e4d35d024d54cc444b9e46547686f1724005cdcdb2831f3dc4"
     },
     {
       "id": "P5",
-      "claim": "The init-detect driver passes with the changed --cli help",
+      "claim": "The init-detect driver passes with the changed --cli help, which names the pinned line",
       "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
       "expectExit": 0,
-      "expectOutput": "^drive init-detect: ok$",
+      "expectOutput": "ok: the --cli help names on a root without package\\.json `npx --yes aletha@[0-9]+\\.[0-9]+\\.[0-9]+`\\)[\\s\\S]*^drive init-detect: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/777/P5.txt",
-      "sourceHash": "f18ebf7c16fc118ffe307e63f57216a0813c6dcdafc57237d8fcacc34dc25cf4",
-      "changeHash": "a34601cc51053a00fb314d743de87836f4328b0c588c4ca24dd6519bebe9ace7"
+      "sourceHash": "e571a8a0ea9fc0bf9a1f76db17b47e00bd9c3e8045ad3139a99154c3ed09e0f3",
+      "changeHash": "29d0fad976bcd9e4d35d024d54cc444b9e46547686f1724005cdcdb2831f3dc4"
     }
   ]
 }
