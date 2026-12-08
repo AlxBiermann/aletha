@@ -1,6 +1,8 @@
 #!/bin/sh
 # Aletha pre-push: no direct push to main; every push that publishes commits must pass the gate.
 publishes=0
+# The destination's main, asked once per push that carries a tag; "-" until asked.
+remote_main=-
 while read -r _local_ref local_sha remote_ref _remote_sha; do
   if [ "$remote_ref" = "refs/heads/main" ]; then
     echo "pre-push: pushing to main is blocked. Finish ticket work with: node tools/ticket.mjs ship" >&2
@@ -11,10 +13,18 @@ while read -r _local_ref local_sha remote_ref _remote_sha; do
     *[!0]*) ;;
     *) continue ;;
   esac
-  # A tag on a commit already on origin/main publishes nothing CI has not judged there (#669).
+  # A tag on a commit the destination's main holds publishes nothing CI has not judged there (#669).
+  # Asked of "$2", where git pushes, never of the local origin/main an agent can move (#717). The
+  # call runs before the credentials below are unset, so it uses the push's own. No answer, no
+  # main, or a main not in the local object store: the gate runs.
   case "$remote_ref" in
     refs/tags/*)
-      if git merge-base --is-ancestor "$local_sha" refs/remotes/origin/main 2>/dev/null; then
+      if [ "$remote_main" = - ]; then
+        remote_main=$(git ls-remote "$2" refs/heads/main </dev/null 2>/dev/null |
+          awk '$2 == "refs/heads/main" { print $1; exit }')
+      fi
+      if [ -n "$remote_main" ] &&
+        git merge-base --is-ancestor "$local_sha" "$remote_main" 2>/dev/null; then
         continue
       fi
       ;;

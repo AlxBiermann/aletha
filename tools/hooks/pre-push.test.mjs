@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ROOT } from "../lib/sh.mjs";
 
 // `.githooks/pre-push` in a scratch repository whose `tools/gate/launch.mjs` is a stand-in that
-// says it ran and exits 7: no network, no remote, `origin/main` is a ref set by hand.
+// says it ran and exits 7. The push destination (`$2`) is a local bare repository: no network.
 const ZERO = "0".repeat(40);
 const GATE_RAN = "gate ran\n";
 const MAIN_BLOCKED =
@@ -35,8 +35,9 @@ describe(".githooks/pre-push on a tag push", () => {
   }
 
   /**
-   * A repository with the hook, the gate stand-in, a commit `onMain` that `origin/main` points
-   * at, and a commit `outside` on top of it that `origin/main` does not hold.
+   * A repository with the hook, the gate stand-in, a commit `onMain` that the bare destination
+   * `dest`'s `main` points at, and a commit `outside` on top of it that `dest`'s `main` lacks. No
+   * local `origin/main`.
    */
   function scratch() {
     root = realpathSync(mkdtempSync(join(tmpdir(), "aletha-pre-push-")));
@@ -50,43 +51,64 @@ describe(".githooks/pre-push on a tag push", () => {
     git("init", "-q", "-b", "work");
     git("commit", "-q", "--allow-empty", "-m", "on main");
     const onMain = git("rev-parse", "HEAD");
-    git("update-ref", "refs/remotes/origin/main", onMain);
+    const dest = join(root, "dest.git");
+    git("init", "-q", "--bare", dest);
+    git("push", "-q", dest, `${onMain}:refs/heads/main`);
     git("commit", "-q", "--allow-empty", "-m", "outside main");
     const outside = git("rev-parse", "HEAD");
-    return { onMain, outside };
+    return { onMain, outside, dest };
+  }
+
+  /** A new root commit with an empty tree in the repository at `gitDir`, not reachable from `work`. */
+  function orphan(gitDir) {
+    const emptyTree = run("git", ["--git-dir", gitDir, "mktree"]).stdout.trim();
+    return git("--git-dir", gitDir, "commit-tree", emptyTree, "-m", "orphan");
   }
 
   const line = (localRef, sha, remoteRef) => `${localRef} ${sha} ${remoteRef} ${ZERO}\n`;
   const tag = (name, sha) => line(`refs/tags/${name}`, sha, `refs/tags/${name}`);
-  const prePush = (input) =>
-    run("sh", [".githooks/pre-push", "origin", "https://github.com/o/r.git"], input);
+  const prePush = (input, dest = join(root, "dest.git")) =>
+    run("sh", [".githooks/pre-push", "origin", dest], input);
   const gateRan = { status: 7, stdout: GATE_RAN, stderr: "" };
   const noGate = { status: 0, stdout: "", stderr: "" };
 
-  it("runs no gate for a tag on a commit already on origin/main, lightweight or annotated", () => {
-    const { onMain } = scratch();
+  it("runs no gate for a tag on a commit the remote's main holds, lightweight or annotated", () => {
+    const { onMain, dest } = scratch();
     expect(prePush(tag("v0.1.0", onMain))).toEqual(noGate);
     git("tag", "-a", "-m", "release", "v0.1.1", onMain);
     const annotated = git("rev-parse", "refs/tags/v0.1.1");
     expect(annotated).not.toBe(onMain);
     expect(prePush(tag("v0.1.1", annotated))).toEqual(noGate);
-    // The tip of origin/main and a commit below it are both on main.
+    // A local origin/main elsewhere plays no part.
+    git("update-ref", "refs/remotes/origin/main", orphan(join(root, ".git")));
+    expect(prePush(tag("v0.1.0", onMain) + tag("v0.1.1", annotated))).toEqual(noGate);
+    // The tip of the remote's main and a commit below it are both on main.
     git("commit", "-q", "--allow-empty", "-m", "next on main");
-    git("update-ref", "refs/remotes/origin/main", git("rev-parse", "HEAD"));
-    expect(prePush(tag("v0.1.0", onMain) + tag("v0.1.2", git("rev-parse", "HEAD")))).toEqual(
-      noGate,
-    );
+    const next = git("rev-parse", "HEAD");
+    git("push", "-q", dest, `${next}:refs/heads/main`);
+    expect(prePush(tag("v0.1.0", onMain) + tag("v0.1.2", next))).toEqual(noGate);
   });
 
-  it("runs the gate for a tag on a commit outside origin/main, or with no origin/main", () => {
+  it("runs the gate for a tag the remote's main lacks, local origin/main forged onto it", () => {
     const { onMain, outside } = scratch();
     expect(prePush(tag("v0.2.0", outside))).toEqual(gateRan);
+    git("update-ref", "refs/remotes/origin/main", outside);
+    expect(prePush(tag("v0.2.0", outside))).toEqual(gateRan);
     expect(prePush(tag("v0.1.0", onMain) + tag("v0.2.0", outside))).toEqual(gateRan);
-    git("update-ref", "-d", "refs/remotes/origin/main");
+  });
+
+  it("runs the gate for a tag when the remote is unreachable, has no main, or its main is not local", () => {
+    const { onMain, dest } = scratch();
+    git("update-ref", "refs/remotes/origin/main", onMain);
+    expect(prePush(tag("v0.1.0", onMain), join(root, "missing.git"))).toEqual(gateRan);
+    const empty = join(root, "empty.git");
+    git("init", "-q", "--bare", empty);
+    expect(prePush(tag("v0.1.0", onMain), empty)).toEqual(gateRan);
+    git("--git-dir", dest, "update-ref", "refs/heads/main", orphan(dest));
     expect(prePush(tag("v0.1.0", onMain))).toEqual(gateRan);
   });
 
-  it("runs the gate for a branch push next to a tag, even of a commit on origin/main", () => {
+  it("runs the gate for a branch push next to a tag, even of a commit on the remote's main", () => {
     const { onMain } = scratch();
     const branch = line("refs/heads/work", onMain, "refs/heads/work");
     expect(prePush(branch)).toEqual(gateRan);
