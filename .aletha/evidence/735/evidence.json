@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 735,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "trustedAuthor trusts the code owner (any case) and the App in both spellings, and rejects a stranger, another bot, app/<slug> without is_bot, and an issue without an author",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/github.test.mjs -t 'trusted ticket author'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/735/P1.txt",
+      "sourceHash": "41ef761b6e2039e586bf145327834f6dab641376e6fbf111f4376ee21fb435a7",
+      "changeHash": "cfc9cb52184f4e654d6c225c27b823eeaf34a5f5a88bb090920d32b58a9223b8"
+    },
+    {
+      "id": "P2",
+      "claim": "next skips a Ready ticket a stranger wrote with the skip line naming the author and picks the owner's next one; with only a stranger's Ready ticket it does not refuse with the overlap refusal",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/next-decision.test.mjs -t 'a stranger wrote'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/735/P2.txt",
+      "sourceHash": "41ef761b6e2039e586bf145327834f6dab641376e6fbf111f4376ee21fb435a7",
+      "changeHash": "cfc9cb52184f4e654d6c225c27b823eeaf34a5f5a88bb090920d32b58a9223b8"
+    },
+    {
+      "id": "P3",
+      "claim": "The grooming pick passes over a needs-grooming issue a stranger wrote and names the App's one",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/next-decision.test.mjs -t 'grooming pick skips a stranger'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/735/P3.txt",
+      "sourceHash": "41ef761b6e2039e586bf145327834f6dab641376e6fbf111f4376ee21fb435a7",
+      "changeHash": "cfc9cb52184f4e654d6c225c27b823eeaf34a5f5a88bb090920d32b58a9223b8"
+    },
+    {
+      "id": "P4",
+      "claim": "startRefusal refuses an issue a stranger wrote, naming the author and the way out, and lets the owner's, the App's and a trusted main-red issue through",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/start-decision.test.mjs -t 'ticket author'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/735/P4.txt",
+      "sourceHash": "41ef761b6e2039e586bf145327834f6dab641376e6fbf111f4376ee21fb435a7",
+      "changeHash": "cfc9cb52184f4e654d6c225c27b823eeaf34a5f5a88bb090920d32b58a9223b8"
+    },
+    {
+      "id": "P5",
+      "claim": "docs/architecture/ticket-tracker.md names trustedAuthor",
+      "command": "grep -q \"trustedAuthor\" docs/architecture/ticket-tracker.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/735/P5.txt",
+      "sourceHash": "41ef761b6e2039e586bf145327834f6dab641376e6fbf111f4376ee21fb435a7",
+      "changeHash": "cfc9cb52184f4e654d6c225c27b823eeaf34a5f5a88bb090920d32b58a9223b8"
+    }
+  ]
+}
