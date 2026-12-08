@@ -12,7 +12,8 @@ held by that ticket's red gate; a session that changed any file is gated as befo
   bundle, a failure or a run over 25 s writes one line on stderr; it never blocks a session.
 - `.claude/settings.json`: a `SessionStart` hook runs it (timeout 30 s).
 - `.omp/hooks/pre/aletha.ts`: the `session_start` and `session_switch` handlers run it with the
-  session id (30 s limit) and ignore its result.
+  session id (30 s limit) and ignore its result; a subagent session, which omp never stops
+  through `session_stop`, records nothing.
 - `tools/vendor/aletha.mjs` promoted from `main`: it has `hook start`, the stop rule for an
   untouched session, and #733's `aletha init` wiring of the start hook.
 - `AGENTS.md`: the stop-hook rule now applies to a session that changed the work tree, enforced by
@@ -25,8 +26,9 @@ held by that ticket's red gate; a session that changed any file is gated as befo
 
 ## Risks and deviations
 
-The `AGENTS.md` row says "until round 3 says to hand over" instead of "the stop hook's third red
-round" so the table keeps its column width and no other row changes.
+The reworded `AGENTS.md` row is wider than the rule table's first column, so Prettier realigned
+every row of the table (whitespace only); a branch that edits another row (#717) merges with a
+conflict there.
 
 ## Untested until merge
 
