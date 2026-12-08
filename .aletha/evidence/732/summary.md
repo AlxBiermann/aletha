@@ -19,6 +19,7 @@ none
 
 - A change another session makes while this one runs makes this one look changed too: a stop of the working session in between appends to `.aletha/evidence/<N>/usage.jsonl` in the tree, and the session that only answered a question is then gated as before. Documented under "Still open" in `docs/architecture/session-start.md`; the decision errs on the gated side.
 - The check compares the end state only. A session that changed files and changed them back counts as having changed nothing, and so does one that stashed its edits (`git stash`), committed and reset the branch back, or committed on another branch and switched back: the gate never judged stashed work or a commit no longer checked out, and pushing such a commit is still gated by pre-push and CI. The shared `refs/stash` cannot enter one worktree's fingerprint. Documented in `docs/architecture/session-start.md`.
+- The record has the trust of the `blocked-<N>` marker: an agent can forge a record matching the tree it leaves, for example by running `aletha hook start` itself after its edits when it has no record yet. It only lets a session stop; pre-push and CI still gate the merge.
 
 ## Untested until merge
 
