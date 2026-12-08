@@ -1,0 +1,131 @@
+// Driver of features/update.md: `aletha update` and `aletha update --check`. Contract: ../SKILL.md.
+import { createHash } from "node:crypto";
+import {
+  appendFileSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { DriveFailure, aletha, expectRun, withFixtures } from "../scripts/drive.mjs";
+
+const CARGO = "init/detect/cargo";
+export const fixtures = [`${CARGO}/Cargo.toml`];
+
+/** The CLI line `init` writes into the files; `update` only renders it, never runs it. */
+const CLI = "npx --yes aletha@0.0.0";
+const MANIFEST = ".aletha/installed.json";
+const WORKFLOW = ".github/workflows/aletha.yml";
+const SETTINGS = ".claude/settings.json";
+const PATHS = [
+  ".agents/skills/create-verification-skill/SKILL.md",
+  ".agents/skills/create-verification-skill/references/web.md",
+  SETTINGS,
+  ".aletha/policy.json",
+  ".aletha/gate.json",
+  WORKFLOW,
+  "AGENTS.md",
+];
+const VERIFY_LINE =
+  "not updated: .agents/skills/verify-crate: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx --yes aletha@0.0.0 verify lint .agents/skills/verify-crate --require-verified\n";
+
+/** Every path below `dir` with its mtime and bytes: what `update` may not change. */
+function snapshot(dir) {
+  return JSON.stringify(
+    readdirSync(dir, { recursive: true })
+      .sort()
+      .map((path) => {
+        const stat = lstatSync(join(dir, path));
+        const bytes = stat.isFile() ? readFileSync(join(dir, path), "base64") : null;
+        return [path, stat.mtimeMs, bytes];
+      }),
+  );
+}
+
+/** `expectRun` of an `update` that writes nothing, failing the drive when it changed any path below `dir`. */
+function expectCheck(label, dir, { exit, includes, args = ["update", "--check"] }) {
+  const before = snapshot(dir);
+  expectRun({ label, args, cwd: dir, exit, includes });
+  if (snapshot(dir) !== before) throw new DriveFailure(`${label}: the run changed the tree`);
+}
+
+const hashOf = (text) => `sha256:${createHash("sha256").update(text).digest("hex")}`;
+
+/** Writes the workflow an older Aletha rendered (no build tools) and records it as written. */
+function olderWorkflow(dir) {
+  const { code, out } = aletha(["gate", "workflow", "--cli", CLI], dir);
+  if (code !== 0) throw new DriveFailure(`gate workflow: exit ${code}: ${out}`);
+  writeFileSync(join(dir, WORKFLOW), out);
+  const manifest = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8"));
+  manifest.files[WORKFLOW] = { written: hashOf(out), rendered: hashOf(out) };
+  writeFileSync(join(dir, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+export default function drive() {
+  withFixtures([CARGO], (dir) => {
+    mkdirSync(join(dir, ".github/workflows"), { recursive: true });
+    writeFileSync(join(dir, ".github/workflows/ci.yml"), "");
+    expectRun({
+      label: "init sets the Cargo repository up for claude",
+      args: ["init", "--cli", CLI, "--repo", "acme/crate", "--harness", "claude"],
+      cwd: dir,
+      exit: 0,
+      includes: [`created: ${MANIFEST}\n`],
+    });
+    mkdirSync(join(dir, ".agents/skills/verify-crate"));
+    expectCheck("right after init every path is current", dir, {
+      exit: 0,
+      includes: [
+        ...PATHS.map((path) => `current: ${path}\n`),
+        VERIFY_LINE,
+        "update: 10 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created\n",
+        "update: nothing is behind\n",
+      ],
+    });
+    appendFileSync(join(dir, "AGENTS.md"), "\nOur own rule.\n");
+    expectCheck("an AGENTS.md edited after init is changed locally, not behind", dir, {
+      exit: 0,
+      includes: ["changed locally: AGENTS.md\n", "update: nothing is behind\n"],
+    });
+    olderWorkflow(dir);
+    expectCheck("a workflow of an older aletha is behind", dir, {
+      exit: 1,
+      includes: [`will be replaced: ${WORKFLOW}\n`, `update: behind: ${WORKFLOW}\n`],
+    });
+    expectRun({
+      label: "update replaces the workflow and shows the difference for AGENTS.md",
+      args: ["update"],
+      cwd: dir,
+      exit: 0,
+      includes: [
+        `replaced: ${WORKFLOW}\n`,
+        "changed locally: AGENTS.md\n--- AGENTS.md (this repository)\n+++ AGENTS.md (aletha ",
+        "-Our own rule.\n",
+        `updated: ${MANIFEST}\n`,
+        `protected: ${WORKFLOW}: commit them on a branch; the pull request waits for a human merge\n`,
+        "update: 1 replaced, 0 created, 1 changed locally, 0 deleted locally\n",
+        `git add ${WORKFLOW} ${MANIFEST} && git commit -m "chore: update aletha files"\n`,
+      ],
+    });
+    expectCheck("after update nothing is behind", dir, {
+      exit: 0,
+      includes: [`current: ${WORKFLOW}\n`, "update: nothing is behind\n"],
+    });
+    expectCheck("a second update writes nothing", dir, {
+      args: ["update"],
+      exit: 0,
+      includes: [
+        `current: ${WORKFLOW}\n`,
+        `kept: ${MANIFEST}\n`,
+        "update: 0 replaced, 0 created, 1 changed locally, 0 deleted locally\n",
+      ],
+    });
+    writeFileSync(join(dir, MANIFEST), "{");
+    expectCheck("a manifest that is not JSON is refused", dir, {
+      exit: 1,
+      includes: [`update: ${MANIFEST}: (root): not JSON: `],
+    });
+  });
+}

@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "issue": 766,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "On a passing drive, verify drive prints one unprefixed artifact line per screenshot, video and trace right before the ok verdict",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run-artifacts.test.ts -t \"re-emits the screenshot, video and trace lines of its drive web calls before the verdict\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P1.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    },
+    {
+      "id": "P2",
+      "claim": "A failing drive prints its artifact lines before its failure lines and the failed verdict",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run-artifacts.test.ts -t \"re-emits the artifact lines of a failed drive before its failure lines\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P2.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    },
+    {
+      "id": "P3",
+      "claim": "Artifact lines from the driver, a ctx.run command and a snapshot stay prefixed",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run-artifacts.test.ts -t \"re-emits no artifact line a driver, a ctx.run command or a page printed\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P3.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    },
+    {
+      "id": "P4",
+      "claim": "evidence artifacts registers the video and screenshot of a verify drive proof",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run-artifacts.test.ts -t \"evidence artifacts registers the video and screenshot of a verify drive proof\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P4.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    },
+    {
+      "id": "P5",
+      "claim": "evidence artifacts refuses a verify drive proof whose artifact lines only the driver printed",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run-artifacts.test.ts -t \"evidence artifacts refuses a verify drive proof whose artifact lines only the driver printed\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P5.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    },
+    {
+      "id": "P6",
+      "claim": "The generator template teaches the pair",
+      "command": "grep -q 'aletha evidence artifacts P1' packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P6.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    },
+    {
+      "id": "P7",
+      "claim": "The web reference teaches the pair",
+      "command": "grep -q 'aletha evidence artifacts P1' packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P7.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    },
+    {
+      "id": "P8",
+      "claim": "The generated skill template teaches the pair",
+      "command": "grep -q 'aletha evidence artifacts P1' packages/cli/src/verify-skill/template/verify-app/SKILL.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P8.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P9.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    },
+    {
+      "id": "P10",
+      "claim": "drive web refuses an --out with a control character before Playwright runs",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/drive-web.test.ts -t \"an output directory with a line break, without spawning Playwright\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P10.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    },
+    {
+      "id": "P11",
+      "claim": "A media call whose output holds two artifact lines or one of another kind re-emits nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run-artifacts.test.ts -t \"re-emits no artifact line of a media call that printed two or one of another kind\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/766/P11.txt",
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
+    }
+  ]
+}

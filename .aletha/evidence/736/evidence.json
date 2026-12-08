@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 736,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The owner's comments print oldest first with author and date, an edited one marked; a stranger's and the App's do not, also when one quotes the owner",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/commands/answers.test.mjs -t 'owner'\\''s comments'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/736/P1.txt",
+      "sourceHash": "a7e30d7a83bce894d48474345a47b9224b80d6a62cc1f9cf37793f3a4a6f926a",
+      "changeHash": "323c4eb481e4118522795081d62705c2150ed8ddef4e14e2566d2a0411f878e1"
+    },
+    {
+      "id": "P2",
+      "claim": "Without codeOwner answers refuses; an issue with only strangers' comments prints the no-comment line",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/commands/answers.test.mjs -t 'no owner'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/736/P2.txt",
+      "sourceHash": "a7e30d7a83bce894d48474345a47b9224b80d6a62cc1f9cf37793f3a4a6f926a",
+      "changeHash": "323c4eb481e4118522795081d62705c2150ed8ddef4e14e2566d2a0411f878e1"
+    },
+    {
+      "id": "P3",
+      "claim": "answers without a number exits 1 with its usage error and usage line",
+      "command": "node tools/ticket.mjs answers",
+      "expectExit": 1,
+      "expectOutput": "ticket answers: answers takes <N>[\\s\\S]*node tools/ticket\\.mjs answers <N>",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/736/P3.txt",
+      "sourceHash": "a7e30d7a83bce894d48474345a47b9224b80d6a62cc1f9cf37793f3a4a6f926a",
+      "changeHash": "323c4eb481e4118522795081d62705c2150ed8ddef4e14e2566d2a0411f878e1"
+    },
+    {
+      "id": "P4",
+      "claim": "The work-ticket skill tells agents to read comments only through ticket.mjs answers",
+      "command": "grep -q 'ticket.mjs answers' .agents/skills/work-ticket/SKILL.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/736/P4.txt",
+      "sourceHash": "a7e30d7a83bce894d48474345a47b9224b80d6a62cc1f9cf37793f3a4a6f926a",
+      "changeHash": "323c4eb481e4118522795081d62705c2150ed8ddef4e14e2566d2a0411f878e1"
+    },
+    {
+      "id": "P5",
+      "claim": "ticket-tracker.md names ticket.mjs answers",
+      "command": "grep -q 'ticket.mjs answers' docs/architecture/ticket-tracker.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/736/P5.txt",
+      "sourceHash": "a7e30d7a83bce894d48474345a47b9224b80d6a62cc1f9cf37793f3a4a6f926a",
+      "changeHash": "323c4eb481e4118522795081d62705c2150ed8ddef4e14e2566d2a0411f878e1"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/736/P6.txt",
+      "sourceHash": "a7e30d7a83bce894d48474345a47b9224b80d6a62cc1f9cf37793f3a4a6f926a",
+      "changeHash": "323c4eb481e4118522795081d62705c2150ed8ddef4e14e2566d2a0411f878e1"
+    }
+  ]
+}

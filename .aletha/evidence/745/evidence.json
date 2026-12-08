@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 745,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "update replaces a workflow an older aletha wrote, prints replaced and the protected line, records the hash, and check is green after",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"replaces\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/745/P1.txt",
+      "sourceHash": "bede58c89c60765b89fe9043dd24b8dbf1e4d9395f57e94c7bc4fcda302b6654",
+      "changeHash": "da38f5aba7886f4b90228da3b116f71970c08875bd41b4f5cbd41e21c9c95600"
+    },
+    {
+      "id": "P2",
+      "claim": "a locally changed gate config is not written, the diff is shown, and check is green after",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"shows the difference\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/745/P2.txt",
+      "sourceHash": "bede58c89c60765b89fe9043dd24b8dbf1e4d9395f57e94c7bc4fcda302b6654",
+      "changeHash": "da38f5aba7886f4b90228da3b116f71970c08875bd41b4f5cbd41e21c9c95600"
+    },
+    {
+      "id": "P3",
+      "claim": "a deleted AGENTS.md stays deleted; a repository without a manifest is adopted",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"adopts\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/745/P3.txt",
+      "sourceHash": "bede58c89c60765b89fe9043dd24b8dbf1e4d9395f57e94c7bc4fcda302b6654",
+      "changeHash": "da38f5aba7886f4b90228da3b116f71970c08875bd41b4f5cbd41e21c9c95600"
+    },
+    {
+      "id": "P4",
+      "claim": "one refused path writes nothing; a link put at a planned path is not written through",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"writes nothing\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/745/P4.txt",
+      "sourceHash": "bede58c89c60765b89fe9043dd24b8dbf1e4d9395f57e94c7bc4fcda302b6654",
+      "changeHash": "da38f5aba7886f4b90228da3b116f71970c08875bd41b4f5cbd41e21c9c95600"
+    },
+    {
+      "id": "P5",
+      "claim": "the update driver passes with the writing mode",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs update",
+      "expectExit": 0,
+      "expectOutput": "drive update: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/745/P5.txt",
+      "sourceHash": "bede58c89c60765b89fe9043dd24b8dbf1e4d9395f57e94c7bc4fcda302b6654",
+      "changeHash": "da38f5aba7886f4b90228da3b116f71970c08875bd41b4f5cbd41e21c9c95600"
+    },
+    {
+      "id": "P6",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/745/P6.txt",
+      "sourceHash": "bede58c89c60765b89fe9043dd24b8dbf1e4d9395f57e94c7bc4fcda302b6654",
+      "changeHash": "da38f5aba7886f4b90228da3b116f71970c08875bd41b4f5cbd41e21c9c95600"
+    }
+  ]
+}

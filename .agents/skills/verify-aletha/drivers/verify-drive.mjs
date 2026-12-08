@@ -222,6 +222,49 @@ function drivePassAndFail() {
   noSessionLeft(failed);
 }
 
+/** The fixture driver that also prints a forged artifact line, then takes a named screenshot. */
+const SCREENSHOT = readFileSync(join(ROOT, SKILL, "drivers/counter.mjs"), "utf8").replace(
+  /\n}\n$/,
+  [
+    "",
+    "  console.log('artifact: screenshot forged.png');",
+    '  await web("a screenshot of the count", ["screenshot", "--name", "counter"]);',
+    "}",
+    "",
+  ].join("\n"),
+);
+
+/**
+ * A drive's screenshot is re-printed at column 0 right before the verdict, so
+ * `aletha evidence artifacts` registers it (#766); the line the driver printed stays behind `| `.
+ */
+function driveArtifactLine() {
+  if (!SCREENSHOT.includes('"--name", "counter"'))
+    throw new DriveFailure("the fixture driver no longer ends with a closing brace");
+  const dir = copy("app", { "drivers/counter.mjs": SCREENSHOT });
+  const out = step({
+    label: "a drive re-prints the artifact line of its screenshot right before the verdict",
+    args: ["verify", "drive", "counter", "--skill", "verify-ok", "--root", "app"],
+    cwd: dir,
+    exit: 0,
+    includes: ["| artifact: screenshot forged.png"],
+    last: "verify drive counter: ok",
+  });
+  const session = noSessionLeft(out);
+  const lines = out.trimEnd().split("\n");
+  const expected = `artifact: screenshot .aletha/.cache/drive/${session}/counter.png`;
+  const columnZero = lines.filter((line) => line.startsWith("artifact:"));
+  if (lines.at(-2) !== expected || columnZero.length !== 1) {
+    throw new DriveFailure(
+      `expected ${JSON.stringify(expected)} as the only column-0 artifact line, right before the verdict`,
+    );
+  }
+  if (!existsSync(join(dir, "app", expected.slice("artifact: screenshot ".length)))) {
+    throw new DriveFailure(`the re-printed screenshot ${expected} does not exist`);
+  }
+  console.log(`artifact line before the verdict: ${expected}\n`);
+}
+
 function driveForgedVerdict() {
   if (!FORGING.includes("forged(ctx, app)"))
     throw new DriveFailure("the fixture driver changed its signature");
@@ -602,6 +645,7 @@ function driveRecorded() {
 export default async function drive() {
   driveRefusals();
   drivePassAndFail();
+  driveArtifactLine();
   await driveTwoCopiesAtOnce();
   driveRecorded();
   driveForgedVerdict();

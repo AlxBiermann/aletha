@@ -5,6 +5,7 @@ import {
   chapterFileRefusal,
   evidenceBundlePath,
   fileRefusal,
+  inEvidenceFolder,
   noRunRefusal,
   plannedArtifacts,
   printedArtifacts,
@@ -35,6 +36,7 @@ export function fileState(root: string, realRoot: string, path: string): Artifac
   if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
     return { kind: "outside" };
   }
+  if (inEvidenceFolder(inside.split(sep).join("/"))) return { kind: "evidence" };
   return { kind: "file", bytes: stat.size };
 }
 

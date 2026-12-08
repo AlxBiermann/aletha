@@ -61,11 +61,11 @@
   since #403 `evidence` the built-in `aletha/evidence` and `proof-rules` the judge's script;
   [Self-hosting](self-hosting.md)) one check after another within the config's `budgetSeconds`
   of 150, leaving out the checks the config's `stop.skip` names: here `test` (#561), so the stop
-  gate runs the 17 `static` rows, the same checks as CI's `gate`, and the suite runs in pre-push
-  and `gate-exec` only ([Self-hosting](self-hosting.md)). A spent budget shows the checks that
-  ran, the one that timed out and the ones not run; since the promote of #571 (#209) it lets the
-  stop through when no check that finished is red (no round counted), and blocks it like a red
-  verdict otherwise.
+  gate runs the 17 `static` rows, the same checks as CI's `gate`, and the suite runs in pre-push,
+  for every push that publishes commits, and in `gate-exec` only
+  ([Self-hosting](self-hosting.md)). A spent budget shows the checks that ran, the one that timed
+  out and the ones not run; since the promote of #571 (#209) it lets the stop through when no
+  check that finished is red (no round counted), and blocks it like a red verdict otherwise.
   Both launchers start the bundle as the leader of its own process group and pass the first
   SIGINT, SIGTERM or SIGHUP they get on to it (#532; `runForwarding` in `tools/lib/sh.mjs`, the
   handlers installed before the spawn; later signals are not passed on): the bundle ends its

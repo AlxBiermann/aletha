@@ -27,8 +27,8 @@ Run `aletha verify doctor` first, then `aletha verify drive <feature> [--record]
 
 ## Evidence
 
-Capture a drive as a proof with `aletha evidence run …`, for example
-`aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`.
+Capture a drive as a proof, then register the files it wrote (each with a fixed `--name`):
+`aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`, then `aletha evidence artifacts P1`.
 
 <What a drive of this app leaves as evidence besides its transcript, and where.>
 

@@ -2,6 +2,8 @@ import type { EvidenceRun } from "./evidence.ts";
 import {
   ARTIFACT_EXTENSIONS,
   ARTIFACT_MAX_BYTES,
+  EVIDENCE_FOLDER,
+  EVIDENCE_FOLDER_FIX,
   parseChapterText,
   videoChaptersPath,
 } from "./evidence-artifacts.ts";
@@ -153,6 +155,7 @@ const STATE_FIXES: Readonly<Record<Exclude<ArtifactFileState["kind"], "file">, s
   symlink: `let the proof write the file itself at that path, then ${RERUN}`,
   other: RERUN,
   outside: `write the file inside the repository, then ${RERUN}`,
+  evidence: `${EVIDENCE_FOLDER_FIX}, then register it again (aletha evidence artifacts <P-id>)`,
 };
 
 const STATE_CAUSES: Readonly<Record<Exclude<ArtifactFileState["kind"], "file">, string>> = {
@@ -160,6 +163,7 @@ const STATE_CAUSES: Readonly<Record<Exclude<ArtifactFileState["kind"], "file">, 
   symlink: "is a symbolic link",
   other: "is not a regular file",
   outside: "resolves outside the repository through a symbolic link",
+  evidence: `resolves inside ${EVIDENCE_FOLDER}`,
 };
 
 /**
