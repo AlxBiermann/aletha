@@ -79,11 +79,13 @@ function workflowStep({ inputs }: StepsInput): Step {
 
 /** Rival lockfiles next to one manifest leave their tools' gate row undecided: init wrote none. */
 function rivalsStep({ inputs }: StepsInput): Step[] {
-  const { rivalLockfiles } = inputs.detection;
+  const { rivalLockfiles, buildTools } = inputs.detection;
   if (rivalLockfiles === null) return [];
+  const rows = buildTools.filter((tool) => tool.rival).map(({ check }) => JSON.stringify(check));
   return [
     [
-      `${rivalLockfiles}, then add the remaining tool's test row to .aletha/gate.json: init wrote none for either.`,
+      `${rivalLockfiles}, then add the remaining tool's row to the checks of .aletha/gate.json, after the script rows (init wrote neither), one of:`,
+      ...rows,
     ],
   ];
 }

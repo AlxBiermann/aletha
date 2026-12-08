@@ -229,7 +229,7 @@ lockfile must sit next to (`beside`), and the tools found before it that make th
 Each detected build tool carries its gate row as `check` (`{ id, run }`), chosen from the root's
 entries by `buildToolRow` (`build-tool-rows.ts`): a wrapper at the root pins the tool's version,
 `Cargo.lock` the crates. A tool whose lockfile has a rival next to the same manifest (`uv.lock`
-and `poetry.lock` next to `pyproject.toml`) has `check: null`: which one stays is undecided.
+and `poetry.lock` next to `pyproject.toml`) is marked `rival: true`: which row stays is undecided.
 
 | Tool       | Row id         | Run                                                               |
 | ---------- | -------------- | ----------------------------------------------------------------- |

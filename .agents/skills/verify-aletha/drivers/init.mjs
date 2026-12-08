@@ -515,7 +515,8 @@ function driveMixedRoot() {
     includes: [
       "build tools: maven, poetry, uv (pom.xml, poetry.lock, uv.lock)\n",
       "created: .aletha/gate.json\n",
-      "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one, then add the remaining tool's test row to .aletha/gate.json: init wrote none for either.\n",
+      "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one, then add the remaining tool's row to the checks of .aletha/gate.json, after the script rows (init wrote neither), one of:\n",
+      '   {"id":"pytest","run":"poetry run pytest"}\n   {"id":"pytest","run":"uv run pytest"}\n',
     ],
   });
   expectGateRows("with rival Python lockfiles", rivals, [

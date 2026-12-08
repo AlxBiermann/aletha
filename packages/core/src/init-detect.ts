@@ -126,7 +126,7 @@ const BUILD_TOOLS: Readonly<Record<BuildToolName, BuildTool>> = {
   go: { files: ["go.mod", "go.work"], beside: null, unless: [] },
 };
 
-/** Each tool's gate row; the type holds `build-tool-rows.ts` to one row per tool. */
+/** Each tool's gate row: a row missing for a tool fails to compile, an extra one does not. */
 const ROWS: Readonly<Record<BuildToolName, DefaultRow>> = BUILD_TOOL_ROWS;
 
 /** The manifests `init detect` knows: `package.json`, then each build tool's. */
@@ -197,10 +197,13 @@ const CI_SYSTEMS: readonly {
 ];
 
 /**
- * A detected build tool and its row in the first `.aletha/gate.json` (`buildToolRow`); null for a
- * tool whose lockfile has a rival next to the same manifest, which leaves the row undecided.
+ * A detected build tool and its row in the first `.aletha/gate.json` (`buildToolRow`). `rival`:
+ * its lockfile has a rival next to the same manifest, which leaves the row to write undecided.
  */
-type DetectedBuildTool = Detected<BuildToolName> & { readonly check: InitialBuildCheck | null };
+type DetectedBuildTool = Detected<BuildToolName> & {
+  readonly check: InitialBuildCheck;
+  readonly rival: boolean;
+};
 
 /** What `init` found at any root it knows. */
 interface RootDetection {
@@ -370,11 +373,11 @@ function buildToolsOf(entries: ReadonlySet<string>): FoundBuildTool[] {
     if (file === undefined || !besideFound || found.some((tool) => unless.includes(tool.value))) {
       continue;
     }
-    found.push({ value: name, fact: file, check: buildToolRow(ROWS[name], entries) });
+    found.push({ value: name, fact: file, check: buildToolRow(ROWS[name], entries), rival: false });
   }
   const rivals = rivalsOf(found);
   return found
-    .map((tool) => (rivals.includes(tool.value) ? { ...tool, check: null } : tool))
+    .map((tool) => ({ ...tool, rival: rivals.includes(tool.value) }))
     .sort((a, b) => (a.value < b.value ? -1 : Number(a.value > b.value)));
 }
 

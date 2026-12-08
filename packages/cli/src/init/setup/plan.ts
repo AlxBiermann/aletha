@@ -176,7 +176,7 @@ function planGateConfig(
 ): Planned {
   const fix = "correct the file or move it away, then run again";
   const typescript = detection.typescript.value;
-  const buildChecks = detection.buildTools.flatMap(({ check }) => (check === null ? [] : [check]));
+  const buildChecks = detection.buildTools.flatMap(({ check, rival }) => (rival ? [] : [check]));
   return planFile(root, {
     path: GATE_CONFIG_PATH,
     content: () => json(initialGateConfig({ scripts, run, cli, eslint, typescript, buildChecks })),

@@ -389,7 +389,11 @@ describe("aletha init: the inputs", () => {
       "ratchet",
     ]);
     expect(result.out.join("\n")).toContain(
-      "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one, then add the remaining tool's test row to .aletha/gate.json: init wrote none for either.",
+      [
+        "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one, then add the remaining tool's row to the checks of .aletha/gate.json, after the script rows (init wrote neither), one of:",
+        '   {"id":"pytest","run":"poetry run pytest"}',
+        '   {"id":"pytest","run":"uv run pytest"}',
+      ].join("\n"),
     );
   });
 

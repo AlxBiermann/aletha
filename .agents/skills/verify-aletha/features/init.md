@@ -74,7 +74,8 @@ status: verified
   `mvn -B verify`; `gradle-check`, `cargo-test`, `pytest`, `phpunit`, `go-test`), phase `exec`,
   after the script rows and before `ratchet`; no build tool gets a ratchet row. Rival Python
   lockfiles (`uv.lock` and `poetry.lock` next to `pyproject.toml`) get no row; a next step names
-  both files with their tools: delete the stale one, then add the remaining tool's test row.
+  both files with their tools (delete the stale one, then add the remaining tool's row) and both
+  candidate rows, `{"id":"pytest","run":"poetry run pytest"}` and `{"id":"pytest","run":"uv run pytest"}`.
 - A folder with no manifest at all is refused with setup's own line, which names `package.json`:
   `init: no package.json at the root: init sets up JavaScript and TypeScript repositories; …`.
 - A second run on the result changes nothing and reports `0 created, 0 updated`; a later run with
@@ -128,7 +129,8 @@ without a remote, and the same run after `git remote add origin`. Then, in a cop
 `ratchet` are `maven-verify=mvn -B verify` and `ratchet (static)`; with `mvnw` and a `test` script
 added, `test=npm run test`, `maven-verify=./mvnw -B verify`, `ratchet (static)`; with
 `pyproject.toml`, `uv.lock` and `poetry.lock` added, exit 0, the next step naming
-`uv.lock (uv) and poetry.lock (poetry)`, and only `maven-verify` before `ratchet`.
+`uv.lock (uv) and poetry.lock (poetry)` and both candidate `pytest` rows, and only `maven-verify`
+before `ratchet`.
 
 ## Gotchas
 

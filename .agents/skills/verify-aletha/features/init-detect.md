@@ -39,9 +39,10 @@ status: verified
   (`./gradlew check` with `gradlew`, else `gradle check`), `cargo-test` (`cargo test --locked`
   with `Cargo.lock`, else `cargo test`), `pytest` (`uv run pytest`, `poetry run pytest`,
   `python -m pytest`), `phpunit` (`vendor/bin/phpunit`), `go-test` (`go test ./...`). Rival
-  lockfiles next to one manifest leave both tools without a row (`check: null`), and a root with
-  `package.json` carries the line naming them (`rivalLockfiles`). `init detect` prints neither;
-  `aletha init` writes the rows and prints the line as a next step (feature `init`).
+  lockfiles next to one manifest mark both tools `rival`, which leaves the row to write undecided,
+  and a root with `package.json` carries the line naming them (`rivalLockfiles`). `init detect`
+  prints neither; `aletha init` writes the other rows and prints the line as a next step with both
+  candidate rows (feature `init`).
 - A root without `package.json` that shows a build tool prints `stack: none (no package.json)`,
   `package manager: none (no package.json)` and `typescript: no`: no guessed `npm`. A root with
   `package.json` and a build manifest shows its JavaScript values as without it, and the build
