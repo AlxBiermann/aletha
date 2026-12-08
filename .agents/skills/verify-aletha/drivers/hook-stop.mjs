@@ -663,10 +663,59 @@ function driveStart(dir) {
   }
 }
 
+const UNTOUCHED =
+  /^hook stop: this session changed nothing in the work tree since it started, so the gate of #7 is left to the session working on it; the stop goes through\.\n$/;
+
+/**
+ * #732: a session recorded by `aletha hook start` that changed nothing stops on the red ticket
+ * branch with the note on stderr, the gate not run and the loop guard's state of the working
+ * session left as it was; once it writes a file, its next stop is gated as before.
+ */
+function driveUntouched(dir) {
+  const red = ["--harness", "claude", "--config", "red.json"];
+  const stdin = '{"session_id":"s-asker","stop_hook_active":false}';
+  expectHook({
+    label: "the working session: red, blocked",
+    args: red,
+    dir,
+    stdin: FRESH,
+    out: claudeBlock(RED_REASON),
+  });
+  const worker = readFileSync(join(dir, STATE), "utf8");
+  expectStart({
+    label: "hook start: a second session starts",
+    args: ["--harness", "claude"],
+    dir,
+    stdin,
+  });
+  for (const [harness, out] of [
+    ["claude", ""],
+    ["omp", '{"block":false}\n'],
+  ]) {
+    expectHook({
+      label: `${harness}: it stops without a change on the red ticket branch: allowed, the gate not run`,
+      args: ["--harness", harness, "--config", "red.json"],
+      dir,
+      stdin,
+      out,
+      err: UNTOUCHED,
+    });
+  }
+  expectState(dir, worker, "the working session's state is left byte for byte");
+  writeFileSync(join(dir, "made.txt"), "new\n");
+  expectHook({
+    label: "after it wrote a file, the same session is gated: blocked",
+    args: red,
+    dir,
+    stdin,
+    out: claudeBlock(RED_REASON),
+  });
+}
+
 export default function drive() {
   const steps = [driveHarnesses, driveRelease, driveRounds, driveAllow, driveFailures, driveNext];
   const more = [driveHandoff, driveCursor, driveCodex, driveSkip, driveBudget, driveUsage];
-  for (const step of [...steps, ...more, driveStart]) {
+  for (const step of [...steps, ...more, driveStart, driveUntouched]) {
     withFixtures([REPO], (dir) => {
       ticketRepo(dir);
       step(dir);
