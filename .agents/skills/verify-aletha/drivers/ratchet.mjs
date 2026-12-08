@@ -33,6 +33,8 @@ export const fixtures = [
   "ratchet/baseline-measured-v1.json",
   "ratchet/sarif-two.json",
   "ratchet/sarif-three.json",
+  "ratchet/admit-before.json",
+  "ratchet/admit-after.json",
 ];
 const GROWN =
   "src/a.js: complexity value 14 > 13 allowed\n" +
@@ -522,14 +524,132 @@ function driveSarif(dir) {
   });
 }
 
+const ADMIT_FROM = ["--admit-from", "admit-before.json"];
+const ADMITTED_BY_CONFIG =
+  "admitted by the config change: src/a.js: complexity 1 → 2\n" +
+  "admitted by the config change: src/a.test.js: max-lines 0 → 1\n" +
+  "admitted by the config change: src/c.js: no-var 0 → 1\n" +
+  "admitted by the config change: src/a.js: complexity value 11\n";
+
+/** Writes `name` in `dir`: the ESLint report `from` after the code grew under either config. */
+function codeGrew(dir, from, name) {
+  const results = JSON.parse(readFileSync(join(dir, from), "utf8"));
+  const c = results.find(({ filePath }) => filePath === "src/c.js");
+  c.messages.push({ ...c.messages.find(({ ruleId }) => ruleId === "eqeqeq"), line: 6 });
+  writeFileSync(join(dir, name), JSON.stringify(results));
+}
+
+/**
+ * `--admit-from`: a config change (complexity 12 → 10, `max-lines` 600 for test files, `no-var`
+ * on) admits per file and rule only what the previous config's run of the same tree lacks.
+ */
+function driveAdmitFrom(dir) {
+  expectRun({
+    label: "admit-from: update --init from the previous config's run",
+    args: ["ratchet", "update", "--init", "--eslint-json", "admit-before.json"],
+    cwd: dir,
+    exit: 0,
+    includes: ["4 violation(s) in 3 file(s)"],
+  });
+  initGitRepo(dir);
+  git(["update-ref", BASE, "HEAD"], dir);
+  console.log(`$ git init, commit the baseline, update-ref ${BASE}\n`);
+  expectRun({
+    label: "admit-from: plain update refuses the known rule max-lines in a test file",
+    args: ["ratchet", "update", "--eslint-json", "admit-after.json"],
+    cwd: dir,
+    exit: 1,
+    includes: ["src/a.test.js: max-lines 1 > 0 allowed\n", "nothing written"],
+  });
+  expectExact({
+    label: "admit-from: update --admit-from writes the counts and values the config change adds",
+    args: ["ratchet", "update", "--eslint-json", "admit-after.json", ...ADMIT_FROM],
+    cwd: dir,
+    exit: 0,
+    out:
+      ADMITTED_BY_CONFIG +
+      `ratchet update: wrote ${BASELINE}, 0 count(s) lowered, 3 count(s) admitted by the config change, 7 violation(s) remain\n`,
+  });
+  expectExact({
+    label: "admit-from: a second update --admit-from writes nothing",
+    args: ["ratchet", "update", "--eslint-json", "admit-after.json", ...ADMIT_FROM],
+    cwd: dir,
+    exit: 0,
+    out: `ratchet update: ${BASELINE} unchanged\n`,
+  });
+  driveAdmitFromAtBase(dir);
+}
+
+/** `check --base --admit-from`, the code-grew refusal, and the usage refusals. */
+function driveAdmitFromAtBase(dir) {
+  expectExact({
+    label: "admit-from: check --base --admit-from passes and names each admission",
+    args: ["ratchet", "check", "--eslint-json", "admit-after.json", "--base", BASE, ...ADMIT_FROM],
+    cwd: dir,
+    exit: 0,
+    out:
+      `ratchet ok: 4 file(s) linted, 7 violation(s) within the baseline ${BASELINE}\n` +
+      ADMITTED_BY_CONFIG.replaceAll("admitted by", "ratchet base: admitted by") +
+      `ratchet base ok: ${BASELINE} is within ${BASE}\n`,
+  });
+  expectRun({
+    label: "admit-from: check --base without --admit-from refuses the raised baseline",
+    args: ["ratchet", "check", "--eslint-json", "admit-after.json", "--base", BASE],
+    cwd: dir,
+    exit: 1,
+    includes: [`src/a.test.js: max-lines 1 > 0 allowed on ${BASE}\n`],
+  });
+  codeGrew(dir, "admit-after.json", "grew-after.json");
+  codeGrew(dir, "admit-before.json", "grew-before.json");
+  const written = readFileSync(join(dir, BASELINE), "utf8");
+  expectRun({
+    label: "admit-from: update refuses a rise both configs report (the code grew)",
+    args: [
+      "ratchet",
+      "update",
+      "--eslint-json",
+      "grew-after.json",
+      "--admit-from",
+      "grew-before.json",
+    ],
+    cwd: dir,
+    exit: 1,
+    includes: ["src/c.js: eqeqeq 2 > 1 allowed\n", `nothing written to ${BASELINE}`],
+  });
+  expectBaseline(dir, "admit-from: the refused update left the baseline byte-identical", written);
+  expectExact({
+    label: "admit-from: check --admit-from without --base is a usage error",
+    args: ["ratchet", "check", "--eslint-json", "admit-after.json", ...ADMIT_FROM],
+    cwd: dir,
+    exit: 1,
+    out: "ratchet check: --admit-from needs --base <ref>; check alone compares with the working baseline, which `aletha ratchet update --admit-from` writes\n",
+  });
+  expectExact({
+    label: "admit-from: --admit-from next to --sarif is refused",
+    args: [
+      "ratchet",
+      "update",
+      "--eslint-json",
+      "admit-after.json",
+      "--sarif",
+      "sarif-two.json",
+      ...ADMIT_FROM,
+    ],
+    cwd: dir,
+    exit: 1,
+    out: "ratchet: --admit-from and --sarif exclude each other; the previous config's run covers ESLint only, so every SARIF count would look added\n",
+  });
+}
+
 export default function drive() {
   withFixtures(
-    ["ratchet", "ratchet", "ratchet", "ratchet"],
-    (counts, admission, measured, sarif) => {
+    ["ratchet", "ratchet", "ratchet", "ratchet", "ratchet"],
+    (counts, admission, measured, sarif, admitFrom) => {
       driveCounts(counts);
       driveAdmission(admission);
       driveMeasured(measured);
       driveSarif(sarif);
+      driveAdmitFrom(admitFrom);
     },
   );
 }

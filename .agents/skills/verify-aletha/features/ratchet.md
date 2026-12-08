@@ -82,7 +82,8 @@ status: verified
   moves the rule there, so a rule whose violations were all fixed stays known and can never be
   admitted as new again. `cleared` follows `counts`, sorted, and is written only when it is not
   empty, so a baseline without such a rule keeps the exact bytes it had before the key existed.
-- `ratchet update --admit-new-rules`: the one way a count may rise. It also writes the counts of
+- `ratchet update --admit-new-rules`: one of the two ways a count may rise (the other is
+  `--admit-from`, below). It also writes the counts of
   rules the baseline does not know, printing `admitted: <rule> <n> count(s) in <m> file(s)` per
   rule (sorted by rule id) before
   `ratchet update: wrote <path>, <k> count(s) lowered, <j> new rule(s) admitted, <v> violation(s) remain`.
@@ -129,6 +130,33 @@ status: verified
   between `ratchet ok: …` and `ratchet base ok: …`. Counts of rules the base knows, and lost known
   rules, fail as without the flag. Without `--base`, `--admit-new-rules` on `check` is a usage
   error (exit 1): plain `check` compares with the working baseline, which `update` already wrote.
+- `ratchet update --admit-from <eslint json>` (#781): admits what a change to the lint config
+  adds, per file and rule, and nothing else. The file is `eslint -f json` of the same tree linted
+  with the previous config; for each file and rule the config change adds `max(0, now − before)`
+  counts (`now` in `--eslint-json`, `before` in `--admit-from`). A count above the working
+  baseline passes when it rises by at most that much, a known rule (`max-lines` in a test file)
+  and a rule only the new config has (`no-var`) alike; any other rise refuses the whole run
+  (the report of plain `update`, without the unknown-rule line, `nothing written`). For the five
+  measured rules the values `now` holds that `before` lacks (as often as it lacks them) pass and
+  the rest of the list is compared with the baseline's as always. Each admitted count prints
+  `admitted by the config change: <file>: <rule> <allowed> → <current>`, then each admitted value
+  (one taken from a list that does not fit the baseline's)
+  `admitted by the config change: <file>: <rule> value <v>`, and the summary gains
+  `<j> count(s) admitted by the config change`. Nothing to admit is no refusal; a second run
+  prints `unchanged`. Core: `configAdded`, `admitAddedCounts`, `admitAddedValues` in
+  `packages/core/src/baseline-admit.ts`; fixtures `admit-before.json` and `admit-after.json`
+  (complexity 12 → 10, `max-lines` 600 for test files, `no-var` turned on).
+- `ratchet check --base <ref> --admit-from <eslint json>`: the branch baseline's counts and
+  values above the base's pass on the same terms, each named
+  `ratchet base: admitted by the config change: <file>: <rule> <base> → <branch>` (values:
+  `… <rule> value <v>`) before `ratchet base ok: …`; the comparison of `--eslint-json` with the
+  working baseline is unchanged. Refused, nothing judged (exit 1): `check --admit-from` without
+  `--base` (`ratchet check: --admit-from needs --base <ref>; …`); `--admit-from` next to
+  `--admit-new-rules`, `--files`, `--init`, `--measure` or `--sarif`
+  (`ratchet: --admit-from and <option> exclude each other; <why>`, for `--sarif`: the previous
+  config's run covers ESLint only, so every SARIF count would look added); an `--admit-from` file
+  that is no valid ESLint JSON or names a file outside the working directory, with the messages
+  of `--eslint-json` (`eslint json invalid: <file>` …).
 - `ratchet check --base <ref>` and measured values: when both baselines are schema 2, a value
   above the base's at its position fails with
   `<file>: <rule> value <n> > <m> allowed on <ref>`, the summary

@@ -8,7 +8,7 @@ import {
   parseEslintResults,
   parseSarifResults,
 } from "@aletha/core";
-import type { MeasuredValues, RuleLessMessage, ViolationCounts } from "@aletha/core";
+import type { LintReport, MeasuredValues, RuleLessMessage, ViolationCounts } from "@aletha/core";
 import { RatchetFailure, errorText } from "./failure.ts";
 import { indexMessages } from "./messages.ts";
 import type { MessageIndex } from "./messages.ts";
@@ -105,6 +105,23 @@ function inRepo(reported: readonly Reported[], header: string, ranIn: string): I
   return files;
 }
 
+/** The files of the ESLint JSON report at `path`, repo-relative; a refusal names the report. */
+function readEslintFiles(path: string): InRepo[] {
+  const header = `eslint json invalid: ${path}`;
+  return inRepo(readReport(path, header, parseEslintResults), header, "ESLint");
+}
+
+/**
+ * The counts and measured values of the ESLint JSON report at `path`, refused as `--eslint-json`
+ * is; messages without a rule id are not counted.
+ */
+export function readEslintReport(path: string): LintReport {
+  const files = readEslintFiles(path);
+  const { values, unreadable } = measureViolations(files);
+  if (unreadable.length > 0) throw new RatchetFailure(unreadableLines(unreadable));
+  return { counts: countViolations(files).counts, values };
+}
+
 /**
  * Reads every input and merges them: a file two inputs report adds up. ESLint's ids and SARIF's
  * `<tool>/<rule>` share one count map, so a SARIF tool must not be named like an ESLint plugin of
@@ -119,11 +136,7 @@ export function readLinted({ eslintJson, sarif }: RatchetInputs): Linted {
     const ruleLess = read.some(({ messages }) => messages.some((m) => m.ruleId === null));
     if (ruleLess && !ruleLessFixes.includes(fix)) ruleLessFixes.push(fix);
   };
-  if (eslintJson !== undefined) {
-    const header = `eslint json invalid: ${eslintJson}`;
-    const read = inRepo(readReport(eslintJson, header, parseEslintResults), header, "ESLint");
-    add(read, FIX_ESLINT_RULE_LESS);
-  }
+  if (eslintJson !== undefined) add(readEslintFiles(eslintJson), FIX_ESLINT_RULE_LESS);
   for (const path of sarif) {
     const header = `sarif invalid: ${path}`;
     add(
