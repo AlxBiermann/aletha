@@ -17,13 +17,13 @@ per-file violations; nothing calls it yet. The CLI flag `aletha ratchet --sarif`
   chained `uriBaseId`s and artifact indexes, percent-decoded and without query or fragment; line
   and column from the region.
 - Results of kind `pass` and `notApplicable` are no violations; every other result counts as often
-  as its `occurrenceCount` says, a suppressed one too, so a suppression in the source cannot get
-  around the ratchet.
+  as its `occurrenceCount` says (at most 1,000,000 violations per log), a suppressed one too, so a
+  suppression in the source cannot get around the ratchet.
 - An unusable log is refused with one line per problem naming its key path: wrong version, no
   runs, a run without a tool name or without results, a run whose tool did not finish
   (`executionSuccessful: false`), a result without a file location, an unknown or cyclic
-  `uriBaseId`, an index out of range, a rule index into a tool extension, a URI that is no local
-  file.
+  `uriBaseId`, an index out of range, a rule index into a tool extension, more occurrences than
+  one log may hold, a URI that is no local file.
 
 ## After merge
 

@@ -348,9 +348,12 @@ describe("parseSarifResults", () => {
       "runs.0.results.0.rule.toolComponent: a rule of a tool extension is not read by index",
     ]),
     [
-      "an occurrenceCount above the bound",
-      log(run("pmd", [at("A.java", { ruleId: "GodClass", occurrenceCount: 100_001 })])),
-      "runs.0.results.0.occurrenceCount: expected at most 100000 occurrences of one result",
+      "occurrences above the bound of one log, summed over its runs",
+      log(
+        run("pmd", [at("A.java", { ruleId: "GodClass", occurrenceCount: 600_000 })]),
+        run("pmd", [at("B.java", { ruleId: "GodClass", occurrenceCount: 400_001 })]),
+      ),
+      "runs.1.results.0.occurrenceCount: the log reaches 1000001 occurrences, above the 1000000 one log may hold",
     ],
     [
       "a file: URI on another host",

@@ -30,10 +30,10 @@ const index = z
   .transform((value) => (value === -1 ? undefined : value));
 
 /**
- * The most occurrences one result may fold together. A count above it is refused rather than
- * expanded, so a broken or hostile log cannot exhaust memory.
+ * The most violations one log may expand to, `occurrenceCount` included. A log above it is refused
+ * before it is expanded, so a small log cannot claim millions of occurrences and exhaust memory.
  */
-const MAX_OCCURRENCES = 100_000;
+const MAX_OCCURRENCES = 1_000_000;
 
 const artifactLocationSchema = z.looseObject({
   uri: z.string().min(1).optional(),
@@ -55,12 +55,7 @@ const resultSchema = z.looseObject({
     })
     .optional(),
   kind: z.string().optional(),
-  occurrenceCount: z
-    .number()
-    .int()
-    .min(1)
-    .max(MAX_OCCURRENCES, `expected at most ${String(MAX_OCCURRENCES)} occurrences of one result`)
-    .optional(),
+  occurrenceCount: z.number().int().min(1).optional(),
   message: z.looseObject({ text: z.string().optional(), id: z.string().optional() }).optional(),
   locations: z
     .array(
@@ -269,16 +264,41 @@ function issueLines(...resolved: readonly Resolved<unknown>[]): string[] {
   return resolved.flatMap((one) => ("value" in one ? [] : [`${keyPath(one.path)}: ${one.issue}`]));
 }
 
+/** What reading a log collects: the messages per file, the problems, the occurrences so far. */
+interface Collected {
+  readonly files: Map<string, SarifMessage[]>;
+  readonly issues: string[];
+  occurrences: number;
+}
+
+/** Adds `message` to `filePath` `count` times, or the problem when the log would exceed the bound. */
+function addOccurrences(
+  into: Collected,
+  { filePath, message }: { readonly filePath: string; readonly message: SarifMessage },
+  count: number,
+  at: PropertyKey[],
+): void {
+  into.occurrences += count;
+  if (into.occurrences > MAX_OCCURRENCES) {
+    const issue = `the log reaches ${String(into.occurrences)} occurrences, above the ${String(MAX_OCCURRENCES)} one log may hold; split the run`;
+    into.issues.push(`${keyPath([...at, "occurrenceCount"])}: ${issue}`);
+    return;
+  }
+  const messages = into.files.get(filePath) ?? [];
+  for (let n = count; n > 0; n--) messages.push(message);
+  into.files.set(filePath, messages);
+}
+
 /**
- * Adds the violations of run `r` to `files`, one message per occurrence, and every problem to
- * `issues`. A run whose tool did not finish (`executionSuccessful: false`) is a problem: its
- * results are incomplete, so reading them would let violations through.
+ * Adds the violations of run `r` to `into`, one message per occurrence, and every problem to its
+ * issues. A run whose tool did not finish (`executionSuccessful: false`) is a problem: its results
+ * are incomplete, so reading them would let violations through.
  */
-function readRun(run: Run, r: number, files: Map<string, SarifMessage[]>, issues: string[]): void {
+function readRun(run: Run, r: number, into: Collected): void {
   const failedAt = run.invocations?.findIndex((one) => one.executionSuccessful === false) ?? -1;
   if (failedAt >= 0) {
     const issue = "false: the tool did not finish, so its results are incomplete; fix its run";
-    issues.push(
+    into.issues.push(
       `${keyPath(["runs", r, "invocations", failedAt, "executionSuccessful"])}: ${issue}`,
     );
     return;
@@ -289,13 +309,11 @@ function readRun(run: Run, r: number, files: Map<string, SarifMessage[]>, issues
     const ruleId = ruleIdOf(run, result, at);
     const filePath = filePathOf(run, result, at);
     if (!("value" in ruleId) || !("value" in filePath)) {
-      issues.push(...issueLines(ruleId, filePath));
+      into.issues.push(...issueLines(ruleId, filePath));
       return;
     }
-    const message = messageOf(result, ruleId.value);
-    const messages = files.get(filePath.value) ?? [];
-    for (let n = result.occurrenceCount ?? 1; n > 0; n--) messages.push(message);
-    files.set(filePath.value, messages);
+    const read = { filePath: filePath.value, message: messageOf(result, ruleId.value) };
+    addOccurrences(into, read, result.occurrenceCount ?? 1, at);
   });
 }
 
@@ -303,16 +321,15 @@ function readRun(run: Run, r: number, files: Map<string, SarifMessage[]>, issues
  * Reads a parsed SARIF 2.1.0 log into one entry per file, files in the order they first appear,
  * every run of the log merged. Results of kind `pass` and `notApplicable` are dropped; every other
  * result counts `occurrenceCount` times, a suppressed one too (the ratchet's protected config is
- * where a rule is switched off). Throws a `RatchetInputError` with one `<key path>: <message>`
- * line per problem.
+ * where a rule is switched off), up to `MAX_OCCURRENCES` per log. Throws a `RatchetInputError`
+ * with one `<key path>: <message>` line per problem.
  */
 export function parseSarifResults(input: unknown): SarifFileResult[] {
   const log = parseWith(logSchema, input);
-  const files = new Map<string, SarifMessage[]>();
-  const issues: string[] = [];
+  const into: Collected = { files: new Map(), issues: [], occurrences: 0 };
   log.runs.forEach((run, r) => {
-    readRun(run, r, files, issues);
+    readRun(run, r, into);
   });
-  if (issues.length > 0) throw new RatchetInputError(issues);
-  return [...files].map(([filePath, messages]) => ({ filePath, messages }));
+  if (into.issues.length > 0) throw new RatchetInputError(into.issues);
+  return [...into.files].map(([filePath, messages]) => ({ filePath, messages }));
 }
