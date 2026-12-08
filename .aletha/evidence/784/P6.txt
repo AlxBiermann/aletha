@@ -242,22 +242,73 @@ new rule(s) unknown to refs/unrelated's baseline: prefer-const; a rule just turn
 exit 1
 ok
 
+$ git mv one-violation.json moved.json
+
+## if-changed: both sides of a rename differ from the merge base
+$ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main --admit-new-rules-if-changed one-violation.json moved.json   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 3 violation(s) within the baseline .aletha/baseline.json
+ratchet base: one-violation.json, moved.json differ from the merge base with refs/remotes/origin/main: new rules are admitted
+ratchet base: new rule prefer-const admitted: 1 count(s) in 1 file(s), not in refs/remotes/origin/main's baseline
+ratchet base ok: .aletha/baseline.json is within refs/remotes/origin/main
+exit 0
+ok
+
+$ git mv moved.json one-violation.json; rm parse-error.json
+
+## if-changed: a deleted path differs from the merge base
+$ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main --admit-new-rules-if-changed parse-error.json   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 3 violation(s) within the baseline .aletha/baseline.json
+ratchet base: parse-error.json differs from the merge base with refs/remotes/origin/main: new rules are admitted
+ratchet base: new rule prefer-const admitted: 1 count(s) in 1 file(s), not in refs/remotes/origin/main's baseline
+ratchet base ok: .aletha/baseline.json is within refs/remotes/origin/main
+exit 0
+ok
+
+## if-changed: a baseline initialised with an eqeqeq in src/c.ts stands in for a raised one
+$ aletha ratchet update --init --eslint-json existing-rule-new-file.json --baseline raised.json   (cwd: temp copy)
+ratchet update --init: wrote raised.json, 4 violation(s) in 3 file(s)
+exit 0
+ok
+
+## if-changed: a known rule's rise fails even when a listed path differs
+$ aletha ratchet check --eslint-json existing-rule-new-file.json --base refs/remotes/origin/main --admit-new-rules-if-changed eslint.config.js   (cwd: temp copy)
+ratchet base: eslint.config.js differs from the merge base with refs/remotes/origin/main: new rules are admitted
+src/c.ts: eqeqeq 1 > 0 allowed on refs/remotes/origin/main
+ratchet check failed: 1 count(s) of .aletha/baseline.json above refs/remotes/origin/main:.aletha/baseline.json
+fix: the baseline only shrinks: restore these counts from the base and fix the violations instead; raising the baseline is an owner decision
+exit 1
+ok
+
 ## if-changed: without --base it is a usage error
 $ aletha ratchet check --eslint-json three-violations.json --admit-new-rules-if-changed eslint.config.js   (cwd: temp copy)
 ratchet check: --admit-new-rules-if-changed needs --base <ref>; it compares the listed paths with the merge base of HEAD and <ref>
 exit 1
 ok
 
-## if-changed: a path leading outside the working directory is refused
-$ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main --admit-new-rules-if-changed ../eslint.config.js   (cwd: temp copy)
-ratchet check: --admit-new-rules-if-changed: path(s) empty, starting with -, absolute or leading outside the working directory; list paths relative to it
+## if-changed: a path outside the working directory, the directory itself and one starting with - are refused
+$ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main --admit-new-rules-if-changed ../eslint.config.js . --admit-new-rules-if-changed=-x   (cwd: temp copy)
+ratchet check: --admit-new-rules-if-changed: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it
   "../eslint.config.js"
+  "."
+  "-x"
 exit 1
 ok
 
 ## if-changed: next to --admit-new-rules it is refused
 $ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main --admit-new-rules --admit-new-rules-if-changed eslint.config.js   (cwd: temp copy)
 ratchet: --admit-new-rules-if-changed and --admit-new-rules exclude each other; --admit-new-rules admits new rules whatever the change
+exit 1
+ok
+
+## if-changed: next to --admit-from it is refused
+$ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main --admit-from two-violations.json --admit-new-rules-if-changed eslint.config.js   (cwd: temp copy)
+ratchet: --admit-new-rules-if-changed and --admit-from exclude each other; --admit-from admits what the config change adds, new rules included
+exit 1
+ok
+
+## if-changed: next to --files it is refused
+$ aletha ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main --files src/a.ts --admit-new-rules-if-changed eslint.config.js   (cwd: temp copy)
+ratchet: --admit-new-rules-if-changed and --files exclude each other; --files judges the listed files against their own baseline entries
 exit 1
 ok
 
