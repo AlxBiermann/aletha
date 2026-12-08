@@ -23,6 +23,17 @@
       "transcript": ".aletha/evidence/738/P2.txt",
       "sourceHash": "c2e9d9ed4ad796dfac089e598cd1789d0fc71177a850e93b47ab6367d4e0c2aa",
       "changeHash": "9432e0928fc3e8b2df52fa50d54263c369a0b0e8d971caf3bb375f59d0e03c25"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/738/P3.txt",
+      "sourceHash": "c2e9d9ed4ad796dfac089e598cd1789d0fc71177a850e93b47ab6367d4e0c2aa",
+      "changeHash": "9432e0928fc3e8b2df52fa50d54263c369a0b0e8d971caf3bb375f59d0e03c25"
     }
   ]
 }
