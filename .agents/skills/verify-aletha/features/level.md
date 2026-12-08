@@ -5,7 +5,7 @@ covers:
   - "packages/core/src/repo-signals*"
   - "packages/cli/src/metrics/summary.ts"
   - "fixtures/level/**"
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -46,8 +46,11 @@ status: verified
   `repository signals are files at the judged commit; not shown:` and one line per signal with
   what it does not show: for `gate-workflows`, that a ruleset requires the check runs; for
   `stop-hooks`, that a harness loads the hook; for `verified-features`, which revision of the app
-  the run drove; for `ratchet-baseline`, which rules the ESLint config applies; for
-  `enforced-classes`, that the named check exists.
+  the run drove; for `ratchet-baseline`, which rules the ESLint config applies and which tool
+  writes the SARIF file; for `enforced-classes`, that the named check exists.
+- `ratchet-baseline` counts a gate row whose `ratchet check` reads `--eslint-json` or `--sarif`
+  in the same simple command; the root `eslint.config.ratchet.*` is needed only where the row
+  reads `--eslint-json`, so a ratchet that reads only SARIF reaches it without any ESLint config.
 - Minimum sample: a criterion on a rate is judged only when the rate rests on at least 20 of
   what it counts: changes for `evidence_share` and `revert_rate`, CI attempts (`ci_runs`) for
   `flake_rate`. Below that the line reads
@@ -119,6 +122,14 @@ of:
   `--until 2026-11-02 --window 2 --github github.json`: the snapshot line first,
   `flake rate < 2 %: sample too small: ci_runs 7 (needs >= 20)`, and the same without `--window`
   (the 30-day window starts before the snapshot: `flake_rate is empty`);
+- after `chore: the ratchet reads ruff's SARIF (#21)` on 11-08, which deletes
+  `eslint.config.ratchet.mjs` and makes the `ratchet` row read only `--sarif`,
+  `--until 2026-11-08 --window 1`: `ratchet-baseline 1` with
+  `runs ratchet check with --sarif`, level 1 still met;
+- after `chore: the ratchet reads ESLint's report (#22)`, the same row reading only
+  `--eslint-json` and still no config: `ratchet-baseline 0` naming the missing
+  `eslint.config.ratchet.js, eslint.config.ratchet.mjs, eslint.config.ratchet.cjs`, level 1
+  `2 of 3 criteria met`;
 - the refusals of `--until 2026-02-30` and of `--github missing.json`.
 
 ## Gotchas
