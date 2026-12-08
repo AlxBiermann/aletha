@@ -288,7 +288,10 @@ export function blockerLookup(repo) {
   };
 }
 
-/** Fetched state of each `## Related` reference; a failed lookup is reported, never refused. */
+/**
+ * Fetched state of each `## Related` reference, with its `author` as `gh` JSON names it; a failed
+ * lookup is reported, never refused.
+ */
 export function fetchRelated(board, refs) {
   return refs.map((ref) => {
     try {
@@ -299,7 +302,7 @@ export function fetchRelated(board, refs) {
         "-R",
         board.repo,
         "--json",
-        "title,state,closedByPullRequestsReferences",
+        "title,author,state,closedByPullRequestsReferences",
       ]);
       let mergedPrUrl = null;
       if (issue.state === "CLOSED") {
@@ -311,7 +314,8 @@ export function fetchRelated(board, refs) {
         }
       }
       const status = board.item(ref.number)?.status ?? null;
-      return { ...ref, title: issue.title, state: issue.state, status, mergedPrUrl };
+      const { title, author, state } = issue;
+      return { ...ref, title, author, state, status, mergedPrUrl };
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       return { ...ref, error: tail(error.message, 1) };
