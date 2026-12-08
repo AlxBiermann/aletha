@@ -47,9 +47,6 @@ jobs:
         with:
           rust-src-dir: pr
           cache: false
-      - name: Install pr/ (cargo)
-        working-directory: pr
-        run: cargo fetch
       - name: Gate, static phase
         working-directory: base
         run: npx --yes aletha@0.0.0 gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"

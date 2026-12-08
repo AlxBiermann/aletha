@@ -4,14 +4,14 @@
   "runs": [
     {
       "id": "P1",
-      "claim": "A Cargo root gets the pinned step with rust-src-dir: pr and cache: false and no toolchain, cargo fetch --locked with Cargo.lock, cargo fetch without",
+      "claim": "A Cargo root gets the pinned step with rust-src-dir: pr and cache: false and no toolchain, cargo fetch --locked with Cargo.lock, no fetch without",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t rust",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/709/P1.txt",
-      "sourceHash": "956549d388f4fa67dc3b8201fbda861d0cdb556c80a4e497c55de20f60123be2",
-      "changeHash": "26ab048e67507f3feb4a258f0068aed12afda25b49dc3917558df27f8a55fb4f"
+      "sourceHash": "09a6c3ed93ee1d0de5e2608f1e59d6ae0b0cbaeee2cae0ba41be722fb5eafcb2",
+      "changeHash": "bd55e4495133faf583dde766e53f8ecceaba9b97b6860bfcd1a224440ea933c7"
     },
     {
       "id": "P2",
@@ -21,19 +21,19 @@
       "expectOutput": "uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2\\.0\\.1\\n        with:\\n          rust-src-dir: pr\\n          cache: false\\n[\\s\\S]*working-directory: pr\\n        run: cargo fetch --locked\\n",
       "exitCode": 0,
       "transcript": ".aletha/evidence/709/P2.txt",
-      "sourceHash": "956549d388f4fa67dc3b8201fbda861d0cdb556c80a4e497c55de20f60123be2",
-      "changeHash": "26ab048e67507f3feb4a258f0068aed12afda25b49dc3917558df27f8a55fb4f"
+      "sourceHash": "09a6c3ed93ee1d0de5e2608f1e59d6ae0b0cbaeee2cae0ba41be722fb5eafcb2",
+      "changeHash": "bd55e4495133faf583dde766e53f8ecceaba9b97b6860bfcd1a224440ea933c7"
     },
     {
       "id": "P3",
-      "claim": "Without Cargo.lock the fetch is not locked",
+      "claim": "Without Cargo.lock there is no fetch and the toolchain step is followed directly by the gate step",
       "command": "node packages/cli/src/bin.ts gate workflow --cli 'npx --yes aletha@0.0.0' --root fixtures/init/detect/cargo",
       "expectExit": 0,
-      "expectOutput": "        run: cargo fetch\\n      - name: Gate, static phase\\n",
+      "expectOutput": "setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2\\.0\\.1\\n        with:\\n          rust-src-dir: pr\\n          cache: false\\n      - name: Gate, static phase\\n",
       "exitCode": 0,
       "transcript": ".aletha/evidence/709/P3.txt",
-      "sourceHash": "956549d388f4fa67dc3b8201fbda861d0cdb556c80a4e497c55de20f60123be2",
-      "changeHash": "26ab048e67507f3feb4a258f0068aed12afda25b49dc3917558df27f8a55fb4f"
+      "sourceHash": "09a6c3ed93ee1d0de5e2608f1e59d6ae0b0cbaeee2cae0ba41be722fb5eafcb2",
+      "changeHash": "bd55e4495133faf583dde766e53f8ecceaba9b97b6860bfcd1a224440ea933c7"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/709/P4.txt",
-      "sourceHash": "956549d388f4fa67dc3b8201fbda861d0cdb556c80a4e497c55de20f60123be2",
-      "changeHash": "26ab048e67507f3feb4a258f0068aed12afda25b49dc3917558df27f8a55fb4f"
+      "sourceHash": "09a6c3ed93ee1d0de5e2608f1e59d6ae0b0cbaeee2cae0ba41be722fb5eafcb2",
+      "changeHash": "bd55e4495133faf583dde766e53f8ecceaba9b97b6860bfcd1a224440ea933c7"
     }
   ]
 }
