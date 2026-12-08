@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "issue": 781,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Core admits per file and rule only the rise the previous config's run lacks",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/baseline-admit.test.ts -t 'admits per file and rule only what the previous config adds'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/781/P1.txt",
+      "sourceHash": "e92072429cc72b17facbd2a3ddc0abc9d932e955155929f48d0529c50d7aa646",
+      "changeHash": "5c2f083bcd1db70438bf25806220fb30ea576015f6c493a647ef6a7982ed3d66"
+    },
+    {
+      "id": "P2",
+      "claim": "Core refuses a rise the previous config's run has too (the code grew)",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/baseline-admit.test.ts -t 'refuses a rise the previous config also reports'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/781/P2.txt",
+      "sourceHash": "e92072429cc72b17facbd2a3ddc0abc9d932e955155929f48d0529c50d7aa646",
+      "changeHash": "5c2f083bcd1db70438bf25806220fb30ea576015f6c493a647ef6a7982ed3d66"
+    },
+    {
+      "id": "P3",
+      "claim": "Core admits the measured values the previous config's run lacks and compares the rest",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/baseline-admit.test.ts -t 'admits the measured values the previous config lacks'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/781/P3.txt",
+      "sourceHash": "e92072429cc72b17facbd2a3ddc0abc9d932e955155929f48d0529c50d7aa646",
+      "changeHash": "5c2f083bcd1db70438bf25806220fb30ea576015f6c493a647ef6a7982ed3d66"
+    },
+    {
+      "id": "P4",
+      "claim": "update --admit-from writes a known rule's added counts and values, names each, and a second run writes nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/admit.test.ts -t 'update --admit-from writes what the config change adds'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/781/P4.txt",
+      "sourceHash": "e92072429cc72b17facbd2a3ddc0abc9d932e955155929f48d0529c50d7aa646",
+      "changeHash": "5c2f083bcd1db70438bf25806220fb30ea576015f6c493a647ef6a7982ed3d66"
+    },
+    {
+      "id": "P5",
+      "claim": "update --admit-from refuses a rise the config change does not explain and writes nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/admit.test.ts -t 'update --admit-from refuses a rise the code added'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/781/P5.txt",
+      "sourceHash": "e92072429cc72b17facbd2a3ddc0abc9d932e955155929f48d0529c50d7aa646",
+      "changeHash": "5c2f083bcd1db70438bf25806220fb30ea576015f6c493a647ef6a7982ed3d66"
+    },
+    {
+      "id": "P6",
+      "claim": "check --base --admit-from passes a baseline raised by the config change and fails one raised beyond it",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/admit.test.ts -t 'check --base --admit-from'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/781/P6.txt",
+      "sourceHash": "e92072429cc72b17facbd2a3ddc0abc9d932e955155929f48d0529c50d7aa646",
+      "changeHash": "5c2f083bcd1db70438bf25806220fb30ea576015f6c493a647ef6a7982ed3d66"
+    },
+    {
+      "id": "P7",
+      "claim": "The usage refusals",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/admit.test.ts -t 'refuses --admit-from without --base and next to the options it excludes'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/781/P7.txt",
+      "sourceHash": "e92072429cc72b17facbd2a3ddc0abc9d932e955155929f48d0529c50d7aa646",
+      "changeHash": "5c2f083bcd1db70438bf25806220fb30ea576015f6c493a647ef6a7982ed3d66"
+    },
+    {
+      "id": "P8",
+      "claim": "The feature drive runs --admit-from end to end",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "--admit-from",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/781/P8.txt",
+      "sourceHash": "e92072429cc72b17facbd2a3ddc0abc9d932e955155929f48d0529c50d7aa646",
+      "changeHash": "5c2f083bcd1db70438bf25806220fb30ea576015f6c493a647ef6a7982ed3d66"
+    },
+    {
+      "id": "P9",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/781/P9.txt",
+      "sourceHash": "e92072429cc72b17facbd2a3ddc0abc9d932e955155929f48d0529c50d7aa646",
+      "changeHash": "5c2f083bcd1db70438bf25806220fb30ea576015f6c493a647ef6a7982ed3d66"
+    }
+  ]
+}
