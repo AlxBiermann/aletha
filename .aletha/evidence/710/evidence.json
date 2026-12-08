@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P1.txt",
-      "sourceHash": "3d35ffa59fb9d35251682bc6da40e95b0e5b99b0cfc59b80ffcea7cddcd5c72e",
-      "changeHash": "7d8069ac16028f55e0762e99cd33d0a7565cc43f54d1af2581c3b839d88632c0"
+      "sourceHash": "47a2e77f8206c8b6f817269950ff17cda29c28ce93ef62a2b552378ba978aa92",
+      "changeHash": "92b4ca5472125ac54b24d853ab526c95174deae58c06d641faab77473d102e85"
     },
     {
       "id": "P2",
@@ -21,30 +21,30 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P2.txt",
-      "sourceHash": "3d35ffa59fb9d35251682bc6da40e95b0e5b99b0cfc59b80ffcea7cddcd5c72e",
-      "changeHash": "7d8069ac16028f55e0762e99cd33d0a7565cc43f54d1af2581c3b839d88632c0"
+      "sourceHash": "47a2e77f8206c8b6f817269950ff17cda29c28ce93ef62a2b552378ba978aa92",
+      "changeHash": "92b4ca5472125ac54b24d853ab526c95174deae58c06d641faab77473d102e85"
     },
     {
       "id": "P3",
       "claim": "A uv root prints the step and the install",
       "command": "node packages/cli/src/bin.ts gate workflow --cli 'npx --yes aletha@0.0.0' --root fixtures/gate-workflow/uv",
       "expectExit": 0,
-      "expectOutput": "uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10\\.4\\.2\\n        with:\\n          working-directory: pr\\n          enable-cache: false\\n[\\s\\S]*run: uv sync --locked --no-install-workspace --no-build\\n",
+      "expectOutput": "uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10\\.4\\.2\\n        with:\\n          working-directory: pr\\n          enable-cache: false\\n[\\s\\S]*run: UV_PROJECT_ENVIRONMENT=\"\\$RUNNER_TEMP/aletha-uv-venv\" uv sync --locked --no-install-workspace --no-build\\n",
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P3.txt",
-      "sourceHash": "3d35ffa59fb9d35251682bc6da40e95b0e5b99b0cfc59b80ffcea7cddcd5c72e",
-      "changeHash": "7d8069ac16028f55e0762e99cd33d0a7565cc43f54d1af2581c3b839d88632c0"
+      "sourceHash": "47a2e77f8206c8b6f817269950ff17cda29c28ce93ef62a2b552378ba978aa92",
+      "changeHash": "92b4ca5472125ac54b24d853ab526c95174deae58c06d641faab77473d102e85"
     },
     {
       "id": "P4",
-      "claim": "A pip root with requirements.txt and .python-version prints the version file and the binary-only install",
+      "claim": "A pip root with requirements.txt and .python-version prints the version file and the isolated binary-only install",
       "command": "node packages/cli/src/bin.ts gate workflow --cli 'npx --yes aletha@0.0.0' --root fixtures/gate-workflow/pip",
       "expectExit": 0,
-      "expectOutput": "python-version-file: pr/\\.python-version\\n[\\s\\S]*--only-binary :all: -r requirements\\.txt",
+      "expectOutput": "python-version-file: pr/\\.python-version\\n[\\s\\S]*-I -m pip install --only-binary :all: -r requirements\\.txt",
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P4.txt",
-      "sourceHash": "3d35ffa59fb9d35251682bc6da40e95b0e5b99b0cfc59b80ffcea7cddcd5c72e",
-      "changeHash": "7d8069ac16028f55e0762e99cd33d0a7565cc43f54d1af2581c3b839d88632c0"
+      "sourceHash": "47a2e77f8206c8b6f817269950ff17cda29c28ce93ef62a2b552378ba978aa92",
+      "changeHash": "92b4ca5472125ac54b24d853ab526c95174deae58c06d641faab77473d102e85"
     },
     {
       "id": "P5",
@@ -53,8 +53,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P5.txt",
-      "sourceHash": "3d35ffa59fb9d35251682bc6da40e95b0e5b99b0cfc59b80ffcea7cddcd5c72e",
-      "changeHash": "7d8069ac16028f55e0762e99cd33d0a7565cc43f54d1af2581c3b839d88632c0"
+      "sourceHash": "47a2e77f8206c8b6f817269950ff17cda29c28ce93ef62a2b552378ba978aa92",
+      "changeHash": "92b4ca5472125ac54b24d853ab526c95174deae58c06d641faab77473d102e85"
     }
   ]
 }

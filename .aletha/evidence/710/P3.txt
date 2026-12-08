@@ -47,9 +47,10 @@ jobs:
         with:
           working-directory: pr
           enable-cache: false
+          add-problem-matchers: false
       - name: Install pr/ (uv)
         working-directory: pr
-        run: uv sync --locked --no-install-workspace --no-build
+        run: UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/aletha-uv-venv" uv sync --locked --no-install-workspace --no-build
       - name: Gate, static phase
         working-directory: base
         run: npx --yes aletha@0.0.0 gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"
