@@ -4,14 +4,14 @@
   "runs": [
     {
       "id": "P1",
-      "claim": "A uv root gets the pinned astral-sh/setup-uv step with working-directory: pr and enable-cache: false and the uv sync install",
+      "claim": "A uv root gets the pinned astral-sh/setup-uv step with enable-cache: false and no working-directory and the uv sync install",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t uv",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P1.txt",
-      "sourceHash": "47a2e77f8206c8b6f817269950ff17cda29c28ce93ef62a2b552378ba978aa92",
-      "changeHash": "92b4ca5472125ac54b24d853ab526c95174deae58c06d641faab77473d102e85"
+      "sourceHash": "250788986fd49efc68b6f88c3040b44aa535fd293aca82f09bae13c06107f03b",
+      "changeHash": "b7e407486ff3167766a7e6752f204b5ce483181134ebe5ec9695572f3c0cce11"
     },
     {
       "id": "P2",
@@ -21,19 +21,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P2.txt",
-      "sourceHash": "47a2e77f8206c8b6f817269950ff17cda29c28ce93ef62a2b552378ba978aa92",
-      "changeHash": "92b4ca5472125ac54b24d853ab526c95174deae58c06d641faab77473d102e85"
+      "sourceHash": "250788986fd49efc68b6f88c3040b44aa535fd293aca82f09bae13c06107f03b",
+      "changeHash": "b7e407486ff3167766a7e6752f204b5ce483181134ebe5ec9695572f3c0cce11"
     },
     {
       "id": "P3",
       "claim": "A uv root prints the step and the install",
       "command": "node packages/cli/src/bin.ts gate workflow --cli 'npx --yes aletha@0.0.0' --root fixtures/gate-workflow/uv",
       "expectExit": 0,
-      "expectOutput": "uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10\\.4\\.2\\n        with:\\n          working-directory: pr\\n          enable-cache: false\\n[\\s\\S]*run: UV_PROJECT_ENVIRONMENT=\"\\$RUNNER_TEMP/aletha-uv-venv\" uv sync --locked --no-install-workspace --no-build\\n",
+      "expectOutput": "uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10\\.4\\.2\\n        with:\\n          enable-cache: false\\n          add-problem-matchers: false\\n[\\s\\S]*run: UV_PROJECT_ENVIRONMENT=\"\\$RUNNER_TEMP/aletha-uv-venv\" uv sync --locked --no-install-workspace --no-build\\n",
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P3.txt",
-      "sourceHash": "47a2e77f8206c8b6f817269950ff17cda29c28ce93ef62a2b552378ba978aa92",
-      "changeHash": "92b4ca5472125ac54b24d853ab526c95174deae58c06d641faab77473d102e85"
+      "sourceHash": "250788986fd49efc68b6f88c3040b44aa535fd293aca82f09bae13c06107f03b",
+      "changeHash": "b7e407486ff3167766a7e6752f204b5ce483181134ebe5ec9695572f3c0cce11"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "python-version-file: pr/\\.python-version\\n[\\s\\S]*-I -m pip install --only-binary :all: -r requirements\\.txt",
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P4.txt",
-      "sourceHash": "47a2e77f8206c8b6f817269950ff17cda29c28ce93ef62a2b552378ba978aa92",
-      "changeHash": "92b4ca5472125ac54b24d853ab526c95174deae58c06d641faab77473d102e85"
+      "sourceHash": "250788986fd49efc68b6f88c3040b44aa535fd293aca82f09bae13c06107f03b",
+      "changeHash": "b7e407486ff3167766a7e6752f204b5ce483181134ebe5ec9695572f3c0cce11"
     },
     {
       "id": "P5",
@@ -53,8 +53,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P5.txt",
-      "sourceHash": "47a2e77f8206c8b6f817269950ff17cda29c28ce93ef62a2b552378ba978aa92",
-      "changeHash": "92b4ca5472125ac54b24d853ab526c95174deae58c06d641faab77473d102e85"
+      "sourceHash": "250788986fd49efc68b6f88c3040b44aa535fd293aca82f09bae13c06107f03b",
+      "changeHash": "b7e407486ff3167766a7e6752f204b5ce483181134ebe5ec9695572f3c0cce11"
     }
   ]
 }
