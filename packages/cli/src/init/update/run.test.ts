@@ -8,6 +8,7 @@ import {
   readdirSync,
   readlinkSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -166,21 +167,23 @@ describe("aletha update", () => {
     expect(kept.code).toBe(0);
     expect(readdirSync(deleted)).not.toContain("AGENTS.md");
     const dir = initialized();
+    const rendering = read(dir, POLICY);
     rmSync(join(dir, MANIFEST));
-    writeFileSync(
-      join(dir, POLICY),
-      read(dir, POLICY).replace('"maxInProgress": 1', '"maxInProgress": 2'),
-    );
+    writeFileSync(join(dir, POLICY), rendering.replace('"maxInProgress": 1', '"maxInProgress": 2'));
     const result = runUpdate({ root: dir, repo: "acme/shop" });
     expect(result.err).toEqual([]);
     expect(result.out).toContain(`changed locally: ${POLICY}`);
     expect(result.out).toContain(`created: ${MANIFEST}`);
     const current = [...GENERATOR_FILES, GATE, RATCHET, WORKFLOW, "AGENTS.md"];
-    expect(Object.keys(files(dir)).sort()).toEqual([...current].sort());
+    expect(Object.keys(files(dir)).sort()).toEqual([...current, POLICY].sort());
     for (const path of current) {
       const hash = hashOf(read(dir, path));
       expect(files(dir)[path]).toEqual({ written: hash, rendered: hash });
     }
+    const shown = hashOf(rendering);
+    expect(files(dir)[POLICY]).toEqual({ written: shown, rendered: shown });
+    expect(green(dir).out.at(-1)).toBe("update: nothing is behind");
+    expect(green(dir).code).toBe(0);
   });
 
   it("writes nothing while one path is refused, and nothing through a link put there after planning", () => {
@@ -206,6 +209,35 @@ describe("aletha update", () => {
     expect(raced.err[1]).toMatch(/^update: stopped after 1 of 3 paths; /);
     expect(raced.code).toBe(1);
     expect(read(dir, "outside.yml")).toBe("ours\n");
+    expect(read(dir, MANIFEST)).toBe(manifest);
+  });
+
+  it("checks each path again from the root before writing it: a parent swapped for a link, a file edited", () => {
+    const dir = olderCargo("npx aletha@1");
+    const swapped = planUpdate({ root: dir });
+    if ("code" in swapped) throw new Error(swapped.err.join("\n"));
+    const outside = mkdtempSync(join(SCRATCH, "outside-"));
+    rmSync(outside, { recursive: true });
+    renameSync(join(dir, ".github"), outside);
+    symlinkSync(outside, join(dir, ".github"));
+    const older = read(dir, WORKFLOW);
+    const linked = writeUpdate(swapped);
+    expect(linked.err[0]).toBe(
+      `update: ${WORKFLOW}: could not be written (.github is a symlink: init writes only below real folders of the root, so nothing lands outside it; put the folder itself there): the path changed since update read it, or update may not write there`,
+    );
+    expect(read(outside, "workflows/aletha.yml")).toBe(older);
+    rmSync(join(dir, ".github"));
+    renameSync(outside, join(dir, ".github"));
+    const edited = planUpdate({ root: dir });
+    if ("code" in edited) throw new Error(edited.err.join("\n"));
+    writeFileSync(join(dir, WORKFLOW), `${older}# ours\n`);
+    const manifest = read(dir, MANIFEST);
+    const result = writeUpdate(edited);
+    expect(result.err[0]).toMatch(
+      /^update: \.github\/workflows\/aletha\.yml: could not be written \(its text changed\)/,
+    );
+    expect(result.code).toBe(1);
+    expect(read(dir, WORKFLOW)).toBe(`${older}# ours\n`);
     expect(read(dir, MANIFEST)).toBe(manifest);
   });
 

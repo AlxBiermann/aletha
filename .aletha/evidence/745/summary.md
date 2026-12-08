@@ -9,15 +9,18 @@ the `git add … && git commit` line it prints; `aletha update --check` keeps wo
 ## Changes
 
 - `aletha update` without `--check` replaces untouched files that are behind (`replaced: <path>`)
-  and creates new ones (`created: <path>`), never through a symlink put there after planning.
+  and creates new ones (`created: <path>`). Right before each write it checks the path again from
+  the root and stops when a folder on the way became a symlink or the file changed since it was
+  read, so nothing lands outside the repository or overwrites an edit made meanwhile.
 - A file changed locally is not written; its line is followed by a diff headed
   `--- <path> (this repository)` and `+++ <path> (aletha <version>)`.
 - A file deleted locally stays deleted: `deleted locally: <path>: aletha init creates it again`.
 - `.aletha/installed.json` is rewritten last: it records what was written, adopts the current
   files of a repository set up before the manifest, and records the rendering a changed file was
-  shown, so `--check` is green on it until the template changes again.
-- Written files the repository's policy protects (hook files, workflow, gate config, policy) are
-  named on a `protected:` line: their pull request waits for a human merge.
+  shown (also for a changed file the manifest did not know), so `--check` is green on it after one
+  `update` until the template changes again.
+- Written files the repository's policy protects (hook files, workflow, gate config, ratchet
+  config, policy) are named on a `protected:` line: their pull request waits for a human merge.
 - A failed write stops the run with what was written so far and leaves the manifest untouched; the
   next run takes up where it stopped. A second run writes nothing.
 - `update` and `update --check` now also refuse a policy file `init` refuses when the repository is
@@ -40,6 +43,9 @@ none
   current hash, so a later template change replaces it instead of showing it as changed.
 - Scope gained `.agents/skills/verify-aletha/features/init-detect.md`: its `covers` names
   `packages/cli/src/init/index.ts`, so its note on the `update` command changed with it.
+- Proof criterion P3 changed after review: a changed file without a manifest entry now gets one
+  recording the rendering shown (the frozen text said "none"), since otherwise `--check` stayed
+  red on it forever; the PR is shipped with `--criteria-changed`.
 - The diff of a changed file is shown on every run, not only the first after a template change.
 
 ## Untested until merge

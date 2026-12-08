@@ -289,13 +289,16 @@ is byte for byte as before in every case.
 ### Writing
 
 Without `--check`, `update` plans exactly as `--check` does (same states, same refusals) and
-writes nothing while a path is refused. Then, per path in the same order:
+writes nothing while a path is refused. Then, per path in the same order, it first inspects the
+path again from the root (every folder on the way a real folder, as `inspect` checks it) and
+writes only while it is still what was read: the same file with the same text for a replacement,
+nothing for a creation. Otherwise the run stops at that path (below). Then:
 
 | State              | What `update` does                                                                                                                                                                                                              | Line                                                    |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `current`          | nothing                                                                                                                                                                                                                         | `current: <path>`                                       |
-| `will be replaced` | `replaceFile` (`setup/files.ts`): opened with `O_NOFOLLOW`, so a link put there after planning is not written through                                                                                                           | `replaced: <path>`                                      |
-| `will be created`  | `createFile`: exclusive, so an entry that appeared after planning is not overwritten; the generator skill's folder, when absent with every file of it new, by `installGenerator` as `init` copies it                            | `created: <path>`                                       |
+| `will be replaced` | `replaceFile` (`setup/files.ts`): opened with `O_NOFOLLOW`, so a link put there after the check is not written through                                                                                                          | `replaced: <path>`                                      |
+| `will be created`  | `createFile`: exclusive, so an entry that appeared after the check is not overwritten; the generator skill's folder, when absent with every file of it new, by `installGenerator` as `init` copies it                           | `created: <path>`                                       |
 | `changed locally`  | nothing; the person decides. The line is followed by `lineDiff` (core, `line-diff.ts`) from the file to the rendering, headed `--- <path> (this repository)` and `+++ <path> (aletha <version>)`; a link `init` keeps gets none | `changed locally: <path>` and the diff                  |
 | `deleted locally`  | nothing                                                                                                                                                                                                                         | `deleted locally: <path>: aletha init creates it again` |
 
@@ -305,16 +308,18 @@ of the generator skill whose folder is there gets `… with the whole skill, onc
 
 `.aletha/installed.json` is rewritten after the other writes with `renderInstalled`: a written
 or `current` path records its hash as `written` and `rendered` (a repository set up before the
-manifest is adopted this way); a `changed locally` path with an entry keeps `written` and records
-the rendering it was shown as `rendered`, so `--check` is green on it until the template changes
-again; one without an entry gets none, as what was written there is not known; `deleted locally`
+manifest is adopted this way); a `changed locally` path records the rendering it was shown as
+`rendered`, keeping its `written`, or, without an entry, with that rendering as `written` too. For
+either `fileState` gives `changed locally` and not behind, so `--check` is green on it after one
+`update` until the template changes again (#581); `deleted locally`
 keeps its entry. `inputs` are those the paths were rendered with. It is reported as
 `created:`, `updated:` or `kept: .aletha/installed.json`.
 
 Then `protected: <path>, …: commit them on a branch; the pull request waits for a human merge`
 for the written paths that the repository's `.aletha/policy.json` protects (`parsePolicy`,
-`protectedFiles`); in a set-up repository those are the hook files, the workflow, the gate config
-and the policy (`INITIAL_PROTECTED_PATHS`). No flag is needed for them: the merge is where a human
+`protectedFiles`); in a set-up repository those are the hook files, the workflow, the gate config,
+the ratchet's ESLint config (`**/eslint.config.*`) and the policy (`INITIAL_PROTECTED_PATHS`). No
+flag is needed for them: the merge is where a human
 decides. Last `update: <a> replaced, <b> created, <c> changed locally, <d> deleted locally` and,
 when something was written,
 `git add <written paths> .aletha/installed.json && git commit -m "chore: update aletha files"`;
@@ -324,7 +329,8 @@ A write that fails stops the run as `init`'s does: the lines of what was done, t
 `update: <path>: could not be written (<cause>): …` and
 `update: stopped after <n> of <m> paths; … .aletha/installed.json was not written: run again after the fix`,
 exit 1. As the manifest is written last, the next run sees the files written so far as `current`
-and records them.
+and records them. Not covered: a folder swapped for a link between the second inspection and the
+write itself; `mkdir` and the open follow it, as in `init` (see "Not covered" above).
 
 Tests: `packages/cli/src/init/update/check.test.ts` (`--check`) and `run.test.ts` (writing).
 Feature map: `update`.

@@ -45,8 +45,10 @@ status: verified
   the paths behind (exit 1) or `update: nothing is behind` (exit 0). Behind: `will be replaced`,
   `will be created`, and `changed locally` unless the manifest records the current rendering (a
   file edited after `init` is not behind; on a repository without a manifest it is).
-- Without `--check`: `will be replaced` is written with `replaceFile` (`O_NOFOLLOW`, so a link put
-  there after planning is not written through) as `replaced: <path>`; `will be created` with
+- Without `--check`: each path is inspected again from the root right before its write and
+  written only while it is what was read (same text, or still absent); a folder on the way that
+  became a link or a file edited since planning stops the run. `will be replaced` is written with
+  `replaceFile` (`O_NOFOLLOW`, so a link put there after that check is not written through) as `replaced: <path>`; `will be created` with
   `createFile` (exclusive) as `created: <path>`, or the whole generator skill by
   `installGenerator` when its folder is absent and every file of it is new. `current` is named;
   `changed locally` is not written and is followed by the diff (`lineDiff`) from the file to the
@@ -55,15 +57,17 @@ status: verified
   `deleted locally: <path>: aletha init creates it again` (inside a generator skill that is
   there: `… with the whole skill, once .agents/skills/create-verification-skill is moved away`).
 - Then `.aletha/installed.json`, last: a written or `current` file records its hash as `written`
-  and `rendered`, a `changed locally` file with an entry records the rendering it was shown as
-  `rendered` (so `--check` is green on it until the template changes again), one without an entry
-  gets none; `inputs` are the run's. `created:`, `updated:` or `kept:` with the path.
+  and `rendered`; a `changed locally` file records the rendering it was shown as `rendered`
+  (keeping its `written`, or without an entry with that rendering as `written` too), so `--check`
+  is green on it after one `update` until the template changes again; `inputs` are the run's.
+  `created:`, `updated:` or `kept:` with the path.
 - Then `protected: <path>, …: commit them on a branch; the pull request waits for a human merge`
   for the written paths the repository's policy protects (`protectedFiles`), the counts
   `update: <a> replaced, <b> created, <c> changed locally, <d> deleted locally` and, when it wrote
   something, `git add <paths> .aletha/installed.json && git commit -m "chore: update aletha files"`.
   Exit 0. A second run writes nothing and reports `kept: .aletha/installed.json`.
-- A write that fails (`EACCES`, a link put there) stops the run:
+- A write that fails (`EACCES`, a link put there, a parent folder swapped for a link, a file
+  edited since planning) stops the run:
   `update: <path>: could not be written (<cause>): …` and
   `update: stopped after <n> of <m> paths; … .aletha/installed.json was not written: …`, exit 1.
   The manifest stays as it was, so the next run sees the written files `current` and goes on.

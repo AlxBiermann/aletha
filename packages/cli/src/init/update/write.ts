@@ -34,8 +34,9 @@ const textOf = (bytes: string | Uint8Array): string =>
 /**
  * The manifest entry of `item` after the run, `earlier` being the one there: a written or current
  * file records its hash as written and rendered, so a repository set up before the manifest is
- * adopted; a changed file with an entry records the rendering it was shown; anything else keeps
- * what it had (a changed file without an entry gets none: what was written there is not known).
+ * adopted; a changed file records the rendering it was shown as `rendered`, keeping its `written`
+ * (without an entry, that rendering is `written` too: `fileState` then names the file changed
+ * locally and not behind, until the template changes again); anything else keeps what it had.
  */
 function entryAfter(
   item: PathState,
@@ -44,7 +45,7 @@ function entryAfter(
   if (!item.recorded || item.rendered === null || item.state === "deleted locally") return earlier;
   const hash = hashOf(item.rendered);
   if (item.state !== "changed locally") return { written: hash, rendered: hash };
-  return earlier === undefined ? undefined : { written: earlier.written, rendered: hash };
+  return { written: earlier?.written ?? hash, rendered: hash };
 }
 
 /** The text of `.aletha/installed.json` once every planned write is done, with the plan's inputs. */
@@ -71,16 +72,33 @@ function wholeGenerator(root: string, states: readonly PathState[]): string | nu
 }
 
 /**
- * Writes `item`: replaced without following a link, created exclusively, so an entry put there
- * since it was read is never overwritten or written through. Inside a skill copied whole, only
- * `whole` writes. Returns the refusal, null when done; a file system error throws.
+ * Why the entry at `path` is no longer what `update` read (`present`: the file's text, null for
+ * nothing there), each folder on the way checked again from the root; null when it still is.
+ */
+function changedSinceRead(root: string, path: string, present: string | null): string | null {
+  const entry = inspect(root, path);
+  if (entry.kind === "blocked") return entry.problem;
+  if (present === null) return entry.kind === "absent" ? null : `a ${entry.kind} appeared there`;
+  if (entry.kind === "file" && entry.text === present) return null;
+  return entry.kind === "file" ? "its text changed" : `it is a ${entry.kind} now`;
+}
+
+/**
+ * Writes `item` once its path is still what was read: replaced without following a link, created
+ * exclusively, so an entry put there in between is never overwritten or written through. Inside a
+ * skill copied whole, only `whole` writes. Returns the refusal, null when done; a file system
+ * error throws.
  */
 function write(root: string, item: Write, whole: string | null): string | null {
   if (whole !== null && inGenerator(item.path)) {
     if (item.path !== whole) return null;
+    const changed = changedSinceRead(root, GENERATOR_PATH, null);
+    if (changed !== null) return changed;
     const result = installGenerator(root);
     return result.ok ? null : result.refusal;
   }
+  const changed = changedSinceRead(root, item.path, item.present);
+  if (changed !== null) return changed;
   const text = textOf(item.rendered);
   if (item.state === "will be replaced") replaceFile(root, item.path, text);
   else createFile(root, item.path, text);
@@ -168,6 +186,8 @@ function writeManifest(
 ): { readonly change: "kept" | "created" | "updated" } | { readonly failure: string } {
   if (installed?.text === text) return { change: "kept" };
   const failure = attempt(INSTALLED_PATH, () => {
+    const changed = changedSinceRead(root, INSTALLED_PATH, installed?.text ?? null);
+    if (changed !== null) return changed;
     if (installed === null) createFile(root, INSTALLED_PATH, text);
     else replaceFile(root, INSTALLED_PATH, text);
     return null;
