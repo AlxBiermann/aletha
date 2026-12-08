@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 795,
+  "reviewer": "omp task Review795",
+  "changedHash": "ef0944f34785c94e6b320ae20187bfdcab094fedb224936ca589ae2d77a7d617",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/setup/agents-text.ts",
+      "line": 42,
+      "summary": "The text says the gate accepts admitted counts after a change to \"`package.json` or a lockfile\", but `ADMISSION_PATHS` (packages/core/src/init-gate.ts:26-35) is matched with `--literal-pathspecs` and holds only the root `package.json` and the root pnpm/npm/Yarn/Bun lockfiles, so on a mixed root a change to `Cargo.lock`, `uv.lock` or a nested `package.json` admits nothing; say \"the root `package.json` or its pnpm, npm, Yarn or Bun lockfile\" (it still fits within 40 lines, which are at 29 now), and make the same change in docs/architecture/init.md:137 and in the driver's `includes` string.",
+      "resolution": "fixed"
+    }
+  ]
+}
