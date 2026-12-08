@@ -2,42 +2,39 @@ import {
   CORRECTIONS_PATH,
   GATE_CONFIG_PATH,
   INSTALLED_PATH,
-  GateConfigError,
-  GateWorkflowError,
-  InitGateError,
   InitHookError,
-  PolicyError,
   RATCHET_ESLINT_CONFIG_PATH,
-  initialGateConfig,
-  initialPolicy,
   onOneLine,
   parseGateConfig,
   parsePolicy,
   hasEditHook,
-  planEditHook,
-  planStopHook,
-  presetsForStack,
-  ratchetEslintConfig,
-  renderGateWorkflow,
 } from "@aletha/core";
-import type { InitialGateInput, StopHookHarness, StopHookPlan } from "@aletha/core";
-import { DEFAULT_POLICY_PATH } from "../../policy/index.ts";
-import { agentsMd, agentsTextInput } from "./agents-text.ts";
+import type { StopHookHarness } from "@aletha/core";
 import { inspect } from "./files.ts";
 import type { Entry } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
 import { manifestText } from "./installed.ts";
+import {
+  AGENTS_PATH,
+  POLICY_PATH,
+  REPO_UNKNOWN,
+  WORKFLOW_PATH,
+  agentsRendering,
+  gateConfigRendering,
+  hasEditRows,
+  issuesOf,
+  planHooks,
+  policyRendering,
+  ratchetRendering,
+  workflowRendering,
+} from "./render.ts";
+import type { HookWiring, Rendering } from "./render.ts";
 
-const POLICY_PATH = DEFAULT_POLICY_PATH;
 export const GENERATOR_PATH = ".agents/skills/create-verification-skill";
 export const CLAUDE_SKILLS_PATH = ".claude/skills";
-export const AGENTS_PATH = "AGENTS.md";
-const WORKFLOW_PATH = ".github/workflows/aletha.yml";
 const GITIGNORE_PATH = ".gitignore";
 /** Where `.claude/skills` points: the folder every other harness reads by itself. */
 const SKILLS_LINK_TARGET = "../.agents/skills";
-/** The ESLint plugin the ratchet config imports: the npm package `eslint-plugin-aletha` (#652). */
-export const PLUGIN = "eslint-plugin-aletha";
 /** Stop-hook state, the ratchet's ESLint report and driver output: never committed. */
 const CACHE_IGNORE = ".aletha/.cache/";
 const CACHE_IGNORE_LINES = [CACHE_IGNORE, ".aletha/.cache", `/${CACHE_IGNORE}`, "/.aletha/.cache"];
@@ -96,22 +93,8 @@ function noFile(path: string, entry: Exclude<Entry, { kind: "absent" | "file" }>
   ]);
 }
 
-/** The issue lines of a planner's or reader's refusal; any other error is thrown on. */
-function issuesOf(error: unknown): readonly string[] {
-  const refusal =
-    error instanceof InitGateError ||
-    error instanceof GateWorkflowError ||
-    error instanceof PolicyError ||
-    error instanceof GateConfigError;
-  if (!refusal) throw error;
-  return error.issues.map(onOneLine);
-}
-
-/** A file `init` writes only when it is absent. */
-interface FileRule {
-  readonly path: string;
-  /** The planner's text; its refusal becomes the path's problems. */
-  readonly content: () => string;
+/** A file `init` writes only when it is absent: its rendering, whose refusal becomes the path's problems. */
+interface FileRule extends Rendering {
   /** Why the product would refuse the file that is there; none: it is kept as it is. */
   readonly refusals?: (text: string) => readonly string[];
 }
@@ -125,7 +108,7 @@ function planFile(root: string, rule: FileRule): Planned {
   }
   if (entry.kind !== "absent") return noFile(path, entry);
   try {
-    return created(path, rule.content());
+    return created(path, rule.render());
   } catch (error) {
     return refused(path, issuesOf(error));
   }
@@ -151,107 +134,29 @@ function readerRefusals(text: string, parse: (value: unknown) => unknown, fix: s
   }
 }
 
-const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
-
-function planPolicy(root: string, { repo, cli }: InitInputs): Planned {
+function planPolicy(root: string, inputs: InitInputs): Planned {
+  const { repo, cli } = inputs;
   if (repo === null && inspect(root, POLICY_PATH).kind === "absent") {
-    return refused(POLICY_PATH, [
-      "the repository's name on GitHub is not known (the remote origin of this folder names none): pass --repo <owner>/<repo>",
-    ]);
+    return refused(POLICY_PATH, [REPO_UNKNOWN]);
   }
   const fix = `correct the file (\`${cli} policy check\` names each key) or move it away, then run again`;
   return planFile(root, {
-    path: POLICY_PATH,
-    content: () => json(initialPolicy({ repo: repo ?? "" })),
+    ...policyRendering(inputs),
     refusals: (text) => readerRefusals(text, parsePolicy, fix),
   });
-}
-
-/**
- * What `initialGateConfig` is given: each detected build tool's row, and on a root with
- * `package.json` the script rows and the ratchet. A tool whose lockfile has a rival gets no row:
- * which one stays is a next step (`rivalsStep`).
- */
-function gateInput({ cli, javascript, detection }: InitInputs): InitialGateInput {
-  const buildChecks = detection.buildTools.flatMap(({ check, rival }) => (rival ? [] : [check]));
-  if (javascript === null) return { cli, typescript: false, buildChecks };
-  const { scripts, eslint, typescript } = javascript;
-  return { cli, scripts, eslint, typescript, buildChecks };
 }
 
 function planGateConfig(root: string, inputs: InitInputs): Planned {
   const fix = "correct the file or move it away, then run again";
   return planFile(root, {
-    path: GATE_CONFIG_PATH,
-    content: () => json(initialGateConfig(gateInput(inputs))),
+    ...gateConfigRendering(inputs),
     refusals: (text) => readerRefusals(text, parseGateConfig, fix),
   });
-}
-
-/** The ratchet's ESLint config, only for a root with `package.json`. */
-function planRatchetConfig(root: string, { javascript }: InitInputs): Planned[] {
-  if (javascript === null) return [];
-  return [
-    planFile(root, {
-      path: RATCHET_ESLINT_CONFIG_PATH,
-      content: () =>
-        ratchetEslintConfig({
-          presets: presetsForStack(javascript.stack),
-          typescript: javascript.typescript,
-          plugin: PLUGIN,
-        }),
-    }),
-  ];
-}
-
-/**
- * The workflow only for a repository on GitHub Actions; any other gets it from `gate workflow`.
- * Its judge sets up the toolchains of the detected build tools from the root's names, as
- * `gate workflow --root` renders them; a tool whose lockfile has a rival gets none, as it gets no
- * gate row (the stale lockfile's install would fail the job before the gate). Without an install
- * (no `package.json`) the judge installs no npm dependencies.
- */
-function planWorkflow(root: string, inputs: InitInputs): Planned[] {
-  const { detection, cli, javascript, rootEntries } = inputs;
-  if (detection.ci.value !== "github-actions") return [];
-  const buildTools = detection.buildTools.flatMap(({ value, rival }) => (rival ? [] : [value]));
-  const content = () =>
-    renderGateWorkflow({ cli, install: javascript?.install, buildTools, rootEntries });
-  return [planFile(root, { path: WORKFLOW_PATH, content })];
-}
-
-/**
- * Whether the planned gate has a row with an `edit` command: only on a root with `package.json`,
- * whose `ratchet` row has one. Without such a row an edit hook would start the CLI on every edit
- * to run nothing, so none is wired.
- */
-function hasEditRows({ javascript }: InitInputs): boolean {
-  return javascript !== null;
 }
 
 /** Whether `init` wires the edit hook of `harness`: one that has one, with edit rows to run. */
 export function wiresEditHook(harness: StopHookHarness, inputs: InitInputs): boolean {
   return hasEditRows(inputs) && hasEditHook(harness);
-}
-
-/** A harness's hook file to plan: the CLI it calls, and whether the gate has edit rows. */
-interface HookWiring {
-  readonly harness: StopHookHarness;
-  readonly cli: string;
-  readonly editRows: boolean;
-}
-
-/**
- * The hook file of `harness` for the text that is there (`existing`, null for none): the stop hook
- * by `planStopHook`, and with edit rows for a harness with an edit hook (Claude Code, omp) the
- * edit hook by `planEditHook` on top, both in the one file. Without edit rows omp's module is
- * written without its edit handler.
- */
-function planHooks(wiring: HookWiring, existing: string | null): StopHookPlan {
-  const { harness, cli, editRows } = wiring;
-  const stop = planStopHook({ harness, cli, existing, withEdit: editRows });
-  if (!editRows || !hasEditHook(harness)) return stop;
-  return planEditHook({ harness, cli, existing: stop.content });
 }
 
 /**
@@ -321,10 +226,7 @@ function planAgents(root: string, inputs: InitInputs): Planned {
   if (entry.kind === "file" || entry.kind === "link") {
     return { action: { path: AGENTS_PATH, change: "kept" }, note: "agents-kept" };
   }
-  return planFile(root, {
-    path: AGENTS_PATH,
-    content: () => agentsMd(agentsTextInput(inputs)),
-  });
+  return planFile(root, agentsRendering(inputs));
 }
 
 /** The ignore line for `.aletha/.cache/`, appended unless a line of the file ignores it. */
@@ -377,9 +279,9 @@ export function planInit(root: string, inputs: InitInputs): InitPlan {
     ...harnesses.map((harness) => planHook(root, { harness, cli, editRows })),
     planPolicy(root, inputs),
     planGateConfig(root, inputs),
-    planFile(root, { path: CORRECTIONS_PATH, content: () => "" }),
-    ...planRatchetConfig(root, inputs),
-    ...planWorkflow(root, inputs),
+    planFile(root, { path: CORRECTIONS_PATH, render: () => "" }),
+    ...ratchetRendering(inputs).map((rendering) => planFile(root, rendering)),
+    ...workflowRendering(inputs).map((rendering) => planFile(root, rendering)),
     planAgents(root, inputs),
     planGitignore(root),
   ];

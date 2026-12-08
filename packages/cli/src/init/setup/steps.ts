@@ -2,14 +2,15 @@ import { STOP_HOOK_HARNESSES, hasEditHook, ratchetCommands, stopHookPath } from 
 import { agentsSection, agentsTextInput } from "./agents-text.ts";
 import { inspect, subfolders } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
-import { AGENTS_PATH, CLAUDE_SKILLS_PATH, GENERATOR_PATH, PLUGIN, wiresEditHook } from "./plan.ts";
+import { CLAUDE_SKILLS_PATH, GENERATOR_PATH, wiresEditHook } from "./plan.ts";
 import type { Action, Note } from "./plan.ts";
+import { AGENTS_PATH, PLUGIN } from "./render.ts";
 
 const SKILLS = ".agents/skills";
 const BASELINE = ".aletha/baseline.json";
 const CHECK_RUNS = "aletha/guardrails, aletha/evidence and aletha/feature-map";
 /** A folder name that is printed and put into a command: a skill's name, nothing else. */
-const VERIFY_SKILL = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
+export const VERIFY_SKILL = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** What the next steps are derived from: the root after the run, the inputs, and what the run did. */
 export interface StepsInput {

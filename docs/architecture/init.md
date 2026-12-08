@@ -54,7 +54,9 @@ in common.
    Each refusal is printed as `init: <problem>`, then `init: nothing was written`, exit 1.
 3. **Plan** (`setup/plan.ts`, `planInit`). Every path below is planned from what is there now; the
    plan holds one action per path (`created`, `updated` or `kept`) or the path's problems.
-   Planning reads and writes nothing but the entries it plans.
+   Planning reads and writes nothing but the entries it plans. What a templated path renders,
+   independent of what is there, and the merge of a hook file come from `setup/render.ts`, which
+   `aletha update` uses too.
 4. **Write** (`setup/apply.ts`), only when the whole plan has no problem. With one problem
    anywhere, every problem is printed as `init: <path>: <problem and fix>`, then
    `init: nothing was written`, exit 1.
@@ -225,6 +227,54 @@ plugin or the ratchet's baseline.
 
 Tests: `packages/cli/src/init/setup/run.test.ts` (what is written, merged, kept and printed) and
 `refusals.test.ts` (all or nothing, symlinks, exclusive writes). Feature map: `init`.
+
+## `aletha update`
+
+`aletha update --check [--root <dir>] [--harness <names>] [--repo <owner>/<repo>] [--cli <command line>]`
+(#744, from #581) says, per file `init` writes from a template, whether it is behind what the
+installed Aletha renders now, and writes nothing, so a repository can run it as a gate row or a CI
+step. The writing mode is #745; until then `--check` is required (commander's `requiredOption`:
+`error: required option '--check' not specified`). It lives in `packages/cli/src/init/update/`,
+inside the `init` module, and renders through `setup/render.ts`, `init`'s own renderers.
+
+What it reads:
+
+- `.aletha/installed.json` through `readInstalled`. A manifest that is not JSON or that
+  `parseInstalled` refuses is printed as `update: .aletha/installed.json: <issue>`, exit 1; none
+  at all is no problem.
+- The inputs: a flag given wins, else the value the manifest records (`inputs`), else `init`'s
+  default through `resolveInputs`. The detection is read fresh (`readRepoFacts`, `detectRepo`), so
+  a build tool added since is rendered. The refusals of the detection and the inputs are `init`'s,
+  printed as `update: <problem>`, exit 1; so is a policy without a known repository
+  (`update: .aletha/policy.json: … pass --repo <owner>/<repo>`).
+
+The paths, in `init`'s report order: each file of the generator skill's template, each wired
+harness's hook file, `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`
+(with `package.json`), `.github/workflows/aletha.yml` (with CI `github-actions`), `AGENTS.md`. A
+templated file's state is `fileState` ([init-installed.md](init-installed.md)) of the SHA-256 of
+its bytes there, of the rendering, and of its manifest entry:
+
+| State              | When                                                  | Behind                                       |
+| ------------------ | ----------------------------------------------------- | -------------------------------------------- |
+| `current`          | the file equals the rendering                         | no                                           |
+| `will be replaced` | the file is what Aletha last wrote, not the rendering | yes                                          |
+| `changed locally`  | the file is neither                                   | until the entry records this rendering shown |
+| `deleted locally`  | the file is gone, its entry is there                  | no                                           |
+| `will be created`  | the file is gone and has no entry                     | yes                                          |
+
+A hook file follows `init`'s merge (`planHooks` with the text there): `current` when the merge
+leaves the text, `will be replaced` when it changes it, `will be created` when it is absent; a
+file the merge refuses, and an entry that is no regular file at a path, refuse the run as in
+`init`. Without a manifest every changed templated file is `changed locally` and behind.
+
+Output: `<state>: <path>` per path; for each `verify-*` skill folder a `not updated:` line naming
+the `create-verification-skill` skill and `<cli> verify lint .agents/skills/<name> --require-verified`
+(it is written for the repository, not copied from a template); then
+`update: <a> current, <b> will be replaced, <c> changed locally, <d> deleted locally, <e> will be created`;
+last `update: behind: <path>, …` and exit 1, or `update: nothing is behind` and exit 0. The tree
+is byte for byte as before in every case.
+
+Tests: `packages/cli/src/init/update/run.test.ts`. Feature map: `update`.
 
 ## Detection
 
