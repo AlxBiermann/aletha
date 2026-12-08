@@ -18,8 +18,9 @@ status: verified
   steps. Exit 0.
 - Inputs: the harnesses are `--harness` (names of claude, omp, cursor, codex, separated by commas),
   else the detected ones, and none is allowed. The CLI's command line, written into every file
-  that calls it, is `--cli`, else the package manager's (`pnpm exec aletha`, `npx aletha`); a root
-  without `package.json` has no default, so `--cli` is required there. The
+  that calls it, is `--cli`, else the package manager's (`pnpm exec aletha`, `npx aletha`); on a
+  root without `package.json` it is this aletha's npm release, `npx --yes aletha@<version>` with
+  the `version` of `packages/cli/package.json` (`0.1.0` in a checkout). The
   repository is `--repo`, else the GitHub repository of the remote `origin` (https and ssh forms)
   when the root is the top folder of a git work tree.
 - The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
@@ -89,12 +90,13 @@ status: verified
   `isCliLine`), a `--repo` that is not `<owner>/<repo>` of letters, digits, `_`, `.` and `-` or
   has a `.` or `..` part (core's `isRepoName`; both rules are also those of
   `.aletha/installed.json`'s `inputs`), and no `--cli` on a root
-  without `package.json`:
-  `init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"`.
+  without `package.json` when this aletha's version is no npm release (anything but a plain
+  `<major>.<minor>.<patch>` other than `0.0.0`, such as `0.2.0-rc.1`):
+  `init: --cli: no package.json here pins aletha, and this aletha (<version>) is no npm release to pin: pass the command line that runs it, such as --cli "npx --yes aletha@<release>"`.
   What the detection refuses (no manifest, two managers' lockfiles and the rest of `init-detect`)
   is refused before, without detection lines.
 - A root without `package.json` that `init detect` knows by a build tool (`Cargo.toml`, `pom.xml`
-  and the rest of `BUILD_TOOLS`) is set up with `--cli` as a root with one, except: its
+  and the rest of `BUILD_TOOLS`) is set up as a root with one, except: its
   `.aletha/gate.json` holds the build tools' rows and the built-ins (no script rows, no `ratchet`),
   no `eslint.config.ratchet.mjs` is written, the workflow has no npm install step (its build
   tools' toolchain steps only), and neither the next
@@ -167,18 +169,18 @@ and `init: nothing was written`, every path as it was. Last the refusals: a `.cl
 folder elsewhere together with a `.cursor/hooks.json` holding `[]` (every line, and both folders
 as they were), an empty folder (the line naming every manifest), a run without `--repo` and
 without a remote, and the same run after `git remote add origin`. Then, in a copy of
-`fixtures/init/detect/cargo/` with a `Cargo.lock` and an empty `.github/workflows/ci.yml`: without
-`--cli` the six detection lines, the `--cli` refusal and `nothing was written`, and every path as
-it was; with `--repo crate` the detection lines, the `--repo` refusal and `nothing was written`,
-every path as it was; with `--cli` and the harnesses claude, codex and omp the twelve `created:`
+`fixtures/init/detect/cargo/` with a `Cargo.lock` and an empty `.github/workflows/ci.yml`: with
+`--repo crate` the six detection lines, the `--repo` refusal and `nothing was written`, every path
+as it was; without `--cli` and with the harnesses claude, codex and omp the twelve `created:`
 lines, the counts and the `hooks: claude: stop hook …; no edit hook` and
 `hooks: omp: stop hook …; no edit hook` lines, the gate rows `cargo-test=cargo test --locked`,
 `skills`, `corrections`, `feature-map`, `map-drift`, no ratchet config, a workflow with the
 `actions-rust-lang/setup-rust-toolchain` step and the step `Install pr/ (cargo)` running
 `cargo fetch --locked`, no npm install and no `corepack`, equal to the output of
-`gate workflow --cli … --root .` in that folder, no `hook edit` in `.claude/settings.json`,
+`gate workflow --cli … --root .` in that folder, `npx --yes aletha@<version> hook stop --harness claude`
+in `.claude/settings.json` (`<version>` from `packages/cli/package.json`) and no `hook edit`,
 no `EDIT_COMMAND`, `hook edit` or `tool_result` in `.omp/hooks/pre/aletha.ts`, the same start
-hook in both files, no `eslint`,
+hook with that pinned line in both files, the manifest's `inputs.cli` that line, no `eslint`,
 `ratchet` or `baseline` in the next steps and the `AGENTS.md`, `gate run --only skills,corrections`
 green, the manifest with the workflow's entry and no ratchet config's, and a second run with `12 kept`. Last, in
 copies of `fixtures/init/detect/mixed/`

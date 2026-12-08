@@ -38,7 +38,12 @@ in common.
 2. **Inputs** (`setup/inputs.ts`). Harnesses: `--harness` (comma-separated names of
    `STOP_HOOK_HARNESSES`), else the detected ones; none is allowed. `cli`, written into every file
    that calls the CLI: `--cli`, else `<exec> aletha` of the detected manager (`pnpm exec aletha`,
-   `npx aletha`). `repo`: `--repo`, else the GitHub repository the remote `origin` names (https
+   `npx aletha`); on a root without `package.json` (one that `init detect` knows by a build tool),
+   where no manifest pins a version of `aletha`, the running CLI pins its own npm release,
+   `npx --yes aletha@<version>` (#679, #777). `<version>` is the `version` of
+   `packages/cli/package.json`, read through a JSON import, so the bundle carries it inlined
+   ([release.md](release.md)); `aletha update` without `--cli` and without a recorded `inputs.cli`
+   falls back to it as well. `repo`: `--repo`, else the GitHub repository the remote `origin` names (https
    and ssh forms), read only when the root is the top folder of a git work tree, so the remote of
    a repository that merely contains the root is not taken. On a root with `package.json` the
    script prefix, the ESLint command (`<exec> eslint`) and the install command come from
@@ -47,10 +52,10 @@ in common.
    Refused: an unknown harness name, a `--cli` that is blank or holds a control character or a line
    or paragraph separator (`isCliLine`), a `--repo` that is not `<owner>/<repo>` or has a `.` or
    `..` part (`isRepoName`; [init-installed.md](init-installed.md)), and no `--cli` on a root
-   without `package.json` (one that
-   `init detect` knows by a build tool): no manifest there pins a version of `aletha`, so `init`
-   guesses no command line until the owner decides how such a repository gets the CLI (#679):
-   `init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"`.
+   without `package.json` when the running version is no npm release: only a plain
+   `<major>.<minor>.<patch>` (the form `tools/ci/release-version.mjs` lets the release workflow
+   publish) other than `0.0.0` is pinned, so `0.0.0`, a prerelease and build metadata are refused:
+   `init: --cli: no package.json here pins aletha, and this aletha (<version>) is no npm release to pin: pass the command line that runs it, such as --cli "npx --yes aletha@<release>"`.
    Each refusal is printed as `init: <problem>`, then `init: nothing was written`, exit 1.
 3. **Plan** (`setup/plan.ts`, `planInit`). Every path below is planned from what is there now; the
    plan holds one action per path (`created`, `updated` or `kept`) or the path's problems.
@@ -119,7 +124,7 @@ after Node and fetches its dependencies in `pr/` after the npm installs, exactly
 `gate workflow --root .` renders it ([gate-workflow.md](gate-workflow.md)). A root without build
 tools gets the same bytes as without these two inputs.
 
-A root without `package.json` is planned the same way, with `--cli`, except: `.aletha/gate.json`
+A root without `package.json` is planned the same way, with its pinned or given `cli`, except: `.aletha/gate.json`
 holds the build tools' rows and the built-ins, no script rows and no `ratchet` row
 (`initialGateConfig` without `scripts` and `eslint`); there is no `eslint.config.ratchet.mjs`; the
 workflow has no npm install step, only the build tools' toolchain steps; the hook files of Claude
@@ -194,8 +199,8 @@ plugin or the ratchet's baseline.
 
 - Installing anything: ESLint, the plugin, the CLI itself. `init` changes no manifest and no
   lockfile. That the packages can be installed from npm is the publishable build's job (#30).
-- On a root without `package.json`: the command line that runs the CLI (`--cli`, until #679 picks
-  a default).
+- On a root without `package.json`: Node 24 locally and in CI for the pinned
+  `npx --yes aletha@<version>`, or another command line through `--cli`.
 - Refreshing a workflow written before `init` passed the build tools: a second run keeps the
   existing `.github/workflows/aletha.yml` and reports `kept`; `aletha update` replaces it when
   nobody changed it since it was written, and shows the difference when somebody did.

@@ -34,7 +34,7 @@ export function initCommand(): Command {
     )
     .option(
       "--cli <command line>",
-      "how the repository runs the aletha CLI, written into every file that calls it (default: the package manager's, such as `pnpm exec aletha`; required on a root without package.json)",
+      "how the repository runs the aletha CLI, written into every file that calls it (default: the package manager's, such as `pnpm exec aletha`; on a root without package.json `npx --yes aletha@<this version>`, required when this aletha is no npm release)",
     )
     .action((options: InitOptions) => {
       const { code, out, err } = runInit(options);
@@ -78,7 +78,7 @@ export function updateCommand(): Command {
     )
     .option(
       "--cli <command line>",
-      "how the repository runs the aletha CLI (default: the recorded one, else the package manager's)",
+      "how the repository runs the aletha CLI (default: the recorded one, else the package manager's, or `npx --yes aletha@<this version>` on a root without package.json)",
     )
     .action((options: UpdateOptions) => {
       const { code, out, err } = runUpdate(options);

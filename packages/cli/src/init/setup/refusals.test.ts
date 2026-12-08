@@ -148,29 +148,6 @@ describe("aletha init: one refusal leaves everything unwritten", () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
-  it("requires --cli on a root with no package.json, after printing its detection, writing nothing", () => {
-    const dir = mkdtempSync(join(SCRATCH, "cargo-"));
-    writeFileSync(join(dir, "Cargo.toml"), '[package]\nname = "app"\n');
-    const before = tree(dir);
-    const result = runInit({ root: dir, repo: "acme/shop", harness: ALL });
-    expect(result).toEqual({
-      code: 1,
-      out: [
-        "stack: none (no package.json)",
-        "package manager: none (no package.json)",
-        "typescript: no",
-        "build tools: cargo (Cargo.toml)",
-        "harness: none",
-        "ci: none",
-      ],
-      err: [
-        'init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"',
-        "init: nothing was written",
-      ],
-    });
-    expect(tree(dir)).toBe(before);
-  });
-
   it.each([
     ["not JSON", "{ not json", /^\(root\): not JSON: .+/],
     [

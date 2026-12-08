@@ -13,6 +13,8 @@ import type {
   RepoStack,
   StopHookHarness,
 } from "@aletha/core";
+// A JSON import, as in `program.ts`: the promoted bundle inlines the version it pins.
+import packageJson from "../../../package.json" with { type: "json" };
 
 /** The options of `aletha init`, as typed. */
 export interface InitOptions {
@@ -129,26 +131,43 @@ function scriptNames(packageJson: unknown): string[] {
   return typeof scripts === "object" && scripts !== null ? Object.keys(scripts) : [];
 }
 
-/** A root without `package.json` pins no `aletha`: its command line is the user's (#679). */
-const CLI_REQUIRED =
-  '--cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"';
+/**
+ * A version the release workflow publishes to npm (`tools/ci/release-version.mjs`): digits only,
+ * `<major>.<minor>.<patch>`. `0.0.0` is the placeholder of an unreleased build, never published.
+ */
+const NPM_RELEASE = /^\d+\.\d+\.\d+$/;
+
+/** The command line that runs this aletha's npm release `version`, or undefined for no release. */
+function pinnedCli(version: string): string | undefined {
+  return NPM_RELEASE.test(version) && version !== "0.0.0"
+    ? `npx --yes aletha@${version}`
+    : undefined;
+}
+
+/** A root without `package.json` pins no `aletha`, and this aletha is no npm release to pin (#777). */
+function cliRequired(version: string): string {
+  return `--cli: no package.json here pins aletha, and this aletha (${version}) is no npm release to pin: pass the command line that runs it, such as --cli "npx --yes aletha@<release>"`;
+}
 
 /**
- * The CLI's command line, `--cli` or the package manager's, and the JavaScript inputs of a root
- * with `package.json`. A root without one has no default CLI: `cli` is undefined there.
+ * The CLI's command line, `--cli` or the default, and the JavaScript inputs of a root with
+ * `package.json`. The default there is the package manager's; on a root without one it is this
+ * aletha's npm release `version`, and `cli` is undefined when `version` is no release.
  */
 function cliAndJavascript(
   option: string | undefined,
-  { detection, packageJson }: InitSource,
+  { detection, packageJson: manifest }: InitSource,
+  version: string,
 ): { readonly cli: string | undefined; readonly javascript: JavaScriptInputs | null } {
-  if (!detection.packageJson) return { cli: option?.trim(), javascript: null };
+  if (!detection.packageJson)
+    return { cli: option?.trim() ?? pinnedCli(version), javascript: null };
   const manager = PACKAGE_MANAGERS[detection.packageManager.value];
   return {
     cli: option?.trim() ?? `${manager.exec} aletha`,
     javascript: {
       eslint: `${manager.exec} eslint`,
       install: workflowInstall(detection.packageManager),
-      scripts: { names: scriptNames(packageJson), run: manager.run },
+      scripts: { names: scriptNames(manifest), run: manager.run },
       typescript: detection.typescript.value,
       stack: detection.stack.value,
     },
@@ -168,24 +187,25 @@ export interface InitSource {
 /**
  * Joins the options with the detection. Problems, one line each: a `--harness` name that is no
  * stop-hook harness, a `--cli` that is blank or has more than one line, a `--repo` that is not
- * `<owner>/<repo>`, and no `--cli` on a root without `package.json`, which pins no `aletha`. A
- * repository name that is not known at all is no problem here: the planner of the policy file
- * refuses it only when that file has to be written.
+ * `<owner>/<repo>`, and no `--cli` on a root without `package.json` when `version`, the running
+ * aletha's, is no npm release to pin. A repository name that is not known at all is no problem
+ * here: the planner of the policy file refuses it only when that file has to be written.
  */
 export function resolveInputs(
   options: InitOptions,
   source: InitSource,
+  version: string = packageJson.version,
 ): { readonly inputs: InitInputs } | { readonly problems: readonly string[] } {
   const { root, detection, entries } = source;
   const named =
     options.harness === undefined
       ? { harnesses: detection.harnesses.map((harness): StopHookHarness => harness.value) }
       : namedHarnesses(options.harness);
-  const { cli, javascript } = cliAndJavascript(options.cli, source);
+  const { cli, javascript } = cliAndJavascript(options.cli, source, version);
   const problems = [
     ...("problems" in named ? named.problems : []),
     ...optionProblems(options),
-    ...(cli === undefined ? [CLI_REQUIRED] : []),
+    ...(cli === undefined ? [cliRequired(version)] : []),
   ];
   if ("problems" in named || cli === undefined || problems.length > 0) return { problems };
   return {
