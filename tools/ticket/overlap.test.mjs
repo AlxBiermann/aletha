@@ -33,7 +33,7 @@ const prUrl = (n) => PRS[n] ?? null;
 const ready = (number, scope) => ({ number, title: `ready ${number}`, body: body(scope) });
 
 function choose({ red = null, queue, blocked = () => false }) {
-  return nextChoice({ red, queue: () => queue, blocked, prUrl, repo: REPO });
+  return nextChoice({ red, queue: () => queue, stranger: () => null, blocked, prUrl, repo: REPO });
 }
 
 describe("next overlap", () => {
