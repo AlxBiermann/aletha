@@ -236,11 +236,12 @@ interface HookWiring {
 /**
  * The hook file of `harness` for the text that is there (`existing`, null for none): the stop hook
  * by `planStopHook`, and with edit rows for a harness with an edit hook (Claude Code, omp) the
- * edit hook by `planEditHook` on top, both in the one file.
+ * edit hook by `planEditHook` on top, both in the one file. Without edit rows omp's module is
+ * written without its edit handler.
  */
 function planHooks(wiring: HookWiring, existing: string | null): StopHookPlan {
   const { harness, cli, editRows } = wiring;
-  const stop = planStopHook({ harness, cli, existing });
+  const stop = planStopHook({ harness, cli, existing, withEdit: editRows });
   if (!editRows || !hasEditHook(harness)) return stop;
   return planEditHook({ harness, cli, existing: stop.content });
 }

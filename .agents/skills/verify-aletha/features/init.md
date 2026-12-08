@@ -137,11 +137,13 @@ without a remote, and the same run after `git remote add origin`. Then, in a cop
 `fixtures/init/detect/cargo/` with an empty `.github/workflows/ci.yml`: without `--cli` the six
 detection lines, the `--cli` refusal and `nothing was written`, and every path as it was; with
 `--repo crate` the detection lines, the `--repo` refusal and `nothing was written`, every path as
-it was; with `--cli` the ten `created:` lines, the counts and the `hooks: claude: stop hook …; no
-edit hook` line, the gate rows `cargo-test=cargo test`, `skills`, `corrections`, `feature-map`,
-`map-drift`, no ratchet config, a workflow without an install step, no `hook edit` in
-`.claude/settings.json`, no `eslint`, `ratchet` or `baseline` in the next steps and the
-`AGENTS.md`, `gate run --only skills,corrections` green, and a second run with `10 kept`. Last, in
+it was; with `--cli` and the harnesses claude, codex and omp the eleven `created:` lines, the counts
+and the `hooks: claude: stop hook …; no edit hook` and `hooks: omp: stop hook …; no edit hook`
+lines, the gate rows `cargo-test=cargo test`, `skills`, `corrections`, `feature-map`, `map-drift`,
+no ratchet config, a workflow without an install step, no `hook edit` in `.claude/settings.json`,
+no `EDIT_COMMAND`, `hook edit` or `tool_result` in `.omp/hooks/pre/aletha.ts`, no `eslint`,
+`ratchet` or `baseline` in the next steps and the `AGENTS.md`, `gate run --only skills,corrections`
+green, and a second run with `11 kept`. Last, in
 copies of `fixtures/init/detect/mixed/`
 (`package.json`, `package-lock.json`, `pom.xml`): the rows of the written `.aletha/gate.json` up to
 `ratchet` are `maven-verify=mvn -B verify` and `ratchet (static)`; with `mvnw` and a `test` script

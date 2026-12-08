@@ -449,6 +449,7 @@ const CARGO_CREATED = [
   ".claude/skills",
   SETTINGS,
   ".codex/hooks.json",
+  OMP_HOOK,
   POLICY,
   ".aletha/gate.json",
   ".aletha/corrections.jsonl",
@@ -476,7 +477,7 @@ function driveCargoRoot() {
   mkdirSync(join(dir, ".github/workflows"), { recursive: true });
   writeFileSync(join(dir, ".github/workflows/ci.yml"), "");
   const before = listing(dir);
-  const args = ["init", "--repo", "acme/crate", "--harness", "claude,codex"];
+  const args = ["init", "--repo", "acme/crate", "--harness", "claude,codex,omp"];
   expect("a Cargo root without package.json and without --cli is refused", args, dir, {
     exit: 1,
     includes: [
@@ -503,8 +504,9 @@ function driveCargoRoot() {
     includes: [
       CARGO_DETECTION,
       `${CARGO_CREATED.map((path) => `created: ${path}`).join("\n")}\n`,
-      "init: 10 created, 0 updated, 0 kept\n",
+      "init: 11 created, 0 updated, 0 kept\n",
       "hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files\n",
+      "hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files\n",
     ],
   });
   const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
@@ -517,6 +519,9 @@ function driveCargoRoot() {
   if (workflow.includes("- name: Install")) throw new DriveFailure("the workflow installs");
   if (readFileSync(join(dir, SETTINGS), "utf8").includes("hook edit")) {
     throw new DriveFailure("Claude Code got an edit hook that runs no row");
+  }
+  if (/EDIT_COMMAND|hook edit|tool_result/.test(readFileSync(join(dir, OMP_HOOK), "utf8"))) {
+    throw new DriveFailure("the omp module got an edit handler that runs no row");
   }
   expectNoRatchet(
     "Cargo root",
@@ -537,7 +542,7 @@ function driveCargoRoot() {
   );
   expect("a second run keeps every path", [...args, "--cli", CLI], dir, {
     exit: 0,
-    includes: ["init: 0 created, 0 updated, 10 kept\n"],
+    includes: ["init: 0 created, 0 updated, 11 kept\n"],
   });
 }
 

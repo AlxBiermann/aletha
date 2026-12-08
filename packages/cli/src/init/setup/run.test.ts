@@ -587,7 +587,8 @@ function cargoRepo(files: Readonly<Record<string, string>> = {}): string {
 describe("aletha init on a root without package.json", () => {
   const CLI = "npx --yes aletha@0.0.0";
   const dir = cargoRepo({ ".github/workflows/ci.yml": "" });
-  const first = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "claude,codex" });
+  const HARNESSES = "claude,codex,omp";
+  const first = runInit({ root: dir, cli: CLI, repo: "o/r", harness: HARNESSES });
   const steps = (out: readonly string[]): string => out.slice(out.indexOf("next:") + 1).join("\n");
 
   it("writes the skill, hooks, policy, a gate config without ratchet, a workflow without install, and no ratchet config", () => {
@@ -604,13 +605,14 @@ describe("aletha init on a root without package.json", () => {
       "created: .claude/skills",
       "created: .claude/settings.json",
       "created: .codex/hooks.json",
+      "created: .omp/hooks/pre/aletha.ts",
       "created: .aletha/policy.json",
       "created: .aletha/gate.json",
       "created: .aletha/corrections.jsonl",
       "created: .github/workflows/aletha.yml",
       "created: AGENTS.md",
       "created: .gitignore",
-      "init: 10 created, 0 updated, 0 kept",
+      "init: 11 created, 0 updated, 0 kept",
     ]);
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(gate.checks.map((check) => check.id)).toEqual([
@@ -623,9 +625,15 @@ describe("aletha init on a root without package.json", () => {
     expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board.repo).toBe("o/r");
     expect(read(dir, ".claude/settings.json")).toContain(`${CLI} hook stop --harness claude`);
     expect(read(dir, ".claude/settings.json")).not.toContain("hook edit");
+    const omp = read(dir, ".omp/hooks/pre/aletha.ts");
+    expect(omp).toContain(
+      `const STOP_COMMAND = ${JSON.stringify(`${CLI} hook stop --harness omp`)};`,
+    );
+    expect(omp).not.toMatch(/EDIT_COMMAND|hook edit|tool_result/);
     expect(hookReport(first.out)).toEqual([
       "hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files",
       "hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex",
+      "hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files",
     ]);
     expect(read(dir, ".github/workflows/aletha.yml")).toBe(renderGateWorkflow({ cli: CLI }));
     expect(readdirSync(dir)).not.toContain(RATCHET_ESLINT_CONFIG_PATH);
@@ -639,11 +647,11 @@ describe("aletha init on a root without package.json", () => {
       `Run the gate. Until the verify skill exists, feature-map and map-drift are red, each with its fix:\n   ${CLI} gate run`,
     );
     const before = tree(dir);
-    const second = runInit({ root: dir, cli: CLI, harness: "claude,codex" });
+    const second = runInit({ root: dir, cli: CLI, harness: HARNESSES });
     expect(second.code).toBe(0);
     expect(tree(dir)).toBe(before);
     expect(report(second.out).filter((line) => !line.startsWith("kept: "))).toEqual([
-      "init: 0 created, 0 updated, 10 kept",
+      "init: 0 created, 0 updated, 11 kept",
     ]);
   });
 
