@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P1.txt",
-      "sourceHash": "250788986fd49efc68b6f88c3040b44aa535fd293aca82f09bae13c06107f03b",
-      "changeHash": "b7e407486ff3167766a7e6752f204b5ce483181134ebe5ec9695572f3c0cce11"
+      "sourceHash": "417e7987b7d0391d691acdda32bb38f7ccace8d29f38924f994b79d1a044c8c5",
+      "changeHash": "6f42cff96956922eee59efd3b408dae5df3831d55322706dc27404d835149e17"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P2.txt",
-      "sourceHash": "250788986fd49efc68b6f88c3040b44aa535fd293aca82f09bae13c06107f03b",
-      "changeHash": "b7e407486ff3167766a7e6752f204b5ce483181134ebe5ec9695572f3c0cce11"
+      "sourceHash": "417e7987b7d0391d691acdda32bb38f7ccace8d29f38924f994b79d1a044c8c5",
+      "changeHash": "6f42cff96956922eee59efd3b408dae5df3831d55322706dc27404d835149e17"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10\\.4\\.2\\n        with:\\n          enable-cache: false\\n          add-problem-matchers: false\\n[\\s\\S]*run: UV_PROJECT_ENVIRONMENT=\"\\$RUNNER_TEMP/aletha-uv-venv\" uv sync --locked --no-install-workspace --no-build\\n",
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P3.txt",
-      "sourceHash": "250788986fd49efc68b6f88c3040b44aa535fd293aca82f09bae13c06107f03b",
-      "changeHash": "b7e407486ff3167766a7e6752f204b5ce483181134ebe5ec9695572f3c0cce11"
+      "sourceHash": "417e7987b7d0391d691acdda32bb38f7ccace8d29f38924f994b79d1a044c8c5",
+      "changeHash": "6f42cff96956922eee59efd3b408dae5df3831d55322706dc27404d835149e17"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "python-version-file: pr/\\.python-version\\n[\\s\\S]*-I -m pip install --only-binary :all: -r requirements\\.txt",
       "exitCode": 0,
       "transcript": ".aletha/evidence/710/P4.txt",
-      "sourceHash": "250788986fd49efc68b6f88c3040b44aa535fd293aca82f09bae13c06107f03b",
-      "changeHash": "b7e407486ff3167766a7e6752f204b5ce483181134ebe5ec9695572f3c0cce11"
+      "sourceHash": "417e7987b7d0391d691acdda32bb38f7ccace8d29f38924f994b79d1a044c8c5",
+      "changeHash": "6f42cff96956922eee59efd3b408dae5df3831d55322706dc27404d835149e17"
     },
     {
       "id": "P5",
