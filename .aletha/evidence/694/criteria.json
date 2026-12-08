@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 694,
+  "hash": "5ef3f668027935e343893c8b2cc95dea6bf7f4175a28f0733a835251a404ac24",
+  "criteria": "- [ ] **P1** A log is read into per-file messages: the rule id from each of its three sources, the path from a relative URI, a chained `uriBaseId`, a `file:` URI, an artifact index and a percent-encoded name, line and column from the region, two runs merged, a result without a rule id as `ruleId: null`: `pnpm exec vitest run --config vitest.config.ts packages/core/src/sarif.test.ts -t \"reads\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pass` and `notApplicable` results are dropped, every other kind and a suppressed result counted, and `countViolations` over the parsed log gives per-file counts and the rule-less messages: `pnpm exec vitest run --config vitest.config.ts packages/core/src/sarif.test.ts -t \"counts\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Each refusal of the Goal throws a `RatchetInputError` whose issue names the key path: `pnpm exec vitest run --config vitest.config.ts packages/core/src/sarif.test.ts -t \"refuses\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}
