@@ -390,20 +390,23 @@ describe("aletha gate workflow", () => {
       stdout: renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.mod"] }),
       stderr: "",
     });
-    // Maven (beside npm) and Gradle get the JDK, from `.java-version` when the root has one.
-    const jdk: [string, string, string[]][] = [
+    // Maven (beside npm) and Gradle get the JDK, from `.java-version` when the root has one;
+    // Cargo gets its toolchain, and a locked fetch with `Cargo.lock`.
+    const tooled: [string, string, string[]][] = [
       ["init/detect/mixed", "maven", ["pom.xml"]],
       ["gate-workflow/gradle", "gradle", [".java-version", "build.gradle.kts"]],
+      ["init/detect/cargo", "cargo", ["Cargo.toml"]],
+      ["gate-workflow/cargo", "cargo", ["Cargo.lock", "Cargo.toml", "rust-toolchain.toml"]],
     ];
-    for (const [root, tool, rootEntries] of jdk) {
+    for (const [root, tool, rootEntries] of tooled) {
       expect(workflowCommand("--cli", CLI, "--root", `fixtures/${root}`)).toEqual({
         code: 0,
         stdout: renderGateWorkflow({ cli: CLI, buildTools: [tool], rootEntries }),
         stderr: "",
       });
     }
-    // No build tool, or one without a toolchain row yet: the file of no build tools.
-    for (const root of ["harnesses", "no-manifest", "cargo"]) {
+    // No build tool: the file of no build tools.
+    for (const root of ["harnesses", "no-manifest"]) {
       const result = workflowCommand("--cli", CLI, "--root", `fixtures/init/detect/${root}`);
       expect(result).toEqual({ code: 0, stdout: WITHOUT_INSTALL, stderr: "" });
     }
@@ -463,10 +466,12 @@ describe("the rendered workflow with every toolchain row", () => {
         step.name?.startsWith("Install pr/ (") === true,
     );
 
-  // The cache inputs each setup action gets: setup-go caches by default, so it is turned off;
-  // setup-java caches only when `cache` names a build tool (`false` would be refused as one).
+  // The cache inputs each setup action gets: setup-go and setup-rust-toolchain cache by default
+  // (the latter through `Swatinem/rust-cache`, run only when `cache` is `true`), so it is turned
+  // off; setup-java caches only when `cache` names a build tool (`false` would be refused as one).
   const CACHE_INPUTS: Record<string, Record<string, string>> = {
     "actions/setup-java": {},
+    "actions-rust-lang/setup-rust-toolchain": { cache: "false" },
     "actions/setup-go": { cache: "false" },
   };
 
@@ -504,7 +509,9 @@ describe("the rendered workflow with every toolchain row", () => {
         toolchainSteps(job(text, "judge").steps).map((step) => step.name ?? step.uses),
       ).toEqual([
         "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+        "actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30",
         "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+        "Install pr/ (cargo)",
         "Install pr/ (go)",
       ]);
       for (const step of job(text, "judge").steps) {

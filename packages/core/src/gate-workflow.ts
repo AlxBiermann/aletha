@@ -151,7 +151,16 @@ const JDK: Toolchain = {
 const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain | null>> = {
   maven: JDK,
   gradle: JDK,
-  cargo: null,
+  cargo: {
+    // No `toolchain` input: the action then installs what `pr/rust-toolchain.toml` or
+    // `pr/rust-toolchain` names, else stable. `cargo fetch` downloads crates and compiles
+    // nothing, so no build script or proc macro runs; it starts the toolchain the file names and
+    // the rustc (wrapper) `pr/.cargo/config.toml` names, which is why both must be protected.
+    action:
+      "actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1",
+    with: () => ["rust-src-dir: pr", "cache: false"],
+    install: (entries) => (entries.has("Cargo.lock") ? "cargo fetch --locked" : "cargo fetch"),
+  },
   uv: null,
   poetry: null,
   pip: null,

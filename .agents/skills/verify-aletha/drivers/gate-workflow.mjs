@@ -9,12 +9,14 @@ import {
 } from "../scripts/drive.mjs";
 
 // The command reads no file but the names in `--root`: a Go root, a Gradle root with
-// `.java-version`, a Cargo root (no toolchain row yet), and one whose two Python lockfiles the
-// detection refuses.
+// `.java-version`, a Cargo root with `Cargo.lock` and one without, a root with no build tool, and
+// one whose two Python lockfiles the detection refuses.
 export const fixtures = [
   "gate-workflow/go",
   "gate-workflow/gradle",
+  "gate-workflow/cargo",
   "init/detect/cargo",
+  "init/detect/harnesses",
   "init/detect/two-python-locks",
 ];
 
@@ -50,7 +52,7 @@ function jobsApart(args, cwd) {
   ) {
     problems.push("publish reaches the pull request's tree");
   }
-  if (/setup-(?:go|java)|Install pr\//.test(publish)) {
+  if (/setup-(?:go|java|rust-toolchain)|Install pr\//.test(publish)) {
     problems.push("publish has a toolchain step");
   }
   console.log("## the job with checks: write never checks out, installs or reads pr/");
@@ -88,6 +90,35 @@ function driveJdk(dir) {
   jobsApart(args, dir);
 }
 
+// The Rust toolchain `pr/` names (no `toolchain` input), then the crates fetched in `pr/`.
+const SETUP_RUST =
+  "          node-version: 24\n" +
+  "      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1\n" +
+  "        with:\n          rust-src-dir: pr\n          cache: false\n      - name: Install base/\n";
+const cargoFetch = (command) =>
+  `${INSTALL_PR}      - name: Install pr/ (cargo)\n        working-directory: pr\n` +
+  `        run: ${command}\n      - name: Gate, static phase\n`;
+
+/** `--root` on Cargo roots: the toolchain in `judge` only, the fetch locked with `Cargo.lock`. */
+function driveRust(dir) {
+  const cases = [
+    ["gate-workflow/cargo", "with Cargo.lock fetches --locked", "cargo fetch --locked"],
+    ["init/detect/cargo", "without Cargo.lock fetches unlocked", "cargo fetch"],
+  ];
+  for (const [fixture, what, command] of cases) {
+    const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL];
+    args.push("--root", copyFixture(fixture));
+    expectRun({
+      label: `--root on a Cargo root ${what}, after the Rust toolchain of pr/`,
+      args,
+      cwd: dir,
+      exit: 0,
+      includes: [SETUP_RUST, cargoFetch(command)],
+    });
+    jobsApart(args, dir);
+  }
+}
+
 /** `--root`: the toolchain of a Go root in `judge` only, and the roots it refuses. */
 function driveRoot(dir) {
   const go = copyFixture("gate-workflow/go");
@@ -102,9 +133,8 @@ function driveRoot(dir) {
   jobsApart(args, dir);
   const plain = aletha(["gate", "workflow", "--cli", CLI], dir).out;
   expectExact({
-    label:
-      "--root on a Cargo root, whose build tool has no toolchain row yet, prints the plain file",
-    args: ["gate", "workflow", "--cli", CLI, "--root", copyFixture("init/detect/cargo")],
+    label: "--root on a root with no build tool prints the plain file",
+    args: ["gate", "workflow", "--cli", CLI, "--root", copyFixture("init/detect/harnesses")],
     cwd: dir,
     exit: 0,
     out: plain,
@@ -196,5 +226,6 @@ export default function drive() {
     includes: ["error: required option '--cli <command line>' not specified\n"],
   });
   driveJdk(dir);
+  driveRust(dir);
   driveRoot(dir);
 }

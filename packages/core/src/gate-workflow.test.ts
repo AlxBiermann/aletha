@@ -194,11 +194,15 @@ describe("renderGateWorkflow with build tools", () => {
   it("adds no step for a build tool without a toolchain row, nor for none", () => {
     const plain = renderGateWorkflow({ cli: CLI, install: INSTALL });
     expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: [] })).toBe(plain);
-    expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: ["cargo", "uv"] })).toBe(
+    expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: ["uv", "composer"] })).toBe(
       plain,
     );
     expect(renderGateWorkflow({ cli: CLI, buildTools: ALL, rootEntries: ["go.mod"] })).toBe(
-      renderGateWorkflow({ cli: CLI, buildTools: ["gradle", "go"], rootEntries: ["go.mod"] }),
+      renderGateWorkflow({
+        cli: CLI,
+        buildTools: ["gradle", "cargo", "go"],
+        rootEntries: ["go.mod"],
+      }),
     );
   });
 
@@ -251,6 +255,58 @@ describe("renderGateWorkflow with build tools", () => {
       "          node-version: 24",
       ...setupJava("java-version-file: pr/.java-version"),
       ...SETUP_GO,
+      ...GO_INSTALL,
+      GATE,
+    ]);
+  });
+
+  const SETUP_RUST = [
+    "      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1",
+    "        with:",
+    "          rust-src-dir: pr",
+    "          cache: false",
+  ];
+  const cargoFetch = (command: string) => [
+    "      - name: Install pr/ (cargo)",
+    "        working-directory: pr",
+    `        run: ${command}`,
+  ];
+
+  it("sets up the rust toolchain of pr/ without a toolchain input and fetches, locked with Cargo.lock", () => {
+    const cases: [string[], string][] = [
+      [["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"], "cargo fetch --locked"],
+      [["Cargo.toml", "Cargo.lock"], "cargo fetch --locked"],
+      [["Cargo.toml", "rust-toolchain"], "cargo fetch"],
+      [["Cargo.toml"], "cargo fetch"],
+    ];
+    for (const [rootEntries, command] of cases) {
+      const options = { cli: CLI, buildTools: ["cargo"], rootEntries };
+      expect(nodeToGate(renderGateWorkflow({ ...options, install: INSTALL }))).toEqual([
+        "          node-version: 24",
+        ...SETUP_RUST,
+        ...install("base"),
+        ...install("pr"),
+        ...cargoFetch(command),
+        GATE,
+      ]);
+      expect(nodeToGate(renderGateWorkflow(options))).toEqual([
+        "          node-version: 24",
+        ...SETUP_RUST,
+        ...cargoFetch(command),
+        GATE,
+      ]);
+    }
+  });
+
+  it("puts rust between the jdk and Go, in table order, and fetches crates before Go modules", () => {
+    const rootEntries = ["go.mod", "pom.xml", "Cargo.toml", "Cargo.lock"];
+    const buildTools = ["go", "cargo", "maven"];
+    expect(nodeToGate(renderGateWorkflow({ cli: CLI, buildTools, rootEntries }))).toEqual([
+      "          node-version: 24",
+      ...setupJava("java-version: latest"),
+      ...SETUP_RUST,
+      ...SETUP_GO,
+      ...cargoFetch("cargo fetch --locked"),
       ...GO_INSTALL,
       GATE,
     ]);
