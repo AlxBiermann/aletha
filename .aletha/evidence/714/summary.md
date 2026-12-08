@@ -16,6 +16,7 @@ none
 ## Risks and deviations
 
 - This repository's own `.aletha/policy.json` is unchanged, as the ticket asks: it has no such files today. A repository set up by `aletha init` before this change does not get the new patterns; it adds them to its policy by hand.
+- `.agents/skills/verify-aletha/drivers/verify-lint.mjs` was added to the ticket's Scope after `start`, from the review: the `verify-lint` drive now runs `aletha verify lint` on a skill holding `.tool-versions`, `references/.python-version`, `.nvmrc` and `references/.node-version` and expects exactly two findings.
 
 ## Untested until merge
 

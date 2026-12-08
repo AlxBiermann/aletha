@@ -207,6 +207,25 @@ export default function drive() {
   );
   for (const [label, change, includes] of CASES) refuses(label, change, includes);
   expectExact({
+    label:
+      "toolchain version files are refused, one line each; .nvmrc and .node-version stay allowed",
+    args: ["verify", "lint", "verify-ok"],
+    cwd: skillCopy((s) => {
+      writeFileSync(join(s, ".tool-versions"), "java temurin-21\n");
+      writeFileSync(join(s, ".nvmrc"), "24\n");
+      mkdirSync(join(s, "references"));
+      writeFileSync(join(s, "references/.python-version"), "3.12\n");
+      writeFileSync(join(s, "references/.node-version"), "24\n");
+    }),
+    exit: 1,
+    out: [
+      `verify-ok/.tool-versions: ${PROTECTED}; the skill runs with the repo's own dependencies`,
+      `verify-ok/references/.python-version: ${PROTECTED}; the skill runs with the repo's own dependencies`,
+      "verify lint: 2 finding(s) in verify-ok",
+      "",
+    ].join("\n"),
+  });
+  expectExact({
     label: "several problems: one line each, grouped in report order, then the count",
     args: ["verify", "lint", "verify-ok"],
     cwd: skillCopy((s) => {
