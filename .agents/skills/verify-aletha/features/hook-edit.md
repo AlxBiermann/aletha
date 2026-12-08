@@ -5,7 +5,7 @@ covers:
   - "packages/cli/src/hook/index.ts"
   - "packages/cli/src/hook/reason.ts"
   - "fixtures/hook/edit/**"
-last_verified: 2026-12-05
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -88,4 +88,5 @@ Claude Code's `Edit` (empty, the gate's `no config at .aletha/gate.json` on stde
   edit mode) is not read, because it is not confirmed that this name reaches `tool_result`.
 - stderr gets one line: a refusal that lists problems keeps its first, which names the file.
 - `packages/cli/src/hook/index.ts` also re-exports the stop hook's usage recording for
-  `aletha usage record` (#640); that changes nothing here, but a change to it drifts this map too.
+  `aletha usage record` (#640) and registers `aletha hook start` (#731, feature map `hook-stop`);
+  neither changes anything here, but a change to that file drifts this map too.

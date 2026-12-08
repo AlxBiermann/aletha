@@ -23,7 +23,9 @@ const MANIFEST_PRESENT = { json: { packageManager: "npm" } };
 /**
  * The build tools the detection of `aletha init` finds from the names in `root`, and the names;
  * a problem when `root` is no directory or the detection refuses its build tools. A root without
- * a build tool has none: the detection's "no manifest" is no refusal here.
+ * a build tool has none: the detection's "no manifest" is no refusal here. A tool whose lockfile
+ * has a rival is left out, as `init` leaves out its gate row: the stale lockfile's install would
+ * fail the job before the gate runs.
  */
 function readRoot(root: string): RootFacts | { readonly problem: string } {
   if (statSync(root, { throwIfNoEntry: false })?.isDirectory() !== true) {
@@ -33,7 +35,10 @@ function readRoot(root: string): RootFacts | { readonly problem: string } {
   const packageJson = rootEntries.includes("package.json") ? MANIFEST_PRESENT : null;
   const result = detectRepo({ entries: rootEntries, workflows: [], packageJson });
   if ("detection" in result) {
-    return { buildTools: result.detection.buildTools.map(({ value }) => value), rootEntries };
+    const buildTools = result.detection.buildTools.flatMap(({ value, rival }) =>
+      rival ? [] : [value],
+    );
+    return { buildTools, rootEntries };
   }
   const problem = result.problems.find((line) => line !== NO_MANIFEST_PROBLEM);
   return problem === undefined ? { buildTools: [], rootEntries } : { problem };

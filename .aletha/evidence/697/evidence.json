@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "issue": 697,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "With no run for the head the refusal names closing and reopening the PR; with a run in progress, the Actions tab",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/checks.test.mjs -t 'protected-paths timeout'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/697/P1.txt",
+      "sourceHash": "292fedf48a76caae8de7bdf156228cfaedcce9c65a520a59aecab6ea0711a417",
+      "changeHash": "6a0b92a77f1d27c4c62a3f7525c3e7fc37d31fc74e396ccc91c82a2275066cb7"
+    },
+    {
+      "id": "P2",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/697/P2.txt",
+      "sourceHash": "292fedf48a76caae8de7bdf156228cfaedcce9c65a520a59aecab6ea0711a417",
+      "changeHash": "6a0b92a77f1d27c4c62a3f7525c3e7fc37d31fc74e396ccc91c82a2275066cb7"
+    }
+  ]
+}

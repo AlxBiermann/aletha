@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 741,
+  "reviewer": "omp task Review741",
+  "changedHash": "6d48843727545c01a5b027e2a603f7add651bba683d3223c317ae21544415397",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/line-diff.test.ts",
+      "line": 210,
+      "summary": "The two `performance.now()` < 2000 ms assertions (lines 208-210 and 219-221) depend on machine speed: the 3000-line case took 526 ms here, not the 0.2 s claimed, so a loaded CI or gate run can fail them; drop the timing asserts and keep the output assertions, since vitest's per-test timeout already catches a hang.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/line-diff.ts",
+      "line": 254,
+      "summary": "`lines.push(...entries.flatMap(entryLines))` spreads a whole hunk into function arguments, so a hunk of about 130k lines (e.g. `lineDiff(\"\", \"x\\n\".repeat(130000), …)`) throws `RangeError: Maximum call stack size exceeded`; push in a loop (or use `concat`) instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/line-diff.ts",
+      "line": 265,
+      "summary": "Time grows quadratically for two large unrelated texts (10k lines each: 4.8 s, 20k: 16 s, 50k: 44 s) and nothing bounds it; add an edit-distance or size cap that falls back to a plain remove-all/add-all hunk, or state the bound #745 relies on (one side is a template of a few hundred lines; 50k vs 300 lines takes 0.47 s).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/line-diff.ts",
+      "line": 8,
+      "summary": "The header comment (and `summary.md`) says two unrelated 3000-line texts take about 0.2 s, but 526 ms was measured here; drop the machine-specific figure and keep the O((N + M) · D) bound.",
+      "resolution": "fixed"
+    }
+  ]
+}

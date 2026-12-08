@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 739,
+  "hash": "eb3a7c313543cf44003ce78b9a81e8d8b906e935fabf09b01dde2d9eded0c023",
+  "criteria": "- [ ] **P1** `parseInstalled` accepts a valid manifest and `renderInstalled` gives the same bytes for the same manifest in any key order: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-installed.test.ts -t \"renderInstalled\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `parseInstalled` refuses, one line per key, a version 2, a hash `md5:…`, a path `../x`, a harness `vim`, a two-line `cli` and an unknown key: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-installed.test.ts -t \"parseInstalled\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `fileState` gives each of the five rows of the table with its `behind`, including a changed file whose entry's `rendered` equals the new rendering (not behind) and one whose does not (behind): `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-installed.test.ts -t \"fileState\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

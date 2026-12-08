@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 732,
+  "reviewer": "omp task Review732",
+  "changedHash": "02d11507557e5ffcca03efe34c586c88f906b80123e4e36ddbcd01dd847a45bf",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/session-start.md",
+      "line": 83,
+      "summary": "The check compares only the end state, so a session that stashes its edits (`git stash`), commits and then resets back (a push is still gated by pre-push), or commits on another branch and switches back gets an `untouched` stop; this is acceptable and consistent with the ticket's changed-and-changed-back rule, but the doc only covers changed-and-changed-back and should list these three cases and give the reason.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/732/summary.md",
+      "line": 9,
+      "summary": "\"Gated as before: … any change since the start (… a commit, a branch switch)\" claims too much: a commit reset away or a branch switched back is not gated, so the wording should be \"a commit or branch switch still in place at the stop\", with the stash and reset cases named.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/stop.ts",
+      "line": 194,
+      "summary": "The `sha256` helper copies `packages/cli/src/hook/start.ts:60`; export one copy (for example from `fingerprint.ts`) and use it in both files and for the report hash at `stop.ts:364`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/session-start.md",
+      "line": 62,
+      "summary": "The Cost bullet was edited by inserting a line break (\"ticket branch: 2000 small\" / \"untracked files…\") and has a ragged short line; reflow the paragraph.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/732/summary.md",
+      "line": null,
+      "summary": "The rewrite of the Risks section dropped the round-1 bullet that the session record has the same trust as the `blocked-<N>` marker (an agent can forge a record matching the tree it leaves, for example by running `aletha hook start` itself after its edits when it has no record yet; pre-push and CI still gate the merge); put that bullet back, since the owner needs to know this gate path can be forged.",
+      "resolution": "fixed"
+    }
+  ]
+}

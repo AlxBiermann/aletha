@@ -14,8 +14,10 @@ package manager, harness and CI; step 2: it puts the skills, the hooks and the f
   (`planStopHook`, #462, [init-hooks.md](init-hooks.md)), the first `.aletha/policy.json`
   (`initialPolicy`, #463, [init-policy.md](init-policy.md)), the first `.aletha/gate.json` with the
   guardrail presets in baseline mode (`initialGateConfig`, `ratchetEslintConfig`, #464,
-  [init-gate.md](init-gate.md)), and the gate workflow (`renderGateWorkflow`, #466,
-  [gate-workflow.md](gate-workflow.md)).
+  [init-gate.md](init-gate.md)), the gate workflow (`renderGateWorkflow`, #466,
+  [gate-workflow.md](gate-workflow.md)), and the record of what was written,
+  `.aletha/installed.json` (`parseInstalled`, `renderInstalled`, `fileState`, #739,
+  [init-installed.md](init-installed.md)).
 - **The wiring** (#468): `aletha init` itself, in `packages/cli/src/init/setup/`. It is the only
   part that writes: it detects, plans every path before it writes the first, and never overwrites
   what a repository already has. "The wiring" below describes it.
@@ -42,8 +44,10 @@ in common.
    script prefix, the ESLint command (`<exec> eslint`) and the install command come from
    `PACKAGE_MANAGERS`, the presets from `presetsForStack`; on every root the build tools' gate rows
    (`buildChecks`) come from the `check` of each detected build tool (`BUILD_TOOLS` below).
-   Refused: an unknown harness name, a `--cli` that is blank or has more than one line, a `--repo`
-   that is not `<owner>/<repo>`, and no `--cli` on a root without `package.json` (one that
+   Refused: an unknown harness name, a `--cli` that is blank or holds a control character or a line
+   or paragraph separator (`isCliLine`), a `--repo` that is not `<owner>/<repo>` or has a `.` or
+   `..` part (`isRepoName`; [init-installed.md](init-installed.md)), and no `--cli` on a root
+   without `package.json` (one that
    `init detect` knows by a build tool): no manifest there pins a version of `aletha`, so `init`
    guesses no command line until the owner decides how such a repository gets the CLI (#679):
    `init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"`.
@@ -83,7 +87,8 @@ GitHub remote is refused with `init: .aletha/policy.json: … pass --repo <owner
 `install` in the workflow is the manager's install command from `PACKAGE_MANAGERS`; for pnpm and
 Yarn it is prefixed with `corepack enable && `, since the runner image has neither, and a
 `packageManager` field that names Yarn 1 gets `yarn install --frozen-lockfile --ignore-scripts`.
-`buildTools` are the detected build tools, rival lockfiles' tools included, and `rootEntries` the
+`buildTools` are the detected build tools without those whose lockfile has a rival (the stale
+lockfile's install would fail the judge before the gate, as they get no gate row), and `rootEntries` the
 names the detection read at the root, so the workflow's judge sets up each build tool's toolchain
 after Node and fetches its dependencies in `pr/` after the npm installs, exactly as
 `gate workflow --root .` renders it ([gate-workflow.md](gate-workflow.md)). A root without build
@@ -274,7 +279,7 @@ A root with `package.json` and a build manifest shows both: its JavaScript value
 manifest, and the build tools. `init` sets it up as a JavaScript repository and writes each build
 tool's row into the planned `.aletha/gate.json`, after the script rows and before `ratchet`
 ([init-gate.md](init-gate.md)). No build tool gets a ratchet row: that is the stack packs' (#683
-to #687). Rival Python lockfiles get no row; the detection's `rivalLockfiles` names both files,
+to #687). Rival Python lockfiles get no row and no toolchain in the workflow; the detection's `rivalLockfiles` names both files,
 and `init` prints it as a next step: delete the stale one, then add the remaining tool's row.
 
 ### What is refused
