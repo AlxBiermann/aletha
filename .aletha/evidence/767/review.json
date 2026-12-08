@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 767,
+  "reviewer": "omp task Review767",
+  "changedHash": "60b46c937aaefdab9bc79fc8e63398e84aea3b4ae7a2556f05f5413d8b2ed485",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-swallowed-catch.ts",
+      "line": 42,
+      "summary": "`ThrowStatement` counts a `throw` in the protected block of a nested `try` that has its own handler, so `catch { try { throw new Error(); } catch (inner) { log(inner); } }` is accepted even though no error leaves the outer catch. The test file (line 45, \"a catch that rethrows from a nested try\") and the feature map (\"one in … a nested `try` does\") lock this false negative in. Fix: skip throws inside `TryStatement.block` when that `try` has a `handler`, and turn that test case into an invalid one; or rename the case and state the limit in the map's \"Out of reach\" list.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-swallowed-catch.ts",
+      "line": 18,
+      "summary": "`FUNCTIONS` does not open a frame for a class `StaticBlock`, so `catch { class A { static { throw 1; } } }` counts as a rethrow. Fix: add `StaticBlock` to the selector, or accept the case as negligible.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/eslint-node-preset.md",
+      "line": 51,
+      "summary": "Two continuation lines of the `no-swallowed-catch` bullet (51–52) lost their two-space list indent. Fix: indent them like the rest of the bullet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/eslint-node-preset.md",
+      "line": 109,
+      "summary": "The map says the rule is off \"until a follow-up ticket turns it on … (#767)\" and cites this ticket, but the follow-up already exists as #769 (summary.md names it). Fix: cite #769 here, and likewise in the `eslint.config.ratchet.js` comment and `docs/architecture/ratchet.md`.",
+      "resolution": "fixed"
+    }
+  ]
+}

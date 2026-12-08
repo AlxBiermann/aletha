@@ -7,11 +7,13 @@ const ESLINT = join(ROOT, "node_modules/eslint/bin/eslint.js");
 const CONFIG = "fixtures/eslint-plugin/node-preset.config.mjs";
 const TIMERS = "aletha/no-imperative-timers";
 const COMMENTS = "aletha/no-comments";
+const CATCHES = "aletha/no-swallowed-catch";
 
 export const fixtures = [
   "eslint-plugin/node-preset.config.mjs",
   "eslint-plugin/node/timers.ts",
   "eslint-plugin/node/comments.ts",
+  "eslint-plugin/node/catches.ts",
   "eslint-plugin/node/clean.ts",
 ];
 
@@ -77,7 +79,15 @@ export default function drive() {
     expected: [`2:1 ${COMMENTS}`, `5:1 ${COMMENTS}`, `7:31 ${COMMENTS}`],
   });
   lint({
-    label: "the preset passes clean.ts (AbortSignal.timeout, clearTimeout, a shadowed setTimeout)",
+    label:
+      "the preset reports each swallowed catch in catches.ts, but not the one that rethrows what it does not expect",
+    file: "fixtures/eslint-plugin/node/catches.ts",
+    exit: 1,
+    expected: [`4:5 ${CATCHES}`, `12:5 ${CATCHES}`, `18:5 ${CATCHES}`],
+  });
+  lint({
+    label:
+      "the preset passes clean.ts (AbortSignal.timeout, clearTimeout, a shadowed setTimeout, a rethrowing catch)",
     file: "fixtures/eslint-plugin/node/clean.ts",
     exit: 0,
     expected: [],

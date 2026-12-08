@@ -7,6 +7,7 @@ import packageJson from "../package.json" with { type: "json" };
 import { noComments } from "./rules/no-comments.ts";
 import { noFlakeWorkarounds } from "./rules/no-flake-workarounds.ts";
 import { noImperativeTimers } from "./rules/no-imperative-timers.ts";
+import { noSwallowedCatch } from "./rules/no-swallowed-catch.ts";
 import { noUnsafeWebPreferences } from "./rules/no-unsafe-web-preferences.ts";
 import { noUseEffect } from "./rules/no-use-effect.ts";
 
@@ -15,6 +16,7 @@ const node: Linter.Config = {
   rules: {
     "aletha/no-comments": "error",
     "aletha/no-imperative-timers": "error",
+    "aletha/no-swallowed-catch": "error",
   },
 };
 
@@ -50,6 +52,7 @@ const plugin = {
     "no-comments": noComments,
     "no-flake-workarounds": noFlakeWorkarounds,
     "no-imperative-timers": noImperativeTimers,
+    "no-swallowed-catch": noSwallowedCatch,
     "no-unsafe-web-preferences": noUnsafeWebPreferences,
     "no-use-effect": noUseEffect,
   },
