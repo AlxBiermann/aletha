@@ -10,30 +10,30 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/764/P1.txt",
-      "sourceHash": "593478ef41d1c25ba5a456bdf476d2b5630fca422517844aa0749da90c701af8",
-      "changeHash": "28b8435236ecd08278ebe49b1a33c1b215374f071709f15aa00080402ce56f83"
+      "sourceHash": "9b50bdf3c8b4367dc784173a7ac12e1618e2fdb22db16c895da4faefad394f85",
+      "changeHash": "a6cd5506e6b245bc19343b682a142f98f8e91c42ccda3d0cb140e34c3c105e3b"
     },
     {
       "id": "P2",
-      "claim": "A subagent session whose cwd is the work tree counts at any depth",
+      "claim": "A subagent session whose cwd is the work tree and that names no other work tree counts at any depth",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/subagents.test.ts -t 'counts a subagent session that ran in this work tree at any depth'",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/764/P2.txt",
-      "sourceHash": "593478ef41d1c25ba5a456bdf476d2b5630fca422517844aa0749da90c701af8",
-      "changeHash": "28b8435236ecd08278ebe49b1a33c1b215374f071709f15aa00080402ce56f83"
+      "sourceHash": "9b50bdf3c8b4367dc784173a7ac12e1618e2fdb22db16c895da4faefad394f85",
+      "changeHash": "a6cd5506e6b245bc19343b682a142f98f8e91c42ccda3d0cb140e34c3c105e3b"
     },
     {
       "id": "P3",
-      "claim": "Subagents of other work trees, outside the repository, before the branch, and the orchestrator are left out",
+      "claim": "Subagents that named another work tree first (also from this work tree), outside the repository, before the branch, and the orchestrator are left out",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/subagents.test.ts -t 'leaves out subagents of other work trees and the orchestrator'",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/764/P3.txt",
-      "sourceHash": "593478ef41d1c25ba5a456bdf476d2b5630fca422517844aa0749da90c701af8",
-      "changeHash": "28b8435236ecd08278ebe49b1a33c1b215374f071709f15aa00080402ce56f83"
+      "sourceHash": "9b50bdf3c8b4367dc784173a7ac12e1618e2fdb22db16c895da4faefad394f85",
+      "changeHash": "a6cd5506e6b245bc19343b682a142f98f8e91c42ccda3d0cb140e34c3c105e3b"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/764/P4.txt",
-      "sourceHash": "593478ef41d1c25ba5a456bdf476d2b5630fca422517844aa0749da90c701af8",
-      "changeHash": "28b8435236ecd08278ebe49b1a33c1b215374f071709f15aa00080402ce56f83"
+      "sourceHash": "9b50bdf3c8b4367dc784173a7ac12e1618e2fdb22db16c895da4faefad394f85",
+      "changeHash": "a6cd5506e6b245bc19343b682a142f98f8e91c42ccda3d0cb140e34c3c105e3b"
     }
   ]
 }
