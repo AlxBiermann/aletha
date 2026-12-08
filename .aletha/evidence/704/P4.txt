@@ -655,7 +655,7 @@ exit 0
 ok
 
 ## a Cargo root without package.json and without --cli is refused
-$ aletha init --repo acme/crate --harness claude,codex   (cwd: temp repository)
+$ aletha init --repo acme/crate --harness claude,codex,omp   (cwd: temp repository)
 stack: none (no package.json)
 package manager: none (no package.json)
 typescript: no
@@ -681,7 +681,7 @@ exit 1
 ok
 
 ## with --cli the Cargo root is set up
-$ aletha init --repo acme/crate --harness claude,codex --cli "node <BIN>"   (cwd: temp repository)
+$ aletha init --repo acme/crate --harness claude,codex,omp --cli "node <BIN>"   (cwd: temp repository)
 stack: none (no package.json)
 package manager: none (no package.json)
 typescript: no
@@ -692,6 +692,7 @@ created: .agents/skills/create-verification-skill
 created: .claude/skills
 created: .claude/settings.json
 created: .codex/hooks.json
+created: .omp/hooks/pre/aletha.ts
 created: .aletha/policy.json
 created: .aletha/gate.json
 created: .aletha/corrections.jsonl
@@ -700,13 +701,14 @@ created: AGENTS.md
 created: .gitignore
 hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files
 hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex
-init: 10 created, 0 updated, 0 kept
+hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files
+init: 11 created, 0 updated, 0 kept
 next:
 1. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
    node <BIN> verify lint .agents/skills/verify-<app> --require-verified
 2. Once .github/workflows/aletha.yml is on the default branch, make aletha/guardrails, aletha/evidence and aletha/feature-map required checks in the branch ruleset.
 3. Commit what init wrote:
-   git add .agents/skills/create-verification-skill .claude/skills .claude/settings.json .codex/hooks.json .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl .github/workflows/aletha.yml AGENTS.md .gitignore && git commit -m "chore: set up aletha"
+   git add .agents/skills/create-verification-skill .claude/skills .claude/settings.json .codex/hooks.json .omp/hooks/pre/aletha.ts .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl .github/workflows/aletha.yml AGENTS.md .gitignore && git commit -m "chore: set up aletha"
 4. Run the gate. Until the verify skill exists, feature-map and map-drift are red, each with its fix:
    node <BIN> gate run
 exit 0
@@ -726,17 +728,18 @@ exit 0
 ok
 
 ## a second run keeps every path
-$ aletha init --repo acme/crate --harness claude,codex --cli "node <BIN>"   (cwd: temp repository)
+$ aletha init --repo acme/crate --harness claude,codex,omp --cli "node <BIN>"   (cwd: temp repository)
 stack: none (no package.json)
 package manager: none (no package.json)
 typescript: no
 build tools: cargo (Cargo.toml)
-harness: claude, codex (.claude, .codex)
+harness: claude, codex, omp (.claude, .codex, .omp)
 ci: github-actions (.github/workflows/aletha.yml)
 kept: .agents/skills/create-verification-skill
 kept: .claude/skills
 kept: .claude/settings.json
 kept: .codex/hooks.json
+kept: .omp/hooks/pre/aletha.ts
 kept: .aletha/policy.json
 kept: .aletha/gate.json
 kept: .aletha/corrections.jsonl
@@ -745,7 +748,8 @@ kept: AGENTS.md
 kept: .gitignore
 hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files
 hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex
-init: 0 created, 0 updated, 10 kept
+hooks: omp: stop hook in .omp/hooks/pre/aletha.ts; no edit hook: no row of the gate takes edited files
+init: 0 created, 0 updated, 11 kept
 next:
 1. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
    node <BIN> verify lint .agents/skills/verify-<app> --require-verified

@@ -15,7 +15,9 @@ How such a repository gets the CLI by default is still the owner's decision in #
   the build tools' rows and the built-ins (no script rows, no `ratchet`), no
   `eslint.config.ratchet.mjs` is written, `.github/workflows/aletha.yml` has no install step, and
   Claude Code and omp get the stop hook without the edit hook, since no gate row takes edited
-  files (`hooks: claude: stop hook in .claude/settings.json; no edit hook: …`).
+  files (`hooks: claude: stop hook in .claude/settings.json; no edit hook: …`); omp's
+  `.omp/hooks/pre/aletha.ts` is written without its edit handler (`planStopHook` in `@aletha/core`
+  takes `withEdit: false`; the module of a JavaScript root is unchanged byte for byte).
 - On such a root the next steps and the `AGENTS.md` text name no ESLint, plugin or ratchet
   baseline, and the `gate workflow` next step has no `--install`. A second run keeps every file.
 - Every refusal of an option (`--harness`, `--cli`, `--repo`) now ends with
@@ -41,8 +43,9 @@ none
   `packages/core/src/repo-signals.test.ts`, `packages/cli/src/level/level.test.ts`,
   `packages/cli/src/init/gate-plan.test.ts`), because its scripts input became
   `scripts: { names, run }`; `packages/core/src/init-detect.ts` (a comment on the no-manifest
-  line, which `init` now prints as it is); and the maps `init-detect` and `level`, which cover
-  changed files.
+  line, which `init` now prints as it is); `packages/core/src/init-hooks.ts`, its test and
+  `docs/architecture/init-hooks.md` (the omp module without the edit handler); and the maps
+  `init-detect` and `level`, which cover changed files.
 - The line `init: nothing was written` now also follows the refusal of a `--harness`, `--cli` or
   `--repo` value; before, only the refusals of a planned path ended with it.
 - The written workflow does not set up the build tool's toolchain (Rust, Java, …) yet; its judge
