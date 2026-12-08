@@ -741,7 +741,7 @@ maven-verify=./mvnw -B verify
 ratchet (static)
 ok
 
-## uv.lock and poetry.lock next to pom.xml: two pytest rows
+## uv.lock and poetry.lock next to pom.xml: set up
 $ aletha init --repo acme/mixed --cli "node <BIN>"   (cwd: temp repository)
 stack: node (no dependency electron, next, or vite with react)
 package manager: npm (package-lock.json)
@@ -749,9 +749,34 @@ typescript: no
 build tools: maven, poetry, uv (pom.xml, poetry.lock, uv.lock)
 harness: none
 ci: none
-init: .aletha/gate.json: buildChecks.2.id: "pytest" repeats the id of another row
-init: nothing was written
-exit 1
+created: .agents/skills/create-verification-skill
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: .aletha/corrections.jsonl
+created: eslint.config.ratchet.mjs
+created: AGENTS.md
+created: .gitignore
+init: 7 created, 0 updated, 0 kept
+next:
+1. Install eslint, eslint-plugin-aletha as dev dependencies (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
+   mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { npx eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ "$?" -eq 1 ]; } && node <BIN> ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json
+2. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint .agents/skills/verify-<app> --require-verified
+3. No harness is wired, so nothing holds a session on a red gate. Wire one (claude, omp, cursor, codex):
+   node <BIN> init --harness <name>
+4. No GitHub Actions workflow was found, so none was written. The required checks aletha/guardrails, aletha/evidence and aletha/feature-map need this workflow as .github/workflows/aletha.yml:
+   node <BIN> gate workflow --cli 'node <BIN>' --install 'npm ci --ignore-scripts'
+5. uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one, then add the remaining tool's test row to .aletha/gate.json: init wrote none for either.
+6. Commit what init wrote:
+   git add .agents/skills/create-verification-skill .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl eslint.config.ratchet.mjs AGENTS.md .gitignore && git commit -m "chore: set up aletha"
+7. Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+## with rival Python lockfiles: rows of .aletha/gate.json up to ratchet
+maven-verify=mvn -B verify
+ratchet (static)
 ok
 
 drive init: ok
