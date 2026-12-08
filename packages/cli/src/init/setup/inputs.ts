@@ -133,12 +133,13 @@ function scriptNames(packageJson: unknown): string[] {
 
 /**
  * A version the release workflow publishes to npm (`tools/ci/release-version.mjs`): digits only,
- * `<major>.<minor>.<patch>`. `0.0.0` is the placeholder of an unreleased build, never published.
+ * `<major>.<minor>.<patch>`, without leading zeros, which semver and npm refuse. `0.0.0` is the
+ * placeholder of an unreleased build, never published.
  */
-const NPM_RELEASE = /^\d+\.\d+\.\d+$/;
+const NPM_RELEASE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 /** The command line that runs this aletha's npm release `version`, or undefined for no release. */
-function pinnedCli(version: string): string | undefined {
+export function pinnedCli(version: string): string | undefined {
   return NPM_RELEASE.test(version) && version !== "0.0.0"
     ? `npx --yes aletha@${version}`
     : undefined;

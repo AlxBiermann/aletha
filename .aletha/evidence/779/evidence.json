@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 779,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "update moves a pinned aletha@0.0.1 in the hook, gate config, workflow and AGENTS.md to the checkout's release, records it, and check is green after",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t 'moves a pinned aletha'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/779/P1.txt",
+      "sourceHash": "f1c1aae46ee786b54eb6ec4475756ee8f6237c3fe0f1b114efdc811c0f21e44e",
+      "changeHash": "f425e6dd8b640f11ddd851a12e5ebbc22eb35410e0330ed638878d1f864c7d6c"
+    },
+    {
+      "id": "P2",
+      "claim": "update --check names the @0.0.1 pin's files behind and keeps @99.0.0, @0.0.0, other line forms and a --cli given current",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/check.test.ts -t 'pinned aletha'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/779/P2.txt",
+      "sourceHash": "f1c1aae46ee786b54eb6ec4475756ee8f6237c3fe0f1b114efdc811c0f21e44e",
+      "changeHash": "f425e6dd8b640f11ddd851a12e5ebbc22eb35410e0330ed638878d1f864c7d6c"
+    },
+    {
+      "id": "P3",
+      "claim": "the update driver passes with the pinned and the kept step",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs update",
+      "expectExit": 0,
+      "expectOutput": "records inputs\\.cli: npx --yes aletha@\\d+\\.\\d+\\.\\d+[\\s\\S]*drive update: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/779/P3.txt",
+      "sourceHash": "f1c1aae46ee786b54eb6ec4475756ee8f6237c3fe0f1b114efdc811c0f21e44e",
+      "changeHash": "f425e6dd8b640f11ddd851a12e5ebbc22eb35410e0330ed638878d1f864c7d6c"
+    },
+    {
+      "id": "P4",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/779/P4.txt",
+      "sourceHash": "f1c1aae46ee786b54eb6ec4475756ee8f6237c3fe0f1b114efdc811c0f21e44e",
+      "changeHash": "f425e6dd8b640f11ddd851a12e5ebbc22eb35410e0330ed638878d1f864c7d6c"
+    }
+  ]
+}
