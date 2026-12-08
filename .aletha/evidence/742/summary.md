@@ -14,8 +14,8 @@ wrote ship as before (decision on #742: option A).
   before any protected hits. A missing author counts as untrusted.
 - `ship` (`tools/ticket/commands/ship-merge.mjs`) judges the author of the issue it already reads
   with `trustedAuthor` over `overlapAuthors`, the check `next` and `start` use.
-- Without protected hits the PR's merge to-do names that reason ("Merge by hand … #<N> was written
-  by @<login> …").
+- Without protected hits the PR's merge to-do names that reason, for example "Merge by hand …:
+  #9 was written by @stranger, not by the code owner: a human merges."
 - `docs/architecture/protected-paths.md` says that paths are not the only reason for a human merge.
 
 ## After merge
