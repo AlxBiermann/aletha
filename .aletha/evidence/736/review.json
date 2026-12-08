@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 736,
+  "reviewer": "omp task Review736",
+  "changedHash": "b8f3c67d6210811ee2dc9bfc9808dbf4c4ab42d7f65c9dc0c1e4e6e70df5b6e4",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/commands/answers.mjs",
+      "line": 20,
+      "summary": "An edited comment still shows its original author and is printed as the owner's with no mark, so anyone with write access, including the App identity the agents act as, could put text under @codeOwner by editing an owner comment; print an `(edited)` mark when gh reports `includesCreatedEdit`, or leave such comments out (a later #673 slice, not this ticket's criteria).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/commands/answers.test.mjs",
+      "line": 23,
+      "summary": "No test covers a comment whose `author` is null (deleted or ghost user); the code already handles it through `comment.author?.login` and the non-empty `codeOwner` check, so add one such comment to the stranger test to pin this.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/commands/answers.test.mjs",
+      "line": 27,
+      "summary": "The App comment fixture uses the login `app/trellis-ai-workflow-agent`, which is how gh labels a bot in its human-readable view, and I did not check what `--json` returns for a bot; filtering is unaffected because only exact case-insensitive matches with codeOwner pass, but use the login `--json` actually returns so the case stays realistic.",
+      "resolution": "fixed"
+    }
+  ]
+}
