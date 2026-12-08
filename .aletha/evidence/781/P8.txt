@@ -446,9 +446,47 @@ ok
 ## admit-from: the refused update left the baseline byte-identical
 ok
 
+## admit-from: a baseline initialised from the grown run stands in for a hand-raised one
+$ aletha ratchet update --init --eslint-json grew-after.json --baseline raised.json   (cwd: temp copy)
+ratchet update --init: wrote raised.json, 8 violation(s) in 4 file(s)
+exit 0
+ok
+
+## admit-from: check --base --admit-from fails a baseline raised beyond the config change
+$ aletha ratchet check --eslint-json grew-after.json --base refs/remotes/origin/main --admit-from grew-before.json   (cwd: temp copy)
+src/c.js: eqeqeq 2 > 1 allowed on refs/remotes/origin/main
+ratchet check failed: 1 count(s) of .aletha/baseline.json above refs/remotes/origin/main:.aletha/baseline.json
+fix: the baseline only shrinks: restore these counts from the base and fix the violations instead; raising the baseline is an owner decision
+exit 1
+ok
+
 ## admit-from: check --admit-from without --base is a usage error
 $ aletha ratchet check --eslint-json admit-after.json --admit-from admit-before.json   (cwd: temp copy)
 ratchet check: --admit-from needs --base <ref>; check alone compares with the working baseline, which `aletha ratchet update --admit-from` writes
+exit 1
+ok
+
+## admit-from: --admit-from next to --admit-new-rules is refused
+$ aletha ratchet update --eslint-json admit-after.json --admit-new-rules --admit-from admit-before.json   (cwd: temp copy)
+ratchet: --admit-from and --admit-new-rules exclude each other; --admit-from admits what the config change adds, new rules included
+exit 1
+ok
+
+## admit-from: --admit-from next to --files is refused
+$ aletha ratchet check --eslint-json admit-after.json --files src/a.js --admit-from admit-before.json   (cwd: temp copy)
+ratchet: --admit-from and --files exclude each other; --files judges the listed files against their own baseline entries
+exit 1
+ok
+
+## admit-from: --admit-from next to --init is refused
+$ aletha ratchet update --eslint-json admit-after.json --init --admit-from admit-before.json   (cwd: temp copy)
+ratchet: --admit-from and --init exclude each other; --init records every count
+exit 1
+ok
+
+## admit-from: --admit-from next to --measure is refused
+$ aletha ratchet update --eslint-json admit-after.json --measure --admit-from admit-before.json   (cwd: temp copy)
+ratchet: --admit-from and --measure exclude each other; admit the config change first, then write the measured values
 exit 1
 ok
 
@@ -456,6 +494,23 @@ ok
 $ aletha ratchet update --eslint-json admit-after.json --sarif sarif-two.json --admit-from admit-before.json   (cwd: temp copy)
 ratchet: --admit-from and --sarif exclude each other; the previous config's run covers ESLint only, so every SARIF count would look added
 exit 1
+ok
+
+## admit-from: an --admit-from report that is no valid ESLint JSON is refused
+$ aletha ratchet update --eslint-json admit-after.json --admit-from empty.json   (cwd: temp copy)
+eslint json invalid: empty.json
+  (root): lists no linted file; run eslint with -f json over the files the baseline covers
+exit 1
+ok
+
+## admit-from: an --admit-from report naming a file outside the tree is refused
+$ aletha ratchet update --eslint-json admit-after.json --admit-from outside.json   (cwd: temp copy)
+eslint json invalid: outside.json: file(s) outside the working directory; run aletha from the directory ESLint ran in
+  "/elsewhere/x.js"
+exit 1
+ok
+
+## admit-from: no refusal touched the baseline
 ok
 
 drive ratchet: ok

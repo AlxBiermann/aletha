@@ -87,8 +87,8 @@
       "expectOutput": "--admit-from",
       "exitCode": 0,
       "transcript": ".aletha/evidence/781/P8.txt",
-      "sourceHash": "6645bb12cbbd0be547b483ba8e22659b9f6f0d78a8b0f41433fad019926e25b0",
-      "changeHash": "0ca9670616b43158a13dfec3ee66a19c1e970474c859042c1b68b1d7828b51bc"
+      "sourceHash": "e92072429cc72b17facbd2a3ddc0abc9d932e955155929f48d0529c50d7aa646",
+      "changeHash": "5c2f083bcd1db70438bf25806220fb30ea576015f6c493a647ef6a7982ed3d66"
     }
   ]
 }
