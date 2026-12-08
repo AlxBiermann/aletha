@@ -1,0 +1,6 @@
+stack: none (no package.json)
+package manager: none (no package.json)
+typescript: no
+build tools: cargo (Cargo.toml)
+harness: none
+ci: none
