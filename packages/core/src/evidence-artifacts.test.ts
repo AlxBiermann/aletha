@@ -213,6 +213,10 @@ describe("fileRefusal", () => {
     [{ kind: "symlink" }, "a symbolic link"],
     [{ kind: "other" }, "which is not a regular file"],
     [{ kind: "outside" }, "which resolves outside the repository"],
+    [
+      { kind: "evidence" },
+      "which resolves through a symbolic link inside the evidence folder .aletha/evidence/",
+    ],
     [{ kind: "file", bytes: ARTIFACT_MAX_BYTES + 1 }, "25.0 MiB, over the limit of 25 MiB"],
   ] as const)("refuses %j: %s", (state, cause) => {
     const text = fileRefusal("P1", video, state);
@@ -234,6 +238,10 @@ describe("chapterFileRefusal", () => {
     [{ kind: "symlink" }, `but its chapter file ${file} is a symbolic link`],
     [{ kind: "other" }, `but its chapter file ${file} is not a regular file`],
     [{ kind: "outside" }, `but its chapter file ${file} resolves outside the repository`],
+    [
+      { kind: "evidence" },
+      `but its chapter file ${file} resolves through a symbolic link inside the evidence folder .aletha/evidence/`,
+    ],
     [{ kind: "file", bytes: ARTIFACT_MAX_BYTES + 1 }, "is 25.0 MiB, over the limit of 25 MiB"],
   ] as const)("refuses %j", (state, cause) => {
     const text = chapterFileRefusal("P1", path, state);

@@ -157,7 +157,12 @@
   system may ignore case: the bundle folder holds only the record and its transcripts, and media
   there would sit next to the transcripts they are judged by. Its fix names
   `.aletha/.cache/drive/`, where `aletha drive web` writes by default. A path that only reaches
-  the folder through `..` is refused for its `..` segment, which is checked first.
+  the folder through `..` is refused for its `..` segment, which is checked first. A path that
+  reaches it through a symlinked directory (`media/ev` → `../.aletha/evidence/media`, or a link to
+  `.aletha`) is refused once the file is found: the file system half (`fileState` in
+  `packages/cli/src/evidence/artifacts.ts`) reports a regular file whose real path, relative to the
+  repository's, lies in the folder as the state `evidence`, which `fileRefusal` and
+  `chapterFileRefusal` refuse with the same fix and `evidence page` refuses at build time too.
 - **Evidence page in CI (#241, V-5).** After the evidence re-run, whose proofs wrote their media
   again at the registered paths, `gate-exec`'s step `Evidence page` runs
   `node packages/cli/src/bin.ts evidence page` (#240) wherever the job runs (pull requests and

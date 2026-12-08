@@ -10,10 +10,13 @@ one line that names the evidence folder and tells the proof to write under
 
 - `evidence artifacts` refuses a printed path inside `.aletha/evidence/`, exit 1, `evidence.json`
   unchanged; a path that reaches the folder only through `..` keeps its `..` refusal.
+- A printed path that reaches `.aletha/evidence/` through a symlinked directory (for example
+  `media/ev` → `../.aletha/evidence/media`, or a link to `.aletha`) is refused once the file is
+  found, by its real path; `evidence page` refuses such a stored path too.
 - A path under `.aletha/.cache/drive/` or a look-alike such as `.aletha/evidence-media/` is still
   registered.
 - `docs/architecture/evidence.md` lists the path refusals; the `evidence` feature map and its
-  driver show the new one.
+  driver show both new ones.
 
 ## After merge
 
@@ -21,8 +24,9 @@ none
 
 ## Risks and deviations
 
-- The check reads the printed path only: a symlinked directory inside the repository that points
-  into `.aletha/evidence/` is not caught by it (no ticket asked for that).
+- Scope grew in review by `packages/cli/src/evidence/artifacts.ts`, `packages/core/src/evidence-page.ts`,
+  `packages/core/src/index.ts` and two CLI test files, to catch the symlinked-directory route
+  (noted in the issue's Scope).
 
 ## Untested until merge
 

@@ -503,10 +503,15 @@ function expectArtifactsRefused(repo, { id, claim, command, label, refusal }) {
   console.log("evidence.json: unchanged by the refusal\n");
 }
 
+const EVIDENCE_FOLDER_REFUSAL =
+  "the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder";
+
 /**
- * A proof that prints `screenshot-1.png` is refused, and so is one that prints a path inside the
- * evidence folder (`./.aletha/evidence/1/home.png`, normalised first; refused before the file
- * is looked for, so it need not exist); each leaves `evidence.json` as it was.
+ * A proof that prints `screenshot-1.png` is refused; so is one that prints a path inside the
+ * evidence folder in mixed case (`./.Aletha/Evidence/1/home.png`, normalised first; refused
+ * before the file is looked for, so it need not exist), and one whose path reaches the folder
+ * through a symlinked directory (`media/ev` → `../.aletha/evidence/media`, outside any bundle
+ * folder); each leaves `evidence.json` as it was.
  */
 function expectArtifactRefusals(repo) {
   expectArtifactsRefused(repo, {
@@ -519,10 +524,17 @@ function expectArtifactRefusals(repo) {
   expectArtifactsRefused(repo, {
     id: "P4",
     claim: "prints a path in the evidence folder",
-    command: "echo 'artifact: screenshot ./.aletha/evidence/1/home.png'",
-    label: "artifacts refuses a path inside the evidence folder",
-    refusal:
-      "P4 prints ./.aletha/evidence/1/home.png, inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder",
+    command: "echo 'artifact: screenshot ./.Aletha/Evidence/1/home.png'",
+    label: "artifacts refuses a path inside the evidence folder, in any case",
+    refusal: `P4 prints ./.Aletha/Evidence/1/home.png, inside ${EVIDENCE_FOLDER_REFUSAL}`,
+  });
+  expectArtifactsRefused(repo, {
+    id: "P5",
+    claim: "prints a path that reaches the evidence folder through a symlink",
+    command:
+      "mkdir -p .aletha/evidence/media && printf x > .aletha/evidence/media/home.png && ln -sfn ../.aletha/evidence/media media/ev && echo 'artifact: screenshot media/ev/home.png'",
+    label: "artifacts refuses a path that resolves into the evidence folder through a symlink",
+    refusal: `P5 prints screenshot media/ev/home.png, which resolves through a symbolic link inside ${EVIDENCE_FOLDER_REFUSAL}`,
   });
 }
 
