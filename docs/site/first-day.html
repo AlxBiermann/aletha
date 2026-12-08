@@ -152,7 +152,8 @@
                 <tr>
                   <td data-label="Line"><code>typescript</code></td>
                   <td data-label="How it is decided">
-                    A dependency <code>typescript</code>, else a root <code>tsconfig.json</code>
+                    A dependency <code>typescript</code>, else a root <code>tsconfig.json</code>;
+                    <code>no</code> without a <code>package.json</code>
                   </td>
                 </tr>
                 <tr>
@@ -245,7 +246,8 @@
             <li>
               <strong>Detect</strong> the repository and print the six lines. A root without
               <code>package.json</code> stops here: <code>init</code> sets up JavaScript and
-              TypeScript repositories, so after the six lines it prints
+              TypeScript repositories, so unless detection refuses the root, after the six lines it
+              prints
               <code
                 >init: no package.json at the root: init detects the build tools above but does not
                 set them up yet; …</code

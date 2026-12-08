@@ -10,12 +10,16 @@ empty folder.
 
 ## Changes
 
-- Install (pre-release): the `init detect` example has the `build tools: none` line, and the text
-  says six lines, with a bare value where no fact backs it.
+- Install (pre-release): the `init detect` example has the `build tools: none` line. The text says
+  six lines, with a bare value where no fact backs it, or one line naming the fix where the facts
+  decide nothing.
 - First day: the example and the intro say six lines, and the line table has a `build tools` row
   naming each tool with the files it is detected from.
-- First day: the `stack` and `package manager` rows say `none` when there is no `package.json`.
-  A second example shows a Cargo root, and the text covers a JavaScript root with a `go.mod`.
+- First day: the `stack`, `package manager` and `typescript` rows say `none` or `no` when there is
+  no `package.json`. A second example shows a Cargo root, and the text covers a JavaScript root with
+  a `go.mod`.
+- CLI reference: the `init detect` entry names build tools, and its example shows the six lines this
+  repository prints today.
 - First day: the refusal list names "no manifest init knows" in place of "no `package.json`", and
   adds `uv.lock` next to `poetry.lock` without `package.json`.
 - First day: `aletha init`'s detect step prints the six lines and stops on a root without
@@ -27,7 +31,8 @@ none
 
 ## Risks and deviations
 
-none
+`docs/site/cli.html` was not in the ticket's Scope; the review found the same five-line example
+there, so it was added to Scope and updated here.
 
 ## Untested until merge
 

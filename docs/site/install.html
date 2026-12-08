@@ -201,10 +201,12 @@ exec node "$BIN" "$@"</code></pre>
 <span class="out">ci: none</span></code></pre>
           <p>
             The values above are an example; yours describe your repository.
-            <code>init detect</code> always prints these six lines, each value with the fact it
-            rests on in brackets; a value without one, such as <code>build tools: none</code>, is
-            bare. <a href="first-day.html">First day with <code>aletha init</code></a> explains what
-            each line means.
+            <code>init detect</code> prints these six lines, each value with the fact it rests on in
+            brackets; a value without one, such as <code>build tools: none</code>, is bare. Where
+            the facts decide nothing, such as in a folder with no manifest, it prints one line that
+            names the fix instead.
+            <a href="first-day.html">First day with <code>aletha init</code></a>
+            explains what each line means.
           </p>
         </section>
 

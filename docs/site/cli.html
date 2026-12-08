@@ -476,17 +476,18 @@
             <dt><code>detect</code></dt>
             <dd>
               <p>
-                Names the stack, package manager, TypeScript, harnesses and CI, each with the fact
-                it rests on; writes nothing.
+                Names the stack, package manager, TypeScript, build tools, harnesses and CI, each
+                with the fact it rests on; writes nothing.
               </p>
               <p>Options: <code>--root</code>.</p>
             </dd>
           </dl>
-          <p>Output in the Aletha repository on 2026-12-03:</p>
+          <p>Output in the Aletha repository on 2026-12-08:</p>
           <pre class="term-block"><code><span class="prompt">$</span> aletha init detect
 <span class="out">stack: node (no dependency electron, next, or vite with react)
 package manager: pnpm (packageManager pnpm@11.25.0)
 typescript: yes (dependency typescript)
+build tools: none
 harness: claude, omp (.claude, .omp)
 ci: github-actions (.github/workflows/audit.yml)</span></code></pre>
 
