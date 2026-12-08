@@ -55,20 +55,28 @@ function assistantContent(entry: unknown): unknown[] {
   return role === "assistant" && Array.isArray(content) ? (content as unknown[]) : [];
 }
 
+/** The next chunk of the file open as `fd`, in a buffer of its own; empty at the end. */
+function readChunk(fd: number): Buffer {
+  const buffer = Buffer.alloc(CHUNK_BYTES);
+  return buffer.subarray(0, readSync(fd, buffer));
+}
+
 /** The lines of `file`, read a chunk at a time; stopping early leaves the rest unread. */
 function* lines(file: string): Generator<string> {
   const fd = openSync(file, "r");
   try {
-    const buffer = Buffer.alloc(CHUNK_BYTES);
-    let rest = Buffer.alloc(0);
-    for (let read = readSync(fd, buffer); read > 0; read = readSync(fd, buffer)) {
-      rest = Buffer.concat([rest, buffer.subarray(0, read)]);
-      for (let end = rest.indexOf(10); end >= 0; end = rest.indexOf(10)) {
-        yield rest.toString("utf8", 0, end);
-        rest = rest.subarray(end + 1);
+    let pending: Buffer[] = [];
+    for (let chunk = readChunk(fd); chunk.length > 0; chunk = readChunk(fd)) {
+      let start = 0;
+      for (let end = chunk.indexOf(10); end >= 0; end = chunk.indexOf(10, start)) {
+        yield Buffer.concat([...pending, chunk.subarray(start, end)]).toString("utf8");
+        pending = [];
+        start = end + 1;
       }
+      pending.push(chunk.subarray(start));
     }
-    if (rest.length > 0) yield rest.toString("utf8");
+    const last = Buffer.concat(pending);
+    if (last.length > 0) yield last.toString("utf8");
   } finally {
     closeSync(fd);
   }
@@ -100,12 +108,15 @@ function earliest(args: string, trees: readonly Named[]): string | null {
 }
 
 /**
- * Where a subagent that ran in the work tree `cwd` worked: the work tree other than `cwd` that its
- * first tool call naming one names, or `cwd` when no call names another work tree.
+ * Where a subagent that ran in the work tree `cwd` worked: the work tree that its first tool call
+ * naming a candidate names, or `cwd` when no call names one. Candidates are the work trees other
+ * than `cwd`; for a subagent that ran in a linked worktree, the main checkout (`worktrees[0]`, as
+ * `git worktree list` puts it first) is none either: reading its files is no work in it.
  */
 function workedIn(file: string, cwd: string, worktrees: readonly string[]): string {
+  const main = worktrees[0];
   const others = worktrees
-    .filter((tree) => tree !== cwd)
+    .filter((tree) => tree !== cwd && (cwd === main || tree !== main))
     .map((tree) => ({ tree, at: position(tree) }));
   for (const args of toolCallArguments(file)) {
     const named = earliest(args, others);

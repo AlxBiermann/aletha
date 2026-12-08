@@ -145,7 +145,8 @@ describe("aletha usage record with omp subagent sessions", () => {
       const { home, main, root } = layout();
       ompSession(home, `${PARENT}/Work7.jsonl`, "s-work7", {
         cwd: main,
-        calls: ["/tmp/scratch", main, `${root}/packages`],
+        // A call longer than the chunks the file is read in comes first.
+        calls: [`/tmp/${"x".repeat(200_000)}`, main, `${root}/packages`],
       });
 
       const output = record(root, home);
@@ -169,10 +170,14 @@ describe("aletha usage record with omp subagent sessions", () => {
   );
 
   it("counts a subagent session that ran in this work tree at any depth", SLOW, () => {
-    const { home, root } = layout();
+    const { home, main, root } = layout();
     const folder = "-aletha-worktrees-7/2026-12-08T09-00-00-000Z_s-author";
     ompSession(home, `${folder}/Review.jsonl`, "s-review", { cwd: root });
-    ompSession(home, `${folder}/Review/Review.Probe.jsonl`, "s-probe", { cwd: root });
+    // Reading the main checkout's files is no work there.
+    ompSession(home, `${folder}/Review/Review.Probe.jsonl`, "s-probe", {
+      cwd: root,
+      calls: [`${main}/AGENTS.md`],
+    });
 
     expect(record(root, home)).toMatchObject({ exitCode: 0, stderr: "" });
     expect(sessionsOf(readFileSync(join(root, BUNDLE_USAGE), "utf8")).sort()).toEqual([
@@ -198,7 +203,7 @@ describe("aletha usage record with omp subagent sessions", () => {
     // The control: a subagent of ticket 74's worktree whose first named work tree is this one.
     ompSession(home, "-aletha-worktrees-74/s-74/Helper.jsonl", "s-control", {
       cwd: other,
-      calls: ["/tmp/scratch", `${root}/src`, main],
+      calls: ["/tmp/scratch", `${main}/AGENTS.md`, `${root}/src`],
     });
 
     expect(record(root, home)).toMatchObject({ exitCode: 0, stderr: "" });
