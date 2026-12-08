@@ -1,6 +1,6 @@
 // The expected files of tools/setup/github.mjs and their validation: `.github/ruleset-main.json`
-// (parsed by tools/lib/ruleset.mjs) and `.github/repo-settings.json` (repository, Actions, Actions
-// policy and Pages settings).
+// (parsed by tools/lib/ruleset.mjs) and `.github/repo-settings.json` (repository, Actions, fork pull
+// request approval, Actions policy and Pages settings).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXPECTED_RULESET_FILE, expectedRulesetFromText } from "../lib/ruleset.mjs";
@@ -24,6 +24,17 @@ const SETTINGS_SHAPE = {
   actions: {
     default_workflow_permissions: ["read", "write"],
     can_approve_pull_request_reviews: "boolean",
+  },
+  // Which fork pull requests wait for a maintainer's approval before their workflows run (#737), in
+  // the values of https://docs.github.com/en/rest/actions/permissions ("Set fork PR contributor
+  // approval permissions for a repository"): the repository is public, so every external
+  // contributor's waits.
+  fork_pr_approval: {
+    approval_policy: [
+      "first_time_contributors_new_to_github",
+      "first_time_contributors",
+      "all_external_contributors",
+    ],
   },
   // The repository Actions policy found by its name (#660), in the body shape of
   // https://docs.github.com/en/rest/actions/policies: since the repository is public, GitHub's
