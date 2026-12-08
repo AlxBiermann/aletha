@@ -1,5 +1,5 @@
 // Driver of features/gate-workflow.md: `aletha gate workflow`. Contract: ../SKILL.md.
-import { rmSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   DriveFailure,
@@ -11,13 +11,16 @@ import {
 } from "../scripts/drive.mjs";
 
 // The command reads no file but the names in `--root`: a Go root, a Gradle root with
-// `.java-version`, a Cargo root with `Cargo.lock` and one without, a Composer root with
-// `.php-version` and `composer.lock` (and a copy without either), a root with no build tool, and
-// one whose two Python lockfiles the detection refuses.
+// `.java-version`, a Cargo root with `Cargo.lock` and one without, a uv root, a pip root with
+// `requirements.txt` and `.python-version` (and a copy with `pyproject.toml` alone), a Composer
+// root with `.php-version` and `composer.lock` (and a copy without either), a root with no build
+// tool, and one whose two Python lockfiles the detection refuses.
 export const fixtures = [
   "gate-workflow/go",
   "gate-workflow/gradle",
   "gate-workflow/cargo",
+  "gate-workflow/uv",
+  "gate-workflow/pip",
   "gate-workflow/composer",
   "init/detect/cargo",
   "init/detect/harnesses",
@@ -56,7 +59,7 @@ function jobsApart(args, cwd) {
   ) {
     problems.push("publish reaches the pull request's tree");
   }
-  if (/setup-(?:go|java|php|rust-toolchain)|Install pr\//.test(publish)) {
+  if (/setup-(?:go|java|php|python|rust-toolchain|uv)|Install pr\//.test(publish)) {
     problems.push("publish has a toolchain step");
   }
   console.log("## the job with checks: write never checks out, installs or reads pr/");
@@ -122,6 +125,61 @@ function driveRust(dir) {
       cwd: dir,
       exit: 0,
       includes: [SETUP_RUST, `${INSTALL_PR}${fetch}      - name: Gate, static phase\n`],
+    });
+    jobsApart(args, dir);
+  }
+}
+
+// uv in `judge`, run in `pr/` without its cache, then the locked sync that builds nothing: no
+// source distribution, and no workspace member (uv builds those even under `--no-build`).
+const SETUP_UV =
+  "          node-version: 24\n" +
+  "      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2\n" +
+  "        with:\n          working-directory: pr\n          enable-cache: false\n" +
+  "      - name: Install base/\n";
+const UV_SYNC =
+  "      - name: Install pr/ (uv)\n        working-directory: pr\n" +
+  "        run: uv sync --locked --no-install-workspace --no-build\n";
+
+// Python in `judge`, from `pr/.python-version` only (else 3.x: setup-python would fall back to the
+// runner's system Python), then pip's binary-only install of `requirements.txt`; a
+// `pyproject.toml` alone installs nothing, as its dependencies install only by building it.
+const setupPython = (version) =>
+  "          node-version: 24\n" +
+  "      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n" +
+  `        with:\n          ${version}\n      - name: Install base/\n`;
+const PIP_INSTALL =
+  "      - name: Install pr/ (pip)\n        working-directory: pr\n" +
+  "        run: 'python -m pip install --only-binary :all: -r requirements.txt'\n";
+
+/** `--root` on a uv root and on pip roots: the toolchain in `judge` only, installs that build nothing. */
+function drivePython(dir) {
+  const bare = copyFixture("gate-workflow/pip");
+  for (const name of ["requirements.txt", ".python-version"]) rmSync(join(bare, name));
+  writeFileSync(join(bare, "pyproject.toml"), '[project]\nname = "bare"\nversion = "0.1.0"\n');
+  const cases = [
+    [copyFixture("gate-workflow/uv"), "a uv root syncs uv.lock in pr/", SETUP_UV, UV_SYNC],
+    [
+      copyFixture("gate-workflow/pip"),
+      "a pip root takes .python-version and installs requirements.txt binaries only",
+      setupPython("python-version-file: pr/.python-version"),
+      PIP_INSTALL,
+    ],
+    [
+      bare,
+      "a pyproject.toml alone takes 3.x and installs nothing",
+      setupPython("python-version: 3.x"),
+      "",
+    ],
+  ];
+  for (const [root, what, setup, install] of cases) {
+    const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL, "--root", root];
+    expectRun({
+      label: `--root: ${what}, after its setup step`,
+      args,
+      cwd: dir,
+      exit: 0,
+      includes: [setup, `${INSTALL_PR}${install}      - name: Gate, static phase\n`],
     });
     jobsApart(args, dir);
   }
@@ -279,6 +337,7 @@ export default function drive() {
   });
   driveJdk(dir);
   driveRust(dir);
+  drivePython(dir);
   driveComposer(dir);
   driveRoot(dir);
 }

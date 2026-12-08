@@ -146,11 +146,26 @@ const JDK: Toolchain = {
 };
 
 /**
- * One row per build tool, in the order of the build tool table of `init-detect.ts`; null: no
- * toolchain steps yet. A setup action's cache would be written from the pull request's tree
- * (zizmor `cache-poisoning`), so a row turns off every cache its action makes by default.
+ * Poetry and pip share Python. The version comes from `.python-version` only: setup-python reads a
+ * `.tool-versions` without a python line, or a `pyproject.toml` without a range it can read, as no
+ * version and falls back to the runner's system Python, where `pip install` is refused (PEP 668).
+ * `actions/setup-python` caches only when its `cache` input is set.
  */
-const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain | null>> = {
+const PYTHON: Omit<Toolchain, "install"> = {
+  action: "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0",
+  with: (entries) => [
+    entries.has(".python-version")
+      ? "python-version-file: pr/.python-version"
+      : "python-version: 3.x",
+  ],
+};
+
+/**
+ * One row per build tool, in the order of the build tool table of `init-detect.ts`. A setup
+ * action's cache would be written from the pull request's tree (zizmor `cache-poisoning`), so a
+ * row turns off every cache its action makes by default.
+ */
+const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain>> = {
   maven: JDK,
   gradle: JDK,
   cargo: {
@@ -165,9 +180,34 @@ const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain | null>> = {
     with: () => ["rust-src-dir: pr", "cache: false"],
     install: (entries) => (entries.has("Cargo.lock") ? "cargo fetch --locked" : null),
   },
-  uv: null,
-  poetry: null,
-  pip: null,
+  uv: {
+    // uv's version comes from `pr/uv.toml` or `pr/pyproject.toml` (`required-version`), else
+    // latest; Python from `.python-version` or `requires-python`. `--no-build` refuses every source
+    // distribution, path and Git dependency, but uv builds workspace members even then:
+    // `--no-install-workspace` (not `--no-install-project`) leaves them out. `--locked` refuses a
+    // `uv.lock` that does not match `pyproject.toml` instead of writing it.
+    action: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
+    with: () => ["working-directory: pr", "enable-cache: false"],
+    install: () => "uv sync --locked --no-install-workspace --no-build",
+  },
+  poetry: {
+    // The environment outranks a `poetry.toml` in the tree, whose `installer.no-binary` naming a
+    // package would otherwise make Poetry build its sdist despite `only-binary`. Poetry builds
+    // path, Git and URL dependencies whatever the policy: `--no-directory` keeps path dependencies,
+    // which come from the pull request's tree, out. An outdated `poetry.lock` fails the install.
+    ...PYTHON,
+    install: () =>
+      "pipx install poetry==2.5.2 && POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction",
+  },
+  pip: {
+    // A `pyproject.toml` alone installs its dependencies only by building the project. pip builds
+    // what `requirements.txt` names as a path, an editable, a VCS URL or under `--no-binary`.
+    ...PYTHON,
+    install: (entries) =>
+      entries.has("requirements.txt")
+        ? "python -m pip install --only-binary :all: -r requirements.txt"
+        : null,
+  },
   composer: {
     // The version comes from `pr/.php-version` when the root has one; without it the action reads
     // `COMPOSER_PROJECT_DIR`'s `composer.lock` (`platform-overrides.php`), then its
@@ -241,7 +281,6 @@ function toolchainSteps(
   const installs: string[] = [];
   for (const tool of KNOWN_BUILD_TOOLS.filter((name) => buildTools.includes(name))) {
     const row = TOOLCHAINS[tool];
-    if (row === null) continue;
     if (!actions.has(row.action)) {
       actions.add(row.action);
       setups.push(...setupStep(row, entries));
