@@ -33,6 +33,17 @@
       "transcript": ".aletha/evidence/734/P3.txt",
       "sourceHash": "e78d51b13529eacde16160ebaebaae193cfb8c8c43289df5b1b6436a8f479b75",
       "changeHash": "967c21831bb6f970cf16cb6c0ada486ae97393f8a514c4fd590f5c551877adf7"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static is green; gate:agents-md resolves hook:start to the wired entries of both harnesses",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^✔ agents-md$[\\s\\S]*gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/734/P4.txt",
+      "sourceHash": "e78d51b13529eacde16160ebaebaae193cfb8c8c43289df5b1b6436a8f479b75",
+      "changeHash": "967c21831bb6f970cf16cb6c0ada486ae97393f8a514c4fd590f5c551877adf7"
     }
   ]
 }
