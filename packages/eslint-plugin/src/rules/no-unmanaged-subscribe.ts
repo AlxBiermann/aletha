@@ -153,13 +153,15 @@ function isTornDown(receiver: Node, teardown: Set<object>, kind: SetupKind): boo
   return last.arguments.length > 0 || kind === "injection";
 }
 
+/** A field initializer runs at setup unless it is static or holds an event handler function. */
+function fieldKind(field: Field, via: Node): SetupKind | undefined {
+  const runs = !field.static && field.value === via && !FUNCTIONS.has(via.type);
+  return runs ? "injection" : undefined;
+}
+
 /** The kind of setup code a class member runs, with `via` its child on the way; none if none. */
 function setupKind(member: Node, via: Node): SetupKind | undefined {
-  if (FIELDS.has(member.type)) {
-    const field = member as unknown as Field;
-    const runs = !field.static && field.value === via && !FUNCTIONS.has(via.type);
-    return runs ? "injection" : undefined;
-  }
+  if (FIELDS.has(member.type)) return fieldKind(member as unknown as Field, via);
   if (member.type !== "MethodDefinition" || member.static || member.value !== via) return undefined;
   if (member.kind === "constructor") return "injection";
   const name = staticName(member.key, member.computed);
@@ -176,7 +178,7 @@ function setupOf(node: Node): Setup | undefined {
     member = member.parent;
   }
   const kind = member === null ? undefined : setupKind(member, via);
-  const owner = member?.parent?.parent;
+  const owner = member?.parent?.parent ?? undefined;
   return kind === undefined || owner === undefined ? undefined : { owner, kind };
 }
 
