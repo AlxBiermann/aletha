@@ -99,6 +99,13 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     `ship: outside Scope not checked: …` says so. It is a report only: `ship` never refuses for
     it, and the merge path stays decided by
     the diff (`protected-paths`, `agentPaths`), never by the Scope.
+- **Owner's answers** (#736, #673). `node tools/ticket.mjs answers <N>` prints the comments on
+  issue `<N>` whose author is `codeOwner` in `.aletha/policy.json` (login compared without case),
+  oldest first, each as `--- @<login> <createdAt>` and its body, from one
+  `gh issue view --json …,comments` as the agent identity; without one it prints
+  `answers: no comment by @<codeOwner> on #<N>`, and without `codeOwner` it refuses. It filters
+  because on a public repository anyone can comment, also under `block`'s "Answer here": a
+  stranger's comment, or the App's quoting the owner, must not reach an agent as an instruction.
 - **Blocker states** (#421). `next` and `start` judge a ticket's `## Blocked by` from the tracker
   items they read anyway: a blocker the tracker holds counts by its item's `state`, and only one
   it does not hold is read with `gh issue view <n> --json state` (once per process). Closed and
