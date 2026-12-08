@@ -79,7 +79,7 @@ const read = (dir: string, path: string): string => readFileSync(join(dir, path)
 
 /** The path and count lines of a run: between the five detection lines and `next:`, without `hooks:`. */
 function report(out: readonly string[]): string[] {
-  return out.slice(5, out.indexOf("next:")).filter((line) => !line.startsWith("hooks: "));
+  return out.slice(6, out.indexOf("next:")).filter((line) => !line.startsWith("hooks: "));
 }
 
 /** The `hooks:` lines of a run: which hooks each wired harness's file holds. */
@@ -102,10 +102,11 @@ describe("aletha init on a repository without any of its files", () => {
   it("prints the detection, then one line per path, the counts and the next steps", () => {
     expect(first.err).toEqual([]);
     expect(first.code).toBe(0);
-    expect(first.out.slice(0, 5)).toEqual([
+    expect(first.out.slice(0, 6)).toEqual([
       "stack: next (dependency next)",
       "package manager: npm (no packageManager field, no lockfile)",
       "typescript: no",
+      "build tools: none",
       "harness: none",
       "ci: none",
     ]);
@@ -251,7 +252,7 @@ describe("aletha init on a repository that has some of the files", () => {
     const dir = mkdtempSync(join(SCRATCH, "hooks-"));
     cpSync(FIXTURE, dir, { recursive: true });
     const result = runInit({ root: dir, repo: "acme/shop" });
-    expect(result.out[3]).toBe("harness: claude (.claude)");
+    expect(result.out[4]).toBe("harness: claude (.claude)");
     expect(report(result.out)).toContain("updated: .claude/settings.json");
     expect(report(result.out).at(-1)).toBe("init: 8 created, 1 updated, 0 kept");
     const settings = JSON.parse(read(dir, ".claude/settings.json")) as {

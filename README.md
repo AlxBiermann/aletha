@@ -141,7 +141,8 @@ command -v aletha
 ```
 
 In another repository, `aletha --version` prints `0.1.0` today, and `aletha init detect` prints
-five lines and writes nothing: `stack:`, `package manager:`, `typescript:`, `harness:` and `ci:`,
+six lines and writes nothing: `stack:`, `package manager:`, `typescript:`, `build tools:`,
+`harness:` and `ci:`,
 each with its value and the fact it rests on, such as
 `package manager: pnpm (packageManager pnpm@11.25.0)`.
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PACKAGE_MANAGERS, detectRepo, detectionLines, onOneLine } from "./index.ts";
-import type { RepoDetection, RepoFacts } from "./index.ts";
+import type { RepoDetection, RepoDetectionWithoutPackageJson, RepoFacts } from "./index.ts";
 
 /** Facts of a root holding `entries` and a `package.json` with the content `json`. */
 function facts(
@@ -11,12 +11,26 @@ function facts(
   return { entries: ["package.json", ...entries], workflows, packageJson: { json } };
 }
 
-/** The detection of `input`; fails the test when it has problems. */
-function detected(input: RepoFacts): RepoDetection {
+/** The detection of `input`, with or without package.json; fails the test on problems. */
+function detectedRoot(input: RepoFacts): RepoDetection | RepoDetectionWithoutPackageJson {
   const result = detectRepo(input);
   if ("problems" in result) throw new Error(result.problems.join("\n"));
   return result.detection;
 }
+
+/** The detection of a root with package.json; fails the test when it has problems. */
+function detected(input: RepoFacts): RepoDetection {
+  const detection = detectedRoot(input);
+  if (!detection.packageJson) throw new Error("detected as a root without package.json");
+  return detection;
+}
+
+/** Facts of a root holding `entries` and no `package.json`. */
+const bare = (entries: readonly string[]): RepoFacts => ({
+  entries,
+  workflows: [],
+  packageJson: null,
+});
 
 /** The problems of `input`; none when it is detected. */
 function problems(input: RepoFacts): readonly string[] {
@@ -233,10 +247,9 @@ describe("detectRepo: ci", () => {
 });
 
 describe("detectRepo: problems", () => {
-  it("refuses a root without package.json, whatever else it holds", () => {
-    const input = { entries: ["yarn.lock", "package-lock.json"], workflows: [], packageJson: null };
-    expect(problems(input)).toEqual([
-      "no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json",
+  it("refuses a root with no manifest init knows, naming every manifest it knows", () => {
+    expect(problems(bare(["yarn.lock", "package-lock.json", "uv.lock", "README.md"]))).toEqual([
+      "no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json and go.mod; run it in the folder that holds one",
     ]);
   });
 
@@ -323,7 +336,7 @@ describe("detectRepo: problems", () => {
     const lines = results.flatMap((result) =>
       "problems" in result ? result.problems : detectionLines(result.detection),
     );
-    expect(lines).toHaveLength(2 + 2 + 5);
+    expect(lines).toHaveLength(2 + 2 + 6);
     for (const line of lines) expect(line).toBe(onOneLine(line));
   });
 });
@@ -350,6 +363,7 @@ describe("detectRepo: a monorepo root", () => {
       "stack: node (no dependency electron, next, or vite with react)",
       "package manager: pnpm (packageManager pnpm@11.25.0)",
       "typescript: yes (dependency typescript)",
+      "build tools: none",
       "harness: claude, omp (.claude, .omp)",
       "ci: github-actions (.github/workflows/gate.yml)",
     ]);
@@ -357,12 +371,13 @@ describe("detectRepo: a monorepo root", () => {
 });
 
 describe("detectionLines", () => {
-  it("prints five lines, a value without a fact bare", () => {
+  it("prints six lines, a value without a fact bare", () => {
     const json = { packageManager: "pnpm@11.25.0", dependencies: { next: "16.4.6" } };
     expect(detectionLines(detected(facts(json)))).toEqual([
       "stack: next (dependency next)",
       "package manager: pnpm (packageManager pnpm@11.25.0)",
       "typescript: no",
+      "build tools: none",
       "harness: none",
       "ci: none",
     ]);
@@ -370,9 +385,68 @@ describe("detectionLines", () => {
 
   it("lists the harnesses, then their facts in the same order", () => {
     const lines = detectionLines(detected(facts({}, [".cursor", ".claude"], ["ci.yml"])));
-    expect(lines.slice(3)).toEqual([
+    expect(lines.slice(4)).toEqual([
       "harness: claude, cursor (.claude, .cursor)",
       "ci: github-actions (.github/workflows/ci.yml)",
     ]);
+  });
+});
+
+describe("detectRepo: build tools", () => {
+  it.each([
+    ["maven", ["pom.xml"], "pom.xml"],
+    ["gradle", ["build.gradle"], "build.gradle"],
+    ["gradle", ["settings.gradle.kts", "build.gradle.kts"], "build.gradle.kts"],
+    ["gradle", ["settings.gradle"], "settings.gradle"],
+    ["cargo", ["Cargo.toml"], "Cargo.toml"],
+    ["uv", ["pyproject.toml", "uv.lock"], "uv.lock"],
+    ["poetry", ["poetry.lock", "pyproject.toml"], "poetry.lock"],
+    ["pip", ["pyproject.toml", "requirements.txt"], "pyproject.toml"],
+    ["pip", ["requirements.txt"], "requirements.txt"],
+    ["composer", ["composer.json"], "composer.json"],
+    ["go", ["go.mod", "go.sum"], "go.mod"],
+  ])("finds %s by %j, the fact being the first file of its row", (tool, entries, fact) => {
+    expect(detectedRoot(bare(entries)).buildTools).toEqual([{ value: tool, fact }]);
+  });
+
+  it("takes a Python lockfile only next to pyproject.toml", () => {
+    expect(detectedRoot(bare(["uv.lock", "requirements.txt"])).buildTools).toEqual([
+      { value: "pip", fact: "requirements.txt" },
+    ]);
+    expect(problems(bare(["uv.lock", "poetry.lock"]))[0]).toMatch(/^no manifest init knows/);
+  });
+
+  it("lists every tool found by name, then their facts in the same order", () => {
+    const detection = detectedRoot(bare(["pom.xml", "go.mod", "build.gradle.kts", "README.md"]));
+    expect(detectionLines(detection)).toEqual([
+      "stack: none (no package.json)",
+      "package manager: none (no package.json)",
+      "typescript: no",
+      "build tools: go, gradle, maven (go.mod, build.gradle.kts, pom.xml)",
+      "harness: none",
+      "ci: none",
+    ]);
+  });
+
+  it("shows the JavaScript values and the build tools of a root with both", () => {
+    const lines = detectionLines(detected(facts({}, ["package-lock.json", "Cargo.toml"])));
+    expect(lines.slice(1, 4)).toEqual([
+      "package manager: npm (package-lock.json)",
+      "typescript: no",
+      "build tools: cargo (Cargo.toml)",
+    ]);
+  });
+
+  it("is none for a root with package.json alone, whose JavaScript values stay as they were", () => {
+    expect(detected(facts({}, ["yarn.lock", "cargo.toml", "POM.xml"])).buildTools).toEqual([]);
+  });
+
+  it("refuses uv.lock and poetry.lock next to one pyproject.toml, naming both files", () => {
+    const entries = ["poetry.lock", "pyproject.toml", "uv.lock"];
+    const expected = [
+      "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one",
+    ];
+    expect(problems(bare(entries))).toEqual(expected);
+    expect(problems(facts({}, entries))).toEqual(expected);
   });
 });

@@ -59,7 +59,7 @@ function refusedRun(dir: string, others: readonly string[] = []): readonly strin
   const result = runInit({ root: dir, repo: "acme/shop", harness: ALL });
   expect(result.code).toBe(1);
   expect([dir, ...others].map(tree)).toEqual(before);
-  expect(result.out).toHaveLength(5);
+  expect(result.out).toHaveLength(6);
   expect(result.err.at(-1)).toBe("init: nothing was written");
   return result.err.slice(0, -1);
 }
@@ -141,8 +141,30 @@ describe("aletha init: one refusal leaves everything unwritten", () => {
     const result = runInit({ root: dir, repo: "acme/shop" });
     expect(result.code).toBe(1);
     expect(result.out).toEqual([]);
-    expect(result.err[0]).toMatch(/^init: no package\.json at the root: /);
+    expect(result.err[0]).toMatch(/^init: no manifest init knows at the root: /);
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it("refuses a root with no package.json after printing its detection, writing nothing", () => {
+    const dir = mkdtempSync(join(SCRATCH, "cargo-"));
+    writeFileSync(join(dir, "Cargo.toml"), '[package]\nname = "app"\n');
+    const before = tree(dir);
+    const result = runInit({ root: dir, repo: "acme/shop", harness: ALL });
+    expect(result).toEqual({
+      code: 1,
+      out: [
+        "stack: none (no package.json)",
+        "package manager: none (no package.json)",
+        "typescript: no",
+        "build tools: cargo (Cargo.toml)",
+        "harness: none",
+        "ci: none",
+      ],
+      err: [
+        "init: no package.json at the root: init detects the build tools above but does not set them up yet; it sets up JavaScript and TypeScript repositories, run it in the folder that holds the package.json",
+      ],
+    });
+    expect(tree(dir)).toBe(before);
   });
 });
 
@@ -171,7 +193,7 @@ describe("aletha init: writes stay below the root", () => {
     const before = tree(target);
     const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
     expect(result.code).toBe(0);
-    expect(result.out[4]).toBe("ci: none");
+    expect(result.out[5]).toBe("ci: none");
     expect(tree(target)).toBe(before);
   });
 

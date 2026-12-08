@@ -17,6 +17,9 @@ export interface InitResult {
 const refusals = (problems: readonly string[]): string[] =>
   problems.map((problem) => `init: ${problem}`);
 
+const NO_PACKAGE_JSON =
+  "no package.json at the root: init detects the build tools above but does not set them up yet; it sets up JavaScript and TypeScript repositories, run it in the folder that holds the package.json";
+
 function count(actions: readonly Action[], change: Action["change"]): string {
   return `${String(actions.filter((action) => action.change === change).length)} ${change}`;
 }
@@ -34,6 +37,7 @@ export function runInit(options: InitOptions): InitResult {
     return { code: 1, out: [], err: refusals("problems" in detected ? detected.problems : []) };
   }
   const out = detectionLines(detected.detection);
+  if (!detected.detection.packageJson) return { code: 1, out, err: refusals([NO_PACKAGE_JSON]) };
   const resolved = resolveInputs(options, {
     root,
     detection: detected.detection,

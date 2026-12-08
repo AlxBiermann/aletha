@@ -1,5 +1,13 @@
 // Driver of features/init-detect.md: `aletha init detect`. Contract: ../SKILL.md.
-import { cpSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import {
   DriveFailure,
@@ -16,10 +24,21 @@ const REFERENCE = {
 };
 const HARNESSES = "init/detect/harnesses";
 const TWO_LOCKFILES = "init/detect/two-lockfiles";
+const CARGO = "init/detect/cargo";
+const MIXED = "init/detect/mixed";
+const TWO_PYTHON_LOCKS = "init/detect/two-python-locks";
+const NO_MANIFEST = "init/detect/no-manifest";
 /** What an install or a build leaves in a reference fixture; detection does not need it. */
 const UNTRACKED = ["node_modules", "dist", ".next"];
 const NODE = "stack: node (no dependency electron, next, or vite with react)";
-const BARE = ["typescript: no", "harness: none", "ci: none"];
+const BARE = ["typescript: no", "build tools: none", "harness: none", "ci: none"];
+const NO_JAVASCRIPT = [
+  "stack: none (no package.json)",
+  "package manager: none (no package.json)",
+  "typescript: no",
+];
+const MANIFESTS =
+  "package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json and go.mod";
 
 export const fixtures = [
   ...Object.keys(REFERENCE).flatMap((name) => [
@@ -36,6 +55,14 @@ export const fixtures = [
   `${TWO_LOCKFILES}/package.json`,
   `${TWO_LOCKFILES}/package-lock.json`,
   `${TWO_LOCKFILES}/yarn.lock`,
+  `${CARGO}/Cargo.toml`,
+  `${MIXED}/package.json`,
+  `${MIXED}/package-lock.json`,
+  `${MIXED}/pom.xml`,
+  `${TWO_PYTHON_LOCKS}/pyproject.toml`,
+  `${TWO_PYTHON_LOCKS}/uv.lock`,
+  `${TWO_PYTHON_LOCKS}/poetry.lock`,
+  `${NO_MANIFEST}/README.md`,
 ];
 
 const text = (lines) => `${lines.join("\n")}\n`;
@@ -86,6 +113,7 @@ function driveHarnesses(dir) {
       NODE,
       "package manager: npm (package-lock.json)",
       "typescript: no",
+      "build tools: none",
       "harness: claude, codex, cursor, omp (.claude, .codex, .cursor, .omp)",
       "ci: github-actions (.github/workflows/ci.yml)",
     ]),
@@ -127,6 +155,7 @@ function driveTwoLockfiles(dir) {
       NODE,
       "package manager: yarn (packageManager yarn@4.12.0)",
       "typescript: yes (dependency typescript)",
+      "build tools: none",
       "harness: none",
       "ci: none",
     ]),
@@ -152,15 +181,76 @@ function driveTwoLockfiles(dir) {
   });
 }
 
-function driveRefusedRoots() {
-  const dir = makeTempDir();
+function driveCargo(dir) {
+  const before = tree(dir);
   expectExact({
-    label: "a folder without package.json is refused",
+    label: "a Cargo root without package.json is detected, no JavaScript value guessed",
+    args: ["init", "detect"],
+    cwd: dir,
+    exit: 0,
+    out: text([...NO_JAVASCRIPT, "build tools: cargo (Cargo.toml)", "harness: none", "ci: none"]),
+  });
+  if (tree(dir) !== before) throw new DriveFailure("init detect changed the files of its root");
+  writeFileSync(join(dir, "go.mod"), "module example.com/app\n");
+  writeFileSync(join(dir, "build.gradle.kts"), "");
+  expectExact({
+    label: "several build tools are listed by name, their facts in the same order",
+    args: ["init", "detect"],
+    cwd: dir,
+    exit: 0,
+    out: text([
+      ...NO_JAVASCRIPT,
+      "build tools: cargo, go, gradle (Cargo.toml, go.mod, build.gradle.kts)",
+      "harness: none",
+      "ci: none",
+    ]),
+  });
+}
+
+function driveMixed(dir) {
+  expectExact({
+    label: "a root with package.json and pom.xml shows its JavaScript values and maven",
+    args: ["init", "detect"],
+    cwd: dir,
+    exit: 0,
+    out: text([
+      NODE,
+      "package manager: npm (package-lock.json)",
+      "typescript: no",
+      "build tools: maven (pom.xml)",
+      "harness: none",
+      "ci: none",
+    ]),
+  });
+}
+
+function driveTwoPythonLocks(dir) {
+  expectExact({
+    label: "uv.lock with poetry.lock is refused, naming both files",
     args: ["init", "detect"],
     cwd: dir,
     exit: 1,
-    out: "init detect: no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json\n",
+    out: "init detect: uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one\n",
   });
+  rmSync(join(dir, "poetry.lock"));
+  expectExact({
+    label: "the fix the refusal names is accepted: uv by its lockfile",
+    args: ["init", "detect"],
+    cwd: dir,
+    exit: 0,
+    out: text([...NO_JAVASCRIPT, "build tools: uv (uv.lock)", "harness: none", "ci: none"]),
+  });
+}
+
+function driveRefusedRoots(noManifest) {
+  expectExact({
+    label: "a folder with no manifest init knows is refused, naming the manifests",
+    args: ["init", "detect"],
+    cwd: noManifest,
+    exit: 1,
+    out: `init detect: no manifest init knows at the root: init reads ${MANIFESTS}; run it in the folder that holds one\n`,
+  });
+  const dir = makeTempDir();
   expectExact({
     label: "a --root that is no folder is refused",
     args: ["init", "detect", "--root", "missing"],
@@ -185,5 +275,13 @@ export default function drive() {
     driveHarnesses(harnesses);
     driveTwoLockfiles(twoLockfiles);
   });
-  driveRefusedRoots();
+  withFixtures(
+    [CARGO, MIXED, TWO_PYTHON_LOCKS, NO_MANIFEST],
+    (cargo, mixed, twoPythonLocks, noManifest) => {
+      driveCargo(cargo);
+      driveMixed(mixed);
+      driveTwoPythonLocks(twoPythonLocks);
+      driveRefusedRoots(noManifest);
+    },
+  );
 }

@@ -29,11 +29,13 @@ const REFERENCE = {
 };
 const VERIFY_SKILL = "verify-skill/verify-ok";
 const HOOKS = "init/hooks/.claude/settings.json";
+const CARGO = "init/detect/cargo";
 
 export const fixtures = [
   ...Object.keys(REFERENCE).map((name) => `reference/${name}/package.json`),
   `${VERIFY_SKILL}/SKILL.md`,
   HOOKS,
+  `${CARGO}/Cargo.toml`,
 ];
 
 /** What an install or a build leaves in a reference fixture; `init` needs none of it. */
@@ -137,7 +139,7 @@ function driveSetup(name, stack, dir) {
     {
       exit: 0,
       includes: [
-        `${stack}\npackage manager: pnpm (packageManager ${packageManager})\ntypescript: no\nharness: none\nci: none\n`,
+        `${stack}\npackage manager: pnpm (packageManager ${packageManager})\ntypescript: no\nbuild tools: none\nharness: none\nci: none\n`,
         `${CREATED.map((path) => `created: ${path}\n`).join("")}${HOOK_LINES.map((line) => `${line}\n`).join("")}init: ${CREATED.length} created, 0 updated, 0 kept\nnext:\n1. Install eslint, eslint-plugin-aletha as dev dependencies`,
         " ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json\n",
         " verify lint .agents/skills/verify-<app> --require-verified\n",
@@ -412,9 +414,9 @@ function driveRefusals() {
     throw new DriveFailure("the refused run wrote something");
   }
   const bare = makeTempDir();
-  expect("a folder without package.json is refused", ["init", "--repo", "acme/x"], bare, {
+  expect("a folder with no manifest init knows is refused", ["init", "--repo", "acme/x"], bare, {
     exit: 1,
-    includes: ["init: no package.json at the root: "],
+    includes: ["init: no manifest init knows at the root: init reads package.json, pom.xml, "],
   });
   const noRemote = referenceRepo("vite-react");
   expect("without --repo and without a remote it names the flag", ["init"], noRemote, {
@@ -430,8 +432,29 @@ function driveRefusals() {
   if (board.repo !== "acme/shop") throw new DriveFailure(`board.repo is ${board.repo}`);
 }
 
+/** A Cargo root without package.json: its six detection lines, then the refusal; nothing written. */
+function driveCargoRoot() {
+  const dir = makeTempDir();
+  cpSync(join(FIXTURES, CARGO), dir, { recursive: true });
+  const before = listing(dir);
+  expect(
+    "a Cargo root without package.json is detected, then refused",
+    ["init", "--repo", "acme/crate", "--harness", ALL_HARNESSES],
+    dir,
+    {
+      exit: 1,
+      includes: [
+        "stack: none (no package.json)\npackage manager: none (no package.json)\ntypescript: no\nbuild tools: cargo (Cargo.toml)\nharness: none\nci: none\n",
+        "init: no package.json at the root: init detects the build tools above but does not set them up yet; ",
+      ],
+    },
+  );
+  if (listing(dir) !== before) throw new DriveFailure("the refused Cargo run wrote something");
+}
+
 export default function drive() {
   for (const [name, stack] of Object.entries(REFERENCE)) driveReference(name, stack);
   driveExisting();
   driveRefusals();
+  driveCargoRoot();
 }
