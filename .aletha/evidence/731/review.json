@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 731,
+  "reviewer": "omp task Review731",
+  "changedHash": "fd9d9f16708621df1aaf13fb6ebe81626f3a9c4456e115def921dfcc2d591b88",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/fingerprint.ts",
+      "line": 127,
+      "summary": "The cache exclusion depends on pathspec magic, so GIT_LITERAL_PATHSPECS=1 inherited from the harness makes `git status` list nothing and the fingerprint misses every work-tree change; remove the GIT_*_PATHSPECS variables from git's env, or drop the pathspec and filter out records under `.aletha/.cache/` in JS before hashing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/fingerprint.ts",
+      "line": 106,
+      "summary": "An untracked nested repo (`? nested/`) and a dirty submodule hash as a constant `other`, so edits inside them never change the fingerprint (probed: an append to nested/f went undetected), and the doc comment and session-start.md lines 35-37 wrongly say git reports their state; list these as left out in the docs (or hash their own status) and fix the wording.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/session-start.md",
+      "line": 48,
+      "summary": "The Cost section counts only reads per file, but every listed file is hashed in full: a 1 GiB untracked, non-ignored file took 3.5 s per fingerprint, at each session start and later each stop; state that cost scales with the bytes of listed files (or skip unchanged files by size and mtime).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/start.ts",
+      "line": 99,
+      "summary": "mkdirSync and writeFileSync follow a planted symlink at `.aletha/.cache/sessions` (or at the temp name), writing the record outside the work tree (confirmed in /tmp); refuse when the realpath of the sessions folder is not under the root, or lstat it first.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/start.ts",
+      "line": 88,
+      "summary": "An error from the fingerprint (for example EACCES opening a listed file) reaches stderr through error.message with an absolute path, unlike save(), which reports only the code; map it through cause() the same way.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/fingerprint.test.ts",
+      "line": 223,
+      "summary": "The wall-clock check `toBeLessThan(10_000)` makes a proof depend on machine speed; drop it and keep the cost claim in the docs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/start.ts",
+      "line": 70,
+      "summary": "The rule that a record of another session id counts as none lives in the private readRecord, which #732 must repeat; move it into core (for example parseSessionStart(text, session)) so the stop hook reuses it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/fingerprint.ts",
+      "line": 101,
+      "summary": "A staged rename whose new path is under .aletha/.cache/ (git mv a.txt .aletha/.cache/a.txt) drops the whole status entry, original path included, so the deletion of tracked a.txt leaves the fingerprint unchanged (probed: 773e6e5a63dd before and after); filter per path, and for such an entry still hash its original path (absent) and the record.",
+      "resolution": "fixed"
+    }
+  ]
+}

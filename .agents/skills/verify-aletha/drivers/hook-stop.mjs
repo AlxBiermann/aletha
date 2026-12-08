@@ -1,6 +1,16 @@
-// Driver of features/hook-stop.md: `aletha hook stop`. Contract: ../SKILL.md.
+// Driver of features/hook-stop.md: `aletha hook stop` and `aletha hook start`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  appendFileSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   BIN,
@@ -11,6 +21,7 @@ import {
   ROOT,
   git,
   initRepo,
+  makeTempDir,
   withFixtures,
 } from "../scripts/drive.mjs";
 
@@ -557,10 +568,105 @@ function driveUsage(dir) {
   expectUsage(dir, 1, "the same totals add no line");
 }
 
+const SESSIONS = ".aletha/.cache/sessions";
+
+/**
+ * Runs `aletha hook start <args>` from sources in `dir` with `stdin`, prints the transcript, and
+ * fails the drive unless it exits 0 with empty stdout and stderr equal to `err`.
+ */
+function expectStart({ label, args, dir, stdin, err = "" }) {
+  const result = spawnSync(process.execPath, [BIN, "hook", "start", ...args], {
+    cwd: dir,
+    input: stdin,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (result.error) throw result.error;
+  console.log(
+    `## ${label}\n$ printf '${stdin}' | aletha hook start ${args.join(" ")}   (cwd: temp copy)\n` +
+      `${result.stdout}${result.stderr}exit ${result.status}`,
+  );
+  if (result.status !== 0 || result.stdout !== "" || result.stderr !== err) {
+    throw new DriveFailure(
+      `${label}: expected exit 0, empty stdout and stderr ${JSON.stringify(err)}`,
+    );
+  }
+  console.log("ok\n");
+}
+
+/** Prints the session records under `dir` and returns them by file name. */
+function showRecords(dir, label) {
+  const folder = join(dir, SESSIONS);
+  const names = existsSync(folder) ? readdirSync(folder).sort() : [];
+  const records = Object.fromEntries(
+    names.map((name) => [name, readFileSync(join(folder, name), "utf8")]),
+  );
+  const shown = names.map((name) => `${SESSIONS}/${name}\n${records[name].trimEnd()}`);
+  console.log(`## ${label}\n$ cat ${SESSIONS}/*\n${shown.join("\n") || "(no records)"}\n`);
+  return records;
+}
+
+/**
+ * `aletha hook start` (#731): Claude Code's `SessionStart` writes the session's record with the
+ * work tree's fingerprint; the same session started again after an edit (`resume`) keeps it; no
+ * session id, and a directory outside a git work tree, record nothing and say why on stderr.
+ */
+function driveStart(dir) {
+  const args = ["--harness", "claude"];
+  const stdin = (source) =>
+    `{"session_id":"s-start","source":"${source}","hook_event_name":"SessionStart"}`;
+  const file = `${createHash("sha256").update("s-start").digest("hex")}.json`;
+  expectStart({
+    label: "hook start: a new session's first start",
+    args,
+    dir,
+    stdin: stdin("startup"),
+  });
+  const first = showRecords(dir, "hook start: the session's record")[file];
+  const record = JSON.parse(first ?? "null");
+  if (record?.session !== "s-start" || !/^[0-9a-f]{64}$/.test(record.fingerprint ?? "")) {
+    throw new DriveFailure("hook start: no record of s-start with a 64-hex fingerprint");
+  }
+  appendFileSync(join(dir, "red.json"), "\n");
+  expectStart({
+    label: "hook start: the session resumes after an edit",
+    args,
+    dir,
+    stdin: stdin("resume"),
+  });
+  expectStart({
+    label: "hook start: omp switches back to the session",
+    args: ["--harness", "omp"],
+    dir,
+    stdin: '{"session_id":"s-start"}',
+  });
+  const kept = showRecords(dir, "hook start: the first record is kept");
+  if (Object.keys(kept).length !== 1 || kept[file] !== first) {
+    throw new DriveFailure("hook start: the first record was not kept");
+  }
+  expectStart({
+    label: "hook start: stdin without a session id",
+    args,
+    dir,
+    stdin: "{}",
+    err: "hook start: stdin names no session_id; nothing recorded\n",
+  });
+  expectStart({
+    label: "hook start: outside a git work tree",
+    args,
+    dir: makeTempDir(),
+    stdin: stdin("startup"),
+    err: "hook start: the working directory is not in a git work tree; nothing recorded\n",
+  });
+  if (Object.keys(showRecords(dir, "hook start: still one record")).length !== 1) {
+    throw new DriveFailure("hook start: a start without a session id wrote a record");
+  }
+}
+
 export default function drive() {
   const steps = [driveHarnesses, driveRelease, driveRounds, driveAllow, driveFailures, driveNext];
   const more = [driveHandoff, driveCursor, driveCodex, driveSkip, driveBudget, driveUsage];
-  for (const step of [...steps, ...more]) {
+  for (const step of [...steps, ...more, driveStart]) {
     withFixtures([REPO], (dir) => {
       ticketRepo(dir);
       step(dir);

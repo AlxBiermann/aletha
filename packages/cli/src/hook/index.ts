@@ -4,6 +4,8 @@ import { HARNESSES } from "./codecs.ts";
 import type { Harness } from "./codecs.ts";
 import { EDIT_BUDGET_SECONDS, EDIT_HARNESSES, editHook } from "./edit.ts";
 import type { EditHarness } from "./edit.ts";
+import { START_HARNESSES, startHook } from "./start.ts";
+import type { StartHarness } from "./start.ts";
 import { stopHook } from "./stop.ts";
 
 // What `aletha usage record` reuses: the stop hook's recording of a session's token usage.
@@ -62,6 +64,7 @@ export function hookCommand(): Command {
       process.stderr.write(stderr);
     });
   hook.addCommand(editCommand());
+  hook.addCommand(startCommand());
   return hook;
 }
 
@@ -103,6 +106,31 @@ function editCommand(): Command {
       const stdin = await readStdin();
       const { stdout, stderr } = await editHook({ harness, stdin, config, budgetSeconds: budget });
       process.stdout.write(stdout);
+      process.stderr.write(stderr);
+    });
+}
+
+interface StartFlags {
+  readonly harness: StartHarness;
+}
+
+/**
+ * `aletha hook start --harness claude|omp`: records the work tree a session starts on, the first
+ * start of a session id only, for the stop hook. Exit 0 with empty stdout; why nothing was
+ * recorded, if so, on stderr.
+ */
+function startCommand(): Command {
+  return new Command("start")
+    .description(
+      "when a session starts, record the fingerprint of the git work tree under .aletha/.cache/sessions/ (the first start of a session id wins); exit 0, nothing on stdout",
+    )
+    .addOption(
+      new Option("--harness <name>", "the harness calling the hook, which sets the JSON format")
+        .choices(START_HARNESSES)
+        .makeOptionMandatory(),
+    )
+    .action(async ({ harness }: StartFlags) => {
+      const { stderr } = startHook({ harness, stdin: await readStdin() });
       process.stderr.write(stderr);
     });
 }
