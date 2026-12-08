@@ -33,6 +33,7 @@ export * from "./sarif.ts";
 export { CONTEXT_LINES, changeKey, fileHunks, staleReason } from "./change-key.ts";
 export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
+export { gitEnv } from "./git-env.ts";
 export * from "./init-gate.ts";
 export {
   CORRECTIONS_PATH,
