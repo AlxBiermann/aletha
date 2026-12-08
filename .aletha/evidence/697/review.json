@@ -1,10 +1,45 @@
 {
   "schema": 1,
   "issue": 697,
-  "reviewer": "omp eval completion (slow tier, fresh stateless model)",
-  "changedHash": "25d5ea499493c1b2dd8117b439d85b28e3d839ce4355fc25c88302dda73f2fa5",
+  "reviewer": "omp task Review697",
+  "changedHash": "6a0b92a77f1d27c4c62a3f7525c3e7fc37d31fc74e396ccc91c82a2275066cb7",
   "verdict": "approve",
   "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/checks.test.mjs",
+      "line": 310,
+      "summary": "Add a test whose first read is [] and whose later reads show an in_progress run, expecting the Actions-tab refusal (proves the last read decides).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/checks.test.mjs",
+      "line": 324,
+      "summary": "Add a cancelled-only case expecting the Actions-tab refusal (pins the summary's claim).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/checks.mjs",
+      "line": 248,
+      "summary": "A workflow run queued in protected-paths.yml's concurrency group has no job check run yet, so \"no run \u2026 exists\" can be wrong; reword the cause to name check runs precisely (e.g. \"no check run of protected-paths exists on <sha> after 15 min\") and keep the close/reopen advice.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/checks.mjs",
+      "line": 250,
+      "summary": "Name the PR number in the close-and-reopen advice.",
+      "resolution": "wontfix: the PR number needs ship-merge.mjs, outside the ticket's Scope"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/checks.test.mjs",
+      "line": 327,
+      "summary": "Add expect(error).not.toBeInstanceOf(ArmedRefusal) to the in-progress test.",
+      "resolution": "fixed"
+    },
     {
       "severity": "minor",
       "file": "tools/ticket/checks.mjs",
