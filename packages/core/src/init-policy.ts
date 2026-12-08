@@ -99,6 +99,14 @@ export const INITIAL_PROTECTED_PATHS: readonly string[] = [
   "**/go.work",
   "**/go.work.sum",
   "**/.golangci.*",
+  // Toolchain version files: they pick the compiler and runtime the gate's checks run on (#714).
+  // `.nvmrc` and `.node-version` stay off: the workflow pins Node itself and reads neither.
+  "**/.java-version",
+  "**/.sdkmanrc",
+  "**/.tool-versions",
+  "**/.python-version",
+  "**/.php-version",
+  "**/.go-version",
   // What an agent is told, and who owns what.
   "**/AGENTS.md",
   "**/CLAUDE.md",

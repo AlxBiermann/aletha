@@ -17,7 +17,7 @@ covers:
   - "packages/cli/src/verify-skill/target*"
   - "packages/core/src/verify-skill*"
   - "fixtures/verify-skill/**"
-last_verified: 2026-12-07
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -41,7 +41,8 @@ status: verified
   (exit 1). A doctor failure never launches; an unknown feature is refused naming the known ones.
 - All three take `--skill <dir>` (default: the root's only `.agents/skills/verify-*/` folder; none
   or several are refused) and `--root <dir>` (default: the working directory) and refuse a skill
-  with `aletha verify lint` findings. `doctor` and `drive` take `--timeout <seconds>` (default
+  with `aletha verify lint` findings (a protected name such as `.tool-versions` among them, #714).
+  `doctor` and `drive` take `--timeout <seconds>` (default
   300): past it the run's processes are killed and it fails with `✖ timeout: no verdict after <s> s`.
 - The verdict is the runner's: every `ctx.fail`, failed `expect` of `ctx.aletha`/`ctx.run` and
   thrown error is recorded by the CLI process when it happens, so a driver that catches it, prints

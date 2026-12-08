@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 714,
+  "reviewer": "omp task Review714",
+  "changedHash": "74b7bf31df94e257d0a9e8dbd3a4a76bf0565e2d8a27fcd36c04f3595268563b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/verify-lint.mjs",
+      "line": 164,
+      "summary": "The verify-lint map now claims that the #714 version files are refused and that `.nvmrc` and `.node-version` stay allowed, but only the core unit test checks this; add a driver case (e.g. `.tool-versions`, `references/.python-version` refused and `.nvmrc` allowed, with exact output) next to the existing 'protected names of other ecosystems' case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/verify-lint.md",
+      "line": 77,
+      "summary": "The 'Driving it with the CLI harness' section still lists only 'the four protected names' and the 4-problem case; add the new exact-output case (.tool-versions and references/.python-version refused, .nvmrc and references/.node-version allowed, 2 findings) so the map describes what the driver drives.",
+      "resolution": "fixed"
+    }
+  ]
+}

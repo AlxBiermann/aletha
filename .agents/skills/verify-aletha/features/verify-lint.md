@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/verify-skill/record*"
   - "packages/cli/src/verify-skill/skill-dir*"
   - "fixtures/verify-skill/verify-ok/**"
-last_verified: 2026-12-07
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -41,8 +41,10 @@ status: verified
   Yarn and Bun, `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`, and since
   #693 every other file name `INITIAL_PROTECTED_PATHS` protects: the manifests, lockfiles,
   toolchain files and lint and compiler config of Maven, Gradle, Cargo, Python, Composer and Go,
-  such as `pyproject.toml`, `Cargo.lock` or `.golangci.yml`; their folders and wrapper scripts,
-  `.cargo/` or `gradlew`, stay allowed).
+  such as `pyproject.toml`, `Cargo.lock` or `.golangci.yml`, and since #714 the toolchain version
+  files `.java-version`, `.sdkmanrc`, `.tool-versions`, `.python-version`, `.php-version` and
+  `.go-version`, while `.nvmrc` and `.node-version` stay allowed; their folders and wrapper
+  scripts, `.cargo/` or `gradlew`, stay allowed).
 - Run records (#370): a map with `status: verified` needs `features/<id>.run.json` that parses
   by the schema (`verdict` `ok` included), names the feature, has the map's `last_verified` as its
   `date` and the current sha256 of `app.mjs`, `drivers/<id>.mjs` and the map (its `status` and
@@ -72,7 +74,9 @@ line and rule: a symlink out of the folder, missing `app.mjs`, missing `features
 map, a renamed folder, a description without `Use when`, a missing `## Cleanup`, a placeholder,
 a map without `## Gotchas`, a map without driver, a driver without map, a stray file in
 `drivers/`, a table line and a map name in the README, a module in `lib/` and a dotfile module in
-`drivers/`, and the four protected names. A last case with four problems asserts the whole
+`drivers/`, and the four protected names. A case with toolchain version files asserts the whole
+output: `.tool-versions` and `references/.python-version` refused, `.nvmrc` and
+`references/.node-version` allowed, 2 findings. A last case with four problems asserts the whole
 output: grouped order, one line each, the count. The record
 cases: `--require-verified` refuses the draft fixture, a hand-set `status: verified` is refused,
 then a copy whose driver is replaced by one without a browser is recorded with
