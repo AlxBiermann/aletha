@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 694,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A log is read into per-file messages: rule id from its three sources, paths from relative and file: URIs, chained bases, artifact index and percent-encoding, region, runs merged, rule-less results",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/sarif.test.ts -t reads",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/694/P1.txt",
+      "sourceHash": "16190f8b085e652e4cc415482ddcfcad5355dcb7a55c895ba154cee0b5d34c13",
+      "changeHash": "3399b019c38d49733fea87853876e9e3c9772dae3ff200dbf8ddf645d08c0b3b"
+    },
+    {
+      "id": "P2",
+      "claim": "pass and notApplicable are dropped, other kinds and suppressed results counted, countViolations gives per-file counts and rule-less messages",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/sarif.test.ts -t counts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/694/P2.txt",
+      "sourceHash": "16190f8b085e652e4cc415482ddcfcad5355dcb7a55c895ba154cee0b5d34c13",
+      "changeHash": "3399b019c38d49733fea87853876e9e3c9772dae3ff200dbf8ddf645d08c0b3b"
+    },
+    {
+      "id": "P3",
+      "claim": "Each refusal throws a RatchetInputError whose issue names the key path",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/sarif.test.ts -t refuses",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/694/P3.txt",
+      "sourceHash": "16190f8b085e652e4cc415482ddcfcad5355dcb7a55c895ba154cee0b5d34c13",
+      "changeHash": "3399b019c38d49733fea87853876e9e3c9772dae3ff200dbf8ddf645d08c0b3b"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/694/P4.txt",
+      "sourceHash": "16190f8b085e652e4cc415482ddcfcad5355dcb7a55c895ba154cee0b5d34c13",
+      "changeHash": "3399b019c38d49733fea87853876e9e3c9772dae3ff200dbf8ddf645d08c0b3b"
+    }
+  ]
+}

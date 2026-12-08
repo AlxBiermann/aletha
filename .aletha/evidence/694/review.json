@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "issue": 694,
+  "reviewer": "omp task Review694",
+  "changedHash": "3399b019c38d49733fea87853876e9e3c9772dae3ff200dbf8ddf645d08c0b3b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/sarif.ts",
+      "line": 214,
+      "summary": "Fail-open: a run with `invocations[].executionSuccessful: false` (the tool crashed or hit a config error) and `results: []` reads as clean and returns `[]`; the parser should refuse it under `runs.N.invocations.M.executionSuccessful`, the same way it refuses a missing `results`, because the tool did not determine its results.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/sarif.ts",
+      "line": 24,
+      "summary": "In SARIF 2.1.0, `ruleIndex`, `rule.index` and `artifactLocation.index` default to `-1` with minimum `-1`, meaning 'no index', but the `index` schema is `nonnegative()`, so a valid log that writes `-1` is refused (`Too small: expected number to be >=0`); the schema should accept `-1` and treat it as absent.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/sarif.ts",
+      "line": 99,
+      "summary": "`rule.toolComponent` is ignored: a result with `rule: { index: 0, toolComponent: { index: 0 } }` points into `run.tool.extensions[0].rules`, but it is silently counted under `driver.rules[0]` (probe returned `t/D` instead of the extension's `E`), so its violations use up another rule's baseline allowance; the parser should resolve the extension's rules or refuse a result whose rule reference is not the driver.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/sarif.ts",
+      "line": 197,
+      "summary": "`readResult` returns on the first problem, so a result with both an out-of-range `ruleIndex` and no location reports only the rule issue, not one line per problem; resolve the rule id and the file path independently and report both issues.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/sarif.ts",
+      "line": 125,
+      "summary": "Base joining is plain string concatenation, not RFC 3986 resolution: a path-absolute relative reference `/x/a.py` under base `file:///r/` becomes `/r//x/a.py` instead of `/x/a.py`; resolve it with `new URL(uri, base)` when the base is absolute.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/sarif.ts",
+      "line": 139,
+      "summary": "`file:` URIs are reduced to `pathname` alone: a UNC host is dropped silently (`file://server/share/a.py` becomes `/share/a.py`); the parser should refuse a non-empty, non-`localhost` host. A drive-letter result (`C:/work/win.go`) is also treated as relative by the CLI's `toRepoPath` on POSIX and passes `isRepoPath`, so #695 would count a phantom in-repo file; #695 needs to reject drive-letter paths on POSIX, or this parser should mark them as absolute.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/sarif.ts",
+      "line": 137,
+      "summary": "A relative URI keeps its query and fragment (`a.py#L3` gives the path `a.py#L3`), while the same name resolved against a `file:` base loses them through `URL.pathname`; strip `?`/`#` the same way on both branches.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/sarif.ts",
+      "line": 214,
+      "summary": "`result.occurrenceCount` is ignored, so a tool that folds repeated findings into one result with `occurrenceCount: 5` counts as 1 violation; either count `occurrenceCount` or refuse a value above 1.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/sarif.test.ts",
+      "line": 42,
+      "summary": "The precedence the Goal names is untested: no result carries both `ruleId` and `rule.id`, both `ruleIndex` and `rule.index` with different targets, or both `uri` and an artifact `index`, so swapping any of the `??` orders still passes; add one result per pair with conflicting values.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/sarif.test.ts",
+      "line": 203,
+      "summary": "The 'no runs key' and 'a run without a tool name' refusals assert only the key-path prefix (`runs: `, `runs.0.tool.driver.name: `), so any message passes; assert the message text as the other cases do.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/sarif.ts",
+      "line": 73,
+      "summary": "`results: null` (SARIF's other way of saying 'not determined') gets 'expected an array of results' instead of the 'did not determine them' explanation that an absent `results` gets; give both the same message.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/sarif.ts",
+      "line": 265,
+      "summary": "Fix 8 creates a new crash: `messages.push(...Array.from({ length: occurrenceCount }))` throws an uncaught `RangeError` instead of a key-path `RatchetInputError` (`Maximum call stack size exceeded` at occurrenceCount 200000, `Invalid array length` at 1e10), and a large count allocates one array slot per occurrence; push in a plain loop, and refuse an occurrenceCount above a sane bound under `runs.N.results.M.occurrenceCount`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/sarif.ts",
+      "line": 110,
+      "summary": "Any `rule.toolComponent` is refused, including `{ index: -1 }` or a reference that names the driver itself, which are valid SARIF; read those from `driver.rules` and refuse only a reference to an extension (fails closed, so not blocking).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/sarif.ts",
+      "line": 33,
+      "summary": "`MAX_OCCURRENCES` bounds each result but not the log: a 21 KB log of 200 results at occurrenceCount 100000 expanded to 20,000,000 messages and 444 MB of heap (about 200 KB of log would exhaust memory), so the comment's claim that a hostile log cannot exhaust memory is false; bound the total occurrences per log, with a key-path refusal, or carry a count on the message instead of repeating it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/sarif.ts",
+      "line": 283,
+      "summary": "Once the log bound is passed, every later result adds its own issue, so a log of 1,200,000 plain results is refused with 200,000 lines, each keyed on `runs.0.results.N.occurrenceCount` although those results have no occurrenceCount; the advice 'split the run' also cannot help, because the bound covers the whole log across runs. Report the overflow once, at the first result that crosses it (key the result itself when it has no occurrenceCount), stop expanding after that, and advise splitting the log.",
+      "resolution": "fixed"
+    }
+  ]
+}
