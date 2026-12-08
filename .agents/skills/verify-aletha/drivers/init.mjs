@@ -456,6 +456,55 @@ function driveExisting() {
     throw new DriveFailure(`${WORKFLOW} differs from the output of gate workflow`);
   }
   console.log("ok\n");
+  driveManifestRuns(dir);
+}
+
+/**
+ * On the repository of `driveExisting`: the manifest has no entry for the kept `AGENTS.md`; a run
+ * that adds a harness reports it `updated` with the harness added and no new entry; a manifest
+ * that is not JSON or holds an `md5:` hash stops the run with nothing written.
+ */
+function driveManifestRuns(dir) {
+  const templated = [POLICY, ".aletha/gate.json", "eslint.config.ratchet.mjs", WORKFLOW];
+  const inputs = { cli: CLI, harnesses: ["claude"], repo: "acme/next" };
+  expectManifest("existing files", dir, { inputs, templated });
+  expect(
+    "one more harness: its hook file created, the manifest updated",
+    initArgs("next", ["--harness", "claude,cursor"]),
+    dir,
+    {
+      exit: 0,
+      includes: [
+        "created: .cursor/hooks.json\n",
+        `updated: ${MANIFEST}\n`,
+        "init: 1 created, 1 updated, ",
+      ],
+    },
+  );
+  expectManifest("one more harness", dir, {
+    inputs: { ...inputs, harnesses: ["claude", "cursor"] },
+    templated,
+  });
+  const md5 = readFileSync(join(dir, MANIFEST), "utf8").replace(/"sha256:[0-9a-f]{64}"/, '"md5:0"');
+  for (const [label, text, issue] of [
+    ["is not JSON", "{ not json", "(root): not JSON: "],
+    ["holds an md5: hash", md5, `files[".agents/skills/create-verification-skill/SKILL.md"].`],
+  ]) {
+    writeFileSync(join(dir, MANIFEST), text);
+    const before = listing(dir);
+    const out = expect(`a manifest that ${label} stops the run`, initArgs("next"), dir, {
+      exit: 1,
+      includes: [`init: ${MANIFEST}: ${issue}`, "init: nothing was written\n"],
+    });
+    const line = out.split("\n").find((entry) => entry.startsWith(`init: ${MANIFEST}: `));
+    if (
+      !line?.endsWith("; correct the file or move it away, then run again") ||
+      listing(dir) !== before ||
+      readFileSync(join(dir, MANIFEST), "utf8") !== text
+    ) {
+      throw new DriveFailure(`a manifest that ${label}: no fix named, or something was written`);
+    }
+  }
 }
 
 /** Every path below `dir` but `.git`: what a refused run leaves as it was. */

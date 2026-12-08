@@ -158,7 +158,12 @@ work tree without a difference. Then on `next` with an `AGENTS.md`, the hook fil
 `fixtures/init/hooks/` and an empty workflow file: `AGENTS.md` is kept with the text to add, the
 hook file is `updated` and holds both stop hooks, its `PreToolUse` group and the edit hook, and
 the written workflow equals the output of
-`gate workflow` for the same command lines. Last the refusals: a `.claude` that is a symlink to a
+`gate workflow` for the same command lines. Its `.aletha/installed.json` records the harness
+`claude` and has no entry for the kept `AGENTS.md`; a run with `--harness claude,cursor` reports
+`created: .cursor/hooks.json`, `updated: .aletha/installed.json`, and the manifest gains
+`cursor` and no entry; a manifest that is not JSON, and one with a hash `md5:0`, each stop the
+run with `init: .aletha/installed.json: <issue>; correct the file or move it away, then run again`
+and `init: nothing was written`, every path as it was. Last the refusals: a `.claude` that is a symlink to a
 folder elsewhere together with a `.cursor/hooks.json` holding `[]` (every line, and both folders
 as they were), an empty folder (the line naming every manifest), a run without `--repo` and
 without a remote, and the same run after `git remote add origin`. Then, in a copy of

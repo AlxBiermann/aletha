@@ -20,6 +20,7 @@ none
 - The initial policy does not protect `.aletha/installed.json` (as the ticket says): it only decides what `update` overwrites, and the files it names that matter are protected themselves.
 - A manifest someone reformatted by hand but that reads the same is rewritten in the canonical form on the next run and reported `updated`.
 - The CLI's `sha256` helper in `packages/cli/src/hook/fingerprint.ts` is not reachable from `init` (module boundary, `hook/index.ts` is outside Scope) and hashes text only; the manifest hashes the bytes with `node:crypto` directly.
+- A run that stops partway (a write fails after others succeeded) writes no manifest, so the templated files it created stay unrecorded: the next run keeps them and records none. Only `update` adopting a file that equals the current rendering (#745) records them later; `docs/architecture/init.md` says so.
 
 ## Untested until merge
 

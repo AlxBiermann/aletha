@@ -102,7 +102,10 @@ second run renders the same bytes and reports `kept`. A manifest that is not JSO
 `readInstalled` refuses stops the run like a refused policy:
 `init: .aletha/installed.json: <issue>; correct the file or move it away, then run again`. The
 initial policy does not protect it: it decides only what `aletha update` overwrites, and every
-file it names that matters is protected itself.
+file it names that matters is protected itself. A run that stops partway (`init: stopped after
+<n> of <m> paths`) writes no manifest, so the templated files it created stay without an entry:
+the next run keeps them and records none; only `update`'s adoption of a file that equals the
+current rendering (#745) records them later.
 
 `install` in the workflow is the manager's install command from `PACKAGE_MANAGERS`; for pnpm and
 Yarn it is prefixed with `corepack enable && `, since the runner image has neither, and a
