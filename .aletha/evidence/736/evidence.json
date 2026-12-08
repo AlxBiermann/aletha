@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "issue": 736,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The owner's comments print oldest first with author and date; a stranger's and the App's do not, also when one quotes the owner",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/commands/answers.test.mjs -t 'owner'\\''s comments'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/736/P1.txt",
+      "sourceHash": "23f8218ec3d5b3ddac88c7f32bb6fff43e1419236c4a8e9b6215ba46c79c11bf",
+      "changeHash": "195ea9ecf22d9c182de6f0284ca726c88d65933c5a60abb9f8f065608b01cb1b"
+    },
+    {
+      "id": "P2",
+      "claim": "Without codeOwner answers refuses; an issue with only strangers' comments prints the no-comment line",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/commands/answers.test.mjs -t 'no owner'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/736/P2.txt",
+      "sourceHash": "23f8218ec3d5b3ddac88c7f32bb6fff43e1419236c4a8e9b6215ba46c79c11bf",
+      "changeHash": "195ea9ecf22d9c182de6f0284ca726c88d65933c5a60abb9f8f065608b01cb1b"
+    },
+    {
+      "id": "P3",
+      "claim": "answers without a number exits 1 with its usage error and usage line",
+      "command": "node tools/ticket.mjs answers",
+      "expectExit": 1,
+      "expectOutput": "ticket answers: answers takes <N>[\\s\\S]*node tools/ticket\\.mjs answers <N>",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/736/P3.txt",
+      "sourceHash": "23f8218ec3d5b3ddac88c7f32bb6fff43e1419236c4a8e9b6215ba46c79c11bf",
+      "changeHash": "195ea9ecf22d9c182de6f0284ca726c88d65933c5a60abb9f8f065608b01cb1b"
+    },
+    {
+      "id": "P4",
+      "claim": "The work-ticket skill tells agents to read comments only through ticket.mjs answers",
+      "command": "grep -q 'ticket.mjs answers' .agents/skills/work-ticket/SKILL.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/736/P4.txt",
+      "sourceHash": "23f8218ec3d5b3ddac88c7f32bb6fff43e1419236c4a8e9b6215ba46c79c11bf",
+      "changeHash": "195ea9ecf22d9c182de6f0284ca726c88d65933c5a60abb9f8f065608b01cb1b"
+    },
+    {
+      "id": "P5",
+      "claim": "ticket-tracker.md names ticket.mjs answers",
+      "command": "grep -q 'ticket.mjs answers' docs/architecture/ticket-tracker.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/736/P5.txt",
+      "sourceHash": "23f8218ec3d5b3ddac88c7f32bb6fff43e1419236c4a8e9b6215ba46c79c11bf",
+      "changeHash": "195ea9ecf22d9c182de6f0284ca726c88d65933c5a60abb9f8f065608b01cb1b"
+    }
+  ]
+}
