@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 697,
+  "hash": "f3f6d11b65b1c711942e42fc13caa8679ff5eec2dcd1c8092c5a6dfdeeb52be1",
+  "criteria": "- [ ] **P1** With no run for the head, the refusal's next step names closing and reopening the PR; with a run in progress, it names the Actions tab: `pnpm exec vitest run --config vitest.config.ts tools/ticket/checks.test.mjs -t \"protected-paths timeout\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}
