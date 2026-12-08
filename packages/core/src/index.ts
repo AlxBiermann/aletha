@@ -27,6 +27,8 @@ export {
   valueChanges,
 } from "./baseline-values.ts";
 export type { MeasuredValues, UnreadableValue, ValueChange } from "./baseline-values.ts";
+export { admitAddedCounts, admitAddedValues, configAdded } from "./baseline-admit.ts";
+export type { AdmittedValues, LintReport } from "./baseline-admit.ts";
 export * from "./sarif.ts";
 export { CONTEXT_LINES, changeKey, fileHunks, staleReason } from "./change-key.ts";
 export type { ChangeSide, ChangedFile } from "./change-key.ts";
