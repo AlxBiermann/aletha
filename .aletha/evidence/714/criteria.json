@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 714,
+  "hash": "4b42f36e3d5b844b9a0530010bb4c041ce4aa27d49783069a749f58d9be7d0f0",
+  "criteria": "- [ ] **P1** The planned policy protects each version file at the root and in a subfolder, and leaves `.nvmrc` and `.node-version` to the agent: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t \"toolchain version files\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A generated skill holding one of them is refused, one finding per path: `pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill.test.ts -t \"toolchain version files\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

@@ -1,0 +1,1 @@
+init detect: uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one

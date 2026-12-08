@@ -162,10 +162,12 @@ const CASES = [
     ],
   ],
   [
-    "protected names of other ecosystems: pyproject.toml, Cargo.lock, .golangci.yml",
+    "protected names of other ecosystems: pyproject.toml, uv.toml, poetry.toml, Cargo.lock, .golangci.yml",
     (s) => {
       writeFileSync(join(s, "pyproject.toml"), "[project]\n");
+      writeFileSync(join(s, "uv.toml"), 'required-version = ">=0.9"\n');
       mkdirSync(join(s, "references"));
+      writeFileSync(join(s, "references/poetry.toml"), "[virtualenvs]\nin-project = true\n");
       writeFileSync(join(s, "references/Cargo.lock"), "version = 3\n");
       writeFileSync(join(s, "references/.golangci.yml"), "linters: {}\n");
     },
@@ -173,6 +175,8 @@ const CASES = [
       `verify-ok/pyproject.toml: ${PROTECTED}; the skill runs with the repo's own dependencies`,
       `verify-ok/references/.golangci.yml: ${PROTECTED}; the skill is plain .mjs under the repo's own config`,
       `verify-ok/references/Cargo.lock: ${PROTECTED}; the skill runs with the repo's own dependencies`,
+      `verify-ok/references/poetry.toml: ${PROTECTED}; the skill runs with the repo's own dependencies`,
+      `verify-ok/uv.toml: ${PROTECTED}; the skill runs with the repo's own dependencies`,
     ],
   ],
 ];
@@ -206,6 +210,25 @@ export default function drive() {
     "verify-renamed",
   );
   for (const [label, change, includes] of CASES) refuses(label, change, includes);
+  expectExact({
+    label:
+      "toolchain version files are refused, one line each; .nvmrc and .node-version stay allowed",
+    args: ["verify", "lint", "verify-ok"],
+    cwd: skillCopy((s) => {
+      writeFileSync(join(s, ".tool-versions"), "java temurin-21\n");
+      writeFileSync(join(s, ".nvmrc"), "24\n");
+      mkdirSync(join(s, "references"));
+      writeFileSync(join(s, "references/.python-version"), "3.12\n");
+      writeFileSync(join(s, "references/.node-version"), "24\n");
+    }),
+    exit: 1,
+    out: [
+      `verify-ok/.tool-versions: ${PROTECTED}; the skill runs with the repo's own dependencies`,
+      `verify-ok/references/.python-version: ${PROTECTED}; the skill runs with the repo's own dependencies`,
+      "verify lint: 2 finding(s) in verify-ok",
+      "",
+    ].join("\n"),
+  });
   expectExact({
     label: "several problems: one line each, grouped in report order, then the count",
     args: ["verify", "lint", "verify-ok"],

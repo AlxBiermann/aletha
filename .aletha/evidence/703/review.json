@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 703,
+  "reviewer": "omp task Review703",
+  "changedHash": "45376a8967decde7e638e69b757b62930b067677d77af2830093c01d355ec672",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/init/setup/plan.ts",
+      "line": 176,
+      "summary": "This change breaks a case #702 decided should work. `aletha init` used to set up a root that has package.json, pyproject.toml, uv.lock and poetry.lock (on main it exits 0). It now exits 1 with `init: .aletha/gate.json: buildChecks.1.id: \"pytest\" repeats the id of another row`, because the uv row and the poetry row (init-detect.ts:140,146) both pass id `pytest` to the planner. The refusal names an internal planner key, not the two lockfiles, and gives no next step. Fix: send at most one Python row per root, so setup still succeeds. When rival lockfiles are detected, the wiring should drop the ambiguous `pytest` row (or keep the first tool's) and print a line naming `uv.lock (uv)` and `poetry.lock (poetry)` with 'delete the stale one'. Then update the driver case, the init map, init.md and run.test to assert that.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-aletha/drivers/init.mjs",
+      "line": 513,
+      "summary": "The case 'uv.lock and poetry.lock next to pom.xml: two pytest rows' asserts the regression itself (exit 1 and the `buildChecks.2.id` line). The map line #702 wrote ('set up as one without the manifest, rival Python lockfiles included') was replaced to match it (features/init.md:75, docs/architecture/init.md:259-261). Fix: assert that setup succeeds with a single Python row (or none) plus the lockfile-naming line, and restore the #702 claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-gate.ts",
+      "line": 240,
+      "summary": "`buildCheckIssues` checks only for a blank, multi-line or repeated id. It does not check the kebab-case id pattern that `parseGateConfig` requires, so an id like `Maven_Verify` is planned and written into a gate.json the product then refuses. Fix: refuse a non-kebab id as `buildChecks.<index>.id`, reusing gate-config's id rule.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-gate.test.ts",
+      "line": 181,
+      "summary": "Nothing rejects a multi-line build-row `id` or an id that repeats a built-in (for example `skills`), although the code and init-gate.md both refuse these. Fix: add a multi-line `id` and a `skills` id to the refusal tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-detect.ts",
+      "line": null,
+      "summary": "The file is now at exactly the 400 counted lines that `max-lines` allows, so the next edit there must first move code out (the Python-row fix above will likely need to). Fix: move the per-tool `row` data, or the `instead` resolution, into a small module now.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-detect.ts",
+      "line": null,
+      "summary": "`const ROWS: Readonly<Record<BuildToolName, DefaultRow>> = BUILD_TOOL_ROWS` fails to compile when a tool has no row, but an extra key in `BUILD_TOOL_ROWS` (a row for a tool `BUILD_TOOLS` doesn't know) still compiles, because a declared const gets no excess-property check. So build-tool-rows.ts's comment ('holds this table to one row per tool name') claims more than the type enforces; fix by writing `satisfies Readonly<Record<BuildToolName, DefaultRow>>` in build-tool-rows.ts (`BuildToolName` as a type-only import) or by narrowing the comment.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/steps.ts",
+      "line": 263,
+      "summary": "The rival next step says 'add the remaining tool's test row' without saying what that row is, so the user has to look it up; fix by naming it, e.g. `{ \"id\": \"pytest\", \"run\": \"uv run pytest\" }` or `poetry run pytest`, taken from `BUILD_TOOL_ROWS`.",
+      "resolution": "fixed"
+    }
+  ]
+}

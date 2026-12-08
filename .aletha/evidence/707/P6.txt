@@ -1,0 +1,1 @@
+gate workflow: --root: fixtures/gate-workflow/missing is not a directory

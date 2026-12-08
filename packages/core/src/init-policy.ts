@@ -63,8 +63,9 @@ export const INITIAL_PROTECTED_PATHS: readonly string[] = [
   "**/clippy.toml",
   "**/.clippy.toml",
   "**/deny.toml",
-  // Python: manifests and lockfiles of pip, pip-tools, uv, Poetry, PDM and Pipenv; ruff, flake8,
-  // pylint, mypy, pyright, import-linter.
+  // Python: manifests and lockfiles of pip, pip-tools, uv, Poetry, PDM and Pipenv; the settings of
+  // uv and Poetry, which the PR workflow's install obeys (#730); ruff, flake8, pylint, mypy, pyright,
+  // import-linter.
   "**/pyproject.toml",
   "**/setup.py",
   "**/setup.cfg",
@@ -74,6 +75,8 @@ export const INITIAL_PROTECTED_PATHS: readonly string[] = [
   "**/requirements/*.in",
   "**/uv.lock",
   "**/poetry.lock",
+  "**/uv.toml",
+  "**/poetry.toml",
   "**/pdm.lock",
   "**/Pipfile",
   "**/Pipfile.lock",
@@ -99,6 +102,14 @@ export const INITIAL_PROTECTED_PATHS: readonly string[] = [
   "**/go.work",
   "**/go.work.sum",
   "**/.golangci.*",
+  // Toolchain version files: they pick the compiler and runtime the gate's checks run on (#714).
+  // `.nvmrc` and `.node-version` stay off: the workflow pins Node itself and reads neither.
+  "**/.java-version",
+  "**/.sdkmanrc",
+  "**/.tool-versions",
+  "**/.python-version",
+  "**/.php-version",
+  "**/.go-version",
   // What an agent is told, and who owns what.
   "**/AGENTS.md",
   "**/CLAUDE.md",

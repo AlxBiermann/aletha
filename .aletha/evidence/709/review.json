@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 709,
+  "reviewer": "omp task Review709",
+  "changedHash": "bd55e4495133faf583dde766e53f8ecceaba9b97b6860bfcd1a224440ea933c7",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 162,
+      "summary": "On a root without `Cargo.lock`, a plain `cargo fetch` creates `pr/Cargo.lock`, because cargo writes the lock file when there is none. The gate then judges a tree the pull request does not hold: `aletha/evidence` builds its `branchChangeKey` from untracked files too (`packages/cli/src/evidence/change-key.ts` `branchFiles`, and in CI the branch is found through `GITHUB_HEAD_REF`), so the recorded evidence can go stale and the check red only in CI. Fix: render no install step without `Cargo.lock` (keep the toolchain step and fetch only with `--locked`), or remove the generated lock before the gate, and say so in docs/architecture/gate-workflow.md; update the core and CLI tests, the driver's `init/detect/cargo` case and the feature map to match.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 18,
+      "summary": "The claim that `CARGO_BUILD_WARNINGS=deny` makes a `cargo` command fail on a warning is true only from cargo 1.97, where `build.warnings` became stable; older toolchains ignore it (the fixture pins 1.83.0). Add 'from cargo 1.97' to the sentence.",
+      "resolution": "fixed"
+    }
+  ]
+}

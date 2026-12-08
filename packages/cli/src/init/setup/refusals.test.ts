@@ -59,7 +59,7 @@ function refusedRun(dir: string, others: readonly string[] = []): readonly strin
   const result = runInit({ root: dir, repo: "acme/shop", harness: ALL });
   expect(result.code).toBe(1);
   expect([dir, ...others].map(tree)).toEqual(before);
-  expect(result.out).toHaveLength(5);
+  expect(result.out).toHaveLength(6);
   expect(result.err.at(-1)).toBe("init: nothing was written");
   return result.err.slice(0, -1);
 }
@@ -119,8 +119,9 @@ describe("aletha init: one refusal leaves everything unwritten", () => {
     expect(result.code).toBe(1);
     expect(result.err).toEqual([
       'init: --harness: "vim" is no harness init wires; pass names from claude, omp, cursor, codex, separated by commas',
-      'init: --cli: must be the one line that runs the aletha CLI in this repository, such as "npx aletha"',
+      'init: --cli: must be the one line that runs the aletha CLI in this repository, such as "npx --yes aletha@<version>"',
       "init: --repo: must be <owner>/<repo>, the repository's name on GitHub",
+      "init: nothing was written",
     ]);
     expect(tree(dir)).toBe(before);
   });
@@ -141,8 +142,33 @@ describe("aletha init: one refusal leaves everything unwritten", () => {
     const result = runInit({ root: dir, repo: "acme/shop" });
     expect(result.code).toBe(1);
     expect(result.out).toEqual([]);
-    expect(result.err[0]).toMatch(/^init: no package\.json at the root: /);
+    expect(result.err).toEqual([
+      "init: no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json, go.mod and go.work; run it in the folder that holds one",
+    ]);
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it("requires --cli on a root with no package.json, after printing its detection, writing nothing", () => {
+    const dir = mkdtempSync(join(SCRATCH, "cargo-"));
+    writeFileSync(join(dir, "Cargo.toml"), '[package]\nname = "app"\n');
+    const before = tree(dir);
+    const result = runInit({ root: dir, repo: "acme/shop", harness: ALL });
+    expect(result).toEqual({
+      code: 1,
+      out: [
+        "stack: none (no package.json)",
+        "package manager: none (no package.json)",
+        "typescript: no",
+        "build tools: cargo (Cargo.toml)",
+        "harness: none",
+        "ci: none",
+      ],
+      err: [
+        'init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"',
+        "init: nothing was written",
+      ],
+    });
+    expect(tree(dir)).toBe(before);
   });
 });
 
@@ -171,7 +197,7 @@ describe("aletha init: writes stay below the root", () => {
     const before = tree(target);
     const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
     expect(result.code).toBe(0);
-    expect(result.out[4]).toBe("ci: none");
+    expect(result.out[5]).toBe("ci: none");
     expect(tree(target)).toBe(before);
   });
 
@@ -274,15 +300,18 @@ describe("aletha init: what it prints of a repository and what it cannot read", 
   it.each([
     [{ cli: "npx aletha\nrm -rf ." }, /^init: --cli: must be the one line/],
     [{ cli: "npx\0aletha" }, /^init: --cli: must be the one line/],
+    [{ cli: "npx aletha\u0085rm -rf ." }, /^init: --cli: must be the one line/],
     [{ harness: "claude," }, /^init: --harness: "" is no harness init wires/],
     [{ repo: "acme/shop/extra" }, /^init: --repo: must be <owner>\/<repo>/],
+    [{ repo: "../.." }, /^init: --repo: must be <owner>\/<repo>/],
   ])("refuses the options %j", (options, line) => {
     const dir = repo();
     const before = tree(dir);
     const result = runInit({ root: dir, repo: "acme/shop", ...options });
     expect(result.code).toBe(1);
-    expect(result.err).toHaveLength(1);
+    expect(result.err).toHaveLength(2);
     expect(result.err[0]).toMatch(line);
+    expect(result.err[1]).toBe("init: nothing was written");
     expect(tree(dir)).toBe(before);
   });
 

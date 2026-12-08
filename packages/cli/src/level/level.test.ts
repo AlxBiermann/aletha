@@ -217,8 +217,7 @@ function verifiedSkill(): Files {
  */
 function plannedFiles(): Files {
   const gate = initialGateConfig({
-    scripts: ["test"],
-    run: "npm run",
+    scripts: { names: ["test"], run: "npm run" },
     cli: CLI,
     eslint: "npx eslint",
     typescript: false,
@@ -322,7 +321,7 @@ describe("aletha level", () => {
       "  [met] the verify skill ran end to end: verified-features 1 (needs >= 1): 1 of 1 feature map(s) under .agents/skills/verify-<app>/features/<id>.md verified by their run record",
       "  [met] first PR with evidence merged: evidence_changes 2 (needs >= 1)",
       "level 1 Guarded: 3 of 3 criteria met",
-      '  [met] presets in baseline mode: ratchet-baseline 1 (needs >= 1): .aletha/baseline.json is valid, eslint.config.ratchet.mjs exists, check "ratchet" of .aletha/gate.json runs ratchet check',
+      '  [met] presets in baseline mode: ratchet-baseline 1 (needs >= 1): .aletha/baseline.json is valid, check "ratchet" of .aletha/gate.json runs ratchet check with --eslint-json, eslint.config.ratchet.mjs exists',
       "  [met] stop gate active: stop-hooks 4 (needs >= 1): the stop command is wired for claude (.claude/settings.json), omp (.omp/hooks/pre/aletha.ts), cursor (.cursor/hooks.json), codex (.codex/hooks.json)",
       '  [met] required checks active: gate-workflows 1 (needs >= 1): a pull_request trigger, "gate run --results" and "gate publish --results" in .github/workflows/aletha.yml',
       "level 2 Proven: 1 of 3 criteria met",
