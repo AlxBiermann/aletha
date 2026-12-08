@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/737/P1.txt",
-      "sourceHash": "a7da2edc89e0e7eea4932506305ac5f276b9f17e8e96f97fa033ef7c834b391b",
-      "changeHash": "c9c0075aba0fddbb362c3429682398cc8108093a4a39dee02ffec8be7b9f49f2"
+      "sourceHash": "6f5f2b27a8d8326658e290e3a5d48db48b2e7404b8336a0f054308b5ae7f9e4f",
+      "changeHash": "31438afbb359e9cd215b92e1dd15160e1a026a6551573c9ac7a84f67b345dc5a"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/737/P2.txt",
-      "sourceHash": "a7da2edc89e0e7eea4932506305ac5f276b9f17e8e96f97fa033ef7c834b391b",
-      "changeHash": "c9c0075aba0fddbb362c3429682398cc8108093a4a39dee02ffec8be7b9f49f2"
+      "sourceHash": "6f5f2b27a8d8326658e290e3a5d48db48b2e7404b8336a0f054308b5ae7f9e4f",
+      "changeHash": "31438afbb359e9cd215b92e1dd15160e1a026a6551573c9ac7a84f67b345dc5a"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^setup: expected files ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/737/P3.txt",
-      "sourceHash": "a7da2edc89e0e7eea4932506305ac5f276b9f17e8e96f97fa033ef7c834b391b",
-      "changeHash": "c9c0075aba0fddbb362c3429682398cc8108093a4a39dee02ffec8be7b9f49f2"
+      "sourceHash": "6f5f2b27a8d8326658e290e3a5d48db48b2e7404b8336a0f054308b5ae7f9e4f",
+      "changeHash": "31438afbb359e9cd215b92e1dd15160e1a026a6551573c9ac7a84f67b345dc5a"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/737/P4.txt",
-      "sourceHash": "a7da2edc89e0e7eea4932506305ac5f276b9f17e8e96f97fa033ef7c834b391b",
-      "changeHash": "c9c0075aba0fddbb362c3429682398cc8108093a4a39dee02ffec8be7b9f49f2"
+      "sourceHash": "6f5f2b27a8d8326658e290e3a5d48db48b2e7404b8336a0f054308b5ae7f9e4f",
+      "changeHash": "31438afbb359e9cd215b92e1dd15160e1a026a6551573c9ac7a84f67b345dc5a"
     }
   ]
 }
