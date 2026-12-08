@@ -10,8 +10,8 @@
       "expectOutput": "^\\| G-6 \\| Stack-Packs für Java/Spring",
       "exitCode": 0,
       "transcript": ".aletha/evidence/778/P1.txt",
-      "sourceHash": "92ec8e3978b23f9058fa3b97ab3f114d18a24a43e11534a95786e687c90b9b0d",
-      "changeHash": "10ed998b4f200a754d964d964b8e245105eb2d9f63230c0c7764f4d39460c28a"
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^\\| G-7 \\| Presets für Angular, Vue/Nuxt und SolidJS als Erweiterung von G-1",
       "exitCode": 0,
       "transcript": ".aletha/evidence/778/P2.txt",
-      "sourceHash": "92ec8e3978b23f9058fa3b97ab3f114d18a24a43e11534a95786e687c90b9b0d",
-      "changeHash": "10ed998b4f200a754d964d964b8e245105eb2d9f63230c0c7764f4d39460c28a"
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "15 P0-Anforderungen",
       "exitCode": 0,
       "transcript": ".aletha/evidence/778/P3.txt",
-      "sourceHash": "92ec8e3978b23f9058fa3b97ab3f114d18a24a43e11534a95786e687c90b9b0d",
-      "changeHash": "10ed998b4f200a754d964d964b8e245105eb2d9f63230c0c7764f4d39460c28a"
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "folgen in der Beta, Python, Go, Java/Spring, Rust und PHP mit GA\\.[\\s\\S]*Baseline-Ratchet über ESLint und SARIF",
       "exitCode": 0,
       "transcript": ".aletha/evidence/778/P4.txt",
-      "sourceHash": "92ec8e3978b23f9058fa3b97ab3f114d18a24a43e11534a95786e687c90b9b0d",
-      "changeHash": "10ed998b4f200a754d964d964b8e245105eb2d9f63230c0c7764f4d39460c28a"
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "\\(architecture/stack-packs\\.md\\)[\\s\\S]*ast-grep scan --format sarif[\\s\\S]*#273",
       "exitCode": 0,
       "transcript": ".aletha/evidence/778/P5.txt",
-      "sourceHash": "92ec8e3978b23f9058fa3b97ab3f114d18a24a43e11534a95786e687c90b9b0d",
-      "changeHash": "10ed998b4f200a754d964d964b8e245105eb2d9f63230c0c7764f4d39460c28a"
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "^\\| Guardrails .*G-6, G-7",
       "exitCode": 0,
       "transcript": ".aletha/evidence/778/P6.txt",
-      "sourceHash": "92ec8e3978b23f9058fa3b97ab3f114d18a24a43e11534a95786e687c90b9b0d",
-      "changeHash": "10ed998b4f200a754d964d964b8e245105eb2d9f63230c0c7764f4d39460c28a"
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
     }
   ]
 }
