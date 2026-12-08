@@ -7,113 +7,43 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import {
-  RatchetInputError,
   admitNewRules,
   clearedRules,
   compareCounts,
-  countViolations,
-  isRepoPath,
   knownRules,
-  measureViolations,
-  parseEslintResults,
   serializeBaseline,
 } from "@aletha/core";
 import type {
   AdmittedRule,
   Baseline,
   CountChange,
-  MeasuredValues,
-  RuleLessMessage,
   ValueChange,
   ViolationCounts,
 } from "@aletha/core";
 import { compareWithBase } from "./base.ts";
 import { RatchetFailure, errorText, newRuleNote, parseBaselineText } from "./failure.ts";
-import { indexMessages, located, messageLines } from "./messages.ts";
-import type { MessageIndex } from "./messages.ts";
-import { FIX_VALUE, schemaNotice, sizeChanges, unreadableLines, valueLines } from "./values.ts";
+import { inputNames, readLinted, toRepoPath } from "./inputs.ts";
+import type { Linted, RatchetInputs } from "./inputs.ts";
+import { located, messageLines } from "./messages.ts";
+import { FIX_VALUE, schemaNotice, sizeChanges, valueLines } from "./values.ts";
 import type { Offenders } from "./values.ts";
 
 const FIX_GROWN = "fix: fix the new violation at its cause; the baseline only shrinks";
-const FIX_RULE_LESS =
-  "fix: a message without a rule id comes from ESLint itself: fix the syntax error, remove the " +
-  "unused disable directive, or stop passing ignored files";
 const ADMIT_HOW = "enters it only with `aletha ratchet update --admit-new-rules`";
 
 /**
- * One run of `aletha ratchet`: its files, the base ref of `check`, `--admit-new-rules`, and
- * `--measure` of `update`.
+ * One run of `aletha ratchet`: its inputs and baseline, the base ref of `check`,
+ * `--admit-new-rules`, and `--measure` of `update`.
  */
-export interface RatchetRun {
-  readonly eslintJson: string;
+export interface RatchetRun extends RatchetInputs {
   readonly baseline: string;
   readonly base?: string | undefined;
   readonly admit: boolean;
   readonly measure: boolean;
   /** `check --files`: judge only these files, each against its own baseline entries. */
   readonly files?: readonly string[] | undefined;
-}
-
-/**
- * `filePath` (absolute, or relative to `root`) as a repo-relative POSIX path, or `null` when it is
- * `root` itself or lies outside it. ESLint writes `filePath`s under `process.cwd()`, which has its
- * symlinks resolved; `root` must be that same directory.
- */
-function toRepoPath(filePath: string, root: string): string | null {
-  const rel = relative(root, resolve(root, filePath));
-  const posix = sep === "/" ? rel : rel.split(sep).join("/");
-  return isAbsolute(rel) || !isRepoPath(posix) ? null : posix;
-}
-
-interface Linted {
-  readonly files: number;
-  /** The repo-relative paths ESLint reported, with or without messages. */
-  readonly names: ReadonlySet<string>;
-  readonly counts: ViolationCounts;
-  readonly values: MeasuredValues;
-  readonly ruleLess: readonly RuleLessMessage[];
-  readonly messages: MessageIndex;
-}
-
-/**
- * Counts the violations in the `eslint -f json` output at `path`, file paths relative to the cwd,
- * and reads the value of every message of a measured rule; one without a readable number is a
- * refusal.
- */
-function readLinted(path: string): Linted {
-  const header = `eslint json invalid: ${path}`;
-  let results;
-  try {
-    results = parseEslintResults(JSON.parse(readFileSync(path, "utf8")) as unknown);
-  } catch (error) {
-    const issues = error instanceof RatchetInputError ? error.issues : [errorText(error)];
-    throw new RatchetFailure([header, ...issues.map((line) => `  ${line}`)]);
-  }
-  const root = process.cwd();
-  const outside: string[] = [];
-  const files = results.map(({ filePath, messages }) => {
-    const file = toRepoPath(filePath, root);
-    if (file === null) outside.push(`  ${JSON.stringify(filePath)}`);
-    return { file: file ?? filePath, messages };
-  });
-  if (outside.length > 0) {
-    throw new RatchetFailure([
-      `${header}: file(s) outside the working directory; run aletha from the directory ESLint ran in`,
-      ...outside,
-    ]);
-  }
-  const { values, unreadable } = measureViolations(files);
-  if (unreadable.length > 0) throw new RatchetFailure(unreadableLines(unreadable));
-  const names = new Set(files.map(({ file }) => file));
-  return {
-    files: names.size,
-    names,
-    ...countViolations(files),
-    values,
-    messages: indexMessages(files),
-  };
 }
 
 /** Reads and validates the baseline at `path`; returns it with its text. */
@@ -145,7 +75,7 @@ function total(counts: ViolationCounts): number {
  */
 function offenderReport(
   offenders: Offenders,
-  { ruleLess, messages }: Pick<Linted, "ruleLess" | "messages">,
+  { ruleLess, ruleLessFixes, messages }: Pick<Linted, "ruleLess" | "ruleLessFixes" | "messages">,
   verdict: string,
 ): string[] {
   const { counts, values } = offenders;
@@ -163,7 +93,7 @@ function offenderReport(
     `${verdict}: ${String(counts.length)} count(s) above the baseline, ${String(ruleLess.length)} message(s) without a rule id${sizes}`,
     ...(counts.length > 0 ? [FIX_GROWN] : []),
     ...(values.length > 0 ? [FIX_VALUE] : []),
-    ...(ruleLess.length > 0 ? [FIX_RULE_LESS] : []),
+    ...(ruleLess.length > 0 ? ruleLessFixes : []),
   ];
 }
 
@@ -262,7 +192,7 @@ function refuseUnlinted(files: ReadonlySet<string>, linted: Linted): void {
  */
 function checkFiles(run: RatchetRun, paths: readonly string[]): void {
   const files = listedFiles(paths);
-  const linted = readLinted(run.eslintJson);
+  const linted = readLinted(run);
   refuseUnlinted(files, linted);
   const baseline = readBaseline(run.baseline);
   const { grown } = compareCounts(
@@ -285,7 +215,7 @@ function checkFiles(run: RatchetRun, paths: readonly string[]): void {
  * schema 1 baseline is judged by counts, with a notice before the `ratchet ok:` line.
  */
 function check(run: RatchetRun): void {
-  const linted = readLinted(run.eslintJson);
+  const linted = readLinted(run);
   const baseline = readBaseline(run.baseline);
   const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
   const sized = sizeChanges(linted.values, baseline.values);
@@ -314,11 +244,12 @@ function check(run: RatchetRun): void {
  * of the same counts writes nothing.
  */
 function admissible(
-  { eslintJson, baseline: path, admit }: RatchetRun,
+  run: RatchetRun,
   linted: Linted,
   baseline: Baseline,
   { counts: grown, values }: Offenders,
 ): readonly AdmittedRule[] {
+  const { baseline: path, admit } = run;
   const split = admitNewRules(grown, knownRules(baseline));
   const refused = admit ? split.refused : grown;
   if (refused.length + values.length + linted.ruleLess.length > 0) {
@@ -332,7 +263,7 @@ function admissible(
   if (!admit) return [];
   if (split.admitted.length === 0) {
     throw new RatchetFailure([
-      `ratchet update --admit-new-rules: no new rule: every rule in ${eslintJson} is known to ${path}; nothing written (\`aletha ratchet update\` lowers counts)`,
+      `ratchet update --admit-new-rules: no new rule: every rule in ${inputNames(run)} is known to ${path}; nothing written (\`aletha ratchet update\` lowers counts)`,
     ]);
   }
   return split.admitted;
@@ -395,7 +326,7 @@ function reportUpdate(
  * nothing: the run says so and goes on as a plain update.
  */
 function update(run: RatchetRun): void {
-  const linted = readLinted(run.eslintJson);
+  const linted = readLinted(run);
   const baseline = readBaseline(run.baseline);
   const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
   const sized = sizeChanges(linted.values, baseline.values);
@@ -416,10 +347,11 @@ function update(run: RatchetRun): void {
   reportUpdate(run, linted, { counts: shrunk, values: sized.shrunk, converted }, admitted);
 }
 
-function init(eslintJson: string, baselinePath: string): void {
+function init(run: RatchetRun): void {
+  const baselinePath = run.baseline;
   const exists = `ratchet update --init: ${baselinePath} exists; run \`aletha ratchet update\` to lower it`;
   if (existsSync(baselinePath)) throw new RatchetFailure([exists]);
-  const linted = readLinted(eslintJson);
+  const linted = readLinted(run);
   if (linted.ruleLess.length > 0) {
     throw new RatchetFailure([
       ...offenderReport({ counts: [], values: [] }, linted, "ratchet update --init refused"),
@@ -440,19 +372,46 @@ function init(eslintJson: string, baselinePath: string): void {
 }
 
 /**
- * Refuses `--admit-new-rules` where it has no meaning: `check` without a base, `--init`, and next
- * to `--measure` (one run either admits rules or writes the values).
+ * Refuses a run without an input, a SARIF log named twice (it would count twice), and `--files`
+ * next to `--base`, `--admit-new-rules` or `--sarif`: a SARIF log lists only files with results,
+ * so a file the tool never analysed would pass as clean.
  */
-function refuseUsage(
-  action: "check" | "update" | "init",
-  { base, admit, measure, files }: RatchetRun,
-): void {
-  const clash = base !== undefined ? "--base" : admit ? "--admit-new-rules" : null;
-  if (files !== undefined && clash !== null) {
+function refuseInputs({ eslintJson, sarif, base, admit, files }: RatchetRun): void {
+  if (eslintJson === undefined && sarif.length === 0) {
     throw new RatchetFailure([
-      `ratchet check: --files and ${clash} exclude each other; --files judges the listed files against their own baseline entries`,
+      "ratchet: no input; give --eslint-json <file> (the output of `eslint -f json`), --sarif <file…> (SARIF 2.1.0 logs), or both",
     ]);
   }
+  const resolved = sarif.map((path) => realPath(path, process.cwd()));
+  const twice = sarif.find((_path, i) => resolved.indexOf(resolved[i] ?? "") !== i);
+  if (twice !== undefined) {
+    throw new RatchetFailure([`ratchet: --sarif names ${twice} twice; each log counts once`]);
+  }
+  if (files === undefined) return;
+  const clash =
+    base !== undefined
+      ? "--base"
+      : admit
+        ? "--admit-new-rules"
+        : sarif.length > 0
+          ? "--sarif"
+          : null;
+  if (clash === null) return;
+  const why =
+    clash === "--sarif"
+      ? "a SARIF log lists only the files with results, so a file the tool never analysed would pass as clean"
+      : "--files judges the listed files against their own baseline entries";
+  throw new RatchetFailure([`ratchet check: --files and ${clash} exclude each other; ${why}`]);
+}
+
+/**
+ * Refuses what `refuseInputs` does, and `--admit-new-rules` where it has no meaning: `check`
+ * without a base, `--init`, and next to `--measure` (one run either admits rules or writes the
+ * values).
+ */
+function refuseUsage(action: "check" | "update" | "init", run: RatchetRun): void {
+  refuseInputs(run);
+  const { base, admit, measure } = run;
   if (!admit) return;
   if (measure) {
     throw new RatchetFailure([
@@ -478,7 +437,7 @@ export function runRatchet(action: "check" | "update" | "init", run: RatchetRun)
     if (action === "check" && run.files !== undefined) checkFiles(run, run.files);
     else if (action === "check") check(run);
     else if (action === "update") update(run);
-    else init(run.eslintJson, run.baseline);
+    else init(run);
     return 0;
   } catch (error) {
     if (error instanceof RatchetFailure) {

@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 695,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "update --init --sarif writes <tool>/<rule> counts, check accepts them and refuses a new violation naming its file and rule",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/sarif.test.ts -t 'check and update'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/695/P1.txt",
+      "sourceHash": "a146ae3f8e5ba1db3c0139a9a0ba3b3a971854433ebfab470558733f0f4b665a",
+      "changeHash": "de4c29f8385edbbbc1ab63b7edba1c09eb21c3578257560434cddb58b6bfd799"
+    },
+    {
+      "id": "P2",
+      "claim": "An ESLint report and two SARIF logs write one baseline; a grown count in any is refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/sarif.test.ts -t together",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/695/P2.txt",
+      "sourceHash": "a146ae3f8e5ba1db3c0139a9a0ba3b3a971854433ebfab470558733f0f4b665a",
+      "changeHash": "de4c29f8385edbbbc1ab63b7edba1c09eb21c3578257560434cddb58b6bfd799"
+    },
+    {
+      "id": "P3",
+      "claim": "No input, an invalid log, a path outside (drive letter included), a rule-less result and check --files with --sarif are refused, baseline byte-identical",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/sarif.test.ts -t refuses",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/695/P3.txt",
+      "sourceHash": "a146ae3f8e5ba1db3c0139a9a0ba3b3a971854433ebfab470558733f0f4b665a",
+      "changeHash": "de4c29f8385edbbbc1ab63b7edba1c09eb21c3578257560434cddb58b6bfd799"
+    },
+    {
+      "id": "P4",
+      "claim": "A newly added SARIF tool is refused by update and check --base until --admit-new-rules, which names each rule",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/sarif.test.ts -t admit",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/695/P4.txt",
+      "sourceHash": "a146ae3f8e5ba1db3c0139a9a0ba3b3a971854433ebfab470558733f0f4b665a",
+      "changeHash": "de4c29f8385edbbbc1ab63b7edba1c09eb21c3578257560434cddb58b6bfd799"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/695/P5.txt",
+      "sourceHash": "a146ae3f8e5ba1db3c0139a9a0ba3b3a971854433ebfab470558733f0f4b665a",
+      "changeHash": "de4c29f8385edbbbc1ab63b7edba1c09eb21c3578257560434cddb58b6bfd799"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 695,
+  "hash": "1e37b8724c74adbf0c3f8a4c3db4680a2277b10ecfb32d738cd898976c6bfbf4",
+  "criteria": "- [ ] **P1** `update --init --sarif` writes the baseline of `fixtures/ratchet/sarif-two.json` with rule ids `<tool>/<rule>`, `check --sarif` accepts it, and `check --sarif fixtures/ratchet/sarif-three.json` exits 1 naming the new violation's file and rule: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/sarif.test.ts -t \"check and update\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** An ESLint report and two SARIF logs of different tools given together write one baseline holding the counts of all three, and a grown count in any of them is refused: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/sarif.test.ts -t \"together\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Refused, baseline byte-identical: no input, an invalid log, a path outside the working directory (a drive-letter path included), a result without a rule id, and `check --files` with `--sarif`, each with its line: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/sarif.test.ts -t \"refuses\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** A SARIF tool added to an existing baseline is refused by `update` and `check --base` until `--admit-new-rules`, which names each admitted rule: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/ratchet/sarif.test.ts -t \"admit\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}
