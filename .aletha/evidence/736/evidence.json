@@ -4,14 +4,14 @@
   "runs": [
     {
       "id": "P1",
-      "claim": "The owner's comments print oldest first with author and date; a stranger's and the App's do not, also when one quotes the owner",
+      "claim": "The owner's comments print oldest first with author and date, an edited one marked; a stranger's and the App's do not, also when one quotes the owner",
       "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/commands/answers.test.mjs -t 'owner'\\''s comments'",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/736/P1.txt",
-      "sourceHash": "23f8218ec3d5b3ddac88c7f32bb6fff43e1419236c4a8e9b6215ba46c79c11bf",
-      "changeHash": "195ea9ecf22d9c182de6f0284ca726c88d65933c5a60abb9f8f065608b01cb1b"
+      "sourceHash": "f1eff8714a50bef7707333f82f97742b31ac0929753b9788686f2ce5e6a7e22a",
+      "changeHash": "b8f3c67d6210811ee2dc9bfc9808dbf4c4ab42d7f65c9dc0c1e4e6e70df5b6e4"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/736/P2.txt",
-      "sourceHash": "23f8218ec3d5b3ddac88c7f32bb6fff43e1419236c4a8e9b6215ba46c79c11bf",
-      "changeHash": "195ea9ecf22d9c182de6f0284ca726c88d65933c5a60abb9f8f065608b01cb1b"
+      "sourceHash": "f1eff8714a50bef7707333f82f97742b31ac0929753b9788686f2ce5e6a7e22a",
+      "changeHash": "b8f3c67d6210811ee2dc9bfc9808dbf4c4ab42d7f65c9dc0c1e4e6e70df5b6e4"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "ticket answers: answers takes <N>[\\s\\S]*node tools/ticket\\.mjs answers <N>",
       "exitCode": 1,
       "transcript": ".aletha/evidence/736/P3.txt",
-      "sourceHash": "23f8218ec3d5b3ddac88c7f32bb6fff43e1419236c4a8e9b6215ba46c79c11bf",
-      "changeHash": "195ea9ecf22d9c182de6f0284ca726c88d65933c5a60abb9f8f065608b01cb1b"
+      "sourceHash": "f1eff8714a50bef7707333f82f97742b31ac0929753b9788686f2ce5e6a7e22a",
+      "changeHash": "b8f3c67d6210811ee2dc9bfc9808dbf4c4ab42d7f65c9dc0c1e4e6e70df5b6e4"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/736/P4.txt",
-      "sourceHash": "23f8218ec3d5b3ddac88c7f32bb6fff43e1419236c4a8e9b6215ba46c79c11bf",
-      "changeHash": "195ea9ecf22d9c182de6f0284ca726c88d65933c5a60abb9f8f065608b01cb1b"
+      "sourceHash": "f1eff8714a50bef7707333f82f97742b31ac0929753b9788686f2ce5e6a7e22a",
+      "changeHash": "b8f3c67d6210811ee2dc9bfc9808dbf4c4ab42d7f65c9dc0c1e4e6e70df5b6e4"
     },
     {
       "id": "P5",
@@ -52,8 +52,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/736/P5.txt",
-      "sourceHash": "23f8218ec3d5b3ddac88c7f32bb6fff43e1419236c4a8e9b6215ba46c79c11bf",
-      "changeHash": "195ea9ecf22d9c182de6f0284ca726c88d65933c5a60abb9f8f065608b01cb1b"
+      "sourceHash": "f1eff8714a50bef7707333f82f97742b31ac0929753b9788686f2ce5e6a7e22a",
+      "changeHash": "b8f3c67d6210811ee2dc9bfc9808dbf4c4ab42d7f65c9dc0c1e4e6e70df5b6e4"
     }
   ]
 }

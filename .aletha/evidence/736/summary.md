@@ -11,6 +11,8 @@ through it.
 - `node tools/ticket.mjs answers <N>` prints each comment by `codeOwner` (login compared without
   case), oldest first, as `--- @<login> <createdAt>` and its body; a stranger's or the App's
   comment never appears, also when it quotes the owner.
+- An owner's comment GitHub reports as edited gets `(edited)` on its header line: anyone with
+  write access can edit a comment without changing its author.
 - Without such a comment it prints `answers: no comment by @<codeOwner> on #<N>` and exits 0.
 - Without `codeOwner` in `.aletha/policy.json` it refuses with `next: set codeOwner in .aletha/policy.json`; a missing or extra argument is a usage error (exit 1).
 - The `work-ticket` skill says, after its `block` paragraph, that comments are read only with
