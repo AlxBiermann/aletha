@@ -1,16 +1,37 @@
 {
   "schema": 1,
   "issue": 669,
-  "reviewer": "omp completion (fresh stateless session, slow tier)",
+  "reviewer": "omp task Review669",
   "changedHash": "488ab91c5f2294dd4b8a11cc87ccae9fa8a734bfbe46260856ec91d517238830",
   "verdict": "approve",
   "findings": [
+    {
+      "severity": "minor",
+      "file": ".githooks/pre-push",
+      "line": 17,
+      "summary": "The tag skip trusts a ref an agent can set (`git update-ref refs/remotes/origin/main HEAD`, or the guard-allowed `git fetch . +HEAD:refs/remotes/origin/main`, both reproduced); not a blocker; follow-up suggested (guard rule or ls-remote).",
+      "resolution": "ticket:#713"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/669/summary.md",
+      "line": 19,
+      "summary": "The wontfix argument overstates release.yml's protection: release-version.mjs is not the first step (checkout and pnpm install run before it), it runs from the tagged commit itself, so an unjudged commit editing that script or release.yml would not be refused; Trusted Publishing has no environment set. All predates this change.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "AGENTS.md",
+      "line": 77,
+      "summary": "\"the suite runs before every push\" (and docs/architecture/one-command.md:64) is no longer literally true; reword to \"before every push that publishes commits\".",
+      "resolution": "ticket:#713"
+    },
     {
       "severity": "major",
       "file": ".githooks/pre-push",
       "line": 17,
       "summary": "The tag skip trusts the locally writable ref refs/remotes/origin/main (any `git update-ref` or `git fetch origin x:refs/remotes/origin/main` skips the gate for any tag) and ignores the push destination $1; resolve the remote's real main with `git ls-remote \"$1\" refs/heads/main`, require the tagged commit to be an ancestor of that sha (run the gate if it is unreachable or absent locally), and add a test with a local bare remote where origin/main is moved by hand but the remote's main is not.",
-      "resolution": "wontfix: the ticket's Goal names refs/remotes/origin/main; a spoofed skip only lets a tag reach GitHub, where release.yml's release-version.mjs fetches origin/main itself and refuses a non-main commit before building, and a tag merges nothing; written under Risks and deviations in summary.md"
+      "resolution": "ticket:#713"
     },
     {
       "severity": "minor",

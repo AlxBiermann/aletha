@@ -16,7 +16,7 @@ none
 
 ## Risks and deviations
 
-- The hook trusts the local `refs/remotes/origin/main`, as the ticket specifies. A process that moves that ref by hand (`git update-ref`) skips the gate for a tag on any commit. Not changed here: on GitHub a tag runs only `.github/workflows/release.yml`, whose first step `node tools/ci/release-version.mjs` fetches `origin/main` itself and refuses a tagged commit that is not on it before anything is built, and a tag merges nothing. Asking the remote (`git ls-remote`) instead would add a network round trip to every tag push and depart from the ticket's design; a follow-up ticket can do it if the owner wants.
+- The hook trusts the local `refs/remotes/origin/main`, as the ticket specifies. Anyone who can run git in the checkout can point that ref at any commit (`git update-ref refs/remotes/origin/main HEAD`, or `git fetch . +HEAD:refs/remotes/origin/main`, which the command guard allows) and then push a tag on that commit without the gate. Nothing on GitHub makes up for this: `release.yml` runs the release check from the tagged commit itself, so a commit that edits that check is not refused. #713 tracks closing it (a guard rule, or asking the remote with `git ls-remote`).
 
 ## Untested until merge
 
