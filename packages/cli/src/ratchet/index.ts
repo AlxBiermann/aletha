@@ -4,7 +4,8 @@ import { runRatchet } from "./ratchet.ts";
 const DEFAULT_BASELINE_PATH = ".aletha/baseline.json";
 
 interface RatchetOptions {
-  eslintJson: string;
+  eslintJson?: string | undefined;
+  sarif?: string[] | undefined;
   baseline: string;
   init?: true | undefined;
   base?: string | undefined;
@@ -13,26 +14,34 @@ interface RatchetOptions {
   files?: string[] | undefined;
 }
 
+/** The options both actions take: the inputs, at least one of them, and the baseline file. */
+function withOptions(command: Command): Command {
+  return command
+    .option(
+      "--eslint-json <file>",
+      "output of `eslint -f json`, run from the working directory (the repo root)",
+    )
+    .option(
+      "--sarif <files...>",
+      "SARIF 2.1.0 logs of other linters, run from the working directory; rule ids become <tool>/<rule>",
+    )
+    .option("--baseline <file>", "baseline file", DEFAULT_BASELINE_PATH);
+}
+
 /**
- * `aletha ratchet check|update --eslint-json <file> [--baseline <file>] [--base <ref>]
- * [--admit-new-rules] [--measure]`; `check` also takes `--files <path…>`.
+ * `aletha ratchet check|update [--eslint-json <file>] [--sarif <file…>] [--baseline <file>]
+ * [--base <ref>] [--admit-new-rules] [--measure]`; `check` also takes `--files <path…>`. At least
+ * one of `--eslint-json` and `--sarif` is given.
  */
 export function ratchetCommand(): Command {
   const ratchet = new Command("ratchet").description(
     "existing lint violations stay allowed but may only shrink (.aletha/baseline.json)",
   );
-  const withOptions = (command: Command) =>
-    command
-      .requiredOption(
-        "--eslint-json <file>",
-        "output of `eslint -f json`, run from the working directory (the repo root)",
-      )
-      .option("--baseline <file>", "baseline file", DEFAULT_BASELINE_PATH);
   withOptions(
     ratchet
       .command("check")
       .description(
-        "fail when a rule/file count or a measured value exceeds the baseline or ESLint could not parse",
+        "fail when a rule/file count or a measured value exceeds the baseline or an input holds a message without a rule id",
       )
       .option(
         "--base <ref>",
@@ -44,11 +53,11 @@ export function ratchetCommand(): Command {
       )
       .option(
         "--files <paths...>",
-        "judge only these files, each against its own baseline entries; only what is above it, no --base",
+        "judge only these files, each against its own baseline entries; only what is above it, no --base, no --sarif",
       ),
-  ).action(({ eslintJson, baseline, base, admitNewRules, files }: RatchetOptions) => {
+  ).action(({ eslintJson, sarif = [], baseline, base, admitNewRules, files }: RatchetOptions) => {
     const admit = admitNewRules === true;
-    const run = { eslintJson, baseline, base, admit, measure: false, files };
+    const run = { eslintJson, sarif, baseline, base, admit, measure: false, files };
     process.exitCode = runRatchet("check", run);
   });
   withOptions(
@@ -66,9 +75,10 @@ export function ratchetCommand(): Command {
         "--measure",
         "turn a counts-only (schema 1) baseline into schema 2: also record the measured value of every complexity, max-depth, max-params, max-lines-per-function and max-lines violation (--init always records them)",
       ),
-  ).action(({ eslintJson, baseline, init, admitNewRules, measure }: RatchetOptions) => {
+  ).action(({ eslintJson, sarif = [], baseline, init, admitNewRules, measure }: RatchetOptions) => {
     const action = init === true ? "init" : "update";
-    const run = { eslintJson, baseline, admit: admitNewRules === true, measure: measure === true };
+    const admit = admitNewRules === true;
+    const run = { eslintJson, sarif, baseline, admit, measure: measure === true };
     process.exitCode = runRatchet(action, run);
   });
   return ratchet;

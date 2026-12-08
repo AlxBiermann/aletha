@@ -125,3 +125,27 @@
     over all of `packages` and `tools` it takes 2.6 s, so starting ESLint is most of the cost.
     `ratchet check --files` adds 0.8 s from the TypeScript sources and about 0.2 s through the
     vendored bundle (its start is 0.16 s). A per-edit ratchet costs about one second.
+- **SARIF input (#694, #695).** Linters of other languages (ruff, golangci-lint, clippy through
+  `clippy-sarif`, PMD, SpotBugs, Checkstyle, Psalm, PHPStan) write SARIF 2.1.0, not ESLint's JSON.
+  `parseSarifResults` in `packages/core/src/sarif.ts` reads a log into the same per-file
+  messages `countViolations` takes; `aletha ratchet check|update --sarif <file…>` feeds it, next to
+  or instead of `--eslint-json` (`packages/cli/src/ratchet/inputs.ts` reads and merges the
+  inputs). The baseline format does not change: a SARIF rule id is `<tool.driver.name>/<rule>`
+  (`ruff/C901`), so it never meets ESLint's bare ids or another tool's, and one baseline holds
+  every tool's counts. What the parser reads, so that nothing leaks past the ratchet:
+  - every result counts except kind `pass` and `notApplicable`, as often as its
+    `occurrenceCount` says, a suppressed one too (the protected config is where a rule is
+    switched off, as `noInlineConfig` does for ESLint); one log holds at most 1,000,000;
+  - a run whose tool did not finish (`invocations[].executionSuccessful: false`) or that has no
+    `results` key is refused: its results were not determined (a clean run writes an empty list);
+  - the rule comes from `ruleId`, `rule.id` or an index into the driver's rules (`-1` is none); an
+    index into a tool extension (`rule.toolComponent`) is refused, a result naming no rule is a
+    rule-less message no baseline allows;
+  - paths come from relative and `file:` URIs, chained `uriBaseId`s (RFC 3986 against an absolute
+    base) and artifact indexes; a `file:` URI on another host is refused, and the CLI refuses a
+    path outside the working directory, a drive-letter path (`C:/…`) on POSIX included.
+  - **Limits.** SARIF rules carry no measured values: a schema 2 baseline counts them only, so an
+    existing violation of a SARIF rule may grow until the tool reports it as a second one.
+    `check --files` refuses `--sarif`, because a log lists only the files with results and an
+    unanalysed file would pass as clean; a per-edit row for SARIF tools comes with the stack
+    packs. `aletha init` does not write a SARIF row yet (#678).

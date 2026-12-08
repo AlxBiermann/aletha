@@ -31,6 +31,8 @@ export const fixtures = [
   "ratchet/measured-unreadable.json",
   "ratchet/baseline-measured.json",
   "ratchet/baseline-measured-v1.json",
+  "ratchet/sarif-two.json",
+  "ratchet/sarif-three.json",
 ];
 const GROWN =
   "src/a.js: complexity value 14 > 13 allowed\n" +
@@ -469,10 +471,55 @@ function driveSchema1(dir, measured) {
   });
 }
 
-export default function drive() {
-  withFixtures(["ratchet", "ratchet", "ratchet"], (counts, admission, measured) => {
-    driveCounts(counts);
-    driveAdmission(admission);
-    driveMeasured(measured);
+/** SARIF logs next to or instead of ESLint: `<tool>/<rule>` ids, one baseline, `--files` refused. */
+function driveSarif(dir) {
+  const all = ["--eslint-json", "two-violations.json", "--sarif", "sarif-two.json"];
+  expectExact({
+    label:
+      "sarif: update --init writes the ESLint report's and the SARIF log's counts into one baseline",
+    args: ["ratchet", "update", "--init", ...all],
+    cwd: dir,
+    exit: 0,
+    out: "ratchet update --init: wrote .aletha/baseline.json, 4 violation(s) in 4 file(s)\n",
   });
+  process.stdout.write(
+    `$ cat .aletha/baseline.json\n${readFileSync(join(dir, BASELINE), "utf8")}\n`,
+  );
+  expectExact({
+    label: "sarif: check refuses a new violation in the SARIF log, named as ruff/C901",
+    args: [
+      "ratchet",
+      "check",
+      "--eslint-json",
+      "two-violations.json",
+      "--sarif",
+      "sarif-three.json",
+    ],
+    cwd: dir,
+    exit: 1,
+    out:
+      "app/api.py: ruff/C901 1 > 0 allowed\n" +
+      "  app/api.py:22:5 `create` is too complex (12 > 10)\n" +
+      "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
+      "fix: fix the new violation at its cause; the baseline only shrinks\n",
+  });
+  expectExact({
+    label: "sarif: check --files next to --sarif is refused",
+    args: ["ratchet", "check", ...all, "--files", "app/main.py"],
+    cwd: dir,
+    exit: 1,
+    out: "ratchet check: --files and --sarif exclude each other; a SARIF log lists only the files with results, so a file the tool never analysed would pass as clean\n",
+  });
+}
+
+export default function drive() {
+  withFixtures(
+    ["ratchet", "ratchet", "ratchet", "ratchet"],
+    (counts, admission, measured, sarif) => {
+      driveCounts(counts);
+      driveAdmission(admission);
+      driveMeasured(measured);
+      driveSarif(sarif);
+    },
+  );
 }

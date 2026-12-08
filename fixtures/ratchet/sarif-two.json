@@ -1,0 +1,37 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": { "driver": { "name": "ruff", "rules": [{ "id": "C901" }, { "id": "F401" }] } },
+      "invocations": [{ "executionSuccessful": true }],
+      "results": [
+        {
+          "ruleId": "C901",
+          "level": "error",
+          "message": { "text": "`handle` is too complex (14 > 10)" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "app/main.py" },
+                "region": { "startLine": 10, "startColumn": 5 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "F401",
+          "level": "error",
+          "message": { "text": "`os` imported but unused" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "app/db.py" },
+                "region": { "startLine": 1, "startColumn": 8 }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
