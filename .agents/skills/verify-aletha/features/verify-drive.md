@@ -41,7 +41,8 @@ status: verified
   (exit 1). A doctor failure never launches; an unknown feature is refused naming the known ones.
 - All three take `--skill <dir>` (default: the root's only `.agents/skills/verify-*/` folder; none
   or several are refused) and `--root <dir>` (default: the working directory) and refuse a skill
-  with `aletha verify lint` findings (a protected name such as `.tool-versions` among them, #714).
+  with `aletha verify lint` findings (a protected name such as `.tool-versions`, #714, or
+  `uv.toml`, #730, among them).
   `doctor` and `drive` take `--timeout <seconds>` (default
   300): past it the run's processes are killed and it fails with `✖ timeout: no verdict after <s> s`.
 - The verdict is the runner's: every `ctx.fail`, failed `expect` of `ctx.aletha`/`ctx.run` and
