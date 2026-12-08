@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 781,
+  "reviewer": "omp task Review781",
+  "changedHash": "5c2f083bcd1db70438bf25806220fb30ea576015f6c493a647ef6a7982ed3d66",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/ratchet.md",
+      "line": 233,
+      "summary": "The \"Driving it with the CLI harness\" section does not describe the fifth temp copy that `driveAdmitFrom` now drives, and it still says \"three\" temp directories (there are five); add an `--admit-from` paragraph naming its cases and their asserted output, and fix the count.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/ratchet.mjs",
+      "line": 584,
+      "summary": "Several claims in the feature map have no driver case (only vitest covers them): `check --base --admit-from` failing a baseline raised beyond the config change, an invalid or outside-the-tree `--admit-from` file, and the `--admit-new-rules`/`--files`/`--init`/`--measure` clashes; add `expectExact` cases for them or narrow the map's claims.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/ratchet.md",
+      "line": 299,
+      "summary": "The Gotchas line \"Raising the baseline (a fresh `--init`, `--admit-new-rules`) is an owner decision\" leaves out `--admit-from`, which also raises the baseline; add it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/ratchet.md",
+      "line": 101,
+      "summary": "The code span `ratchet update --admit-from <eslint json>` is split across lines 101–102, and line 102 starts at column 0 inside an indented list item; reflow so the span sits on one indented line.",
+      "resolution": "fixed"
+    }
+  ]
+}
