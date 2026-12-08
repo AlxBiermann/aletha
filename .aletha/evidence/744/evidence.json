@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "issue": 744,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Right after init every path is current, verify-* gets its not updated line, exit 0, tree unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"every file current\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/744/P1.txt",
+      "sourceHash": "29dd6615a099eb4cc97853dfb9012c74dd699f62de4713567f1594ac660d8307",
+      "changeHash": "fce5e8e502be1d169804090dd911e9c7c6414f59a9b110776ed17687067af6f2"
+    },
+    {
+      "id": "P2",
+      "claim": "An older workflow and a hook of another CLI line are will be replaced and behind, exit 1, nothing written",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"older aletha\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/744/P2.txt",
+      "sourceHash": "29dd6615a099eb4cc97853dfb9012c74dd699f62de4713567f1594ac660d8307",
+      "changeHash": "fce5e8e502be1d169804090dd911e9c7c6414f59a9b110776ed17687067af6f2"
+    },
+    {
+      "id": "P3",
+      "claim": "Edited AGENTS.md changed locally not behind; deleted is deleted locally; without manifest a changed policy is behind",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"changed locally\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/744/P3.txt",
+      "sourceHash": "29dd6615a099eb4cc97853dfb9012c74dd699f62de4713567f1594ac660d8307",
+      "changeHash": "fce5e8e502be1d169804090dd911e9c7c6414f59a9b110776ed17687067af6f2"
+    },
+    {
+      "id": "P4",
+      "claim": "Bad manifests are refused with update: .aletha/installed.json:, and update without --check by commander",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"refuses\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/744/P4.txt",
+      "sourceHash": "29dd6615a099eb4cc97853dfb9012c74dd699f62de4713567f1594ac660d8307",
+      "changeHash": "fce5e8e502be1d169804090dd911e9c7c6414f59a9b110776ed17687067af6f2"
+    },
+    {
+      "id": "P5",
+      "claim": "init output unchanged by the move of the renderers",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"aletha init\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/744/P5.txt",
+      "sourceHash": "29dd6615a099eb4cc97853dfb9012c74dd699f62de4713567f1594ac660d8307",
+      "changeHash": "fce5e8e502be1d169804090dd911e9c7c6414f59a9b110776ed17687067af6f2"
+    },
+    {
+      "id": "P6",
+      "claim": "The update driver passes",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs update",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/744/P6.txt",
+      "sourceHash": "29dd6615a099eb4cc97853dfb9012c74dd699f62de4713567f1594ac660d8307",
+      "changeHash": "fce5e8e502be1d169804090dd911e9c7c6414f59a9b110776ed17687067af6f2"
+    },
+    {
+      "id": "P7",
+      "claim": "The init driver passes",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/744/P7.txt",
+      "sourceHash": "29dd6615a099eb4cc97853dfb9012c74dd699f62de4713567f1594ac660d8307",
+      "changeHash": "fce5e8e502be1d169804090dd911e9c7c6414f59a9b110776ed17687067af6f2"
+    }
+  ]
+}
