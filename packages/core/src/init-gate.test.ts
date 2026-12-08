@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  INITIAL_PROTECTED_PATHS,
   InitGateError,
+  PACKAGE_MANAGERS,
   RATCHET_ESLINT_CONFIG_PATH,
   checkPhase,
   hasEdit,
@@ -8,6 +10,7 @@ import {
   parseGateConfig,
   planCheck,
   presetsForStack,
+  protectedFiles,
   ratchetCommands,
   ratchetEslintConfig,
 } from "./index.ts";
@@ -19,6 +22,17 @@ const LINT = `mkdir -p .aletha/.cache && rm -f ${REPORT} && { pnpm exec eslint -
 const EDIT_REPORT = `mkdir -p .aletha/.cache && r=$(mktemp .aletha/.cache/ratchet-eslint-edit.XXXXXX) && trap 'rm -f "$r"' EXIT`;
 const IGNORED =
   "node_modules/*|*/node_modules/*|dist/*|*/dist/*|build/*|*/build/*|out/*|*/out/*|.next/*|*/.next/*|coverage/*|*/coverage/*|.aletha/*";
+/** The paths whose change admits a new rule: the ratchet config, the manifest, every lockfile. */
+const ADMISSION = [
+  "eslint.config.ratchet.mjs",
+  "package.json",
+  "pnpm-lock.yaml",
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "yarn.lock",
+  "bun.lock",
+  "bun.lockb",
+];
 
 function issuesOf(plan: () => unknown): readonly string[] {
   try {
@@ -97,6 +111,13 @@ describe("initialGateConfig", () => {
     for (const fix of fixes.values()) {
       expect(fix ?? "").not.toMatch(/verify-aletha|`correct` skill|\n/);
     }
+  });
+
+  it("names the admission of a new rule in the ratchet row's fix", () => {
+    const fix = initialGateConfig(PLAN).checks.find(({ id }) => id === "ratchet")?.fix ?? "";
+    expect(fix).toContain(
+      `after upgrading eslint-plugin-aletha or turning a rule on in eslint.config.ratchet.mjs, admit the new rule's existing violations with \`${ratchetCommands(PNPM).admit}\` and commit .aletha/baseline.json in the same change`,
+    );
   });
 
   it("refuses blank and multi-line command lines, naming each key", () => {
@@ -251,12 +272,18 @@ describe("initialGateConfig refuses build checks", () => {
 
 describe("ratchetCommands", () => {
   it("lints into a fresh report, lets ESLint's exit 1 pass, then asks the ratchet", () => {
+    const admission = ADMISSION.join(" ");
     expect(ratchetCommands(PNPM)).toEqual({
-      check: `${LINT} && pnpm exec aletha ratchet check --eslint-json ${REPORT} --base refs/remotes/origin/main`,
+      check: `${LINT} && pnpm exec aletha ratchet check --eslint-json ${REPORT} --base refs/remotes/origin/main --admit-new-rules-if-changed ${admission}`,
       init: `${LINT} && pnpm exec aletha ratchet update --init --eslint-json ${REPORT}`,
       update: `${LINT} && pnpm exec aletha ratchet update --eslint-json ${REPORT}`,
+      admit: `${LINT} && pnpm exec aletha ratchet update --eslint-json ${REPORT} --admit-new-rules`,
     });
     expect(RATCHET_ESLINT_CONFIG_PATH).toBe("eslint.config.ratchet.mjs");
+    const guarded = protectedFiles(ADMISSION, INITIAL_PROTECTED_PATHS).map(({ file }) => file);
+    expect(guarded).toEqual(ADMISSION);
+    const lockfiles = Object.values(PACKAGE_MANAGERS).flatMap(({ lockfiles: names }) => names);
+    expect(ADMISSION.slice(2)).toEqual(lockfiles);
   });
 
   it("refuses a blank or multi-line command line", () => {

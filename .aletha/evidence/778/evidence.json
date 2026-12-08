@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 778,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "G-6 is a P2 · GA row naming Java/Spring, Rust, PHP and SARIF",
+      "command": "grep -E '^\\| G-6 \\| Stack-Packs für Java/Spring .*Rust .*PHP .*\\| P2 · GA \\| Je Sprache ein Referenz-Repo mit aktivem Preset\\. Der Ratchet liest die Befunde des Presets als SARIF \\|$' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "^\\| G-6 \\| Stack-Packs für Java/Spring",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/778/P1.txt",
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
+    },
+    {
+      "id": "P2",
+      "claim": "G-7 is a P2 · Beta row extending G-1",
+      "command": "grep -E '^\\| G-7 \\| Presets für Angular, Vue/Nuxt und SolidJS als Erweiterung von G-1.*\\| P2 · Beta \\| Je Framework ein Referenz-Fixture' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "^\\| G-7 \\| Presets für Angular, Vue/Nuxt und SolidJS als Erweiterung von G-1",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/778/P2.txt",
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
+    },
+    {
+      "id": "P3",
+      "claim": "G-6 and G-7 each used by exactly one row; still 15 P0 rows",
+      "command": "test \"$(grep -cE '^\\| G-6 \\|' docs/prd.md)\" = 1 && test \"$(grep -cE '^\\| G-7 \\|' docs/prd.md)\" = 1 && test \"$(grep -c '| P0 · MVP |' docs/prd.md)\" = 15 && grep -F '15 P0-Anforderungen' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "15 P0-Anforderungen",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/778/P3.txt",
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
+    },
+    {
+      "id": "P4",
+      "claim": "Zielgruppe and the Guardrails module row name the new stacks",
+      "command": "grep -F 'Angular, Vue/Nuxt und SolidJS folgen in der Beta, Python, Go, Java/Spring, Rust und PHP mit GA.' docs/prd.md && grep -E '^\\| Guardrails \\| Open Source.*ab GA Stack-Packs für Python, Go, Java/Spring, Rust und PHP\\. Dazu Baseline-Ratchet über ESLint und SARIF' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "folgen in der Beta, Python, Go, Java/Spring, Rust und PHP mit GA\\.[\\s\\S]*Baseline-Ratchet über ESLint und SARIF",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/778/P4.txt",
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
+    },
+    {
+      "id": "P5",
+      "claim": "stack-packs.md is indexed and records ast-grep's own SARIF output and #273 packaging",
+      "command": "grep -F '(architecture/stack-packs.md)' docs/architecture.md && grep -F -- '--format sarif' docs/architecture/stack-packs.md && grep -F 'ast-grep' docs/architecture/stack-packs.md && grep -F '#273' docs/architecture/stack-packs.md",
+      "expectExit": 0,
+      "expectOutput": "\\(architecture/stack-packs\\.md\\)[\\s\\S]*ast-grep scan --format sarif[\\s\\S]*#273",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/778/P5.txt",
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
+    },
+    {
+      "id": "P6",
+      "claim": "the module map lists G-6 and G-7 under Guardrails",
+      "command": "grep -E '^\\| Guardrails .*G-6, G-7' docs/architecture/module-map.md",
+      "expectExit": 0,
+      "expectOutput": "^\\| Guardrails .*G-6, G-7",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/778/P6.txt",
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
+    },
+    {
+      "id": "P7",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/778/P7.txt",
+      "sourceHash": "bda0fc3ff92eae2511f636041a1feb6cbf9c2df957e1ae6b908359dee60b1712",
+      "changeHash": "48cb781ddf05359046c14aef79d2dd59922c669593c2bcdad4d52293d4d039c4"
+    }
+  ]
+}

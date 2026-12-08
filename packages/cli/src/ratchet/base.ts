@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { join, parse, relative, resolve, sep } from "node:path";
-import { admitNewRules, compareCounts, forgottenRules, knownRules } from "@aletha/core";
-import type { Baseline, CountChange } from "@aletha/core";
+import { admitNewRules, compareCounts, forgottenRules, gitEnv, knownRules } from "@aletha/core";
+import type { Baseline, CountChange, LintReport } from "@aletha/core";
+import { admittedLines, judgeGrown } from "./admit.ts";
 import { RatchetFailure, newRuleNote, parseBaselineText } from "./failure.ts";
-import { baseValueLines, droppedValuesLines, sizeChanges } from "./values.ts";
+import { baseValueLines, droppedValuesLines } from "./values.ts";
 import type { Where } from "./values.ts";
 
 const FIX_BASE =
@@ -15,11 +16,21 @@ const FIX_FORGOTTEN =
   "`aletha ratchet update` puts it";
 const REGULAR_FILE = ["100644", "100755"];
 
-/** Runs git in the working directory; `{ ok, stdout, stderr }`, or a refusal if git cannot run. */
-function git(args: readonly string[]): { ok: boolean; stdout: string; stderr: string } {
-  const result = spawnSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+/**
+ * Runs git in the working directory, without the variables that point it at another repository,
+ * index or work tree (`gitEnv`); `{ ok, status, stdout, stderr }`, or a refusal if git cannot run.
+ */
+export function git(args: readonly string[]): {
+  ok: boolean;
+  status: number | null;
+  stdout: string;
+  stderr: string;
+} {
+  const env = gitEnv(process.env);
+  const result = spawnSync("git", args, { encoding: "utf8", env, maxBuffer: 256 * 1024 * 1024 });
   if (result.error) throw new RatchetFailure([`ratchet: cannot run git: ${result.error.message}`]);
-  return { ok: result.status === 0, stdout: result.stdout, stderr: result.stderr.trim() };
+  const { status, stdout } = result;
+  return { ok: status === 0, status, stdout, stderr: result.stderr.trim() };
 }
 
 /**
@@ -71,7 +82,7 @@ function repoRelative(baselinePath: string): string {
 }
 
 /** The commit `ref` names; a refusal when it names none. */
-function resolveCommit(ref: string): string {
+export function resolveCommit(ref: string): string {
   // A ref starting with `-` would reach git as an option.
   const sha = ref.startsWith("-")
     ? null
@@ -129,33 +140,55 @@ function forgottenLines(forgotten: readonly string[], { path, spec }: Where): st
 }
 
 /**
- * Judges `branch` against `base`: every count above the base fails, except, with `admit`, the
- * counts of rules the base does not know (each reported as admitted); a rule the base knows and
- * the branch lost fails too, and so does a measured value above the base's when both hold values.
+ * What `check --base` admits: rules the base does not know (`--admit-new-rules`, or
+ * `--admit-new-rules-if-changed` with a listed path changed), or what the config change adds
+ * (`--admit-from`). `how` names, in the refusal's new-rule note, the way such a rule enters.
  */
-function judgeBase(branch: Baseline, base: Baseline, admit: boolean, where: Where): BaseReport {
+export interface Admission {
+  readonly newRules: boolean;
+  readonly added: LintReport | null;
+  readonly how?: string | undefined;
+}
+
+/**
+ * Judges `branch` against `base`: every count above the base fails, except, with `newRules`, the
+ * counts of rules the base does not know, and with `added` the counts and values the config
+ * change adds (`judgeGrown`), each reported as admitted; a rule the base knows and the branch
+ * lost fails too, and so does a measured value above the base's when both hold values.
+ */
+function judgeBase(
+  branch: Baseline,
+  base: Baseline,
+  admission: Admission,
+  where: Where,
+): BaseReport {
+  const { newRules, added } = admission;
   const { grown } = compareCounts(branch.counts, base.counts);
   const split = admitNewRules(grown, knownRules(base));
-  const refused = admit ? split.refused : grown;
+  const judged = judgeGrown(added, newRules ? split.refused : grown, branch.values, base.values);
   const forgotten = forgottenRules(base, branch);
-  const sized = sizeChanges(branch.values, base.values).grown;
-  if (refused.length + forgotten.length + sized.length === 0) {
-    const admitted = (admit ? split.admitted : []).map(
+  if (judged.counts.length + forgotten.length + judged.values.length === 0) {
+    const admitted = (newRules ? split.admitted : []).map(
       ({ rule, count, files }) =>
         `ratchet base: new rule ${rule} admitted: ${String(count)} count(s) in ${String(files)} file(s), not in ${where.ref}'s baseline`,
     );
     return {
       failed: false,
-      lines: [...admitted, `ratchet base ok: ${where.path} is within ${where.ref}`],
+      lines: [
+        ...admitted,
+        ...admittedLines(judged.admitted, "ratchet base: "),
+        `ratchet base ok: ${where.path} is within ${where.ref}`,
+      ],
     };
   }
-  const unadmitted = admit ? [] : split.admitted.map(({ rule }) => rule);
-  const how = "is admitted only with `--admit-new-rules`";
+  const silent = newRules || added !== null;
+  const unadmitted = silent ? [] : split.admitted.map(({ rule }) => rule);
+  const how = admission.how ?? "is admitted only with `--admit-new-rules`";
   return {
     failed: true,
     lines: [
-      ...grownLines(refused, where),
-      ...baseValueLines(sized, where),
+      ...grownLines(judged.counts, where),
+      ...baseValueLines(judged.values, where),
       ...newRuleNote(unadmitted, `${where.ref}'s baseline`, how),
       ...forgottenLines(forgotten, where),
     ],
@@ -164,17 +197,17 @@ function judgeBase(branch: Baseline, base: Baseline, admit: boolean, where: Wher
 
 /**
  * Compares the baseline at `baselinePath` (`branch`) with the same file at `ref`. Fails on every
- * count above the base (with `admit`, except those of rules the base does not know), on every
- * measured value above the base's, and on every rule the base knows that `branch` lost; a base
- * without the file has nothing to compare. A schema 1 baseline over a schema 2 base fails: its
- * values would be dropped. A ref that is no commit and a base file that fails the schema are
- * refusals.
+ * count above the base (except what `admission` admits), on every measured value above the
+ * base's (except what the config change adds), and on every rule the base knows that `branch`
+ * lost; a base without the file has nothing to compare. A schema 1 baseline over a schema 2 base
+ * fails: its values would be dropped. A ref that is no commit and a base file that fails the
+ * schema are refusals.
  */
 export function compareWithBase(
   baselinePath: string,
   branch: Baseline,
   ref: string,
-  admit: boolean,
+  admission: Admission,
 ): BaseReport {
   const path = repoRelative(baselinePath);
   const commit = resolveCommit(ref);
@@ -190,5 +223,5 @@ export function compareWithBase(
   const dropped = droppedValuesLines(branch, base, where);
   return dropped.length > 0
     ? { failed: true, lines: dropped }
-    : judgeBase(branch, base, admit, where);
+    : judgeBase(branch, base, admission, where);
 }

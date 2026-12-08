@@ -36,6 +36,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [security-checks.md](architecture/security-checks.md): Security checks: gate check or CI job (`gate:secrets`, `gate:actions-pinned`, `workflow-lint`, the root `audit` of `audit.yml`), Required checks, Which event runs which job.
 - [promote.md](architecture/promote.md): Stage 1 (the vendored bundle, `feature-map`, `map-drift`), Promote, Reproducible bundle.
 - [ratchet.md](architecture/ratchet.md): `ratchet` (G-2): thresholds, Limits, The `node` preset, Admitting a new rule.
+- [stack-packs.md](architecture/stack-packs.md): Stack packs (G-4, G-6) and framework presets (G-7): the six parts of a stack pack, ast-grep as the engine for Aletha's own rules outside JS, Packaging, Framework presets, Fixtures outside JavaScript.
 - [eslint-plugin.md](architecture/eslint-plugin.md): Plugin bundle (#170) of `@aletha/eslint-plugin` and its presets' fixtures.
 - [init-gate.md](architecture/init-gate.md): The first gate of a repository (`aletha init`, J1 step 5): the rows of the planned `.aletha/gate.json`, Red rows right after `init`, Baseline mode step by step, The ESLint config.
 - [one-command.md](architecture/one-command.md): One command (pre-push, stop hook), the CI jobs `gate` and `gate-exec`, Red main line (`main-red`).

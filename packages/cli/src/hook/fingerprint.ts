@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import type { Hash } from "node:crypto";
 import { closeSync, lstatSync, openSync, readSync, readlinkSync } from "node:fs";
+import { gitEnv } from "@aletha/core";
 
 // The fingerprint of a git work tree (#731, docs/architecture/session-start.md): what `aletha hook
 // start` records when a session starts and the stop hook compares at its end. It changes with any
@@ -15,18 +16,6 @@ import { closeSync, lstatSync, openSync, readSync, readlinkSync } from "node:fs"
  * here rather than by a pathspec, which `GIT_LITERAL_PATHSPECS` and its kin would change.
  */
 const OWN_CACHE = Buffer.from(".aletha/.cache/");
-
-/**
- * Variables a calling harness or git hook may set that point git at another repository, index or
- * work tree, or change how it reads pathspecs: none of them may decide which tree is fingerprinted.
- */
-const REDIRECTS =
-  /^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|PREFIX|\w+_PATHSPECS)$/;
-
-/** `env` without the variables that would make git judge anything but the tree at its cwd. */
-export function gitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return Object.fromEntries(Object.entries(env).filter(([key]) => !REDIRECTS.test(key)));
-}
 
 /** sha256 of `text` (UTF-8) as 64 lowercase hex characters. */
 export function sha256(text: string): string {

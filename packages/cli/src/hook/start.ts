@@ -9,10 +9,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { parseSessionStart, sessionStartPath } from "@aletha/core";
+import { gitEnv, parseSessionStart, sessionStartPath } from "@aletha/core";
 import type { SessionStart } from "@aletha/core";
 import { hookObject } from "./codecs.ts";
-import { gitEnv, sha256, workTreeFingerprint } from "./fingerprint.ts";
+import { sha256, workTreeFingerprint } from "./fingerprint.ts";
 
 // `aletha hook start` (#731, docs/architecture/session-start.md): a harness calls it when a session
 // starts; it records the fingerprint of the work tree, once per session id, so the stop hook can

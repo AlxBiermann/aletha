@@ -1,11 +1,12 @@
 // Driver of features/ratchet.md: `aletha ratchet check|update`. Contract: ../SKILL.md.
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   DriveFailure,
   expectExact,
   expectRun,
   git,
+  gitAt,
   initGitRepo,
   withFixtures,
 } from "../scripts/drive.mjs";
@@ -33,6 +34,8 @@ export const fixtures = [
   "ratchet/baseline-measured-v1.json",
   "ratchet/sarif-two.json",
   "ratchet/sarif-three.json",
+  "ratchet/admit-before.json",
+  "ratchet/admit-after.json",
 ];
 const GROWN =
   "src/a.js: complexity value 14 > 13 allowed\n" +
@@ -340,6 +343,158 @@ function driveAdmissionAtBase(dir) {
       "ratchet check: --admit-new-rules needs --base <ref>; check alone compares with the working " +
       "baseline, which `aletha ratchet update --admit-new-rules` writes\n",
   });
+  driveIfChanged(dir);
+}
+
+const IF_CHANGED = "--admit-new-rules-if-changed";
+const THREE_AT_BASE = ["ratchet", "check", "--eslint-json", "three-violations.json", "--base"];
+
+/**
+ * `check --base --admit-new-rules-if-changed`: admits the new rule only when a listed path differs
+ * from the merge base (an untracked file, a rename, a deletion count), never without a merge base,
+ * never a known rule's rise; then the usage refusals.
+ */
+function driveIfChanged(dir) {
+  expectRun({
+    label: "if-changed: a listed path absent on both sides is unchanged, so nothing is admitted",
+    args: [...THREE_AT_BASE, BASE, IF_CHANGED, "eslint.config.js"],
+    cwd: dir,
+    exit: 1,
+    includes: [
+      `src/c.ts: prefer-const 1 > 0 allowed on ${BASE}\n`,
+      "a rule just turned on is admitted only along with a change to eslint.config.js, in a change the owner merges\n",
+    ],
+  });
+  writeFileSync(join(dir, "eslint.config.js"), "export default [];\n");
+  console.log("$ echo 'export default [];' > eslint.config.js   (untracked)\n");
+  expectExact({
+    label: "if-changed: the listed path differs from the merge base, so the new rule is admitted",
+    args: [...THREE_AT_BASE, BASE, IF_CHANGED, "package.json", "eslint.config.js"],
+    cwd: dir,
+    exit: 0,
+    out:
+      `ratchet ok: 3 file(s) linted, 3 violation(s) within the baseline ${BASELINE}\n` +
+      `ratchet base: eslint.config.js differs from the merge base with ${BASE}: new rules are admitted\n` +
+      `ratchet base: new rule prefer-const admitted: 1 count(s) in 1 file(s), not in ${BASE}'s baseline\n` +
+      `ratchet base ok: ${BASELINE} is within ${BASE}\n`,
+  });
+  const date = "2026-01-01T00:00:00Z";
+  const tree = gitAt(["rev-parse", "HEAD^{tree}"], dir, date);
+  gitAt(
+    ["update-ref", "refs/unrelated", gitAt(["commit-tree", tree, "-m", "x"], dir, date)],
+    dir,
+    date,
+  );
+  console.log("$ git update-ref refs/unrelated <a root commit unrelated to HEAD>\n");
+  expectRun({
+    label: "if-changed: without a merge base nothing is admitted, and the first line says so",
+    args: [...THREE_AT_BASE, "refs/unrelated", IF_CHANGED, "eslint.config.js"],
+    cwd: dir,
+    exit: 1,
+    includes: [
+      "ratchet base: no merge base of HEAD and refs/unrelated: new rules are not admitted\nsrc/c.ts: prefer-const 1 > 0 allowed on refs/unrelated\n",
+    ],
+  });
+  driveIfChangedMoves(dir);
+  driveIfChangedRefusals(dir);
+}
+
+/** A rename and a deletion count as changed; a known rule's rise fails with a changed path. */
+function driveIfChangedMoves(dir) {
+  const admitted = (paths, verb) =>
+    `ratchet ok: 3 file(s) linted, 3 violation(s) within the baseline ${BASELINE}\n` +
+    `ratchet base: ${paths} ${verb} from the merge base with ${BASE}: new rules are admitted\n` +
+    `ratchet base: new rule prefer-const admitted: 1 count(s) in 1 file(s), not in ${BASE}'s baseline\n` +
+    `ratchet base ok: ${BASELINE} is within ${BASE}\n`;
+  git(["mv", "one-violation.json", "moved.json"], dir);
+  console.log("$ git mv one-violation.json moved.json\n");
+  expectExact({
+    label: "if-changed: both sides of a rename differ from the merge base",
+    args: [...THREE_AT_BASE, BASE, IF_CHANGED, "one-violation.json", "moved.json"],
+    cwd: dir,
+    exit: 0,
+    out: admitted("one-violation.json, moved.json", "differ"),
+  });
+  git(["mv", "moved.json", "one-violation.json"], dir);
+  rmSync(join(dir, "parse-error.json"));
+  console.log("$ git mv moved.json one-violation.json; rm parse-error.json\n");
+  expectExact({
+    label: "if-changed: a deleted path differs from the merge base",
+    args: [...THREE_AT_BASE, BASE, IF_CHANGED, "parse-error.json"],
+    cwd: dir,
+    exit: 0,
+    out: admitted("parse-error.json", "differs"),
+  });
+  git(["checkout", "--", "parse-error.json"], dir);
+  const written = readFileSync(join(dir, BASELINE), "utf8");
+  const known = ["--eslint-json", "existing-rule-new-file.json"];
+  expectRun({
+    label:
+      "if-changed: a baseline initialised with an eqeqeq in src/c.ts stands in for a raised one",
+    args: ["ratchet", "update", "--init", ...known, "--baseline", "raised.json"],
+    cwd: dir,
+    exit: 0,
+    includes: ["4 violation(s) in 3 file(s)"],
+  });
+  writeFileSync(join(dir, BASELINE), readFileSync(join(dir, "raised.json"), "utf8"));
+  expectExact({
+    label: "if-changed: a known rule's rise fails even when a listed path differs",
+    args: ["ratchet", "check", ...known, "--base", BASE, IF_CHANGED, "eslint.config.js"],
+    cwd: dir,
+    exit: 1,
+    out:
+      `ratchet base: eslint.config.js differs from the merge base with ${BASE}: new rules are admitted\n` +
+      `src/c.ts: eqeqeq 1 > 0 allowed on ${BASE}\n` +
+      `ratchet check failed: 1 count(s) of ${BASELINE} above ${BASE}:${BASELINE}\n` +
+      "fix: the baseline only shrinks: restore these counts from the base and fix the violations " +
+      "instead; raising the baseline is an owner decision\n",
+  });
+  writeFileSync(join(dir, BASELINE), written);
+}
+
+/** Each usage refusal of `--admit-new-rules-if-changed` prints exactly its line. */
+function driveIfChangedRefusals(dir) {
+  expectExact({
+    label: "if-changed: without --base it is a usage error",
+    args: [
+      "ratchet",
+      "check",
+      "--eslint-json",
+      "three-violations.json",
+      IF_CHANGED,
+      "eslint.config.js",
+    ],
+    cwd: dir,
+    exit: 1,
+    out: `ratchet check: ${IF_CHANGED} needs --base <ref>; it compares the listed paths with the merge base of HEAD and <ref>\n`,
+  });
+  expectExact({
+    label:
+      "if-changed: a path outside the working directory, the directory itself and one starting with - are refused",
+    args: [...THREE_AT_BASE, BASE, IF_CHANGED, "../eslint.config.js", ".", `${IF_CHANGED}=-x`],
+    cwd: dir,
+    exit: 1,
+    out:
+      `ratchet check: ${IF_CHANGED}: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it\n` +
+      '  "../eslint.config.js"\n  "."\n  "-x"\n',
+  });
+  const clashes = [
+    [[ADMIT], "--admit-new-rules admits new rules whatever the change"],
+    [
+      ["--admit-from", "two-violations.json"],
+      "--admit-from admits what the config change adds, new rules included",
+    ],
+    [["--files", "src/a.ts"], "--files judges the listed files against their own baseline entries"],
+  ];
+  for (const [extra, why] of clashes) {
+    expectExact({
+      label: `if-changed: next to ${extra[0]} it is refused`,
+      args: [...THREE_AT_BASE, BASE, ...extra, IF_CHANGED, "eslint.config.js"],
+      cwd: dir,
+      exit: 1,
+      out: `ratchet: ${IF_CHANGED} and ${extra[0]} exclude each other; ${why}\n`,
+    });
+  }
 }
 
 /** A rule whose last count is fixed stays known under `cleared`, so it is never admitted again. */
@@ -522,14 +677,217 @@ function driveSarif(dir) {
   });
 }
 
+const ADMIT_FROM = ["--admit-from", "admit-before.json"];
+const ADMITTED_BY_CONFIG =
+  "admitted by the config change: src/a.js: complexity 1 → 2\n" +
+  "admitted by the config change: src/a.test.js: max-lines 0 → 1\n" +
+  "admitted by the config change: src/c.js: no-var 0 → 1\n" +
+  "admitted by the config change: src/a.js: complexity value 11\n";
+
+/** Writes `name` in `dir`: the ESLint report `from` after the code grew under either config. */
+function codeGrew(dir, from, name) {
+  const results = JSON.parse(readFileSync(join(dir, from), "utf8"));
+  const c = results.find(({ filePath }) => filePath === "src/c.js");
+  c.messages.push({ ...c.messages.find(({ ruleId }) => ruleId === "eqeqeq"), line: 6 });
+  writeFileSync(join(dir, name), JSON.stringify(results));
+}
+
+/**
+ * `--admit-from`: a config change (complexity 12 → 10, `max-lines` 600 for test files, `no-var`
+ * on) admits per file and rule only what the previous config's run of the same tree lacks.
+ */
+function driveAdmitFrom(dir) {
+  expectRun({
+    label: "admit-from: update --init from the previous config's run",
+    args: ["ratchet", "update", "--init", "--eslint-json", "admit-before.json"],
+    cwd: dir,
+    exit: 0,
+    includes: ["4 violation(s) in 3 file(s)"],
+  });
+  initGitRepo(dir);
+  git(["update-ref", BASE, "HEAD"], dir);
+  console.log(`$ git init, commit the baseline, update-ref ${BASE}\n`);
+  expectRun({
+    label: "admit-from: plain update refuses the known rule max-lines in a test file",
+    args: ["ratchet", "update", "--eslint-json", "admit-after.json"],
+    cwd: dir,
+    exit: 1,
+    includes: ["src/a.test.js: max-lines 1 > 0 allowed\n", "nothing written"],
+  });
+  expectExact({
+    label: "admit-from: update --admit-from writes the counts and values the config change adds",
+    args: ["ratchet", "update", "--eslint-json", "admit-after.json", ...ADMIT_FROM],
+    cwd: dir,
+    exit: 0,
+    out:
+      ADMITTED_BY_CONFIG +
+      `ratchet update: wrote ${BASELINE}, 0 count(s) lowered, 3 count(s) admitted by the config change, 7 violation(s) remain\n`,
+  });
+  expectExact({
+    label: "admit-from: a second update --admit-from writes nothing",
+    args: ["ratchet", "update", "--eslint-json", "admit-after.json", ...ADMIT_FROM],
+    cwd: dir,
+    exit: 0,
+    out: `ratchet update: ${BASELINE} unchanged\n`,
+  });
+  driveAdmitFromAtBase(dir);
+}
+
+/** `check --base --admit-from`, the code-grew refusal, and the usage refusals. */
+function driveAdmitFromAtBase(dir) {
+  expectExact({
+    label: "admit-from: check --base --admit-from passes and names each admission",
+    args: ["ratchet", "check", "--eslint-json", "admit-after.json", "--base", BASE, ...ADMIT_FROM],
+    cwd: dir,
+    exit: 0,
+    out:
+      `ratchet ok: 4 file(s) linted, 7 violation(s) within the baseline ${BASELINE}\n` +
+      ADMITTED_BY_CONFIG.replaceAll("admitted by", "ratchet base: admitted by") +
+      `ratchet base ok: ${BASELINE} is within ${BASE}\n`,
+  });
+  expectRun({
+    label: "admit-from: check --base without --admit-from refuses the raised baseline",
+    args: ["ratchet", "check", "--eslint-json", "admit-after.json", "--base", BASE],
+    cwd: dir,
+    exit: 1,
+    includes: [`src/a.test.js: max-lines 1 > 0 allowed on ${BASE}\n`],
+  });
+  codeGrew(dir, "admit-after.json", "grew-after.json");
+  codeGrew(dir, "admit-before.json", "grew-before.json");
+  const written = readFileSync(join(dir, BASELINE), "utf8");
+  expectRun({
+    label: "admit-from: update refuses a rise both configs report (the code grew)",
+    args: [
+      "ratchet",
+      "update",
+      "--eslint-json",
+      "grew-after.json",
+      "--admit-from",
+      "grew-before.json",
+    ],
+    cwd: dir,
+    exit: 1,
+    includes: ["src/c.js: eqeqeq 2 > 1 allowed\n", `nothing written to ${BASELINE}`],
+  });
+  expectBaseline(dir, "admit-from: the refused update left the baseline byte-identical", written);
+  driveAdmitFromBeyond(dir, written);
+  driveAdmitFromRefusals(dir);
+}
+
+/** `check --base --admit-from` fails a baseline raised beyond the config change; restores `written`. */
+function driveAdmitFromBeyond(dir, written) {
+  expectRun({
+    label: "admit-from: a baseline initialised from the grown run stands in for a hand-raised one",
+    args: [
+      "ratchet",
+      "update",
+      "--init",
+      "--eslint-json",
+      "grew-after.json",
+      "--baseline",
+      "raised.json",
+    ],
+    cwd: dir,
+    exit: 0,
+    includes: ["8 violation(s) in 4 file(s)"],
+  });
+  writeFileSync(join(dir, BASELINE), readFileSync(join(dir, "raised.json"), "utf8"));
+  expectExact({
+    label: "admit-from: check --base --admit-from fails a baseline raised beyond the config change",
+    args: [
+      "ratchet",
+      "check",
+      "--eslint-json",
+      "grew-after.json",
+      "--base",
+      BASE,
+      "--admit-from",
+      "grew-before.json",
+    ],
+    cwd: dir,
+    exit: 1,
+    out:
+      `src/c.js: eqeqeq 2 > 1 allowed on ${BASE}\n` +
+      `ratchet check failed: 1 count(s) of ${BASELINE} above ${BASE}:${BASELINE}\n` +
+      "fix: the baseline only shrinks: restore these counts from the base and fix the violations " +
+      "instead; raising the baseline is an owner decision\n",
+  });
+  writeFileSync(join(dir, BASELINE), written);
+}
+
+/** The usage refusals and the invalid `--admit-from` reports; none writes the baseline. */
+function driveAdmitFromRefusals(dir) {
+  const written = readFileSync(join(dir, BASELINE), "utf8");
+  const after = ["--eslint-json", "admit-after.json"];
+  expectExact({
+    label: "admit-from: check --admit-from without --base is a usage error",
+    args: ["ratchet", "check", ...after, ...ADMIT_FROM],
+    cwd: dir,
+    exit: 1,
+    out: "ratchet check: --admit-from needs --base <ref>; check alone compares with the working baseline, which `aletha ratchet update --admit-from` writes\n",
+  });
+  const clashes = [
+    [
+      "update",
+      ["--admit-new-rules"],
+      "--admit-from admits what the config change adds, new rules included",
+    ],
+    [
+      "check",
+      ["--files", "src/a.js"],
+      "--files judges the listed files against their own baseline entries",
+    ],
+    ["update", ["--init"], "--init records every count"],
+    ["update", ["--measure"], "admit the config change first, then write the measured values"],
+    [
+      "update",
+      ["--sarif", "sarif-two.json"],
+      "the previous config's run covers ESLint only, so every SARIF count would look added",
+    ],
+  ];
+  for (const [action, extra, why] of clashes) {
+    expectExact({
+      label: `admit-from: --admit-from next to ${extra[0]} is refused`,
+      args: ["ratchet", action, ...after, ...extra, ...ADMIT_FROM],
+      cwd: dir,
+      exit: 1,
+      out: `ratchet: --admit-from and ${extra[0]} exclude each other; ${why}\n`,
+    });
+  }
+  writeFileSync(join(dir, "empty.json"), "[]");
+  expectExact({
+    label: "admit-from: an --admit-from report that is no valid ESLint JSON is refused",
+    args: ["ratchet", "update", ...after, "--admit-from", "empty.json"],
+    cwd: dir,
+    exit: 1,
+    out:
+      "eslint json invalid: empty.json\n" +
+      "  (root): lists no linted file; run eslint with -f json over the files the baseline covers\n",
+  });
+  const outside = JSON.parse(readFileSync(join(dir, "admit-before.json"), "utf8"));
+  outside.push({ filePath: "/elsewhere/x.js", messages: [] });
+  writeFileSync(join(dir, "outside.json"), JSON.stringify(outside));
+  expectExact({
+    label: "admit-from: an --admit-from report naming a file outside the tree is refused",
+    args: ["ratchet", "update", ...after, "--admit-from", "outside.json"],
+    cwd: dir,
+    exit: 1,
+    out:
+      "eslint json invalid: outside.json: file(s) outside the working directory; run aletha from the directory ESLint ran in\n" +
+      '  "/elsewhere/x.js"\n',
+  });
+  expectBaseline(dir, "admit-from: no refusal touched the baseline", written);
+}
+
 export default function drive() {
   withFixtures(
-    ["ratchet", "ratchet", "ratchet", "ratchet"],
-    (counts, admission, measured, sarif) => {
+    ["ratchet", "ratchet", "ratchet", "ratchet", "ratchet"],
+    (counts, admission, measured, sarif, admitFrom) => {
       driveCounts(counts);
       driveAdmission(admission);
       driveMeasured(measured);
       driveSarif(sarif);
+      driveAdmitFrom(admitFrom);
     },
   );
 }

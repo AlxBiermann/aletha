@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 779,
+  "hash": "aa3899fc3ad30b0663dbb1f3e4c25ac45cc1660c524a85c25c18d23c5fc2ca5e",
+  "criteria": "- [ ] **P1** A Cargo root set up with `--cli \"npx --yes aletha@0.0.1\"`: `update` replaces the hook file, gate config, workflow and `AGENTS.md`, records `npx --yes aletha@<packages/cli/package.json version>`, and a second `update --check` exits 0: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"moves a pinned aletha\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `update --check` exits 1 naming those paths behind for the `@0.0.1` pin, and exits 0 with every path `current` for a recorded `npx --yes aletha@99.0.0`, `npx --yes aletha@0.0.0`, and for `--cli \"npx --yes aletha@0.0.1\"` given: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/check.test.ts -t \"pinned aletha\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The `update` driver passes with the new step: `node .agents/skills/verify-aletha/scripts/drive.mjs update` exits 0.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

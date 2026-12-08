@@ -1,0 +1,1 @@
+Das MVP braucht 15 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Korrektur-Loop und die Gates ab. Auto-Merge und die Factory folgen erst in Beta und GA.
