@@ -30,13 +30,15 @@ in the folder, at any depth and in any case, carries a name this repo's policy o
 `aletha init` writes (`INITIAL_PROTECTED_PATHS`, [init-policy.md](init-policy.md)) protects
 wherever it is (`scripts/`, `AGENTS.md`, `CLAUDE.md`, the lockfiles and config of pnpm, npm, Yarn
 and Bun, `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`; since #693 also the
-manifests, lockfiles, toolchain files and
-lint and compiler config of Maven, Gradle, Cargo, Python, Composer and Go, such as `pom.xml`,
-`Cargo.lock`, `pyproject.toml`, `requirements*.txt`, `composer.json`, `go.sum`, `ruff.toml`,
-`phpstan*.neon*`, `.golangci.*`; since #714 the toolchain version files `.java-version`,
-`.sdkmanrc`, `.tool-versions`, `.python-version`, `.php-version` and `.go-version`, which pick
-the compiler and runtime the gate runs on, with the fix "the skill runs with the repo's own
-dependencies") or `package.json`: in a repo Aletha guards, a
+manifests, lockfiles and toolchain files of Maven, Gradle, Cargo, Python, Composer and Go, such as
+`pom.xml`, `Cargo.lock`, `rust-toolchain.toml`, `pyproject.toml`, `requirements*.txt`,
+`composer.json`, `go.sum`, with the fix "the skill runs with the repo's own dependencies", and
+their lint and compiler config, such as `clippy.toml`, `ruff.toml`, `phpstan*.neon*`,
+`.golangci.*`, with the fix "the skill is plain .mjs under the repo's own config"; since #714 the
+toolchain version files `.java-version`, `.sdkmanrc`, `.tool-versions`, `.python-version`,
+`.php-version` and `.go-version`, which pick the compiler and runtime the gate runs on, and since
+#730 uv's and Poetry's settings `uv.toml` and `poetry.toml`, both with the dependencies fix) or
+`package.json`: in a repo Aletha guards, a
 generated skill holding one would send every PR that touches it to a human. That list's folders and
 wrapper scripts (`.mvn/`, `.cargo/`, `gradle/…`, `requirements/…`, `mvnw`, `gradlew`) stay allowed:
 a skill has no reason to copy them. Other folders, such as
