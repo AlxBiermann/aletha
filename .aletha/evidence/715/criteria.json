@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 715,
+  "hash": "2b6af53c702c5b6876e08896d44dc1823990a5b1e1cf6865781abcbae0d97bf7",
+  "criteria": "- [ ] **P1** No page under `docs/site/` says five lines any more, and both pages name the `build tools` line: `! grep -rniE \"five (detection )?lines\" docs/site && grep -c \"build tools\" docs/site/install.html docs/site/first-day.html` exits 0 and its output matches `install\\.html:[1-9][\\s\\S]*first-day\\.html:[1-9]`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}
