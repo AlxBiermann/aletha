@@ -229,8 +229,8 @@ merge base with `refs/remotes/origin/main` (#171).
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs ratchet`. It copies `fixtures/ratchet/`
 (ESLint JSON with repo-relative paths: `two-violations.json`, `three-violations.json` with a new
 `src/c.ts` `prefer-const`, `one-violation.json` with the `src/a.ts` one fixed, `parse-error.json`,
-`existing-rule-new-file.json`: the three plus an `eqeqeq` in `src/c.ts`; and the `measured*`
-files described below) into three
+`existing-rule-new-file.json`: the three plus an `eqeqeq` in `src/c.ts`; the `measured*`
+files, the SARIF logs and `admit-before.json`/`admit-after.json`, described below) into five
 `aletha-verify-*` temp directories and asserts, with the default baseline path, in the first:
 `update --init` on two violations writes the baseline; `check` on the same prints exactly the
 `ratchet ok` line (no message lines); `check` on three violations exits 1 naming
@@ -286,6 +286,29 @@ exits 1 with exactly `app/api.py: ruff/C901 1 > 0 allowed`, its message, the sum
 `fix:` line; `check --files app/main.py` next to `--sarif` exits 1 with exactly the
 `--files and --sarif exclude each other` line.
 
+In the fifth copy it drives `--admit-from` with `admit-before.json` (the previous config's run:
+`src/a.js` complexity 13 and max-depth 5, `src/big.js` max-lines 684, `src/c.js` one `eqeqeq`,
+`src/a.test.js` clean) and `admit-after.json` (the same tree with complexity 12 → 10, which adds a
+`complexity` 11 in `src/a.js`, `max-lines` 600 for test files, which adds 812 in
+`src/a.test.js`, and `no-var` on in `src/c.js`): `update --init` on the previous run, then a git
+commit with `refs/remotes/origin/main` at it; plain `update` on the new run exits 1 naming
+`src/a.test.js: max-lines 1 > 0 allowed` and `nothing written`; `update --admit-from` prints
+exactly the three `admitted by the config change: … <old> → <new>` count lines, the
+`… src/a.js: complexity value 11` line and the summary with
+`3 count(s) admitted by the config change, 7 violation(s) remain`; a second run prints exactly
+`unchanged`; `check --base --admit-from` exits 0 with exactly `ratchet ok`, the same four lines
+prefixed `ratchet base: ` and `ratchet base ok`; `check --base` without it exits 1 naming
+`src/a.test.js: max-lines 1 > 0 allowed on refs/remotes/origin/main`. With a second `eqeqeq` in
+`src/c.js` in both runs (the code grew), `update --admit-from` exits 1 naming
+`src/c.js: eqeqeq 2 > 1 allowed` and `nothing written` (baseline byte-identical), and
+`check --base --admit-from` against a baseline holding that count exits 1 with exactly the
+`eqeqeq 2 > 1 allowed on …` line, the summary and the `fix:` line. Last, each usage refusal
+prints exactly its line: `check --admit-from` without `--base`, and `--admit-from` next to
+`--admit-new-rules`, `--files`, `--init`, `--measure` and `--sarif`; an `--admit-from` report
+that is an empty array (`eslint json invalid: empty.json` and the `(root)` issue) or names
+`/elsewhere/x.js` (the outside-the-working-directory refusal) is refused too, and none of them
+touches the baseline.
+
 ## Gotchas
 
 - Run `aletha` from the directory ESLint ran in. ESLint writes absolute paths under its own
@@ -296,8 +319,8 @@ exits 1 with exactly `app/api.py: ruff/C901 1 > 0 allowed`, its message, the sum
   and `check` passes trivially for the rest, and `update` drops their entries (stricter, never
   looser).
 - A renamed file loses its entries: its violations count as new under the new name, and `update`
-  refuses. Fix them. Raising the baseline (a fresh `--init`, `--admit-new-rules`) is an owner
-  decision, not an agent's: ask with `node tools/ticket.mjs block`.
+  refuses. Fix them. Raising the baseline (a fresh `--init`, `--admit-new-rules`, `--admit-from`)
+  is an owner decision, not an agent's: ask with `node tools/ticket.mjs block`.
 - `--admit-new-rules` cannot tell a rule just turned on from one that was always on but never had
   a violation: the ratchet sees only ESLint messages, so such a rule also counts as new (once it
   has had a count it stays known through `cleared`). That is why the gate passes the flag only when

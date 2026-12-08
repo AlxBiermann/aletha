@@ -617,28 +617,113 @@ function driveAdmitFromAtBase(dir) {
     includes: ["src/c.js: eqeqeq 2 > 1 allowed\n", `nothing written to ${BASELINE}`],
   });
   expectBaseline(dir, "admit-from: the refused update left the baseline byte-identical", written);
+  driveAdmitFromBeyond(dir, written);
+  driveAdmitFromRefusals(dir);
+}
+
+/** `check --base --admit-from` fails a baseline raised beyond the config change; restores `written`. */
+function driveAdmitFromBeyond(dir, written) {
+  expectRun({
+    label: "admit-from: a baseline initialised from the grown run stands in for a hand-raised one",
+    args: [
+      "ratchet",
+      "update",
+      "--init",
+      "--eslint-json",
+      "grew-after.json",
+      "--baseline",
+      "raised.json",
+    ],
+    cwd: dir,
+    exit: 0,
+    includes: ["8 violation(s) in 4 file(s)"],
+  });
+  writeFileSync(join(dir, BASELINE), readFileSync(join(dir, "raised.json"), "utf8"));
+  expectExact({
+    label: "admit-from: check --base --admit-from fails a baseline raised beyond the config change",
+    args: [
+      "ratchet",
+      "check",
+      "--eslint-json",
+      "grew-after.json",
+      "--base",
+      BASE,
+      "--admit-from",
+      "grew-before.json",
+    ],
+    cwd: dir,
+    exit: 1,
+    out:
+      `src/c.js: eqeqeq 2 > 1 allowed on ${BASE}\n` +
+      `ratchet check failed: 1 count(s) of ${BASELINE} above ${BASE}:${BASELINE}\n` +
+      "fix: the baseline only shrinks: restore these counts from the base and fix the violations " +
+      "instead; raising the baseline is an owner decision\n",
+  });
+  writeFileSync(join(dir, BASELINE), written);
+}
+
+/** The usage refusals and the invalid `--admit-from` reports; none writes the baseline. */
+function driveAdmitFromRefusals(dir) {
+  const written = readFileSync(join(dir, BASELINE), "utf8");
+  const after = ["--eslint-json", "admit-after.json"];
   expectExact({
     label: "admit-from: check --admit-from without --base is a usage error",
-    args: ["ratchet", "check", "--eslint-json", "admit-after.json", ...ADMIT_FROM],
+    args: ["ratchet", "check", ...after, ...ADMIT_FROM],
     cwd: dir,
     exit: 1,
     out: "ratchet check: --admit-from needs --base <ref>; check alone compares with the working baseline, which `aletha ratchet update --admit-from` writes\n",
   });
-  expectExact({
-    label: "admit-from: --admit-from next to --sarif is refused",
-    args: [
-      "ratchet",
+  const clashes = [
+    [
       "update",
-      "--eslint-json",
-      "admit-after.json",
-      "--sarif",
-      "sarif-two.json",
-      ...ADMIT_FROM,
+      ["--admit-new-rules"],
+      "--admit-from admits what the config change adds, new rules included",
     ],
+    [
+      "check",
+      ["--files", "src/a.js"],
+      "--files judges the listed files against their own baseline entries",
+    ],
+    ["update", ["--init"], "--init records every count"],
+    ["update", ["--measure"], "admit the config change first, then write the measured values"],
+    [
+      "update",
+      ["--sarif", "sarif-two.json"],
+      "the previous config's run covers ESLint only, so every SARIF count would look added",
+    ],
+  ];
+  for (const [action, extra, why] of clashes) {
+    expectExact({
+      label: `admit-from: --admit-from next to ${extra[0]} is refused`,
+      args: ["ratchet", action, ...after, ...extra, ...ADMIT_FROM],
+      cwd: dir,
+      exit: 1,
+      out: `ratchet: --admit-from and ${extra[0]} exclude each other; ${why}\n`,
+    });
+  }
+  writeFileSync(join(dir, "empty.json"), "[]");
+  expectExact({
+    label: "admit-from: an --admit-from report that is no valid ESLint JSON is refused",
+    args: ["ratchet", "update", ...after, "--admit-from", "empty.json"],
     cwd: dir,
     exit: 1,
-    out: "ratchet: --admit-from and --sarif exclude each other; the previous config's run covers ESLint only, so every SARIF count would look added\n",
+    out:
+      "eslint json invalid: empty.json\n" +
+      "  (root): lists no linted file; run eslint with -f json over the files the baseline covers\n",
   });
+  const outside = JSON.parse(readFileSync(join(dir, "admit-before.json"), "utf8"));
+  outside.push({ filePath: "/elsewhere/x.js", messages: [] });
+  writeFileSync(join(dir, "outside.json"), JSON.stringify(outside));
+  expectExact({
+    label: "admit-from: an --admit-from report naming a file outside the tree is refused",
+    args: ["ratchet", "update", ...after, "--admit-from", "outside.json"],
+    cwd: dir,
+    exit: 1,
+    out:
+      "eslint json invalid: outside.json: file(s) outside the working directory; run aletha from the directory ESLint ran in\n" +
+      '  "/elsewhere/x.js"\n',
+  });
+  expectBaseline(dir, "admit-from: no refusal touched the baseline", written);
 }
 
 export default function drive() {

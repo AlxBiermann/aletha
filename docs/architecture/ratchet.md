@@ -98,8 +98,9 @@
     violations with a judge on `main` that already passes `--admit-new-rules`: that PR is the
     admission, and the owner's merge of its protected config change is the approval.
     A known rule whose scope or threshold changes (`max-lines` for test files, #613) cannot
-    enter that way: every new count is a grown known rule. `ratchet update --admit-from <eslint
-json>` and `ratchet check --base <ref> --admit-from <eslint json>` (#781) take the ESLint
+    enter that way: every new count is a grown known rule.
+    `ratchet update --admit-from <eslint json>` and
+    `ratchet check --base <ref> --admit-from <eslint json>` (#781) take the ESLint
     report of the same tree linted with the previous config and admit, per file and rule, only
     what the config change adds: a rise of at most `max(0, now − before)` counts, and for a
     measured rule the values `now` holds that `before` lacks (the rest of the list is compared
