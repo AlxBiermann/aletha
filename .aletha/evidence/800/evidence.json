@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "issue": 800,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The rule reports each setup-time subscription",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-unmanaged-subscribe.test.ts -t 'no-unmanaged-subscribe invalid'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/800/P1.txt",
+      "sourceHash": "c21a60af01e4da539a43d499c0a2e12dee60bebacfd1b4e13eed481296bc9f5e",
+      "changeHash": "32ad4b609a864306ed8ee865cfea46366d5b67b759e545bd05bf9be7305a98d4"
+    },
+    {
+      "id": "P2",
+      "claim": "The rule leaves teardown, event handlers, services and look-alikes alone",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-unmanaged-subscribe.test.ts -t 'no-unmanaged-subscribe valid'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/800/P2.txt",
+      "sourceHash": "c21a60af01e4da539a43d499c0a2e12dee60bebacfd1b4e13eed481296bc9f5e",
+      "changeHash": "32ad4b609a864306ed8ee865cfea46366d5b67b759e545bd05bf9be7305a98d4"
+    },
+    {
+      "id": "P3",
+      "claim": "The preset registers the plugin and its rule keeps the message contract",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/plugin.test.ts -t 'angular preset'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/800/P3.txt",
+      "sourceHash": "c21a60af01e4da539a43d499c0a2e12dee60bebacfd1b4e13eed481296bc9f5e",
+      "changeHash": "32ad4b609a864306ed8ee865cfea46366d5b67b759e545bd05bf9be7305a98d4"
+    },
+    {
+      "id": "P4",
+      "claim": "A consumer config with the preset rejects the fixture and names the fix",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/angular-preset.config.mjs fixtures/eslint-plugin/angular/subscriptions.ts",
+      "expectExit": 1,
+      "expectOutput": "\\. Fix: bind the observable in the template with the .async. pipe.*aletha/no-unmanaged-subscribe",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/800/P4.txt",
+      "sourceHash": "c21a60af01e4da539a43d499c0a2e12dee60bebacfd1b4e13eed481296bc9f5e",
+      "changeHash": "32ad4b609a864306ed8ee865cfea46366d5b67b759e545bd05bf9be7305a98d4"
+    },
+    {
+      "id": "P5",
+      "claim": "The clean fixture passes",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/angular-preset.config.mjs fixtures/eslint-plugin/angular/clean.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/800/P5.txt",
+      "sourceHash": "c21a60af01e4da539a43d499c0a2e12dee60bebacfd1b4e13eed481296bc9f5e",
+      "changeHash": "32ad4b609a864306ed8ee865cfea46366d5b67b759e545bd05bf9be7305a98d4"
+    },
+    {
+      "id": "P6",
+      "claim": "The eslint-angular-preset drive passes",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs eslint-angular-preset",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/800/P6.txt",
+      "sourceHash": "c21a60af01e4da539a43d499c0a2e12dee60bebacfd1b4e13eed481296bc9f5e",
+      "changeHash": "32ad4b609a864306ed8ee865cfea46366d5b67b759e545bd05bf9be7305a98d4"
+    },
+    {
+      "id": "P7",
+      "claim": "The eslint-node-preset drive passes",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs eslint-node-preset",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/800/P7.txt",
+      "sourceHash": "c21a60af01e4da539a43d499c0a2e12dee60bebacfd1b4e13eed481296bc9f5e",
+      "changeHash": "32ad4b609a864306ed8ee865cfea46366d5b67b759e545bd05bf9be7305a98d4"
+    }
+  ]
+}
