@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 779,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "update moves a pinned aletha@0.0.1 in the hook, gate config, workflow and AGENTS.md to the checkout's release, records it, and check is green after",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t 'moves a pinned aletha'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/779/P1.txt",
+      "sourceHash": "173bf75d46a642d8f5ef8b13e20ea4c622820ae7e1ae91dc14da3ecf42afb966",
+      "changeHash": "5e8515bb18df62c29f5892995c1374c1268d98bdccec5decf4bddab250604cd1"
+    },
+    {
+      "id": "P2",
+      "claim": "update --check names the @0.0.1 pin's files behind and keeps @99.0.0, @0.0.0 and a --cli given current",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/check.test.ts -t 'pinned aletha'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/779/P2.txt",
+      "sourceHash": "173bf75d46a642d8f5ef8b13e20ea4c622820ae7e1ae91dc14da3ecf42afb966",
+      "changeHash": "5e8515bb18df62c29f5892995c1374c1268d98bdccec5decf4bddab250604cd1"
+    },
+    {
+      "id": "P3",
+      "claim": "the update driver passes with the pinned step",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs update",
+      "expectExit": 0,
+      "expectOutput": "records inputs\\.cli: npx --yes aletha@\\d+\\.\\d+\\.\\d+[\\s\\S]*drive update: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/779/P3.txt",
+      "sourceHash": "173bf75d46a642d8f5ef8b13e20ea4c622820ae7e1ae91dc14da3ecf42afb966",
+      "changeHash": "5e8515bb18df62c29f5892995c1374c1268d98bdccec5decf4bddab250604cd1"
+    }
+  ]
+}

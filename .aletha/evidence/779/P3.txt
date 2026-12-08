@@ -1,0 +1,251 @@
+## init sets the Cargo repository up for claude
+$ aletha init --cli npx --yes aletha@0.0.0 --repo acme/crate --harness claude   (cwd: temp copy)
+stack: none (no package.json)
+package manager: none (no package.json)
+typescript: no
+build tools: cargo (Cargo.toml)
+harness: none
+ci: github-actions (.github/workflows/ci.yml)
+created: .agents/skills/create-verification-skill
+created: .claude/skills
+created: .claude/settings.json
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: .aletha/corrections.jsonl
+created: .github/workflows/aletha.yml
+created: AGENTS.md
+created: .gitignore
+created: .aletha/installed.json
+hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files
+init: 10 created, 0 updated, 0 kept
+next:
+1. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
+   npx --yes aletha@0.0.0 verify lint .agents/skills/verify-<app> --require-verified
+2. Once .github/workflows/aletha.yml is on the default branch, make aletha/guardrails, aletha/evidence and aletha/feature-map required checks in the branch ruleset.
+3. Commit what init wrote:
+   git add .agents/skills/create-verification-skill .claude/skills .claude/settings.json .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl .github/workflows/aletha.yml AGENTS.md .gitignore .aletha/installed.json && git commit -m "chore: set up aletha"
+4. Run the gate. Until the verify skill exists, feature-map and map-drift are red, each with its fix:
+   npx --yes aletha@0.0.0 gate run
+exit 0
+ok
+
+## right after init every path is current
+$ aletha update --check   (cwd: temp copy)
+current: .agents/skills/create-verification-skill/SKILL.md
+current: .agents/skills/create-verification-skill/references/electron.md
+current: .agents/skills/create-verification-skill/references/next.md
+current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/web.md
+current: .claude/settings.json
+current: .aletha/policy.json
+current: .aletha/gate.json
+current: .github/workflows/aletha.yml
+current: AGENTS.md
+not updated: .agents/skills/verify-crate: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx --yes aletha@0.0.0 verify lint .agents/skills/verify-crate --require-verified
+update: 10 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
+update: nothing is behind
+exit 0
+ok
+
+## an AGENTS.md edited after init is changed locally, not behind
+$ aletha update --check   (cwd: temp copy)
+current: .agents/skills/create-verification-skill/SKILL.md
+current: .agents/skills/create-verification-skill/references/electron.md
+current: .agents/skills/create-verification-skill/references/next.md
+current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/web.md
+current: .claude/settings.json
+current: .aletha/policy.json
+current: .aletha/gate.json
+current: .github/workflows/aletha.yml
+changed locally: AGENTS.md
+not updated: .agents/skills/verify-crate: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx --yes aletha@0.0.0 verify lint .agents/skills/verify-crate --require-verified
+update: 9 current, 0 will be replaced, 1 changed locally, 0 deleted locally, 0 will be created
+update: nothing is behind
+exit 0
+ok
+
+## a workflow of an older aletha is behind
+$ aletha update --check   (cwd: temp copy)
+current: .agents/skills/create-verification-skill/SKILL.md
+current: .agents/skills/create-verification-skill/references/electron.md
+current: .agents/skills/create-verification-skill/references/next.md
+current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/web.md
+current: .claude/settings.json
+current: .aletha/policy.json
+current: .aletha/gate.json
+will be replaced: .github/workflows/aletha.yml
+changed locally: AGENTS.md
+not updated: .agents/skills/verify-crate: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx --yes aletha@0.0.0 verify lint .agents/skills/verify-crate --require-verified
+update: 8 current, 1 will be replaced, 1 changed locally, 0 deleted locally, 0 will be created
+update: behind: .github/workflows/aletha.yml
+exit 1
+ok
+
+## update replaces the workflow and shows the difference for AGENTS.md
+$ aletha update   (cwd: temp copy)
+current: .agents/skills/create-verification-skill/SKILL.md
+current: .agents/skills/create-verification-skill/references/electron.md
+current: .agents/skills/create-verification-skill/references/next.md
+current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/web.md
+current: .claude/settings.json
+current: .aletha/policy.json
+current: .aletha/gate.json
+replaced: .github/workflows/aletha.yml
+changed locally: AGENTS.md
+--- AGENTS.md (this repository)
++++ AGENTS.md (aletha 0.1.0)
+@@ -20,5 +20,3 @@
+   manifests, this file) change only when the task is about them.
+ - A human corrected you, or the same mistake happened twice: record it with
+   `npx --yes aletha@0.0.0 correct add --class <class> --source <url> --note <sentence>`.
+-
+-Our own rule.
+not updated: .agents/skills/verify-crate: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx --yes aletha@0.0.0 verify lint .agents/skills/verify-crate --require-verified
+updated: .aletha/installed.json
+protected: .github/workflows/aletha.yml: commit them on a branch; the pull request waits for a human merge
+update: 1 replaced, 0 created, 1 changed locally, 0 deleted locally
+git add .github/workflows/aletha.yml .aletha/installed.json && git commit -m "chore: update aletha files"
+exit 0
+ok
+
+## after update nothing is behind
+$ aletha update --check   (cwd: temp copy)
+current: .agents/skills/create-verification-skill/SKILL.md
+current: .agents/skills/create-verification-skill/references/electron.md
+current: .agents/skills/create-verification-skill/references/next.md
+current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/web.md
+current: .claude/settings.json
+current: .aletha/policy.json
+current: .aletha/gate.json
+current: .github/workflows/aletha.yml
+changed locally: AGENTS.md
+not updated: .agents/skills/verify-crate: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx --yes aletha@0.0.0 verify lint .agents/skills/verify-crate --require-verified
+update: 9 current, 0 will be replaced, 1 changed locally, 0 deleted locally, 0 will be created
+update: nothing is behind
+exit 0
+ok
+
+## a second update writes nothing
+$ aletha update   (cwd: temp copy)
+current: .agents/skills/create-verification-skill/SKILL.md
+current: .agents/skills/create-verification-skill/references/electron.md
+current: .agents/skills/create-verification-skill/references/next.md
+current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/web.md
+current: .claude/settings.json
+current: .aletha/policy.json
+current: .aletha/gate.json
+current: .github/workflows/aletha.yml
+changed locally: AGENTS.md
+--- AGENTS.md (this repository)
++++ AGENTS.md (aletha 0.1.0)
+@@ -20,5 +20,3 @@
+   manifests, this file) change only when the task is about them.
+ - A human corrected you, or the same mistake happened twice: record it with
+   `npx --yes aletha@0.0.0 correct add --class <class> --source <url> --note <sentence>`.
+-
+-Our own rule.
+not updated: .agents/skills/verify-crate: written by the create-verification-skill skill for this repository, not copied from a template; to regenerate it run that skill, then npx --yes aletha@0.0.0 verify lint .agents/skills/verify-crate --require-verified
+kept: .aletha/installed.json
+update: 0 replaced, 0 created, 1 changed locally, 0 deleted locally
+exit 0
+ok
+
+## a manifest that is not JSON is refused
+$ aletha update --check   (cwd: temp copy)
+update: .aletha/installed.json: (root): not JSON: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+exit 1
+ok
+
+## init pins the Cargo repository to aletha 0.0.1
+$ aletha init --cli npx --yes aletha@0.0.1 --repo acme/crate --harness claude   (cwd: temp copy)
+stack: none (no package.json)
+package manager: none (no package.json)
+typescript: no
+build tools: cargo (Cargo.toml)
+harness: none
+ci: github-actions (.github/workflows/ci.yml)
+created: .agents/skills/create-verification-skill
+created: .claude/skills
+created: .claude/settings.json
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: .aletha/corrections.jsonl
+created: .github/workflows/aletha.yml
+created: AGENTS.md
+created: .gitignore
+created: .aletha/installed.json
+hooks: claude: stop hook in .claude/settings.json; no edit hook: no row of the gate takes edited files
+init: 10 created, 0 updated, 0 kept
+next:
+1. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
+   npx --yes aletha@0.0.1 verify lint .agents/skills/verify-<app> --require-verified
+2. Once .github/workflows/aletha.yml is on the default branch, make aletha/guardrails, aletha/evidence and aletha/feature-map required checks in the branch ruleset.
+3. Commit what init wrote:
+   git add .agents/skills/create-verification-skill .claude/skills .claude/settings.json .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl .github/workflows/aletha.yml AGENTS.md .gitignore .aletha/installed.json && git commit -m "chore: set up aletha"
+4. Run the gate. Until the verify skill exists, feature-map and map-drift are red, each with its fix:
+   npx --yes aletha@0.0.1 gate run
+exit 0
+ok
+
+## every file holding the older pinned release is behind
+$ aletha update --check   (cwd: temp copy)
+current: .agents/skills/create-verification-skill/SKILL.md
+current: .agents/skills/create-verification-skill/references/electron.md
+current: .agents/skills/create-verification-skill/references/next.md
+current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/web.md
+will be replaced: .claude/settings.json
+current: .aletha/policy.json
+will be replaced: .aletha/gate.json
+will be replaced: .github/workflows/aletha.yml
+will be replaced: AGENTS.md
+update: 6 current, 4 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
+update: behind: .claude/settings.json, .aletha/gate.json, .github/workflows/aletha.yml, AGENTS.md
+exit 1
+ok
+
+## update moves the pin to aletha 0.1.0
+$ aletha update   (cwd: temp copy)
+current: .agents/skills/create-verification-skill/SKILL.md
+current: .agents/skills/create-verification-skill/references/electron.md
+current: .agents/skills/create-verification-skill/references/next.md
+current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/web.md
+replaced: .claude/settings.json
+current: .aletha/policy.json
+replaced: .aletha/gate.json
+replaced: .github/workflows/aletha.yml
+replaced: AGENTS.md
+updated: .aletha/installed.json
+protected: .claude/settings.json, .aletha/gate.json, .github/workflows/aletha.yml, AGENTS.md: commit them on a branch; the pull request waits for a human merge
+update: 4 replaced, 0 created, 0 changed locally, 0 deleted locally
+git add .claude/settings.json .aletha/gate.json .github/workflows/aletha.yml AGENTS.md .aletha/installed.json && git commit -m "chore: update aletha files"
+exit 0
+ok
+
+.aletha/installed.json records inputs.cli: npx --yes aletha@0.1.0
+ok
+
+## after update nothing is behind
+$ aletha update --check   (cwd: temp copy)
+current: .agents/skills/create-verification-skill/SKILL.md
+current: .agents/skills/create-verification-skill/references/electron.md
+current: .agents/skills/create-verification-skill/references/next.md
+current: .agents/skills/create-verification-skill/references/no-driver.md
+current: .agents/skills/create-verification-skill/references/web.md
+current: .claude/settings.json
+current: .aletha/policy.json
+current: .aletha/gate.json
+current: .github/workflows/aletha.yml
+current: AGENTS.md
+update: 10 current, 0 will be replaced, 0 changed locally, 0 deleted locally, 0 will be created
+update: nothing is behind
+exit 0
+ok
+
+drive update: ok
