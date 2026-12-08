@@ -115,8 +115,8 @@ hook file is `updated` and holds both stop hooks, its `PreToolUse` group and the
 the written workflow equals the output of
 `gate workflow` for the same command lines. Last the refusals: a `.claude` that is a symlink to a
 folder elsewhere together with a `.cursor/hooks.json` holding `[]` (every line, and both folders
-as they were), an empty folder (setup's line naming `package.json`), a run without `--repo` and without a
-remote, and the same run after `git remote add origin`. Last, in a copy of
+as they were), an empty folder (setup's line naming `package.json`), a run without `--repo` and
+without a remote, and the same run after `git remote add origin`. Last, in a copy of
 `fixtures/init/detect/cargo/`: the six detection lines, the refusal of a root without
 `package.json`, and every path as it was.
 

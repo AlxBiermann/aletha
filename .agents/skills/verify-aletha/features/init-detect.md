@@ -80,13 +80,13 @@ forged line, and asserts the refusal with the name escaped. In a copy of
 `fixtures/init/detect/two-lockfiles/` it asserts the refusal, then writes a `packageManager` field
 for yarn and a `typescript` dependency and asserts the accepted output, then a field naming `deno`
 and a field holding a line break and an escape sequence, and asserts both refusals. In a copy of
-`fixtures/init/detect/cargo/` it asserts `none (no package.json)` and `cargo (Cargo.toml)`, that
-the run left every file as it was, then adds `go.mod` and `build.gradle.kts` and asserts the three
-tools by name; in `mixed/` npm and `maven (pom.xml)` together, then with `pyproject.toml`, `uv.lock` and
-`poetry.lock` added all three tools, no refusal; in `two-python-locks/` the refusal,
-then after deleting `poetry.lock` `uv (uv.lock)`; in `no-manifest/` the refusal naming the
-manifests. Last, in an empty temp folder: a `--root` that does not exist, and a `package.json`
-that is a symlink to a manifest.
+`fixtures/init/detect/cargo/` it asserts `none (no package.json)` and `cargo (Cargo.toml)`, that the
+run left every file as it was, then adds `go.mod` and `build.gradle.kts` and asserts the three tools
+by name; in `mixed/` npm and `maven (pom.xml)` together, then with `pyproject.toml`, `uv.lock` and
+`poetry.lock` added all three tools, no refusal; in `two-python-locks/` the refusal, then after
+deleting `poetry.lock` `uv (uv.lock)`; in `no-manifest/` the refusal naming the manifests. Last, in
+an empty temp folder: a `--root` that does not exist, and a `package.json` that is a symlink to a
+manifest.
 
 ## Gotchas
 
