@@ -168,12 +168,16 @@ const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain | null>> = {
   pip: null,
   composer: null,
   go: {
+    // No install command: `go mod download` adds missing `go.sum` lines (Go 1.24, also under
+    // `GOFLAGS=-mod=readonly`), so the gate would judge a tree the pull request does not hold. The
+    // gate's own `go` commands download modules on demand and, under the default `-mod=readonly`,
+    // refuse a missing `go.sum` line instead of writing it.
     action: "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0",
     with: (entries) => [
       `go-version-file: pr/${!entries.has("go.mod") && entries.has("go.work") ? "go.work" : "go.mod"}`,
       "cache: false",
     ],
-    install: () => "go mod download",
+    install: () => null,
   },
 };
 

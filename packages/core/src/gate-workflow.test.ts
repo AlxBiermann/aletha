@@ -151,11 +151,6 @@ describe("renderGateWorkflow with build tools", () => {
     "          go-version-file: pr/go.mod",
     "          cache: false",
   ];
-  const GO_INSTALL = [
-    "      - name: Install pr/ (go)",
-    "        working-directory: pr",
-    "        run: go mod download",
-  ];
   const install = (directory: string) => [
     `      - name: Install ${directory}/`,
     `        working-directory: ${directory}`,
@@ -169,26 +164,33 @@ describe("renderGateWorkflow with build tools", () => {
   };
   const ALL = ["maven", "gradle", "cargo", "uv", "poetry", "pip", "composer", "go"];
 
-  it("sets up Go after Node 24 and runs go mod download in pr/ after the installs, before the gate", () => {
-    const go = { buildTools: ["go"], rootEntries: ["go.mod", "main.go"] };
-    expect(nodeToGate(renderGateWorkflow({ cli: CLI, install: INSTALL, ...go }))).toEqual([
-      "          node-version: 24",
-      ...SETUP_GO,
-      ...install("base"),
-      ...install("pr"),
-      ...GO_INSTALL,
-      GATE,
-    ]);
-    expect(nodeToGate(renderGateWorkflow({ cli: CLI, ...go }))).toEqual([
-      "          node-version: 24",
-      ...SETUP_GO,
-      ...GO_INSTALL,
-      GATE,
-    ]);
+  it("go row: sets up Go after Node 24 and installs nothing in pr/, with or without go.sum", () => {
+    // `go mod download` would add missing go.sum lines: the gate would judge a tree the PR lacks.
+    for (const rootEntries of [["go.mod", "go.sum", "main.go"], ["go.mod"]]) {
+      const go = { buildTools: ["go"], rootEntries };
+      expect(nodeToGate(renderGateWorkflow({ cli: CLI, install: INSTALL, ...go }))).toEqual([
+        "          node-version: 24",
+        ...SETUP_GO,
+        ...install("base"),
+        ...install("pr"),
+        GATE,
+      ]);
+      expect(nodeToGate(renderGateWorkflow({ cli: CLI, ...go }))).toEqual([
+        "          node-version: 24",
+        ...SETUP_GO,
+        GATE,
+      ]);
+    }
     // A workspace without go.mod at the root takes its Go version from go.work.
     expect(
-      renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.work"] }),
-    ).toContain("          go-version-file: pr/go.work\n");
+      nodeToGate(renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.work"] })),
+    ).toEqual([
+      "          node-version: 24",
+      ...SETUP_GO.slice(0, 2),
+      "          go-version-file: pr/go.work",
+      "          cache: false",
+      GATE,
+    ]);
   });
 
   it("adds no step for a build tool without a toolchain row, nor for none", () => {
@@ -248,14 +250,13 @@ describe("renderGateWorkflow with build tools", () => {
     }
   });
 
-  it("puts the jdk before Go, in table order, and only Go installs in pr/", () => {
+  it("puts the jdk before Go, in table order, and installs nothing in pr/", () => {
     const rootEntries = ["go.mod", "pom.xml", ".java-version"];
     const text = renderGateWorkflow({ cli: CLI, buildTools: ["go", "maven"], rootEntries });
     expect(nodeToGate(text)).toEqual([
       "          node-version: 24",
       ...setupJava("java-version-file: pr/.java-version"),
       ...SETUP_GO,
-      ...GO_INSTALL,
       GATE,
     ]);
   });
@@ -299,7 +300,7 @@ describe("renderGateWorkflow with build tools", () => {
     }
   });
 
-  it("puts rust between the jdk and Go, in table order, and fetches crates before Go modules", () => {
+  it("puts rust between the jdk and Go, in table order; only cargo installs in pr/", () => {
     const rootEntries = ["go.mod", "pom.xml", "Cargo.toml", "Cargo.lock"];
     const buildTools = ["go", "cargo", "maven"];
     expect(nodeToGate(renderGateWorkflow({ cli: CLI, buildTools, rootEntries }))).toEqual([
@@ -308,7 +309,6 @@ describe("renderGateWorkflow with build tools", () => {
       ...SETUP_RUST,
       ...SETUP_GO,
       ...LOCKED_FETCH,
-      ...GO_INSTALL,
       GATE,
     ]);
   });
