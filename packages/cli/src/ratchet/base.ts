@@ -16,11 +16,20 @@ const FIX_FORGOTTEN =
   "`aletha ratchet update` puts it";
 const REGULAR_FILE = ["100644", "100755"];
 
-/** Runs git in the working directory; `{ ok, stdout, stderr }`, or a refusal if git cannot run. */
-function git(args: readonly string[]): { ok: boolean; stdout: string; stderr: string } {
+/**
+ * Runs git in the working directory; `{ ok, status, stdout, stderr }`, or a refusal if git cannot
+ * run.
+ */
+export function git(args: readonly string[]): {
+  ok: boolean;
+  status: number | null;
+  stdout: string;
+  stderr: string;
+} {
   const result = spawnSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   if (result.error) throw new RatchetFailure([`ratchet: cannot run git: ${result.error.message}`]);
-  return { ok: result.status === 0, stdout: result.stdout, stderr: result.stderr.trim() };
+  const { status, stdout } = result;
+  return { ok: status === 0, status, stdout, stderr: result.stderr.trim() };
 }
 
 /**
@@ -72,7 +81,7 @@ function repoRelative(baselinePath: string): string {
 }
 
 /** The commit `ref` names; a refusal when it names none. */
-function resolveCommit(ref: string): string {
+export function resolveCommit(ref: string): string {
   // A ref starting with `-` would reach git as an option.
   const sha = ref.startsWith("-")
     ? null
@@ -129,10 +138,15 @@ function forgottenLines(forgotten: readonly string[], { path, spec }: Where): st
   ];
 }
 
-/** What `check --base` admits: rules the base does not know (`--admit-new-rules`), or what the config change adds (`--admit-from`). */
+/**
+ * What `check --base` admits: rules the base does not know (`--admit-new-rules`, or
+ * `--admit-new-rules-if-changed` with a listed path changed), or what the config change adds
+ * (`--admit-from`). `how` names, in the refusal's new-rule note, the way such a rule enters.
+ */
 export interface Admission {
   readonly newRules: boolean;
   readonly added: LintReport | null;
+  readonly how?: string | undefined;
 }
 
 /**
@@ -168,7 +182,7 @@ function judgeBase(
   }
   const silent = newRules || added !== null;
   const unadmitted = silent ? [] : split.admitted.map(({ rule }) => rule);
-  const how = "is admitted only with `--admit-new-rules`";
+  const how = admission.how ?? "is admitted only with `--admit-new-rules`";
   return {
     failed: true,
     lines: [

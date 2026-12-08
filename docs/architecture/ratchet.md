@@ -113,6 +113,27 @@
     `packages/core/src/baseline-admit.ts`, the CLI wiring `packages/cli/src/ratchet/admit.ts`;
     `ratchet.mjs` does not pass it yet (#782 adds the second ESLint run with the merge base's
     config).
+    A repository that adopted Aletha has no `ratchet.mjs`: its gate row runs the CLI, so the
+    CLI carries the same rule (#784, #613).
+    `ratchet check --base <ref> --admit-new-rules-if-changed <path…>` behaves as
+    `--admit-new-rules` exactly when a listed path differs from Git's merge base of `HEAD` and
+    `<ref>`'s commit, after the line
+    `ratchet base: <path>[, <path>…] differ(s) from the merge base with <ref>: new rules are admitted`;
+    otherwise it admits nothing, and the refusal's new-rule note says a new rule is admitted
+    only along with a change to the listed paths. The merge base, not `<ref>` itself, so a
+    change `main` made after the branch left it does not count, and the working tree is
+    compared, not `HEAD`, so the run that judges uncommitted work (the stop hook, a local gate)
+    decides as the push will: a path is changed when
+    `git --literal-pathspecs diff --quiet --no-ext-diff <merge base> -- <path>` exits 1 (an
+    edit, staged or not; a deletion; the old side of a rename), or when it holds an untracked
+    file git does not ignore (`git diff` does not see one: a new config not yet added). A path
+    absent on both sides is unchanged. Without a merge base (a shallow clone, unrelated
+    histories) nothing is admitted and
+    `ratchet base: no merge base of HEAD and <ref>: new rules are not admitted` comes first.
+    Refused, nothing judged: without `--base`; next to `--admit-new-rules`, `--files` or
+    `--admit-from`; a path that is empty, starts with `-`, is absolute or leads outside the
+    working directory. The code is `packages/cli/src/ratchet/admit-if-changed.ts`; #785 makes
+    `aletha init`'s ratchet row pass it.
   - A branch behind `main` whose baseline is above `main`'s for entries it did not touch (`main`
     lowered them) is red until it merges `origin/main`, as `ship` does first. A judged tree
     without the baseline is red; when `origin/main` has one the output says to merge it (a

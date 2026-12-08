@@ -6,6 +6,7 @@ import {
   expectExact,
   expectRun,
   git,
+  gitAt,
   initGitRepo,
   withFixtures,
 } from "../scripts/drive.mjs";
@@ -341,6 +342,87 @@ function driveAdmissionAtBase(dir) {
     out:
       "ratchet check: --admit-new-rules needs --base <ref>; check alone compares with the working " +
       "baseline, which `aletha ratchet update --admit-new-rules` writes\n",
+  });
+  driveIfChanged(dir);
+}
+
+const IF_CHANGED = "--admit-new-rules-if-changed";
+const THREE_AT_BASE = ["ratchet", "check", "--eslint-json", "three-violations.json", "--base"];
+
+/**
+ * `check --base --admit-new-rules-if-changed`: admits the new rule only when a listed path differs
+ * from the merge base (an untracked file counts), never without a merge base; usage refusals.
+ */
+function driveIfChanged(dir) {
+  expectRun({
+    label: "if-changed: a listed path absent on both sides is unchanged, so nothing is admitted",
+    args: [...THREE_AT_BASE, BASE, IF_CHANGED, "eslint.config.js"],
+    cwd: dir,
+    exit: 1,
+    includes: [
+      `src/c.ts: prefer-const 1 > 0 allowed on ${BASE}\n`,
+      "a rule just turned on is admitted only along with a change to eslint.config.js, in a change the owner merges\n",
+    ],
+  });
+  writeFileSync(join(dir, "eslint.config.js"), "export default [];\n");
+  console.log("$ echo 'export default [];' > eslint.config.js   (untracked)\n");
+  expectExact({
+    label: "if-changed: the listed path differs from the merge base, so the new rule is admitted",
+    args: [...THREE_AT_BASE, BASE, IF_CHANGED, "package.json", "eslint.config.js"],
+    cwd: dir,
+    exit: 0,
+    out:
+      `ratchet ok: 3 file(s) linted, 3 violation(s) within the baseline ${BASELINE}\n` +
+      `ratchet base: eslint.config.js differs from the merge base with ${BASE}: new rules are admitted\n` +
+      `ratchet base: new rule prefer-const admitted: 1 count(s) in 1 file(s), not in ${BASE}'s baseline\n` +
+      `ratchet base ok: ${BASELINE} is within ${BASE}\n`,
+  });
+  const date = "2026-01-01T00:00:00Z";
+  const tree = gitAt(["rev-parse", "HEAD^{tree}"], dir, date);
+  gitAt(
+    ["update-ref", "refs/unrelated", gitAt(["commit-tree", tree, "-m", "x"], dir, date)],
+    dir,
+    date,
+  );
+  console.log("$ git update-ref refs/unrelated <a root commit unrelated to HEAD>\n");
+  expectRun({
+    label: "if-changed: without a merge base nothing is admitted, and the first line says so",
+    args: [...THREE_AT_BASE, "refs/unrelated", IF_CHANGED, "eslint.config.js"],
+    cwd: dir,
+    exit: 1,
+    includes: [
+      "ratchet base: no merge base of HEAD and refs/unrelated: new rules are not admitted\nsrc/c.ts: prefer-const 1 > 0 allowed on refs/unrelated\n",
+    ],
+  });
+  expectExact({
+    label: "if-changed: without --base it is a usage error",
+    args: [
+      "ratchet",
+      "check",
+      "--eslint-json",
+      "three-violations.json",
+      IF_CHANGED,
+      "eslint.config.js",
+    ],
+    cwd: dir,
+    exit: 1,
+    out: `ratchet check: ${IF_CHANGED} needs --base <ref>; it compares the listed paths with the merge base of HEAD and <ref>\n`,
+  });
+  expectExact({
+    label: "if-changed: a path leading outside the working directory is refused",
+    args: [...THREE_AT_BASE, BASE, IF_CHANGED, "../eslint.config.js"],
+    cwd: dir,
+    exit: 1,
+    out:
+      `ratchet check: ${IF_CHANGED}: path(s) empty, starting with -, absolute or leading outside the working directory; list paths relative to it\n` +
+      '  "../eslint.config.js"\n',
+  });
+  expectExact({
+    label: "if-changed: next to --admit-new-rules it is refused",
+    args: [...THREE_AT_BASE, BASE, ADMIT, IF_CHANGED, "eslint.config.js"],
+    cwd: dir,
+    exit: 1,
+    out: `ratchet: ${IF_CHANGED} and --admit-new-rules exclude each other; --admit-new-rules admits new rules whatever the change\n`,
   });
 }
 
