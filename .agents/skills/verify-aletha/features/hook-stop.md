@@ -125,8 +125,9 @@ status: verified
   (`detached` without one), HEAD's oid (`unborn` before the first commit), each entry of
   `git status --porcelain=v2 -z --untracked-files=all` and what the work tree holds at every path
   it names (absent, a symlink's target, a file's executable bit and content hash, or `other` for a
-  directory). Left out: git-ignored files, `.aletha/.cache/` (dropped from the status in code, not
-  by a pathspec) and edits inside an untracked nested repository or a submodule. git runs without
+  directory). Left out: git-ignored files, `.aletha/.cache/` (its paths dropped from the status in
+  code, not by a pathspec; a rename into it still counts as the deletion of its original) and
+  edits inside an untracked nested repository or a submodule. git runs without
   `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_*_PATHSPECS` and kin. Exit 0 with empty
   stdout every time; no session id (`hook start: stdin names no session_id; nothing recorded`), no
   git work tree (`hook start: the working directory is not in a git work tree; nothing recorded`),

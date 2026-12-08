@@ -81,8 +81,10 @@ interface StatusEntry {
 }
 
 /**
- * The entries of `git status --porcelain=v2 -z`, a rename's original path included, without
- * those under Aletha's own cache.
+ * The entries of `git status --porcelain=v2 -z`, a rename's original path included, with the
+ * paths under Aletha's own cache dropped: an entry whose every path is there is left out, while a
+ * rename into or out of the cache keeps its record and its other path (a tracked file deleted by
+ * moving it into the cache still counts).
  */
 function statusEntries(status: Buffer): StatusEntry[] {
   const parts = records(status);
@@ -91,15 +93,15 @@ function statusEntries(status: Buffer): StatusEntry[] {
     const record = parts[index] ?? Buffer.alloc(0);
     const fields = FIELDS_BEFORE_PATH[String.fromCharCode(record[0] ?? 0)];
     if (fields === undefined) continue;
-    const path = afterFields(record, fields);
     // A rename or copy: the original path is the next record.
-    const original: Buffer[] = [];
+    const lines = [record];
     if (record[0] === 0x32) {
       index += 1;
-      original.push(parts[index] ?? Buffer.alloc(0));
+      lines.push(parts[index] ?? Buffer.alloc(0));
     }
-    if (path.subarray(0, OWN_CACHE.length).equals(OWN_CACHE)) continue;
-    entries.push({ records: [record, ...original], paths: [path, ...original] });
+    const named = [afterFields(record, fields), ...lines.slice(1)];
+    const paths = named.filter((path) => !path.subarray(0, OWN_CACHE.length).equals(OWN_CACHE));
+    if (paths.length > 0) entries.push({ records: lines, paths });
   }
   return entries;
 }

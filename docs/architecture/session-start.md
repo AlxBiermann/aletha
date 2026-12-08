@@ -47,8 +47,10 @@ init` wiring the start hook is #733; this repository's own hook files are #734.
   `node_modules`, build output and logs change on their own. A session that only writes ignored
   files counts as having changed nothing; such files do not reach a commit unless forced. Aletha's
   own `.aletha/.cache/` is left out, ignored or not, since the hooks write there while the session
-  runs (these records, the stop hook's state, `blocked-<N>`): its status entries are dropped
-  before hashing, not by a pathspec, which `GIT_LITERAL_PATHSPECS` would turn into a literal path.
+  runs (these records, the stop hook's state, `blocked-<N>`): its paths are dropped from the
+  status before hashing, not by a pathspec, which `GIT_LITERAL_PATHSPECS` would turn into a
+  literal path. A rename into or out of the cache keeps its status record and its other path, so
+  `git mv a.txt .aletha/.cache/` still counts as the deletion of `a.txt`.
   What changes inside an untracked nested repository (`? nested/`) or a submodule is left out
   too: status lists the directory, which hashes as the constant `other`, and git does not look
   inside a nested repository; of a submodule only its status line counts (a new commit, or its

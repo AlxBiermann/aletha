@@ -130,6 +130,15 @@ describe("fingerprint: changes the session made", () => {
     });
     expect(edited).not.toBe(renamed);
   });
+
+  it("changes when a tracked file is moved into .aletha/.cache with git mv", SLOW, () => {
+    const dir = repo();
+    mkdirSync(join(dir, ".aletha/.cache"), { recursive: true });
+    const [before, moved] = across(dir, () => {
+      git(dir, "mv", "a.txt", ".aletha/.cache/a.txt");
+    });
+    expect(moved).not.toBe(before);
+  });
 });
 
 describe("fingerprint: what does not count", () => {
