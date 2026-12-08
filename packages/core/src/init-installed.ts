@@ -47,16 +47,20 @@ const hash = z
   .regex(/^sha256:[0-9a-f]{64}$/, "expected sha256: and 64 lower-case hex digits");
 
 /**
- * The `--cli` rule of `aletha init`, and of `inputs.cli`: one line that is not blank, with no line
- * or paragraph separator and no NUL, since every file that calls the CLI holds it.
+ * The `--cli` rule of `aletha init`, and of `inputs.cli`: one line that is not blank, with no C0 or
+ * C1 control character (line breaks, NEL, ESC, TAB and NUL among them) and no line or paragraph
+ * separator, since every file that calls the CLI holds it.
  */
 export function isCliLine(cli: string): boolean {
-  return cli.trim() !== "" && !/[\n\r\u2028\u2029\0]/.test(cli);
+  return cli.trim() !== "" && !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(cli);
 }
 
-/** The `--repo` rule of `aletha init`, and of `inputs.repo`: `<owner>/<repo>` in GitHub's characters. */
+/**
+ * The `--repo` rule of `aletha init`, and of `inputs.repo`: `<owner>/<repo>` in GitHub's characters,
+ * neither part `.` or `..`.
+ */
 export function isRepoName(repo: string): boolean {
-  return /^[\w.-]+\/[\w.-]+$/.test(repo);
+  return /^[\w.-]+\/[\w.-]+$/.test(repo) && !repo.split("/").some((part) => /^\.\.?$/.test(part));
 }
 
 /** Each rule a path key must pass, with the line that refuses it; the first failing one is named. */
@@ -93,11 +97,11 @@ const manifestSchema = z.strictObject({
   inputs: z.strictObject({
     cli: z
       .string()
-      .refine(isCliLine, "expected the one line that runs aletha: not blank, no line break or NUL"),
+      .refine(isCliLine, "expected the one line that runs aletha: not blank, no control character"),
     harnesses,
     repo: z
       .string()
-      .refine(isRepoName, "expected <owner>/<repo> of letters, digits, _, . and -")
+      .refine(isRepoName, "expected <owner>/<repo> of letters, digits, _, . and -, neither . or ..")
       .nullable(),
   }),
   files: z.record(relativePath, z.strictObject({ written: hash.nullable(), rendered: hash })),

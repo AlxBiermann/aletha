@@ -44,8 +44,10 @@ in common.
    script prefix, the ESLint command (`<exec> eslint`) and the install command come from
    `PACKAGE_MANAGERS`, the presets from `presetsForStack`; on every root the build tools' gate rows
    (`buildChecks`) come from the `check` of each detected build tool (`BUILD_TOOLS` below).
-   Refused: an unknown harness name, a `--cli` that is blank or has more than one line, a `--repo`
-   that is not `<owner>/<repo>`, and no `--cli` on a root without `package.json` (one that
+   Refused: an unknown harness name, a `--cli` that is blank or holds a control character or a line
+   or paragraph separator (`isCliLine`), a `--repo` that is not `<owner>/<repo>` or has a `.` or
+   `..` part (`isRepoName`; [init-installed.md](init-installed.md)), and no `--cli` on a root
+   without `package.json` (one that
    `init detect` knows by a build tool): no manifest there pins a version of `aletha`, so `init`
    guesses no command line until the owner decides how such a repository gets the CLI (#679):
    `init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"`.

@@ -112,7 +112,7 @@ describe("parseInstalled", () => {
       }),
     ).toEqual([
       "version: expected 1",
-      "inputs.cli: expected the one line that runs aletha: not blank, no line break or NUL",
+      "inputs.cli: expected the one line that runs aletha: not blank, no control character",
       "inputs.harnesses[0]: expected one of claude, omp, cursor, codex",
       'files["AGENTS.md"].written: expected sha256: and 64 lower-case hex digits',
       'files["../x"]: the path holds a . or .. segment',
@@ -135,9 +135,9 @@ describe("parseInstalled", () => {
         },
       }),
     ).toEqual([
-      "inputs.cli: expected the one line that runs aletha: not blank, no line break or NUL",
+      "inputs.cli: expected the one line that runs aletha: not blank, no control character",
       "inputs.harnesses: a harness is named twice",
-      "inputs.repo: expected <owner>/<repo> of letters, digits, _, . and -",
+      "inputs.repo: expected <owner>/<repo> of letters, digits, _, . and -, neither . or ..",
       'files["/etc/passwd"]: the path is absolute: expected one relative to the root',
       'files[""]: the path is empty',
       'files["a//b"]: the path holds an empty segment',
@@ -147,18 +147,30 @@ describe("parseInstalled", () => {
     ]);
   });
 
-  it("refuses a cli with a line or paragraph separator or a NUL, as init's --cli", () => {
-    for (const cli of ["npx aletha\u2028rm -rf .", "npx aletha\u2029x", "npx\0aletha"]) {
+  it("refuses a cli with a control character or a line or paragraph separator, as init's --cli", () => {
+    const cases = ["npx aletha\u2028rm -rf .", "npx aletha\u2029x", "npx\0aletha", "npx\u0085x"];
+    for (const cli of [
+      ...cases,
+      "npx\u001b[2Jaletha",
+      "npx\u000baletha",
+      "npx\faletha",
+      "npx\taletha",
+    ]) {
       expect(issuesOf({ ...manifest, inputs: { ...manifest.inputs, cli } })).toEqual([
-        "inputs.cli: expected the one line that runs aletha: not blank, no line break or NUL",
+        "inputs.cli: expected the one line that runs aletha: not blank, no control character",
       ]);
     }
   });
 
-  it("refuses a repo with characters GitHub names do not hold, as init's --repo", () => {
-    expect(issuesOf({ ...manifest, inputs: { ...manifest.inputs, repo: "a$(id)/b`x`" } })).toEqual([
-      "inputs.repo: expected <owner>/<repo> of letters, digits, _, . and -",
-    ]);
+  it("refuses a repo with characters GitHub names do not hold or a . or .. part, as init's --repo", () => {
+    for (const repo of ["a$(id)/b`x`", "../..", "./x", "a/.", "acme/.."]) {
+      expect(issuesOf({ ...manifest, inputs: { ...manifest.inputs, repo } })).toEqual([
+        "inputs.repo: expected <owner>/<repo> of letters, digits, _, . and -, neither . or ..",
+      ]);
+    }
+    expect(
+      parseInstalled({ ...manifest, inputs: { ...manifest.inputs, repo: "a.b/..c" } }).inputs.repo,
+    ).toBe("a.b/..c");
   });
 
   it("refuses path keys with a backslash, a control character, a .git segment or __proto__", () => {
