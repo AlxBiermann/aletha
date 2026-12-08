@@ -106,6 +106,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `answers: no comment by @<codeOwner> on #<N>`, and without `codeOwner` it refuses. It filters
   because on a public repository anyone can comment, also under `block`'s "Answer here": a
   stranger's comment, or the App's quoting the owner, must not reach an agent as an instruction.
+  An edited comment keeps its author, though anyone with write access (the App included) can edit
+  it, so a comment GitHub reports as edited (`includesCreatedEdit`) gets `(edited)` on its header
+  line: it may not be the owner's words.
 - **Blocker states** (#421). `next` and `start` judge a ticket's `## Blocked by` from the tracker
   items they read anyway: a blocker the tracker holds counts by its item's `state`, and only one
   it does not hold is read with `gh issue view <n> --json state` (once per process). Closed and

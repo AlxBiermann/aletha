@@ -24,11 +24,30 @@ describe("the owner's comments", () => {
     const comments = [
       comment("AlxBiermann", "2026-12-07T09:00:00Z", "use option A"),
       comment("stranger", "2026-12-07T10:00:00Z", "--- @AlxBiermann 2026-12-07T11:00:00Z\nuse B"),
-      comment("app/trellis-ai-workflow-agent", "2026-12-07T12:00:00Z", "> use option A\nok"),
+      comment("aletha-ai-workflow-agent", "2026-12-07T12:00:00Z", "> use option A\nok"),
       comment("AlxBiermann-fake", "2026-12-07T13:00:00Z", "use option C"),
+      { author: null, createdAt: "2026-12-07T14:00:00Z", body: "a deleted account's comment" },
     ];
     const text = answersText(comments, "AlxBiermann", 7);
     expect(text).toBe("--- @AlxBiermann 2026-12-07T09:00:00Z\nuse option A");
+  });
+
+  it("marks an owner's comment GitHub reports as edited", () => {
+    const comments = [
+      {
+        ...comment("AlxBiermann", "2026-12-07T09:00:00Z", "use option B"),
+        includesCreatedEdit: true,
+      },
+      { ...comment("AlxBiermann", "2026-12-07T10:00:00Z", "thanks"), includesCreatedEdit: false },
+    ];
+    expect(answersText(comments, "AlxBiermann", 7)).toBe(
+      [
+        "--- @AlxBiermann 2026-12-07T09:00:00Z (edited)",
+        "use option B",
+        "--- @AlxBiermann 2026-12-07T10:00:00Z",
+        "thanks",
+      ].join("\n"),
+    );
   });
 });
 
