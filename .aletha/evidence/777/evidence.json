@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 777,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "On a Cargo root without --cli, init writes hooks, gate config, workflow and installed.json with npx --yes aletha@<version> and exits 0",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'pins the running aletha'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/777/P1.txt",
+      "sourceHash": "f18ebf7c16fc118ffe307e63f57216a0813c6dcdafc57237d8fcacc34dc25cf4",
+      "changeHash": "a34601cc51053a00fb314d743de87836f4328b0c588c4ca24dd6519bebe9ace7"
+    },
+    {
+      "id": "P2",
+      "claim": "resolveInputs on a Cargo root pins 1.2.3 as npx --yes aletha@1.2.3, and --cli given wins",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/inputs.test.ts -t 'pins a release'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/777/P2.txt",
+      "sourceHash": "f18ebf7c16fc118ffe307e63f57216a0813c6dcdafc57237d8fcacc34dc25cf4",
+      "changeHash": "a34601cc51053a00fb314d743de87836f4328b0c588c4ca24dd6519bebe9ace7"
+    },
+    {
+      "id": "P3",
+      "claim": "For 0.0.0, 0.2.0-rc.1 and 1.2.3+build without --cli, resolveInputs returns the reworded refusal naming that version",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/inputs.test.ts -t 'no npm release'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/777/P3.txt",
+      "sourceHash": "f18ebf7c16fc118ffe307e63f57216a0813c6dcdafc57237d8fcacc34dc25cf4",
+      "changeHash": "a34601cc51053a00fb314d743de87836f4328b0c588c4ca24dd6519bebe9ace7"
+    },
+    {
+      "id": "P4",
+      "claim": "The init driver sets up a Cargo copy without --cli and finds npx --yes aletha@<version> hook stop --harness claude in .claude/settings.json",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "ok: \\.claude/settings\\.json runs npx --yes aletha@[0-9]+\\.[0-9]+\\.[0-9]+ hook stop --harness claude[\\s\\S]*drive init: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/777/P4.txt",
+      "sourceHash": "f18ebf7c16fc118ffe307e63f57216a0813c6dcdafc57237d8fcacc34dc25cf4",
+      "changeHash": "a34601cc51053a00fb314d743de87836f4328b0c588c4ca24dd6519bebe9ace7"
+    },
+    {
+      "id": "P5",
+      "claim": "The init-detect driver passes with the changed --cli help",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "expectOutput": "^drive init-detect: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/777/P5.txt",
+      "sourceHash": "f18ebf7c16fc118ffe307e63f57216a0813c6dcdafc57237d8fcacc34dc25cf4",
+      "changeHash": "a34601cc51053a00fb314d743de87836f4328b0c588c4ca24dd6519bebe9ace7"
+    }
+  ]
+}
