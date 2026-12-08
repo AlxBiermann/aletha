@@ -248,6 +248,10 @@ describe("aletha ratchet --sarif", () => {
         out,
       });
       expect(ratchet(dir, "check", ["--sarif", RUFF_TWO, RUFF_TWO])).toEqual({ code: 1, out });
+      expect(ratchet(dir, "update", ["--sarif", RUFF_TWO, `./${RUFF_TWO}`], "--init")).toEqual({
+        code: 1,
+        out: `ratchet: --sarif names ./${RUFF_TWO} twice; each log counts once\n`,
+      });
       expect(read(dir)).toBe(before);
     });
   });

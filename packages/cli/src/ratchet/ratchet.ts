@@ -382,7 +382,8 @@ function refuseInputs({ eslintJson, sarif, base, admit, files }: RatchetRun): vo
       "ratchet: no input; give --eslint-json <file> (the output of `eslint -f json`), --sarif <file…> (SARIF 2.1.0 logs), or both",
     ]);
   }
-  const twice = sarif.find((path, i) => sarif.indexOf(path) !== i);
+  const resolved = sarif.map((path) => resolve(path));
+  const twice = sarif.find((_path, i) => resolved.indexOf(resolved[i] ?? "") !== i);
   if (twice !== undefined) {
     throw new RatchetFailure([`ratchet: --sarif names ${twice} twice; each log counts once`]);
   }
