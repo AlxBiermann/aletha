@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 669,
+  "hash": "631c623e7e65695ae19808130b5aacae4478e33b6dc526d633a5b286504c518d",
+  "criteria": "- [ ] **P1** Pushing a tag on a commit already on `origin/main` runs no gate. A tag on a commit outside main, and a branch push, still run it. A push to main is still refused: `pnpm exec vitest run --config vitest.config.ts tools/hooks/pre-push.test.mjs -t \"tag\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}
