@@ -209,9 +209,14 @@ export const ambientGh = (args, opts = {}) => gh(args, { ...opts, ambient: true 
 export const ambientGhOk = (args) => ghOk(args, { ambient: true });
 export const ambientGhJson = (args) => ghJson(args, { ambient: true });
 
-/** Issue `n` of `repo`. */
-export function fetchIssue(repo, n) {
-  return ghJson(["issue", "view", String(n), "-R", repo, "--json", ISSUE_FIELDS]);
+/**
+ * Issue `n` of `repo`; `comments` adds its comments (oldest first). Their authors carry no bot
+ * flag (an App's bot shows as its plain slug, a login any user may register): to trust a comment
+ * by its author, read it through `issueComments`.
+ */
+export function fetchIssue(repo, n, { comments = false } = {}) {
+  const fields = comments ? `${ISSUE_FIELDS},comments` : ISSUE_FIELDS;
+  return ghJson(["issue", "view", String(n), "-R", repo, "--json", fields]);
 }
 
 /**
