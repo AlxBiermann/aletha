@@ -4,5 +4,11 @@
   "hash": "811ad64fb9c1c73f475ff9c791299c210b7ebf94e8ac56e6b4716ade4a22ddeb",
   "criteria": "- [ ] **P1** A ticket worked by an omp subagent whose session file sits in its parent's folder, its `cwd` the main checkout and its tool calls in the ticket's linked worktree, gets that session's usage line in its merged bundle: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/subagents.test.ts -t \"counts a subagent session that ran from the main checkout and worked in this work tree\"` prints `Tests +[1-9][0-9]* passed` (the test commits the bundle on the branch, merges it into `main` and reads `main:.aletha/evidence/<N>/usage.jsonl`).\n- [ ] **P2** A subagent session whose `cwd` is the work tree itself counts, two levels below its top-level session too: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/subagents.test.ts -t \"counts a subagent session that ran in this work tree at any depth\"` prints `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Left out, nothing recorded for them: a subagent whose first worktree-naming tool call names another linked worktree (even if a later call names this one), a subagent that names no work tree of the repository (it worked in `/tmp`), a subagent whose calls name only a path that starts with this work tree's path followed by a digit or `-`, a subagent whose `cwd` is a directory of another repository, a subagent that began before the branch, and the top-level orchestrator session in the main checkout whose tool calls name this work tree: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/subagents.test.ts -t \"leaves out subagents of other work trees and the orchestrator\"` prints `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The existing behaviour holds: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/usage/record.test.ts -t \"aletha usage record\"` prints `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
   "frozenAt": "2026-12-08",
-  "changes": []
+  "changes": [
+    {
+      "at": "2026-12-08",
+      "hash": "d4bc3ddbedd6f76a6df744965d2d36746e3d349285122e2b820dc487af99456a",
+      "reason": "Review764 r1 minor: a subagent counts for the first other work tree its tool calls name, else its cwd (Goal bullet 1, P2 claim, P3 rejecting case); r2 minor: the main checkout is no candidate for a subagent of a linked worktree (Goal bullet 2, P2 claim)"
+    }
+  ]
 }
