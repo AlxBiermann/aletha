@@ -16,13 +16,12 @@ import {
   planEditHook,
   planStopHook,
   presetsForStack,
-  ratchetCommands,
   ratchetEslintConfig,
   renderGateWorkflow,
 } from "@aletha/core";
-import type { StopHookHarness, StopHookPlan } from "@aletha/core";
+import type { InitialGateInput, StopHookHarness, StopHookPlan } from "@aletha/core";
 import { DEFAULT_POLICY_PATH } from "../../policy/index.ts";
-import { agentsMd } from "./agents-text.ts";
+import { agentsMd, agentsTextInput } from "./agents-text.ts";
 import { inspect } from "./files.ts";
 import type { Entry } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
@@ -167,41 +166,50 @@ function planPolicy(root: string, { repo, cli }: InitInputs): Planned {
 }
 
 /**
- * `.aletha/gate.json` with the script rows, each detected build tool's row, and the ratchet. A
- * tool whose lockfile has a rival gets no row: which one stays is a next step (`rivalsStep`).
+ * What `initialGateConfig` is given: each detected build tool's row, and on a root with
+ * `package.json` the script rows and the ratchet. A tool whose lockfile has a rival gets no row:
+ * which one stays is a next step (`rivalsStep`).
  */
-function planGateConfig(
-  root: string,
-  { scripts, run, cli, eslint, detection }: InitInputs,
-): Planned {
-  const fix = "correct the file or move it away, then run again";
-  const typescript = detection.typescript.value;
+function gateInput({ cli, javascript, detection }: InitInputs): InitialGateInput {
   const buildChecks = detection.buildTools.flatMap(({ check, rival }) => (rival ? [] : [check]));
+  if (javascript === null) return { cli, scripts: [], typescript: false, buildChecks };
+  const { scripts, run, eslint, typescript } = javascript;
+  return { cli, scripts, run, eslint, typescript, buildChecks };
+}
+
+function planGateConfig(root: string, inputs: InitInputs): Planned {
+  const fix = "correct the file or move it away, then run again";
   return planFile(root, {
     path: GATE_CONFIG_PATH,
-    content: () => json(initialGateConfig({ scripts, run, cli, eslint, typescript, buildChecks })),
+    content: () => json(initialGateConfig(gateInput(inputs))),
     refusals: (text) => readerRefusals(text, parseGateConfig, fix),
   });
 }
 
-function planRatchetConfig(root: string, { detection }: InitInputs): Planned {
-  return planFile(root, {
-    path: RATCHET_ESLINT_CONFIG_PATH,
-    content: () =>
-      ratchetEslintConfig({
-        presets: presetsForStack(detection.stack.value),
-        typescript: detection.typescript.value,
-        plugin: PLUGIN,
-      }),
-  });
+/** The ratchet's ESLint config, only for a root with `package.json`. */
+function planRatchetConfig(root: string, { javascript }: InitInputs): Planned[] {
+  if (javascript === null) return [];
+  return [
+    planFile(root, {
+      path: RATCHET_ESLINT_CONFIG_PATH,
+      content: () =>
+        ratchetEslintConfig({
+          presets: presetsForStack(javascript.stack),
+          typescript: javascript.typescript,
+          plugin: PLUGIN,
+        }),
+    }),
+  ];
 }
 
-/** The workflow only for a repository on GitHub Actions; any other gets it from `gate workflow`. */
-function planWorkflow(root: string, { detection, cli, install }: InitInputs): Planned[] {
+/**
+ * The workflow only for a repository on GitHub Actions; any other gets it from `gate workflow`.
+ * Without an install (no `package.json`) the judge runs the static phase on the checkout as it is.
+ */
+function planWorkflow(root: string, { detection, cli, javascript }: InitInputs): Planned[] {
   if (detection.ci.value !== "github-actions") return [];
-  return [
-    planFile(root, { path: WORKFLOW_PATH, content: () => renderGateWorkflow({ cli, install }) }),
-  ];
+  const content = () => renderGateWorkflow({ cli, install: javascript?.install });
+  return [planFile(root, { path: WORKFLOW_PATH, content })];
 }
 
 /**
@@ -274,7 +282,8 @@ function planClaudeSkills(root: string): Planned {
  * `AGENTS.md` only for a repository without one; what is there, a link too, is never touched. A
  * file that already names the gate's command needs nothing; any other gets the text as a next step.
  */
-function planAgents(root: string, { cli, eslint }: InitInputs): Planned {
+function planAgents(root: string, inputs: InitInputs): Planned {
+  const { cli } = inputs;
   const entry = inspect(root, AGENTS_PATH);
   if (entry.kind === "file" && entry.text.includes(`${cli} gate run`)) return kept(AGENTS_PATH);
   if (entry.kind === "file" || entry.kind === "link") {
@@ -282,7 +291,7 @@ function planAgents(root: string, { cli, eslint }: InitInputs): Planned {
   }
   return planFile(root, {
     path: AGENTS_PATH,
-    content: () => agentsMd({ cli, ratchetUpdate: ratchetCommands({ cli, eslint }).update }),
+    content: () => agentsMd(agentsTextInput(inputs)),
   });
 }
 
@@ -311,7 +320,7 @@ export function planInit(root: string, inputs: InitInputs): InitPlan {
     planPolicy(root, inputs),
     planGateConfig(root, inputs),
     planFile(root, { path: CORRECTIONS_PATH, content: () => "" }),
-    planRatchetConfig(root, inputs),
+    ...planRatchetConfig(root, inputs),
     ...planWorkflow(root, inputs),
     planAgents(root, inputs),
     planGitignore(root),

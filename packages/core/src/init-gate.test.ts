@@ -175,6 +175,22 @@ describe("initialGateConfig without eslint", () => {
       "map-drift",
     ]);
   });
+
+  it("plans no script row without run, as for a root without package.json", () => {
+    const planned = initialGateConfig({
+      cli: "npx --yes aletha@0.0.0",
+      typescript: false,
+      scripts: ["test"],
+      buildChecks: [{ id: "cargo-test", run: "cargo test --locked" }],
+    });
+    expect(planned.checks.map((check) => check.id)).toEqual([
+      "cargo-test",
+      "skills",
+      "corrections",
+      "feature-map",
+      "map-drift",
+    ]);
+  });
 });
 
 describe("initialGateConfig refuses build checks", () => {

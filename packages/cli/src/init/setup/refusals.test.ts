@@ -121,6 +121,7 @@ describe("aletha init: one refusal leaves everything unwritten", () => {
       'init: --harness: "vim" is no harness init wires; pass names from claude, omp, cursor, codex, separated by commas',
       'init: --cli: must be the one line that runs the aletha CLI in this repository, such as "npx aletha"',
       "init: --repo: must be <owner>/<repo>, the repository's name on GitHub",
+      "init: nothing was written",
     ]);
     expect(tree(dir)).toBe(before);
   });
@@ -147,7 +148,7 @@ describe("aletha init: one refusal leaves everything unwritten", () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
-  it("refuses a root with no package.json after printing its detection, writing nothing", () => {
+  it("requires --cli on a root with no package.json, after printing its detection, writing nothing", () => {
     const dir = mkdtempSync(join(SCRATCH, "cargo-"));
     writeFileSync(join(dir, "Cargo.toml"), '[package]\nname = "app"\n');
     const before = tree(dir);
@@ -163,7 +164,8 @@ describe("aletha init: one refusal leaves everything unwritten", () => {
         "ci: none",
       ],
       err: [
-        "init: no package.json at the root: init detects the build tools above but does not set them up yet; it sets up JavaScript and TypeScript repositories, run it in the folder that holds the package.json",
+        'init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"',
+        "init: nothing was written",
       ],
     });
     expect(tree(dir)).toBe(before);
@@ -305,8 +307,9 @@ describe("aletha init: what it prints of a repository and what it cannot read", 
     const before = tree(dir);
     const result = runInit({ root: dir, repo: "acme/shop", ...options });
     expect(result.code).toBe(1);
-    expect(result.err).toHaveLength(1);
+    expect(result.err).toHaveLength(2);
     expect(result.err[0]).toMatch(line);
+    expect(result.err[1]).toBe("init: nothing was written");
     expect(tree(dir)).toBe(before);
   });
 

@@ -441,24 +441,84 @@ function driveRefusals() {
   if (board.repo !== "acme/shop") throw new DriveFailure(`board.repo is ${board.repo}`);
 }
 
-/** A Cargo root without package.json: its six detection lines, then the refusal; nothing written. */
+const CARGO_DETECTION =
+  "stack: none (no package.json)\npackage manager: none (no package.json)\ntypescript: no\nbuild tools: cargo (Cargo.toml)\nharness: none\n";
+const CARGO_CREATED = [
+  ".agents/skills/create-verification-skill",
+  ".claude/skills",
+  SETTINGS,
+  ".codex/hooks.json",
+  POLICY,
+  ".aletha/gate.json",
+  ".aletha/corrections.jsonl",
+  WORKFLOW,
+  "AGENTS.md",
+  ".gitignore",
+];
+
+/** Fails the drive unless `dir` holds no ratchet config, `text` names no ESLint or baseline. */
+function expectNoRatchet(label, dir, text) {
+  const named = text.match(/eslint|ratchet|baseline/i);
+  if (existsSync(join(dir, "eslint.config.ratchet.mjs")) || named !== null) {
+    throw new DriveFailure(`${label}: expected no ratchet, found ${named?.[0] ?? "its config"}`);
+  }
+}
+
+/**
+ * A Cargo root without package.json: without `--cli` its six detection lines, then the refusal,
+ * nothing written. With `--cli` it is set up: the cargo row and the built-ins, no ratchet, a
+ * workflow without an install step; a second run keeps every path.
+ */
 function driveCargoRoot() {
   const dir = makeTempDir();
   cpSync(join(FIXTURES, CARGO), dir, { recursive: true });
+  mkdirSync(join(dir, ".github/workflows"), { recursive: true });
+  writeFileSync(join(dir, ".github/workflows/ci.yml"), "");
   const before = listing(dir);
+  const args = ["init", "--repo", "acme/crate", "--harness", "claude,codex"];
+  expect("a Cargo root without package.json and without --cli is refused", args, dir, {
+    exit: 1,
+    includes: [
+      CARGO_DETECTION,
+      'init: --cli: no package.json here pins aletha: pass the command line that runs it, such as --cli "npx --yes aletha@<version>"\ninit: nothing was written\n',
+    ],
+  });
+  if (listing(dir) !== before) throw new DriveFailure("the refused Cargo run wrote something");
+  const out = expect("with --cli the Cargo root is set up", [...args, "--cli", CLI], dir, {
+    exit: 0,
+    includes: [
+      CARGO_DETECTION,
+      `${CARGO_CREATED.map((path) => `created: ${path}`).join("\n")}\n`,
+      "init: 10 created, 0 updated, 0 kept\n",
+    ],
+  });
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  const rows = checks.map(({ id, run }) => (run === undefined ? id : `${id}=${run}`)).join(", ");
+  console.log(`## Cargo root: rows of .aletha/gate.json\n${rows}`);
+  if (rows !== "cargo-test=cargo test, skills, corrections, feature-map, map-drift") {
+    throw new DriveFailure(`Cargo root: unexpected rows ${rows}`);
+  }
+  const workflow = readFileSync(join(dir, WORKFLOW), "utf8");
+  if (workflow.includes("- name: Install")) throw new DriveFailure("the workflow installs");
+  expectNoRatchet(
+    "Cargo root",
+    dir,
+    `${out.slice(out.indexOf("next:"))}${readFileSync(join(dir, "AGENTS.md"), "utf8")}`,
+  );
+  console.log("ok: no ratchet config, no install step, no eslint or baseline named\n");
   expect(
-    "a Cargo root without package.json is detected, then refused",
-    ["init", "--repo", "acme/crate", "--harness", ALL_HARNESSES],
+    "the gate accepts the config; skills and corrections are green",
+    ["gate", "run", "--only", "skills,corrections"],
     dir,
     {
-      exit: 1,
-      includes: [
-        "stack: none (no package.json)\npackage manager: none (no package.json)\ntypescript: no\nbuild tools: cargo (Cargo.toml)\nharness: none\nci: none\n",
-        "init: no package.json at the root: init detects the build tools above but does not set them up yet; ",
-      ],
+      exit: 0,
+      includes: ["gate: GREEN\n"],
     },
   );
-  if (listing(dir) !== before) throw new DriveFailure("the refused Cargo run wrote something");
+  expect("a second run keeps every path", [...args, "--cli", CLI], dir, {
+    exit: 0,
+    includes: ["init: 0 created, 0 updated, 10 kept\n"],
+  });
 }
 
 /** A copy of the mixed fixture (`package.json`, `package-lock.json`, `pom.xml`) plus `files`. */

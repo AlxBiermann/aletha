@@ -21,8 +21,8 @@ const refusals = (problems: readonly string[]): string[] =>
 const SETUP_NO_MANIFEST =
   "no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json";
 
-const NO_PACKAGE_JSON =
-  "no package.json at the root: init detects the build tools above but does not set them up yet; it sets up JavaScript and TypeScript repositories, run it in the folder that holds the package.json";
+/** The last line of every refusal after the detection lines. */
+const NOTHING_WRITTEN = "init: nothing was written";
 
 function count(actions: readonly Action[], change: Action["change"]): string {
   return `${String(actions.filter((action) => action.change === change).length)} ${change}`;
@@ -30,7 +30,7 @@ function count(actions: readonly Action[], change: Action["change"]): string {
 
 /**
  * Steps 1 and 2: the detection lines and the inputs, or the refusal with what was printed. A root
- * without `package.json` is detected and printed, then refused: init sets up no build tool yet.
+ * without `package.json` is detected and printed, then refused unless `--cli` names the CLI.
  */
 function detectAndResolve(
   options: InitOptions,
@@ -46,13 +46,14 @@ function detectAndResolve(
     return { code: 1, out: [], err: refusals(shown) };
   }
   const out = detectionLines(detected.detection);
-  if (!detected.detection.packageJson) return { code: 1, out, err: refusals([NO_PACKAGE_JSON]) };
   const resolved = resolveInputs(options, {
     root,
     detection: detected.detection,
     packageJson: reading.facts.packageJson?.json,
   });
-  if ("problems" in resolved) return { code: 1, out, err: refusals(resolved.problems) };
+  if ("problems" in resolved) {
+    return { code: 1, out, err: [...refusals(resolved.problems), NOTHING_WRITTEN] };
+  }
   return { out, inputs: resolved.inputs };
 }
 
@@ -68,7 +69,7 @@ export function runInit(options: InitOptions): InitResult {
   const { out, inputs } = started;
   const plan = planInit(root, inputs);
   if (plan.problems.length > 0) {
-    return { code: 1, out, err: [...refusals(plan.problems), "init: nothing was written"] };
+    return { code: 1, out, err: [...refusals(plan.problems), NOTHING_WRITTEN] };
   }
   const { done, failure } = applyPlan(root, plan.actions);
   out.push(...done.map((action) => `${action.change}: ${action.path}`));

@@ -570,3 +570,86 @@ describe("aletha init: the edit command of the gate it writes", () => {
     }
   }, 60_000);
 });
+
+/** A fresh folder with a Cargo manifest and `files` (path to text), and no `package.json`. */
+function cargoRepo(files: Readonly<Record<string, string>> = {}): string {
+  const dir = mkdtempSync(join(SCRATCH, "cargo-"));
+  for (const [path, text] of Object.entries({
+    "Cargo.toml": '[package]\nname = "app"\n',
+    ...files,
+  })) {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  return dir;
+}
+
+describe("aletha init on a root without package.json", () => {
+  const CLI = "npx --yes aletha@0.0.0";
+  const dir = cargoRepo({ ".github/workflows/ci.yml": "" });
+  const first = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "claude,codex" });
+  const steps = (out: readonly string[]): string => out.slice(out.indexOf("next:") + 1).join("\n");
+
+  it("writes the skill, hooks, policy, a gate config without ratchet, a workflow without install, and no ratchet config", () => {
+    expect(first.err).toEqual([]);
+    expect(first.code).toBe(0);
+    expect(first.out.slice(0, 4)).toEqual([
+      "stack: none (no package.json)",
+      "package manager: none (no package.json)",
+      "typescript: no",
+      "build tools: cargo (Cargo.toml)",
+    ]);
+    expect(report(first.out)).toEqual([
+      "created: .agents/skills/create-verification-skill",
+      "created: .claude/skills",
+      "created: .claude/settings.json",
+      "created: .codex/hooks.json",
+      "created: .aletha/policy.json",
+      "created: .aletha/gate.json",
+      "created: .aletha/corrections.jsonl",
+      "created: .github/workflows/aletha.yml",
+      "created: AGENTS.md",
+      "created: .gitignore",
+      "init: 10 created, 0 updated, 0 kept",
+    ]);
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(gate.checks.map((check) => check.id)).toEqual([
+      "cargo-test",
+      "skills",
+      "corrections",
+      "feature-map",
+      "map-drift",
+    ]);
+    expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board.repo).toBe("o/r");
+    expect(read(dir, ".claude/settings.json")).toContain(`${CLI} hook stop --harness claude`);
+    expect(read(dir, ".github/workflows/aletha.yml")).toBe(renderGateWorkflow({ cli: CLI }));
+    expect(readdirSync(dir)).not.toContain(RATCHET_ESLINT_CONFIG_PATH);
+  });
+
+  it("names in the next steps without eslint no ratchet baseline, and keeps every path on a second run", () => {
+    const text = `${steps(first.out)}\n${read(dir, "AGENTS.md")}`;
+    expect(text).not.toMatch(/eslint|ratchet|baseline/i);
+    expect(steps(first.out)).toMatch(/^1\. Run the `create-verification-skill` skill/);
+    expect(steps(first.out)).toContain(
+      `Run the gate. Until the verify skill exists, feature-map and map-drift are red, each with its fix:\n   ${CLI} gate run`,
+    );
+    const before = tree(dir);
+    const second = runInit({ root: dir, cli: CLI, harness: "claude,codex" });
+    expect(second.code).toBe(0);
+    expect(tree(dir)).toBe(before);
+    expect(report(second.out).filter((line) => !line.startsWith("kept: "))).toEqual([
+      "init: 0 created, 0 updated, 10 kept",
+    ]);
+  });
+
+  it("prints the AGENTS.md text and the gate workflow command for such a root without eslint and without --install", () => {
+    const own = cargoRepo({ "AGENTS.md": "# Ours\n" });
+    const result = runInit({ root: own, cli: CLI, repo: "o/r", harness: "codex" });
+    expect(result.code).toBe(0);
+    const text = steps(result.out);
+    expect(text).toContain("AGENTS.md is yours and was not touched. Add this to it:");
+    expect(text).toContain(`\`${CLI} correct add --class <class>`);
+    expect(text).toContain(`   ${CLI} gate workflow --cli 'npx --yes aletha@0.0.0'\n`);
+    expect(text).not.toMatch(/eslint|ratchet|baseline|--install/i);
+  });
+});
