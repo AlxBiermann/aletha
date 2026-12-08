@@ -303,7 +303,7 @@ describe("ratchet-baseline", () => {
   const NO_CONFIG = `check "ratchet" of .aletha/gate.json runs ratchet check with --eslint-json, but there is no ${CONFIGS} in the repository root`;
   const SARIF = { value: 1, detail: `${VALID} runs ratchet check with --sarif` };
 
-  it("is 1 for a row that reads only SARIF, without any root ESLint config", () => {
+  it("ratchet-baseline is 1 for a row that reads only SARIF, without any root ESLint config", () => {
     expect(row("pnpm exec aletha ratchet check --sarif out.sarif")).toEqual(SARIF);
     expect(row("pnpm exec aletha ratchet check --sarif=out.sarif")).toEqual(SARIF);
     expect(row("aletha ratchet check --sarif a.sarif --sarif=b.sarif --base origin/main")).toEqual(
@@ -328,7 +328,7 @@ describe("ratchet-baseline", () => {
     expect(ratchet(texts, [])).toEqual(SARIF);
   });
 
-  it("is 1 for a row that reads ESLint with its config, the planned rows included", () => {
+  it("ratchet-baseline is 1 for a row that reads ESLint with its config, the planned rows included", () => {
     const planned = {
       value: 1,
       detail: `${VALID} runs ratchet check with --eslint-json, eslint.config.ratchet.mjs exists`,
@@ -361,7 +361,7 @@ describe("ratchet-baseline", () => {
     }
   });
 
-  it("rejects a row without an input, naming the first such check", () => {
+  it("ratchet-baseline rejects a row without an input, naming the first such check", () => {
     const blind = { value: 0, detail: BLIND };
     const runs = [
       "pnpm exec aletha ratchet check",
@@ -396,7 +396,7 @@ describe("ratchet-baseline", () => {
     });
   });
 
-  it("rejects an ESLint input without the ratchet ESLint config in the root", () => {
+  it("ratchet-baseline rejects an ESLint input without the ratchet ESLint config in the root", () => {
     const missing = { value: 0, detail: NO_CONFIG };
     expect(ratchet(ready, [])).toEqual(missing);
     for (const others of [
@@ -418,7 +418,7 @@ describe("ratchet-baseline", () => {
     });
   });
 
-  it("rejects an invalid baseline or no ratchet row, also for a row that reads only SARIF", () => {
+  it("ratchet-baseline rejects an invalid baseline or no ratchet row, also for a --sarif row", () => {
     const sarif = { ...ready, [GATE_PATH]: gateWith({ run: "aletha ratchet check --sarif r" }) };
     for (const texts of [ready, sarif]) {
       expect(ratchet(without(texts, BASELINE_PATH))).toEqual({
