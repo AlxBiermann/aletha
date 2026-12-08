@@ -19,6 +19,7 @@ import {
   ArmedRefusal,
   MergeRefusal,
   Refusal,
+  ambientLogin,
   gh,
   git,
   gitOk,
@@ -138,12 +139,6 @@ function settlePlan(inputs, repo, head, kind) {
     say(`ship: ${plan.reason ?? "ruleset as expected"}`);
   }
   return plan;
-}
-
-/** The login the ambient `gh` acts as (the shared identity), or null when it cannot be read. */
-function ambientLogin() {
-  const result = gh(["api", "user", "--jq", ".login"]);
-  return result.code === 0 ? result.stdout.trim() || null : null;
 }
 
 /** The owner's to-do of an `--allow-overlap` start (null: none); reads a login only for one. */

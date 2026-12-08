@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 735,
+  "hash": "e3b19bade9984c5a2f57c4cd0371e5c168e5cf05bee14c474df1a0f8107b7ba8",
+  "criteria": "- [ ] **P1** `trustedAuthor` trusts the code owner (any case) and the App in both spellings (`app/<slug>` with `is_bot`, `<slug>[bot]`), and rejects a stranger, another bot, `app/<slug>` without `is_bot`, and an issue without an author: `pnpm exec vitest run --config vitest.config.ts tools/ticket/github.test.mjs -t \"trusted ticket author\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `next` skips a Ready ticket a stranger wrote with the `skip` line naming the author and picks the owner's next one; with only a stranger's Ready ticket it does not refuse with the overlap refusal: `pnpm exec vitest run --config vitest.config.ts tools/ticket/next-decision.test.mjs -t \"a stranger wrote\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The grooming pick passes over a `needs-grooming` issue a stranger wrote and names the App's one: `pnpm exec vitest run --config vitest.config.ts tools/ticket/next-decision.test.mjs -t \"grooming pick skips a stranger\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `startRefusal` refuses an issue a stranger wrote, naming the author and the way out, and lets the owner's, the App's and a trusted main-red issue through: `pnpm exec vitest run --config vitest.config.ts tools/ticket/start-decision.test.mjs -t \"ticket author\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `grep -q \"trustedAuthor\" docs/architecture/ticket-tracker.md` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

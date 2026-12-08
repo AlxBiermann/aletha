@@ -86,21 +86,27 @@
   - **Applying the expected state.** `.github/repo-settings.json` (protected, `schema: 1`) holds
     the repository settings auto-merge depends on (`allow_auto_merge`, squash merges only,
     `delete_branch_on_merge`, squash commit title and message), the Actions settings of the
-    workflow token (`default_workflow_permissions`, `can_approve_pull_request_reviews`) and the
+    workflow token (`default_workflow_permissions`, `can_approve_pull_request_reviews`), which fork
+    pull requests wait for a maintainer's approval before their workflows run
+    (`fork_pr_approval.approval_policy: "all_external_contributors"`: in a public repository every
+    external contributor's does, #737; an interaction limit is left out, since GitHub lets one
+    expire and it would turn into a difference by itself) and the
     Pages source (`pages.build_type: "workflow"`: `.github/workflows/pages.yml` deploys the website
     in `docs/site/`); every key is required and no other is allowed. `node tools/setup/github.mjs`
     (Stage 0, Node builtins; later `aletha setup github`) reads the live state over REST with the
-    caller's `gh` login (`repos/{repo}`, `actions/permissions/workflow`, `pages`, where a 404 means
+    caller's `gh` login (`repos/{repo}`, `actions/permissions/workflow`,
+    `actions/permissions/fork-pr-contributor-approval`, `pages`, where a 404 means
     Pages is off, `rules/branches/main`, the rulesets) and prints one line per difference
     (`ruleset: …` from `tools/lib/ruleset.mjs`, plus each expected bypass actor missing live;
-    `repository.<key>: …`, `actions.<key>: …`, `pages.<key>: …` or `pages: live off, …`; hidden
-    bypass actors count as one), ending in
+    `repository.<key>: …`, `actions.<key>: …`, `fork_pr_approval.approval_policy: …`,
+    `pages.<key>: …` or `pages: live off, …`; hidden bypass actors count as one), ending in
     `setup: in sync` or `setup: <n> difference(s)`; extra live rules and checks are `note:` lines.
     With `--apply` it refuses before any write unless the token is a user token with admin rights
     on the repository that sees the bypass actors: the Actions token (`GITHUB_ACTIONS`), an
     installation token (`ghs_…` in `GH_TOKEN`/`GITHUB_TOKEN`, or no `permissions` in
     `GET repos/{repo}`) and a token without `admin` are refused by name. It then writes only the
-    differing items: `PATCH` the repository keys, `PUT` the Actions settings, `PUT` the ruleset
+    differing items: `PATCH` the repository keys, `PUT` the Actions settings, `PUT` the fork pull
+    request approval (`actions/permissions/fork-pr-contributor-approval`), `PUT` the ruleset
     named `main` with its live rules and conditions, the expected parameters (required checks: the
     live list plus the expected ones), extra rules kept, `enforcement: active` and exactly the
     expected bypass actors (`POST` a new one on the default branch when none is named `main`), and
@@ -113,6 +119,9 @@
     validates both files without network. The owner runs it in his own terminal (not an agent
     session), after every merge that changes either file and now and then: since the App cutover
     (#130) its diff is the only check of the bypass actors, which neither an App token nor the
-    workflow token can see; nothing automated covers them. Agents may run the diff; the command
+    workflow token can see; nothing automated covers them. The same holds for the fork pull
+    request approval: the scheduled `ruleset-drift` run reads only `rules/branches/main`, so a
+    policy changed back by hand shows only in the owner's run of `node tools/setup/github.mjs`.
+    Agents may run the diff; the command
     guard denies them `--apply` (advisory), and the App has no Administration permission, so its
     token cannot write these settings anyway.

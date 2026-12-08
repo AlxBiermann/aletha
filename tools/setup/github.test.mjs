@@ -72,12 +72,14 @@ const notFound = { code: 1, stdout: "", out: "gh: Not Found (HTTP 404)" };
  * `hideBypass` drops `bypass_actors` from ruleset reads (an App token), `failOn` fails one call
  * ("PUT repos/…"), `notJson` answers one call with HTML, `answer` maps a call to a JSON answer,
  * `ignoreWrites` accepts writes without changing anything, `failReadAfterWrite` fails every read
- * once something was written, and `policies` holds the repository's Actions policies.
+ * once something was written, `policies` holds the repository's Actions policies, and `fork`
+ * changes its fork pull request approval.
  */
 function fakeGitHub(options = {}) {
   const state = {
     repository: { ...SETTINGS.repository, permissions: ADMIN, ...options.repository },
     actions: { ...SETTINGS.actions, ...options.actions },
+    fork: { ...SETTINGS.fork_pr_approval, ...options.fork },
     pages: Object.hasOwn(options, "pages") ? options.pages : { ...SETTINGS.pages },
     rulesets: options.rulesets ?? [mainRuleset()],
     policies: options.policies ?? [livePolicy()],
@@ -109,6 +111,7 @@ function fakeGitHub(options = {}) {
     if (endpoint.includes("/actions/policies")) return writePolicy(method, endpoint, body);
     if (method === "PATCH") Object.assign(state.repository, body);
     else if (endpoint.endsWith("/actions/permissions/workflow")) state.actions = body;
+    else if (endpoint.endsWith("/fork-pr-contributor-approval")) state.fork = body;
     else if (endpoint.endsWith("/pages")) state.pages = { ...state.pages, ...body };
     else if (method === "POST") state.rulesets.push({ id: 1, ...body });
     else {
@@ -135,6 +138,7 @@ function fakeGitHub(options = {}) {
     }
     if (endpoint === `repos/${REPO}`) return reply(state.repository);
     if (endpoint.endsWith("/actions/permissions/workflow")) return reply(state.actions);
+    if (endpoint.endsWith("/fork-pr-contributor-approval")) return reply(state.fork);
     if (endpoint.endsWith("/pages")) return state.pages === null ? notFound : reply(state.pages);
     if (endpoint.endsWith("/rules/branches/main")) return reply(branchRules());
     if (endpoint.endsWith("/rulesets")) {
@@ -207,6 +211,10 @@ describe("parseRepoSettings", () => {
     [{ extra: {} }, /"extra" is not a known key/],
     [{ schema: 2 }, /"schema" must be one of 1, got 2/],
     [{ pages: { build_type: "legacy" } }, /"pages\.build_type" must be one of "workflow"/],
+    [
+      { fork_pr_approval: { approval_policy: "everyone" } },
+      /"fork_pr_approval\.approval_policy" must be one of "first_time_contributors_new_to_github", "first_time_contributors", "all_external_contributors", got "everyone"/,
+    ],
   ])("rejects %j naming the key", (change, message) => {
     const json = structuredClone(SETTINGS);
     for (const [key, value] of Object.entries(change)) {
@@ -221,6 +229,12 @@ describe("parseRepoSettings", () => {
     expect(() => parseRepoSettings(json)).toThrow(
       /"actions\.can_approve_pull_request_reviews" is missing/,
     );
+  });
+
+  it("rejects a missing fork_pr_approval section", () => {
+    const json = structuredClone(SETTINGS);
+    delete json.fork_pr_approval;
+    expect(() => parseRepoSettings(json)).toThrow(/"fork_pr_approval" is missing/);
   });
 });
 
@@ -436,19 +450,21 @@ describe("--apply", () => {
     const fake = fakeGitHub({
       repository: { allow_auto_merge: false, squash_merge_commit_title: "COMMIT_OR_PR_TITLE" },
       actions: { can_approve_pull_request_reviews: false },
+      fork: { approval_policy: "first_time_contributors" },
       rulesets: [ruleset],
     });
     const result = runSetup(fake, ["--apply"]);
     expect(result.code).toBe(0);
-    expect(result.lines.slice(-6)).toEqual([
+    expect(result.lines.slice(-7)).toEqual([
       `setup: applied repository (PATCH repos/${REPO})`,
       `setup: applied actions (PUT repos/${REPO}/actions/permissions/workflow)`,
+      `setup: applied fork_pr_approval (PUT repos/${REPO}/actions/permissions/fork-pr-contributor-approval)`,
       `setup: applied ruleset (PUT repos/${REPO}/rulesets/${RULESET_ID})`,
       "setup: read again:",
       "note: ruleset: extra live rule creation (kept)",
       "setup: in sync",
     ]);
-    const [patch, actions, put] = fake.writes();
+    const [patch, actions, fork, put] = fake.writes();
     expect(patch).toEqual({
       method: "PATCH",
       endpoint: `repos/${REPO}`,
@@ -459,6 +475,7 @@ describe("--apply", () => {
       },
     });
     expect(actions.body).toEqual(SETTINGS.actions);
+    expect(fork.body).toEqual(SETTINGS.fork_pr_approval);
     expect(put.body.bypass_actors).toEqual([ADMIN_ROLE]);
     expect(put.body.enforcement).toBe("active");
     expect(put.body.rules.map((rule) => rule.type)).toContain("creation");
@@ -633,6 +650,52 @@ describe("the owner's run before the apply (#129)", () => {
       dismiss_stale_reviews_on_push: true,
       require_last_push_approval: false,
     });
+  });
+});
+
+describe("fork pull request approval (#737)", () => {
+  const ENDPOINT = `repos/${REPO}/actions/permissions/fork-pr-contributor-approval`;
+
+  it("the settings make every external contributor's fork pull request wait for approval", () => {
+    expect(EXPECTED.settings.fork_pr_approval).toEqual({
+      approval_policy: "all_external_contributors",
+    });
+  });
+
+  it.each(["first_time_contributors", "first_time_contributors_new_to_github"])(
+    "a live %s is one difference that --apply writes with one PUT, then is in sync",
+    (live) => {
+      const fake = fakeGitHub({ fork: { approval_policy: live } });
+      const line = `fork_pr_approval.approval_policy: live "${live}", expected "all_external_contributors"`;
+      expect(runSetup(fake)).toEqual({ code: 1, lines: [line, "setup: 1 difference(s)"] });
+      expect(fake.writes()).toEqual([]);
+      expect(runSetup(fake, ["--apply"])).toEqual({
+        code: 0,
+        lines: [
+          line,
+          "setup: 1 difference(s)",
+          `setup: applied fork_pr_approval (PUT ${ENDPOINT})`,
+          "setup: read again:",
+          "setup: in sync",
+        ],
+      });
+      expect(fake.writes()).toEqual([
+        { method: "PUT", endpoint: ENDPOINT, body: SETTINGS.fork_pr_approval },
+      ]);
+      expect(runSetup(fake)).toEqual({ code: 0, lines: ["setup: in sync"] });
+    },
+  );
+
+  it.each([
+    [{ failOn: `GET ${ENDPOINT}` }, `setup: GET ${ENDPOINT} failed: gh: Server Error (HTTP 500)`],
+    [
+      { answer: { [`GET ${ENDPOINT}`]: {} } },
+      `setup: GET ${ENDPOINT} has no field approval_policy`,
+    ],
+  ])("a read that fails or lacks the policy %j fails closed naming the call", (options, line) => {
+    const fake = fakeGitHub({ ...options, repository: { allow_auto_merge: false } });
+    expect(runSetup(fake, ["--apply"])).toEqual({ code: 1, lines: [line] });
+    expect(fake.writes()).toEqual([]);
   });
 });
 
