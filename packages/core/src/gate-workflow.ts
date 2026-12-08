@@ -6,12 +6,18 @@
 // into a directory of its own. What that closes and what it does not is in the doc's "Still
 // exposed".
 
-/** How a repository starts the CLI and installs a checkout. */
+import type { BuildToolName } from "./init-detect.ts";
+
+/** How a repository starts the CLI, installs a checkout and which build tools it has. */
 interface GateWorkflowOptions {
   /** The command line that runs the aletha CLI from the default branch's checkout. */
   readonly cli: string;
   /** The command that installs a checkout's dependencies without lifecycle scripts. */
   readonly install?: string | undefined;
+  /** Ids of the build tool table of `init-detect.ts` (`BuildToolName`), each at most once. */
+  readonly buildTools?: readonly string[] | undefined;
+  /** The names at the repository's root; a toolchain row picks its version file from them. */
+  readonly rootEntries?: readonly string[] | undefined;
 }
 
 /** The inputs cannot be rendered; `issues` holds one `<key>: <message>` line per problem. */
@@ -111,8 +117,89 @@ const BASE_CHECKOUT = [
   "          persist-credentials: false",
 ] as const;
 
+/** How `judge` sets up one build tool's toolchain and installs its dependencies in `pr/`. */
+interface Toolchain {
+  /** The setup action, pinned by full commit SHA with the tag in a trailing comment. */
+  readonly action: string;
+  /** Its `with:` inputs, `<key>: <value>`, from the root's names; any cache input is off. */
+  readonly with: (entries: ReadonlySet<string>) => readonly string[];
+  /** The command that downloads the dependencies in `pr/`, from the root's names; null: none. */
+  readonly install: (entries: ReadonlySet<string>) => string | null;
+}
+
+/**
+ * One row per build tool, in the order of the build tool table of `init-detect.ts`; null: no
+ * toolchain steps yet. A setup action's cache would be written from the pull request's tree
+ * (zizmor `cache-poisoning`), so a row turns off every cache its action makes by default.
+ */
+const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain | null>> = {
+  maven: null,
+  gradle: null,
+  cargo: null,
+  uv: null,
+  poetry: null,
+  pip: null,
+  composer: null,
+  go: {
+    action: "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0",
+    with: (entries) => [
+      `go-version-file: pr/${!entries.has("go.mod") && entries.has("go.work") ? "go.work" : "go.mod"}`,
+      "cache: false",
+    ],
+    install: () => "go mod download",
+  },
+};
+
+const KNOWN_BUILD_TOOLS = Object.keys(TOOLCHAINS) as BuildToolName[];
+
+/** The refusal lines for `buildTools`: an id the table does not know, an id named twice. */
+function buildToolProblems(buildTools: readonly string[]): string[] {
+  return [...new Set(buildTools)].flatMap((id) => {
+    const name = JSON.stringify(id);
+    if (!Object.hasOwn(TOOLCHAINS, id)) {
+      return [`buildTools: unknown build tool ${name}; known: ${KNOWN_BUILD_TOOLS.join(", ")}`];
+    }
+    const repeated = buildTools.indexOf(id) !== buildTools.lastIndexOf(id);
+    return repeated ? [`buildTools: ${name} is named more than once`] : [];
+  });
+}
+
+/** The toolchain steps of `judge`: setups after Node 24, installs in `pr/` before the gate. */
+interface ToolchainSteps {
+  readonly setups: readonly string[];
+  readonly installs: readonly string[];
+}
+
+/** The steps for `buildTools`, in table order; one setup step per distinct action. */
+function toolchainSteps(
+  buildTools: readonly string[],
+  rootEntries: readonly string[],
+): ToolchainSteps {
+  const entries = new Set(rootEntries);
+  const actions = new Set<string>();
+  const setups: string[] = [];
+  const installs: string[] = [];
+  for (const tool of KNOWN_BUILD_TOOLS.filter((name) => buildTools.includes(name))) {
+    const row = TOOLCHAINS[tool];
+    if (row === null) continue;
+    if (!actions.has(row.action)) {
+      actions.add(row.action);
+      const inputs = row.with(entries).map((input) => `          ${input}`);
+      setups.push(`      - uses: ${row.action}`, "        with:", ...inputs);
+    }
+    const command = row.install(entries);
+    if (command === null) continue;
+    installs.push(
+      `      - name: Install pr/ (${tool})`,
+      "        working-directory: pr",
+      `        run: ${yamlScalar(command)}`,
+    );
+  }
+  return { setups, installs };
+}
+
 /** The job that reads the pull request: `contents: read`, no token in any step. */
-function judgeJob(cli: string, install: string | undefined): string[] {
+function judgeJob(cli: string, install: string | undefined, toolchain: ToolchainSteps): string[] {
   return [
     "  # Reads the pull request and starts its tool binaries, so its token cannot write and no",
     "  # step this file writes is handed it (the checkout and setup actions take it by default).",
@@ -133,8 +220,10 @@ function judgeJob(cli: string, install: string | undefined): string[] {
     "      # The judge is the default branch's tip, not the branch the pull request targets.",
     ...checkout("Check out the judge into base/", BASE_CHECKOUT),
     ...NODE_STEP,
+    ...toolchain.setups,
     ...installStep(install, "base"),
     ...installStep(install, "pr"),
+    ...toolchain.installs,
     "      - name: Gate, static phase",
     "        working-directory: base",
     `        run: ${yamlScalar(`${cli} gate run --phase static --root ../pr --results ${RESULTS}`)}`,
@@ -199,14 +288,18 @@ function installProblems(install: string): string[] {
 /**
  * The exact text of the workflow file (`.github/workflows/aletha.yml`), `\n`-terminated; the same
  * inputs give the same bytes. Throws `GateWorkflowError` when an input is blank, holds a character
- * outside printable ASCII or holds `${{`, and when `install` leaves lifecycle scripts on.
+ * outside printable ASCII or holds `${{`, when `install` leaves lifecycle scripts on, and when
+ * `buildTools` names an unknown id or one id twice. Build tools change `judge` only.
  */
-export function renderGateWorkflow({ cli, install }: GateWorkflowOptions): string {
+export function renderGateWorkflow(options: GateWorkflowOptions): string {
+  const { cli, install, buildTools = [], rootEntries = [] } = options;
   const issues = [
     ...problems("cli", cli),
     ...(install === undefined ? [] : installProblems(install)),
+    ...buildToolProblems(buildTools),
   ];
   if (issues.length > 0) throw new GateWorkflowError(issues);
-  const lines = [...HEADER, ...judgeJob(cli, install), ...publishJob(cli, install)];
+  const toolchain = toolchainSteps(buildTools, rootEntries);
+  const lines = [...HEADER, ...judgeJob(cli, install, toolchain), ...publishJob(cli, install)];
   return `${lines.join("\n")}\n`;
 }
