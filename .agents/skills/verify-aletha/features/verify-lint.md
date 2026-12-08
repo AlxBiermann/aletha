@@ -103,10 +103,9 @@ next to a draft map is ignored.
   `map lint`. The skill's own `SKILL.md` under `.agents/skills/` is also judged by `skills lint`,
   which refuses a flow list there as Stage 0 does.
 - The drive asserts exact line numbers in `fixtures/verify-skill/verify-ok/`, which the map
-  covers: a fixture edit means driving again and adjusting the driver's expected lines. Since
-  #770, whose two-line Evidence section names `aletha evidence run` then `aletha evidence
-  artifacts`, they are `SKILL.md:3` (description), `:35` (a removed `## Cleanup`) and `:40` (an
-  appended placeholder).
+  covers: a fixture edit means driving again and adjusting the driver's expected lines. Since its
+  Evidence section grew to two lines (#770), they are `SKILL.md:3` (description), `:35` (a
+  removed `## Cleanup`) and `:40` (an appended placeholder).
 - The `name` and `description` messages come from `packages/core/src/skill.ts`
   (`skillFrontmatterRules`), shared with `aletha skills lint` and pinned to Stage 0's
   `gate:skills` by `fixtures/skills/cases/`: change their words there, then drive `skills-lint`

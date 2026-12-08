@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 770,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every committed verify-skill fixture names aletha evidence artifacts",
+      "command": "node -e \"const fs=require('fs'),p=require('path');const w=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?w(p.join(d,e.name)):e.name==='SKILL.md'?[p.join(d,e.name)]:[]);const miss=[...w('fixtures/verify-generated'),'fixtures/verify-skill/verify-ok/SKILL.md'].filter(f=>!fs.readFileSync(f,'utf8').includes('aletha evidence artifacts'));console.log(miss.length?'missing: '+miss.join(' '):'all fixtures name it')\"",
+      "expectExit": 0,
+      "expectOutput": "^all fixtures name it$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/770/P1.txt",
+      "sourceHash": "fde8dc6c3c3d574b0f2086cb9ff97c6329c794a6bc8936f0389b8b8646d1eb0d",
+      "changeHash": "cb9818510460aefae32379f00475730c53f2a2622127bafa933734c4fef65e60"
+    },
+    {
+      "id": "P2",
+      "claim": "The verify-lint driver passes with the moved lines",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-lint",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-lint: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/770/P2.txt",
+      "sourceHash": "fde8dc6c3c3d574b0f2086cb9ff97c6329c794a6bc8936f0389b8b8646d1eb0d",
+      "changeHash": "cb9818510460aefae32379f00475730c53f2a2622127bafa933734c4fef65e60"
+    }
+  ]
+}
