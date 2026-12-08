@@ -363,6 +363,40 @@ describe("aletha init: the inputs", () => {
     );
   });
 
+  it("writes the build tool rows next to the script rows and the ratchet, as the parser reads them", () => {
+    const dir = repo({ "pom.xml": "<project/>", mvnw: "#!/bin/sh\n" });
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("build tools: maven (pom.xml)");
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(
+      gate.checks.slice(0, 3).map((check) => `${check.id}=${"run" in check ? check.run : ""}`),
+    ).toEqual([
+      "test=npm run test",
+      "maven-verify=./mvnw -B verify",
+      `ratchet=${ratchetCommands({ cli: "npx aletha", eslint: "npx eslint" }).check}`,
+    ]);
+  });
+
+  it("sets up rival Python lockfiles without their build tool rows and names both as a next step", () => {
+    const dir = repo({ "pyproject.toml": "", "uv.lock": "", "poetry.lock": "", "go.mod": "" });
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(result.code).toBe(0);
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(gate.checks.slice(0, 3).map((check) => check.id)).toEqual([
+      "test",
+      "go-test",
+      "ratchet",
+    ]);
+    expect(result.out.join("\n")).toContain(
+      [
+        "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one, then add the remaining tool's row to the checks of .aletha/gate.json, after the script rows (init wrote neither), one of:",
+        '   {"id":"pytest","run":"poetry run pytest"}',
+        '   {"id":"pytest","run":"uv run pytest"}',
+      ].join("\n"),
+    );
+  });
+
   it("writes --cli into every file that calls the CLI", () => {
     const dir = repo({ ".github/workflows/ci.yml": "" });
     runInit({ root: dir, repo: "acme/shop", harness: ALL, cli: " node tools/aletha.mjs " });

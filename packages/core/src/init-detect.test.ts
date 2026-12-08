@@ -392,6 +392,48 @@ describe("detectionLines", () => {
   });
 });
 
+describe("detectRepo: the default rows of build tools", () => {
+  it.each([
+    [["pom.xml"], "maven-verify", "mvn -B verify"],
+    [["pom.xml", "mvnw", "mvnw.cmd"], "maven-verify", "./mvnw -B verify"],
+    [["build.gradle.kts"], "gradle-check", "gradle check"],
+    [["gradlew", "settings.gradle"], "gradle-check", "./gradlew check"],
+    [["Cargo.toml"], "cargo-test", "cargo test"],
+    [["Cargo.lock", "Cargo.toml"], "cargo-test", "cargo test --locked"],
+    [["pyproject.toml", "uv.lock"], "pytest", "uv run pytest"],
+    [["pyproject.toml", "poetry.lock"], "pytest", "poetry run pytest"],
+    [["requirements.txt"], "pytest", "python -m pytest"],
+    [["composer.json"], "phpunit", "vendor/bin/phpunit"],
+    [["go.mod"], "go-test", "go test ./..."],
+  ])("gives %j the row %s running %j", (entries, id, run) => {
+    expect(detectedRoot(bare(entries)).buildTools.map(({ check }) => check)).toEqual([{ id, run }]);
+  });
+
+  it("ignores a wrapper or lockfile of another tool and gives each tool its own row", () => {
+    const entries = ["pom.xml", "gradlew", "go.mod", "Cargo.lock", "package-lock.json"];
+    expect(detected(facts({}, entries)).buildTools.map(({ check }) => check)).toEqual([
+      { id: "go-test", run: "go test ./..." },
+      { id: "maven-verify", run: "mvn -B verify" },
+    ]);
+    expect(detected(facts({}, entries)).rivalLockfiles).toBeNull();
+  });
+
+  it("marks rival Python lockfiles next to pyproject.toml, naming both files", () => {
+    const entries = ["pom.xml", "pyproject.toml", "poetry.lock", "uv.lock", "package-lock.json"];
+    const detection = detected(facts({}, entries));
+    expect(
+      detection.buildTools.map(({ value, check, rival }) => [value, check.run, rival]),
+    ).toEqual([
+      ["maven", "mvn -B verify", false],
+      ["poetry", "poetry run pytest", true],
+      ["uv", "uv run pytest", true],
+    ]);
+    expect(detection.rivalLockfiles).toBe(
+      "uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one",
+    );
+  });
+});
+
 describe("detectRepo: build tools", () => {
   it.each([
     ["maven", ["pom.xml"], "pom.xml"],
@@ -407,11 +449,11 @@ describe("detectRepo: build tools", () => {
     ["go", ["go.mod", "go.sum"], "go.mod"],
     ["go", ["go.work"], "go.work"],
   ])("finds %s by %j, the fact being the first file of its row", (tool, entries, fact) => {
-    expect(detectedRoot(bare(entries)).buildTools).toEqual([{ value: tool, fact }]);
+    expect(detectedRoot(bare(entries)).buildTools).toMatchObject([{ value: tool, fact }]);
   });
 
   it("takes a Python lockfile only next to pyproject.toml", () => {
-    expect(detectedRoot(bare(["uv.lock", "requirements.txt"])).buildTools).toEqual([
+    expect(detectedRoot(bare(["uv.lock", "requirements.txt"])).buildTools).toMatchObject([
       { value: "pip", fact: "requirements.txt" },
     ]);
     expect(problems(bare(["uv.lock", "poetry.lock"]))[0]).toMatch(/^no manifest init knows/);
