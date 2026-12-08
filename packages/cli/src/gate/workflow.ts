@@ -14,6 +14,13 @@ interface RootFacts {
 }
 
 /**
+ * Stands in for a root's `package.json` when the listing has one: the detection then judges the
+ * build tools as for a root with a manifest (rival lockfiles are listed, not refused) and, with a
+ * package manager named and nothing else, no JavaScript value. Nothing is read.
+ */
+const MANIFEST_PRESENT = { json: { packageManager: "npm" } };
+
+/**
  * The build tools the detection of `aletha init` finds from the names in `root`, and the names;
  * a problem when `root` is no directory or the detection refuses its build tools. A root without
  * a build tool has none: the detection's "no manifest" is no refusal here.
@@ -23,7 +30,8 @@ function readRoot(root: string): RootFacts | { readonly problem: string } {
     return { problem: `--root: ${root} is not a directory` };
   }
   const rootEntries = readdirSync(root);
-  const result = detectRepo({ entries: rootEntries, workflows: [], packageJson: null });
+  const packageJson = rootEntries.includes("package.json") ? MANIFEST_PRESENT : null;
+  const result = detectRepo({ entries: rootEntries, workflows: [], packageJson });
   if ("detection" in result) {
     return { buildTools: result.detection.buildTools.map(({ value }) => value), rootEntries };
   }

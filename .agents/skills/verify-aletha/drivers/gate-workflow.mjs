@@ -8,9 +8,9 @@ import {
   makeTempDir,
 } from "../scripts/drive.mjs";
 
-// The command reads no file but the names in `--root`: a Go root, and one whose two Python
-// lockfiles the detection refuses.
-export const fixtures = ["gate-workflow/go", "init/detect/two-python-locks"];
+// The command reads no file but the names in `--root`: a Go root, a Cargo root (no toolchain row
+// yet), and one whose two Python lockfiles the detection refuses.
+export const fixtures = ["gate-workflow/go", "init/detect/cargo", "init/detect/two-python-locks"];
 
 const CLI = "node tools/vendor/aletha.mjs";
 const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
@@ -70,6 +70,15 @@ function driveRoot(dir) {
     includes: [SETUP_GO, GO_INSTALL],
   });
   jobsApart(args, dir);
+  const plain = aletha(["gate", "workflow", "--cli", CLI], dir).out;
+  expectExact({
+    label:
+      "--root on a Cargo root, whose build tool has no toolchain row yet, prints the plain file",
+    args: ["gate", "workflow", "--cli", CLI, "--root", copyFixture("init/detect/cargo")],
+    cwd: dir,
+    exit: 0,
+    out: plain,
+  });
   expectExact({
     label: "--root on a missing directory is refused",
     args: ["gate", "workflow", "--cli", CLI, "--root", "missing"],

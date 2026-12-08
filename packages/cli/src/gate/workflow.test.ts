@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { renderGateWorkflow } from "@aletha/core";
@@ -393,6 +394,22 @@ describe("aletha gate workflow", () => {
     for (const root of ["harnesses", "no-manifest", "mixed", "cargo"]) {
       const result = workflowCommand("--cli", CLI, "--root", `fixtures/init/detect/${root}`);
       expect(result).toEqual({ code: 0, stdout: WITHOUT_INSTALL, stderr: "" });
+    }
+  });
+
+  it("--root with package.json lists rival Python lockfiles as the detection does: Go still gets its toolchain", () => {
+    const root = mkdtempSync(join(tmpdir(), "aletha-gate-workflow-"));
+    try {
+      for (const name of ["package.json", "pyproject.toml", "uv.lock", "poetry.lock", "go.mod"]) {
+        writeFileSync(join(root, name), "");
+      }
+      expect(workflowCommand("--cli", CLI, "--root", root)).toEqual({
+        code: 0,
+        stdout: renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.mod"] }),
+        stderr: "",
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 
