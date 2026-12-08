@@ -20,8 +20,8 @@ held by that ticket's red gate; a session that changed any file is gated as befo
 
 ## After merge
 
-Start new Claude Code and omp sessions: a session that is already open loaded the old hooks and
-has no start record, so it is gated as before until it ends.
+- Restart open Claude Code and omp sessions in this repo: a session that is already open loaded
+  the old hooks and has no start record, so it is gated as before until it ends.
 
 ## Risks and deviations
 
