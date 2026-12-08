@@ -24,7 +24,7 @@ export interface ManifestRequest {
 const FIX = "correct the file or move it away, then run again";
 
 /** `sha256:` and the hex SHA-256 of `bytes` (a string as UTF-8): a hash as the manifest holds it. */
-function hashOf(bytes: string | Uint8Array): string {
+export function hashOf(bytes: string | Uint8Array): string {
   return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 }
 

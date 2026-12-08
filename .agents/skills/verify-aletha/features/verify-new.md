@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/verify-skill/new*"
   - "packages/cli/src/verify-skill/template/verify-app/**"
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -15,9 +15,11 @@ status: verified
   `created: .agents/skills/verify-<app> (3 files)`, exit 0.
 - The skeleton: `SKILL.md` (frontmatter `name: verify-<app>`, a placeholder `description`, the six
   sections `Launch`, `Doctor`, `Drive`, `Evidence`, `Cleanup`, `Helpers`, each with one
-  angle-bracket placeholder line and, where they are the same in every repo, the `aletha verify`
-  and `aletha evidence run` commands in inline code); `app.mjs`, whose `doctor` and `launch` fail
-  with `app.mjs is not written yet: write doctor and launch for this app`; `features/README.md`
+  angle-bracket placeholder line and, where they are the same in every repo, the `aletha verify`,
+  `aletha evidence run` and `aletha evidence artifacts` commands in inline code (#766: the
+  `Evidence` section names the pair, with a fixed `--name` per file)); `app.mjs`, whose `doctor`
+  and `launch` fail with `app.mjs is not written yet: write doctor and launch for this app`;
+  `features/README.md`
   with the map format, the placeholder rule (the lint finds placeholders only outside code; the
   README asks to keep a marker in inline code or a code block only where it stands for any value),
   the sentence that the folder is the list, `aletha verify list`, the rule that only

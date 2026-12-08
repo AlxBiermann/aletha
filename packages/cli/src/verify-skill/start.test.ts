@@ -104,6 +104,7 @@ function harness(): Harness {
     done: false,
     url: null,
     usedDriveWeb: false,
+    artifacts: [],
   };
   const output = new RunOutput(
     (text) => printed.push(text),

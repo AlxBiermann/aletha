@@ -305,6 +305,16 @@ A video, trace or perf trace that was started must be stopped by the driver, als
 where an assertion fails afterwards: stop them before the last assertions, or the file is
 discarded with the session (`close` printed `drive web: discarded the unfinished perf "<name>"`).
 
+To make these files a proof's evidence, capture the drive with
+`aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`, then run
+`aletha evidence artifacts P1`. After the session-close block and before its verdict, the runner
+prints one `artifact: screenshot|video|trace <path>` line for each file a `screenshot`,
+`video stop` or `trace stop` call of the driver wrote and exited 0 for, and `evidence artifacts`
+registers those files (a video with its chapter count). An `artifact:` line the driver, a
+`ctx.run` command or a page prints stays in its block behind `| ` and is never registered; a
+perf trace is not registered either. An auto-numbered name (`screenshot-1`) is refused, so give
+every file a fixed `--name`.
+
 ## What goes into the generated skill
 
 - `Launch`: the start command and its ready line, the other origins the page loads from, and that

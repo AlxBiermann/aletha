@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 745,
+  "hash": "26d777d4aea88eb1588061656362c2da8d10030d5174572876439762320349f1",
+  "criteria": "- [ ] **P1** On a Cargo root whose workflow an older Aletha wrote (recorded in the manifest), `update` replaces it with `gate workflow --cli … --root .`'s text, prints `replaced: .github/workflows/aletha.yml` and the `protected:` line naming it, records the new hash, and a following `update --check` exits 0: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"replaces\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A locally changed `.aletha/gate.json` whose template changed is not written; the output holds the diff with `--- .aletha/gate.json (this repository)` and the changed rows; a following `update --check` exits 0 for it: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"shows the difference\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** A deleted `AGENTS.md` stays deleted; on a repository without a manifest, `update` writes `.aletha/installed.json` with an entry for each current file and none for a changed one: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"adopts\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** With one refused path (a hook file the merge cannot read) nothing is written at all, and a symlink put at a path planned for replacement is not written through: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/update/run.test.ts -t \"writes nothing\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** The `update` driver passes with the writing mode: `node .agents/skills/verify-aletha/scripts/drive.mjs update` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": [
+    {
+      "at": "2026-12-08",
+      "hash": "83fe6f44d86c2689a4def8962f282367fc1529770460187a2d68925cc5374328",
+      "reason": "P3: a changed file without an entry gets one recording the rendering shown, so --check goes green after one update (#581)"
+    }
+  ]
+}

@@ -90,6 +90,18 @@ function checkName(value: string, option: string): void {
   }
 }
 
+/**
+ * Refuses an `--out` holding a control character: the paths below it are printed one per line
+ * (`artifact: <kind> <path>`), so a line break in it could print a second line of its own.
+ */
+function checkOut(value: string): void {
+  if (/\p{Cc}/u.test(value)) {
+    throw new DriveWebError(
+      `--out takes a path without control characters, got ${JSON.stringify(value)}`,
+    );
+  }
+}
+
 /** Refuses a `console` level Playwright does not know; no level lists every message. */
 function checkLevel(level: string | undefined): void {
   if (level !== undefined && !CONSOLE_LEVELS.includes(level)) {
@@ -128,6 +140,7 @@ const CHECKS: Partial<Record<WebAction, Check>> = {
 function validate(action: WebAction, args: readonly string[], options: WebOptions): string[] {
   checkName(options.session, "--session");
   if (options.name !== undefined) checkName(options.name, "--name");
+  if (options.out !== undefined) checkOut(options.out);
   CHECKS[action]?.(args, options);
   return action === "open" ? openOrigins(args[0] ?? "", options.allowOrigin ?? []) : [];
 }

@@ -1,5 +1,5 @@
 import { verifyOneLine, verifyShowUrl } from "@aletha/core";
-import type { VerifyRunFailure } from "@aletha/core";
+import type { EvidenceArtifact, VerifyRunFailure } from "@aletha/core";
 import type { RunOutput } from "./output.ts";
 import type { Clock, RunResources } from "./process.ts";
 import type { RunDirs } from "./run-dirs.ts";
@@ -21,6 +21,12 @@ export interface RunState {
   url: string | null;
   /** A `ctx.aletha` call ran `drive web`: the session is closed at the end. */
   usedDriveWeb: boolean;
+  /**
+   * The `artifact:` lines of the `ctx.aletha` calls `drive web screenshot`, `video stop` and
+   * `trace stop` that exited 0, one per path in call order: the runner prints them before the
+   * verdict, so no other output (a driver's, a `ctx.run` command's, a page's) can name one.
+   */
+  readonly artifacts: EvidenceArtifact[];
 }
 
 /**
