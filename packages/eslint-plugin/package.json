@@ -11,6 +11,7 @@
     "eslint": "^10"
   },
   "devDependencies": {
+    "@aletha/core": "workspace:*",
     "eslint": "^10",
     "typescript-eslint": "^8.73"
   }

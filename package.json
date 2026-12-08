@@ -13,6 +13,7 @@
     "promote": "node tools/promote.mjs"
   },
   "devDependencies": {
+    "@ast-grep/cli": "0.51.3",
     "@eslint/js": "^10",
     "@types/node": "^24",
     "dependency-cruiser": "^18",
