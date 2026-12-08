@@ -87,5 +87,15 @@
 
   The run's log names both published versions; `npm view aletha version` prints `0.1.0` after it.
 
+- **The tag push and the pre-push hook (#669).** `.githooks/pre-push` runs no gate for a pushed
+  ref under `refs/tags/` whose commit (an annotated tag peeled to it) is an ancestor of
+  `refs/remotes/origin/main`: that commit was judged by CI on `main`, so the tag publishes
+  nothing new, and `git push origin v0.1.0` needs no `--no-verify`. Fetch first: a stale
+  `origin/main` that lacks the commit, or none at all, makes the hook run the whole gate. A tag on
+  any other commit and every branch push still run the gate, and a tag on `main` pushed next to
+  one of them runs the gate with it, once. A push to `main` is still refused.
+  `tools/hooks/pre-push.test.mjs` runs the hook in a scratch repository whose `origin/main` is a
+  ref set by hand.
+
 - **What it does not change.** This repo's gate keeps loading `tools/vendor/`; nothing in the
   gate or CI installs the package.
