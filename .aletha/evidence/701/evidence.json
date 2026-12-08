@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 701,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A row whose only input is --sarif counts without a root eslint.config.ratchet.*, also as --sarif=<file> and with several SARIF files",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/repo-signals.test.ts -t 'ratchet-baseline is 1 for a row that reads only SARIF'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/701/P1.txt",
+      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
+      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+    },
+    {
+      "id": "P2",
+      "claim": "A row reading --eslint-json (alone or with --sarif) counts with a root ratchet ESLint config; initialGateConfig's rows still count",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/repo-signals.test.ts -t 'ratchet-baseline is 1 for a row that reads ESLint with its config'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/701/P2.txt",
+      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
+      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+    },
+    {
+      "id": "P3",
+      "claim": "A ratchet check row without an input flag in its own simple command is rejected with the Goal's detail",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/repo-signals.test.ts -t 'ratchet-baseline rejects a row without an input'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/701/P3.txt",
+      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
+      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+    },
+    {
+      "id": "P4",
+      "claim": "A row whose only input is --eslint-json is rejected without a root eslint.config.ratchet.js/.mjs/.cjs",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/repo-signals.test.ts -t 'ratchet-baseline rejects an ESLint input without the ratchet ESLint config'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/701/P4.txt",
+      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
+      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+    },
+    {
+      "id": "P5",
+      "claim": "No ratchet row, a missing baseline and one that breaks the schema are still rejected, also for a --sarif-only row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/repo-signals.test.ts -t 'ratchet-baseline rejects an invalid baseline or no ratchet row'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/701/P5.txt",
+      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
+      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+    },
+    {
+      "id": "P6",
+      "claim": "aletha level prints the new detail and limit line for a repository built from the planners' output",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/level/level.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/701/P6.txt",
+      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
+      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+    },
+    {
+      "id": "P7",
+      "claim": "The level driver passes end to end: SARIF-only commit at ratchet-baseline 1, ESLint-only commit without config at 0",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs level",
+      "expectExit": 0,
+      "expectOutput": "ratchet-baseline 1 .*runs ratchet check with --sarif",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/701/P7.txt",
+      "sourceHash": "ffd812c12df4fba8d4b90f42ab2b8c28210d7b68ea603ca7a9e124a4ddd57698",
+      "changeHash": "65b5e2b677834aeceda9942e69a12d95df3084a1dc9038d4697f925f8401106d"
+    }
+  ]
+}
