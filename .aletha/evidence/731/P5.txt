@@ -33,7 +33,7 @@ exit 0
 ok
 
 ## omp: a relative header path resolves against the session's cwd, a subdirectory
-$ printf '{"toolName":"edit","input":{"input":"[todo.txt#1A2B]\nPUT 1.=1:\n+a TODO here\n"},"isError":false,"cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xMI1ks/src"}' | aletha hook edit --harness omp   (cwd: temp copy)
+$ printf '{"toolName":"edit","input":{"input":"[todo.txt#1A2B]\nPUT 1.=1:\n+a TODO here\n"},"isError":false,"cwd":"/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-VYUs5e/src"}' | aletha hook edit --harness omp   (cwd: temp copy)
 {"additionalContext":"aletha: format and lint on the files you just edited\n✖ no-todo\n\n✖ no-todo\nsrc/todo.txt: a TODO\nfix: resolve the TODO or file it as a ticket\n\ngate: RED (no-todo)"}
 exit 0
 ok
