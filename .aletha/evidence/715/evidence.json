@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 715,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "No site page says five lines; install and first-day name the build tools line",
+      "command": "! grep -rniE \"five (detection )?lines\" docs/site && grep -c \"build tools\" docs/site/install.html docs/site/first-day.html",
+      "expectExit": 0,
+      "expectOutput": "install\\.html:[1-9][\\s\\S]*first-day\\.html:[1-9]",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/715/P1.txt",
+      "sourceHash": "a74a3e2b92929f674882b5c807be5e604058624caab2917bcdcee2c9dd561732",
+      "changeHash": "53d8b72800455c0224320fbfe372e3c8fbec44f838a11c2440f2176df61c6c69"
+    }
+  ]
+}
