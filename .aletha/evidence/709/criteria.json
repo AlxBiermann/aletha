@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 709,
+  "hash": "d691b26a591b2c6e4fbcc45e4f5356afecdfdf4841fbc112cacd86872ba4a791",
+  "criteria": "- [ ] **P1** A Cargo root gets the pinned step with `rust-src-dir: pr` and `cache: false` and no `toolchain`, and `cargo fetch --locked` with `Cargo.lock`, `cargo fetch` without: `pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts -t \"rust\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A Cargo root with `Cargo.lock` prints the step and the locked fetch: `node packages/cli/src/bin.ts gate workflow --cli \"npx --yes aletha@0.0.0\" --root fixtures/gate-workflow/cargo` exits 0 and its output matches `uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2\\.0\\.1\\n        with:\\n          rust-src-dir: pr\\n          cache: false\\n[\\s\\S]*working-directory: pr\\n        run: cargo fetch --locked\\n`.\n- [ ] **P3** Without `Cargo.lock` the fetch is not locked: `node packages/cli/src/bin.ts gate workflow --cli \"npx --yes aletha@0.0.0\" --root fixtures/init/detect/cargo` exits 0 and its output matches `        run: cargo fetch\\n      - name: Gate, static phase\\n`.\n- [ ] **P4** The `gate-workflow` driver passes with the Cargo root: `node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": [
+    {
+      "at": "2026-12-08",
+      "hash": "6a194dfa22b8b7bf69dce6ef666ad56698bf9ffead2be4569386615b32d0b6d0",
+      "reason": "P1, P3: no fetch without Cargo.lock; cargo fetch would write pr/Cargo.lock and change the judged tree"
+    }
+  ]
+}
