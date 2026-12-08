@@ -206,6 +206,17 @@ describe("aletha init on a repository without any of its files", () => {
     }
   });
 
+  it("names in AGENTS.md the admit command and the paths whose change the gate needs to accept it", () => {
+    const text = read(dir, "AGENTS.md");
+    expect(text).toContain(
+      `\`${ratchetCommands({ cli: "npx aletha", eslint: "npx eslint" }).admit}\``,
+    );
+    expect(text).toContain(
+      "only in a change to that config, the root `package.json` or its pnpm,\n  npm, Yarn or Bun lockfile; these are protected paths, so the code owner merges that change.",
+    );
+    expect(text).toContain("turning a rule on in `eslint.config.ratchet.mjs`");
+  });
+
   it("names as next steps the baseline command, the generator skill, the workflow and the gate", () => {
     const steps = first.out.slice(first.out.indexOf("next:") + 1).join("\n");
     expect(steps).toMatch(/^1\. Install eslint, eslint-plugin-aletha as dev dependencies/);
@@ -745,6 +756,10 @@ describe("aletha init on a root without package.json", () => {
       ".github/workflows/aletha.yml",
       "AGENTS.md",
     ]);
+  });
+
+  it("writes an AGENTS.md without the admit command", () => {
+    expect(read(dir, "AGENTS.md")).not.toMatch(/admit/i);
   });
 
   it("names in the next steps without eslint no ratchet baseline, and keeps every path on a second run", () => {

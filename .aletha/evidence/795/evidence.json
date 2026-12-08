@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 795,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The written AGENTS.md names the admit command on a JS root and not on a root without a ratchet row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'admit command'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/795/P1.txt",
+      "sourceHash": "61c7228b3cecf6965ebce875761445d3bcaa3cefd15a7303f9d393f7263be429",
+      "changeHash": "ef0944f34785c94e6b320ae20187bfdcab094fedb224936ca589ae2d77a7d617"
+    },
+    {
+      "id": "P2",
+      "claim": "The init driver passes",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/795/P2.txt",
+      "sourceHash": "61c7228b3cecf6965ebce875761445d3bcaa3cefd15a7303f9d393f7263be429",
+      "changeHash": "ef0944f34785c94e6b320ae20187bfdcab094fedb224936ca589ae2d77a7d617"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/795/P3.txt",
+      "sourceHash": "61c7228b3cecf6965ebce875761445d3bcaa3cefd15a7303f9d393f7263be429",
+      "changeHash": "ef0944f34785c94e6b320ae20187bfdcab094fedb224936ca589ae2d77a7d617"
+    }
+  ]
+}
