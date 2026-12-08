@@ -359,6 +359,16 @@ function hitsTodo(hits) {
 }
 
 /**
+ * The to-dos that say why a PR with protected hits needs a human: the ticket author's line
+ * (`plan.author`; `mergeTodo` shows it only without hits), then the files.
+ */
+function hitsTodos(plan, hits) {
+  if (hits.length === 0) return [];
+  const files = hitsTodo(hits);
+  return typeof plan.author === "string" ? [`${plan.author}.`, files] : [files];
+}
+
+/**
  * The owner's to-do for the changed files outside the ticket's Scope (`outside`, from
  * `scopeReport`, #196): a report, so it asks for a look, not a fix.
  */
@@ -411,7 +421,8 @@ export function overlapTodo(comments, authors) {
  * The bullets of `## What you need to do`, in order: how the PR merges (`plan` from `shipPlan`,
  * `hits` the files that need a human, `opener` the login that opened the PR or null for the shared
  * login, `codeOwner` from the policy); that "Update branch" is safe, when a human merges; why a human
- * is needed; the number of recorded criteria changes; the start next to overlapping work
+ * is needed (`hitsTodos`: an untrusted ticket author, the files); the number of recorded criteria
+ * changes; the start next to overlapping work
  * (`overlap` from `overlapTodo`; absent or null: none); the changed files outside the ticket's
  * Scope (`outsideScope` from `scopeReport`; absent or empty: none); review findings not fixed
  * here (`review` null: none recorded); and every `afterMerge` step, verbatim.
@@ -420,7 +431,7 @@ export function ownerTodos(parts) {
   const { plan, hits, opener, codeOwner, criteriaChanges, overlap, review, afterMerge } = parts;
   const todos = [mergeTodo({ plan, hits, opener, codeOwner })];
   if (plan.path === "human") todos.push(UPDATE_BRANCH_TODO);
-  if (hits.length > 0) todos.push(hitsTodo(hits));
+  todos.push(...hitsTodos(plan, hits));
   if (criteriaChanges > 0) {
     todos.push(
       `Proof criteria changed after start: ${plural(criteriaChanges, "change")}, see "Proof criteria".`,

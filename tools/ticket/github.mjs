@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { bypassActors, rulesetIds } from "../lib/ruleset.mjs";
 import { run } from "../lib/sh.mjs";
 import { mergePrBody, prNeedsEdit } from "./body.mjs";
+import { overlapAuthors } from "./summary.mjs";
 
 const ISSUE_FIELDS = "number,title,body,state,url,labels,author,createdAt";
 /** Open issues `openIssueBodies` reads at most; it refuses rather than read a truncated list. */
@@ -343,6 +344,16 @@ export function authorLogin(issue) {
 export function trustedAuthor(issue, logins) {
   const login = authorLogin(issue)?.toLowerCase();
   return login !== undefined && logins.some((trusted) => trusted.toLowerCase() === login);
+}
+
+/**
+ * The author of ticket `n` (`issue` as `gh issue view --json author` reads it) as `shipPlan`
+ * takes it: trusted when it is `codeOwner` or the identity `ship` acts as (`trustedAuthor` over
+ * `overlapAuthors` of `facts` and `whoami`, the set `next` and `start` trust, #735). Pure.
+ */
+export function ticketAuthor({ n, issue, facts, codeOwner, whoami }) {
+  const trusted = trustedAuthor(issue, overlapAuthors(facts, codeOwner, whoami));
+  return { number: n, login: authorLogin(issue), trusted };
 }
 
 /**

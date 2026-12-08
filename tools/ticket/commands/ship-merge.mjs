@@ -27,6 +27,7 @@ import {
   mergePr,
   readLiveRuleset,
   tail,
+  ticketAuthor,
   upsertPr,
 } from "../github.mjs";
 import {
@@ -142,11 +143,24 @@ function settlePlan(inputs, repo, head, kind) {
   return plan;
 }
 
-/** The owner's to-do of an `--allow-overlap` start (null: none); reads a login only for one. */
-function shipOverlapTodo({ repo, n, facts, policy }) {
+/**
+ * The owner's to-do of an `--allow-overlap` start (null: none); `whoami` (the ambient login, read
+ * once per ship) is asked only for one.
+ */
+function shipOverlapTodo({ repo, n, facts, policy }, whoami) {
   const comments = issueComments(repo, n);
   if (!comments.some((comment) => (comment.body ?? "").startsWith(OVERLAP_COMMENT))) return null;
-  return overlapTodo(comments, overlapAuthors(facts, policy.codeOwner, ambientLogin));
+  return overlapTodo(comments, overlapAuthors(facts, policy.codeOwner, whoami));
+}
+
+/** `read` behind a cache: called at most once, on the first call. */
+function once(read) {
+  let value;
+  let done = false;
+  return () => {
+    if (!done) [value, done] = [read(), true];
+    return value;
+  };
 }
 
 /**
@@ -157,6 +171,7 @@ function shipOverlapTodo({ repo, n, facts, policy }) {
  */
 export function openShipPr(s) {
   const { n, policy, facts, earlier } = s;
+  const whoami = once(ambientLogin);
   const hits = shipProtectedHits(s.changed, basePolicy(), policy);
   const frozen = frozenCriteria(n);
   const parts = {
@@ -169,11 +184,17 @@ export function openShipPr(s) {
     frozen,
     facts,
     opener: earlier?.author?.login ?? (facts.kind === "app" ? facts.login : null),
-    overlap: shipOverlapTodo(s),
+    overlap: shipOverlapTodo(s, whoami),
     outsideScope: s.outsideScope,
     policy,
   };
-  const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };
+  const inputs = {
+    author: ticketAuthor({ n, issue: s.issue, facts, codeOwner: policy.codeOwner, whoami }),
+    hits,
+    autoMerge: policy.autoMerge,
+    protectedCheck: null,
+    armed: false,
+  };
   const opened = earlier === null ? shipPrBody(parts, shipPlan(inputs)) : null;
   const pr = opened === null ? earlier : upsertPr(s.repo, s.branch, s.title, opened);
   say(`ship: PR ${pr.url}`);
@@ -181,8 +202,9 @@ export function openShipPr(s) {
 }
 
 /**
- * (8) protected paths, a failed protected-paths check, auto-merge disabled, or a ruleset on main
- * that differs from the expected one: a human merges. A linked worktree stays (`finishPlan`).
+ * (8) a ticket by an untrusted author, protected paths, a failed protected-paths check,
+ * auto-merge disabled, or a ruleset on main that differs from the expected one: a human merges.
+ * A linked worktree stays (`finishPlan`).
  */
 function awaitHumanMerge(s, plan) {
   const { n, board, pr } = s;
@@ -245,7 +267,7 @@ function settleAndWait(s) {
   const plan = settlePlan(inputs, repo, s.head, s.facts.kind);
   const settled = shipPrBody(s.parts, plan);
   if (settled !== s.opened) s.pr = upsertPr(repo, s.branch, s.title, settled);
-  if (plan.disarm) cancelOnShip(s, humanCancelReason(inputs.hits, plan.reason));
+  if (plan.disarm) cancelOnShip(s, humanCancelReason(inputs.hits, plan));
   if (plan.arm) {
     inputs.armed = true;
     mergePr(repo, s.pr.number, mergeCallFlags(policy.autoMerge));
