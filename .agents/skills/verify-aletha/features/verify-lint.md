@@ -41,10 +41,10 @@ status: verified
   Yarn and Bun, `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`, and since
   #693 every other file name `INITIAL_PROTECTED_PATHS` protects: the manifests, lockfiles,
   toolchain files and lint and compiler config of Maven, Gradle, Cargo, Python, Composer and Go,
-  such as `pyproject.toml`, `Cargo.lock` or `.golangci.yml`, since #730 uv's and Poetry's
-  settings `uv.toml` and `poetry.toml`, and since #714 the toolchain version
+  such as `pyproject.toml`, `Cargo.lock` or `.golangci.yml`, since #714 the toolchain version
   files `.java-version`, `.sdkmanrc`, `.tool-versions`, `.python-version`, `.php-version` and
-  `.go-version`, while `.nvmrc` and `.node-version` stay allowed; their folders and wrapper
+  `.go-version`, while `.nvmrc` and `.node-version` stay allowed, and since #730 uv's and
+  Poetry's settings `uv.toml` and `poetry.toml`; their folders and wrapper
   scripts, `.cargo/` or `gradlew`, stay allowed).
 - Run records (#370): a map with `status: verified` needs `features/<id>.run.json` that parses
   by the schema (`verdict` `ok` included), names the feature, has the map's `last_verified` as its
