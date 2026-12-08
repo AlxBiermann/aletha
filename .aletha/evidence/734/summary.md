@@ -1,0 +1,33 @@
+## Summary
+
+The ticket asked that this repo's own Claude Code and omp sessions record the work tree when they
+start, so that the stop hook lets a session that changed nothing stop on a ticket branch (#646).
+After merge, a session opened in a ticket's worktree only to read, answer or review is no longer
+held by that ticket's red gate; a session that changed any file is gated as before.
+
+## Changes
+
+- New `tools/hooks/start.mjs`: runs `node tools/vendor/aletha.mjs hook start --harness omp` in its
+  own checkout with the harness's input unchanged, prints nothing on stdout, and on a missing
+  bundle, a failure or a run over 25 s writes one line on stderr; it never blocks a session.
+- `.claude/settings.json`: a `SessionStart` hook runs it (timeout 30 s).
+- `.omp/hooks/pre/aletha.ts`: the `session_start` and `session_switch` handlers run it with the
+  session id (30 s limit) and ignore its result.
+- `tools/vendor/aletha.mjs` promoted from `main`: it has `hook start`, the stop rule for an
+  untouched session, and #733's `aletha init` wiring of the start hook.
+- `AGENTS.md`: the stop-hook rule now applies to a session that changed the work tree, enforced by
+  `hook:start` and `hook:stop`; `docs/architecture/self-hosting.md` describes the hook.
+
+## After merge
+
+Start new Claude Code and omp sessions: a session that is already open loaded the old hooks and
+has no start record, so it is gated as before until it ends.
+
+## Risks and deviations
+
+The `AGENTS.md` row says "until round 3 says to hand over" instead of "the stop hook's third red
+round" so the table keeps its column width and no other row changes.
+
+## Untested until merge
+
+none

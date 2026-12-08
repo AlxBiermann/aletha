@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 734,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The launcher passes stdin to the bundle, prints nothing on stdout, reports a missing or failing bundle on stderr with exit 0; the omp start handlers spawn it and ignore a failure",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/start.test.mjs tools/hooks/omp-extension.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/734/P1.txt",
+      "sourceHash": "c1678489062e0665f99fc277f392e7777ca33f4a3f9f12a93d647520cd133844",
+      "changeHash": "1102142ad014e1a98e77c754b94f0ac9afac9c71719a31a05597019b9eaff7e5"
+    },
+    {
+      "id": "P2",
+      "claim": "hook start is an allowed bundle subcommand and start.mjs its pinned caller; gate:agents-md resolves hook:start to both harnesses' wired entries",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs tools/gate/checks/agents-md-hooks.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/734/P2.txt",
+      "sourceHash": "c1678489062e0665f99fc277f392e7777ca33f4a3f9f12a93d647520cd133844",
+      "changeHash": "1102142ad014e1a98e77c754b94f0ac9afac9c71719a31a05597019b9eaff7e5"
+    },
+    {
+      "id": "P3",
+      "claim": "The bundle is current",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/734/P3.txt",
+      "sourceHash": "c1678489062e0665f99fc277f392e7777ca33f4a3f9f12a93d647520cd133844",
+      "changeHash": "1102142ad014e1a98e77c754b94f0ac9afac9c71719a31a05597019b9eaff7e5"
+    }
+  ]
+}
