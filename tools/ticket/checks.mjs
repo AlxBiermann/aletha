@@ -238,6 +238,25 @@ export function waitForChecks(c, ops) {
 }
 
 /**
+ * The refusal at the end of the protected-paths wait; `runs`: the check runs last read on `sha`.
+ * Without any run GitHub dropped the push's events: a re-ship of the unchanged branch starts no
+ * workflow either, so the next step reopens the PR (#697), as `checkStartDecision` says.
+ */
+function protectedTimeout(sha, runs) {
+  const short = sha.slice(0, 7);
+  if (runs.length === 0) {
+    return new Refusal(
+      `no run of check ${PROTECTED_CHECK} exists on ${short} after 15 min`,
+      "a re-ship of an unchanged branch starts no workflow, so close and reopen the PR (or push a commit), then ship again",
+    );
+  }
+  return new Refusal(
+    `check ${PROTECTED_CHECK} did not complete on ${short} within 15 min (cancelled runs are skipped)`,
+    `inspect the Actions tab (workflow ${PROTECTED_CHECK}), then ship again`,
+  );
+}
+
+/**
  * Conclusion of the `protected-paths` check on `sha` (`protectedCheckConclusion`), once known.
  * It runs before the plan settles, so nothing is armed yet.
  */
@@ -255,14 +274,10 @@ export function waitForProtectedCheck({ repo, sha }, ops) {
     armed: false,
   };
   for (;;) {
-    const conclusion = protectedCheckConclusion(readJson(["api", runsPath, "--jq", jq], read, ops));
+    const runs = readJson(["api", runsPath, "--jq", jq], read, ops);
+    const conclusion = protectedCheckConclusion(runs);
     if (conclusion !== null) return conclusion;
-    if (ops.now() > deadline) {
-      throw new Refusal(
-        `check ${PROTECTED_CHECK} did not complete on ${sha.slice(0, 7)} within 15 min (cancelled runs are skipped)`,
-        `inspect the Actions tab (workflow ${PROTECTED_CHECK}), then ship again`,
-      );
-    }
+    if (ops.now() > deadline) throw protectedTimeout(sha, runs);
     ops.sleep(10_000);
   }
 }
