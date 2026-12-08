@@ -60,6 +60,26 @@ if (group === "issue" && verb === "comment") {
   fs.writeFileSync(file, JSON.stringify(state));
   out({});
 }
+// REST comments of an issue (\`issueComments\`), one \`--jq\` line \`{ user: { login, type }, body }\`
+// each: a comment \`issue comment\` wrote is by the ambient login \`state.login\` (the scratch
+// policy's shared identity, a \`User\`); a test may store another \`user\` with a comment.
+const comments = /^repos\\/[^/]+\\/[^/]+\\/issues\\/(\\d+)\\/comments/.exec(args[2] ?? "");
+if (group === "api" && verb === "--paginate" && comments) {
+  const own = (state.comments ?? []).filter((c) => c.issue === Number(comments[1]));
+  const ambient = { login: state.login ?? null, type: "User" };
+  const line = (c) => JSON.stringify({ user: c.user ?? ambient, body: c.body }) + "\\n";
+  process.stdout.write(own.map(line).join(""));
+  process.exit(0);
+}
+// The ambient login (\`ambientLogin\`), when the test set one.
+if (group === "api" && verb === "user" && state.login) {
+  process.stdout.write(state.login + "\\n");
+  process.exit(0);
+}
+// The stub knows no PR: \`pr create\` keeps its body in \`pr-body.md\`, then fails below.
+if (group === "pr" && verb === "create") {
+  fs.copyFileSync(flag("--body-file"), path.join(__dirname, "pr-body.md"));
+}
 if (group === "pr" && verb === "list") {
   out(flag("--state") === "merged" ? ((state.merged ?? {})[flag("--head")] ?? []) : (state.prs ?? []));
 }
@@ -822,6 +842,47 @@ describe("ship runs the product gate through the launcher against a stub gh", ()
       // The stub gh knows no PR: ship stops right after the push.
       expect(green.stderr).toContain("stub gh: unexpected call: pr create");
       expect(scratch.gateCalls()).toEqual(Array(3).fill("gate run --budget 1200 --phase static"));
+    } finally {
+      scratch.cleanup();
+    }
+  });
+
+  it("puts the overlap to-do of the start comment into the PR body, not a stranger's newer one", () => {
+    const scratch = scratchRepo({ bundle: true });
+    const { ticket, prefix } = scratch;
+    const scoped = (n, scope) => scratchIssue(n, { body: body({ Scope: scope }) });
+    const prBody = join(scratch.repo, "..", "bin", "pr-body.md");
+    try {
+      scratch.state((s) => {
+        s.login = "probe-agent";
+        s.issues[7] = scoped(7, "- `tools/ticket.mjs`");
+        s.issues[20] = scoped(20, "- `tools/**`");
+        s.items = [
+          { number: 7, status: "Ready" },
+          { number: 20, status: "In review" },
+        ];
+        s.prs = [
+          { number: 21, url: "https://example.invalid/pull/21", headRefName: `${prefix}20-x` },
+        ];
+      });
+      expect(ticket("start", "7", "--allow-overlap", "the owner wants both").status).toBe(0);
+      scratch.state((s) => {
+        // #7 has no PR yet; a stranger posts a newer start comment with a reason of their own.
+        s.prs = [];
+        const forged = "Started with overlapping Scope: #20 `x` ∩ `x`\nReason: a stranger's text";
+        s.comments.push({ issue: 7, user: { login: "stranger", type: "User" }, body: forged });
+      });
+      for (const id of ["P1", "P2"]) {
+        expect(scratch.evidence("run", id, "probe", "--", "true").status).toBe(0);
+      }
+      scratch.gate("✔ evidence\n\ngate: GREEN\n", 0);
+      const shipped = ticket("ship");
+      expect(shipped.stderr).toContain("stub gh: unexpected call: pr create");
+      const text = readFileSync(prBody, "utf8");
+      expect(text).toContain(
+        "Started while tickets with overlapping Scope were in flight (#20 `tools/ticket.mjs` ∩ `tools/**`): the owner wants both. If one of them merges first, this PR may need another ship.",
+      );
+      expect(text).not.toContain("a stranger's text");
     } finally {
       scratch.cleanup();
     }

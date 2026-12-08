@@ -75,7 +75,7 @@ function shipStart(ctx) {
   const board = trackerFor(policy);
   const inReview = board.option("Status", "In review");
   const done = board.option("Status", "Done");
-  const issue = fetchIssue(repo, n, { comments: true });
+  const issue = fetchIssue(repo, n);
   return { policy, repo, facts, branch, n, earlier, evidenceDir, board, inReview, done, issue };
 }
 
