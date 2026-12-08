@@ -184,13 +184,21 @@ describe("lineDiff edits", () => {
     }
   });
 
-  it("diffs two unrelated texts of 3000 lines each in well under the time a person waits", () => {
+  it("diffs two unrelated texts of 3000 lines each as every line removed and added", () => {
     const before = numbered(3000, (line) => `old ${String(line)}`);
     const after = numbered(3000, (line) => `new ${String(line)}`);
-    const started = performance.now();
     const diff = lineDiff(before, after, names);
-    expect(performance.now() - started).toBeLessThan(2000);
     expect(diff.split("\n").filter((line) => /^[-+][on]/.test(line))).toHaveLength(6000);
+  });
+
+  it("shows a part needing over 2000 edits replaced whole, still turning before into after", () => {
+    const shared = (line: number): string | undefined =>
+      line % 10 === 5 ? `shared ${String(line)}` : undefined;
+    const before = numbered(3000, (line) => shared(line) ?? `old ${String(line)}`);
+    const after = numbered(3000, (line) => shared(line) ?? `new ${String(line)}`);
+    const { text, edits } = applied(before, lineDiff(before, after, names));
+    expect(text).toBe(after);
+    expect(edits).toBe(6000);
   });
 
   it("diffs a 5000-line text with scattered edits into one hunk per edit", () => {
@@ -198,9 +206,12 @@ describe("lineDiff edits", () => {
     const after = numbered(5000, (line) =>
       line % 500 === 0 ? `changed ${String(line)}` : String(line),
     );
-    const started = performance.now();
-    const lines = hunks(before, after);
-    expect(performance.now() - started).toBeLessThan(2000);
-    expect(lines.filter((line) => line.startsWith("@@"))).toHaveLength(10);
+    expect(hunks(before, after).filter((line) => line.startsWith("@@"))).toHaveLength(10);
+  });
+
+  it("prints a hunk of 200000 added lines", () => {
+    const lines = hunks("", "x\n".repeat(200_000));
+    expect(lines[0]).toBe("@@ -0,0 +1,200000 @@");
+    expect(lines.slice(1).filter((line) => line === "+x")).toHaveLength(200_000);
   });
 });

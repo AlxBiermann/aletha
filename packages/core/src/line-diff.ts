@@ -4,8 +4,10 @@
 //
 // The edits come from Myers' difference algorithm in its linear-space form (the middle snake, split
 // as diff-match-patch bisects): after the lines both texts share at their start and end are cut off,
-// N and M lines with D lines removed or added take O((N + M) · D) time and O(N + M) space. Two
-// unrelated texts of 3000 lines each (D = 6000, the worst case for that size) take about 0.2 s.
+// N and M lines with D lines removed or added take O((N + M) · D) time and O(N + M) space. The search
+// stops after `MAX_STEPS` edits from each end: a part of the texts whose shortest edit script
+// removes and adds more than 2 · `MAX_STEPS` lines is shown removed whole and added whole, still a
+// correct diff, so time stays O((N + M) · min(D, 2 · MAX_STEPS)) for two large unrelated texts.
 
 import { onOneLine } from "./init-detect.ts";
 
@@ -18,6 +20,8 @@ export interface LineDiffNames {
 /** Lines of context around each change, as `diff -u` shows them. */
 const CONTEXT = 3;
 const NO_NEWLINE = "\\ No newline at end of file";
+/** How many edits the search goes from each end of a part before it shows the part replaced whole. */
+const MAX_STEPS = 1000;
 
 /** Both texts as line ids (equal lines, equal ids) and which lines the diff removes and adds. */
 interface Sides {
@@ -151,11 +155,14 @@ function vector(max: number): Int32Array {
   return v;
 }
 
-/** A point on a shortest edit path through `box`, between its start and its end. */
-function middle(sides: Sides, box: Box): Point {
+/**
+ * A point on a shortest edit path through `box`, between its start and its end; undefined when that
+ * path removes and adds more than 2 · `MAX_STEPS` lines.
+ */
+function middle(sides: Sides, box: Box): Point | undefined {
   const n = box.aHi - box.aLo;
   const m = box.bHi - box.bLo;
-  const max = Math.ceil((n + m) / 2);
+  const max = Math.min(Math.ceil((n + m) / 2), MAX_STEPS);
   const search: Search = { sides, box, n, m, delta: n - m, offset: max + 1 };
   const odd = (n - m) % 2 !== 0;
   const forward = vector(max);
@@ -170,21 +177,19 @@ function middle(sides: Sides, box: Box): Point {
       if (split !== undefined) return split;
     }
   }
-  throw new Error("lineDiff: the two walks of a box never met");
+  return undefined;
 }
 
-/** Marks the lines of `whole` a shortest edit script removes and adds. */
+/** Marks the lines of `whole` a shortest edit script removes and adds, or all when it is too long. */
 function compare(sides: Sides, whole: Box): void {
   const box = trimmed(sides, whole);
-  if (box.aLo === box.aHi) {
+  const split = box.aLo === box.aHi || box.bLo === box.bHi ? undefined : middle(sides, box);
+  if (split === undefined) {
+    sides.removed.fill(1, box.aLo, box.aHi);
     sides.added.fill(1, box.bLo, box.bHi);
     return;
   }
-  if (box.bLo === box.bHi) {
-    sides.removed.fill(1, box.aLo, box.aHi);
-    return;
-  }
-  const [x, y] = middle(sides, box);
+  const [x, y] = split;
   compare(sides, { aLo: box.aLo, aHi: x, bLo: box.bLo, bHi: y });
   compare(sides, { aLo: x, aHi: box.aHi, bLo: y, bHi: box.bHi });
 }
@@ -251,7 +256,7 @@ function hunksText(script: readonly Entry[]): string[] {
     const removed = entries.filter(({ mark }) => mark !== "+").length;
     const added = entries.filter(({ mark }) => mark !== "-").length;
     lines.push(`@@ -${rangeText(before + 1, removed)} +${rangeText(after + 1, added)} @@`);
-    lines.push(...entries.flatMap(entryLines));
+    for (const entry of entries) lines.push(...entryLines(entry));
   }
   return lines;
 }
