@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 733,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The plan adds the SessionStart entry to a fresh and to an existing Claude Code file, keeps a file that already has it byte for byte, moves an earlier entry to the new command line, and refuses a SessionStart that is no list",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-hooks.test.ts -t start",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/733/P1.txt",
+      "sourceHash": "30ff7ad0fcd30be3344363334eb8f279b9bd9778fe09f3ddfbf266d7055b1c8d",
+      "changeHash": "b692aa5e2ccb2121cb9cc3193798d77da4e5f06c0faa8d1f09b64980e1baf51f"
+    },
+    {
+      "id": "P2",
+      "claim": "The planned Claude Code command and the planned omp module's session_start handler, run in a git copy of fixtures/hook/repo, write the session's start record, and a planned omp start handler whose command fails still lets the session go on",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/hooks-plan.test.ts -t start",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/733/P2.txt",
+      "sourceHash": "30ff7ad0fcd30be3344363334eb8f279b9bd9778fe09f3ddfbf266d7055b1c8d",
+      "changeHash": "b692aa5e2ccb2121cb9cc3193798d77da4e5f06c0faa8d1f09b64980e1baf51f"
+    }
+  ]
+}
