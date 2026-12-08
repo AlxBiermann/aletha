@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 status: verified
 ---
 
@@ -105,8 +105,11 @@ status: verified
   writers: Stage 0's reader ignores the key and both `rerun`s keep it; `run` of the same id drops
   it. Refusals, each exit 1 with one line `evidence artifacts: <cause>; <fix>` and `evidence.json`
   byte-identical: off a ticket branch, no run `<P-id>`, no artifact line, an absolute path, a `..`
-  segment, a backslash, control character or blank segment, a path that resolves outside the repo
-  through a symlinked directory, a missing file, a directory, a symlink, an auto-numbered name
+  segment, a backslash, control character or blank segment, a path inside `.aletha/evidence/`
+  after normalising, in any case (the bundle folder holds no media; the fix names
+  `.aletha/.cache/drive/`, #773), a path that resolves outside the repo
+  through a symlinked directory, a file whose real path lies in `.aletha/evidence/` (reached
+  through a symlinked directory; the same fix), a missing file, a directory, a symlink, an auto-numbered name
   (`screenshot-<k>`, `video-<k>`, `trace-<k>`), a path another run registered, an extension that
   does not fit the kind (`.png`, `.webm`, `.zip`), a file over 25 MiB, and a video whose
   `<stem>.chapters.json` is missing, a symlink, no regular file, outside the repo, over 25 MiB,
@@ -129,7 +132,7 @@ status: verified
   It checks every guarantee of
   `evidence artifacts` again, since CI builds it after re-running the proofs: extension fits the
   kind, no path registered twice (across runs or within one), a readable regular file inside the
-  repo and no symlink, at most 25 MiB,
+  repo, outside `.aletha/evidence/` by its real path, and no symlink, at most 25 MiB,
   the kind's first bytes (PNG signature, EBML `1A 45 DF A3`, zip `PK 03 04` or `PK 05 06`), a
   video's chapter file checked, parsed and naming the video; then all embedded files together at
   most 50 MiB (raw bytes before base64; the page is about a third larger). Each refusal is exit 1
@@ -200,7 +203,11 @@ the bundle and reads the entries, and that `node tools/evidence.mjs rerun --refr
 them. On that Stage 0 bundle `evidence artifacts P1` registers again and keeps P1's
 `changeHash`, the product's `evidence rerun` keeps the list, and a new `evidence run P1` drops
 it. A second proof, `node media/demo.mjs --auto-numbered`, prints `screenshot-1.png`:
-`evidence artifacts P2` is refused and `evidence.json` stays byte-identical. With no run listing
+`evidence artifacts P2` is refused and `evidence.json` stays byte-identical; so are
+`evidence artifacts P4` for a proof that prints `./.Aletha/Evidence/1/home.png` (refused for the
+evidence folder, whatever the case, before the file is looked for) and `evidence artifacts P5`
+for a proof that writes `.aletha/evidence/media/home.png`, links `media/ev` to that folder and
+prints `media/ev/home.png` (refused for its real path). With no run listing
 artifacts, `evidence page` prints `page: none (no run registered artifacts)`. Then P3, whose claim
 holds `<b>the</b>`, prints the media again and registers them; `evidence page` prints the page's
 path, and the page holds one `<video`, one `<img`, one `download=`, both chapter titles in order,

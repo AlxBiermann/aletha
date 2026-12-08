@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 773,
+  "reviewer": "omp task Review773",
+  "changedHash": "b4e4b0b2063bc3094ec50b55d809f1c9afe182fb283f8b7f764fdf8c691a6bb5",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/evidence/artifacts.ts",
+      "line": 34,
+      "summary": "A proof can still register a file inside .aletha/evidence/ through a symlinked directory (reproduced in a with-copy --git copy on agent/999-probe: `ln -s ../.aletha/evidence/1 media/ev` + `artifact: screenshot media/ev/home.png`, and `ln -s .aletha al` + `al/evidence/1/home.png`, were both registered, exit 0, while the direct `.aletha/evidence/1/home.png` was refused). fileState already realpaths the file, so add `packages/cli/src/evidence/artifacts.ts` to Scope: when `relative(realRoot, realpathSync(file))`, with `/` separators and lowercased, plus `/` starts with EVIDENCE_ROOT, return a new ArtifactFileState kind such as `evidence`, have fileRefusal in core (already in Scope) map it to the same `<cause>; <fix>` line, add a test, and drop the 'Risks and deviations' line. The same check covers the `.chapters` file, a trailing-dot or short name on Windows, and case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/evidence.md",
+      "line": 108,
+      "summary": "The map claims the refusal holds 'in any case', but the driver's P4 case only exercises `./` normalisation; make P4's printed path mixed-case (e.g. `./.Aletha/Evidence/1/home.png`) so every claim of the map has a driver case (checklist item 10).",
+      "resolution": "fixed"
+    }
+  ]
+}
