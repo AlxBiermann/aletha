@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 770,
+  "reviewer": "omp task Review770",
+  "changedHash": "86c78f2d9b810d5ae7a6be573333f98b051797d8e9a46afad3d57df6af79f201",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/vite-react/verify-reference-app/SKILL.md",
+      "line": 67,
+      "summary": "The current template (create-verification-skill/SKILL.md:110-114) says to keep the run/artifacts pair only where the repo has .aletha/policy.json, and fixtures/reference/vite-react and fixtures/reference/electron have none (their skills predate #526's policy clause), so these hand edits do not match what the template would now generate. Either word them like the next skill, or say in reference-fixtures.md that these two skills predate the policy clause and keep the pair on purpose.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/verify-drive.md",
+      "line": 59,
+      "summary": "The new claim says every skill under fixtures/verify-generated/ names the pair in its Evidence section, but the next skill names it only to say it is not used there, and no verify-drive driver case asserts the claim (checklist item 10). Narrow the wording to the skills that use the pair, or move the claim out of the map, since only the ticket's one-off P1 checks it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/reference-fixtures.md",
+      "line": 159,
+      "summary": "The exception sentence sits between 'committed here byte for byte' and 'It sits beside the fixture', so 'It' now seems to refer to the exception or SKILL.md instead of the generated folder, and the paragraph is no longer wrapped. Move the exception after the folder description and rewrap.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-skill/verify-ok/SKILL.md",
+      "line": 29,
+      "summary": "The new Evidence line is about 115 characters, longer than the file's other lines. It matches the template skeleton, so leave it as is unless the skeleton is rewrapped too.",
+      "resolution": "wontfix: the line is the template skeleton's sentence verbatim; rewrapping the fixture alone would make it differ from the template"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/electron/verify-reference-app/SKILL.md",
+      "line": 87,
+      "summary": "The sentence \"`aletha evidence artifacts` records the screenshots a transcript names in its `artifact:` lines\" contradicts lines 79-80 (neither command is used here, no policy), is not what today's template writes for a repo without a policy file, and predates #766's artifact lines; delete it under the #770 exception so the paragraph ends at the browser tool's files.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/reference-fixtures.md",
+      "line": 166,
+      "summary": "The rewrap stops mid-paragraph and leaves the short line \"decision): a cold run in a\", and \"take the wording the template now gives their fixture by hand\" reads awkwardly; rewrap the whole paragraph and say \"take by hand the wording the template now gives their fixture\".",
+      "resolution": "fixed"
+    }
+  ]
+}

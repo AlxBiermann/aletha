@@ -67,8 +67,8 @@ and that the console logged no error. The route handler's driver needs no browse
 
 A drive's proof is its transcript on standard output (each call with its label, command, output
 and exit code, the address shown as `<url>`) and, after `--record`, its run record
-`features/<feature>.run.json`. This repository has no `.aletha/policy.json`, so
-`aletha evidence run` is not used here.
+`features/<feature>.run.json`. This repository has no `.aletha/policy.json`, so neither
+`aletha evidence run` nor `aletha evidence artifacts` is used here.
 
 Files a driver asks for go to the session's output directory
 `.aletha/.cache/drive/<session>/` at the top of this repository, which the run's cleanup leaves in
