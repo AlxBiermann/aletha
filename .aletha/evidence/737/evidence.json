@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 737,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "a differing live fork PR approval policy is one difference line, and --apply writes the expected section with one PUT to actions/permissions/fork-pr-contributor-approval, then is in sync",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/setup/github.test.mjs -t 'fork pull request approval'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/737/P1.txt",
+      "sourceHash": "a7da2edc89e0e7eea4932506305ac5f276b9f17e8e96f97fa033ef7c834b391b",
+      "changeHash": "c9c0075aba0fddbb362c3429682398cc8108093a4a39dee02ffec8be7b9f49f2"
+    },
+    {
+      "id": "P2",
+      "claim": "parseRepoSettings refuses an unknown approval_policy and a missing fork_pr_approval section, naming the key",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/setup/github.test.mjs -t parseRepoSettings",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/737/P2.txt",
+      "sourceHash": "a7da2edc89e0e7eea4932506305ac5f276b9f17e8e96f97fa033ef7c834b391b",
+      "changeHash": "c9c0075aba0fddbb362c3429682398cc8108093a4a39dee02ffec8be7b9f49f2"
+    },
+    {
+      "id": "P3",
+      "claim": "the expected settings with the fork_pr_approval section pass the offline check",
+      "command": "node tools/setup/github.mjs --offline-check",
+      "expectExit": 0,
+      "expectOutput": "^setup: expected files ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/737/P3.txt",
+      "sourceHash": "a7da2edc89e0e7eea4932506305ac5f276b9f17e8e96f97fa033ef7c834b391b",
+      "changeHash": "c9c0075aba0fddbb362c3429682398cc8108093a4a39dee02ffec8be7b9f49f2"
+    },
+    {
+      "id": "P4",
+      "claim": "the ruleset doc names the fork-pr-contributor-approval endpoint",
+      "command": "grep -q fork-pr-contributor-approval docs/architecture/ruleset.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/737/P4.txt",
+      "sourceHash": "a7da2edc89e0e7eea4932506305ac5f276b9f17e8e96f97fa033ef7c834b391b",
+      "changeHash": "c9c0075aba0fddbb362c3429682398cc8108093a4a39dee02ffec8be7b9f49f2"
+    }
+  ]
+}
