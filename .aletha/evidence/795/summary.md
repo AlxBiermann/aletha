@@ -1,8 +1,8 @@
 ## Summary
 
 The `AGENTS.md` that `aletha init` writes told agents only how to lower the ratchet's baseline.
+Since #785 the `ratchet` row also admits a new rule's existing violations, but only on a branch
 that changes the ratchet config, the root `package.json` or its lockfile. On a root with `package.json` the
-that changes the ratchet config, `package.json` or a lockfile. On a root with `package.json` the
 written text now names the `admit` command and that rule, so an agent learns it before the row
 turns red. Roots without ESLint (no `ratchet` row) get the same text as before.
 
