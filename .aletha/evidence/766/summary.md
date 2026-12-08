@@ -17,9 +17,9 @@ for each file its own `drive web screenshot`, `video stop` and `trace stop` call
   `ctx.run` command prints or a page shows in a `snapshot` stays behind `| ` and is never
   registered.
 - The generator skill (`create-verification-skill`, its `SKILL.md` and `references/web.md`) and
-  the skeleton of `aletha verify new` now name the pair `aletha evidence run P1 "<claim>" --
-  aletha verify drive <feature>`, then `aletha evidence artifacts P1`, with a fixed `--name` per
-  file.
+  the skeleton of `aletha verify new` now name the pair
+  `aletha evidence run P1 "<claim>" -- aletha verify drive <feature>`, then
+  `aletha evidence artifacts P1`, with a fixed `--name` per file.
 - `docs/architecture/verify-skill.md` and `docs/architecture/repo-contracts.md` describe the new
   lines and where they come from.
 
