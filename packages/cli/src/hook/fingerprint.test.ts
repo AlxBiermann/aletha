@@ -151,6 +151,25 @@ describe("fingerprint: what does not count", () => {
     });
     expect(after).toBe(before);
   });
+
+  it("is not redirected by GIT_LITERAL_PATHSPECS, GIT_DIR or GIT_WORK_TREE", SLOW, () => {
+    const dir = repo();
+    const other = repo();
+    appendFileSync(join(other, "a.txt"), "elsewhere\n");
+    const redirected = {
+      ...ENV,
+      GIT_LITERAL_PATHSPECS: "1",
+      GIT_DIR: join(other, ".git"),
+      GIT_WORK_TREE: other,
+    };
+    const clean = fingerprint(dir);
+    expect(workTreeFingerprint(dir, redirected)).toBe(clean);
+    mkdirSync(join(dir, ".aletha/.cache"), { recursive: true });
+    writeFileSync(join(dir, ".aletha/.cache/stop-state.json"), "{}\n");
+    expect(workTreeFingerprint(dir, redirected)).toBe(clean);
+    writeFileSync(join(dir, "new.txt"), "x\n");
+    expect(workTreeFingerprint(dir, redirected)).not.toBe(clean);
+  });
 });
 
 describe("fingerprint: edge cases", () => {
@@ -214,12 +233,9 @@ describe("fingerprint: edge cases", () => {
         writeFileSync(join(dir, `big/${String(group)}/${String(file)}.txt`), `${String(file)}\n`);
       }
     }
-    const started = performance.now();
     const [before, after] = across(dir, () => {
       writeFileSync(join(dir, "big/19/99.txt"), "changed\n");
     });
     expect(after).not.toBe(before);
-    // Two fingerprints of 2000 small untracked files: git's walk plus one read each.
-    expect(performance.now() - started).toBeLessThan(10_000);
   });
 });

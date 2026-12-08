@@ -6,13 +6,27 @@ import { closeSync, lstatSync, openSync, readSync, readlinkSync } from "node:fs"
 // The fingerprint of a git work tree (#731, docs/architecture/session-start.md): what `aletha hook
 // start` records when a session starts and the stop hook compares at its end. It changes with any
 // change git can see, whichever tool made it: the checked-out branch, HEAD, the index, a tracked or
-// untracked file (a second edit of an already modified one too). Git-ignored files do not count.
+// untracked file (a second edit of an already modified one too). Git-ignored files do not count,
+// nor does a change inside an untracked nested repository or a submodule (see `entry`).
 
 /**
  * Aletha's own cache never counts, ignored or not: the hooks write their records and state there
- * while the session runs (the session records, the stop hook's state, `blocked-<N>`).
+ * while the session runs (the session records, the stop hook's state, `blocked-<N>`). Filtered
+ * here rather than by a pathspec, which `GIT_LITERAL_PATHSPECS` and its kin would change.
  */
-const OWN_CACHE = ":(exclude).aletha/.cache";
+const OWN_CACHE = Buffer.from(".aletha/.cache/");
+
+/**
+ * Variables a calling harness or git hook may set that point git at another repository, index or
+ * work tree, or change how it reads pathspecs: none of them may decide which tree is fingerprinted.
+ */
+const REDIRECTS =
+  /^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|PREFIX|\w+_PATHSPECS)$/;
+
+/** `env` without the variables that would make git judge anything but the tree at its cwd. */
+export function gitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([key]) => !REDIRECTS.test(key)));
+}
 
 /**
  * Fields before the path of each porcelain v2 entry kind (`git status --porcelain=v2`): ordinary
@@ -60,21 +74,34 @@ function afterFields(record: Buffer, fields: number): Buffer {
   return record.subarray(at + 1);
 }
 
-/** Every path `git status --porcelain=v2 -z` lists, a rename's original path included. */
-function statusPaths(status: Buffer): Buffer[] {
+/** One status entry: its NUL-terminated records as git printed them, and the paths they name. */
+interface StatusEntry {
+  readonly records: readonly Buffer[];
+  readonly paths: readonly Buffer[];
+}
+
+/**
+ * The entries of `git status --porcelain=v2 -z`, a rename's original path included, without
+ * those under Aletha's own cache.
+ */
+function statusEntries(status: Buffer): StatusEntry[] {
   const parts = records(status);
-  const paths: Buffer[] = [];
+  const entries: StatusEntry[] = [];
   for (let index = 0; index < parts.length; index += 1) {
     const record = parts[index] ?? Buffer.alloc(0);
     const fields = FIELDS_BEFORE_PATH[String.fromCharCode(record[0] ?? 0)];
     if (fields === undefined) continue;
-    paths.push(afterFields(record, fields));
+    const path = afterFields(record, fields);
+    // A rename or copy: the original path is the next record.
+    const original: Buffer[] = [];
     if (record[0] === 0x32) {
       index += 1;
-      paths.push(parts[index] ?? Buffer.alloc(0));
+      original.push(parts[index] ?? Buffer.alloc(0));
     }
+    if (path.subarray(0, OWN_CACHE.length).equals(OWN_CACHE)) continue;
+    entries.push({ records: [record, ...original], paths: [path, ...original] });
   }
-  return paths;
+  return entries;
 }
 
 /** sha256 of a regular file's content, read in chunks so a large file is never held whole. */
@@ -93,8 +120,9 @@ function contentHash(path: Buffer): string {
 
 /**
  * What the work tree holds at `path`: nothing (deleted), a symlink's target (never followed), a
- * regular file's executable bit and content hash, or a directory (a nested repository or a
- * submodule, whose own state git reports in the status line).
+ * regular file's executable bit and content hash, or `other` for a directory. Such a directory is
+ * an untracked nested repository (`? nested/`) or a submodule: what changes inside it is left
+ * out, apart from what the submodule's own status line shows (a new commit, `S.M.` once dirty).
  */
 function entry(path: Buffer): string {
   const stat = lstatSync(path, { throwIfNoEntry: false });
@@ -115,30 +143,26 @@ function add(hash: Hash, ...parts: readonly (string | Buffer)[]): void {
 /**
  * The fingerprint of the work tree whose top level is `root`, as 64 hex characters: sha256 over
  * the branch (`git symbolic-ref HEAD`, `detached` without one), HEAD's oid (`unborn` before the
- * first commit), `git status --porcelain=v2 -z --untracked-files=all` and, for every path it
- * lists, what the work tree holds there. Aletha's own cache is left out. Throws when git fails or
- * a listed file cannot be read.
+ * first commit), and, for every entry `git status --porcelain=v2 -z --untracked-files=all` lists,
+ * its records and what the work tree holds at each path it names. Aletha's own cache is left
+ * out. Throws when git fails or a listed file cannot be read.
  */
 export function workTreeFingerprint(root: string, env: NodeJS.ProcessEnv = process.env): string {
+  const clean = gitEnv(env);
   const hash = createHash("sha256");
-  const branch = answer(["symbolic-ref", "--quiet", "HEAD"], root, env, "detached");
-  const head = answer(["rev-parse", "--verify", "--quiet", "HEAD"], root, env, "unborn");
+  const branch = answer(["symbolic-ref", "--quiet", "HEAD"], root, clean, "detached");
+  const head = answer(["rev-parse", "--verify", "--quiet", "HEAD"], root, clean, "unborn");
   // No optional locks: a fingerprint must not refresh the index under a running git command.
   const status = answer(
-    [
-      "--no-optional-locks",
-      "status",
-      "--porcelain=v2",
-      "-z",
-      "--untracked-files=all",
-      "--",
-      OWN_CACHE,
-    ],
+    ["--no-optional-locks", "status", "--porcelain=v2", "-z", "--untracked-files=all"],
     root,
-    env,
+    clean,
   );
-  add(hash, "branch", branch, "head", head, "status", status);
+  add(hash, "branch", branch, "head", head);
   const prefix = Buffer.from(`${root}/`);
-  for (const path of statusPaths(status)) add(hash, path, entry(Buffer.concat([prefix, path])));
+  for (const { records: lines, paths } of statusEntries(status)) {
+    add(hash, "entry", ...lines);
+    for (const path of paths) add(hash, path, entry(Buffer.concat([prefix, path])));
+  }
   return hash.digest("hex");
 }

@@ -113,25 +113,29 @@ status: verified
   `hook stop: token usage not recorded: line 1: not JSON`, the verdict unchanged. The hook module
   exports this recording (`recordUsage`) for `aletha usage record` (#640), which records a ticket's
   sessions the same way without a stop.
-- Session start (#731, `docs/architecture/session-start.md`): `aletha hook start --harness
-claude|omp` is the hook a harness calls when a session starts. It reads `session_id` from stdin
-  (Claude Code's `SessionStart` also sends `source`: `startup`, `resume`, `clear`, `compact`; omp's
+- Session start (#731, `docs/architecture/session-start.md`): `aletha hook start --harness claude|omp`
+  is the hook a harness calls when a session starts. It reads `session_id` from stdin (Claude
+  Code's `SessionStart` also sends `source`: `startup`, `resume`, `clear`, `compact`; omp's
   extension sends `{"session_id": …}` from `session_start` and `session_switch`) and writes
-  `.aletha/.cache/sessions/<sha256 of the id>.json` =
-  `{"session":"<id>","fingerprint":"<64 hex>"}` under the work tree's top level. The first record
-  of an id wins: a later start of the same id, whatever its `source`, keeps it; an invalid record
-  or one of another id is replaced. The fingerprint (`workTreeFingerprint`,
-  `packages/cli/src/hook/fingerprint.ts`) is sha256 over the branch (`detached` without one),
-  HEAD's oid (`unborn` before the first commit), `git status --porcelain=v2 -z
---untracked-files=all` and what the work tree holds at every listed path (absent, a symlink's
-  target, a file's executable bit and content hash, or `other` for a directory); git-ignored files
-  and `.aletha/.cache/` are left out. Exit 0 with empty stdout every time; no session id
-  (`hook start: stdin names no session_id; nothing recorded`), no git work tree
-  (`hook start: the working directory is not in a git work tree; nothing recorded`), a git or
-  write failure (`hook start: cannot write <path> (<code>); nothing recorded`) record nothing.
-  A missing or unknown `--harness` is a usage error naming `claude, omp` (exit 1). The stop hook
-  does not read the records yet (#732); `packages/cli/src/hook/start.test.ts`,
-  `fingerprint.test.ts` and `packages/core/src/session-start.test.ts` prove the cases.
+  `.aletha/.cache/sessions/<sha256 of the id>.json` = `{"session":"<id>","fingerprint":"<64 hex>"}`
+  under the work tree's top level. The first record of an id wins: a later start of the same id,
+  whatever its `source`, keeps it; an invalid record or one of another id
+  (`parseSessionStart(text, session)` reads either as none) is replaced. The fingerprint
+  (`workTreeFingerprint`, `packages/cli/src/hook/fingerprint.ts`) is sha256 over the branch
+  (`detached` without one), HEAD's oid (`unborn` before the first commit), each entry of
+  `git status --porcelain=v2 -z --untracked-files=all` and what the work tree holds at every path
+  it names (absent, a symlink's target, a file's executable bit and content hash, or `other` for a
+  directory). Left out: git-ignored files, `.aletha/.cache/` (dropped from the status in code, not
+  by a pathspec) and edits inside an untracked nested repository or a submodule. git runs without
+  `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_*_PATHSPECS` and kin. Exit 0 with empty
+  stdout every time; no session id (`hook start: stdin names no session_id; nothing recorded`), no
+  git work tree (`hook start: the working directory is not in a git work tree; nothing recorded`),
+  a symlink on the record's folder (`hook start: .aletha/.cache is a symlink; nothing recorded`),
+  a file that cannot be read (`hook start: EACCES; nothing recorded`) or a write failure
+  (`hook start: cannot write <path> (<code>); nothing recorded`) record nothing. A missing or
+  unknown `--harness` is a usage error naming `claude, omp` (exit 1). The stop hook does not read
+  the records yet (#732); `packages/cli/src/hook/start.test.ts`, `fingerprint.test.ts` and
+  `packages/core/src/session-start.test.ts` prove the cases.
 - Case table (`packages/cli/src/hook/hook.test.ts` proves every row; the driver drives the rows
   marked "driven"):
 

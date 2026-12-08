@@ -27,10 +27,11 @@ const sessionStartSchema = z.object({
 export type SessionStart = z.infer<typeof sessionStartSchema>;
 
 /**
- * The record in `text`, or null when it is not one: not JSON, a field missing, an empty session id
- * or a fingerprint that is not 64 lowercase hex characters. Invalid content counts as no record.
+ * The record of session `session` in `text`, or null when it is none: not JSON, a field missing,
+ * an empty session id, a fingerprint that is not 64 lowercase hex characters, or the record of
+ * another session id. Invalid content counts as no record.
  */
-export function parseSessionStart(text: string): SessionStart | null {
+export function parseSessionStart(text: string, session: string): SessionStart | null {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -38,5 +39,5 @@ export function parseSessionStart(text: string): SessionStart | null {
     return null;
   }
   const parsed = sessionStartSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
+  return parsed.success && parsed.data.session === session ? parsed.data : null;
 }

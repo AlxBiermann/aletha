@@ -6,12 +6,17 @@ const FINGERPRINT = "a".repeat(64);
 describe("parseSessionStart", () => {
   it("reads a record with a session id and a 64-hex fingerprint", () => {
     const text = JSON.stringify({ session: "s-1", fingerprint: FINGERPRINT });
-    expect(parseSessionStart(text)).toEqual({ session: "s-1", fingerprint: FINGERPRINT });
+    expect(parseSessionStart(text, "s-1")).toEqual({ session: "s-1", fingerprint: FINGERPRINT });
+  });
+
+  it("reads the record of another session id as none", () => {
+    const text = JSON.stringify({ session: "s-other", fingerprint: FINGERPRINT });
+    expect(parseSessionStart(text, "s-1")).toBeNull();
   });
 
   it("reads content that is not JSON as no record", () => {
     for (const text of ["", "not json", '{"session":"s-1",']) {
-      expect(parseSessionStart(text)).toBeNull();
+      expect(parseSessionStart(text, "s-1")).toBeNull();
     }
   });
 
@@ -25,13 +30,13 @@ describe("parseSessionStart", () => {
       null,
       "s-1",
     ]) {
-      expect(parseSessionStart(JSON.stringify(value))).toBeNull();
+      expect(parseSessionStart(JSON.stringify(value), "s-1")).toBeNull();
     }
   });
 
   it("reads a fingerprint that is not 64 lowercase hex characters as no record", () => {
     for (const fingerprint of ["a".repeat(63), "a".repeat(65), "A".repeat(64), "g".repeat(64)]) {
-      expect(parseSessionStart(JSON.stringify({ session: "s-1", fingerprint }))).toBeNull();
+      expect(parseSessionStart(JSON.stringify({ session: "s-1", fingerprint }), "s-1")).toBeNull();
     }
   });
 });

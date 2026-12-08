@@ -2,12 +2,14 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -167,6 +169,33 @@ describe("hook start: records nothing and says why", () => {
       /^hook start: cannot write \.aletha\/\.cache\/sessions\/[0-9a-f]{64}\.json \((EEXIST|ENOTDIR)\); nothing recorded\n$/,
     );
   });
+
+  it("when the sessions folder or one above it is a symlink, writing nothing outside", SLOW, () => {
+    const dir = repo();
+    const outside = temp();
+    mkdirSync(join(dir, ".aletha"));
+    symlinkSync(outside, join(dir, ".aletha/.cache"));
+    expect(start(dir, claudeStart("s-1"))).toEqual({
+      stdout: "",
+      stderr: "hook start: .aletha/.cache is a symlink; nothing recorded\n",
+    });
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  // root reads any file, so the unreadable file below would be read.
+  it.skipIf(process.getuid?.() === 0)(
+    "when a listed file cannot be read, naming the error code without its path",
+    SLOW,
+    () => {
+      const dir = repo();
+      writeFileSync(join(dir, "secret.txt"), "x\n");
+      chmodSync(join(dir, "secret.txt"), 0o000);
+      expect(start(dir, claudeStart("s-1"))).toEqual({
+        stdout: "",
+        stderr: "hook start: EACCES; nothing recorded\n",
+      });
+    },
+  );
 
   it("from the CLI: exit 0 and empty stdout, recorded or not", SLOW, () => {
     const dir = repo();

@@ -1,11 +1,19 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { parseSessionStart, sessionStartPath } from "@aletha/core";
 import type { SessionStart } from "@aletha/core";
 import { hookObject } from "./codecs.ts";
-import { workTreeFingerprint } from "./fingerprint.ts";
+import { gitEnv, workTreeFingerprint } from "./fingerprint.ts";
 
 // `aletha hook start` (#731, docs/architecture/session-start.md): a harness calls it when a session
 // starts; it records the fingerprint of the work tree, once per session id, so the stop hook can
@@ -60,7 +68,11 @@ function cause(error: unknown): string {
 
 /** The top level of the git work tree at `cwd`, or null outside one. */
 function topLevel(cwd: string, env: NodeJS.ProcessEnv): string | null {
-  const result = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd, env, encoding: "utf8" });
+  const result = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+    cwd,
+    env: gitEnv(env),
+    encoding: "utf8",
+  });
   // @types/node types it as a string, but it is null when git could not be spawned.
   const out = (result.stdout as string | null)?.trim() ?? "";
   return result.status === 0 && out !== "" ? out : null;
@@ -74,8 +86,22 @@ function readRecord(file: string, session: string): SessionStart | null {
   } catch {
     return null;
   }
-  const record = parseSessionStart(text);
-  return record?.session === session ? record : null;
+  return parseSessionStart(text, session);
+}
+
+/**
+ * The first existing component of the relative folder `dir` under `root` that is a symlink, or
+ * null: a planted link there would send the record's writes outside the work tree.
+ */
+function symlinkIn(root: string, dir: string): string | null {
+  let at = "";
+  for (const part of dir.split("/")) {
+    at = at === "" ? part : `${at}/${part}`;
+    const stat = lstatSync(join(root, at), { throwIfNoEntry: false });
+    if (stat === undefined) return null;
+    if (stat.isSymbolicLink()) return at;
+  }
+  return null;
 }
 
 /**
@@ -92,12 +118,18 @@ function claim(temp: string, file: string, session: string): void {
   }
 }
 
-/** Writes `record` to `file` (relative `path`) unless one is there; null, or why it could not. */
-function save(file: string, path: string, record: SessionStart): string | null {
+/**
+ * Writes `record` to `path` under `root` unless one is there; null, or why it could not. The temp
+ * file is created exclusively, so a symlink planted at its name is not followed either.
+ */
+function save(root: string, path: string, record: SessionStart): string | null {
+  const link = symlinkIn(root, dirname(path));
+  if (link !== null) return `${link} is a symlink`;
+  const file = join(root, path);
   const temp = `${file}.${String(process.pid)}.tmp`;
   try {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(temp, `${JSON.stringify(record)}\n`);
+    writeFileSync(temp, `${JSON.stringify(record)}\n`, { flag: "wx" });
     claim(temp, file, record.session);
     return null;
   } catch (error) {
@@ -124,9 +156,8 @@ function record(options: StartHookOptions): string | null {
   const root = topLevel(options.cwd ?? process.cwd(), env);
   if (root === null) return "the working directory is not in a git work tree";
   const path = sessionStartPath(session, sha256);
-  const file = join(root, path);
-  if (readRecord(file, session) !== null) return null;
-  return save(file, path, { session, fingerprint: workTreeFingerprint(root, env) });
+  if (readRecord(join(root, path), session) !== null) return null;
+  return save(root, path, { session, fingerprint: workTreeFingerprint(root, env) });
 }
 
 /**
@@ -140,7 +171,7 @@ export function startHook(options: StartHookOptions): StartHookOutput {
   try {
     why = record(options);
   } catch (error) {
-    why = error instanceof Error ? error.message : String(error);
+    why = cause(error);
   }
   return { stdout: "", stderr: why === null ? "" : `hook start: ${why}; nothing recorded\n` };
 }
