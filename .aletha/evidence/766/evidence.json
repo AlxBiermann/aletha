@@ -64,8 +64,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/766/P6.txt",
-      "sourceHash": "a5b1131957031487bd24b67f4624c9670da67a3d02edcf084f704bb781a13768",
-      "changeHash": "c4bb8d6fd29cf005e6b3cb0ceb13a90bcffdc9320f493cb75c4db1a201757b36"
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
     },
     {
       "id": "P7",
@@ -74,8 +74,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/766/P7.txt",
-      "sourceHash": "a5b1131957031487bd24b67f4624c9670da67a3d02edcf084f704bb781a13768",
-      "changeHash": "c4bb8d6fd29cf005e6b3cb0ceb13a90bcffdc9320f493cb75c4db1a201757b36"
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
     },
     {
       "id": "P8",
@@ -84,8 +84,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".aletha/evidence/766/P8.txt",
-      "sourceHash": "a5b1131957031487bd24b67f4624c9670da67a3d02edcf084f704bb781a13768",
-      "changeHash": "c4bb8d6fd29cf005e6b3cb0ceb13a90bcffdc9320f493cb75c4db1a201757b36"
+      "sourceHash": "757c9ed8e21fa64f16a1aa578be7606ed346efcbe8a14398be56dcb8d59655f6",
+      "changeHash": "b6ec9fd0ff8c25c29cc0378e828ecd5533e0d66fa757015c8b0ea8528329caa0"
     },
     {
       "id": "P10",
