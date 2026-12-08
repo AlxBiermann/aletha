@@ -512,8 +512,8 @@ describe("the rendered workflow with every toolchain row", () => {
         "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
         "actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30",
         "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+        // Cargo.lock is among the names: cargo still installs; Go never does (it would write go.sum).
         "Install pr/ (cargo)",
-        "Install pr/ (go)",
       ]);
       for (const step of job(text, "judge").steps) {
         expect(step.env).toBeUndefined();
