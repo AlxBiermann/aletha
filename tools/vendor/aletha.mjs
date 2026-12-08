@@ -11279,176 +11279,13 @@ function initialPolicy({ repo }) {
 		}
 	});
 }
-// packages/core/src/init-hooks.ts
-/** The harnesses `planStopHook` plans a stop-hook file for: those `aletha hook stop` speaks to. */
-const STOP_HOOK_HARNESSES = [
-	"claude",
-	"omp",
-	"cursor",
-	"codex"
-];
-/**
-* The harnesses `planEditHook` plans an edit hook for: those `aletha hook edit` speaks to. Cursor
-* and Codex get none.
-*/
-const EDIT_HOOK_HARNESSES = ["claude", "omp"];
-/** Whether `harness` gets an edit hook from `planEditHook`. */
-function hasEditHook(harness) {
-	return EDIT_HOOK_HARNESSES.includes(harness);
-}
-/** A hook file that cannot be planned; `issues` holds one `<path>: <problem>; <fix>` line each. */
-var InitHookError = class extends Error {
-	issues;
-	constructor(issues) {
-		super(issues.join("\n"));
-		this.name = "InitHookError";
-		this.issues = issues;
-	}
-};
-/**
-* What every harness here is given per hook, in seconds: the gate's default budget plus a minute
-* for git and the hook itself, so the harness does not cut a gate short that is still in budget.
-*/
-const TIMEOUT_SECONDS = 180;
-/** What a harness gives the edit hook, in seconds: above `aletha hook edit`'s own budget of 20 s. */
-const EDIT_TIMEOUT_SECONDS = 30;
-/** The Claude Code tools that write files, as the `PostToolUse` matcher names them. */
-const EDIT_MATCHER = "Write|Edit|MultiEdit|NotebookEdit";
-/**
-* Claude Code (https://code.claude.com/docs/en/hooks, "Hook locations", "Configuration", "Common
-* fields"): the project file `.claude/settings.json`; `hooks.Stop` is a list of matcher groups
-* (`Stop` takes no matcher), each with `hooks`: handlers `{"type":"command","command":…}` with an
-* optional `timeout` in seconds (default 600).
-*/
-const claude$2 = {
-	path: ".claude/settings.json",
-	event: "Stop",
-	grouped: true,
-	versioned: false
-};
-/**
-* Claude Code's post-tool hooks (https://code.claude.com/docs/en/hooks, "PostToolUse"): the same
-* file; `hooks.PostToolUse` is a list of matcher groups, each with a `matcher` of tool names and
-* its `hooks`.
-*/
-const claudeEdit = {
-	path: ".claude/settings.json",
-	event: "PostToolUse",
-	grouped: true,
-	versioned: false
-};
-const JSON_LAYOUTS = {
-	claude: claude$2,
-	cursor: {
-		path: ".cursor/hooks.json",
-		event: "stop",
-		grouped: false,
-		versioned: true
-	},
-	codex: {
-		path: ".codex/hooks.json",
-		event: "Stop",
-		grouped: true,
-		versioned: false
-	}
-};
-/** omp loads every module under `.omp/hooks/pre/`; this one is Aletha's own. */
-const OMP_PATH = ".omp/hooks/pre/aletha.ts";
-function isObject$2(value) {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-/** A JSON value's kind as a refusal names it. */
-function kind(value) {
-	if (value === null) return "null";
-	if (Array.isArray(value)) return "an array";
-	return typeof value === "object" ? "an object" : `a ${typeof value}`;
-}
-function refuse$5(path, problem) {
-	throw new InitHookError([`${path}: ${problem}`]);
-}
-/** `existing` as the JSON object a hook file is; anything else is refused, never replaced. */
-function parseRoot(path, existing) {
-	let value;
-	try {
-		value = JSON.parse(existing);
-	} catch (error) {
-		refuse$5(path, `is not valid JSON (${error instanceof Error ? error.message : String(error)}); correct it by hand (plain JSON: no comments, no trailing commas, no byte-order mark) or delete it, then run again`);
-	}
-	if (!isObject$2(value)) refuse$5(path, `holds ${kind(value)}, not a JSON object; make it an object such as {} or delete it, then run again`);
-	return value;
-}
-/** The list `hooks.<event>` of `root`, created where a level is absent; another type is refused. */
-function hookList(layout, root) {
-	if (!Object.hasOwn(root, "hooks")) root.hooks = {};
-	const hooks = root.hooks;
-	if (!isObject$2(hooks)) refuse$5(layout.path, `"hooks" is ${kind(hooks)}, not an object; make it an object of hook lists by event, then run again`);
-	if (!Object.hasOwn(hooks, layout.event)) hooks[layout.event] = [];
-	const list = hooks[layout.event];
-	if (!Array.isArray(list)) refuse$5(layout.path, `"hooks.${layout.event}" is ${kind(list)}, not a list; make it a list of hooks, then run again`);
-	return list;
-}
-/** Every handler object in a stop list; an item of another shape is left alone and not read. */
-function handlers(layout, list) {
-	const items = list.filter(isObject$2);
-	if (!layout.grouped) return items;
-	return items.flatMap((group) => Array.isArray(group.hooks) ? group.hooks.filter(isObject$2) : []);
-}
-/** The item a stop list gets for `command`: a handler, in its own matcher group where grouped. */
-function entry$1(layout, command) {
-	if (!layout.grouped) return {
-		command,
-		timeout: TIMEOUT_SECONDS
-	};
-	return { hooks: [{
-		type: "command",
-		command,
-		timeout: TIMEOUT_SECONDS
-	}] };
-}
-function serialize(root) {
-	return `${JSON.stringify(root, null, 2)}\n`;
-}
-/** A handler's timeout that gives the gate its time: the planned one, or a larger one set by hand. */
-function longEnough(timeout) {
-	return typeof timeout === "number" && timeout >= TIMEOUT_SECONDS;
-}
-/**
-* Puts `command` into the stop list of `root`; false when the file needs no change. A handler whose
-* command ends with `suffix` is Aletha's from an earlier run: its command is set, its timeout too
-* unless it is already long enough, and nothing is added. Without one, the entry goes to the end of
-* the list, after the hooks the repo already has.
-*/
-function wire(layout, root, command, suffix) {
-	const list = hookList(layout, root);
-	const ours = handlers(layout, list).filter((handler) => typeof handler.command === "string" && handler.command.endsWith(suffix));
-	const stale = ours.filter((handler) => handler.command !== command || !longEnough(handler.timeout));
-	const versionMissing = layout.versioned && !Object.hasOwn(root, "version");
-	if (ours.length > 0 && stale.length === 0 && !versionMissing) return false;
-	if (ours.length === 0) list.push(entry$1(layout, command));
-	for (const handler of stale) {
-		handler.command = command;
-		if (!longEnough(handler.timeout)) handler.timeout = TIMEOUT_SECONDS;
-	}
-	if (versionMissing) root.version = 1;
-	return true;
-}
-function planJson(layout, command, suffix, existing) {
-	if (existing === null) {
-		const hooks = { [layout.event]: [entry$1(layout, command)] };
-		return serialize(layout.versioned ? {
-			version: 1,
-			hooks
-		} : { hooks });
-	}
-	const root = parseRoot(layout.path, existing);
-	return wire(layout, root, command, suffix) ? serialize(root) : existing;
-}
+// packages/core/src/init-hooks-omp.ts
 /** The edit hook's constants in the omp module: its command line, timeout and tools. */
-function ompEditConstants(cli) {
+function ompEditConstants(cli, seconds) {
 	return `// The edit hook's command line: the gate's edit commands over the files a tool just edited.
 const EDIT_COMMAND = ${JSON.stringify(`${cli} hook edit --harness omp`)};
 // Above the edit run's own budget of 20 s.
-const EDIT_TIMEOUT_MS = ${String(EDIT_TIMEOUT_SECONDS * 1e3)};
+const EDIT_TIMEOUT_MS = ${String(seconds * 1e3)};
 // The tools whose result the edit hook reads; ast_edit only previews, it writes nothing.
 const EDIT_TOOLS = new Set(["edit", "write"]);
 `;
@@ -11469,7 +11306,7 @@ function parseContext(stdout: string): string | null {
 * The head of the omp extension module for the CLI line `cli`: imports, the command lines, their
 * timeouts and the parsers of their output; the edit hook's only with `edit`.
 */
-function ompHead$1(cli, edit) {
+function ompHead$1(cli, edit, timeouts) {
 	return `// ${edit ? "Aletha stop gate and edit feedback for omp" : "Aletha stop gate for omp"}. Generated by \`aletha init\`: a rerun replaces this file.
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
@@ -11477,8 +11314,12 @@ import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 // The stop gate's command line; the shell runs it in the session's working directory.
 const STOP_COMMAND = ${JSON.stringify(`${cli} hook stop --harness omp`)};
 // The gate's default budget plus a minute, so a gate still in budget is not cut short.
-const TIMEOUT_MS = ${String(TIMEOUT_SECONDS * 1e3)};
-${edit ? ompEditConstants(cli) : ""}
+const TIMEOUT_MS = ${String(timeouts.stop * 1e3)};
+// The start hook's command line: it records the work tree a session starts on.
+const START_COMMAND = ${JSON.stringify(`${cli} hook start --harness omp`)};
+// The session waits for the start hook: at most this long.
+const START_TIMEOUT_MS = ${String(timeouts.start * 1e3)};
+${edit ? ompEditConstants(cli, timeouts.edit) : ""}
 type StopVerdict = { block: false } | { block: true; reason: string };
 
 /** The command's verdict ({"block":true,"reason":…} or {"block":false}), or null for none. */
@@ -11587,16 +11428,235 @@ const OMP_EDIT_HANDLER = `
   });
 `;
 /**
+* The omp module's start handlers, the last in its default export. omp 19.4.8 (its extension docs
+* `extensions.md` and `hooks.md`, "Session lifecycle", read on 2026-12-08) emits `session_start`
+* when a session starts and `session_switch` after `/new`, a resume and a fork, each after its
+* session manager has the new session's id: the id `session_stop` later sends.
+*/
+const OMP_START_HANDLERS = `
+  // When a session starts or omp switches to another (new, resume, fork): record the work tree it
+  // starts on, so the stop hook can tell whether the session changed anything. The result is
+  // ignored: a start hook never blocks a session.
+  const recordStart = (ctx: { cwd: string; sessionManager: { getSessionId(): string } }): void => {
+    spawnSync(START_COMMAND, {
+      shell: true,
+      cwd: ctx.cwd,
+      input: JSON.stringify({ session_id: ctx.sessionManager.getSessionId() }),
+      encoding: "utf8",
+      timeout: START_TIMEOUT_MS,
+    });
+  };
+  pi.on("session_start", (_event, ctx) => {
+    recordStart(ctx);
+  });
+  pi.on("session_switch", (_event, ctx) => {
+    recordStart(ctx);
+  });
+`;
+/**
 * The omp extension module for the CLI line `cli`: this repo's `.omp/hooks/pre/aletha.ts` without
 * its command guard, the command lines run through the shell instead of launchers under `tools/`.
 * `session_stop` runs `<cli> hook stop --harness omp`; with `edit`, `tool_result` of `edit` and
-* `write` runs `<cli> hook edit --harness omp`. A run without an answer is reported with
-* `runCause`. Both handlers are synchronous on purpose: omp abandons an async handler after its
-* 30 s budget.
+* `write` runs `<cli> hook edit --harness omp`; `session_start` and `session_switch` run `<cli>
+* hook start --harness omp`. A stop or edit run without an answer is reported with `runCause`.
+* Every handler is synchronous on purpose: omp abandons an async handler after its 30 s budget.
 */
-function ompModule(cli, edit) {
+function ompModule(cli, edit, timeouts) {
 	const edits = edit ? OMP_EDIT_HANDLER : "";
-	return `${ompHead$1(cli, edit)}${OMP_CAUSE}${OMP_STOP_HANDLER}${edits}}\n`;
+	return `${ompHead$1(cli, edit, timeouts)}${OMP_CAUSE}${OMP_STOP_HANDLER}${edits}${OMP_START_HANDLERS}}\n`;
+}
+// packages/core/src/init-hooks.ts
+/** The harnesses `planStopHook` plans a stop-hook file for: those `aletha hook stop` speaks to. */
+const STOP_HOOK_HARNESSES = [
+	"claude",
+	"omp",
+	"cursor",
+	"codex"
+];
+/**
+* The harnesses `planEditHook` plans an edit hook for: those `aletha hook edit` speaks to. Cursor
+* and Codex get none.
+*/
+const EDIT_HOOK_HARNESSES = ["claude", "omp"];
+/** Whether `harness` gets an edit hook from `planEditHook`. */
+function hasEditHook(harness) {
+	return EDIT_HOOK_HARNESSES.includes(harness);
+}
+/** A hook file that cannot be planned; `issues` holds one `<path>: <problem>; <fix>` line each. */
+var InitHookError = class extends Error {
+	issues;
+	constructor(issues) {
+		super(issues.join("\n"));
+		this.name = "InitHookError";
+		this.issues = issues;
+	}
+};
+/**
+* What every harness here is given per hook, in seconds: the gate's default budget plus a minute
+* for git and the hook itself, so the harness does not cut a gate short that is still in budget.
+*/
+const TIMEOUT_SECONDS = 180;
+/** What a harness gives the edit hook, in seconds: above `aletha hook edit`'s own budget of 20 s. */
+const EDIT_TIMEOUT_SECONDS = 30;
+/** What a harness gives the start hook, in seconds: three git calls and the files status lists. */
+const START_TIMEOUT_SECONDS = 30;
+/** The limits the omp module gives its runs: the same as the other harnesses'. */
+const OMP_TIMEOUTS = {
+	stop: TIMEOUT_SECONDS,
+	edit: EDIT_TIMEOUT_SECONDS,
+	start: START_TIMEOUT_SECONDS
+};
+/** The end of the start hook's command line in Claude Code's file. */
+const START_SUFFIX = " hook start --harness claude";
+/** The Claude Code tools that write files, as the `PostToolUse` matcher names them. */
+const EDIT_MATCHER = "Write|Edit|MultiEdit|NotebookEdit";
+/**
+* Claude Code (https://code.claude.com/docs/en/hooks, "Hook locations", "Configuration", "Common
+* fields"): the project file `.claude/settings.json`; `hooks.Stop` is a list of matcher groups
+* (`Stop` takes no matcher), each with `hooks`: handlers `{"type":"command","command":…}` with an
+* optional `timeout` in seconds (default 600).
+*/
+const claude$2 = {
+	path: ".claude/settings.json",
+	event: "Stop",
+	grouped: true,
+	versioned: false,
+	timeout: TIMEOUT_SECONDS
+};
+/**
+* Claude Code's session-start hooks (https://code.claude.com/docs/en/hooks, "SessionStart", read
+* on 2026-12-08): the same file; `hooks.SessionStart` is a list of matcher groups, and a group
+* without a matcher runs for every source (`startup`, `resume`, `clear`, `compact`, `fork`). The
+* page says Claude Code adds a `SessionStart` hook's stdout to the session's context: `aletha hook
+* start` prints nothing there.
+*/
+const claudeStart = {
+	path: ".claude/settings.json",
+	event: "SessionStart",
+	grouped: true,
+	versioned: false,
+	timeout: START_TIMEOUT_SECONDS
+};
+/**
+* Claude Code's post-tool hooks (https://code.claude.com/docs/en/hooks, "PostToolUse"): the same
+* file; `hooks.PostToolUse` is a list of matcher groups, each with a `matcher` of tool names and
+* its `hooks`.
+*/
+const claudeEdit = {
+	path: ".claude/settings.json",
+	event: "PostToolUse",
+	grouped: true,
+	versioned: false,
+	timeout: EDIT_TIMEOUT_SECONDS
+};
+const JSON_LAYOUTS = {
+	claude: claude$2,
+	cursor: {
+		path: ".cursor/hooks.json",
+		event: "stop",
+		grouped: false,
+		versioned: true,
+		timeout: TIMEOUT_SECONDS
+	},
+	codex: {
+		path: ".codex/hooks.json",
+		event: "Stop",
+		grouped: true,
+		versioned: false,
+		timeout: TIMEOUT_SECONDS
+	}
+};
+/** omp loads every module under `.omp/hooks/pre/`; this one is Aletha's own. */
+const OMP_PATH = ".omp/hooks/pre/aletha.ts";
+function isObject$2(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+/** A JSON value's kind as a refusal names it. */
+function kind(value) {
+	if (value === null) return "null";
+	if (Array.isArray(value)) return "an array";
+	return typeof value === "object" ? "an object" : `a ${typeof value}`;
+}
+function refuse$5(path, problem) {
+	throw new InitHookError([`${path}: ${problem}`]);
+}
+/** `existing` as the JSON object a hook file is; anything else is refused, never replaced. */
+function parseRoot(path, existing) {
+	let value;
+	try {
+		value = JSON.parse(existing);
+	} catch (error) {
+		refuse$5(path, `is not valid JSON (${error instanceof Error ? error.message : String(error)}); correct it by hand (plain JSON: no comments, no trailing commas, no byte-order mark) or delete it, then run again`);
+	}
+	if (!isObject$2(value)) refuse$5(path, `holds ${kind(value)}, not a JSON object; make it an object such as {} or delete it, then run again`);
+	return value;
+}
+/** The list `hooks.<event>` of `root`, created where a level is absent; another type is refused. */
+function hookList(layout, root) {
+	if (!Object.hasOwn(root, "hooks")) root.hooks = {};
+	const hooks = root.hooks;
+	if (!isObject$2(hooks)) refuse$5(layout.path, `"hooks" is ${kind(hooks)}, not an object; make it an object of hook lists by event, then run again`);
+	if (!Object.hasOwn(hooks, layout.event)) hooks[layout.event] = [];
+	const list = hooks[layout.event];
+	if (!Array.isArray(list)) refuse$5(layout.path, `"hooks.${layout.event}" is ${kind(list)}, not a list; make it a list of hooks, then run again`);
+	return list;
+}
+/** Every handler object in a stop list; an item of another shape is left alone and not read. */
+function handlers(layout, list) {
+	const items = list.filter(isObject$2);
+	if (!layout.grouped) return items;
+	return items.flatMap((group) => Array.isArray(group.hooks) ? group.hooks.filter(isObject$2) : []);
+}
+/** The item a hook list gets for `command`: a handler, in its own matcher group where grouped. */
+function entry$1(layout, command) {
+	const { timeout } = layout;
+	if (!layout.grouped) return {
+		command,
+		timeout
+	};
+	return { hooks: [{
+		type: "command",
+		command,
+		timeout
+	}] };
+}
+function serialize(root) {
+	return `${JSON.stringify(root, null, 2)}\n`;
+}
+/** A handler's timeout that gives the hook its time: the planned one, or a larger one set by hand. */
+function longEnough(layout, timeout) {
+	return typeof timeout === "number" && timeout >= layout.timeout;
+}
+/**
+* Puts `command` into the hook list of `root`; false when the file needs no change. A handler whose
+* command ends with `suffix` is Aletha's from an earlier run: its command is set, its timeout too
+* unless it is already long enough, and nothing is added. Without one, the entry goes to the end of
+* the list, after the hooks the repo already has.
+*/
+function wire(layout, root, command, suffix) {
+	const list = hookList(layout, root);
+	const ours = handlers(layout, list).filter((handler) => typeof handler.command === "string" && handler.command.endsWith(suffix));
+	const stale = ours.filter((handler) => handler.command !== command || !longEnough(layout, handler.timeout));
+	const versionMissing = layout.versioned && !Object.hasOwn(root, "version");
+	if (ours.length > 0 && stale.length === 0 && !versionMissing) return false;
+	if (ours.length === 0) list.push(entry$1(layout, command));
+	for (const handler of stale) {
+		handler.command = command;
+		if (!longEnough(layout, handler.timeout)) handler.timeout = layout.timeout;
+	}
+	if (versionMissing) root.version = 1;
+	return true;
+}
+function planJson(layout, command, suffix, existing) {
+	if (existing === null) {
+		const hooks = { [layout.event]: [entry$1(layout, command)] };
+		return serialize(layout.versioned ? {
+			version: 1,
+			hooks
+		} : { hooks });
+	}
+	const root = parseRoot(layout.path, existing);
+	return wire(layout, root, command, suffix) ? serialize(root) : existing;
 }
 /** `request.cli` without the blanks around it; a blank or multi-line one is refused for `path`. */
 function oneLineCli(path, request) {
@@ -11606,8 +11666,8 @@ function oneLineCli(path, request) {
 }
 /**
 * Plans the file that makes `harness` call `<cli> hook stop --harness <harness>` when a session
-* ends: its repo-relative path and complete new text. Pure: the caller reads `existing` and writes
-* `content`.
+* ends, and for Claude Code and omp `<cli> hook start --harness <harness>` when one starts: its
+* repo-relative path and complete new text. Pure: the caller reads `existing` and writes `content`.
 *
 * The JSON files (Claude Code, Cursor, Codex) are merged: every other key, hook group and hook
 * stays, in its order, and the Aletha entry goes after the stop hooks the file already has. A file
@@ -11616,10 +11676,12 @@ function oneLineCli(path, request) {
 * changed file is written as two-space JSON, so its layout does not stay (and a number is written
 * as JavaScript prints it). Text that is no JSON object (comments included), or a
 * `hooks` or stop list of another type, throws an `InitHookError` that names the file and the fix.
+* Claude Code's file gets a `SessionStart` group without a matcher (timeout 30 s) by the same
+* rules, after the stop entry; Cursor and Codex get no start hook.
 *
 * The omp module is Aletha's own file: `existing` is not read and the module is written whole,
-* with the edit hook's `tool_result` handler too unless `withEdit` is false (`planEditHook` plans
-* the module with it). `cli` is used without the blanks around it.
+* with the start handlers, and the edit hook's `tool_result` handler too unless `withEdit` is
+* false (`planEditHook` plans the module with it). `cli` is used without the blanks around it.
 */
 function planStopHook(request) {
 	const { harness, existing } = request;
@@ -11628,12 +11690,17 @@ function planStopHook(request) {
 	const cli = oneLineCli(path, request);
 	if (harness === "omp") return {
 		path,
-		content: ompModule(cli, request.withEdit ?? true)
+		content: ompModule(cli, request.withEdit ?? true, OMP_TIMEOUTS)
 	};
 	const suffix = ` hook stop --harness ${harness}`;
+	const content = planJson(JSON_LAYOUTS[harness], `${cli}${suffix}`, suffix, existing);
+	if (harness !== "claude") return {
+		path,
+		content
+	};
 	return {
 		path,
-		content: planJson(JSON_LAYOUTS[harness], `${cli}${suffix}`, suffix, existing)
+		content: planJson(claudeStart, `${cli}${START_SUFFIX}`, START_SUFFIX, content)
 	};
 }
 /**
@@ -11649,7 +11716,7 @@ function planEditJson(command, suffix, existing) {
 		hooks: [{
 			type: "command",
 			command,
-			timeout: EDIT_TIMEOUT_SECONDS
+			timeout: claudeEdit.timeout
 		}]
 	};
 	if (existing === null) return serialize({ hooks: { [claudeEdit.event]: [group] } });
@@ -11681,7 +11748,7 @@ function planEditHook(request) {
 	const cli = oneLineCli(path, request);
 	if (harness === "omp") return {
 		path,
-		content: ompModule(cli, true)
+		content: ompModule(cli, true, OMP_TIMEOUTS)
 	};
 	const suffix = " hook edit --harness claude";
 	return {
