@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 669,
+  "reviewer": "omp completion (fresh stateless session, slow tier)",
+  "changedHash": "488ab91c5f2294dd4b8a11cc87ccae9fa8a734bfbe46260856ec91d517238830",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".githooks/pre-push",
+      "line": 17,
+      "summary": "The tag skip trusts the locally writable ref refs/remotes/origin/main (any `git update-ref` or `git fetch origin x:refs/remotes/origin/main` skips the gate for any tag) and ignores the push destination $1; resolve the remote's real main with `git ls-remote \"$1\" refs/heads/main`, require the tagged commit to be an ancestor of that sha (run the gate if it is unreachable or absent locally), and add a test with a local bare remote where origin/main is moved by hand but the remote's main is not.",
+      "resolution": "wontfix: the ticket's Goal names refs/remotes/origin/main; a spoofed skip only lets a tag reach GitHub, where release.yml's release-version.mjs fetches origin/main itself and refuses a non-main commit before building, and a tag merges nothing; written under Risks and deviations in summary.md"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/669/summary.md",
+      "line": null,
+      "summary": "Risks cites 'CI's release workflow refuses a tag whose commit is not on the freshly fetched origin/main' as the mitigation, but neither the diff nor any proof shows it; cite the workflow file and step that does this, or drop the claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/669/summary.md",
+      "line": null,
+      "summary": "Changes says a tag on main pushed 'next to a branch or another tag' runs the gate, but the test shows two tags on main run none; say 'next to a branch or a tag on a commit outside origin/main'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/pre-push.test.mjs",
+      "line": 33,
+      "summary": "The git helper checks only that stderr lacks 'fatal', so a failing git setup step (non-zero exit with another message) goes unnoticed; also assert `result.status === 0`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/release.md",
+      "line": 96,
+      "summary": "'a tag on main pushed next to any of these runs the gate with it' includes the push to main, which is refused rather than gated; limit the phrase to tags outside main and branch pushes.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/pre-push.test.mjs",
+      "line": 23,
+      "summary": "The doc comment says the env has only PATH and HOME but it also sets GIT_CONFIG_NOSYSTEM; update the comment.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/pre-push.test.mjs",
+      "line": 23,
+      "summary": "The updated JSDoc line is ~105 columns, past the 100-column wrap used elsewhere in the file; wrap it onto two lines or shorten it (e.g. 'with a minimal env: PATH, HOME, GIT_CONFIG_NOSYSTEM').",
+      "resolution": "wontfix: cosmetic, a comment Prettier and the lint accept; not worth another review round"
+    }
+  ]
+}
