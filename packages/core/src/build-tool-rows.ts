@@ -1,17 +1,17 @@
 /**
  * The row each build tool of `BUILD_TOOLS` (`init-detect.ts`) gets in the first
  * `.aletha/gate.json`, phase `exec`, chosen from the names of the root's entries: a wrapper at the
- * root (`mvnw`, `gradlew`) pins the tool's version, and `Cargo.lock` the crates.
+ * root (`mvnw`, `gradlew`) pins the tool's version, and `Cargo.lock` the crates. `init-detect.ts`
+ * holds this table to one row per tool name; this module imports nothing from it.
  */
-import type { BuildToolName } from "./init-detect.ts";
 import type { InitialBuildCheck } from "./init-gate.ts";
 
 /** A tool's row: `id` and `run`, or the run of `instead` when the root has its entry. */
-interface DefaultRow extends InitialBuildCheck {
+export interface DefaultRow extends InitialBuildCheck {
   readonly instead?: readonly [entry: string, run: string];
 }
 
-const BUILD_TOOL_ROWS: Readonly<Record<BuildToolName, DefaultRow>> = {
+export const BUILD_TOOL_ROWS = {
   maven: { id: "maven-verify", run: "mvn -B verify", instead: ["mvnw", "./mvnw -B verify"] },
   gradle: { id: "gradle-check", run: "gradle check", instead: ["gradlew", "./gradlew check"] },
   cargo: { id: "cargo-test", run: "cargo test", instead: ["Cargo.lock", "cargo test --locked"] },
@@ -20,10 +20,10 @@ const BUILD_TOOL_ROWS: Readonly<Record<BuildToolName, DefaultRow>> = {
   pip: { id: "pytest", run: "python -m pytest" },
   composer: { id: "phpunit", run: "vendor/bin/phpunit" },
   go: { id: "go-test", run: "go test ./..." },
-};
+} as const satisfies Readonly<Record<string, DefaultRow>>;
 
-/** The gate row of `tool` at a root whose entries are `entries`. */
-export function buildToolRow(tool: BuildToolName, entries: ReadonlySet<string>): InitialBuildCheck {
-  const { id, run, instead } = BUILD_TOOL_ROWS[tool];
+/** `row` at a root whose entries are `entries`. */
+export function buildToolRow(row: DefaultRow, entries: ReadonlySet<string>): InitialBuildCheck {
+  const { id, run, instead } = row;
   return { id, run: instead !== undefined && entries.has(instead[0]) ? instead[1] : run };
 }

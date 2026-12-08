@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { buildToolRow } from "./build-tool-rows.ts";
+import { BUILD_TOOL_ROWS, buildToolRow } from "./build-tool-rows.ts";
+import type { DefaultRow } from "./build-tool-rows.ts";
 import type { InitialBuildCheck } from "./init-gate.ts";
 
 /**
@@ -124,6 +125,9 @@ const BUILD_TOOLS: Readonly<Record<BuildToolName, BuildTool>> = {
   composer: { files: ["composer.json"], beside: null, unless: [] },
   go: { files: ["go.mod", "go.work"], beside: null, unless: [] },
 };
+
+/** Each tool's gate row; the type holds `build-tool-rows.ts` to one row per tool. */
+const ROWS: Readonly<Record<BuildToolName, DefaultRow>> = BUILD_TOOL_ROWS;
 
 /** The manifests `init detect` knows: `package.json`, then each build tool's. */
 const MANIFESTS = [
@@ -366,7 +370,7 @@ function buildToolsOf(entries: ReadonlySet<string>): FoundBuildTool[] {
     if (file === undefined || !besideFound || found.some((tool) => unless.includes(tool.value))) {
       continue;
     }
-    found.push({ value: name, fact: file, check: buildToolRow(name, entries) });
+    found.push({ value: name, fact: file, check: buildToolRow(ROWS[name], entries) });
   }
   const rivals = rivalsOf(found);
   return found
