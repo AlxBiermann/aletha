@@ -28,6 +28,11 @@ export function gitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(env).filter(([key]) => !REDIRECTS.test(key)));
 }
 
+/** sha256 of `text` (UTF-8) as 64 lowercase hex characters. */
+export function sha256(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
 /**
  * Fields before the path of each porcelain v2 entry kind (`git status --porcelain=v2`): ordinary
  * `1`, renamed or copied `2` (its original path follows as the next NUL-terminated record),

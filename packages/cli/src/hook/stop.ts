@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -20,7 +19,7 @@ import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { CODECS } from "./codecs.ts";
 import type { Harness, StopVerdict } from "./codecs.ts";
-import { workTreeFingerprint } from "./fingerprint.ts";
+import { sha256, workTreeFingerprint } from "./fingerprint.ts";
 import {
   ERROR_NEXT,
   LAST_ROUND,
@@ -191,8 +190,6 @@ async function gateOutcome(
   }
 }
 
-const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
-
 /**
  * Whether session `session` changed nothing in the work tree at `root` since it started: the
  * record `aletha hook start` wrote for it (`sessionStartPath`) is there and valid for that id, and
@@ -360,9 +357,7 @@ export async function stopHook(
   const note = unguardedNote(outcome);
   if (note !== null) return { stdout: codec.render({ block: false }), stderr: `${usage}${note}` };
   const red = outcome.kind === "red";
-  const hash = red
-    ? createHash("sha256").update(normalizeReport(outcome.report)).digest("hex")
-    : "";
+  const hash = red ? sha256(normalizeReport(outcome.report)) : "";
   const rounds = red ? outcome.steps.rounds : DEFAULT_STOP_ROUNDS;
   const decision = guardStop(stop, { green: !red, hash }, readStopState(root), rounds);
   const unsaved = saveStopState(root, decision.next);

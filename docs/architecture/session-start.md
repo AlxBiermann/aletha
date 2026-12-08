@@ -59,10 +59,9 @@ another session worked the ticket in the same checkout. `aletha init` wiring the
 - **Cost.** Only what status lists is read: git walks the untracked directories once (it does
   anyway for `git status`), and each listed file is read whole, in 64 KiB chunks. The cost grows
   with the bytes of the listed files, at every start and at every stop of a recorded session on a
-  ticket branch: 2000 small
-  untracked files took 0.2 to 0.3 s on a laptop (Apple silicon, 2026-12-08), and the review
-  measured 3.5 s for one untracked 1 GiB file. A clean tree costs three git calls and no file
-  read. Keep large generated files ignored.
+  ticket branch: 2000 small untracked files took 0.2 to 0.3 s on a laptop (Apple silicon,
+  2026-12-08), and the review measured 3.5 s for one untracked 1 GiB file. A clean tree costs
+  three git calls and no file read. Keep large generated files ignored.
 - **Output.** The hook always exits 0 with empty stdout: Claude Code adds a `SessionStart` hook's
   stdout to the session's context. No session id, no git work tree, a git failure, a listed file
   that cannot be read, a symlink on the record's folder or a write failure record nothing and say
@@ -80,8 +79,13 @@ another session worked the ticket in the same checkout. `aletha init` wiring the
   stdin, no record (a harness without a start hook, a failed start), an unreadable or invalid
   record or one of another id, any difference in the fingerprint, whoever or whatever made it,
   and a fingerprint that cannot be taken (git fails, a listed file cannot be read): the decision
-  fails closed. A session that changed files and changed them back left the tree as it found it
-  and is untouched by definition. The fingerprint is taken before any usage line is written:
+  fails closed. The check compares the end state only: a session that changed files and changed
+  them back left the tree as it found it and is untouched by definition. So are a session that
+  stashes its edits (`git stash`), one that commits and resets the branch back to where it
+  started, and one that commits on another branch and switches back: the gate never judged
+  stashed work or a commit no longer checked out, and a push of that commit is still gated by
+  pre-push and CI. `refs/stash` is shared by every worktree of the repository, so it must not
+  enter one worktree's fingerprint. The fingerprint is taken before any usage line is written:
   written first, the session's own usage line would make every session look changed.
 - **Still open.** Two sessions editing one checkout at once still share one verdict: the
   fingerprint cannot tell whose change it is. That stays with `wip.maxInProgress` and worktrees
