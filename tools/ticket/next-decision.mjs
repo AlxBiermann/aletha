@@ -62,9 +62,12 @@ function groomRefusal({ tracker, items, grooming, stranger, blocked }) {
   return { lines, refusal: NOTHING_TO_GROOM };
 }
 
-/** `next`'s `skip` line for `issue`, written by an untrusted author. */
+/**
+ * `next`'s `skip` line for `issue`, written by an untrusted author: its number and author only,
+ * never its title, text a stranger controls that would reach the agent (#673).
+ */
 function strangerLine(issue) {
-  return `skip #${issue.number} ${issue.title}: written by ${authorText(issue)}, neither the code owner nor the agent App; the owner files its text as his own ticket`;
+  return `skip #${issue.number}: written by ${authorText(issue)}, neither the code owner nor the agent App; the owner files its text as his own ticket`;
 }
 
 /**

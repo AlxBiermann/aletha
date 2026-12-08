@@ -173,7 +173,7 @@ describe("pickNext", () => {
   });
 
   const strangerSkip = (n) =>
-    `skip #${n} t${n}: written by @stranger, neither the code owner nor the agent App; the owner files its text as his own ticket`;
+    `skip #${n}: written by @stranger, neither the code owner nor the agent App; the owner files its text as his own ticket`;
 
   it("skips a Ready ticket a stranger wrote, naming the author, and picks the owner's next one", () => {
     const items = [item(3, "Ready", "P0"), item(8, "Ready", "P1")];
@@ -203,7 +203,7 @@ describe("pickNext", () => {
     const choice = pick(items, [], { grooming });
     expect(choice.lines).toEqual([
       strangerSkip(11),
-      "skip #12 t12: written by an unknown author, neither the code owner nor the agent App; the owner files its text as his own ticket",
+      "skip #12: written by an unknown author, neither the code owner nor the agent App; the owner files its text as his own ticket",
     ]);
     expect(choice.refusal).toEqual({
       cause: "nothing Ready with closed blockers on the board",
