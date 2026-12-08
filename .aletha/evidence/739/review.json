@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 739,
+  "reviewer": "omp task Review739",
+  "changedHash": "5eec76e6bcc2aadb94dbc651ab715d95f4958851a737ee045d2263502892e669",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/init-installed.ts",
+      "line": 73,
+      "summary": "`inputs.cli` and `inputs.repo` are checked more loosely than `aletha init` checks `--cli` and `--repo` (packages/cli/src/init/setup/inputs.ts:90-101). The manifest accepts a `cli` that holds U+2028, U+2029 or NUL, and a `repo` like ``a$(id)/b`x` `` that fails `^[\\w.-]+\\/[\\w.-]+$`. #744 and #745 render hooks, the workflow and the policy from the recorded inputs when no flag is given, so a manifest edited in a PR can put values init would refuse into those files (U+2028 is a line break in YAML). Fix: move init's two rules into core, use them in `parseInstalled` and in `inputs.ts`, and add one rejecting test for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-installed.ts",
+      "line": 83,
+      "summary": "A `files` key `__proto__` from `JSON.parse` passes `parseInstalled`, gets dropped from the result (it changes the prototype of `files` instead) and is gone after `renderInstalled`. That is a silent fail-open that breaks the round trip. Fix: refuse `__proto__` in `pathProblem` (or build `files` with a null prototype) and add a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-installed.ts",
+      "line": 50,
+      "summary": "`pathProblem` accepts `..\\x`, `C:\\x`, NUL, a newline and `.git/...` as path keys. Consumers only look entries up and #743 keeps earlier entries, so this is defence in depth, but such keys can never be a `/`-separated repo path. Fix: also refuse backslashes, control characters (including NUL) and a first segment of `.git`, with a test for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-installed.ts",
+      "line": 111,
+      "summary": "`parseInstalled` takes JSON that is already parsed, so a duplicated key in `.aletha/installed.json` is silently resolved last-wins: a PR reviewer sees the first `written`, `update` uses the last. Fix: provide a text-level reader in core that refuses duplicate keys (and inputs above a size cap) for #743 and #744 to call, or document in init-installed.md that callers must.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-installed.test.ts",
+      "line": 115,
+      "summary": "The rejecting tests cover `..` but not a lone `.` segment or a trailing `/`, both of which `pathProblem` names. Fix: add `a/./b` and `a/` to the second refusal case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-installed.ts",
+      "line": 53,
+      "summary": "isCliLine still accepts other control characters (U+0085 NEL, which YAML 1.1 treats as a line break; ESC; VT; FF; TAB), so a cli from the manifest can carry them into hooks, the workflow and the terminal output; fix: refuse C0/C1 controls except perhaps TAB (as the path rule refuses \\u0000-\\u001f\\u007f) and add one rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-installed.ts",
+      "line": 58,
+      "summary": "isRepoName accepts `../..`, `./x` and `a/.`, which GitHub never names and which end up in `/repos/${repo}/...` API paths; fix: also refuse a `.` or `..` owner or name.",
+      "resolution": "fixed"
+    }
+  ]
+}

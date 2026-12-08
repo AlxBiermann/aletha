@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { PACKAGE_MANAGERS, STOP_HOOK_HARNESSES, githubRepo } from "@aletha/core";
+import {
+  PACKAGE_MANAGERS,
+  STOP_HOOK_HARNESSES,
+  githubRepo,
+  isCliLine,
+  isRepoName,
+} from "@aletha/core";
 import type {
   DetectedPackageManager,
   RepoDetection,
@@ -91,12 +97,12 @@ function namedHarnesses(
 function optionProblems(options: InitOptions): string[] {
   const problems: string[] = [];
   const { cli, repo } = options;
-  if (cli !== undefined && (cli.trim() === "" || /[\n\r\u2028\u2029\0]/.test(cli))) {
+  if (cli !== undefined && !isCliLine(cli)) {
     problems.push(
       '--cli: must be the one line that runs the aletha CLI in this repository, such as "npx --yes aletha@<version>"',
     );
   }
-  if (repo !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+  if (repo !== undefined && !isRepoName(repo)) {
     problems.push("--repo: must be <owner>/<repo>, the repository's name on GitHub");
   }
   return problems;

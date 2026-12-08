@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 739,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "parseInstalled accepts a valid manifest and renderInstalled gives the same bytes in any key order",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-installed.test.ts -t renderInstalled",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/739/P1.txt",
+      "sourceHash": "1f83ae8ae1bee44443423f5a048297a76f508f80934aa63d5e8b773a5b549388",
+      "changeHash": "5eec76e6bcc2aadb94dbc651ab715d95f4958851a737ee045d2263502892e669"
+    },
+    {
+      "id": "P2",
+      "claim": "parseInstalled refuses, one line per key, a version 2, an md5 hash, a ../x path, a vim harness, a two-line cli and an unknown key",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-installed.test.ts -t parseInstalled",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/739/P2.txt",
+      "sourceHash": "1f83ae8ae1bee44443423f5a048297a76f508f80934aa63d5e8b773a5b549388",
+      "changeHash": "5eec76e6bcc2aadb94dbc651ab715d95f4958851a737ee045d2263502892e669"
+    },
+    {
+      "id": "P3",
+      "claim": "fileState gives each of the five rows with its behind, a changed file behind until its entry records the new rendering",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-installed.test.ts -t fileState",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/739/P3.txt",
+      "sourceHash": "1f83ae8ae1bee44443423f5a048297a76f508f80934aa63d5e8b773a5b549388",
+      "changeHash": "5eec76e6bcc2aadb94dbc651ab715d95f4958851a737ee045d2263502892e669"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/739/P4.txt",
+      "sourceHash": "1f83ae8ae1bee44443423f5a048297a76f508f80934aa63d5e8b773a5b549388",
+      "changeHash": "5eec76e6bcc2aadb94dbc651ab715d95f4958851a737ee045d2263502892e669"
+    }
+  ]
+}
