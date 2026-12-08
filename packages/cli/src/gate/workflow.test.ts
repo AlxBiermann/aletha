@@ -417,18 +417,17 @@ describe("aletha gate workflow", () => {
     }
   });
 
-  it("--root with package.json lists rival Python lockfiles as the detection does: each gets its toolchain", () => {
+  it("--root with package.json lists rival Python lockfiles as the detection does: neither gets a toolchain, Go still does", () => {
     const root = mkdtempSync(join(tmpdir(), "aletha-gate-workflow-"));
-    const names = ["package.json", "pyproject.toml", "uv.lock", "poetry.lock", "go.mod"];
     try {
-      for (const name of names) writeFileSync(join(root, name), "");
+      for (const name of ["package.json", "pyproject.toml", "uv.lock", "poetry.lock", "go.mod"]) {
+        writeFileSync(join(root, name), "");
+      }
+      // The stale lockfile's install would fail the judge before the gate, as `init` leaves both
+      // gate rows out.
       expect(workflowCommand("--cli", CLI, "--root", root)).toEqual({
         code: 0,
-        stdout: renderGateWorkflow({
-          cli: CLI,
-          buildTools: ["uv", "poetry", "go"],
-          rootEntries: names,
-        }),
+        stdout: renderGateWorkflow({ cli: CLI, buildTools: ["go"], rootEntries: ["go.mod"] }),
         stderr: "",
       });
     } finally {

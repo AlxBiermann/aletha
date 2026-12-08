@@ -130,35 +130,52 @@ function driveRust(dir) {
   }
 }
 
-// uv in `judge`, run in `pr/` without its cache, then the locked sync that builds nothing: no
-// source distribution, and no workspace member (uv builds those even under `--no-build`).
+// uv in `judge`, run in `pr/` without its cache or problem matcher, then the locked sync that
+// builds nothing (no source distribution, and no workspace member, which uv builds even under
+// `--no-build`) into an environment outside `pr/`: uv would reuse a committed `pr/.venv` and
+// start its python.
 const SETUP_UV =
   "          node-version: 24\n" +
   "      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2\n" +
   "        with:\n          working-directory: pr\n          enable-cache: false\n" +
-  "      - name: Install base/\n";
+  "          add-problem-matchers: false\n      - name: Install base/\n";
 const UV_SYNC =
   "      - name: Install pr/ (uv)\n        working-directory: pr\n" +
-  "        run: uv sync --locked --no-install-workspace --no-build\n";
+  '        run: UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/aletha-uv-venv" uv sync --locked --no-install-workspace --no-build\n';
 
 // Python in `judge`, from `pr/.python-version` only (else 3.x: setup-python would fall back to the
-// runner's system Python), then pip's binary-only install of `requirements.txt`; a
-// `pyproject.toml` alone installs nothing, as its dependencies install only by building it.
+// runner's system Python), then Poetry's binary-only install into an environment outside `pr/`
+// whatever `poetry.toml` says, or pip's isolated (`-I`: no `pip.py` from `pr/`) binary-only
+// install of `requirements.txt`; a `pyproject.toml` alone installs nothing, as its dependencies
+// install only by building it.
 const setupPython = (version) =>
   "          node-version: 24\n" +
   "      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n" +
   `        with:\n          ${version}\n      - name: Install base/\n`;
+const POETRY_INSTALL =
+  "      - name: Install pr/ (poetry)\n        working-directory: pr\n" +
+  `        run: 'pipx install poetry==2.5.2 && POETRY_VIRTUALENVS_CREATE=true POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH="$RUNNER_TEMP/aletha-poetry-venvs" POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction'\n`;
 const PIP_INSTALL =
   "      - name: Install pr/ (pip)\n        working-directory: pr\n" +
-  "        run: 'python -m pip install --only-binary :all: -r requirements.txt'\n";
+  "        run: 'python -I -m pip install --only-binary :all: -r requirements.txt'\n";
 
-/** `--root` on a uv root and on pip roots: the toolchain in `judge` only, installs that build nothing. */
+/** `--root` on uv, Poetry and pip roots: the toolchain in `judge` only, installs that build nothing. */
 function drivePython(dir) {
   const bare = copyFixture("gate-workflow/pip");
   for (const name of ["requirements.txt", ".python-version"]) rmSync(join(bare, name));
   writeFileSync(join(bare, "pyproject.toml"), '[project]\nname = "bare"\nversion = "0.1.0"\n');
+  // The uv root with Poetry's lockfile instead: the command reads names only.
+  const poetry = copyFixture("gate-workflow/uv");
+  rmSync(join(poetry, "uv.lock"));
+  writeFileSync(join(poetry, "poetry.lock"), "");
   const cases = [
-    [copyFixture("gate-workflow/uv"), "a uv root syncs uv.lock in pr/", SETUP_UV, UV_SYNC],
+    [copyFixture("gate-workflow/uv"), "a uv root syncs uv.lock", SETUP_UV, UV_SYNC],
+    [
+      poetry,
+      "a Poetry root takes .python-version and installs binaries only",
+      setupPython("python-version-file: pr/.python-version"),
+      POETRY_INSTALL,
+    ],
     [
       copyFixture("gate-workflow/pip"),
       "a pip root takes .python-version and installs requirements.txt binaries only",

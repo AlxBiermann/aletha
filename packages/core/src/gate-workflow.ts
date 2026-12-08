@@ -185,27 +185,33 @@ const TOOLCHAINS: Readonly<Record<BuildToolName, Toolchain>> = {
     // latest; Python from `.python-version` or `requires-python`. `--no-build` refuses every source
     // distribution, path and Git dependency, but uv builds workspace members even then:
     // `--no-install-workspace` (not `--no-install-project`) leaves them out. `--locked` refuses a
-    // `uv.lock` that does not match `pyproject.toml` instead of writing it.
+    // `uv.lock` that does not match `pyproject.toml` instead of writing it. The environment lives
+    // outside `pr/`: uv reuses a `pr/.venv` the pull request commits and starts its `bin/python`.
+    // No problem matcher: it would annotate the pull request from every later step's output.
     action: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
-    with: () => ["working-directory: pr", "enable-cache: false"],
-    install: () => "uv sync --locked --no-install-workspace --no-build",
+    with: () => ["working-directory: pr", "enable-cache: false", "add-problem-matchers: false"],
+    install: () =>
+      'UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/aletha-uv-venv" uv sync --locked --no-install-workspace --no-build',
   },
   poetry: {
-    // The environment outranks a `poetry.toml` in the tree, whose `installer.no-binary` naming a
-    // package would otherwise make Poetry build its sdist despite `only-binary`. Poetry builds
-    // path, Git and URL dependencies whatever the policy: `--no-directory` keeps path dependencies,
-    // which come from the pull request's tree, out. An outdated `poetry.lock` fails the install.
+    // The environment outranks a `poetry.toml` in the tree: its `installer.no-binary` naming a
+    // package would make Poetry build that sdist despite `only-binary`, and its `virtualenvs`
+    // settings would put the environment in `pr/`, where Poetry reuses one the pull request
+    // commits and starts its `bin/python`. Poetry builds path, Git and URL dependencies whatever
+    // the policy: `--no-directory` keeps path dependencies, which come from the pull request's
+    // tree, out. An outdated `poetry.lock` fails the install.
     ...PYTHON,
     install: () =>
-      "pipx install poetry==2.5.2 && POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction",
+      'pipx install poetry==2.5.2 && POETRY_VIRTUALENVS_CREATE=true POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH="$RUNNER_TEMP/aletha-poetry-venvs" POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction',
   },
   pip: {
     // A `pyproject.toml` alone installs its dependencies only by building the project. pip builds
     // what `requirements.txt` names as a path, an editable, a VCS URL or under `--no-binary`.
+    // `-I`: `python -m` would put `pr/` first on `sys.path`, so a `pip.py` there would run.
     ...PYTHON,
     install: (entries) =>
       entries.has("requirements.txt")
-        ? "python -m pip install --only-binary :all: -r requirements.txt"
+        ? "python -I -m pip install --only-binary :all: -r requirements.txt"
         : null,
   },
   composer: {
