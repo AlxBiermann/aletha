@@ -193,18 +193,11 @@ describe("renderGateWorkflow with build tools", () => {
     ]);
   });
 
-  it("adds no step for a build tool without a toolchain row, nor for none", () => {
+  it("adds no step for no build tool", () => {
     const plain = renderGateWorkflow({ cli: CLI, install: INSTALL });
     expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: [] })).toBe(plain);
-    expect(renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: ["uv", "pip"] })).toBe(
+    expect(renderGateWorkflow({ cli: CLI, install: INSTALL, rootEntries: ["uv.lock"] })).toBe(
       plain,
-    );
-    expect(renderGateWorkflow({ cli: CLI, buildTools: ALL, rootEntries: ["go.mod"] })).toBe(
-      renderGateWorkflow({
-        cli: CLI,
-        buildTools: ["gradle", "cargo", "composer", "go"],
-        rootEntries: ["go.mod"],
-      }),
     );
   });
 
@@ -367,6 +360,110 @@ describe("renderGateWorkflow with build tools", () => {
       ...SETUP_GO,
       ...LOCKED_FETCH,
       ...COMPOSER_INSTALL,
+      GATE,
+    ]);
+  });
+
+  // No `working-directory: pr`: the action's `uv python find` there would start a committed
+  // `pr/.venv/bin/python`; no `version-file`: one without a `required-version` fails the action.
+  const SETUP_UV = [
+    "      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
+    "        with:",
+    "          enable-cache: false",
+    "          add-problem-matchers: false",
+  ];
+  // The environment outside `pr/`: uv would reuse a committed `pr/.venv` and start its python.
+  const UV_SYNC = [
+    "      - name: Install pr/ (uv)",
+    "        working-directory: pr",
+    '        run: UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/aletha-uv-venv" uv sync --locked --no-install-workspace --no-build',
+  ];
+
+  it("uv row: sets up uv outside pr/ without its cache or matcher; syncs the lockfile into an environment outside pr/ without building, workspace members left out", () => {
+    for (const rootEntries of [["pyproject.toml", "uv.lock", ".python-version"], ["uv.lock"]]) {
+      const options = { cli: CLI, buildTools: ["uv"], rootEntries };
+      expect(nodeToGate(renderGateWorkflow({ ...options, install: INSTALL }))).toEqual([
+        "          node-version: 24",
+        ...SETUP_UV,
+        ...install("base"),
+        ...install("pr"),
+        ...UV_SYNC,
+        GATE,
+      ]);
+    }
+  });
+
+  const setupPython = (version: string) => [
+    "      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0",
+    "        with:",
+    `          ${version}`,
+  ];
+  const PYTHON_VERSION_FILE = "python-version-file: pr/.python-version";
+  // Every `virtualenvs` setting from the environment: a `poetry.toml` must not put the
+  // environment in `pr/`, where Poetry would reuse a committed one and start its python.
+  const POETRY_INSTALL = [
+    "      - name: Install pr/ (poetry)",
+    "        working-directory: pr",
+    `        run: 'pipx install poetry==2.5.2 && POETRY_VIRTUALENVS_CREATE=true POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH="$RUNNER_TEMP/aletha-poetry-venvs" POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction'`,
+  ];
+  // `-I`: without it `python -m` puts `pr/` first on `sys.path`, and a `pip.py` there would run.
+  const PIP_INSTALL = [
+    "      - name: Install pr/ (pip)",
+    "        working-directory: pr",
+    "        run: 'python -I -m pip install --only-binary :all: -r requirements.txt'",
+  ];
+
+  it("python rows: poetry and pip take pr/.python-version only, else 3.x; poetry installs binaries only, pip requirements.txt only", () => {
+    const cases: [string, string[], string, string[]][] = [
+      [
+        "poetry",
+        ["pyproject.toml", "poetry.lock", ".python-version"],
+        PYTHON_VERSION_FILE,
+        POETRY_INSTALL,
+      ],
+      // setup-python reads no version from a .tool-versions without python or such a pyproject.toml
+      // and falls back to the runner's system Python, where pip refuses to install.
+      [
+        "poetry",
+        ["pyproject.toml", "poetry.lock", ".tool-versions"],
+        "python-version: 3.x",
+        POETRY_INSTALL,
+      ],
+      [
+        "pip",
+        ["requirements.txt", ".python-version", "pyproject.toml"],
+        PYTHON_VERSION_FILE,
+        PIP_INSTALL,
+      ],
+      ["pip", ["requirements.txt", ".tool-versions"], "python-version: 3.x", PIP_INSTALL],
+      // Its dependencies install only by building the project: no install.
+      ["pip", ["pyproject.toml"], "python-version: 3.x", []],
+    ];
+    for (const [tool, rootEntries, version, pythonInstall] of cases) {
+      const options = { cli: CLI, buildTools: [tool], rootEntries };
+      expect(nodeToGate(renderGateWorkflow({ ...options, install: INSTALL }))).toEqual([
+        "          node-version: 24",
+        ...setupPython(version),
+        ...install("base"),
+        ...install("pr"),
+        ...pythonInstall,
+        GATE,
+      ]);
+    }
+  });
+
+  it("python rows share one setup-python step; uv and python sit between rust and php, in table order", () => {
+    const rootEntries = ["Cargo.toml", "pyproject.toml", "requirements.txt", "composer.json"];
+    const buildTools = ["composer", "pip", "poetry", "uv", "cargo"];
+    expect(nodeToGate(renderGateWorkflow({ cli: CLI, buildTools, rootEntries }))).toEqual([
+      "          node-version: 24",
+      ...SETUP_RUST,
+      ...SETUP_UV,
+      ...setupPython("python-version: 3.x"),
+      ...setupPhp([]),
+      ...UV_SYNC,
+      ...POETRY_INSTALL,
+      ...PIP_INSTALL,
       GATE,
     ]);
   });
