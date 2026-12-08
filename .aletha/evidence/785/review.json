@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 785,
+  "reviewer": "omp task Review785",
+  "changedHash": "c6341bfe19fc7442fb28392d5c7499afa011cb50d03d3dee172af46e4b046b85",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/agents-text.ts",
+      "line": 21,
+      "summary": "The AGENTS.md text init writes still names only the baseline-lowering command, so an agent learns about `ratchetCommands(…).admit` only from the red row's fix; consider naming the admit command there too in a follow-up, since it is outside this ticket's scope.",
+      "resolution": "wontfix: outside this ticket's Scope; an agent sees the admit command in the red ratchet row's fix, and the admission is decided by the gate, not by the text"
+    }
+  ]
+}
