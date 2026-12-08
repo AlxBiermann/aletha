@@ -13,8 +13,9 @@ now reads the comments through the REST API and trusts the App only as
   `tools/ticket/github.mjs`), which keeps the `[bot]` login and the account type.
 - `overlapTodo` matches each trusted login exactly (case aside); a `[bot]` login counts only with
   the bot flag. A comment by a user named `aletha-ai-workflow-agent` is ignored.
-- `fetchIssue` no longer reads comments; `docs/architecture/parallel-work.md` says how the App is
-  told apart from a user of the same name.
+- `docs/architecture/parallel-work.md` says how the App is told apart from a user of the same
+  name. `fetchIssue` keeps its `comments` option for `answers` (#736, PR #750); its doc says such
+  comment authors carry no bot flag, so trust needs `issueComments`.
 
 ## After merge
 
