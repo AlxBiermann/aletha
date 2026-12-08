@@ -20,7 +20,7 @@ describe(".githooks/pre-push on a tag push", () => {
     root = undefined;
   });
 
-  /** Runs `command` with `args` in the scratch repo with only PATH and HOME set. */
+  /** Runs `command` with `args` in the scratch repo with only PATH, HOME and GIT_CONFIG_NOSYSTEM set. */
   function run(command, args, input = "") {
     const env = { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: "1" };
     const result = spawnSync(command, args, { cwd: root, env, input, encoding: "utf8" });
@@ -30,7 +30,7 @@ describe(".githooks/pre-push on a tag push", () => {
   /** `git <args>` in the scratch repo; its trimmed stdout. */
   function git(...args) {
     const result = run("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args]);
-    expect(result.stderr).not.toMatch(/fatal/);
+    expect(result.status, result.stderr).toBe(0);
     return result.stdout.trim();
   }
 
