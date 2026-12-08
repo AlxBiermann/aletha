@@ -169,7 +169,16 @@ runner's next line, controls removed, and every text of the skill the runner pri
 label, a message) is put on one line: only the runner writes at column 0. The report goes to
 stdout in order; its last line is `verify drive <feature>: ok` (exit 0) or, after one
 `✖ <step>: <message>` line per failure, `verify drive <feature>: failed` (exit 1); `doctor` ends
-with `verify doctor ok: <name> (<n> feature(s))` or `verify doctor failed: <name>`.
+with `verify doctor ok: <name> (<n> feature(s))` or `verify doctor failed: <name>`. Before those
+lines, after the session-close block, on a pass and on a failure, the runner prints one
+`artifact: screenshot|video|trace <path>` line per file (each path once, in call order) that the
+`ctx.aletha` calls `drive web screenshot`, `drive web video stop` and `drive web trace stop` it ran
+itself printed in their output and exited 0 for (#766), so `aletha evidence artifacts` registers
+a drive's media. These are runner lines: an `artifact:` line from the skill's own output, a
+`ctx.run` command or any other `drive web` action (`snapshot`, `console` and `eval` print page
+text) stays behind `| ` and is never re-emitted. A media call prints exactly one such line, of its
+own kind: output holding more lines or another kind gives none, and `drive web` refuses an
+`--out` with a control character, so a path cannot carry a line of its own.
 
 The child runs the skill's code in its own process, so this guards against output and mistakes,
 not against code that sets out to defeat the runner: `process.send` and `process._send` are

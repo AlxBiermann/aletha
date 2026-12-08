@@ -1,16 +1,18 @@
+import { stripVTControlCharacters } from "node:util";
 import {
   VERIFY_DOCTOR_STEP,
   parseVerifyCall,
+  printedArtifacts,
   verifyCommandLine,
   verifyExpectProblems,
   verifyOneLine,
 } from "@aletha/core";
-import type { VerifyCall } from "@aletha/core";
+import type { EvidenceArtifact, VerifyCall } from "@aletha/core";
 import { killGroup } from "../process/index.ts";
 import type { HostReply } from "./host.ts";
 import { startGroup } from "./process.ts";
 import { record } from "./scope.ts";
-import type { CallScope } from "./scope.ts";
+import type { CallScope, RunState } from "./scope.ts";
 import { startCall, stopCall } from "./start.ts";
 
 /** A command printing more than this is stopped: no transcript could hold it. */
@@ -72,11 +74,40 @@ function beforeDriveWeb(scope: CallScope, step: string): void {
   if (problem !== null) record(scope.state, step, problem);
 }
 
+/**
+ * The kind of file a `drive web` action prints when `args` are one that writes it: `screenshot`,
+ * `video stop`, `trace stop`; else null. Every other action (`snapshot`, `console` and `eval`
+ * print page text) stays out, so a page cannot name an artifact.
+ */
+function mediaKind(args: readonly string[]): EvidenceArtifact["kind"] | null {
+  if (args[0] !== "drive" || args[1] !== "web") return null;
+  if (args[2] === "screenshot") return "screenshot";
+  if (args[3] !== "stop") return null;
+  return args[2] === "video" || args[2] === "trace" ? args[2] : null;
+}
+
+/** A `ctx.aletha` or `ctx.run` call. */
+type CommandCall = Extract<VerifyCall, { kind: "aletha" | "run" }>;
+
+/**
+ * Keeps the `artifact:` line of a `ctx.aletha` media call that exited 0, each path once. A call
+ * prints exactly one, of its own kind; output with another count or kind is no artifact line of
+ * `drive web` (a path with a line break in it), so none of it is kept.
+ */
+function collectArtifacts(state: RunState, call: CommandCall, result: CommandResult): void {
+  const kind = call.kind === "aletha" ? mediaKind(call.args) : null;
+  if (kind === null || result.error !== null || result.code !== 0) return;
+  const printed = printedArtifacts(result.out, stripVTControlCharacters);
+  const [artifact] = printed;
+  if (printed.length !== 1 || artifact?.kind !== kind) return;
+  if (!state.artifacts.some(({ path }) => path === artifact.path)) state.artifacts.push(artifact);
+}
+
 /** `ctx.aletha` and `ctx.run`: runs, prints the transcript block, checks `expect`. */
 async function commandCall(
   scope: CallScope,
   step: string,
-  call: Extract<VerifyCall, { kind: "aletha" | "run" }>,
+  call: CommandCall,
 ): Promise<Omit<HostReply, "type" | "id">> {
   const isAletha = call.kind === "aletha";
   const shown = isAletha ? "aletha" : call.command;
@@ -87,6 +118,7 @@ async function commandCall(
   const result = isAletha
     ? await runCommand(scope, scope.cli.node, [scope.cli.script, ...call.args])
     : await runCommand(scope, call.command, call.args);
+  collectArtifacts(scope.state, call, result);
   scope.output.block(label, line, result.out, ending(result));
   const problems =
     result.error === null

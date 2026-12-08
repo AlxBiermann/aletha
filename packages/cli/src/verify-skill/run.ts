@@ -7,7 +7,7 @@ import {
   verifyRunSteps,
   verifyVerdict,
 } from "@aletha/core";
-import type { VerifyChildMessage, VerifyVerdict } from "@aletha/core";
+import type { EvidenceArtifact, VerifyChildMessage, VerifyVerdict } from "@aletha/core";
 import type { GroupExit } from "../process/index.ts";
 import { answerCall, ending, runCommand } from "./calls.ts";
 import type { HostReply, HostSpec } from "./host.ts";
@@ -82,6 +82,8 @@ export interface VerifyRunResult {
   readonly feature: string | null;
   readonly session: string | null;
   readonly verdict: VerifyVerdict;
+  /** What the run's `drive web` calls wrote (`RunState.artifacts`), printed before the verdict. */
+  readonly artifacts: readonly EvidenceArtifact[];
 }
 
 /**
@@ -223,6 +225,7 @@ export async function runVerify(
     done: false,
     url: null,
     usedDriveWeb: false,
+    artifacts: [],
   };
   const resources = new RunResources((pid, command) => {
     const problem = dirs.addGroup(pid, command);
@@ -264,12 +267,17 @@ export async function runVerify(
     release();
   }
   const verdict = verifyVerdict({ ...state, exit, timedOutAfter });
-  return { skill: target.lint.name, feature, session, verdict };
+  return { skill: target.lint.name, feature, session, verdict, artifacts: state.artifacts };
 }
 
-/** Prints the verdict as the run's last lines; returns the exit code. */
+/**
+ * Prints the run's artifact lines (`RunState.artifacts`), then the verdict as the run's last
+ * lines; returns the exit code. Only the runner writes at column 0, so `evidence artifacts` can
+ * trust these lines.
+ */
 export function printVerdict(result: VerifyRunResult, featureCount: number): number {
   const { skill, feature, verdict } = result;
+  for (const { kind, path } of result.artifacts) console.log(`artifact: ${kind} ${path}`);
   if (verdict.pass) {
     console.log(
       feature === null
