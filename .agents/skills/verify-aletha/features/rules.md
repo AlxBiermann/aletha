@@ -10,7 +10,7 @@ status: verified
 ## Sub-features
 
 - `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]` runs Aletha's own rules for
-  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`: Python, Java, Rust and PHP) over the root
+  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`: Python, Java, Rust, PHP and Go) over the root
   with `ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <ignore and glob options> .`, the
   root (default: the working directory) as the scan's working directory, so the log's paths are
   relative to it. On exit 0 with a log `parseSarifResults` reads it writes the log to `--out`
@@ -68,6 +68,17 @@ status: verified
   (`markTestSkipped` and `markTestIncomplete` on `$this`, `self`, `static` or `parent` outside an
   `if`), over `.php` files; suppressions in `.php` files are counted as well. What each rule
   reports and misses: `docs/architecture/stack-packs.md`, "Rules per language".
+- Go (`rules/go/`, files `.go`): `ast-grep/go/no-comments` (every comment, `//nolint` included,
+  except the toolchain directives in their shape: `//go:<known name>`, `//line <file>:<line>`,
+  cgo's `//export <identifier>` and `// Code generated … DO NOT EDIT.` before the first
+  non-comment text), `ast-grep/go/no-imperative-timers` (`time.Sleep`, also through
+  `import t "time"` and `import . "time"`; `select` with `time.After` and `context.WithTimeout`
+  pass) and `ast-grep/go/no-flake-workarounds` (`Skip`, `Skipf`, `SkipNow` in a function with a
+  `*testing.T|B|F` or `testing.TB` parameter, also through `import tst "testing"`, unless inside
+  an `if` whose condition is not `true`). All three skip every `vendor/` folder at any depth (rule
+  `ignores: ["**/vendor/**"]`: `go mod vendor` writes one next to each module's `go.mod`); the
+  suppression pass still reads `.go` files there. The Go fixture `fixtures/rules/go/` gives
+  `rules: 12 finding(s) in 3 file(s)`, none from its `vendor/` or `module/vendor/`.
 
 ## How to get to it (user POV)
 
@@ -110,6 +121,12 @@ The same on two copies of `fixtures/rules/php/`:
 `sleep(1);` appended gives `timers.php: ast-grep/php/no-imperative-timers 6 > 5 allowed`, and
 `sleep(1); // ast-grep-ignore` gives 13 findings and `timers.php: ast-grep/suppression 1 > 0 allowed`.
 
+The same on two copies of `fixtures/rules/go/`: 12 findings in 3 files, the baseline counts
+`ast-grep/go/no-imperative-timers` in `timers.go`; `func waitMore() { time.Sleep(time.Second) }`
+appended gives `timers.go: ast-grep/go/no-imperative-timers 4 > 3 allowed`, and
+`func waitHidden() { time.Sleep(1) } // ast-grep-ignore` gives 13 findings and
+`timers.go: ast-grep/suppression 1 > 0 allowed`.
+
 On a third copy of the Python fixture, `--ast-grep` pointing at a script that exits 2 gives exit 1,
 its stderr, and no `--out` file.
 
@@ -126,3 +143,6 @@ its stderr, and no `--out` file.
   `ratchet check` names it as a new rule next to the count.
 - `--out` is relative to the working directory, `--root` names only the scanned folder: from the
   repository root both read the same.
+- Go: the plain pattern `time.Sleep($$$)` matches nothing in ast-grep 0.51.3 (a Go snippet parses
+  as no call without a function around it), so the Go rules match node kinds (`call_expression`,
+  `selector_expression`) instead of code patterns.

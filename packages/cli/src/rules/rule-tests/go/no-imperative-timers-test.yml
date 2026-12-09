@@ -1,0 +1,66 @@
+id: go/no-imperative-timers
+valid:
+  - |
+    package a
+
+    import (
+    	"context"
+    	"time"
+    )
+
+    func f(ctx context.Context, done <-chan struct{}) {
+    	ctx, cancel := context.WithTimeout(ctx, time.Second)
+    	defer cancel()
+    	select {
+    	case <-done:
+    	case <-time.After(time.Second):
+    	case <-ctx.Done():
+    	}
+    }
+  - |
+    package a
+
+    import time "os"
+
+    func f() { time.Sleep(1) }
+  - |
+    package a
+
+    func f(clock Clock) { clock.Sleep(1) }
+  - |
+    package a
+
+    func f() { Sleep(1) }
+invalid:
+  - |
+    package a
+
+    import "time"
+
+    func f() { time.Sleep(time.Second) }
+  - |
+    package a
+
+    import t "time"
+
+    func f() { t.Sleep(1) }
+  - |
+    package a
+
+    import . "time"
+
+    func f() { Sleep(Second) }
+  - |
+    package a
+
+    import (
+    	"fmt"
+    	"time"
+    )
+
+    func f() {
+    	go func() {
+    		time.Sleep(10 * time.Millisecond)
+    		fmt.Println("late")
+    	}()
+    }

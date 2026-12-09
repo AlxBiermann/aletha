@@ -17,6 +17,8 @@ interface Fixture {
   readonly found: Record<string, string[]>;
   /** The file with every allowed form: the scan reports nothing there. */
   readonly allowed: string;
+  /** Folders the rules skip, such as Go's `vendor/`: the scan reports nothing there either. */
+  readonly skipped?: readonly string[];
   /** A file with comments, the lines of those of `kind`, and that node kind. */
   readonly comments: { file: string; lines: number[]; kind: string };
 }
@@ -27,6 +29,16 @@ function reported(language: string, rule: string, count: number): string[] {
 }
 
 const FIXTURES: Record<string, Fixture> = {
+  go: {
+    found: {
+      "comments.go": reported("go", "no-comments", 3),
+      "timers.go": reported("go", "no-imperative-timers", 3),
+      "skip_test.go": reported("go", "no-flake-workarounds", 6),
+    },
+    allowed: "allowed.go",
+    skipped: ["vendor", "module"],
+    comments: { file: "comments.go", lines: [1, 5, 8], kind: "comment" },
+  },
   java: {
     found: {
       "RetriedTest.java": reported("java", "no-flake-workarounds/retried", 2),
@@ -123,6 +135,9 @@ function contractFindings(results: SarifFileResult[]): string[] {
 
 /** Every rule id, sorted: each has a rule file and a rule test. */
 const RULE_IDS = [
+  "go/no-comments",
+  "go/no-flake-workarounds",
+  "go/no-imperative-timers",
   "java/no-comments",
   "java/no-flake-workarounds/retried",
   "java/no-flake-workarounds/skipped",
@@ -175,6 +190,7 @@ describe.each(Object.entries(FIXTURES))("ast-grep rules on the %s fixture", (lan
     );
     expect(found).toEqual(fixture.found);
     expect(scan(CONFIG, language, fixture.allowed)).toEqual([]);
+    for (const path of fixture.skipped ?? []) expect(scan(CONFIG, language, path)).toEqual([]);
   });
 
   it("every rule message names its fix", () => {
