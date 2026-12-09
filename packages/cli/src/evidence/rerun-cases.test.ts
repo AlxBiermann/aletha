@@ -144,6 +144,12 @@ function buildTemplate(): string {
   writeFileSync(join(dir, ".gitignore"), "ignored/\n");
   writeFileSync(join(dir, NOTES), notes());
   git(dir, "init", "-q", "-b", "main");
+  // No `git maintenance run --auto --detach` after a commit or merge (#911): it takes
+  // `.git/objects/maintenance.lock` and removes it after the command returned, so a copy of the
+  // repo right after the commit could list the lock and find it gone (ENOENT). Every copy inherits
+  // this config.
+  git(dir, "config", "gc.auto", "0");
+  git(dir, "config", "maintenance.auto", "false");
   git(dir, "add", "-A");
   git(dir, "commit", "-qm", "base");
   git(dir, "update-ref", ORIGIN_MAIN, "main");
