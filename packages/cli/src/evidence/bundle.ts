@@ -25,12 +25,14 @@ import {
 } from "@aletha/core";
 import type { EvidenceBundle, EvidenceRun, FolderEntry } from "@aletha/core";
 import { replaceFile, withEvidenceLock } from "./lock.ts";
-import type { LockIo } from "./lock.ts";
+import type { LockOptions } from "./lock.ts";
 import { EvidenceFailure } from "./repo.ts";
 
-function invalid(issues: readonly string[]): EvidenceFailure {
+/** The refusal of an invalid bundle; in the local folder (`shownIn`) it names that folder. */
+function invalid(issues: readonly string[], shownIn: string | undefined): EvidenceFailure {
+  const where = shownIn === undefined ? "" : ` in ${shownIn}`;
   return new EvidenceFailure(
-    `the evidence bundle is invalid:\n${issues.map((i) => `  ${i}`).join("\n")}\nfix or remove the named entries, then capture again`,
+    `the evidence bundle${where} is invalid:\n${issues.map((i) => `  ${i}`).join("\n")}\nfix or remove the named entries, then capture again`,
   );
 }
 
@@ -108,20 +110,21 @@ function parsedBundle(
  * folder rules, its `usage.jsonl` and `rounds.jsonl` too, after the roots no key covers
  * (`unkeyedRootIssues`, #915): a stray entry at `.aletha/evidence/` or under `.delos/receipts/`
  * refuses every bundle. Null when `evidence.json` does not exist and the roots hold no stray; an
- * `EvidenceFailure` naming every problem otherwise.
+ * `EvidenceFailure` naming every problem otherwise, and the local folder `shownIn` when it is the
+ * state root `root`.
  */
-export function readBundle(root: string, issue: number): EvidenceBundle | null {
+export function readBundle(root: string, issue: number, shownIn?: string): EvidenceBundle | null {
   const strays = unkeyedRootIssues(
     listing(root, EVIDENCE_ROOT),
     listing(root, DELOS_RECEIPTS_ROOT),
   );
   if (!existsSync(join(root, evidenceBundlePath(issue)))) {
-    if (strays.length > 0) throw invalid(strays);
+    if (strays.length > 0) throw invalid(strays, shownIn);
     return null;
   }
   const { bundle, issues } = parsedBundle(root, issue);
   const all = [...strays, ...issues];
-  if (bundle === null || all.length > 0) throw invalid(all);
+  if (bundle === null || all.length > 0) throw invalid(all, shownIn);
   return bundle;
 }
 
@@ -166,20 +169,20 @@ export function commitRuns(
   root: string,
   issue: number,
   written: readonly WrittenRun[],
-  io?: LockIo,
+  options: LockOptions = {},
 ): string[] {
   return withEvidenceLock(
     root,
     issue,
     () => {
-      const stored = readBundle(root, issue)?.runs ?? [];
+      const stored = readBundle(root, issue, options.shownIn)?.runs ?? [];
       const kept = written.filter((w) => w.replaces === undefined || unchanged(stored, w.replaces));
       const runs = kept.reduce((all, { run }) => upsertRun(all, run), stored);
       for (const { run, output } of kept) writeTranscript(root, run.transcript, output);
       writeBundle(root, issue, runs);
       return written.filter((w) => !kept.includes(w)).map((w) => w.run.id);
     },
-    io,
+    options,
   );
 }
 

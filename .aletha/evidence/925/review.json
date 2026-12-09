@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 925,
+  "reviewer": "omp fresh session (omp -p --no-session), three rounds",
+  "changedHash": "cbb0beb8f4fb17d1960c7a3521305b2d37e923cf447726c343732e27ada22f84",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/artifacts.ts",
+      "line": 95,
+      "summary": "In local mode two `evidence artifacts` refusals still show relative paths: the no-run refusal names `.aletha/evidence/<N>/evidence.json`, and the 'names no artifact' refusal from plannedArtifacts names the transcript. The Goal says messages about a bundle file show the local-folder path; fix by passing both paths through shownPath with the state root's shownIn.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/check.test.ts",
+      "line": 501,
+      "summary": "The test 'an invalid bundle and a missing transcript name the local folder' only checks the invalid bundle, and no test checks the local-mode lock message, yet summary.md says both show local-folder paths. Fix by adding a case that deletes P1.txt and expects `transcript <folder>/.aletha/evidence/1/P1.txt of P1 is missing`, plus one for a stale lock, or by dropping those claims from the test name and summary.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/repo.ts",
+      "line": 1351,
+      "summary": "ticketBranch now always works out the state root, so a relative ALETHA_HOME in a work tree with no policy makes `evidence check` and `receipt check` fail with exit 1 even under the gate off a ticket branch, where they used to pass with their reason. Fix by checking for a ticket branch with the judge's policy before resolving the state root, or by documenting the refusal in features/evidence.md as also applying off a ticket branch.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/check.ts",
+      "line": 599,
+      "summary": "Problem lines are rewritten by cutting off `record.length` characters, which silently assumes every line from evidenceRunProblems starts with the record path. Fix by passing the shown record path into evidenceRunProblems, or by rewriting a line only when it starts with `record`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/evidence.md",
+      "line": 157,
+      "summary": "The feature map (and the matching bullet in summary.md) lists 'a missing transcript' among the messages that show an absolute path in local mode, but readBundle reports a missing transcript first as an invalid bundle: the header names the local folder and the issue line shows the relative `.aletha/evidence/<N>/P1.txt`; fix by dropping 'a missing transcript' from both lists or noting that it appears under the invalid-bundle message.",
+      "resolution": "wontfix: summary.md is corrected; the map's line is right for the message `check` prints when a transcript goes missing after the record was read (transcriptOf), and its invalid-bundle entry already says that header names the local folder"
+    }
+  ]
+}

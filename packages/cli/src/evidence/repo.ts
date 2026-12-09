@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readlinkSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { DEFAULT_BASE, branchPattern, isKeyed, issueFromBranch } from "@aletha/core";
+import { LocalError, stateRoot } from "../local/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 
 /** A refusal with its reason and next step; the command prints it and exits 1. */
@@ -94,26 +95,63 @@ function policyOf(dir: string, shown = DEFAULT_POLICY_PATH): { prefix: string; b
 }
 
 /**
- * The ticket branch of the checkout at `cwd`: the repo root, the branch, the issue of a
- * `<branchPrefix><N>-…` branch (null on any other branch), that pattern for messages, and the ref
- * its change key is measured against (`base`). Both come from the repo's `.aletha/policy.json`,
- * or from the policy in `policyRoot` when a judge other than the checkout decides what a ticket
- * branch is (`evidence check` under the gate): a branch must not turn its own check off by
- * changing its prefix or its base.
+ * The path a message shows for the state-root-relative `path`: as is when the state root is the
+ * work tree (`shownIn` undefined), else under the absolute folder `shownIn`, the local folder.
+ */
+export function shownPath(path: string, shownIn: string | undefined): string {
+  return shownIn === undefined ? path : join(shownIn, path);
+}
+
+/**
+ * The state root of the work tree whose top folder is `root` (docs/architecture/local-mode.md):
+ * `root` itself, or its local folder; a relative `ALETHA_HOME` is an `EvidenceFailure`.
+ */
+function stateOf(root: string, env: NodeJS.ProcessEnv): string {
+  try {
+    return stateRoot(root, { env });
+  } catch (error) {
+    if (error instanceof LocalError) throw new EvidenceFailure(error.message);
+    throw error;
+  }
+}
+
+/** What `ticketBranch` names: the checkout's branch and where its ticket's files are. */
+interface TicketBranch {
+  /** The top folder of the work tree: what a proof runs in and the change key measures. */
+  readonly root: string;
+  /** The state root: `root`, or the local folder holding the bundle, lock and page. */
+  readonly state: string;
+  /** The local folder when it is the state root, for `shownPath`; undefined in the work tree. */
+  readonly shownIn: string | undefined;
+  readonly branch: string;
+  readonly issue: number | null;
+  readonly pattern: string;
+  readonly base: string;
+}
+
+/**
+ * The ticket branch of the checkout at `cwd`: the repo root and its state root, the branch, the
+ * issue of a `<branchPrefix><N>-…` branch (null on any other branch), that pattern for messages,
+ * and the ref its change key is measured against (`base`). Both come from the state root's
+ * `.aletha/policy.json`, or from the policy in `policyRoot` when a judge other than the checkout
+ * decides what a ticket branch is (`evidence check` under the gate): a branch must not turn its
+ * own check off by changing its prefix or its base.
  */
 export function ticketBranch(
   cwd: string,
   env: NodeJS.ProcessEnv,
   policyRoot?: string,
-): { root: string; branch: string; issue: number | null; pattern: string; base: string } {
+): TicketBranch {
   const branch = currentBranch(cwd, env);
   const root = repoRoot(cwd);
+  const state = stateOf(root, env);
+  const shownIn = state === root ? undefined : state;
   const { prefix, base } =
     policyRoot === undefined
-      ? policyOf(root)
+      ? policyOf(state, shownPath(DEFAULT_POLICY_PATH, shownIn))
       : policyOf(policyRoot, join(policyRoot, DEFAULT_POLICY_PATH));
   const issue = issueFromBranch(branch, prefix);
-  return { root, branch, issue, pattern: branchPattern(prefix), base };
+  return { root, state, shownIn, branch, issue, pattern: branchPattern(prefix), base };
 }
 
 function entryKind(path: string): "file" | "symlink" | "other" {

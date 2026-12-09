@@ -182,6 +182,20 @@
   `packages/cli/src/evidence/artifacts.ts`) reports a regular file whose real path, relative to the
   repository's, lies in the folder as the state `evidence`, which `fileRefusal` and
   `chapterFileRefusal` refuse with the same fix and `evidence page` refuses at build time too.
+- **Local mode (#925, [local-mode.md](local-mode.md)).** `aletha evidence run|check|rerun|summary|artifacts|page`
+  keep their files under the state root (`stateRoot` of `packages/cli/src/local`, through
+  `ticketBranch` in `packages/cli/src/evidence/repo.ts`): the bundle, its transcripts and
+  `usage.jsonl`, the lock and the page lie at the same relative paths in the local folder when it
+  is the state root, and `evidence.json` keeps its `transcript` values (`.aletha/evidence/<N>/P1.txt`).
+  The branch, the branch prefix (the state root's policy, under the gate the judge's), the change
+  key (the work tree against the policy's `base`) and a proof's working directory are the work
+  tree's. A stored artifact path that starts with `.aletha/` is looked up in the state root, any
+  other in the work tree (`rootOf` in `packages/cli/src/evidence/artifacts.ts`), so the media
+  `aletha drive web` writes to the local folder register and embed. Messages that name a file
+  there (the missing record, a transcript, the page, the lock, an invalid bundle's folder) show
+  its absolute path. Under a local gate the built-in `aletha/evidence` runs in the work tree with
+  the local folder as judge and judges the local folder's bundle. A work tree that holds
+  `.aletha/policy.json` is its own state root: nothing changes there.
 - **Evidence page in CI (#241, V-5).** After the evidence re-run, whose proofs wrote their media
   again at the registered paths, `gate-exec`'s step `Evidence page` runs
   `node packages/cli/src/bin.ts evidence page` (#240) wherever the job runs (pull requests and

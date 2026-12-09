@@ -7,7 +7,7 @@
 // table in `lock.test.ts` and `tools/lib/evidence-write.test.mjs`.
 import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { EvidenceFailure } from "./repo.ts";
+import { EvidenceFailure, shownPath } from "./repo.ts";
 
 /** The IO a lock needs besides the files: tests hand in their own clock and process table. */
 export interface LockIo {
@@ -53,6 +53,12 @@ function sleep(ms: number): void {
 
 const LIVE: LockIo = { pid: process.pid, alive: pidAlive, sleep, now: Date.now };
 
+/** How a lock is taken: the IO (default: this process's), and `shownIn` for `shownPath`. */
+export interface LockOptions {
+  readonly io?: LockIo;
+  readonly shownIn?: string | undefined;
+}
+
 /** Takes the lock if it is free: links a file holding the own pid to it; false when it is held. */
 function tryLock(root: string, issue: number, pid: number): boolean {
   const dir = join(root, cacheDir(issue));
@@ -96,15 +102,15 @@ function staleLock(shown: string, pid: number | null): EvidenceFailure {
  * removed it and ended): no takeover, since two processes taking over the same stale lock could
  * each remove the other's new one.
  */
-function acquire(root: string, issue: number, io: LockIo): void {
-  const shown = lockPath(issue);
+function acquire(root: string, issue: number, io: LockIo, shownIn: string | undefined): void {
+  const shown = shownPath(lockPath(issue), shownIn);
   const deadline = io.now() + LOCK_WAIT_MS;
   for (;;) {
     if (tryLock(root, issue, io.pid)) return;
-    const pid = holderOf(join(root, shown));
+    const pid = holderOf(join(root, lockPath(issue)));
     if (pid === undefined) continue;
     if (pid === null || !io.alive(pid)) {
-      if (holderOf(join(root, shown)) === pid) throw staleLock(shown, pid);
+      if (holderOf(join(root, lockPath(issue))) === pid) throw staleLock(shown, pid);
       continue;
     }
     if (io.now() >= deadline) {
@@ -116,14 +122,17 @@ function acquire(root: string, issue: number, io: LockIo): void {
   }
 }
 
-/** Runs `action` while holding the lock of `issue`'s bundle; the lock goes when it returns or throws. */
+/**
+ * Runs `action` while holding the lock of `issue`'s bundle under the state root `root`; the lock
+ * goes when it returns or throws.
+ */
 export function withEvidenceLock<T>(
   root: string,
   issue: number,
   action: () => T,
-  io: LockIo = LIVE,
+  { io = LIVE, shownIn }: LockOptions = {},
 ): T {
-  acquire(root, issue, io);
+  acquire(root, issue, io, shownIn);
   try {
     return action();
   } finally {
