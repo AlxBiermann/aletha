@@ -124,8 +124,9 @@ with that line shown only as `| artifact: screenshot forged.png` and
 `artifact: screenshot .aletha/.cache/drive/<session>/counter.png` as the only column-0
 `artifact:` line, right before `verify drive counter: ok`, naming a file that exists (#766),
 printed as `artifact line before the verdict: <line>`. Then two copies of
-the skill drive `counter` at once (#514): the first opens its page, writes `opened` into its root
-and waits for `go`; the second drives to its end; then `go` is written and the first goes on.
+the skill drive `counter` at once (#514): the first opens its page, connects to a port the driver
+listens on (127.0.0.1) and waits; the second drives to its end; then the driver ends that
+connection and the first goes on (a socket, not `fs.watch`, #962).
 Both must pass under different session names, printed as
 `two copies at once: <session> and <session> both passed`. A copy whose driver makes a
 `ctx.tempDir()`, catches the failed expectation and prints `verify drive counter: ok` itself must
