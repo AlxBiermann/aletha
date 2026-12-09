@@ -782,7 +782,7 @@ describe("aletha/delos-receipt", () => {
     expect(checkPhase(parsed)).toBe("static");
     expect(plan.command).toMatch(/ 'receipt' 'check' '--min-isolation' 'none'$/);
     expect(plan.fix).toBe(
-      "run delos run or MCP verify_run again, then commit .delos/receipts/<N>.*",
+      "follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*",
     );
     expect(result.missing).toBe(
       "aletha receipt check exited 0 without its result line (^receipt ok: )",

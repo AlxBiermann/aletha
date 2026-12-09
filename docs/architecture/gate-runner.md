@@ -182,7 +182,7 @@
 - **The built-in for the Delos receipt (#881).** `aletha/delos-receipt` runs
   `receipt check --min-isolation <minIsolation>` (`delos-receipt.md`), one more `BUILTINS` entry
   started the same way (static, in full under `--changed`, fail closed on the result line
-  `^receipt ok: `, default fix `run delos run or MCP verify_run again, then commit .delos/receipts/<N>.*`).
+  `^receipt ok: `, default fix `follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*`).
   Its option `minIsolation` (`none`, `process`, `container`, `gvisor` or `microvm`; default
   `none`) is taken only on this `use`, like `dir` and `base` on theirs (`OPTION_OF`). The row
   lives in the protected `.aletha/gate.json`, so an agent cannot lower the level. `receipt check`

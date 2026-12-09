@@ -127,7 +127,7 @@ const BUILTIN_ARGS = {
 /** How often `BUILTINS` occurs in its module: a new use of the table fails here first. */
 const BUILTINS_WORDS = 6;
 /** The sha256 of the table, from `const BUILTINS = {` through its `} satisfies …;` line. */
-const BUILTINS_HASH = "9bd3bed97e37d4923f6a72cefdcda1479fe96a2d0b8db46189393db526cbbd98";
+const BUILTINS_HASH = "bc35474623a38ad9257331b103d7901b1924fb47cf9ee0103d1b9707ec8b0e1f";
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
 const wordCount = (text, word) =>

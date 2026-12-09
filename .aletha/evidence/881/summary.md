@@ -4,7 +4,7 @@ A repository can now make the Delos receipt check (#585) part of its gate with o
 
 ## Changes
 
-- `BUILTINS` in `packages/core/src/gate-config.ts` gains `aletha/delos-receipt`: arguments `receipt check --min-isolation <minIsolation, default none>`, green only with a line starting `receipt ok: `, default fix `run delos run or MCP verify_run again, then commit .delos/receipts/<N>.*`.
+- `BUILTINS` in `packages/core/src/gate-config.ts` gains `aletha/delos-receipt`: arguments `receipt check --min-isolation <minIsolation, default none>`, green only with a line starting `receipt ok: `, default fix `follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*`.
 - New option `minIsolation` (`none`, `process`, `container`, `gvisor`, `microvm`), refused at any other level (`checks.<i>.minIsolation: must be one of …`) and on any other row (`only with use aletha/delos-receipt`).
 - `ISOLATIONS` and `Isolation` move from `delos-receipt.ts` to `gate-config.ts`, which `delos-receipt.ts` already imports; importing the other way would be a module cycle that breaks at load time. The public exports of `@aletha/core` stay the same.
 - `tools/lib/bundle-callers.test.mjs` pins the new entry and the table's new sha256, and allows `receipt check` (it reads the receipt and bundle files and asks git; it loads no code of the tree it judges).

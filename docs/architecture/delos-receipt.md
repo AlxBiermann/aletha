@@ -34,7 +34,7 @@ and is refused on any other row. Like every built-in the row is `static` and run
 `--changed`, so the same check runs in `gate run`, `pre-push`, CI's static job and the stop hook.
 A repository that wants it only at push time puts its id in `stop.skip`. Since the row lives in
 the protected config, an agent cannot lower `minIsolation`. Red, the gate shows the receipt line
-and the fix `run delos run or MCP verify_run again, then commit .delos/receipts/<N>.*`. This
+and the fix `follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*`. This
 repository adds no such row: it runs no Delos and pins no key (#585).
 
 ## What it reads, and from where

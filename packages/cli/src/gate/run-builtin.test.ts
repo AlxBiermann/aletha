@@ -572,7 +572,8 @@ describe("built-ins corrections, skills and codeowners through runGate", SPAWNS,
 });
 
 describe("built-in aletha/delos-receipt through aletha gate run", SPAWNS, () => {
-  const DELOS_FIX = "fix: run delos run or MCP verify_run again, then commit .delos/receipts/<N>.*";
+  const DELOS_FIX =
+    "fix: follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*";
   const run = ["gate", "run", "--config", "gate.json"];
 
   /**

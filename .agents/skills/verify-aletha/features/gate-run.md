@@ -97,7 +97,7 @@ status: verified
   and so is the key on any other row (`checks.<i>.minIsolation: only with use aletha/delos-receipt`).
   Result line `^receipt ok: `; exit 0 without it is red with
   `aletha receipt check exited 0 without its result line (^receipt ok: )`. Default fix:
-  `run delos run or MCP verify_run again, then commit .delos/receipts/<N>.*`. Green off a ticket
+  `follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*`. Green off a ticket
   branch and inside a proof run; red on a ticket branch without a current receipt, its line naming
   the broken rule (`receipt receipt-missing: …`; the rules in `docs/architecture/delos-receipt.md`).
   Pinned in `packages/cli/src/gate/run-builtin.test.ts` and

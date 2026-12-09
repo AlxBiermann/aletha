@@ -197,7 +197,7 @@ const BUILTINS = {
   "aletha/delos-receipt": {
     args: (check) => ["receipt", "check", "--min-isolation", check.minIsolation ?? "none"],
     resultLine: /^receipt ok: /m,
-    fix: "run delos run or MCP verify_run again, then commit .delos/receipts/<N>.*",
+    fix: "follow the fix in the receipt line above; for a new receipt run delos run or MCP verify_run, then commit .delos/receipts/<N>.*",
   },
 } satisfies Record<string, Builtin>;
 
