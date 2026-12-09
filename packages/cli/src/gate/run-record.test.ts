@@ -115,6 +115,19 @@ describe("gate run --record pre-push records a red run in rounds.jsonl", () => {
     expect(existsSync(join(caller, ".aletha"))).toBe(false);
   });
 
+  it("inside a git hook of another repo the judged tree's own ticket gets the line", SLOW, () => {
+    const judged = repo();
+    const caller = repo("bot/9-other");
+    // Git sets GIT_DIR (and with a work tree GIT_WORK_TREE) for every hook it runs.
+    const env = { ...ENV, GIT_DIR: join(caller, ".git"), GIT_WORK_TREE: caller };
+    const args = ["gate", "run", "--config", "red.json", "--root", judged, ...RECORD];
+    const run = runCli(args, { cwd: caller, env });
+    expect(run.status).toBe(1);
+    expect(rounds(judged)).toEqual([PRE_PUSH]);
+    expect(existsSync(join(judged, ".aletha/evidence/9"))).toBe(false);
+    expect(existsSync(join(caller, ".aletha/evidence"))).toBe(false);
+  });
+
   it(
     "a green run, a run without --record and runs off a ticket branch append nothing",
     SLOW,

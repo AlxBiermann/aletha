@@ -22,7 +22,7 @@ none
 
 - The logic lives in `packages/cli/src/gate/run-record.ts`; `run.ts` registers the option and wraps its `runGate` call in `recordedRun`, which refuses a bad `--record` first and records after the run.
 - New fixture `fixtures/gate/record/.aletha/policy.json` (prefix `bot/`), under the Scope's `fixtures/gate/**`.
-- Git is asked with the caller's environment, as `aletha hook stop` does: a caller's `GIT_DIR` would point the branch lookup at that repository.
+- The branch is read without the variables that point git at another repository (`gitEnv`, as the gate's results file does): git sets `GIT_DIR` for every hook, and the line must go to the judged tree's ticket, not the pushing repository's.
 
 ## Untested until merge
 

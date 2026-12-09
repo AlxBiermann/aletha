@@ -303,7 +303,8 @@ status: verified
 - `--record pre-push` (#866, `packages/cli/src/gate/run-record.ts`; `run.ts` only registers the
   option and wraps `runGate` in `recordedRun`): after a red run, when the judged tree (`--root`
   against the working directory, else the working directory) has a ticket branch checked out
-  (`branchPrefix` of that tree's `.aletha/policy.json` + `<N>-…`), the command appends
+  (`branchPrefix` of that tree's `.aletha/policy.json` + `<N>-…`; git asked without `GIT_DIR` and
+  its kin, `gitEnv`, which a git hook sets), the command appends
   `{ "schema": 1, "at": …, "source": "pre-push", "red": [<ids>] }` (`roundsLine`, core) to that
   tree's `.aletha/evidence/<N>/rounds.jsonl`, `red` being `runGate`'s `red`. A green run, a branch
   that is no ticket branch, a detached HEAD and a run without the flag append nothing; a refused
@@ -425,10 +426,16 @@ Last, `--record pre-push`, in a sixth copy of `fixtures/gate/` whose `record/` (
 `.aletha/policy.json`, prefix `bot/`) is made a git repo on ticket branch `bot/7-probe`:
 `red.json --root record --record pre-push` prints exactly the red report with exit 1,
 `green.json` the same way the green one; the driver then prints `record/`'s `rounds.jsonl` and
-asserts it holds one line, `pre-push` with `[always-red]`. `--record later` and, in `record/`,
-`--record pre-push --fix` are refused; `red.json --record pre-push` in the copy, which has no
-policy, prints the red report and `gate: rounds not recorded: .aletha/policy.json is missing`, exit
-1, and the rounds file still holds its one line.
+asserts it holds one line, `pre-push` with `[always-red]`. Refused: `--record later` under
+`--root record`, and, in `record/`, `--record pre-push` with `--fix` and with `--edited`. The red
+run then prints exactly the red report on `main` and on a detached HEAD, and the red report plus
+one `gate: rounds not recorded: …` line with `{}` as the policy and on branch `bot/8-unwritable`
+whose bundle path `.aletha/evidence/8` is a file; after all these the rounds file still holds
+its one line. In the copy itself, no git repo, `red.json --record pre-push` prints the red report
+and `gate: rounds not recorded: .aletha/policy.json is missing`, and, with `record/`'s policy
+copied in, ``gate: rounds not recorded: `git symbolic-ref HEAD` failed: …``, each exit 1.
+`run-record.test.ts` also runs it with `GIT_DIR` and `GIT_WORK_TREE` naming another repository
+on another ticket branch, as inside a git hook: only the judged tree's ticket gets the line.
 
 ## Gotchas
 

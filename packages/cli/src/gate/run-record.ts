@@ -1,7 +1,13 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { RoundsFileError, evidenceRoundsPath, issueFromBranch, roundsLine } from "@aletha/core";
+import {
+  RoundsFileError,
+  evidenceRoundsPath,
+  gitEnv,
+  issueFromBranch,
+  roundsLine,
+} from "@aletha/core";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { GateRefusal } from "./run-config.ts";
 
@@ -36,11 +42,15 @@ function refuseRecord({ record, edited, fix }: RecordFlags): void {
   throw new GateRefusal(`gate: --record and ${clash} exclude each other; such a run is no push`);
 }
 
-/** The checked-out branch of the work tree around `tree`; null for a detached HEAD. */
+/**
+ * The checked-out branch of the work tree around `tree`; null for a detached HEAD. Asked without
+ * the variables that point git elsewhere (`gitEnv`): git sets `GIT_DIR` for every hook it runs,
+ * and the branch must be the judged tree's, not the pushing repository's.
+ */
 function branchOf(tree: string, env: NodeJS.ProcessEnv): string | null {
   const result = spawnSync("git", ["symbolic-ref", "--quiet", "--short", "HEAD"], {
     cwd: tree,
-    env,
+    env: gitEnv(env),
     encoding: "utf8",
   });
   if (result.status === 0) return result.stdout.trim();
