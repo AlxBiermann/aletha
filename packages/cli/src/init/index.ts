@@ -18,9 +18,10 @@ function print(code: number, out: readonly string[], err: readonly string[]): vo
  * `aletha init` (J1): sets a repository up for Aletha: the generator skill, the harnesses' stop
  * hooks, the first policy and gate with the guardrails in baseline mode, the gate workflow and a
  * short `AGENTS.md`. Every path is planned before the first is written, and nothing that exists is
- * overwritten. With `--local` it sets the repository up in its local folder instead and changes
- * nothing in the repository (`local/run.ts`). The subcommand `detect [--root <dir>]` names what
- * the setup starts from and writes nothing.
+ * overwritten. With `--local` it sets the repository up in its local folder instead, changes
+ * nothing in the repository, and wires the harnesses' user-level hooks and the pointer skill
+ * `aletha-local` (`local/run.ts`). The subcommand `detect [--root <dir>]` names what the setup
+ * starts from and writes nothing.
  */
 export function initCommand(): Command {
   const init = new Command("init")
@@ -30,7 +31,7 @@ export function initCommand(): Command {
     .option("--root <dir>", "the repository's root folder (default: the working directory)")
     .option(
       "--harness <names>",
-      "the harnesses to wire, separated by commas: claude, omp, cursor, codex (default: the detected ones)",
+      "the harnesses to wire, separated by commas: claude, omp, cursor, codex (default: the detected ones; with --local the user-level hooks and skills of the harnesses whose user-level folder exists)",
     )
     .option(
       "--repo <owner/repo>",

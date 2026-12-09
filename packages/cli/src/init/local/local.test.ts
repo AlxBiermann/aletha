@@ -73,11 +73,14 @@ interface Repo {
   /** The local folder the rule names: `<home>/app-<8 hex of the common dir>`. */
   readonly folder: string;
   readonly env: NodeJS.ProcessEnv;
+  /** The user's home folder: empty, so no harness is wired by default. */
+  readonly user: string;
 }
 
 /**
  * A git work tree `app` in a folder of its own: the vite-react reference fixture without its
- * install, one commit on `main`, no remote; `ALETHA_HOME` a folder that does not exist yet.
+ * install, one commit on `main`, no remote; `ALETHA_HOME` a folder that does not exist yet, and an
+ * empty user home folder.
  */
 function repo(name: string): Repo {
   const tree = join(SCRATCH, name, "app");
@@ -90,7 +93,10 @@ function repo(name: string): Repo {
   git(tree, "commit", "-q", "-m", "base");
   const home = join(SCRATCH, name, "home");
   const hash = createHash("sha256").update(join(tree, ".git")).digest("hex").slice(0, 8);
-  return { tree, home, folder: join(home, `app-${hash}`), env: { ...ENV, ALETHA_HOME: home } };
+  const user = join(SCRATCH, name, "user");
+  mkdirSync(user);
+  const env = { ...ENV, ALETHA_HOME: home };
+  return { tree, home, folder: join(home, `app-${hash}`), env, user };
 }
 
 /** Every path of the work tree with its text, `.git/config` included, other `.git` entries not. */
@@ -118,8 +124,8 @@ function contents(folder: string): string {
   return JSON.stringify(paths.map((path) => [path, readdirOrText(join(folder, path))]));
 }
 
-function init({ tree, env }: Repo, options: LocalInitOptions = {}) {
-  return runInitLocal({ root: tree, cli: "aletha", ...options }, { env });
+function init({ tree, env, user }: Repo, options: LocalInitOptions = {}) {
+  return runInitLocal({ root: tree, cli: "aletha", ...options }, { env, home: user });
 }
 
 describe("aletha init --local on a reference fixture", SPAWNS, () => {
@@ -191,7 +197,9 @@ describe("aletha init --local on a reference fixture", SPAWNS, () => {
     const next = out.slice(out.indexOf("next:") + 1);
     expect(next).toContain("   claude: node /opt/aletha.ts hook stop --harness claude --local");
     expect(next).toContain("   claude: node /opt/aletha.ts hook edit --harness claude --local");
-    expect(next).toContain("   cursor: node /opt/aletha.ts hook stop --harness cursor --local");
+    expect(next).toContain(
+      '   cursor: cd "$CURSOR_PROJECT_DIR" && node /opt/aletha.ts hook stop --harness cursor --local',
+    );
     expect(next.some((line) => line.includes("hook edit --harness cursor"))).toBe(false);
     expect(next).toContain(
       `   node /opt/aletha.ts verify lint ${at.folder}/.agents/skills/verify-<app> --require-verified`,
@@ -221,13 +229,12 @@ describe("aletha init --local refuses, and nothing is written", SPAWNS, () => {
     refused(at, {}, /^init: this repository keeps its Aletha files in its work tree/m);
   });
 
-  it("--repo and --harness", () => {
-    const at = repo("options");
-    refused(
-      at,
-      { repo: "acme/app", harness: "claude" },
-      /^init: --repo: [\s\S]*^init: --harness: /m,
-    );
+  it("--repo", () => {
+    refused(repo("options"), { repo: "acme/app" }, /^init: --repo: /m);
+  });
+
+  it("a --harness name that is no harness", () => {
+    refused(repo("harness"), { harness: "claude,vim" }, /^init: --harness: "vim" is no harness/m);
   });
 
   it("a --cli of two lines", () => {
