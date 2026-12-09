@@ -103,6 +103,15 @@ describe("initialPolicy", () => {
     expect(protectedFiles(free, policy.protectedPaths)).toEqual([]);
   });
 
+  it("protects angular.json at the root and in a workspace package, and leaves the app's source to the agent", () => {
+    const steering = ["angular.json", "apps/web/angular.json"];
+    expect(protectedFiles(steering, policy.protectedPaths).map(({ file }) => file)).toEqual(
+      steering,
+    );
+    const free = ["src/app/app.component.ts", "src/app/app.component.html", "angular.json.bak"];
+    expect(protectedFiles(free, policy.protectedPaths)).toEqual([]);
+  });
+
   it("protects the build files, lockfiles and lint and compiler config of Maven, Gradle, Cargo, Python, Composer and Go", () => {
     const steering = [
       "pom.xml",
