@@ -1,0 +1,104 @@
+id: python/no-comments
+valid:
+  - |
+    #!/usr/bin/env python
+    # -*- coding: utf-8 -*-
+    x = 1
+  - |
+    # vim: set fileencoding=latin-1 :
+    x = 1
+  - |
+    #!/usr/bin/env python
+    x = 1
+  - |
+    """A docstring is a string, not a comment."""
+    x = "# neither is this"
+  - |
+    #!/usr/bin/env python
+    """A module docstring after the shebang."""
+    class A:
+        """A class docstring."""
+        def f(self):
+            """A function docstring."""
+            return "".join(["a", "b"])
+  - |
+    if TYPE_CHECKING:
+        import os
+    else:
+        @decorate
+        class B:
+            """A decorated class docstring inside an if."""
+            async def g(self):
+                """An async method docstring."""
+                def inner():
+                    r"""A nested function docstring."""
+invalid:
+  - |
+    x = 1
+    # a comment
+  - |
+    x = 1  # noqa: E501
+  - |
+    import os  # type: ignore
+  - |
+    # hello
+    #!/usr/bin/env python
+  - |
+    x = 1  # coding: utf-8
+  - |
+    x = 1
+    # -*- coding: utf-8 -*-
+  - |
+    #!/usr/bin/env python
+    # -*- coding: utf-8 -*-
+    # coding: latin-1
+  - |
+    class A:
+        #!/usr/bin/env python
+        x = 1
+  - |
+    def f():
+        # coding: utf-8
+        return 1
+  - |
+    def f():
+        x = 1
+        "a string used as a comment"
+        return x
+  - |
+    x = 1
+    """An attribute docstring is a comment too."""
+  - |
+    def f():
+        return 1
+        "unreachable" "note"
+  - |
+    if x:
+        "note"
+  - |
+    if x:
+        pass
+    else:
+        "note"
+  - |
+    for item in items:
+        "note"
+        print(item)
+  - |
+    while x:
+        "note"
+        x -= 1
+  - |
+    with open("f") as f:
+        "note"
+  - |
+    try:
+        "note"
+        run()
+    except ValueError:
+        pass
+  - |
+    try:
+        run()
+    except ValueError:
+        "note"
