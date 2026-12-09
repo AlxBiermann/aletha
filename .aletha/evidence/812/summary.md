@@ -59,6 +59,12 @@ none
   zone.js, so the choice is visible in the source.
 - Build plus smoke took about 1.3 s locally, far within the 60 s timeout; the browser drive ran
   locally on 2026-12-09 and is recorded by the feature map's `last_verified`.
+- `fixtures (angular)` was green on this PR in 36 s on Node.js 24.22.3 (install 4.6 s, 231
+  packages on Linux; smoke 3.4 s with a 1.7 s build, ending `smoke ok: angular`):
+  https://github.com/AlxBiermann/aletha/actions/runs/48192311876/job/147923092017.
+  `audit (angular)` was green in 26 s:
+  https://github.com/AlxBiermann/aletha/actions/runs/48192311876/job/147923091882. Neither is a
+  required check.
 
 ## Untested until merge
 
