@@ -244,6 +244,41 @@ describe("aletha init --local refuses, and nothing is written", SPAWNS, () => {
     ]);
   });
 
+  it("an ALETHA_HOME inside the work tree", () => {
+    const at = repo("inside");
+    const home = join(at.tree, ".home");
+    const result = runInitLocal({ root: at.tree }, { env: { ...ENV, ALETHA_HOME: home } });
+    expect(result.code).toBe(1);
+    expect(result.err[0]).toMatch(/^init: the local folder .* lies inside the work tree/);
+    expect(existsSync(home)).toBe(false);
+    expect(git(at.tree, "status", "--porcelain")).toBe("");
+  });
+
+  it("a --root outside any git work tree", () => {
+    const outside = join(SCRATCH, "outside");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "package.json"), "{}\n");
+    const home = join(SCRATCH, "outside-home");
+    const result = runInitLocal({ root: outside }, { env: { ...ENV, ALETHA_HOME: home } });
+    expect(result.code).toBe(1);
+    expect(result.err).toEqual([
+      `init: not in a git work tree: ${outside}`,
+      "init: nothing was written",
+    ]);
+    expect(existsSync(home)).toBe(false);
+  });
+
+  it("--base without --local", () => {
+    const at = repo("base-alone");
+    const result = runCli(["init", "--base", "refs/heads/main"], { cwd: at.tree, env: at.env });
+    expect(result.status).toBe(1);
+    expect(result.output).toBe(
+      "init: --base: only with --local, which writes a policy with a base\n",
+    );
+    expect(git(at.tree, "status", "--porcelain")).toBe("");
+    expect(existsSync(at.home)).toBe(false);
+  });
+
   it("a --root that is a subfolder of the work tree", () => {
     const at = repo("subfolder");
     writeFileSync(join(at.tree, "src/package.json"), "{}\n");

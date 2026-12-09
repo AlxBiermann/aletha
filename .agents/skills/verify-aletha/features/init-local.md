@@ -38,7 +38,7 @@ status: verified
   exit 1, with nothing created, `ALETHA_HOME` included: a work tree that holds
   `.aletha/policy.json` (it keeps its Aletha files in its work tree); `--repo` or `--harness`; a
   `--cli` `isCliLine` refuses; a `--root` that is not the top folder of a git work tree, or not in
-  one; a relative `ALETHA_HOME`; a `--base` that is no full ref name; a detached `HEAD` without
+  one; a relative `ALETHA_HOME`; an `ALETHA_HOME` that puts the local folder inside the work tree; a `--base` that is no full ref name; a detached `HEAD` without
   `origin/HEAD` (naming `--base`). What the detection refuses is refused before, without
   detection lines. `--base` without `--local` is refused.
 - The next steps: for each harness of `STOP_HOOK_HARNESSES` the command lines to add to its
@@ -58,10 +58,11 @@ The user sees the detection, the local folder, four `created:` lines and what to
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs init-local`. For each reference fixture
 (`vite-react`, `next`, `electron`) it makes a temp git repository of the fixture without
 `node_modules`, `dist` and `.next` (one commit on `main`, no remote) and a temp `ALETHA_HOME`, and
-asserts: `init --local --cli "node BIN"` prints `local folder:` with the folder the key rule names,
+asserts: before the run `local path` names no local folder (exit 1, naming the folder);
+`init --local --cli "node BIN"` prints `local folder:` with the folder the key rule names,
 the four `created:` lines and `init: 4 created, 0 updated, 0 kept`, and the hook and gate next
 steps; `git status --porcelain` stays empty and `.git/config` unchanged; the policy is the local
-tracker on `refs/heads/main` without `board`; `local path` prints the folder; `gate run --only
+tracker on `refs/heads/main` without `board`; `local path` now prints the folder (exit 0); `gate run --only
 skills,corrections` is green in the work tree; `gate run --only feature-map` is red with the row's
 fix naming the `create-verification-skill` skill; a second run reports four `kept:` lines and
 `init: 0 created, 0 updated, 4 kept`, the repository still untouched. The refusals, the three base

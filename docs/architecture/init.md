@@ -249,7 +249,8 @@ repository: its work tree and `.git/config` stay byte for byte as they were. The
    `init: nothing was written`, exit 1, `ALETHA_HOME` not created: a work tree that holds
    `.aletha/policy.json` (it keeps its Aletha files in its work tree); `--repo` or `--harness`;
    a `--cli` `isCliLine` refuses; a `--root` that is not the top folder of a git work tree (the
-   key needs the git common dir); a relative `ALETHA_HOME`; a `--base` that is no full ref name;
+   key needs the git common dir); a relative `ALETHA_HOME`, or one that puts the local folder inside
+   the work tree; a `--base` that is no full ref name;
    a detached `HEAD` without `origin/HEAD`, naming `--base`. `--base` without `--local` is
    refused too.
 3. **Inputs.** `cli`: `--cli`, else `aletha`: the manifest is not changed, so no package-manager

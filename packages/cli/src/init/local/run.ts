@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
 import { detectRepo, detectionLines } from "@aletha/core";
 import { LocalError, localFolder, workTreeTop } from "../../local/index.ts";
 import type { LocalOptions } from "../../local/index.ts";
@@ -27,6 +27,28 @@ const NOTHING_WRITTEN = "init: nothing was written";
 interface Target {
   readonly folder: string;
   readonly base: string;
+}
+
+/**
+ * `path` with every folder that exists resolved to its real path, the rest appended as it is: the
+ * local folder need not exist yet.
+ */
+function realPathOf(path: string): string {
+  const rest: string[] = [];
+  let existing = path;
+  while (!existsSync(existing) && dirname(existing) !== existing) {
+    rest.unshift(basename(existing));
+    existing = dirname(existing);
+  }
+  return join(realpathSync(existing), ...rest);
+}
+
+/** Why the local folder `folder` cannot be used for the work tree `top`: it lies inside it. */
+function insideProblem(top: string, folder: string): string | null {
+  const real = realPathOf(folder);
+  const tree = realpathSync(top);
+  if (real !== tree && !real.startsWith(`${tree}${sep}`)) return null;
+  return `the local folder ${folder} lies inside the work tree, which init --local leaves unchanged: set ALETHA_HOME to an absolute path outside ${top}`;
 }
 
 /** The problems of options that `init --local` does not take. */
@@ -71,6 +93,8 @@ function target(
       };
     }
     const folder = localFolder(top, local);
+    const inside = insideProblem(top, folder);
+    if (inside !== null) return { problems: [inside] };
     const resolved = resolveBase(top, base, local.env ?? process.env);
     return "problem" in resolved ? { problems: [resolved.problem] } : { folder, ...resolved };
   } catch (error) {

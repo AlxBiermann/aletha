@@ -96,6 +96,15 @@ function driveReference(name) {
   const folder = join(home, `app-${hash.slice(0, 8)}`);
   const run = { cwd: tree, home };
   expect({
+    label: `${name}: before init --local, local path names no local folder`,
+    args: ["local", "path"],
+    ...run,
+    exit: 1,
+    includes: [
+      `local: this repository has no local folder (${folder}); create it with aletha init --local\n`,
+    ],
+  });
+  expect({
     label: `${name}: init --local sets the local folder up`,
     args: ["init", "--local", "--cli", CLI],
     ...run,
@@ -117,7 +126,7 @@ function driveReference(name) {
     throw new DriveFailure(`${name}: the local policy is not the local tracker on refs/heads/main`);
   }
   expect({
-    label: `${name}: local path prints the local folder`,
+    label: `${name}: after init --local, local path prints the local folder`,
     args: ["local", "path"],
     ...run,
     exit: 0,
