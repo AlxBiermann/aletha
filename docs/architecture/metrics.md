@@ -2,7 +2,8 @@
 
 K-2 (#22). Every K-2 number is aggregated from one table: one row per merged change, read from
 git alone by `aletha metrics changes [--ref <ref>] [--github <file>] [--format text|csv]` (core:
-`packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
+`packages/core/src/metrics.ts`, its text output `metrics-changes-text.ts`, pure; git reads:
+`packages/cli/src/metrics/`). It works offline
 and in any full clone. `aletha metrics summary` (below) aggregates it into daily rows;
 `aletha metrics fetch` ([GitHub snapshot](metrics-github-snapshot.md)) writes the GitHub snapshot that `--github` reads (flake rate,
 lead time and CI minutes: [Flake rate](metrics-flake-rate.md), [Lead time](metrics-lead-time.md), [CI minutes](metrics-ci-minutes.md)). The workflow `metrics` runs them once a day on `main` and keeps
@@ -45,12 +46,26 @@ the CSVs as artifacts ([Daily metrics run](metrics-daily-run.md)).
   `tokens: <k> of <n> changes, <sum> tokens, <cost> USD` (or why the cost or every token count is
   missing). A usage file holds every session of its ticket so far, so a later commit that
   modifies the same bundle (a second PR for the ticket, a re-land) counts those sessions again.
+- **Rounds** ([Break rate](break-rate.md), #864): from the rounds files (`rounds.jsonl`, up to
+  16 MiB each) of the passing bundles the commit adds or modifies, read at the commit, summed
+  over every line of every file. `stop_red_rounds`: the stop lines with verdict `red` or
+  `handoff`; `test_red_runs`: the lines of either source (stop or pre-push) whose `red` holds the
+  check id `test`, the id `aletha init` gives the test suite (the stop hook of this repo skips it,
+  so these come from `gate run --record pre-push`); `handoff`: the stop lines with verdict
+  `handoff`. A change without a rounds file, or whose only one is invalid (`parseRoundsFile`
+  refuses it: one bad line voids the whole file), empty or larger, has all three empty, never
+  zero; a file holding only green stops gives zeros. The text adds `red_rounds=<n> test_red=<n>`
+  to a change line that has rounds, and after the tokens line
+  `rounds: <k> of <n> changes, <r> red stop rounds, <t> red test runs, <h> hand-overs` (`kind`
+  `change` only), or `not measured: rounds (no change has a valid rounds file in a passing bundle)`.
+  A rounds file holds every round of its ticket so far, so a later commit that modifies the same
+  bundle counts those rounds again, as for tokens.
 
 CSV contract (RFC 4180: comma separator, LF line ends, a field quoted only when it holds a comma, a
 quote or a line break; header first, rows in merge order). Columns are never renamed, reordered
 or removed, only appended; an empty cell means "not measured", never zero:
 
-    merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd
+    merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd,stop_red_rounds,test_red_runs,handoff
 
 Git cannot fill `started_at`, `opened_at`, `lead_time_hours`, `ci_runs`, `ci_flaky_runs` and
 `ci_minutes`: they need the GitHub API (a squash merge leaves no branch commits on `main`; CI runs
@@ -62,7 +77,7 @@ CI-minutes totals. Without it the output is as without a snapshot.
 
 Safety and determinism: the command runs only reading git commands (`rev-parse`, `config`, one
 `log`, then per changed bundle one `ls-tree` and one `cat-file blob`, and for a passing bundle
-with a usage file a second `cat-file blob`) with the pager, replace
+one more `cat-file blob` for each of its usage and rounds files) with the pager, replace
 objects, signature display, external diff, textconv, fsmonitor and lazy fetch
 (`GIT_NO_LAZY_FETCH=1`) off, so it stays offline and no config of the repository it reads can
 start a program. Dates are UTC, independent of locale and time zone. A shallow clone is refused
