@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 955,
+  "hash": "c42a3945e019150b5f0c167c75d820d1df90497afafd0f32b0eafd2fcba76413",
+  "criteria": "- [ ] **P1** Stage 0 refuses a stray entry at either root and accepts ticket folders and receipt pairs: `pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs -t \"unkeyed root\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

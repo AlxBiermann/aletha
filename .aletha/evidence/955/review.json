@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 955,
+  "reviewer": "omp task Review915",
+  "changedHash": "7dc0f3605d11a5864a82216c5762fa376d2ad1586f4094ff74e0c4e3a60aa1d0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/955/summary.md",
+      "line": null,
+      "summary": "The summary says a stray 'turns the gate's evidence check red', but the gate row `evidence` runs `aletha/evidence` from tools/vendor/aletha.mjs, which was last refreshed at #900 and lacks the #915 rule, and the Stage 0 row proof-rules ignores readBundle's errors (with a .DS_Store at the evidence root the vendored check printed only its stale line and proof-rules passed); state that only tools/evidence.mjs run/rerun/rerun --check/summary and ticket.mjs coverage refuse, and name the vendor refresh as an After-merge step or ticket, or refresh the vendor in this PR.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/evidence.md",
+      "line": 88,
+      "summary": "The text says Stage 0's readBundle covers 'the gate's evidence check', which is false because that check is the vendored product; name only tools/evidence.mjs and ticket.mjs coverage.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/review.mjs",
+      "line": 55,
+      "summary": "recordedKeys reads `bundle?.runs`, so a stray silently drops every run's changeHash ([] with .DS_Store, one key without) and ship-merge's mergeKeepsKey(…, []) then holds trivially; make recordedKeys fail closed when readBundle reports errors.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/unkeyed-roots.test.ts",
+      "line": 72,
+      "summary": "Both parity cases run without evidence.json, so neither the 'strays before the bundle's own errors' order nor the both-roots-absent case is compared across the two readers; add a parity case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/catch-up.mjs",
+      "line": 143,
+      "summary": "keyKeptByMerge keeps only the first line of recordedKeys' new error and calls it a failed trial merge ('ship: the trial merge of origin/main failed (the evidence bundle of #955 is invalid:); …'), so the stray and its `rm` appear only later, in the rerun's refusal; put the first error line in the message, or let the invalid-bundle error through as its own refusal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/keep-current.mjs",
+      "line": 276,
+      "summary": "recordedKeysAt says it is a twin of recordedKeys that 'changes together', but it still drops the runs' keys when the bundle blob can't be read, while recordedKeys now throws; make it fail closed too (throw, so keptByTrialMerge returns false), or reword the comment.",
+      "resolution": "fixed"
+    }
+  ]
+}
