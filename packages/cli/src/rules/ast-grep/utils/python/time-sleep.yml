@@ -1,0 +1,66 @@
+id: python/time-sleep
+language: python
+rule:
+  any:
+    - kind: attribute
+      all:
+        - has: { field: attribute, regex: "^sleep$" }
+        - has:
+            field: object
+            kind: identifier
+            any:
+              - regex: "^time$"
+              - all:
+                  - pattern: $TIME_SLEEP_MODULE
+                  - inside:
+                      kind: module
+                      stopBy: end
+                      has:
+                        stopBy: end
+                        kind: aliased_import
+                        all:
+                          - inside: { kind: import_statement }
+                          - has: { field: name, regex: "^time$" }
+                          - has: { field: alias, pattern: $TIME_SLEEP_MODULE }
+    - kind: identifier
+      not:
+        any:
+          - inside: { kind: import_from_statement, stopBy: end }
+          - inside: { kind: import_statement, stopBy: end }
+          - inside: { kind: attribute, field: attribute }
+          - inside: { kind: keyword_argument, field: name }
+      any:
+        - all:
+            - pattern: $TIME_SLEEP_NAME
+            - inside:
+                kind: module
+                stopBy: end
+                has:
+                  stopBy: end
+                  kind: import_from_statement
+                  all:
+                    - has: { field: module_name, regex: "^time$" }
+                    - any:
+                        - has:
+                            {
+                              kind: dotted_name,
+                              not: { nthChild: 1 },
+                              regex: "^sleep$",
+                              pattern: $TIME_SLEEP_NAME,
+                            }
+                        - has:
+                            kind: aliased_import
+                            all:
+                              - has: { field: name, regex: "^sleep$" }
+                              - has: { field: alias, pattern: $TIME_SLEEP_NAME }
+        - all:
+            - regex: "^sleep$"
+            - inside:
+                kind: module
+                stopBy: end
+                has:
+                  stopBy: end
+                  kind: import_from_statement
+                  all:
+                    - has: { field: module_name, regex: "^time$" }
+                    - has: { kind: wildcard_import }

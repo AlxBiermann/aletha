@@ -6,6 +6,7 @@ import {
   PolicyError,
   LINT_PRESET_ROWS,
   RATCHET_ESLINT_CONFIG_PATH,
+  configRowChecks,
   hasEditHook,
   initialGateConfig,
   initialPolicy,
@@ -71,12 +72,16 @@ export function lintPresets({ detection }: InitInputs): LintPreset[] {
 
 /**
  * What `initialGateConfig` is given: each detected build tool's row and its preset's SARIF step,
- * and on a root with `package.json` the script rows and ESLint. A tool whose lockfile has a rival
- * gets neither: which one stays is a next step (`rivalsStep`).
+ * then the rows of the tools the root configures (`configRowChecks`), and on a root with
+ * `package.json` the script rows and ESLint. A tool whose lockfile has a rival gets none of them:
+ * which one stays is a next step (`rivalsStep`).
  */
 function gateInput(inputs: InitInputs): InitialGateInput {
-  const { cli, javascript, detection } = inputs;
-  const buildChecks = detection.buildTools.flatMap(({ check, rival }) => (rival ? [] : [check]));
+  const { cli, javascript, detection, rootEntries } = inputs;
+  const buildChecks = [
+    ...detection.buildTools.flatMap(({ check, rival }) => (rival ? [] : [check])),
+    ...configRowChecks(detection.buildTools, rootEntries),
+  ];
   const sarifSteps = lintPresets(inputs).map(({ step }) => step);
   if (javascript === null) return { cli, typescript: false, buildChecks, sarifSteps };
   const { scripts, eslint, typescript } = javascript;

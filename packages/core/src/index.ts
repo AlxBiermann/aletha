@@ -30,6 +30,7 @@ export type { MeasuredValues, UnreadableValue, ValueChange } from "./baseline-va
 export { admitAddedCounts, admitAddedValues, configAdded } from "./baseline-admit.ts";
 export type { AdmittedValues, LintReport } from "./baseline-admit.ts";
 export * from "./sarif.ts";
+export * from "./message-contract.ts";
 export { CONTEXT_LINES, changeKey, fileHunks, staleReason } from "./change-key.ts";
 export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
@@ -58,6 +59,7 @@ export { gitEnv } from "./git-env.ts";
 export * from "./init-gate.ts";
 export type { SarifStep } from "./init-sarif-step.ts";
 export * from "./lint-preset-rows.ts";
+export { configRowChecks } from "./config-rows.ts";
 export {
   CORRECTIONS_PATH,
   CorrectionError,
@@ -170,6 +172,7 @@ export {
   evidenceUsagePath,
   USAGE_FILE,
   ROUNDS_FILE,
+  isKeyed,
   isProofId,
   issueFromBranch,
   outputPatternError,

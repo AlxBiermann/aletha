@@ -25,7 +25,9 @@ status: verified
   the one Stage 0's
   `changeKey` (`tools/lib/change-key.mjs`, #263) computes on the same checkout (#192): every file
   the branch changes against its merge base with `refs/remotes/origin/main` (committed or not,
-  untracked included, `.aletha/evidence/` excluded), a text file by its hunks with 3 lines of
+  untracked included, `.aletha/evidence/` and `.delos/receipts/` excluded, `isKeyed`, #869; Stage 0
+  excludes `.delos/receipts/` only from #871 on, and the rest of `.delos/` counts), a text file by
+  its hunks with 3 lines of
   context and the place each sits at, an added, deleted, binary or symlinked file by its whole
   sides, a submodule by `160000` and its commit (in the working tree the checked-out one, else the
   index's gitlink, as a merged tree holds it, #430). Pure hashing in

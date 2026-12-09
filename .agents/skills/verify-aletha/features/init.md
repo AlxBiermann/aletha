@@ -156,6 +156,12 @@ status: verified
   no ruff step or config; a next step names both files with their tools (delete the
   stale one, then add the remaining tool's row) and both candidate rows,
   `{"id":"pytest","run":"poetry run pytest"}` and `{"id":"pytest","run":"uv run pytest"}`.
+- A Python root (uv, Poetry, pip; rivals excepted) with `mypy.ini` or `.mypy.ini` at the root
+  gets a `mypy` row (#804), phase `exec`, right after its build tool's row: `uv run --no-sync mypy --no-incremental .`
+  (`poetry run mypy --no-incremental .`, `python -I -m mypy --no-incremental .`), its `fix` naming
+  the pinned install (``install mypy with `uv add --dev mypy` (pinned in `uv.lock`), then `uv sync` ``;
+  Poetry `poetry add --group dev mypy`; pip a line `mypy==<version>` in `requirements.txt`). A
+  `[tool.mypy]` table in `pyproject.toml` or `setup.cfg` is not seen by names and gets no row.
 - A folder with no manifest at all is refused with the detection's line, which names every
   manifest init sets up:
   `init: no manifest init knows at the root: init reads package.json, pom.xml, …; run it in the folder that holds one`.
@@ -265,7 +271,14 @@ starting with the golangci-lint step above, judging `.aletha/.cache/ratchet-gola
 admitting only on `.aletha/ratchet go.mod go.sum`, without `edit`, and its fix and the baseline
 next step naming the `go get -tool` install. The drive installs no Go;
 `packages/cli/src/init/lint-presets.test.ts` judges logs golangci-lint wrote
-(`fixtures/sarif/golangci-lint/`).
+(`fixtures/sarif/golangci-lint/`). Between the mixed Python root and the Go roots, three roots
+with the harness codex: a uv root with `.mypy.ini` (rows `pytest=uv run pytest`,
+`mypy=uv run --no-sync mypy --no-incremental .`, `ratchet (static)`), a pip root with
+`requirements.txt` and `mypy.ini` (`pytest=python -m pytest`,
+`mypy=python -I -m mypy --no-incremental .`, `ratchet (static)`), each `mypy` row without
+`phase` and its fix naming the install, and a uv root whose `pyproject.toml` holds only
+`[tool.mypy]` (`pytest=uv run pytest`, `ratchet (static)`, no `mypy`). The drive installs no
+mypy.
 
 ## Gotchas
 
