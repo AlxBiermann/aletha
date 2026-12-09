@@ -1,0 +1,1 @@
+policy ok: fixtures/policy/cases/valid/tracker-local-without-board.json

@@ -1,0 +1,2 @@
+policy invalid: fixtures/policy/cases/invalid/board--missing-without-local-tracker.json
+  board: required unless tracker.adapter is "local"

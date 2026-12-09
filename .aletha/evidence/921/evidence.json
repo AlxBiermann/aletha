@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 921,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The product reader accepts and refuses the shared cases",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/policy/policy-cases.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/921/P1.txt",
+      "sourceHash": "92cd9a45df782c4730a82eaa36c4fcdbf4b70e68d8736b15c95b621f848eeaec",
+      "changeHash": "d4f55de13122aea7dcb04accaaa50ef5ee6cd236123d63f03e5f68d6ef3c3ddd"
+    },
+    {
+      "id": "P2",
+      "claim": "Stage 0's reader agrees on the same cases",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/policy.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/921/P2.txt",
+      "sourceHash": "92cd9a45df782c4730a82eaa36c4fcdbf4b70e68d8736b15c95b621f848eeaec",
+      "changeHash": "d4f55de13122aea7dcb04accaaa50ef5ee6cd236123d63f03e5f68d6ef3c3ddd"
+    },
+    {
+      "id": "P3",
+      "claim": "A local policy without board is valid",
+      "command": "node packages/cli/src/bin.ts policy check fixtures/policy/cases/valid/tracker-local-without-board.json",
+      "expectExit": 0,
+      "expectOutput": "^policy ok: ",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/921/P3.txt",
+      "sourceHash": "92cd9a45df782c4730a82eaa36c4fcdbf4b70e68d8736b15c95b621f848eeaec",
+      "changeHash": "d4f55de13122aea7dcb04accaaa50ef5ee6cd236123d63f03e5f68d6ef3c3ddd"
+    },
+    {
+      "id": "P4",
+      "claim": "A policy without board and without the local tracker is refused on that key",
+      "command": "node packages/cli/src/bin.ts policy check fixtures/policy/cases/invalid/board--missing-without-local-tracker.json",
+      "expectExit": 1,
+      "expectOutput": "board: ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/921/P4.txt",
+      "sourceHash": "92cd9a45df782c4730a82eaa36c4fcdbf4b70e68d8736b15c95b621f848eeaec",
+      "changeHash": "d4f55de13122aea7dcb04accaaa50ef5ee6cd236123d63f03e5f68d6ef3c3ddd"
+    },
+    {
+      "id": "P5",
+      "claim": "A base that is no full ref is refused on that key",
+      "command": "node packages/cli/src/bin.ts policy check fixtures/policy/cases/invalid/base--not-a-full-ref.json",
+      "expectExit": 1,
+      "expectOutput": "base: ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/921/P5.txt",
+      "sourceHash": "92cd9a45df782c4730a82eaa36c4fcdbf4b70e68d8736b15c95b621f848eeaec",
+      "changeHash": "d4f55de13122aea7dcb04accaaa50ef5ee6cd236123d63f03e5f68d6ef3c3ddd"
+    },
+    {
+      "id": "P6",
+      "claim": "The ticket tools refuse the local tracker by name",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker -t local",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/921/P6.txt",
+      "sourceHash": "92cd9a45df782c4730a82eaa36c4fcdbf4b70e68d8736b15c95b621f848eeaec",
+      "changeHash": "d4f55de13122aea7dcb04accaaa50ef5ee6cd236123d63f03e5f68d6ef3c3ddd"
+    },
+    {
+      "id": "P7",
+      "claim": "The features whose maps cover the changed files are driven",
+      "command": "for f in evidence gate-codeowners gate-protected-paths policy-check correct; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive correct: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/921/P7.txt",
+      "sourceHash": "92cd9a45df782c4730a82eaa36c4fcdbf4b70e68d8736b15c95b621f848eeaec",
+      "changeHash": "d4f55de13122aea7dcb04accaaa50ef5ee6cd236123d63f03e5f68d6ef3c3ddd"
+    },
+    {
+      "id": "P8",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/921/P8.txt",
+      "sourceHash": "92cd9a45df782c4730a82eaa36c4fcdbf4b70e68d8736b15c95b621f848eeaec",
+      "changeHash": "d4f55de13122aea7dcb04accaaa50ef5ee6cd236123d63f03e5f68d6ef3c3ddd"
+    }
+  ]
+}
