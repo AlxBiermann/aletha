@@ -17,6 +17,8 @@ none
 
 Until #871 lands, the product's key and Stage 0's key differ on a branch that changes a file under `.delos/receipts/`. No branch of this repository does, so the parity test `packages/cli/src/evidence/change-key.test.ts` stays unchanged and the new cases live in `packages/cli/src/evidence/unkeyed-roots.test.ts`.
 
+Scope gained `packages/core/src/delos-receipt.ts` after the review: the receipt check now reads its folder from the same constant `DELOS_RECEIPTS_ROOT` the key exclusion uses, so `.delos/receipts/` is written once.
+
 ## Untested until merge
 
 none

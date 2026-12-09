@@ -25,6 +25,9 @@ export const EVIDENCE_ROOT = ".aletha/evidence/";
  */
 export const EVIDENCE_ROOTS: readonly string[] = [EVIDENCE_ROOT, ".trellis/evidence/"];
 
+/** Repo-relative POSIX folder of the Delos receipts (#585), with a trailing slash. */
+export const DELOS_RECEIPTS_ROOT = ".delos/receipts/";
+
 /**
  * Every repo-relative POSIX prefix no key covers: the product's change key and `sourceHash` leave
  * out each path under one of them. The evidence folder, and the Delos receipts
@@ -33,7 +36,7 @@ export const EVIDENCE_ROOTS: readonly string[] = [EVIDENCE_ROOT, ".trellis/evide
  * keys its own source state over exactly these two prefixes (AlxBiermann/delos#114): the rest of
  * `.delos/` (its keys among it) still counts.
  */
-const UNKEYED_ROOTS: readonly string[] = [EVIDENCE_ROOT, ".delos/receipts/"];
+const UNKEYED_ROOTS: readonly string[] = [EVIDENCE_ROOT, DELOS_RECEIPTS_ROOT];
 
 /** Whether a key covers the repo-relative POSIX `path`: it lies under none of `UNKEYED_ROOTS`. */
 export function isKeyed(path: string): boolean {
