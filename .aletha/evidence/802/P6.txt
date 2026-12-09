@@ -1019,7 +1019,7 @@ ok
 
 ## a root with package.json and pom.xml is set up
 $ aletha init --repo acme/mixed --cli "node <BIN>"   (cwd: temp repository)
-stack: node (no dependency electron, next, @angular/core, or vite with react)
+stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
 package manager: npm (package-lock.json)
 typescript: no
 build tools: maven (pom.xml)
@@ -1057,7 +1057,7 @@ ok
 
 ## with mvnw and a test script
 $ aletha init --repo acme/mixed --cli "node <BIN>"   (cwd: temp repository)
-stack: node (no dependency electron, next, @angular/core, or vite with react)
+stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
 package manager: npm (package-lock.json)
 typescript: no
 build tools: maven (pom.xml)
@@ -1096,7 +1096,7 @@ ok
 
 ## uv.lock and poetry.lock next to pom.xml: set up
 $ aletha init --repo acme/mixed --cli "node <BIN>"   (cwd: temp repository)
-stack: node (no dependency electron, next, @angular/core, or vite with react)
+stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
 package manager: npm (package-lock.json)
 typescript: no
 build tools: maven, poetry, uv (pom.xml, poetry.lock, uv.lock)
@@ -1137,7 +1137,7 @@ ok
 
 ## package.json and pom.xml on GitHub Actions: the workflow
 $ aletha init --repo acme/mixed --cli "node <BIN>"   (cwd: temp repository)
-stack: node (no dependency electron, next, @angular/core, or vite with react)
+stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
 package manager: npm (package-lock.json)
 typescript: no
 build tools: maven (pom.xml)
@@ -1345,7 +1345,7 @@ ok
 # Written by aletha init: the ratchet's thresholds for ruff. max-statements stands for 60 lines
 # per function (ruff counts statements); ruff has no rule for the 400 lines per file.
 respect-gitignore = false
-extend-exclude = ["node_modules", "dist", "build", "out", ".next", ".angular", "coverage", ".aletha"]
+extend-exclude = ["node_modules", "dist", "build", "out", ".next", ".angular", ".nuxt", ".output", ".vinxi", "coverage", ".aletha"]
 
 [lint]
 select = ["C901", "PLR0913", "PLR0915", "PLR1702"]
@@ -1409,7 +1409,7 @@ ok
 
 ## package.json, pom.xml and uv.lock: ESLint and ruff
 $ aletha init --repo acme/mixed --cli "node <BIN>"   (cwd: temp repository)
-stack: node (no dependency electron, next, @angular/core, or vite with react)
+stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
 package manager: npm (package-lock.json)
 typescript: no
 build tools: maven, uv (pom.xml, uv.lock)
