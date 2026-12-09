@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/873/P1.txt",
-      "sourceHash": "ce2ecb3d3af4b490ece23d38d6156551f4a954a4412e84cf5fd2be2400280f6e",
-      "changeHash": "a6c1f25e76215e4b8e5ce432761b8e18f9d118821395cb3901ff9d4677cd26be"
+      "sourceHash": "184b4b868143679e360cfff5941223fdff5ed75674624a049fdcb147e8dee77d",
+      "changeHash": "3591c5d202b5838ea6a0d8bade3c27051add94b52a1b3b3456bdd110a93c31c6"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/873/P2.txt",
-      "sourceHash": "ce2ecb3d3af4b490ece23d38d6156551f4a954a4412e84cf5fd2be2400280f6e",
-      "changeHash": "a6c1f25e76215e4b8e5ce432761b8e18f9d118821395cb3901ff9d4677cd26be"
+      "sourceHash": "184b4b868143679e360cfff5941223fdff5ed75674624a049fdcb147e8dee77d",
+      "changeHash": "3591c5d202b5838ea6a0d8bade3c27051add94b52a1b3b3456bdd110a93c31c6"
     },
     {
       "id": "P3",
@@ -32,19 +32,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/873/P3.txt",
-      "sourceHash": "ce2ecb3d3af4b490ece23d38d6156551f4a954a4412e84cf5fd2be2400280f6e",
-      "changeHash": "a6c1f25e76215e4b8e5ce432761b8e18f9d118821395cb3901ff9d4677cd26be"
+      "sourceHash": "184b4b868143679e360cfff5941223fdff5ed75674624a049fdcb147e8dee77d",
+      "changeHash": "3591c5d202b5838ea6a0d8bade3c27051add94b52a1b3b3456bdd110a93c31c6"
     },
     {
       "id": "P4",
-      "claim": "receiptReport lines name the rule, what broke and its fix, and match the spec's green example",
+      "claim": "receiptReport lines name the rule, what broke and its fix, stay one line, and match the spec's green example",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/delos-receipt.test.ts -t \"receiptReport\"",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/873/P4.txt",
-      "sourceHash": "ce2ecb3d3af4b490ece23d38d6156551f4a954a4412e84cf5fd2be2400280f6e",
-      "changeHash": "a6c1f25e76215e4b8e5ce432761b8e18f9d118821395cb3901ff9d4677cd26be"
+      "sourceHash": "184b4b868143679e360cfff5941223fdff5ed75674624a049fdcb147e8dee77d",
+      "changeHash": "3591c5d202b5838ea6a0d8bade3c27051add94b52a1b3b3456bdd110a93c31c6"
     }
   ]
 }
