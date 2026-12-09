@@ -26,11 +26,12 @@ status: verified
 - Missing `--base`, an unknown base ref, a directory outside git, or unreadable `covers`: exit 1
   with the reason (git's own message, or the lint finding of `covers`).
 - Local mode (#924): in a work tree whose state root is its local folder
-  (`docs/architecture/local-mode.md`) it is refused before git diffs anything, exit 1:
-  `map drift: not part of local mode: the feature maps are in the local folder (<path>), not in
-git, so a diff cannot show whether they changed with the code; local mode has no drift check`.
-  A relative `ALETHA_HOME` is refused with its line. A gate row `aletha/map-drift` in a local
-  gate config is therefore red with that line. Tests: `packages/cli/src/map/local.test.ts`.
+  (`docs/architecture/local-mode.md`) it is refused before git diffs anything, exit 1, with one
+  line that starts `map drift: not part of local mode: the feature maps are in the local folder`,
+  names that folder's absolute path, says that a diff cannot show whether maps outside git
+  changed with the code, and ends `local mode has no drift check`. A relative `ALETHA_HOME` is
+  refused with its line. A gate row `aletha/map-drift` in a local gate config is therefore red
+  with that line. Tests: `packages/cli/src/map/local.test.ts`.
 
 ## How to get to it (user POV)
 

@@ -8,7 +8,7 @@ import { GateRefusal } from "./run-config.ts";
 // just edited. Which paths count and which flags it refuses; `planCheck` builds the commands.
 
 /** What an edit run needs to know of the other flags. */
-interface EditedFlags {
+export interface EditedFlags {
   readonly edited?: readonly string[] | undefined;
   readonly changed?: boolean | undefined;
   readonly fix?: boolean | undefined;

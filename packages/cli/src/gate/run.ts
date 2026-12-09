@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   DEFAULT_BASE,
@@ -12,13 +12,13 @@ import {
 } from "@aletha/core";
 import type { GateCheck, GateConfig, GatePhase, PlanContext } from "@aletha/core";
 import type { Command } from "commander";
-import { LocalError, stateRoot, workTreeTop } from "../local/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { ProcessGroups, forwardSignals } from "../process/index.ts";
 import { listChangedFiles } from "./run-changed.ts";
 import { GateRefusal, readGateConfigFile } from "./run-config.ts";
-import { editChecks, editedFiles, refuseEdited } from "./run-edited.ts";
+import { editChecks, editedFiles } from "./run-edited.ts";
 import { executeCheck, fixTimedOut, notRun } from "./run-exec.ts";
+import { runSides } from "./run-judge.ts";
 import { recordedRun } from "./run-record.ts";
 import { renderReport } from "./run-report.ts";
 import type { TimedResult } from "./run-report.ts";
@@ -97,27 +97,6 @@ export interface GateRunOptions {
    * globs match (`planCheck`). Refused with `changed`, `fix` and `phase`. Default: no edit run.
    */
   readonly edited?: readonly string[];
-}
-
-/** True when `path` is a directory; false when it is missing, something else, or unreadable. */
-function isDirectory(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The absolute path of the judged tree: `root` resolved against `judge`, else `judge`. Refuses an
- * empty `root` and one that is no directory, quoting it as given.
- */
-function judgedTree(root: string | undefined, judge: string): string {
-  if (root === undefined) return judge;
-  if (root === "") throw new GateRefusal("gate: --root needs a directory");
-  const tree = resolve(judge, root);
-  if (!isDirectory(tree)) throw new GateRefusal(`gate: --root ${root} is not a directory`);
-  return tree;
 }
 
 /** The checks `only` names, in file order; refuses an empty list or an unknown id. */
@@ -247,12 +226,6 @@ interface RunContext {
   readonly groups: ProcessGroups;
 }
 
-/** Refuses `--fix` together with `--root`: a judge never writes the tree it judges. */
-function refuseFixWithRoot(options: GateRunOptions): void {
-  if (options.fix !== true || options.root === undefined) return;
-  throw new GateRefusal("gate: --fix writes the tree it judges; run it without --root");
-}
-
 /** What `runFixes` did: how many fixes it started, and the check whose fix timed out, if one did. */
 interface FixRun {
   readonly ran: number;
@@ -378,38 +351,6 @@ async function runForwarded(
   }
 }
 
-/** The local folder that judges a local-mode run, with the work tree's top level it judges. */
-interface LocalJudge {
-  readonly folder: string;
-  readonly top: string;
-}
-
-/**
- * The local judge of a run started in `caller` (docs/architecture/local-mode.md): the local folder
- * and the work tree's top level when `caller` is in a git work tree whose state root is its local
- * folder; undefined outside git and when the state root is the work tree (tracked or no setup). A
- * relative `ALETHA_HOME` is a refusal, one line.
- */
-function localJudge(
-  caller: string,
-  env: NodeJS.ProcessEnv,
-): LocalJudge | { refusal: string } | undefined {
-  let top: string;
-  try {
-    top = workTreeTop(caller, { env });
-  } catch (error) {
-    if (error instanceof LocalError) return undefined;
-    throw error;
-  }
-  try {
-    const folder = stateRoot(top, { env });
-    return folder === top ? undefined : { folder, top };
-  } catch (error) {
-    if (!(error instanceof LocalError)) throw error;
-    return { refusal: `gate: ${error.message}` };
-  }
-}
-
 /**
  * Runs the checks of the gate config at `configPath` and returns the report and the verdict. The
  * config is read from the caller's directory (`cwd`); the checks run in the judged tree (`root`,
@@ -434,21 +375,8 @@ export async function runGate(
   configPath?: string,
   options: GateRunOptions = {},
 ): Promise<GateRunResult> {
-  const caller = resolve(options.cwd ?? process.cwd());
   const env = options.env ?? process.env;
-  const local =
-    configPath === undefined && options.root === undefined ? localJudge(caller, env) : undefined;
-  const judgeOf = local !== undefined && "folder" in local ? local : undefined;
-  const configFile =
-    configPath ??
-    (judgeOf === undefined ? GATE_CONFIG_PATH : join(judgeOf.folder, GATE_CONFIG_PATH));
-  // First of all: whatever refuses the run below, no results file of an earlier run stays.
-  const sink = openResults(options.results, caller, configFile);
-  if (local !== undefined && "refusal" in local) throw new GateRefusal(local.refusal);
-  refuseFixWithRoot(options);
-  refuseEdited(options);
-  const judge = judgeOf?.folder ?? caller;
-  const tree = judgeOf?.top ?? judgedTree(options.root, judge);
+  const { caller, judge, tree, configFile, stateRoot, sink } = runSides(configPath, options, env);
   const { config, sha256 } = readGateConfigFile(configFile, judge);
   const selected = selectChecks(config.checks, options.only, options.phase);
   const checks = options.edited === undefined ? selected : editChecks(selected);
@@ -458,14 +386,7 @@ export async function runGate(
   const edited =
     options.edited === undefined ? {} : { editedFiles: editedFiles(options.edited, caller, tree) };
   const cli = cliOf(checks, options.cliEntry ?? process.argv[1]);
-  const plan = {
-    changedFiles,
-    ...edited,
-    cli,
-    base: options.base,
-    defaultBase,
-    stateRoot: judgeOf?.folder,
-  };
+  const plan = { changedFiles, ...edited, cli, base: options.base, defaultBase, stateRoot };
   // Set over any inherited value: a check must not trust an ALETHA_GATE_* the caller passed on.
   const checkEnv = { ...env, ALETHA_GATE_ROOT: tree, ALETHA_GATE_JUDGE: judge };
   const clock = options.clock ?? (() => performance.now());
