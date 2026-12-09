@@ -2,3 +2,4 @@
 {"schema":1,"session":"01a25b1d-0b65-7695-8827-74b869127311","harness":"omp","at":"2026-12-09T14:36:45.321Z","models":[{"model":"claude-opus-5-5","input":2485,"output":60032,"cacheRead":18315644,"cacheWrite":183286,"cost":6.339996800000001}]}
 {"schema":1,"session":"01a25b1d-0b65-7695-8827-74b869127311","harness":"omp","at":"2026-12-09T14:47:04.994Z","models":[{"model":"claude-opus-5-5","input":3087,"output":60606,"cacheRead":19408453,"cacheWrite":188382,"cost":6.6132146}]}
 {"schema":1,"session":"01a25b1d-0b65-7695-8827-74b869127311","harness":"omp","at":"2026-12-09T14:54:55.992Z","models":[{"model":"claude-opus-5-5","input":3703,"output":61182,"cacheRead":20526625,"cacheWrite":193453,"cost":6.891401}]}
+{"schema":1,"session":"01a25b1d-0b65-7695-8827-74b869127311","harness":"omp","at":"2026-12-09T15:00:37.181Z","models":[{"model":"claude-opus-5-5","input":3711,"output":61658,"cacheRead":21435368,"cacheWrite":195582,"cost":7.0997336}]}
