@@ -204,7 +204,7 @@ function collect({ since, file, github: snapshotFile }: CollectOptions): void {
     ]);
   }
   const root = repoRoot("correct", "collect reads the history of a repository's main branch");
-  const queue = queueAt(file, root);
+  const queue = queueAt(file, root, { command: "correct collect", reads: "committed history" });
   const { text, entries } = readQueue(queue, WRITES);
   const remote = git(["remote", "get-url", "origin"], root, true);
   const github = remote === null ? null : githubRepo(remote);

@@ -11,10 +11,19 @@ status: verified
 
 ## Sub-features
 
-- The queue is `.aletha/corrections.jsonl` at the git repository root, or `--file <path>`
-  (relative to the working directory). A missing queue counts as empty for `add`, `collect` and
-  `report`; `add` and `collect` create it and its directory. One JSON object per line:
+- The queue is `.aletha/corrections.jsonl` under the state root of the git repository (the
+  repository root, or in local mode its local folder; below), or `--file <path>` (relative to the
+  working directory). A missing queue counts as empty for `add`, `collect` and `report`; `add` and
+  `collect` create it and its directory. One JSON object per line:
   `{"date":"YYYY-MM-DD","class":"kebab-case","source":"…","note":"…","rule":null}`.
+- Local mode (#929): in a work tree without `.aletha/policy.json` whose local folder holds one,
+  `add`, `check` and `report` without `--file` read and write the local folder's queue and name
+  it by its absolute path in every message; the work tree stays untouched. `collect` and
+  `propose` without `--file` are refused there with one line,
+  `correct <collect|propose>: not part of local mode: it reads <committed history|a cited commit>, and this repository keeps its Aletha files in <folder>; pass --file <path> for a queue of your choice`,
+  and write nothing. A relative `ALETHA_HOME` is `correct: ALETHA_HOME must be an absolute path, got "<value>"`
+  (`correct collect: …`, `correct propose: …` for those two).
+  A work tree that holds its own policy keeps its own queue, as before.
 - `add`, `collect` and `report` first validate the whole queue with the same rules as Stage 0's
   former check `gate:corrections`: a real `YYYY-MM-DD` date, a kebab-case class, a non-blank source and
   note, and a `rule` key that is `null` or a string; no empty line; no line identical to an
@@ -178,7 +187,14 @@ bot, PR-author and deleted-account reviews and threads, the comment, dismissed a
 reviews of #8, the `smoke/` probe #9 or the merged #10. A second run adds nothing, and
 `--since 2026-10-31` is refused for starting before the snapshot. The shared validator cases
 live in `fixtures/corrections/cases.json` (queue) and `fixtures/review/cases.json` (review
-record).
+record). Last, local mode: a temp repository without Aletha files and its local folder under a
+temp `ALETHA_HOME` (made where `aletha local path` names it, with
+`fixtures/policy/cases/valid/tracker-local-without-board.json` as policy): two `add`s append to the
+local folder's queue and print its absolute path, `check` prints `corrections ok: 2 line(s)`,
+`report` prints `missing-evidence 2`, `collect --since 2020-01-01` and `propose <proposal> --no-run`
+each exit 1 with the not-part-of-local-mode line naming the folder and leave the local folder's
+`.aletha/` with the queue's two lines and the policy only, `report` with `ALETHA_HOME=relative/home`
+exits 1 naming `ALETHA_HOME`, and `git status --porcelain` stays empty after every step.
 
 ## Gotchas
 
