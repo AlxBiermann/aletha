@@ -16,6 +16,7 @@ import { ratchetCommand } from "./ratchet/index.ts";
 import { receiptCommand } from "./receipt/index.ts";
 import { rulesCommand } from "./rules/index.ts";
 import { skillsCommand } from "./skills/index.ts";
+import { taskCommand } from "./task/index.ts";
 import { usageCommand } from "./usage/index.ts";
 import { verifyCommand } from "./verify-skill/index.ts";
 import { driveCommand } from "./verify/index.ts";
@@ -42,6 +43,7 @@ export function createProgram(): Command {
     .addCommand(receiptCommand())
     .addCommand(rulesCommand())
     .addCommand(skillsCommand())
+    .addCommand(taskCommand())
     .addCommand(updateCommand())
     .addCommand(usageCommand())
     .addCommand(verifyCommand());
