@@ -62,17 +62,21 @@ const RUFF_EXCLUDE = tomlList([
 ]);
 
 /**
- * The other folders the ESLint ratchet skips, and `.aletha`, at the root only: ruff reads a
- * pattern with a slash as a path below the working directory (the root, as `--config` resolves
- * it) and a bare name at any depth, and a tracked Python package may well be named `build` or
- * `out` (`src/build`), while a build output folder such as the `build/lib` an in-tree
- * `pip install .` leaves sits at the root.
+ * The folders the presets skip at the root only: those the ESLint ratchet skips but
+ * `node_modules`, which they skip at any depth, and `.aletha`. A tracked package may well be named
+ * `build` or `out` (`src/build`, `internal/build`), while build output sits at the root.
  */
-const RUFF_EXTEND_EXCLUDE = tomlList(
-  [...RATCHET_IGNORED_FOLDERS.filter((folder) => folder !== "node_modules"), ".aletha"].map(
-    (folder) => `./${folder}`,
-  ),
-);
+const ROOT_ONLY_FOLDERS = [
+  ...RATCHET_IGNORED_FOLDERS.filter((folder) => folder !== "node_modules"),
+  ".aletha",
+];
+
+/**
+ * `ROOT_ONLY_FOLDERS` for ruff, which reads a pattern with a slash as a path below the working
+ * directory (the root, as `--config` resolves it) and a bare name at any depth; a Python build
+ * output folder such as the `build/lib` an in-tree `pip install .` leaves sits at the root.
+ */
+const RUFF_EXTEND_EXCLUDE = tomlList(ROOT_ONLY_FOLDERS.map((folder) => `./${folder}`));
 
 /**
  * Ruff's config: only the threshold rules, each with the ratchet's limit. `PLR1702` is a preview
@@ -130,17 +134,13 @@ function ruff(command: string, admission: string, install: string): LintPreset {
 
 /**
  * The folders golangci-lint's findings are dropped in, as regular expressions on the path below
- * the root: `node_modules` at any depth, and the other folders the ESLint ratchet skips and
- * `.aletha` at the root only, since a Go package may well be named `build` or `out`
- * (`internal/build`), while Go writes no `.go` file into a build output folder. A pattern with a
- * backslash is single-quoted, where YAML reads it as written; the other double-quoted, as
- * Prettier writes it.
+ * the root: `node_modules` at any depth and `ROOT_ONLY_FOLDERS` at the root, since Go writes no
+ * `.go` file into a build output folder. A pattern with a backslash is single-quoted, where YAML
+ * reads it as written; the other double-quoted, as Prettier writes it.
  */
 const GOLANGCI_EXCLUDED = [
   "(^|/)node_modules/",
-  `^(${[...RATCHET_IGNORED_FOLDERS.filter((folder) => folder !== "node_modules"), ".aletha"]
-    .map((folder) => folder.replaceAll(".", "\\."))
-    .join("|")})/`,
+  `^(${ROOT_ONLY_FOLDERS.map((folder) => folder.replaceAll(".", "\\.")).join("|")})/`,
 ].map((pattern) => `      - ${pattern.includes("\\") ? `'${pattern}'` : `"${pattern}"`}`);
 
 /**

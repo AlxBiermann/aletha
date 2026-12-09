@@ -4,8 +4,9 @@ Asked: the ruff config that `aletha init` writes skipped every folder named like
 (`build`, `out`, `coverage`, …) at any depth, so a tracked Python package such as `src/build/`
 was never linted and its findings never reached the ratchet. Now those folders, and `.aletha`,
 are skipped only at the repository root, as #823 did for the Go row, while `node_modules` and
-ruff's other environment, cache and dependency folders stay skipped at any depth. A repository
-that already ran `init` keeps its config until `aletha update` writes the new one.
+ruff's other environment, cache and dependency folders stay skipped at any depth.
+A repository that already ran `init` keeps its old config until `aletha update` writes the new
+one; what that change then needs is under Risks.
 
 ## Changes
 
@@ -28,6 +29,14 @@ none
 
 ## Risks and deviations
 
+- After `aletha update` writes the new config, ruff also lints a package such as `src/build/`, and
+  the `ratchet` row counts its findings. A finding of a rule that `origin/main`'s
+  `.aletha/baseline.json` does not know yet is admitted in that change, because the config is an
+  admission path. A finding of a rule the baseline already knows is not:
+  `--admit-new-rules-if-changed` takes in only new rules, and `ratchet check --base` refuses every
+  count above `origin/main`'s baseline, so writing the counts into the baseline in the same change
+  does not help. That change stays red until those findings are fixed in it, or the owner merges
+  it past the red row.
 - The written `exclude` replaces ruff's default list. A later ruff that adds a folder to its
   default does not skip it here, so files there are counted (never hidden).
 - Ruff's own default folders `_build` and `buck-out` stay skipped at any depth, as before.
