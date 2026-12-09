@@ -1,41 +1,41 @@
 ## a requirement is filed as #1 (Backlog)
-$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Nc2Wnq/requirement.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ZvyDD0/requirement.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 #1
 exit 0
 ok
 
 ## a Ready task without proof criteria is refused
-$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Nc2Wnq/no-proof.md --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Nc2Wnq/no-proof.md is not ready: section "## Proof criteria" is missing
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ZvyDD0/no-proof.md --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ZvyDD0/no-proof.md is not ready: section "## Proof criteria" is missing
 exit 1
 ok
 
 task folder: 1.json 1.md
 
 ## a sliced task is filed as #2 (Ready)
-$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Nc2Wnq/ready.md --status Ready --priority P1 --size S --parent 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ZvyDD0/ready.md --status Ready --priority P1 --size S --parent 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 #2
 exit 0
 ok
 
 ## the same title is refused while the task is open
-$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-Nc2Wnq/ready.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ZvyDD0/ready.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 task: #2 is open with the same title: Export the report as CSV
 exit 1
 ok
 
 ## list shows both
-$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 #1  Backlog  -  -  Reports can be exported
 #2  Ready  P1  S  Export the report as CSV
 exit 0
 ok
 
 ## show prints the fields, the file in the local folder and the body
-$ aletha task show 2  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task show 2  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 #2 Export the report as CSV
-status Ready, priority P1, size S, parent #1, created 2026-12-09T19:07:16.047Z
-file: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/2.md
+status Ready, priority P1, size S, parent #1, created 2026-12-09T19:30:21.566Z
+file: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/2.md
 
 ## Goal
 
@@ -60,13 +60,13 @@ exit 0
 ok
 
 ## set changes priority and size
-$ aletha task set 1 --priority P0 --size M  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task set 1 --priority P0 --size M  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 #1  Backlog  P0  M  Reports can be exported
 exit 0
 ok
 
 ## set refuses Ready for a requirement that is not sliced
-$ aletha task set 1 --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task set 1 --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 task: #1 is not ready: section "## Goal" is missing
 task: #1 is not ready: section "## Proof criteria" is missing
 task: #1 is not ready: section "## Scope" is missing
@@ -76,38 +76,38 @@ exit 1
 ok
 
 ## Done is never set by hand
-$ aletha task set 2 --status Done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task set 2 --status Done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 task: Done is never set by hand; aletha task done sets it
 exit 1
 ok
 
 ## In progress is never set by hand
-$ aletha task set 2 --status In progress  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task set 2 --status In progress  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 task: In progress is never set by hand; aletha task start <N> sets it
 exit 1
 ok
 
 ## a started task's status is not set by hand
-$ aletha task set 2 --status Backlog  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task set 2 --status Backlog  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 task: #2 is In progress; its status changes only by aletha task start and done
 exit 1
 ok
 
 ## a Done task's status is not set by hand
-$ aletha task set 2 --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task set 2 --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 task: #2 is Done; its status is not set by hand
 exit 1
 ok
 
 ## list --status shows a task waiting for the human
-$ aletha task list --status Backlog  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task list --status Backlog  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 #1  Backlog  P0  M  Reports can be exported
 #2  Backlog  P1  S  Export the report as CSV  (waits for you)
 exit 0
 ok
 
 ## set --status Ready answers the question
-$ aletha task set 2 --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task set 2 --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 #2  Ready  P1  S  Export the report as CSV
 exit 0
 ok
@@ -115,124 +115,124 @@ ok
 task folder: 1.json 1.md 2.json 2.md
 
 ## a body without its record is refused (list)
-$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/3.md: has no record 3.json
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/3.md: has no record 3.json
 exit 1
 ok
 
 ## a body without its record is refused (show)
-$ aletha task show 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/3.md: has no record 3.json
+$ aletha task show 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/3.md: has no record 3.json
 exit 1
 ok
 
 ## a body without its record is refused (set)
-$ aletha task set 1 --size L  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/3.md: has no record 3.json
+$ aletha task set 1 --size L  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/3.md: has no record 3.json
 exit 1
 ok
 
 ## a body without its record is refused (new)
-$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-5OECSZ/new.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/3.md: has no record 3.json
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-mEjqpM/new.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/3.md: has no record 3.json
 exit 1
 ok
 
 ## a record without its body is refused (list)
-$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/3.json: has no body 3.md
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/3.json: has no body 3.md
 exit 1
 ok
 
 ## a record without its body is refused (show)
-$ aletha task show 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/3.json: has no body 3.md
+$ aletha task show 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/3.json: has no body 3.md
 exit 1
 ok
 
 ## a record without its body is refused (set)
-$ aletha task set 1 --size L  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/3.json: has no body 3.md
+$ aletha task set 1 --size L  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/3.json: has no body 3.md
 exit 1
 ok
 
 ## a record without its body is refused (new)
-$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-5OECSZ/new.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/3.json: has no body 3.md
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-mEjqpM/new.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/3.json: has no body 3.md
 exit 1
 ok
 
 ## a folder entry that is no task file is refused (list)
-$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/notes.txt: not a task file (<N>.md or <N>.json)
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/notes.txt: not a task file (<N>.md or <N>.json)
 exit 1
 ok
 
 ## a folder entry that is no task file is refused (show)
-$ aletha task show 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/notes.txt: not a task file (<N>.md or <N>.json)
+$ aletha task show 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/notes.txt: not a task file (<N>.md or <N>.json)
 exit 1
 ok
 
 ## a folder entry that is no task file is refused (set)
-$ aletha task set 1 --size L  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/notes.txt: not a task file (<N>.md or <N>.json)
+$ aletha task set 1 --size L  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/notes.txt: not a task file (<N>.md or <N>.json)
 exit 1
 ok
 
 ## a folder entry that is no task file is refused (new)
-$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-5OECSZ/new.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/notes.txt: not a task file (<N>.md or <N>.json)
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-mEjqpM/new.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/notes.txt: not a task file (<N>.md or <N>.json)
 exit 1
 ok
 
 ## a task file that cannot be read is refused (list)
-$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/1.md: cannot be read: EACCES: permission denied, open '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/1.md'
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/1.md: cannot be read: EACCES: permission denied, open '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/1.md'
 exit 1
 ok
 
 ## a task file that cannot be read is refused (show)
-$ aletha task show 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/1.md: cannot be read: EACCES: permission denied, open '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/1.md'
+$ aletha task show 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/1.md: cannot be read: EACCES: permission denied, open '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/1.md'
 exit 1
 ok
 
 ## a task file that cannot be read is refused (set)
-$ aletha task set 1 --size L  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/1.md: cannot be read: EACCES: permission denied, open '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/1.md'
+$ aletha task set 1 --size L  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/1.md: cannot be read: EACCES: permission denied, open '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/1.md'
 exit 1
 ok
 
 ## a task file that cannot be read is refused (new)
-$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-5OECSZ/new.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/1.md: cannot be read: EACCES: permission denied, open '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/1.md'
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-mEjqpM/new.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/1.md: cannot be read: EACCES: permission denied, open '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/1.md'
 exit 1
 ok
 
 task folder: 1.json 1.md 2.json 2.md
 
 ## a record that does not parse is refused
-$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/tasks/1.json: status: must be one of Backlog, Ready, In progress, Done
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/tasks/1.json: status: must be one of Backlog, Ready, In progress, Done
 exit 1
 ok
 
 ## a policy that cannot be read is refused
-$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
-task: cannot read the policy /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-y0ay1k/home/app-b4ecfacc/.aletha/policy.json: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
+task: cannot read the policy /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-nb8YIb/home/app-85a3c289/.aletha/policy.json: Expected property name or '}' in JSON at position 1 (line 1 column 2)
 exit 1
 ok
 
 ## a repository whose tracker is not local is told so
-$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-X9VfWM/app/src)
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-xIZqpT/app/src)
 task: this repository's tracker is github-labels; aletha task works on the local tracker
 exit 1
 ok
 
 ## a folder outside git is refused
-$ aletha task list  (cwd: /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-hinAsC)
-task: not in a git work tree: /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-hinAsC
+$ aletha task list  (cwd: /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-6xC7uC)
+task: not in a git work tree: /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-6xC7uC
 exit 1
 ok
 
