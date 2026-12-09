@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 932,
-  "reviewer": "omp -p --no-session (fresh session, 4 rounds)",
-  "changedHash": "c123b90de6d501de62efb1a19212a9879b8027f1650ab13e0dad2fdb4ea9602c",
+  "reviewer": "omp -p --no-session (fresh session, 5 rounds, the last on the merge of main)",
+  "changedHash": "5863d9538eb2f21af85592315481aa89c80a97c612eefcbfbe766c5b15efd158",
   "verdict": "approve",
   "findings": [
     {
@@ -65,14 +65,14 @@
       "severity": "nit",
       "file": ".agents/skills/verify-aletha/features/task.md",
       "line": 27,
-      "summary": "The map says every lint refusal reads `task: <file> is not ready: line <n>: \u2026`, but the missing-section message has no line number (`section \"## Proof criteria\" is missing`); reword the map to match.",
+      "summary": "The map says every lint refusal reads `task: <file> is not ready: line <n>: …`, but the missing-section message has no line number (`section \"## Proof criteria\" is missing`); reword the map to match.",
       "resolution": "fixed"
     },
     {
       "severity": "minor",
       "file": ".agents/skills/verify-aletha/features/task.md",
       "line": 40,
-      "summary": "This round the map adds the claim that every command refuses a task file that cannot be read, but no case in drivers/task.mjs covers it: only the vitest test does, and the driver checks broken stores with `list` and `show` only, not every command. Add a driver case that chmods a task file to 000 and asserts the `task: <path>: cannot be read: EACCES\u2026` refusal, or narrow the claim to what the driver checks (checklist item 10).",
+      "summary": "This round the map adds the claim that every command refuses a task file that cannot be read, but no case in drivers/task.mjs covers it: only the vitest test does, and the driver checks broken stores with `list` and `show` only, not every command. Add a driver case that chmods a task file to 000 and asserts the `task: <path>: cannot be read: EACCES…` refusal, or narrow the claim to what the driver checks (checklist item 10).",
       "resolution": "fixed"
     },
     {
