@@ -20,6 +20,21 @@ run reached it.
 
 Work through the five steps in order. Each one ends with something you can check.
 
+## Local mode
+
+When `aletha local path` exits 0, the repository runs Aletha in local mode: its Aletha files,
+skills included, live in the folder that command prints, outside the repository, and the team
+does not see them. Then:
+
+- The skill folder is the one `aletha verify new` prints in its `created:` line, under that
+  folder, not `.agents/skills/verify-<app>/` of the repository; this generator lies next to it.
+  Use that path wherever a step below names `.agents/skills/verify-<app>`. `aletha verify list`,
+  `doctor` and `drive` find the skill there by themselves and still launch the app in the
+  repository.
+- Nothing is committed: skip step 4.6 and the `.gitignore` change `references/web.md` asks for,
+  and change no file of the repository for the skill.
+- A map's `covers` globs are paths of the repository, as always.
+
 ## 1. Interview the repo, not the user
 
 Answer these from the code, the scripts, the configuration and the docs. Ask the user only what
@@ -311,7 +326,8 @@ app itself is at fault, keep the failing feature as a draft and describe the fau
    feature has a recorded passing run of the files as they are now.
 6. Commit the skill folder with its run records `features/*.run.json`, the `.gitignore` change
    `references/web.md` asks for, and this generator's folder
-   `.agents/skills/create-verification-skill/`: both skills are files of the repository.
+   `.agents/skills/create-verification-skill/`: both skills are files of the repository. In local
+   mode commit nothing.
 
 Every map starts as `status: draft`, and that is the only `status` you ever write. Never write
 `status: verified`, never change `status` or `last_verified` of an existing map, and never edit
