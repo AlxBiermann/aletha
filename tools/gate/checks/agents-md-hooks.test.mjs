@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -72,7 +72,12 @@ describe("nodeScript", () => {
 describe("claudeHookScripts", () => {
   it("reads the scripts of this repo's settings", () => {
     expect(claudeHookScripts(repoFile(".claude/settings.json"))).toEqual({
-      scripts: ["tools/hooks/stop.mjs", "tools/hooks/command-guard.mjs", "tools/hooks/edit.mjs"],
+      scripts: [
+        "tools/hooks/start.mjs",
+        "tools/hooks/stop.mjs",
+        "tools/hooks/command-guard.mjs",
+        "tools/hooks/edit.mjs",
+      ],
       error: null,
     });
   });
@@ -141,6 +146,7 @@ describe("ompHookScripts", () => {
       "tools/hooks/command-guard.mjs",
       "tools/hooks/stop.mjs",
       "tools/hooks/edit.mjs",
+      "tools/hooks/start.mjs",
     ]);
   });
 
@@ -171,6 +177,17 @@ describe("hookErrors", () => {
 
   it("accepts a hook that exists and both harnesses register", () => {
     expect(hookErrors("stop", wired)).toEqual([]);
+  });
+
+  it("resolves each hook of this repo's AGENTS.md rule table to entries both harnesses wire", () => {
+    const contents = Object.fromEntries(HARNESS_FILES.map((path) => [path, repoFile(path)]));
+    const files = readdirSync(join(ROOT, "tools/hooks"))
+      .filter((name) => name.endsWith(".mjs"))
+      .map((name) => name.slice(0, -4));
+    const hooks = { files, contents };
+    const tokens = [...repoFile("AGENTS.md").matchAll(/`hook:([\w-]+)`/g)].map((m) => m[1]);
+    expect([...new Set(tokens)].sort()).toEqual(["command-guard", "edit", "start", "stop"]);
+    expect(tokens.flatMap((name) => hookErrors(name, hooks))).toEqual([]);
   });
 
   it("names the token, the file without an entry, and the fix", () => {

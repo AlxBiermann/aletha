@@ -176,6 +176,21 @@
      with its `--config`, and every row has a `phase` or is a built-in. A row this test does not
      pin, a pinned row that changes, or one out of form or out of its place is red.
 
+- **Per session start (#734, tracker #646).** When a session starts, both harnesses run
+  `tools/hooks/start.mjs` (`hook:start` in the rule table of `AGENTS.md`): Claude Code as a
+  `SessionStart` hook (every source: startup, resume, clear, compact; timeout 30 s), omp from the
+  extension's `session_start` and `session_switch` handlers (a synchronous `spawnSync` with a 30 s
+  limit and `{"session_id": …}` on stdin, the id `session_stop` sends later; the result is
+  ignored). The launcher keeps no logic: it runs
+  `node tools/vendor/aletha.mjs hook start --harness omp` in its own checkout with the harness's
+  stdin unchanged (both harnesses send `session_id`), prints nothing on stdout, which Claude Code
+  would add to the session's context, and on a missing bundle, a non-zero exit or more than 25 s
+  one line on stderr; it never blocks a session. The bundle records the work tree's fingerprint
+  per session id (`docs/architecture/session-start.md`), and its stop hook lets a session whose
+  tree is unchanged since that record stop on a ticket branch without running the gate: a session
+  that only reads or answers no longer inherits the red gate of the ticket another session works
+  on. A session without a record (a start hook that failed) is gated as before.
+
 - **Per edit (#624, PRD J2 step 3).** After every tool call that writes files, both harnesses run
   `tools/hooks/edit.mjs` (`hook:edit` in the rule table of `AGENTS.md`): Claude Code as a
   `PostToolUse` hook on `Write|Edit|MultiEdit|NotebookEdit` (timeout 30 s), omp from the extension's
