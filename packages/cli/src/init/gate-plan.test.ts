@@ -24,9 +24,9 @@ import {
 } from "@aletha/core";
 import type { SarifStep } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
+import workspace from "../../../../package.json" with { type: "json" };
 import packageJson from "../../package.json" with { type: "json" };
 import { runGate } from "../gate/index.ts";
-import { AST_GREP_VERSION } from "../rules/run.ts";
 import { runInit } from "./setup/run.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -458,8 +458,9 @@ function plannedRatchet(dir: string): string {
 
 /**
  * This checkout's CLI with `process.execPath` in a folder whose `npx` checks that it was asked for
- * the pinned `@ast-grep/cli` and runs the workspace's install of that release instead of fetching
- * it: `aletha rules` runs the `npx` next to the running Node. The planned row is left as it is.
+ * the pinned `@ast-grep/cli` (the workspace pins the release `aletha rules` pins) and runs the
+ * workspace's install of it instead of fetching it: `aletha rules` runs the `npx` next to the
+ * running Node. The planned row is left as it is.
  */
 function offlineCli(): string {
   const folder = join(SCRATCH, "offline-node");
@@ -468,7 +469,7 @@ function offlineCli(): string {
   const astGrep = quote(join(REPO_ROOT, "node_modules/.bin/ast-grep"));
   writeFileSync(
     npx,
-    `#!/bin/sh\ncase " $* " in *" --package=@ast-grep/cli@${AST_GREP_VERSION} "*) ;; *) echo "npx: not the pinned ast-grep: $*" >&2; exit 9 ;; esac\nwhile [ "$1" != ast-grep ]; do shift; done\nshift\nexec ${astGrep} "$@"\n`,
+    `#!/bin/sh\ncase " $* " in *" --package=@ast-grep/cli@${workspace.devDependencies["@ast-grep/cli"]} "*) ;; *) echo "npx: not the pinned ast-grep: $*" >&2; exit 9 ;; esac\nwhile [ "$1" != ast-grep ]; do shift; done\nshift\nexec ${astGrep} "$@"\n`,
   );
   chmodSync(npx, 0o755);
   const preload = join(folder, "exec-path.mjs");
