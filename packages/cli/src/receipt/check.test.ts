@@ -60,12 +60,24 @@ function write(root: string, path: string, content: string): void {
   writeFileSync(join(root, path), content);
 }
 
-/** This repo's policy for `repo` with the prefix `agent/`. */
-function policy(repo: string): string {
+/** This repo's policy for `repo` with the prefix `agent/`, and `protectedPaths` when given. */
+function policy(repo: string, protectedPaths?: string[]): string {
   const own = JSON.parse(readFileSync(join(REPO_ROOT, ".aletha/policy.json"), "utf8")) as {
     board: object;
+    protectedPaths: string[];
   };
-  return JSON.stringify({ ...own, board: { ...own.board, repo }, branchPrefix: "agent/" });
+  const paths = protectedPaths ?? own.protectedPaths;
+  const board = { ...own.board, repo };
+  return JSON.stringify({ ...own, board, branchPrefix: "agent/", protectedPaths: paths });
+}
+
+/** Commits `text` as the policy on `main`, moves `refs/remotes/origin/main` there, back on the branch. */
+function commitBasePolicy(root: string, text: string): void {
+  git(root, "switch", "-q", "main");
+  write(root, ".aletha/policy.json", text);
+  git(root, "commit", "-qam", "base policy");
+  git(root, "update-ref", "refs/remotes/origin/main", "main");
+  git(root, "switch", "-q", "agent/7-probe");
 }
 
 function publicPem(key: KeyObject): string {
@@ -196,11 +208,7 @@ describe("receipt check", () => {
     );
     expect(check(probe.root, [], { ...ci, GITHUB_REPOSITORY: "ACME/Widget" }).code).toBe(0);
     // The base ref's policy names another repository; the branch's own policy is not read.
-    git(probe.root, "switch", "-q", "main");
-    write(probe.root, ".aletha/policy.json", policy("acme/other"));
-    git(probe.root, "commit", "-qam", "base names another repo");
-    git(probe.root, "update-ref", "refs/remotes/origin/main", "main");
-    git(probe.root, "switch", "-q", "agent/7-probe");
+    commitBasePolicy(probe.root, policy("acme/other"));
     expectRed(check(probe.root), /^receipt repo: /);
   });
 
@@ -261,5 +269,31 @@ describe("receipt check", () => {
     );
     writeReceipt(probe);
     expect(check(probe.root, [], hook).code).toBe(0);
+  });
+
+  describe("when the keys are not protected", () => {
+    const refusal =
+      'receipt check: .delos/keys/** is not a protected path in .aletha/policy.json. Fix: add ".delos/keys/**" to protectedPaths\n';
+
+    it("keys are not protected on the base ref: refused with the fix, even when the branch adds the pattern", () => {
+      const probe = probeRepo();
+      writeReceipt(probe);
+      commitBasePolicy(probe.root, policy(REPO, ["tools/**", ".delos/keys/local/probe.pub"]));
+      expect(check(probe.root)).toEqual({ code: 1, out: refusal });
+      // The branch's own policy is not read: it cannot add the pattern and pass.
+      write(probe.root, ".aletha/policy.json", policy(REPO, ["tools/**", ".delos/keys/**"]));
+      expect(check(probe.root)).toEqual({ code: 1, out: refusal });
+    });
+
+    it("keys are not protected unless a pattern covers every key, matched ignoring case", () => {
+      const probe = probeRepo();
+      for (const pattern of [".delos/keys/*/*.pub", ".DELOS/**", "**"]) {
+        commitBasePolicy(probe.root, policy(REPO, [pattern]));
+        writeReceipt(probe);
+        expect(check(probe.root).code).toBe(0);
+      }
+      commitBasePolicy(probe.root, policy(REPO, [".delos/receipts/**"]));
+      expect(check(probe.root)).toEqual({ code: 1, out: refusal });
+    });
   });
 });

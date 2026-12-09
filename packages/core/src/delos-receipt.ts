@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DELOS_RECEIPTS_ROOT } from "./evidence.ts";
 import { DEFAULT_BASE } from "./gate-config.ts";
+import { protectedFiles } from "./policy-paths.ts";
 
 // The Delos receipt check (#585), its pure part: the receipt and bundle schemas, their canonical
 // form, the verdict in rule order and its report line. Written from the Delos spec alone
@@ -407,4 +408,20 @@ export function printable(text: string): string {
 /** The gate's line for `result`, `printable`: a detail can quote a key name from the receipt. */
 export function receiptReport(result: ReceiptResult): string {
   return printable(reportLine(result));
+}
+
+/** The pattern that makes pinning a trust anchor need a human merge (`INITIAL_PROTECTED_PATHS`). */
+const KEYS_PATTERN = ".delos/keys/**";
+
+/** A pinned key's path with placeholders for its names: only a wildcard there covers every key. */
+const KEY_PROBE = ".delos/keys/<origin>/<name>.pub";
+
+/**
+ * The refusal line when no pattern of `protectedPaths` (the base ref's policy) covers every
+ * `.delos/keys/<origin>/<name>.pub`, matched as `protectedFiles` matches; null when one does.
+ * Without it an agent could pin its own trust anchor without a human merge.
+ */
+export function keysUnprotected(protectedPaths: readonly string[]): string | null {
+  if (protectedFiles([KEY_PROBE], protectedPaths).length > 0) return null;
+  return `receipt check: ${KEYS_PATTERN} is not a protected path in .aletha/policy.json. Fix: add "${KEYS_PATTERN}" to protectedPaths`;
 }

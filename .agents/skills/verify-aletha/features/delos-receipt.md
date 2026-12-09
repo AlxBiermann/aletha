@@ -30,6 +30,11 @@ status: verified
   `refs/remotes/origin/main` points at, never from the branch: a key the branch pins for itself is
   `key-missing`. Signatures are checked with `node:crypto` alone over the canonical bundle (keys
   sorted at every depth) whose `signature` is `{ alg, keyId }`.
+- **Unprotected keys** (#983): when no `protectedPaths` pattern of the base ref's policy covers
+  `.delos/keys/<origin>/<name>.pub` (the policy's own matcher, `protectedFiles`, case ignored),
+  the check prints `receipt check: .delos/keys/** is not a protected path in .aletha/policy.json. Fix: add ".delos/keys/**" to protectedPaths`,
+  exit 1, before any receipt is read; the branch's own policy is not read (`keysUnprotected` in
+  core).
 - **Rule order**: the first broken rule is the verdict: `base-missing`, `receipt-missing`,
   `receipt-invalid`, `bundle-missing`, `bundle-invalid`, `bundle-hash` (the bundle's canonical
   sha256 is not the receipt's `bundleSha256`), `receipt-mismatch`, `key-missing`, `key-invalid`,
@@ -100,6 +105,8 @@ repository, whose end is git's own message:
   P-256 key as `local:p256` (low `s`): green; signed as `local:drive` again: green;
 - `refs/remotes/origin/main` deleted: `base-missing` with `` `git fetch origin main` ``; restored,
   then an uncommitted edit of `src/app.js`: `stale`; undone: green again;
+- `refs/remotes/origin/main` moved to a side commit whose policy drops `.delos/keys/**` (the
+  branch's policy keeps it): the unprotected-keys refusal, exit 1; moved back to `main`: green;
 - with `ALETHA_GATE_JUDGE` set to this repo, its policy's prefix decides:
   `receipt ok: branch "bot/1-probe" is not agent/<N>-…`; with `branchPrefix` removed from the
   work tree's policy the check is refused, naming the policy and `aletha policy check`;

@@ -16,6 +16,7 @@
     ".omp/**",
     ".aletha/policy.json",
     ".aletha/gate.json",
+    ".delos/keys/**",
     "tools/**",
     "**/eslint.config.*",
     ".prettierrc*",

@@ -355,6 +355,31 @@ function driveBaseAndStale(repo) {
 }
 
 /**
+ * `refs/remotes/origin/main` moved to a commit whose policy drops `.delos/keys/**`: refused with
+ * the fix, although the branch's own policy still protects the keys; moved back: green.
+ */
+function driveUnprotectedKeys(repo, branch) {
+  git(["switch", "-q", "-c", "unprotected", "main"], repo);
+  const policy = JSON.parse(readFileSync(join(repo, POLICY_FILE), "utf8"));
+  policy.protectedPaths = policy.protectedPaths.filter((pattern) => pattern !== ".delos/keys/**");
+  writeFileSync(join(repo, POLICY_FILE), `${JSON.stringify(policy, null, 2)}\n`);
+  git(["commit", "-qam", "the base drops .delos/keys/**"], repo);
+  git(["update-ref", "refs/remotes/origin/main", "unprotected"], repo);
+  git(["switch", "-q", branch], repo);
+  console.log(
+    "## refs/remotes/origin/main is a commit whose policy lacks .delos/keys/**; the branch's has it\n",
+  );
+  expectCheck(
+    repo,
+    "a base policy that leaves the keys unprotected is refused, whatever the branch's says",
+    1,
+    'receipt check: .delos/keys/** is not a protected path in .aletha/policy.json. Fix: add ".delos/keys/**" to protectedPaths',
+  );
+  git(["update-ref", "refs/remotes/origin/main", "main"], repo);
+  expectCheck(repo, "with the base protecting the keys again the receipt is green", 0, GREEN);
+}
+
+/**
  * Under the gate the judge's policy names the ticket branch (this repo's prefix), not the judged
  * tree's; a work-tree policy without `branchPrefix` is refused.
  */
@@ -458,6 +483,7 @@ function driveRepo(repo) {
   driveFiles(repo, texts);
   driveSignedFaults(repo, { key, p256, changeHash });
   driveBaseAndStale(repo);
+  driveUnprotectedKeys(repo, branch);
   driveBranchRule(repo, branch, ownPrefix);
   driveBranchKey(repo);
 }
