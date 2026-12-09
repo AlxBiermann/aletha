@@ -29,6 +29,8 @@ const CRITERIA_FILE = "criteria.json";
 const SUMMARY_FILE = "summary.md";
 /** The usage file of a bundle folder (#635): one line per agent session's token totals. */
 export const USAGE_FILE = "usage.jsonl";
+/** The rounds file of a bundle folder (#612): one line per gated stop and red pre-push run. */
+const ROUNDS_FILE = "rounds.jsonl";
 /** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
 const FOLDER_FILES: readonly string[] = [
   BUNDLE_FILE,
@@ -36,6 +38,7 @@ const FOLDER_FILES: readonly string[] = [
   CRITERIA_FILE,
   SUMMARY_FILE,
   USAGE_FILE,
+  ROUNDS_FILE,
 ];
 const PROOF_ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
@@ -60,6 +63,11 @@ export function evidenceTranscriptPath(issue: number, id: string, root = EVIDENC
 /** Repo-relative POSIX path of an issue's `usage.jsonl` under `root`. */
 export function evidenceUsagePath(issue: number, root = EVIDENCE_ROOT): string {
   return `${evidenceDir(issue, root)}${USAGE_FILE}`;
+}
+
+/** Repo-relative POSIX path of an issue's `rounds.jsonl` under `root`. */
+export function evidenceRoundsPath(issue: number, root = EVIDENCE_ROOT): string {
+  return `${evidenceDir(issue, root)}${ROUNDS_FILE}`;
 }
 
 /** Whether `id` is a proof id (`P1`, `P12`). */

@@ -4,8 +4,10 @@ import {
   EvidenceError,
   evidenceBundlePath,
   evidenceDir,
+  evidenceRoundsPath,
   evidenceUsagePath,
   parseEvidenceBundle,
+  roundsFileIssues,
   serializeEvidenceBundle,
   upsertRun,
   usageFileIssues,
@@ -27,10 +29,16 @@ function usageIssues(root: string, issue: number): string[] {
   return existsSync(file) ? usageFileIssues(issue, readFileSync(file, "utf8")) : [];
 }
 
+/** Problems of the bundle's `rounds.jsonl` (#612) at `root`; none when it is absent or valid. */
+function roundsIssues(root: string, issue: number): string[] {
+  const file = join(root, evidenceRoundsPath(issue));
+  return existsSync(file) ? roundsFileIssues(issue, readFileSync(file, "utf8")) : [];
+}
+
 /**
  * Reads the bundle of `issue` from the repo at `root`, parsed once against the `core` schema and
- * folder rules, its `usage.jsonl` too. Null when `evidence.json` does not exist; an
- * `EvidenceFailure` naming every problem when it is invalid.
+ * folder rules, its `usage.jsonl` and `rounds.jsonl` too. Null when `evidence.json` does not
+ * exist; an `EvidenceFailure` naming every problem when it is invalid.
  */
 export function readBundle(root: string, issue: number): EvidenceBundle | null {
   const file = join(root, evidenceBundlePath(issue));
@@ -53,7 +61,7 @@ export function readBundle(root: string, issue: number): EvidenceBundle | null {
     if (!(error instanceof EvidenceError)) throw error;
     issues = error.issues;
   }
-  const all = [...issues, ...usageIssues(root, issue)];
+  const all = [...issues, ...usageIssues(root, issue), ...roundsIssues(root, issue)];
   if (bundle === null || all.length > 0) throw invalid(all);
   return bundle;
 }
