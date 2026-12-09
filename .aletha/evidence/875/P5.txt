@@ -1,0 +1,1 @@
+receipt base-missing: refs/remotes/origin/main or its .aletha/policy.json is missing; fix: `git fetch origin main`

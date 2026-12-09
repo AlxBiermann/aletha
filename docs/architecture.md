@@ -51,6 +51,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [merge-queue.md](architecture/merge-queue.md): the owner's merge queue: Catch-up (#157), Keep-current (#326).
 - [ruleset.md](architecture/ruleset.md): Ruleset drift: What a token sees, Drift job, Ship precondition, Changing and applying the ruleset.
 - [evidence.md](architecture/evidence.md): CI fails closed, Evidence re-runs in CI (when a proof is current), Frozen proof criteria.
+- [delos-receipt.md](architecture/delos-receipt.md): Delos receipt check (`aletha receipt check`, #585): what it reads and from where, the rule order, trust anchors on the base ref, honest limits.
 - [owner-summary.md](architecture/owner-summary.md): Summary for the owner.
 - [review.md](architecture/review.md): Independent review (`review.json`).
 - [harness-guard.md](architecture/harness-guard.md): Harness guard (`tools/hooks/command-guard.mjs`).
