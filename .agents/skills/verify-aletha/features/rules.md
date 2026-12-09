@@ -46,12 +46,15 @@ status: verified
   no folder; the build carries no `ast-grep/sgconfig.yml` next to the module, as the bundle in
   `tools/vendor/` (`rules: no rules at <dir>: this build of aletha does not carry them; …`).
 - Go (`rules/go/`, files `.go`): `ast-grep/go/no-comments` (every comment, `//nolint` included,
-  except `//go:<name>`, `//line `, cgo's `//export <name>` and `// Code generated … DO NOT EDIT.`),
-  `ast-grep/go/no-imperative-timers` (`time.Sleep`, also through `import t "time"` and
-  `import . "time"`; `select` with `time.After` and `context.WithTimeout` pass) and
-  `ast-grep/go/no-flake-workarounds` (`Skip`, `Skipf`, `SkipNow` in a function with a
-  `*testing.T|B|F` or `testing.TB` parameter, unless inside an `if` whose condition is not `true`).
-  The Go fixture `fixtures/rules/go/` gives `rules: 12 finding(s) in 3 file(s)`.
+  except the toolchain directives in their shape: `//go:<known name>`, `//line <file>:<line>`,
+  cgo's `//export <identifier>` and `// Code generated … DO NOT EDIT.` before the first
+  non-comment text), `ast-grep/go/no-imperative-timers` (`time.Sleep`, also through
+  `import t "time"` and `import . "time"`; `select` with `time.After` and `context.WithTimeout`
+  pass) and `ast-grep/go/no-flake-workarounds` (`Skip`, `Skipf`, `SkipNow` in a function with a
+  `*testing.T|B|F` or `testing.TB` parameter, also through `import tst "testing"`, unless inside
+  an `if` whose condition is not `true`). All three skip a root-level `vendor/` (rule `ignores`,
+  relative to the root); the suppression pass still reads `.go` files there. The Go fixture
+  `fixtures/rules/go/` gives `rules: 12 finding(s) in 3 file(s)`, none from its `vendor/`.
 
 ## How to get to it (user POV)
 

@@ -41,6 +41,16 @@ valid:
     		tb.Skipf("needs %s", "x")
     	}
     }
+  - |
+    package a
+
+    import tst "testing"
+
+    func TestA(t *tst.T) {
+    	if tst.Short() {
+    		t.Skip("long")
+    	}
+    }
 invalid:
   - |
     package a
@@ -110,3 +120,15 @@ invalid:
     import "testing"
 
     func (s *suite) TestA(x int, t *testing.T) { t.Skip() }
+  - |
+    package a
+
+    import tst "testing"
+
+    func TestA(t *tst.T) { t.Skip("later") }
+  - |
+    package a
+
+    import tst "testing"
+
+    func helper(tb tst.TB) { tb.SkipNow() }

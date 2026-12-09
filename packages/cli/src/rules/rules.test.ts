@@ -12,8 +12,8 @@ const RULE_TESTS = join(import.meta.dirname, "rule-tests");
 const CONFIG = join(RULES, "sgconfig.yml");
 const FIXTURES = join(ROOT, "fixtures/rules");
 
-/** Per language under `fixtures/rules/`: the rule ids each file reports, and the file with none. */
-const EXPECTED: Record<string, { found: Record<string, string[]>; allowed: string }> = {
+/** Per language under `fixtures/rules/`: the rule ids each file reports, and the paths with none. */
+const EXPECTED: Record<string, { found: Record<string, string[]>; allowed: string[] }> = {
   python: {
     found: {
       "comments.py": Array<string>(3).fill("ast-grep/python/no-comments"),
@@ -21,7 +21,7 @@ const EXPECTED: Record<string, { found: Record<string, string[]>; allowed: strin
       "test_skipped.py": Array<string>(8).fill("ast-grep/python/no-flake-workarounds/skipped"),
       "test_retried.py": Array<string>(2).fill("ast-grep/python/no-flake-workarounds/retried"),
     },
-    allowed: "allowed.py",
+    allowed: ["allowed.py"],
   },
   go: {
     found: {
@@ -29,7 +29,7 @@ const EXPECTED: Record<string, { found: Record<string, string[]>; allowed: strin
       "timers.go": Array<string>(3).fill("ast-grep/go/no-imperative-timers"),
       "skip_test.go": Array<string>(6).fill("ast-grep/go/no-flake-workarounds"),
     },
-    allowed: "allowed.go",
+    allowed: ["allowed.go", "vendor"],
   },
 };
 
@@ -127,7 +127,7 @@ describe("ast-grep rules", () => {
       ]),
     );
     expect(found).toEqual(expected.found);
-    expect(scan(CONFIG, language, expected.allowed)).toEqual([]);
+    for (const path of expected.allowed) expect(scan(CONFIG, language, path)).toEqual([]);
   });
 
   it("every rule message names its fix", () => {
