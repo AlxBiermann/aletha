@@ -65,8 +65,8 @@
       "expectOutput": "gate: GREEN",
       "exitCode": 0,
       "transcript": ".aletha/evidence/809/P6.txt",
-      "sourceHash": "d5d8bd9e6965fdccb0786508a37134d6684678c9ac25852231432323830f0340",
-      "changeHash": "9fdc476d9edc3770cf4200970e82dca039a28f0aa2104b91897ff028adc46f9f"
+      "sourceHash": "bef9ba8b36b43f4bd8c23b30183a095373fd3070623bda24e1a2b65898ba1776",
+      "changeHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e"
     }
   ]
 }
