@@ -13,7 +13,8 @@ ok
 ## the baseline counts 5 ast-grep/python/no-imperative-timers in timers.py
 ok
 
-## a second time.sleep(1) appended to timers.py
+## a timer appended to timers.py:
+time.sleep(1)
 ok
 
 ## rules again
@@ -36,16 +37,6 @@ fix: fix the new violation at its cause; the baseline only shrinks
 exit 1
 ok
 
-## rules with an ast-grep that exits 2 writes nothing
-$ aletha rules --out failed.sarif --ast-grep /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-9X8c63/ast-grep   (cwd: temp copy)
-rules: ast-grep exited 2
-ast-grep broke
-exit 1
-ok
-
-## no failed.sarif
-ok
-
 ## rules writes the log of the Python fixture
 $ aletha rules --out rules.sarif --ast-grep /Users/alexanderbiermann/Develop/trellis-worktrees/814/node_modules/.bin/ast-grep   (cwd: temp copy)
 rules: 18 finding(s) in 4 file(s): rules.sarif
@@ -58,7 +49,8 @@ ratchet update --init: wrote .aletha/baseline.json, 18 violation(s) in 4 file(s)
 exit 0
 ok
 
-## time.sleep(1)  # ast-grep-ignore appended to timers.py
+## a hidden timer appended to timers.py:
+time.sleep(1)  # ast-grep-ignore
 ok
 
 ## rules again counts the suppression, not the hidden timer
@@ -71,6 +63,85 @@ ok
 $ aletha ratchet check --sarif rules.sarif   (cwd: temp copy)
 timers.py: ast-grep/suppression 1 > 0 allowed
   timers.py:18:18 `ast-grep-ignore` hides findings from the ratchet. Fix: remove the suppression and fix the finding
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+new rule(s) unknown to the baseline: ast-grep/suppression; a rule just turned on enters it only with `aletha ratchet update --admit-new-rules`, in a change the owner merges
+exit 1
+ok
+
+## rules writes the log of the Java fixture
+$ aletha rules --out rules.sarif --ast-grep /Users/alexanderbiermann/Develop/trellis-worktrees/814/node_modules/.bin/ast-grep   (cwd: temp copy)
+rules: 14 finding(s) in 4 file(s): rules.sarif
+exit 0
+ok
+
+## ratchet update --init takes the log as its baseline
+$ aletha ratchet update --init --sarif rules.sarif   (cwd: temp copy)
+ratchet update --init: wrote .aletha/baseline.json, 14 violation(s) in 4 file(s)
+exit 0
+ok
+
+## the baseline counts 5 ast-grep/java/no-imperative-timers in Timers.java
+ok
+
+## a timer appended to Timers.java:
+class More {
+  void more() throws InterruptedException {
+    Thread.sleep(1);
+  }
+}
+ok
+
+## rules again
+$ aletha rules --out rules.sarif --ast-grep /Users/alexanderbiermann/Develop/trellis-worktrees/814/node_modules/.bin/ast-grep   (cwd: temp copy)
+rules: 15 finding(s) in 4 file(s): rules.sarif
+exit 0
+ok
+
+## ratchet check refuses the new timer, naming its file and rule
+$ aletha ratchet check --sarif rules.sarif   (cwd: temp copy)
+Timers.java: ast-grep/java/no-imperative-timers 6 > 5 allowed
+  Timers.java:10:5 `Thread.sleep(100)` waits for a guessed duration. Fix: wait on the latch, future or condition that signals completion (`CountDownLatch.await`, `CompletableFuture.join`, Awaitility's `await().until(…)`); for a deadline, pass a timeout to the call that waits (`latch.await(timeout, unit)`, `future.get(timeout, unit)`, `await().atMost(…)`).
+  Timers.java:11:5 `java.lang.Thread.sleep(100)` waits for a guessed duration. Fix: wait on the latch, future or condition that signals completion (`CountDownLatch.await`, `CompletableFuture.join`, Awaitility's `await().until(…)`); for a deadline, pass a timeout to the call that waits (`latch.await(timeout, unit)`, `future.get(timeout, unit)`, `await().atMost(…)`).
+  Timers.java:12:5 `TimeUnit.SECONDS.sleep(1)` waits for a guessed duration. Fix: wait on the latch, future or condition that signals completion (`CountDownLatch.await`, `CompletableFuture.join`, Awaitility's `await().until(…)`); for a deadline, pass a timeout to the call that waits (`latch.await(timeout, unit)`, `future.get(timeout, unit)`, `await().atMost(…)`).
+  Timers.java:13:5 `MILLISECONDS.sleep(100)` waits for a guessed duration. Fix: wait on the latch, future or condition that signals completion (`CountDownLatch.await`, `CompletableFuture.join`, Awaitility's `await().until(…)`); for a deadline, pass a timeout to the call that waits (`latch.await(timeout, unit)`, `future.get(timeout, unit)`, `await().atMost(…)`).
+  Timers.java:14:5 `sleep(100)` waits for a guessed duration. Fix: wait on the latch, future or condition that signals completion (`CountDownLatch.await`, `CompletableFuture.join`, Awaitility's `await().until(…)`); for a deadline, pass a timeout to the call that waits (`latch.await(timeout, unit)`, `future.get(timeout, unit)`, `await().atMost(…)`).
+  … 1 more
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+exit 1
+ok
+
+## rules writes the log of the Java fixture
+$ aletha rules --out rules.sarif --ast-grep /Users/alexanderbiermann/Develop/trellis-worktrees/814/node_modules/.bin/ast-grep   (cwd: temp copy)
+rules: 14 finding(s) in 4 file(s): rules.sarif
+exit 0
+ok
+
+## ratchet update --init takes the log as its baseline
+$ aletha ratchet update --init --sarif rules.sarif   (cwd: temp copy)
+ratchet update --init: wrote .aletha/baseline.json, 14 violation(s) in 4 file(s)
+exit 0
+ok
+
+## a hidden timer appended to Timers.java:
+class Hidden {
+  void hidden() throws InterruptedException {
+    Thread.sleep(1); // ast-grep-ignore
+  }
+}
+ok
+
+## rules again counts the suppression, not the hidden timer
+$ aletha rules --out rules.sarif --ast-grep /Users/alexanderbiermann/Develop/trellis-worktrees/814/node_modules/.bin/ast-grep   (cwd: temp copy)
+rules: 15 finding(s) in 4 file(s): rules.sarif
+exit 0
+ok
+
+## ratchet check refuses the suppression, naming its file and rule
+$ aletha ratchet check --sarif rules.sarif   (cwd: temp copy)
+Timers.java: ast-grep/suppression 1 > 0 allowed
+  Timers.java:19:25 `ast-grep-ignore` hides findings from the ratchet. Fix: remove the suppression and fix the finding
 ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
 fix: fix the new violation at its cause; the baseline only shrinks
 new rule(s) unknown to the baseline: ast-grep/suppression; a rule just turned on enters it only with `aletha ratchet update --admit-new-rules`, in a change the owner merges
@@ -92,7 +163,10 @@ ok
 ## the baseline counts 5 ast-grep/rust/no-imperative-timers in timers.rs
 ok
 
-## a sixth thread::sleep appended to timers.rs
+## a timer appended to timers.rs:
+fn more() {
+    thread::sleep(Duration::from_millis(10));
+}
 ok
 
 ## rules again
@@ -101,7 +175,7 @@ rules: 12 finding(s) in 3 file(s): rules.sarif
 exit 0
 ok
 
-## ratchet check refuses the new Rust timer, naming its file and rule
+## ratchet check refuses the new timer, naming its file and rule
 $ aletha ratchet check --sarif rules.sarif   (cwd: temp copy)
 timers.rs: ast-grep/rust/no-imperative-timers 6 > 5 allowed
   timers.rs:7:5 `std::thread::sleep` waits for a guessed duration. Fix: wait on the event, channel or condition that signals completion (`Condvar::wait`, `mpsc::Receiver::recv`, `JoinHandle::join`, `.await` the task or a `tokio::sync::Notify`); for a deadline, pass a timeout to the call that waits (`recv_timeout`, `Condvar::wait_timeout`, `tokio::time::timeout`).
@@ -115,30 +189,48 @@ fix: fix the new violation at its cause; the baseline only shrinks
 exit 1
 ok
 
-## a timer hidden by // ast-grep-ignore appended to timers.rs
-ok
-
-## rules again counts the Rust suppression, not the hidden timer or its comment
+## rules writes the log of the Rust fixture
 $ aletha rules --out rules.sarif --ast-grep /Users/alexanderbiermann/Develop/trellis-worktrees/814/node_modules/.bin/ast-grep   (cwd: temp copy)
-rules: 13 finding(s) in 3 file(s): rules.sarif
+rules: 11 finding(s) in 3 file(s): rules.sarif
 exit 0
 ok
 
-## ratchet check refuses the Rust suppression too
+## ratchet update --init takes the log as its baseline
+$ aletha ratchet update --init --sarif rules.sarif   (cwd: temp copy)
+ratchet update --init: wrote .aletha/baseline.json, 11 violation(s) in 3 file(s)
+exit 0
+ok
+
+## a hidden timer appended to timers.rs:
+fn hidden() {
+    thread::sleep(Duration::from_millis(10)); // ast-grep-ignore
+}
+ok
+
+## rules again counts the suppression, not the hidden timer
+$ aletha rules --out rules.sarif --ast-grep /Users/alexanderbiermann/Develop/trellis-worktrees/814/node_modules/.bin/ast-grep   (cwd: temp copy)
+rules: 12 finding(s) in 3 file(s): rules.sarif
+exit 0
+ok
+
+## ratchet check refuses the suppression, naming its file and rule
 $ aletha ratchet check --sarif rules.sarif   (cwd: temp copy)
-timers.rs: ast-grep/rust/no-imperative-timers 6 > 5 allowed
-  timers.rs:7:5 `std::thread::sleep` waits for a guessed duration. Fix: wait on the event, channel or condition that signals completion (`Condvar::wait`, `mpsc::Receiver::recv`, `JoinHandle::join`, `.await` the task or a `tokio::sync::Notify`); for a deadline, pass a timeout to the call that waits (`recv_timeout`, `Condvar::wait_timeout`, `tokio::time::timeout`).
-  timers.rs:8:5 `thread::sleep` waits for a guessed duration. Fix: wait on the event, channel or condition that signals completion (`Condvar::wait`, `mpsc::Receiver::recv`, `JoinHandle::join`, `.await` the task or a `tokio::sync::Notify`); for a deadline, pass a timeout to the call that waits (`recv_timeout`, `Condvar::wait_timeout`, `tokio::time::timeout`).
-  timers.rs:9:5 `nap` waits for a guessed duration. Fix: wait on the event, channel or condition that signals completion (`Condvar::wait`, `mpsc::Receiver::recv`, `JoinHandle::join`, `.await` the task or a `tokio::sync::Notify`); for a deadline, pass a timeout to the call that waits (`recv_timeout`, `Condvar::wait_timeout`, `tokio::time::timeout`).
-  timers.rs:13:5 `tokio::time::sleep` waits for a guessed duration. Fix: wait on the event, channel or condition that signals completion (`Condvar::wait`, `mpsc::Receiver::recv`, `JoinHandle::join`, `.await` the task or a `tokio::sync::Notify`); for a deadline, pass a timeout to the call that waits (`recv_timeout`, `Condvar::wait_timeout`, `tokio::time::timeout`).
-  timers.rs:14:5 `sleep` waits for a guessed duration. Fix: wait on the event, channel or condition that signals completion (`Condvar::wait`, `mpsc::Receiver::recv`, `JoinHandle::join`, `.await` the task or a `tokio::sync::Notify`); for a deadline, pass a timeout to the call that waits (`recv_timeout`, `Condvar::wait_timeout`, `tokio::time::timeout`).
-  … 1 more
 timers.rs: ast-grep/suppression 1 > 0 allowed
-  timers.rs:22:50 `ast-grep-ignore` hides findings from the ratchet. Fix: remove the suppression and fix the finding
-ratchet check failed: 2 count(s) above the baseline, 0 message(s) without a rule id
+  timers.rs:17:50 `ast-grep-ignore` hides findings from the ratchet. Fix: remove the suppression and fix the finding
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
 fix: fix the new violation at its cause; the baseline only shrinks
 new rule(s) unknown to the baseline: ast-grep/suppression; a rule just turned on enters it only with `aletha ratchet update --admit-new-rules`, in a change the owner merges
 exit 1
+ok
+
+## rules with an ast-grep that exits 2 writes nothing
+$ aletha rules --out failed.sarif --ast-grep /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-w2R9ZU/ast-grep   (cwd: temp copy)
+rules: ast-grep exited 2
+ast-grep broke
+exit 1
+ok
+
+## no failed.sarif
 ok
 
 drive rules: ok
