@@ -18,6 +18,7 @@ none
 ## Risks and deviations
 
 - Scope gained, openly on the issue: `packages/core/src/metrics-changes-text.ts` (new, the move above), `packages/core/src/metrics-ci.test.ts` and `packages/core/src/metrics-lead-time.test.ts` (their pinned CSV rows and text gain the new cells and line), and the feature maps `metrics-summary.md`, `metrics-fetch.md` and `metrics-hotspots.md`, which cover `metrics.ts` or `git.ts` and were driven again.
+- `.github/workflows/metrics.yml` (protected, added to Scope openly): its "Check the CSV headers" step pins the `metrics changes` header, which gains the three columns; without the change the daily run fails on its first header check. This PR therefore waits for your merge.
 - `metrics summary` reads the change table too, so it now reads each passing bundle's rounds file (one more `git cat-file blob` each) without using it yet; its columns come with #868.
 - A rounds file holds every round of its ticket so far: a second PR for the same ticket counts the first PR's rounds again, as tokens do. This repo records no rounds before #870, so its own history shows `not measured: rounds` until then.
 
