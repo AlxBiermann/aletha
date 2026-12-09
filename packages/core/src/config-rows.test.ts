@@ -155,12 +155,12 @@ describe("configRowChecks", () => {
       expect(planned[1]).toEqual({
         id: "depguard",
         run: "packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages",
-        phase: "static",
+        phase: "exec",
         fix: "depguard did not run or found an import that crosses a rule: install golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>` (pinned in `go.mod` and `go.sum`); then fix each import it names at the import. A config without depguard rules gets depguard's default rule `Main`, which allows the standard library alone: declare the module's boundaries as rules under `linters.settings.depguard.rules`; changing a rule is a change to the golangci-lint config, a protected file, and waits for a human",
       });
     }
     // a go.work root gets it too, next to package.json as well
-    expect(depguardRow(["go.work", ".golangci.yml"], true)?.phase).toBe("static");
+    expect(depguardRow(["go.work", ".golangci.yml"], true)?.phase).toBe("exec");
   });
 
   it("adds no depguard row without a golangci-lint config or go", () => {

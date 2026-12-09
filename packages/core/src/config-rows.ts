@@ -15,8 +15,6 @@ interface ToolCommand {
   readonly run: string;
   /** Read after "install <tool> with": the version must end up pinned. */
   readonly install: string;
-  /** `static` when the run executes no code of the repository; else phase `exec`. */
-  readonly phase?: "static";
 }
 
 /** A configured tool's row: its gate `id`, the root entries that show its config, its commands. */
@@ -54,7 +52,9 @@ const PIP_LINT_IMPORTS = `python -I -c "import sys; from importlinter.cli import
  * depguard alone, with the settings of the golangci-lint config the root has: golangci-lint finds
  * it in the working directory before any other folder, and `--enable-only` replaces the config's
  * linter list. `--issues-exit-code 1` keeps a finding red when the config sets
- * `run.issues-exit-code: 0`.
+ * `run.issues-exit-code: 0`. Phase `exec`: golangci-lint opens every `goplugin` custom linter the
+ * config names (`plugin.Open`, which runs the plugin's `init`) even under `--enable-only`, and the
+ * plugin's `.so` can be any file of the repository.
  */
 const DEPGUARD = golangciLintRun("--enable-only depguard --issues-exit-code 1");
 const GOLANGCI_LINT_INSTALL_PINNED = `${GOLANGCI_LINT_INSTALL} (pinned in \`go.mod\` and \`go.sum\`)`;
@@ -106,7 +106,7 @@ const CONFIG_ROWS: readonly ConfigRow[] = [
     id: "depguard",
     entries: [".golangci.yml", ".golangci.yaml", ".golangci.toml", ".golangci.json"],
     commands: {
-      go: { run: DEPGUARD, install: GOLANGCI_LINT_INSTALL_PINNED, phase: "static" },
+      go: { run: DEPGUARD, install: GOLANGCI_LINT_INSTALL_PINNED },
     },
     fix: (install) =>
       `depguard did not run or found an import that crosses a rule: install golangci-lint with ${install}; then fix each import it names at the import. A config without depguard rules gets depguard's default rule \`Main\`, which allows the standard library alone: declare the module's boundaries as rules under \`linters.settings.depguard.rules\`; changing a rule is a change to the golangci-lint config, a protected file, and waits for a human`,
@@ -122,7 +122,7 @@ interface BuildToolSeen {
 /**
  * The rows of the tools the root configures (one of a row's `entries` is among `entries`), each
  * for every detected build tool not marked `rival` that has a command for it, in the table's
- * order: phase `exec` unless the command says `static`, with a `fix` that names the install.
+ * order: phase `exec`, with a `fix` that names the install.
  */
 export function configRowChecks(
   buildTools: readonly BuildToolSeen[],
@@ -133,9 +133,7 @@ export function configRowChecks(
     if (!shown.some((entry) => entries.includes(entry))) return [];
     return tools.flatMap((tool) => {
       const command = commands[tool];
-      if (command === undefined) return [];
-      const { run, install, phase } = command;
-      return [{ id, run, fix: fix(install), ...(phase === undefined ? {} : { phase }) }];
+      return command === undefined ? [] : [{ id, run: command.run, fix: fix(command.install) }];
     });
   });
 }

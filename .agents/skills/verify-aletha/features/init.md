@@ -175,7 +175,8 @@ status: verified
   (`[tool.importlinter]`) or `setup.cfg` are not seen by names and get no row. `init` leaves
   `.importlinter` as it was.
 - A Go root (`go.mod` or `go.work`) with `.golangci.yml`, `.golangci.yaml`, `.golangci.toml` or
-  `.golangci.json` at the root gets a `depguard` row (#824), phase `static`, right after
+  `.golangci.json` at the root gets a `depguard` row (#824), phase `exec` (the config can load
+  `goplugin` custom linters), right after
   `go-test`: the module's packages as the golangci-lint step lists them, then
   `go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages`,
   with the depguard rules of the repository's own config. Its `fix` names the pinned install
@@ -307,7 +308,7 @@ whose `pyproject.toml` holds only `[tool.mypy]` and `[tool.importlinter]` (`pyte
 `ratchet (static)`, no `mypy`, no `import-linter`), a Go root with `go.mod` and `.golangci.yml`
 (`go-test=go test ./...`,
 `depguard=packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages`,
-`ratchet (static)`), its `depguard` row phase `static` and its fix naming the `go get -tool`
+`ratchet (static)`), its `depguard` row without `phase` and its fix naming the `go get -tool`
 install, and a uv root with `.golangci.yml` (`pytest=uv run pytest`, `ratchet (static)`, no
 `depguard`). The drive installs neither mypy, import-linter nor Go.
 

@@ -1033,7 +1033,7 @@ describe("aletha init on a root that configures a tool", () => {
     expect(row.fix).toContain(
       "install golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>`",
     );
-    expect(checkPhase(row)).toBe("static");
+    expect(checkPhase(row)).toBe("exec");
     // init leaves the rules as they were, in a file the policy it wrote protects
     expect(read(dir, ".golangci.yml")).toBe(rules);
     const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));

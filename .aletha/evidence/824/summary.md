@@ -10,9 +10,9 @@ what to do when the config declares no depguard rule.
 ## Changes
 
 - `init` on a Go root (`go.mod` or `go.work`) with one of the four config names writes
-  `{"id":"depguard","run":"packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages","phase":"static",…}`.
-  It runs golangci-lint the same way as the Go ratchet step from #823: the version the `tool`
-  directive pins, built from the module cache, over every package of the module.
+  `{"id":"depguard","run":"packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages",…}`,
+  phase `exec`. It runs golangci-lint the same way as the Go ratchet step from #823: the version
+  the `tool` directive pins, built from the module cache, over every package of the module.
 - The `fix` names the install
   `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>` (pinned in
   `go.mod` and `go.sum`). It says to fix a crossing import at the import, and that a changed rule
@@ -21,7 +21,6 @@ what to do when the config declares no depguard rule.
   only the standard library. The `fix` and `docs/architecture/init-gate.md` say to declare the
   boundaries under `linters.settings.depguard.rules`.
 - A Go root without one of the four files, and a non-Go root with one, get no row.
-- A configured tool's row can now run in phase `static`; `mypy` and `import-linter` stay `exec`.
 - The `init` drive checks a Go root with `.golangci.yml` and a uv root with `.golangci.yml`.
 
 ## After merge
@@ -45,11 +44,14 @@ none
 - These loosen the rules on purpose and stay green: a rule whose `files` match nothing, or a
   `linters.exclusions.rules` entry for depguard. Both live in the config, which is protected
   (`**/.golangci.*`).
-- Phase `static` means the PR workflow's static judge runs the row, like the Go ratchet step, so
-  that environment needs Go.
-- I added `packages/core/src/lint-preset-rows.ts` and `packages/core/src/init-gate.ts` to the
-  ticket's Scope. The first now exports the golangci-lint command and install that the row and the
-  ratchet step share. The second lets a configured tool's row carry `phase: "static"`.
+- The row runs in phase `exec`, not `static` as the ticket proposed. It reads the repository's own
+  config, and that config can name `goplugin` custom linters. golangci-lint opens each of them,
+  which runs the plugin's code, even under `--enable-only depguard`, and the plugin's `.so` is not
+  protected. The review reproduced this. So the PR workflow's static judge does not run the row:
+  a PR that crosses a rule passes that check, and the stop hook and the pre-push gate catch it.
+  `docs/architecture/init-gate.md` lists this among the row's limits.
+- I added `packages/core/src/lint-preset-rows.ts` to the ticket's Scope. It now exports the
+  golangci-lint command and install that the row and the ratchet step share.
 
 ## Untested until merge
 

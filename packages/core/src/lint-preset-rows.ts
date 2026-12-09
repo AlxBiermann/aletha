@@ -212,7 +212,8 @@ const MODULE_PACKAGES = `go list -mod=readonly -deps -f '{{if .Module}}{{if .Mod
  * policy protects; `MODULE_PACKAGES` must list the folders first (`&&`: a `go list` that fails ends
  * the step). A missing tool, a config it cannot read or a folder it cannot find exits non-zero.
  * Loading the packages runs no code of the module: `go list` compiles cgo preambles but runs
- * neither tests nor `go generate`, so a row or step of it runs in phase `static`.
+ * neither tests nor `go generate`. The config decides the rest: one of the repository's own can
+ * name `goplugin` custom linters, which golangci-lint opens (and so runs) on every run.
  */
 export const golangciLintRun = (args: string): string =>
   [
@@ -228,7 +229,8 @@ export const GOLANGCI_LINT_INSTALL =
 
 /**
  * golangci-lint with the ratchet's config: `--config` replaces every config golangci-lint would
- * discover, `--issues-exit-code 0` passes findings on with exit 0.
+ * discover, so no config of the repository loads a plugin, and the phase is `static`;
+ * `--issues-exit-code 0` passes findings on with exit 0.
  */
 const GOLANGCI_LINT: LintPreset = {
   step: {
