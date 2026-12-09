@@ -128,42 +128,62 @@ function driveKept() {
   });
 }
 
+/** Configs added one by one to a uv root after `init`, each with the row it brings, in order. */
+const ADDED_CONFIGS = [
+  { path: "mypy.ini", text: "[mypy]\n", row: "mypy=uv run --no-sync mypy --no-incremental ." },
+  {
+    path: ".importlinter",
+    text: "[importlinter]\nroot_package = app\n",
+    row: "import-linter=uv run --no-sync lint-imports --config .importlinter --no-cache",
+  },
+];
+
 /**
- * A uv root set up before it had `mypy.ini`: with the config added, the rendered gate config gains
- * the `mypy` row, so `.aletha/gate.json` is behind; `update` replaces it with the row in it.
+ * A uv root set up before it had `mypy.ini` or `.importlinter`: each config added makes the
+ * rendered gate config gain its row, so `.aletha/gate.json` is behind, which it was not before;
+ * `update` replaces it with the row after the ones before it.
  */
-function driveMypy() {
+function driveConfiguredTools() {
   const dir = makeTempDir();
   writeFileSync(join(dir, "pyproject.toml"), '[project]\nname = "app"\n');
   writeFileSync(join(dir, "uv.lock"), "version = 1\n");
   expectRun({
-    label: "init sets a uv repository up without a mypy config",
+    label: "init sets a uv repository up without a mypy config or contracts",
     args: ["init", "--cli", CLI, "--repo", "acme/app", "--harness", "codex"],
     cwd: dir,
     exit: 0,
     includes: ["created: .aletha/gate.json\n"],
   });
-  expectCheck("right after init, without mypy.ini, nothing is behind", dir, {
-    exit: 0,
-    includes: ["current: .aletha/gate.json\n", "update: nothing is behind\n"],
-  });
-  writeFileSync(join(dir, "mypy.ini"), "[mypy]\n");
-  expectCheck("with mypy.ini added the gate config is behind", dir, {
-    exit: 1,
-    includes: ["will be replaced: .aletha/gate.json\n", "update: behind: .aletha/gate.json\n"],
-  });
-  expectRun({
-    label: "update writes the gate config with the mypy row",
-    args: ["update"],
-    cwd: dir,
-    exit: 0,
-    includes: ["replaced: .aletha/gate.json\n"],
-  });
+  const expected = ["pytest=uv run pytest"];
+  for (const { path, text, row } of ADDED_CONFIGS) {
+    expectCheck(`without ${path}, nothing is behind`, dir, {
+      exit: 0,
+      includes: ["current: .aletha/gate.json\n", "update: nothing is behind\n"],
+    });
+    writeFileSync(join(dir, path), text);
+    expectCheck(`with ${path} added the gate config is behind`, dir, {
+      exit: 1,
+      includes: ["will be replaced: .aletha/gate.json\n", "update: behind: .aletha/gate.json\n"],
+    });
+    expectRun({
+      label: `update writes the gate config with the row of ${path}`,
+      args: ["update"],
+      cwd: dir,
+      exit: 0,
+      includes: ["replaced: .aletha/gate.json\n"],
+    });
+    expected.push(row);
+    expectFirstRows(dir, expected);
+  }
+}
+
+/** The first rows of the gate config in `dir`, as `id=run`, are `expected`. */
+function expectFirstRows(dir, expected) {
   const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
-  const rows = checks.slice(0, 2).map(({ id, run }) => `${id}=${run}`);
+  const rows = checks.slice(0, expected.length).map(({ id, run }) => `${id}=${run}`);
   console.log(`## rows of .aletha/gate.json after update\n${rows.join("\n")}`);
-  if (rows[1] !== "mypy=uv run --no-sync mypy --no-incremental .") {
-    throw new DriveFailure("update did not write the mypy row after the pytest row");
+  if (rows.join("\n") !== expected.join("\n")) {
+    throw new DriveFailure(`update did not write the rows ${expected.join(", ")}`);
   }
   console.log("ok\n");
 }
@@ -235,5 +255,5 @@ export default function drive() {
   });
   drivePinned();
   driveKept();
-  driveMypy();
+  driveConfiguredTools();
 }
