@@ -40,7 +40,16 @@ afterAll(() => {
 /** Every test here runs git, some the CLI and the gate, as child processes. */
 const SPAWNS = { timeout: 60_000 };
 
-const DROPPED = ["ALETHA_HOME", "ALETHA_GATE_JUDGE", "ALETHA_GATE_ROOT", "ALETHA_EVIDENCE_RUN"];
+/** Besides Aletha's own: the variables that move a harness's user-level folder out of the temp home. */
+const DROPPED = [
+  "ALETHA_HOME",
+  "ALETHA_GATE_JUDGE",
+  "ALETHA_GATE_ROOT",
+  "ALETHA_EVIDENCE_RUN",
+  "CLAUDE_CONFIG_DIR",
+  "CODEX_HOME",
+  "PI_CODING_AGENT_DIR",
+];
 const ENV: NodeJS.ProcessEnv = {
   ...Object.fromEntries(
     Object.entries(process.env).filter(

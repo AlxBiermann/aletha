@@ -292,6 +292,41 @@ describe("aletha init --local: the user-level hooks and the pointer skill", SPAW
     expect(existsSync(join(at.user, ".claude"))).toBe(false);
   });
 
+  it("user-level hooks: a run with another CLI line updates the hook entries and the pointer skill", () => {
+    const at = machine("moved");
+    const app = repo(at, "app");
+    expect(init(at, app, "codex").code).toBe(0);
+    const [hooks, skill] = userPaths(at.user).codex;
+    const moved = runInitLocal(
+      { root: app.tree, cli: "aletha", harness: "codex" },
+      { env: app.env, home: at.user },
+    );
+    expect(moved.code).toBe(0);
+    expect(moved.out).toEqual(
+      expect.arrayContaining([
+        `updated: ${hooks}`,
+        `updated: ${skill}`,
+        "init: 0 created, 2 updated, 4 kept",
+      ]),
+    );
+    expect(stopCommand("codex", hooks)).toBe("aletha hook stop --harness codex --local");
+    expect(readFileSync(join(skill, "SKILL.md"), "utf8")).toContain("Run `aletha local path`");
+  });
+
+  it("user-level hooks: a relative folder variable stops the run only for a harness being wired", () => {
+    const at = machine("relative");
+    const app = repo(at, "app");
+    const env = { ...app.env, CODEX_HOME: "rel/codex" };
+    const run = (harness: string) =>
+      runInitLocal({ root: app.tree, cli: CLI, harness }, { env, home: at.user });
+    expect(run("claude,codex").err).toEqual([
+      'init: CODEX_HOME must be an absolute path, got "rel/codex"',
+      "init: nothing was written",
+    ]);
+    expect(existsSync(at.aletha)).toBe(false);
+    expect(run("claude").code).toBe(0);
+  });
+
   it("aletha-local: the pointer skill passes the skills lint", () => {
     const at = machine("lint");
     expect(init(at, repo(at, "app"), "claude,omp").code).toBe(0);

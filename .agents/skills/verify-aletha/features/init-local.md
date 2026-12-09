@@ -50,8 +50,9 @@ status: verified
   folder `aletha-local` in its user-level skills folder, reported by absolute path after the
   local folder's paths, then one `hooks:` line per wired harness. Planned with the local folder's
   paths: a hooks file that is no JSON object, a symlink on the way, a file where the skill's
-  folder is needed or a relative folder variable is refused, naming the absolute path, and nothing
-  is written anywhere. A second repository reports the user-level files as `kept`.
+  folder is needed or a relative folder variable of a harness being wired is refused, naming the
+  absolute path, and nothing is written anywhere. A second repository reports the user-level files
+  as `kept`; a run with another `--cli` reports them `updated`.
 - The next steps: for each harness not wired, the command lines to add to its user-level hooks by
   hand; for each wired Claude Code, Cursor or Codex, the sandbox setting that lets it write
   `ALETHA_HOME`; for a wired Codex, trusting the hook in `/hooks`; the generator skill at its

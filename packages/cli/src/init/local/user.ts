@@ -97,8 +97,12 @@ function userFiles(harness: StopHookHarness, env: NodeJS.ProcessEnv, home: strin
   };
 }
 
-/** The variables naming a harness's user-level folder; a relative one is refused. */
-const FOLDER_VARIABLES = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR"];
+/** The variable naming a harness's user-level folder; a relative one is refused when it is wired. */
+const FOLDER_VARIABLE: Readonly<Partial<Record<StopHookHarness, string>>> = {
+  claude: "CLAUDE_CONFIG_DIR",
+  codex: "CODEX_HOME",
+  omp: "PI_CODING_AGENT_DIR",
+};
 
 const absolute = ({ root, path }: Spot): string => join(root, path);
 
@@ -152,6 +156,27 @@ function refusal(shown: string, entry: Entry, want: string): Planned {
   return { problems: [`${shown}: is ${found} where the ${want} is needed: move it away`] };
 }
 
+/** The action for the file at `path` below `root` whose text is to be `content` (`existing`: its present text). */
+function fileAction(
+  { root, path }: Spot,
+  shown: string,
+  existing: string | null,
+  content: string,
+): Planned {
+  if (existing === null) {
+    return {
+      item: {
+        root,
+        shown,
+        action: { path, change: "created", write: { kind: "file", text: content } },
+      },
+    };
+  }
+  if (content === existing) return { item: { root, shown, action: { path, change: "kept" } } };
+  const write = { kind: "replace", text: content } as const;
+  return { item: { root, shown, action: { path, change: "updated", write } } };
+}
+
 /** The hooks file of `harness`: created, merged with what is there (`updated`, `kept`), or refused. */
 function planHooksFile(harness: StopHookHarness, spot: Spot, cli: string): Planned {
   const shown = absolute(spot);
@@ -159,40 +184,29 @@ function planHooksFile(harness: StopHookHarness, spot: Spot, cli: string): Plann
   if (entry.kind !== "absent" && entry.kind !== "file") return refusal(shown, entry, "hooks file");
   const existing = entry.kind === "file" ? entry.text : null;
   try {
-    const content = planUserHook({ harness, cli, path: shown, existing });
-    const { root, path } = spot;
-    if (existing === null) {
-      return {
-        item: {
-          root,
-          shown,
-          action: { path, change: "created", write: { kind: "file", text: content } },
-        },
-      };
-    }
-    if (content === existing) return { item: { root, shown, action: { path, change: "kept" } } };
-    return {
-      item: {
-        root,
-        shown,
-        action: { path, change: "updated", write: { kind: "replace", text: content } },
-      },
-    };
+    return fileAction(spot, shown, existing, planUserHook({ harness, cli, path: shown, existing }));
   } catch (error) {
     if (!(error instanceof InitHookError)) throw error;
     return { problems: error.issues.map(onOneLine) };
   }
 }
 
-/** The pointer skill's folder: created with its `SKILL.md`, kept when a folder is there. */
+/**
+ * The pointer skill's folder with its `SKILL.md`: created, `kept` when the file says what this run
+ * writes, `updated` when it is Aletha's file from another CLI line; reported by the folder's path.
+ */
 function planSkill(spot: Spot, cli: string): Planned {
   const shown = absolute(spot);
-  const { root, path } = spot;
-  const entry = inspect(root, path);
-  if (entry.kind === "folder") return { item: { root, shown, action: { path, change: "kept" } } };
-  if (entry.kind !== "absent") return refusal(shown, entry, "skill's folder");
-  const write = { kind: "file", text: pointerSkill(cli) } as const;
-  return { item: { root, shown, action: { path: `${path}/SKILL.md`, change: "created", write } } };
+  const folder = inspect(spot.root, spot.path);
+  if (folder.kind !== "absent" && folder.kind !== "folder") {
+    return refusal(shown, folder, "skill's folder");
+  }
+  const file = { root: spot.root, path: `${spot.path}/SKILL.md` };
+  const entry = folder.kind === "absent" ? folder : inspect(file.root, file.path);
+  if (entry.kind !== "absent" && entry.kind !== "file") {
+    return refusal(absolute(file), entry, "skill file");
+  }
+  return fileAction(file, shown, entry.kind === "file" ? entry.text : null, pointerSkill(cli));
 }
 
 /** The `hooks:` line of a wired harness. */
@@ -203,25 +217,22 @@ function hookLine(harness: StopHookHarness, path: string): string {
 
 /**
  * Plans the user-level hooks file and pointer skill of every harness of `harnesses` for the CLI
- * line `cli`, in that order; reads the entries and writes nothing. A folder variable that is not
- * absolute, a hooks file `planUserHook` refuses, a symlink on the way and a file where the skill's
- * folder is needed are problems.
+ * line `cli`, in that order; reads the entries and writes nothing. A folder variable of a wired
+ * harness that is not absolute, a hooks file `planUserHook` refuses, a symlink on the way and a
+ * file where the skill's folder is needed are problems.
  */
 export function planUser(
   harnesses: readonly StopHookHarness[],
   cli: string,
   { env, home }: UserSide,
 ): UserPlan {
-  const relative = FOLDER_VARIABLES.filter((name) => {
-    const value = env[name];
-    return value !== undefined && value !== "" && !isAbsolute(value);
+  const relative = harnesses.flatMap((harness) => {
+    const name = FOLDER_VARIABLE[harness];
+    const value = name === undefined ? undefined : env[name];
+    if (name === undefined || value === undefined || value === "" || isAbsolute(value)) return [];
+    return [`${name} must be an absolute path, got ${JSON.stringify(value)}`];
   });
-  if (relative.length > 0) {
-    const problems = relative.map(
-      (name) => `${name} must be an absolute path, got ${JSON.stringify(env[name])}`,
-    );
-    return { items: [], problems, lines: [] };
-  }
+  if (relative.length > 0) return { items: [], problems: relative, lines: [] };
   const planned = harnesses.flatMap((harness) => {
     const files = userFiles(harness, env, home);
     return [planHooksFile(harness, files.hooks, cli), planSkill(files.skill, cli)];

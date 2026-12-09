@@ -153,12 +153,15 @@ folder). Each fact was read on the harness's documentation on 2026-12-09:
   and hook stays, an entry of an earlier run is recognised by its ending with ` --local`, so a
   project-level entry without `--local` in the same file is never rewritten, and a second run
   changes nothing. The hook entry serves every repository on the machine: a second repository's
-  `init --local` reports the files as `kept`. The pointer skill's folder is kept when it is there.
+  `init --local` reports the files as `kept`. The pointer skill's `SKILL.md` is kept when it is
+  the text this run writes and replaced (`updated`) when it differs, as after a run with another
+  `--cli`; a folder without it gets it (`created`).
 - **All or nothing.** The user-level paths are planned with the local folder's before the first
   write. A hooks file that is no JSON object (or that `planUserHook` refuses otherwise), a symlink
   on the way below the home folder or the variable's folder, a file where the skill's folder is
-  needed, and a relative `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `PI_CODING_AGENT_DIR` each print
-  `init: <absolute path>: <problem and fix>`, and nothing is written, the local folder included.
+  needed, and a relative `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `PI_CODING_AGENT_DIR` of a harness
+  being wired each print `init: <absolute path or variable>: <problem and fix>`, and nothing is
+  written, the local folder included. The variable of a harness that is not wired is not judged.
 - **Every harness documents both files**, so the fallback for a harness without a documented
   user-level hooks file or skills folder (print the command to add by hand) has no case today.
   A harness that was not wired keeps the next step with its commands to add by hand.
