@@ -124,6 +124,8 @@ const policySchema = z
     if (policy.agentPaths !== undefined && policy.codeOwner === undefined) {
       ctx.addIssue({ code: "custom", path: ["codeOwner"], message: "required with agentPaths" });
     }
+  })
+  .superRefine((policy, ctx) => {
     if (policy.board === undefined) {
       if (policy.tracker?.adapter !== "local") {
         const message = 'required unless tracker.adapter is "local"';
