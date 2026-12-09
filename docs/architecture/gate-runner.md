@@ -41,8 +41,9 @@
   files and name them by absolute path; `aletha map drift` refuses local mode, so a map-drift row
   is red with that reason. With `--root` or `--config`, in a work tree that holds
   `.aletha/policy.json`, and outside git, nothing changes: the built-ins' command lines and the
-  report are as before. A relative `ALETHA_HOME` is refused before anything runs in a git work
-  tree without `.aletha/policy.json`. `--record pre-push` is not adapted to local mode.
+  report are as before. A relative `ALETHA_HOME` is refused before anything runs when a run
+  without `--root` and `--config` starts in a git work tree without `.aletha/policy.json`.
+  `--record pre-push` is not adapted to local mode.
 - **The base `--changed` measures from.** Without `--base`, `aletha gate run --changed` measures
   from `base` of the judge's `.aletha/policy.json` when that file is there and names one, else
   `refs/remotes/origin/main` (`DEFAULT_BASE`); the built-in `aletha/map-drift` takes the same
