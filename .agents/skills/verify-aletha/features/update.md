@@ -44,7 +44,9 @@ status: verified
   `will be created`. After the update the `ratchet` row is red until ruff is installed and the
   baseline holds its counts; `update` prints no next step for that, the row's `fix` names both:
   install its tool (ruff with `uv add --dev ruff`), Poetry's and pip's install likewise, and the
-  command that creates the baseline.
+  command that creates the baseline. Likewise a root with `mypy.ini` or `.mypy.ini` and a Python
+  build tool (#804) renders `.aletha/gate.json` with the `mypy` row after the build tool's row, so
+  on a root `init` set up before it the gate config is behind.
   One line each: `current`, `will be replaced`, `changed locally`, `deleted locally` or
   `will be created`, a colon and the path. A templated file's state is core's `fileState` with the
   SHA-256 of the file and of the rendering; a hook file is `current` when `init`'s merge leaves it,

@@ -19,6 +19,7 @@ import {
   LINT_PRESET_ROWS,
   RATCHET_ESLINT_CONFIG_PATH,
   STOP_HOOK_HARNESSES,
+  checkPhase,
   detectRepo,
   parseGateConfig,
   parsePolicy,
@@ -954,5 +955,32 @@ describe("aletha init on a root with a lint preset", () => {
       `1. Install ${install} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n   ${commands.init}\n`,
     );
     expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.admit}\``);
+  });
+});
+
+describe("aletha init on a root that configures a tool", () => {
+  it("writes the mypy row on a python root with a mypy config", () => {
+    const dir = mkdtempSync(join(SCRATCH, "mypy-"));
+    writeFileSync(join(dir, "pyproject.toml"), '[project]\nname = "app"\n');
+    writeFileSync(join(dir, "uv.lock"), "version = 1\n");
+    writeFileSync(join(dir, ".mypy.ini"), "[mypy]\nstrict = True\n");
+    const result = runInit({
+      root: dir,
+      cli: "npx --yes aletha@0.0.0",
+      repo: "o/r",
+      harness: "codex",
+    });
+    expect(result.err).toEqual([]);
+    expect(result.code).toBe(0);
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(gate.checks.map((check) => check.id).slice(0, 3)).toEqual(["pytest", "mypy", "ratchet"]);
+    const row = gate.checks[1];
+    if (row === undefined || !("run" in row)) throw new Error("no run row after pytest");
+    expect(row).toMatchObject({ id: "mypy", run: "uv run --no-sync mypy --no-incremental ." });
+    expect(row.fix).toContain("install mypy with `uv add --dev mypy` (pinned in `uv.lock`)");
+    expect(checkPhase(row)).toBe("exec");
+    // the config mypy reads is one the policy init wrote protects
+    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
+    expect(protectedFiles([".mypy.ini"], policy.protectedPaths)).toHaveLength(1);
   });
 });
