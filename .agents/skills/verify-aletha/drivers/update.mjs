@@ -143,6 +143,10 @@ function driveMypy() {
     exit: 0,
     includes: ["created: .aletha/gate.json\n"],
   });
+  expectCheck("right after init, without mypy.ini, nothing is behind", dir, {
+    exit: 0,
+    includes: ["current: .aletha/gate.json\n", "update: nothing is behind\n"],
+  });
   writeFileSync(join(dir, "mypy.ini"), "[mypy]\n");
   expectCheck("with mypy.ini added the gate config is behind", dir, {
     exit: 1,

@@ -125,8 +125,9 @@ exit 1; `update` replaces those four and `updated: .aletha/installed.json`, the 
 and `update --check` after it says `update: nothing is behind`, exit 0. Last, in a third Cargo
 copy set up with `--cli "pnpm dlx aletha@0.0.1"`, a line of another form: `update --check` names
 those four files `current` and says `update: nothing is behind`, exit 0. Then a uv root
-(`pyproject.toml`, `uv.lock`) set up with the harness codex, with `mypy.ini` added after `init`:
-`update --check` names `.aletha/gate.json` `will be replaced` and behind, exit 1; `update`
+(`pyproject.toml`, `uv.lock`) set up with the harness codex: right after `init`, `update --check`
+names `.aletha/gate.json` `current` and nothing behind, exit 0; with `mypy.ini` added it names
+`.aletha/gate.json` `will be replaced` and behind, exit 1; `update`
 prints `replaced: .aletha/gate.json`, and the written config's first rows are
 `pytest=uv run pytest` and `mypy=uv run --no-sync mypy --no-incremental .`.
 
