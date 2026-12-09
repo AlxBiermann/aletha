@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 807,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A uv, Poetry and pip root with .importlinter gets an import-linter row with its build tool's command, phase exec, after the build tool's and the mypy row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t 'adds import-linter when the root has contracts'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/807/P1.txt",
+      "sourceHash": "012ff5a04df4febb8d91f7255782b953e0ae4023516d1471606692ec6c733222",
+      "changeHash": "a90200e79ce6202e36e67e47b1669c1523ebec19279d32e2e027682e4cb4f66e"
+    },
+    {
+      "id": "P2",
+      "claim": "A Python root without .importlinter (contracts only in pyproject.toml or setup.cfg), a non-Python root and a root with rival lockfiles get no import-linter row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t 'adds no import-linter row without contracts'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/807/P2.txt",
+      "sourceHash": "012ff5a04df4febb8d91f7255782b953e0ae4023516d1471606692ec6c733222",
+      "changeHash": "a90200e79ce6202e36e67e47b1669c1523ebec19279d32e2e027682e4cb4f66e"
+    },
+    {
+      "id": "P3",
+      "claim": "init on a Poetry root with .importlinter writes the row into .aletha/gate.json, which the gate's parser accepts, and leaves .importlinter protected and unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'writes the import-linter row on a python root with contracts'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/807/P3.txt",
+      "sourceHash": "012ff5a04df4febb8d91f7255782b953e0ae4023516d1471606692ec6c733222",
+      "changeHash": "a90200e79ce6202e36e67e47b1669c1523ebec19279d32e2e027682e4cb4f66e"
+    },
+    {
+      "id": "P4",
+      "claim": "node .agents/skills/verify-aletha/scripts/drive.mjs init exits 0",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "import-linter=lint-imports --config \\.importlinter --no-cache[\\s\\S]*import-linter=poetry run lint-imports --config \\.importlinter --no-cache[\\s\\S]*drive init: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/807/P4.txt",
+      "sourceHash": "012ff5a04df4febb8d91f7255782b953e0ae4023516d1471606692ec6c733222",
+      "changeHash": "a90200e79ce6202e36e67e47b1669c1523ebec19279d32e2e027682e4cb4f66e"
+    }
+  ]
+}
