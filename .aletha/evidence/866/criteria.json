@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 866,
+  "hash": "0adbb74b459ce315ad8350e59e88847d0e359542f8d7ae731e91311b001e2835",
+  "criteria": "- [ ] **P1** A red run on a ticket branch appends its line with the red ids, and a green run, a run off a ticket branch and a run without `--record` append nothing: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-record.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `--record later`, and `--record pre-push` with `--edited` or `--fix`, are refused with exit 1 and nothing is written: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-record.test.ts -t \"refuses\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The verify driver runs `aletha gate run --record pre-push` red on a ticket branch and shows the written line: `node .agents/skills/verify-aletha/scripts/drive.mjs gate-run` exits 0 and its output matches `rounds\\.jsonl[\\s\\S]*drive gate-run: ok`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

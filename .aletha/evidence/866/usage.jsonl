@@ -1,0 +1,3 @@
+{"schema":1,"session":"01a25a19-97e2-7136-b95d-3f22b7a4b983","harness":"omp","at":"2026-12-09T11:28:56.511Z","models":[{"model":"claude-opus-5-5","input":616,"output":17841,"cacheRead":2629310,"cacheWrite":65019,"cost":1.405298}]}
+{"schema":1,"session":"01a25a0e-a34a-73ca-ab3e-d492ab39d0be","harness":"omp","at":"2026-12-09T11:28:56.511Z","models":[{"model":"claude-opus-5-5","input":2990,"output":50939,"cacheRead":16273525,"cacheWrite":375498,"cost":7.289428999999997}]}
+{"schema":1,"session":"01a25a0e-a34a-73ca-ab3e-d492ab39d0be","harness":"omp","at":"2026-12-09T12:01:08.051Z","models":[{"model":"claude-opus-5-5","input":4213,"output":51743,"cacheRead":17917255,"cacheWrite":378236,"cost":7.661050999999996}]}
