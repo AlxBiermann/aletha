@@ -57,7 +57,8 @@ function replaceEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
  * `runCli`). One worker thread per `Cli`, started with the first call and replaced after a call
  * that ended it. The worker shares this process's environment and working directory, so a call
  * sets both for its duration and restores them: the command and the processes it starts see what
- * a child started with `cwd` and `env` would see.
+ * a child started with `cwd` and `env` would see. The directory also goes along with the call,
+ * as the worker's `process.cwd()` (cli-worker.ts): Node's own view in the worker can lag behind.
  */
 export function createCli(program: URL): Cli {
   let worker: Worker | undefined;
@@ -70,7 +71,7 @@ export function createCli(program: URL): Cli {
       if (options.cwd !== undefined) process.chdir(options.cwd);
       const done = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
       const { port1, port2 } = new MessageChannel();
-      worker.postMessage({ args, done, port: port2 }, [port2]);
+      worker.postMessage({ args, cwd: process.cwd(), done, port: port2 }, [port2]);
       Atomics.wait(done, 0, 0, CALL_LIMIT_MS);
       const answer = receiveMessageOnPort(port1)?.message as Answer | undefined;
       port1.close();
