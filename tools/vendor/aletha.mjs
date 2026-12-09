@@ -11078,6 +11078,7 @@ const IGNORED = [
 	".angular",
 	".nuxt",
 	".output",
+	".vinxi",
 	"coverage"
 ];
 /** The package scripts that become a check when the repository has them, in the gate's order. */
@@ -18714,6 +18715,10 @@ const STACKS = [
 	{
 		stack: "vue",
 		dependencies: ["vue"]
+	},
+	{
+		stack: "solid",
+		dependencies: ["solid-js"]
 	},
 	{
 		stack: "vite-react",
