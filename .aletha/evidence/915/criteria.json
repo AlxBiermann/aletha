@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 915,
+  "hash": "63e0185ec79ab39f28c09001592a3694c9377025443d685fdf258ef9c50becb9",
+  "criteria": "- [ ] **P1** A stray file at the evidence root is refused: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/evidence.test.ts -t \"stray entry\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A stray file under `.delos/receipts/` is refused and a receipt pair is accepted: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/unkeyed-roots.test.ts -t \"stray\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

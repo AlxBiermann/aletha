@@ -229,15 +229,16 @@ describe("evidence artifacts: refusals leave evidence.json byte-identical", () =
     expect(expectRefusal(repo, "P1")).toContain("which resolves outside the repository");
   });
 
-  // The file lies in .aletha/evidence/ but in no bundle folder, which would make the bundle invalid.
+  // The file lies in another ticket's folder: the root holds only ticket folders, and the bundle
+  // of issue 1 stays valid, so the artifact rule is what refuses.
   it.each([
-    ["a symlinked folder", "media/ev", "../.aletha/evidence/media", "media/ev/home.png"],
-    ["a symlinked .aletha", "al", ".aletha", "al/evidence/media/home.png"],
+    ["a symlinked folder", "media/ev", "../.aletha/evidence/2", "media/ev/home.png"],
+    ["a symlinked .aletha", "al", ".aletha", "al/evidence/2/home.png"],
   ])(
     "refuses a path that reaches the evidence folder through %s",
     (_, link, target, printedPath) => {
       const repo = printedRepo([line("screenshot", printedPath)]);
-      put(repo, ".aletha/evidence/media/home.png");
+      put(repo, ".aletha/evidence/2/home.png");
       mkdirSync(dirname(join(repo, link)), { recursive: true });
       symlinkSync(target, join(repo, link));
       expect(expectRefusal(repo, "P1")).toBe(
