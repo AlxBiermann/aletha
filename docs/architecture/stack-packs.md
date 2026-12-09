@@ -85,12 +85,14 @@ and PHP (#687) are G-6.
   `ROOT_ONLY_FOLDERS` (build output and `.aletha`, at the root), the lists the ruff preset skips
   (`packages/core/src/lint-preset-rows.ts`), as its `respect-gitignore = false` does for ruff.
 - **Suppressions are counted.** ast-grep drops a finding on the line of, or the line after, an
-  `ast-grep-ignore` comment, and a bare one also hides its own `no-comments` finding;
-  `ast-grep scan` has no flag to turn that off. After the scan Aletha reads the same files (the
-  rules' languages' extensions, `packages/cli/src/rules/suppressions.ts`, the same folders
-  skipped) and adds a run with one result per `ast-grep-ignore`, rule `ast-grep/suppression`, before
-  `parseSarifResults` reads the log: a suppressed finding still raises a count, as `nolintlint` and
-  `--ignore-noqa` do for the other linters. A string holding the text counts too.
+  `ast-grep-ignore` comment, and a bare one also hides its own `no-comments` finding; a bare
+  `# ast-grep-ignore` at the top of a file followed by a blank line hides every finding in the
+  file. `ast-grep scan` has no flag to turn that off. After the scan Aletha reads the same files
+  (the rules' languages' extensions, `packages/cli/src/rules/suppressions.ts`, the same folders
+  skipped) and adds a run with one result per `ast-grep-ignore`, rule `ast-grep/suppression`,
+  before `parseSarifResults` reads the log: a suppression is a new count, as `nolintlint` and
+  `--ignore-noqa` make it for the other linters, so even the file-wide one, which hides several
+  findings for one count, fails `ratchet check`. A string holding the text counts too.
 - **Pin (#809, decided in #682).** `AST_GREP_VERSION = "0.51.3"` in `run.ts`, the workspace's
   `@ast-grep/cli` devDependency; `run.test.ts` holds the two equal. Without `--ast-grep` the
   command runs the `npx` next to the running Node (`dirname(process.execPath)`):

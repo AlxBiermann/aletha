@@ -17,7 +17,7 @@ status: verified
   (relative to the working directory, its folder created) and prints
   `rules: <n> finding(s) in <m> file(s): <file>`.
 - The log is what `aletha ratchet update|check --sarif <file>` judges: rule ids read
-  `ast-grep/<language>/<rule>`.
+  `ast-grep/<language>/<rule>`, and `ast-grep/suppression` for each `ast-grep-ignore`.
 - Files: no ignore file hides one (`--no-ignore vcs|dot|exclude|global|parent`: no `.gitignore`,
   `.ignore` or `.git/info/exclude` line, which no policy protects), hidden folders are scanned
   (`--no-ignore hidden`), and `--globs` skip the folders the ruff preset skips: environments,
