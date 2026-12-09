@@ -18,7 +18,7 @@ for the break rate (#612). From now on each such stop appends one line to the ti
 
 none
 
-## Risks and deviations
+- Scope grew openly by six test files (`run.test.ts`, `run-builtin.test.ts`, `init/gate-plan.test.ts`, `hook.test.ts`, `edit.test.ts`, `untouched.test.ts`): they compare whole `runGate` results or build fake ones, and each now includes `red`. The `hook-edit` feature map covers `edit.test.ts`, so it changed with it and was driven again.
 
 - Scope grew openly by six test files (`run.test.ts`, `run-builtin.test.ts`, `init/gate-plan.test.ts`, `hook.test.ts`, `edit.test.ts`, `untouched.test.ts`): they compare whole `runGate` results or build fake ones, and each now includes `red`.
 - `fixtures/hook/**` stays unchanged: the drive uses the existing `red.json` and `green.json`.
