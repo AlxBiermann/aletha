@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 955,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Stage 0 refuses a stray entry at either root and accepts ticket folders and receipt pairs",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs -t 'unkeyed root'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/955/P1.txt",
+      "sourceHash": "b90a5d80bcb2112441f67c60e681b4d52ab1480116e60a032c9de5f549c429ed",
+      "changeHash": "4f88a922741b2481f87e8bf848fddf1007f050bcd3d826645d0c052a18203b30"
+    }
+  ]
+}
