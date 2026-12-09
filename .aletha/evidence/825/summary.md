@@ -11,12 +11,18 @@ names the fix: `computed(() => …)` or a writable `computed({ get, set })`.
 - New preset `configs.vue` (`aletha/vue`) turns `aletha/no-derived-watch` on as `error`. It sits
   next to `react` and `electron` and stacks with the other presets.
 - The rule reports `watch`, `watchEffect`, `watchPostEffect` and `watchSyncEffect` imported from
-  `vue` (named, renamed, or through `import * as Vue`), and the same names used without any
-  import or declaration, as Nuxt auto-imports them, when the callback only assigns `.value` of
-  refs. TypeScript's `as`, `!` and `satisfies` around a ref or the callback change nothing.
+  `vue` or a module that re-exports them (`#imports`, `@vue/runtime-core`, `vue-demi`,
+  `@vue/composition-api`; `watch` from `@vue/reactivity`), named, renamed, or through
+  `import * as Vue`, and the same names used without any import or declaration, as Nuxt
+  auto-imports them, when the callback only assigns `.value` of refs. TypeScript's `as`, `!` and
+  `satisfies` around a ref or the callback change nothing.
 - It leaves alone a callback that does anything else (a call, a storage write, a `console` call,
-  a variable), an `async` callback, an empty one, `count.value += 1` and `count.value++`, a local
-  or foreign `watch` (`node:fs`), type-only imports and `computed`.
+  a variable), an `async` callback, an empty one, and what `computed` cannot replace: an
+  accumulator (`count.value = count.value + 1` and `history.value = [...history.value, v]` are
+  not reported, nor `count.value += 1` or `count.value++`), a `watch` callback that reads its old
+  value, `watch(…, { once: true })`, and a DOM write through a template ref
+  (`input.value.value = t`). A local or foreign `watch` (`node:fs`), type-only imports and
+  `computed` are not reported either.
 - New fixtures `fixtures/eslint-plugin/vue/` and `vue-preset.config.mjs`, and a new feature map
   `eslint-vue-preset` with its driver. The `eslint-node-preset` map,
   `docs/architecture/eslint-plugin.md` and the stacked-presets test in `plugin.test.ts` now name
@@ -32,8 +38,15 @@ none
   imports: this repo's own `lint` runs `no-undef` on every `.js` fixture, so the auto-imported
   watcher lives in a `.ts` file, which that lint skips. The fixture config therefore also sets
   `typescript-eslint`'s parser for `.ts`. Scope already covered `fixtures/eslint-plugin/vue/**`.
-- Compound assignments and updates (`count.value++`) and `async` callbacks are not reported on
-  purpose: they count changes or wait for work, which `computed` cannot replace.
+- I edited the ticket's Goal openly after review: more Vue modules count as Vue's (`#imports`,
+  `@vue/runtime-core`, `vue-demi`, `@vue/composition-api`, `watch` of `@vue/reactivity`), and
+  accumulators, old-value reads, `{ once: true }` and template-ref DOM writes are not reported.
+  The proof criteria did not change.
+- Known false positives, kept on purpose since the rule has no type information: a local draft
+  of a prop (`draft.value = v` watching `props.v`), a right side that reads state Vue does not
+  track (`stamp.value = Date.now()`, `document.querySelector(…)`), and a DOM element in a plain
+  variable (`input.value = t`). The rule does not exempt calls on the right side, since most of
+  them derive (`fullName.value = format(first.value)`).
 - `.vue` files need `vue-eslint-parser` in the consumer's config; this ticket proves the rule on
   JavaScript and TypeScript only, as the ticket says.
 - The vendored bundle `tools/vendor/eslint-plugin.mjs` does not have the preset yet. The next
