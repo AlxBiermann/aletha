@@ -8,6 +8,7 @@
  */
 import type { BuildToolName } from "./init-detect.ts";
 import type { InitialBuildCheck } from "./init-gate.ts";
+import { GOLANGCI_LINT_INSTALL, golangciLintRun } from "./lint-preset-rows.ts";
 
 /** How one build tool runs a configured tool, and how the repository installs it pinned. */
 interface ToolCommand {
@@ -46,6 +47,17 @@ const LINT_IMPORTS = `lint-imports ${LINT_IMPORTS_ARGS}`;
  * until import-linter adds it itself, after its own imports.
  */
 const PIP_LINT_IMPORTS = `python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" ${LINT_IMPORTS_ARGS}`;
+
+/**
+ * depguard alone, with the settings of the golangci-lint config the root has: golangci-lint finds
+ * it in the working directory before any other folder, and `--enable-only` replaces the config's
+ * linter list. `--issues-exit-code 1` keeps a finding red when the config sets
+ * `run.issues-exit-code: 0`. Phase `exec`: golangci-lint opens every `goplugin` custom linter the
+ * config names (`plugin.Open`, which runs the plugin's `init`) even under `--enable-only`, and the
+ * plugin's `.so` can be any file of the repository.
+ */
+const DEPGUARD = golangciLintRun("--enable-only depguard --issues-exit-code 1");
+const GOLANGCI_LINT_INSTALL_PINNED = `${GOLANGCI_LINT_INSTALL} (pinned in \`go.mod\` and \`go.sum\`)`;
 
 const CONFIG_ROWS: readonly ConfigRow[] = [
   {
@@ -89,6 +101,15 @@ const CONFIG_ROWS: readonly ConfigRow[] = [
     },
     fix: (install) =>
       `import-linter did not run or found a broken contract: install import-linter with ${install}; then fix each import it names that crosses a contract at the import; changing a contract is a change to \`.importlinter\`, a protected file, and waits for a human`,
+  },
+  {
+    id: "depguard",
+    entries: [".golangci.yml", ".golangci.yaml", ".golangci.toml", ".golangci.json"],
+    commands: {
+      go: { run: DEPGUARD, install: GOLANGCI_LINT_INSTALL_PINNED },
+    },
+    fix: (install) =>
+      `depguard did not run or found an import that crosses a rule: install golangci-lint with ${install}; then fix each import it names at the import. A config without depguard rules gets depguard's default rule \`Main\`, which allows the standard library alone: declare the module's boundaries as rules under \`linters.settings.depguard.rules\`; changing a rule is a change to the golangci-lint config, a protected file, and waits for a human`,
   },
 ];
 

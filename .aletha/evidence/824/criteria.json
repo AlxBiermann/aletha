@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 824,
+  "hash": "af09d273438328c14a9ae14965115a3555464d35a9fd76a16a97c115fa9a5198",
+  "criteria": "- [ ] **P1** A Go root with any of the four config names gets the `depguard` row: `pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t \"adds depguard when the go root has a golangci-lint config\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A Go root without one, and a non-Go root with one, get none: `pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t \"adds no depguard row without a golangci-lint config or go\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `init` on a Go root with `.golangci.yml` writes the row, which the gate's parser accepts: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"writes the depguard row on a go root with a golangci-lint config\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

@@ -938,10 +938,14 @@ const LINT_IMPORTS = `lint-imports ${LINT_IMPORTS_ARGS}`;
 /** pip's import-linter, run by the interpreter the requirements were installed into. */
 const PIP_LINT_IMPORTS = `python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" ${LINT_IMPORTS_ARGS}`;
 
+/** The `depguard` row of a Go root: depguard alone, over the module's packages. */
+const DEPGUARD = `packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages`;
+
 /**
- * Roots that configure tools by a file of their own (`mypy`, `import-linter`), the rows their gate
- * config starts with, and per configured row what its fix names; a `[tool.mypy]` or
- * `[tool.importlinter]` table in `pyproject.toml` is not seen by names and gets no row.
+ * Roots that configure tools by a file of their own (`mypy`, `import-linter`, `depguard`), the
+ * rows their gate config starts with, and per configured row what its fix names; a `[tool.mypy]`
+ * or `[tool.importlinter]` table in `pyproject.toml` is not seen by names and gets no row, nor does
+ * a golangci-lint config without Go.
  */
 const CONFIGURED_ROOTS = [
   {
@@ -988,12 +992,30 @@ const CONFIGURED_ROOTS = [
     rows: ["pytest=uv run pytest"],
     installs: {},
   },
+  {
+    label: "a Go root with .golangci.yml",
+    files: {
+      "go.mod": "module example.com/app\n\ngo 1.26.0\n",
+      ".golangci.yml": 'version: "2"\n',
+    },
+    rows: ["go-test=go test ./...", `depguard=${DEPGUARD}`],
+    installs: {
+      depguard:
+        "install golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>` (pinned in `go.mod` and `go.sum`)",
+    },
+  },
+  {
+    label: "a uv root with .golangci.yml",
+    files: { "pyproject.toml": '[project]\nname = "app"\n', "uv.lock": "", ".golangci.yml": "" },
+    rows: ["pytest=uv run pytest"],
+    installs: {},
+  },
 ];
 
 /**
  * Each of `CONFIGURED_ROOTS` set up: the configured tools' rows after the build tool's row, run
- * from the install's environment without the tool's cache, phase `exec`, each fix naming the
- * pinned install.
+ * from the install's environment (Python's without the tool's cache), phase `exec`, each fix
+ * naming the pinned install.
  */
 function driveConfiguredTools() {
   for (const { label, files, rows, installs } of CONFIGURED_ROOTS) {
