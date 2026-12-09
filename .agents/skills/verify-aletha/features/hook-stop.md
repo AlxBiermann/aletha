@@ -7,6 +7,7 @@ covers:
   - "packages/cli/src/hook/index.ts"
   - "packages/cli/src/hook/hook.test.ts"
   - "packages/cli/src/hook/usage*"
+  - "packages/cli/src/hook/rounds*"
   - "packages/cli/src/hook/start*"
   - "packages/cli/src/hook/fingerprint*"
   - "packages/cli/src/hook/untouched.test.ts"
@@ -15,7 +16,7 @@ covers:
   - "fixtures/hook/repo/**"
   - "fixtures/hook/input/**"
   - "fixtures/usage/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -114,6 +115,20 @@ status: verified
   `hook stop: token usage not recorded: line 1: not JSON`, the verdict unchanged. The hook module
   exports this recording (`recordUsage`) for `aletha usage record` (#640), which records a ticket's
   sessions the same way without a stop.
+- Rounds (#865, `docs/architecture/break-rate.md`): every stop the gate judged on a ticket branch
+  appends one line to `.aletha/evidence/<N>/rounds.jsonl` (`recordRound`,
+  `packages/cli/src/hook/rounds.ts`), also with `"usage": "local"`:
+  `{"schema":1,"at":…,"source":"stop","session":<session_id or null>,"verdict":…,"red":[…]}`.
+  `verdict` is `green`, `handoff` for the block the loop guard marks as the hand-over round, and
+  `red` for every other red stop, the release after the hand-over round and the release because
+  the state could not be saved included; `red` is `runGate`'s `red`, the failed checks in file
+  order (`[]` for a refused gate config). Nothing is recorded for an aborted stop, off a ticket
+  branch, with the `blocked-<N>` marker, for an untouched session, for a gate the budget cut off,
+  or for a failure (git, policy, internal error). The line is written after the guard's state is
+  saved; a file that cannot be written records nothing and adds one stderr line
+  `hook stop: rounds not recorded: <message>`, the verdict and the state unchanged.
+  `packages/cli/src/hook/rounds.test.ts` proves the cases; the driver drives a red and a green
+  stop and one with the marker.
 - Session start (#731, `docs/architecture/session-start.md`): `aletha hook start --harness claude|omp`
   is the hook a harness calls when a session starts. It reads `session_id` from stdin (Claude
   Code's `SessionStart` also sends `source`: `startup`, `resume`, `clear`, `compact`; omp's
@@ -146,8 +161,9 @@ status: verified
   with the stderr line
   `hook stop: this session changed nothing in the work tree since it started, so the gate of #<N> is left to the session working on it; the stop goes through.`:
   the gate does not run, the loop guard's state is neither saved nor removed (it may be the
-  working session's), and no usage line is recorded for ticket N. The fingerprint is taken before
-  anything is recorded, since the usage file is in the work tree. No session id, no record, an
+  working session's), and no usage line or round is recorded for ticket N. The fingerprint is
+  taken before anything is recorded, since the usage and rounds files are in the work tree. No
+  session id, no record, an
   invalid record or another id's, any difference in the fingerprint (whoever made it), and a
   fingerprint that cannot be taken (git fails, a listed file cannot be read) are gated as before.
   A session that changed files and changed them back is untouched.
@@ -297,7 +313,10 @@ on stderr, and the state file still reads `blocks` 1; `red-cut-off.json` then bl
 stop with `red-first`'s output and `waits` timed out, counted as round 1. Last, with a copy of
 `fixtures/usage/claude-transcript.jsonl` named as `transcript_path`, a green stop on the ticket
 branch writes one line to `.aletha/evidence/7/usage.jsonl` (two models, opus first), and a second
-stop of the same session adds none. Then `hook start`: Claude Code's `SessionStart` input
+stop of the same session adds none. Session `s-rounds` then stops red on `red.json` (blocked) and
+green on `green.json` (allowed), and once more on `red.json` with `.aletha/.cache/blocked-7`
+(allowed): `.aletha/evidence/7/rounds.jsonl` holds two lines, `red` naming `always-red` and
+`green` with none. Then `hook start`: Claude Code's `SessionStart` input
 (`session_id` `s-start`, `source` `startup`) exits 0 with empty stdout and stderr and writes one
 record of `s-start` with a 64-hex fingerprint; after an edit of the tracked `red.json`, the same
 session's `resume` and omp's `{"session_id":"s-start"}` leave that record byte for byte; `{}` says

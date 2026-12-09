@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
   - "packages/cli/src/process/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -249,7 +249,9 @@ status: verified
   no merge base, or a failing git listing.
 - `packages/cli/src/gate/index.ts` exports the runner and the config reader for the `hook`
   module: `runGate(configPath, { cwd, root, only, phase, env, changed, base, budgetSeconds, cliEntry, durations, fix, clock })`
-  returns a promise of `{ report, green }` (with `fix` also `fixes`, the number of `autofix`
+  returns a promise of `{ report, green, red }` (`red`: the ids of the checks that failed, in
+  file order, `[]` on green; `aletha hook stop` writes them to the ticket's rounds file, #865; with
+  `fix` also `fixes`, the number of `autofix`
   commands it started; and `outOfBudget`, the ids in file order, when the run is red and every
   red check is one the budget cut off: killed at the budget (a check that exited by itself as the
   budget ran out counts as finished, `packages/cli/src/gate/run-exec.test.ts`), not run, or not

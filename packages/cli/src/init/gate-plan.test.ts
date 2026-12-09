@@ -197,7 +197,7 @@ function ruleOffRepo(name: string): string {
   return dir;
 }
 
-const GREEN_RATCHET = { report: "✔ ratchet\n\ngate: GREEN", green: true };
+const GREEN_RATCHET = { report: "✔ ratchet\n\ngate: GREEN", green: true, red: [] };
 
 /**
  * A linter that writes SARIF, run with `node` in phase `exec`: one result of `probe/P1` per line
@@ -251,6 +251,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(await gate(dir, ["ratchet"])).toEqual({
       report: "✔ ratchet\n\ngate: GREEN",
       green: true,
+      red: [],
     });
 
     appendFileSync(
@@ -272,6 +273,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(await gate(dir, ["ratchet"])).toEqual({
       report: "✔ ratchet\n\ngate: GREEN",
       green: true,
+      red: [],
     });
 
     writeFileSync(jsx, original);
@@ -324,6 +326,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(await gate(dir, ["corrections"])).toEqual({
       report: "✔ corrections\n\ngate: GREEN",
       green: true,
+      red: [],
     });
     const map = await gate(dir, ["feature-map"]);
     expect(map.green).toBe(false);
@@ -396,7 +399,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     const allowed = JSON.stringify(JSON.parse(readFileSync(join(dir, BASELINE), "utf8")));
     expect(allowed).toContain('"probe/P1":1');
     expect(allowed).toContain('"aletha/no-use-effect":5');
-    const green = { report: "✔ ratchet-exec\n\ngate: GREEN", green: true };
+    const green = { report: "✔ ratchet-exec\n\ngate: GREEN", green: true, red: [] };
     expect(await gate(dir, ["ratchet-exec"])).toEqual(green);
     expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
 

@@ -74,7 +74,7 @@ function redGate() {
   const gate = { runs: 0 };
   const runner: GateRunner = () => {
     gate.runs += 1;
-    return Promise.resolve({ report: "✖ x\n\ngate: RED (x)", green: false });
+    return Promise.resolve({ report: "✖ x\n\ngate: RED (x)", green: false, red: ["x"] });
   };
   return { gate, runner };
 }
