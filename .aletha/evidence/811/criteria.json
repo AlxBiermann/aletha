@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 811,
+  "hash": "496c6474f56399af3c7c2f684e2e7fe6b43e62e517486c61158c4db8e1ea6a41",
+  "criteria": "- [ ] **P1** Every Go pattern passes its valid and rejects its invalid case: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"passes and rejects each pattern\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The SARIF log of the Go fixture passes `parseSarifResults` with exactly the ids `ast-grep/go/no-comments`, `ast-grep/go/no-imperative-timers` and `ast-grep/go/no-flake-workarounds`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"writes SARIF the ratchet reads\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Every Go message names its fix: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"every rule message names its fix\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `aletha rules` on the Go fixture is judged by the ratchet: `node .agents/skills/verify-aletha/scripts/drive.mjs rules` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
