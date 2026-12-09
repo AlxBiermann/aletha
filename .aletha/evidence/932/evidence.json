@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 932,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The body grammar accepts a complete task and names each broken rule",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/task.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/932/P1.txt",
+      "sourceHash": "4c04f0ff2fd2ec08c2c57a66cfd96b366a38cc9e7b5e13584838724638a53432",
+      "changeHash": "89a5c9b788ee6d4791a22f72e03b76d536d23744b2063dea8850b092f979b094"
+    },
+    {
+      "id": "P2",
+      "claim": "new numbers tasks from 1, writes both files into the local folder and leaves the work tree clean; list, show and set read them",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t store",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/932/P2.txt",
+      "sourceHash": "4c04f0ff2fd2ec08c2c57a66cfd96b366a38cc9e7b5e13584838724638a53432",
+      "changeHash": "89a5c9b788ee6d4791a22f72e03b76d536d23744b2063dea8850b092f979b094"
+    },
+    {
+      "id": "P3",
+      "claim": "A Ready task whose body lacks proof criteria is refused and no file is written",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t 'not ready'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/932/P3.txt",
+      "sourceHash": "4c04f0ff2fd2ec08c2c57a66cfd96b366a38cc9e7b5e13584838724638a53432",
+      "changeHash": "89a5c9b788ee6d4791a22f72e03b76d536d23744b2063dea8850b092f979b094"
+    },
+    {
+      "id": "P4",
+      "claim": "In a repository whose tracker is not local the command says so",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts task list'",
+      "expectExit": 1,
+      "expectOutput": "^task: this repository's tracker is github-labels",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/932/P4.txt",
+      "sourceHash": "4c04f0ff2fd2ec08c2c57a66cfd96b366a38cc9e7b5e13584838724638a53432",
+      "changeHash": "89a5c9b788ee6d4791a22f72e03b76d536d23744b2063dea8850b092f979b094"
+    },
+    {
+      "id": "P5",
+      "claim": "The commands are driven",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs task",
+      "expectExit": 0,
+      "expectOutput": "^drive task: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/932/P5.txt",
+      "sourceHash": "4c04f0ff2fd2ec08c2c57a66cfd96b366a38cc9e7b5e13584838724638a53432",
+      "changeHash": "89a5c9b788ee6d4791a22f72e03b76d536d23744b2063dea8850b092f979b094"
+    }
+  ]
+}

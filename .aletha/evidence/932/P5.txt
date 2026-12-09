@@ -1,0 +1,98 @@
+## a requirement is filed as #1 (Backlog)
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-eg1xSW/requirement.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dRcbqB/app/src)
+#1
+exit 0
+ok
+
+## a Ready task without proof criteria is refused
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-eg1xSW/no-proof.md --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dRcbqB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-eg1xSW/no-proof.md is not ready: section "## Proof criteria" is missing
+exit 1
+ok
+
+task folder: 1.json 1.md
+
+## a sliced task is filed as #2 (Ready)
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-eg1xSW/ready.md --status Ready --priority P1 --size S --parent 1  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dRcbqB/app/src)
+#2
+exit 0
+ok
+
+## the same title is refused while the task is open
+$ aletha task new /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-eg1xSW/ready.md  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dRcbqB/app/src)
+task: #2 is open with the same title: Export the report as CSV
+exit 1
+ok
+
+## list shows both
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dRcbqB/app/src)
+#1  Backlog  -  -  Reports can be exported
+#2  Ready  P1  S  Export the report as CSV
+exit 0
+ok
+
+## show prints the fields, the file in the local folder and the body
+$ aletha task show 2  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dRcbqB/app/src)
+#2 Export the report as CSV
+status Ready, priority P1, size S, parent #1, created 2026-12-09T18:36:50.243Z
+file: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-drMApW/home/app-b1f85624/.aletha/tasks/2.md
+
+## Goal
+
+Users can export a report as CSV.
+
+## Proof criteria
+
+- [ ] **P1** The export writes one row per entry: `npm test -- export` exits 0.
+
+## Scope
+
+- `src/export/**` new
+
+## Blocked by
+
+none
+
+## Playbook
+
+feature
+exit 0
+ok
+
+## set changes priority and size
+$ aletha task set 1 --priority P0 --size M  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dRcbqB/app/src)
+#1  Backlog  P0  M  Reports can be exported
+exit 0
+ok
+
+## set refuses Ready for a requirement that is not sliced
+$ aletha task set 1 --status Ready  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dRcbqB/app/src)
+task: #1 is not ready: section "## Goal" is missing
+task: #1 is not ready: section "## Proof criteria" is missing
+task: #1 is not ready: section "## Scope" is missing
+task: #1 is not ready: section "## Blocked by" is missing
+task: #1 is not ready: section "## Playbook" is missing
+exit 1
+ok
+
+## Done is never set by hand
+$ aletha task set 2 --status Done  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dRcbqB/app/src)
+task: Done is never set by hand; aletha task done sets it
+exit 1
+ok
+
+task folder: 1.json 1.md 2.json 2.md
+
+## a body without its record is refused by every command
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dRcbqB/app/src)
+task: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-drMApW/home/app-b1f85624/.aletha/tasks/3.md: has no record 3.json
+exit 1
+ok
+
+## a repository whose tracker is not local is told so
+$ aletha task list  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-dRcbqB/app/src)
+task: this repository's tracker is github-labels; aletha task works on the local tracker
+exit 1
+ok
+
+drive task: ok
