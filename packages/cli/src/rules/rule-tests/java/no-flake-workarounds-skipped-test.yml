@@ -1,0 +1,81 @@
+id: java/no-flake-workarounds/skipped
+valid:
+  - |
+    import org.junit.jupiter.api.condition.DisabledOnOs;
+    import org.junit.jupiter.api.condition.OS;
+    class ATest {
+      @DisabledOnOs(OS.WINDOWS)
+      @Test
+      void posixOnly() {}
+    }
+  - |
+    class ATest {
+      @DisabledIf("isCi")
+      @EnabledIfSystemProperty(named = "os.arch", matches = ".*64.*")
+      @EnabledOnJre(JRE.JAVA_21)
+      @Test
+      void conditional() {}
+    }
+  - |
+    import static org.junit.jupiter.api.Assumptions.assumeTrue;
+    class ATest {
+      @Test
+      void needsLinux() { assumeTrue(System.getProperty("os.name").startsWith("Linux")); }
+    }
+  - |
+    class A {
+      @JsonIgnore
+      String secret;
+      @Deprecated
+      void old() {}
+    }
+  - |
+    class ATest {
+      @Test
+      void disabled() { assertFalse(feature.isDisabled()); }
+    }
+invalid:
+  - |
+    import org.junit.jupiter.api.Disabled;
+    class ATest {
+      @Disabled
+      @Test
+      void later() {}
+    }
+  - |
+    class ATest {
+      @Disabled("flaky on CI")
+      @Test
+      void later() {}
+    }
+  - |
+    class ATest {
+      @org.junit.jupiter.api.Disabled
+      @Test
+      void later() {}
+    }
+  - |
+    @Disabled
+    class ATest {
+      @Test
+      void later() {}
+    }
+  - |
+    import org.junit.Ignore;
+    public class ATest {
+      @Ignore
+      @Test
+      public void later() {}
+    }
+  - |
+    public class ATest {
+      @Ignore("later")
+      @Test
+      public void later() {}
+    }
+  - |
+    public class ATest {
+      @org.junit.Ignore
+      @Test
+      public void later() {}
+    }

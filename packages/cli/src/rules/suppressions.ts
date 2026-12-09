@@ -7,6 +7,7 @@ import { ANY_DEPTH_FOLDERS, ROOT_ONLY_FOLDERS } from "@aletha/core";
  * every rules folder to an entry here.
  */
 export const LANGUAGE_EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
+  java: [".java"],
   python: [".py", ".py3", ".pyi", ".bzl"],
 };
 

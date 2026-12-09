@@ -10,7 +10,7 @@ status: verified
 ## Sub-features
 
 - `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]` runs Aletha's own rules for
-  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`, Python so far) over the root
+  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`, Python and Java so far) over the root
   with `ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <ignore and glob options> .`, the
   root (default: the working directory) as the scan's working directory, so the log's paths are
   relative to it. On exit 0 with a log `parseSarifResults` reads it writes the log to `--out`
@@ -18,6 +18,12 @@ status: verified
   `rules: <n> finding(s) in <m> file(s): <file>`.
 - The log is what `aletha ratchet update|check --sarif <file>` judges: rule ids read
   `ast-grep/<language>/<rule>`, and `ast-grep/suppression` for each `ast-grep-ignore`.
+- Java (`rules/java/`, `.java` files): `java/no-comments` (every `//` and `/* */` comment,
+  Javadoc, `//noinspection` and `// @formatter:off` included), `java/no-imperative-timers`
+  (`Thread.sleep(…)`, `TimeUnit.<UNIT>.sleep(…)`, also through `import static`),
+  `java/no-flake-workarounds/skipped` (`@Disabled`, `@Ignore`) and
+  `java/no-flake-workarounds/retried` (`@RetryingTest`, `@RepeatedIfExceptionsTest`); a
+  `// ast-grep-ignore` in a `.java` file is counted as `ast-grep/suppression`.
 - Files: no ignore file hides one (`--no-ignore vcs|dot|exclude|global|parent`: no `.gitignore`,
   `.ignore` or `.git/info/exclude` line, which no policy protects), hidden folders are scanned
   (`--no-ignore hidden`), and `--globs` skip the folders the ruff preset skips: environments,
@@ -66,10 +72,18 @@ as `--ast-grep` (nothing is downloaded): `rules --out rules.sarif` prints
 writes a baseline that counts `ast-grep/python/no-imperative-timers` in `timers.py`. In the first
 copy, after `time.sleep(1)` is appended to `timers.py`, `rules` again and
 `ratchet check --sarif rules.sarif` exits 1 with
-`timers.py: ast-grep/python/no-imperative-timers 6 > 5 allowed`; `--ast-grep` pointing at a script
-that exits 2 gives exit 1, its stderr, and no `--out` file. In the second, after
+`timers.py: ast-grep/python/no-imperative-timers 6 > 5 allowed`. In the second, after
 `time.sleep(1)  # ast-grep-ignore` is appended, `rules` reports 19 findings and `ratchet check`
 exits 1 with `timers.py: ast-grep/suppression 1 > 0 allowed`.
+
+The same on two copies of `fixtures/rules/java/`: 14 findings in 4 files, the baseline counts
+`ast-grep/java/no-imperative-timers` in `Timers.java`; a class with `Thread.sleep(1);` appended
+gives `Timers.java: ast-grep/java/no-imperative-timers 6 > 5 allowed`, and one with
+`Thread.sleep(1); // ast-grep-ignore` gives 15 findings and
+`Timers.java: ast-grep/suppression 1 > 0 allowed`.
+
+On a third copy of the Python fixture, `--ast-grep` pointing at a script that exits 2 gives exit 1,
+its stderr, and no `--out` file.
 
 ## Gotchas
 

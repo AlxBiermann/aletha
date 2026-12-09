@@ -1,0 +1,12 @@
+id: java/no-comments
+language: java
+severity: warning
+message: >-
+  Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted
+  method, a type, or a test that pins the behaviour); put a tool setting in the tool's config
+  (the Checkstyle, PMD or formatter config, not `//noinspection` or `// @formatter:off`); record
+  the reason for a decision in the commit message or the architecture doc.
+rule:
+  any:
+    - kind: line_comment
+    - kind: block_comment
