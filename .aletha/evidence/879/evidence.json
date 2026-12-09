@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 879,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A verifier's reference is installed as references/<id>.md, byte for byte, and counted",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/install.test.ts -t \"installs the reference of each verifier\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/879/P1.txt",
+      "sourceHash": "440bb86ee04c105d057a2dda0e0f84255db3cfa4468cd2072c77c69655ebbe0b",
+      "changeHash": "a4f69aa9fdbe92a9dc1319cfcb6ac4c79348eb73e654dedf3b068abc1c45c6b7"
+    },
+    {
+      "id": "P2",
+      "claim": "generatorTemplate lists verifier references among the template's files, sorted",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/install.test.ts -t \"lists the verifier references among the generator's files\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/879/P2.txt",
+      "sourceHash": "440bb86ee04c105d057a2dda0e0f84255db3cfa4468cd2072c77c69655ebbe0b",
+      "changeHash": "a4f69aa9fdbe92a9dc1319cfcb6ac4c79348eb73e654dedf3b068abc1c45c6b7"
+    },
+    {
+      "id": "P3",
+      "claim": "A verifier whose reference is also a template file is refused and nothing is written",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/install.test.ts -t \"refuses a verifier whose reference is a template file\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/879/P3.txt",
+      "sourceHash": "440bb86ee04c105d057a2dda0e0f84255db3cfa4468cd2072c77c69655ebbe0b",
+      "changeHash": "a4f69aa9fdbe92a9dc1319cfcb6ac4c79348eb73e654dedf3b068abc1c45c6b7"
+    },
+    {
+      "id": "P4",
+      "claim": "The CLI's own verifiers and template do not collide",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/install.test.ts -t \"the bundled verifiers fit the template\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/879/P4.txt",
+      "sourceHash": "440bb86ee04c105d057a2dda0e0f84255db3cfa4468cd2072c77c69655ebbe0b",
+      "changeHash": "a4f69aa9fdbe92a9dc1319cfcb6ac4c79348eb73e654dedf3b068abc1c45c6b7"
+    },
+    {
+      "id": "P5",
+      "claim": "The drive installs exactly what the template and the verifiers hold",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/879/P5.txt",
+      "sourceHash": "440bb86ee04c105d057a2dda0e0f84255db3cfa4468cd2072c77c69655ebbe0b",
+      "changeHash": "a4f69aa9fdbe92a9dc1319cfcb6ac4c79348eb73e654dedf3b068abc1c45c6b7"
+    }
+  ]
+}
