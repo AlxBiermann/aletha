@@ -89,6 +89,22 @@ function localJudge(
   }
 }
 
+/** The local judge of a run that names neither a config nor a root (`localJudge`); else none. */
+function localOf(
+  configPath: string | undefined,
+  root: string | undefined,
+  caller: string,
+  env: NodeJS.ProcessEnv,
+): LocalJudge | { refusal: string } | undefined {
+  if (configPath !== undefined || root !== undefined) return undefined;
+  return localJudge(caller, env);
+}
+
+/** The default gate config: the local folder's in local mode, else `.aletha/gate.json`. */
+function defaultConfig(local: LocalJudge | undefined): string {
+  return local === undefined ? GATE_CONFIG_PATH : join(local.folder, GATE_CONFIG_PATH);
+}
+
 /**
  * Who judges what. With `configPath` or `root`, or no local folder in use, the caller judges
  * (`root` its judged tree, default itself) as before local mode. Without both, in a work tree whose
@@ -103,11 +119,9 @@ export function runSides(
   env: NodeJS.ProcessEnv,
 ): RunSides {
   const caller = resolve(flags.cwd ?? process.cwd());
-  const found =
-    configPath === undefined && flags.root === undefined ? localJudge(caller, env) : undefined;
+  const found = localOf(configPath, flags.root, caller, env);
   const local = found !== undefined && "folder" in found ? found : undefined;
-  const configFile =
-    configPath ?? (local === undefined ? GATE_CONFIG_PATH : join(local.folder, GATE_CONFIG_PATH));
+  const configFile = configPath ?? defaultConfig(local);
   // First of all: whatever refuses the run below, no results file of an earlier run stays.
   const sink = openResults(flags.results, caller, configFile);
   if (found !== undefined && "refusal" in found) throw new GateRefusal(found.refusal);
