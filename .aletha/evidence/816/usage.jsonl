@@ -2,3 +2,4 @@
 {"schema":1,"session":"01a25b6d-b8ed-768a-b88f-a69ddc05b01d","harness":"omp","at":"2026-12-09T16:08:06.136Z","models":[{"model":"claude-opus-5-5","input":3747,"output":62786,"cacheRead":10998409,"cacheWrite":148779,"cost":4.6606217999999995}]}
 {"schema":1,"session":"01a25b7b-2fe4-737e-b4b7-ed295fc990d7","harness":"omp","at":"2026-12-09T17:12:49.256Z","models":[{"model":"claude-opus-5-5","input":1154,"output":22533,"cacheRead":2651604,"cacheWrite":136918,"cost":2.0809407999999996}]}
 {"schema":1,"session":"01a25b6d-b8ed-768a-b88f-a69ddc05b01d","harness":"omp","at":"2026-12-09T17:12:49.256Z","models":[{"model":"claude-opus-5-5","input":5502,"output":73479,"cacheRead":17681631,"cacheWrite":181157,"cost":6.477170199999997}]}
+{"schema":1,"session":"01a25b6d-b8ed-768a-b88f-a69ddc05b01d","harness":"omp","at":"2026-12-09T17:21:01.837Z","models":[{"model":"claude-opus-5-5","input":6113,"output":74264,"cacheRead":18946450,"cacheWrite":183409,"cost":6.766293999999997}]}
