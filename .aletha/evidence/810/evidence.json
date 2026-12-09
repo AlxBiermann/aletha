@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 810,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The built package holds ast-grep/sgconfig.yml and every rule file, and files names ast-grep",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t 'holds exactly the bundle'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/810/P1.txt",
+      "sourceHash": "fc3c2f82db1f558161ef1bdc3551f748baade3a6feec239f0dd4ded25f7e1af1",
+      "changeHash": "91cbfe2690089fa7d4bbed88aa3f8737548188825645a8d0def270b551cccf4a"
+    },
+    {
+      "id": "P2",
+      "claim": "The installed tarball's aletha rules writes the same SARIF log as the sources",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t 'runs the rules from the installed package'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/810/P2.txt",
+      "sourceHash": "fc3c2f82db1f558161ef1bdc3551f748baade3a6feec239f0dd4ded25f7e1af1",
+      "changeHash": "91cbfe2690089fa7d4bbed88aa3f8737548188825645a8d0def270b551cccf4a"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/810/P3.txt",
+      "sourceHash": "fc3c2f82db1f558161ef1bdc3551f748baade3a6feec239f0dd4ded25f7e1af1",
+      "changeHash": "91cbfe2690089fa7d4bbed88aa3f8737548188825645a8d0def270b551cccf4a"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -30,6 +31,9 @@ import {
 const VERSION = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8")).version;
 const SOURCES_BIN = join(ROOT, "packages/cli/src/bin.ts");
 const TEMPLATE = join(ROOT, "packages/cli/src/verify-skill/template");
+const RULES = join(ROOT, "packages/cli/src/rules/ast-grep");
+const RULES_FIXTURE = join(ROOT, "fixtures/rules/python");
+const AST_GREP = join(ROOT, "node_modules/.bin/ast-grep");
 const NODE_FIXTURES = join(ROOT, "fixtures/eslint-plugin/node");
 const NODE_PRESET_CONFIG = "fixtures/eslint-plugin/node-preset.config.mjs";
 /** A consumer's flat config, as `node-preset.config.mjs` but with the plugin imported by its name. */
@@ -135,9 +139,45 @@ function fakeRepo(bin) {
   return root;
 }
 
+/** Every file under `dir` but dotfiles, as its path in the package below `folder`. */
+function packageFiles(dir, folder) {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
+    .map((entry) => join(folder, relative(dir, join(entry.parentPath, entry.name))));
+}
+
+/** The tarball of the CLI package, installed offline into an empty project: its `aletha` bin. */
+function installedBin() {
+  const out = tempDir("aletha-package-out-");
+  const [dir] = writePackage(out).dirs;
+  const cache = tempDir("aletha-package-cache-");
+  const [{ filename }] = JSON.parse(npm(["pack", dir, "--json"], out, cache));
+  const project = tempDir("aletha-package-project-");
+  writeFileSync(join(project, "package.json"), '{ "name": "probe", "private": true }\n');
+  npm(["install", "--offline", "--no-audit", "--no-fund", join(out, filename)], project, cache);
+  return join(project, "node_modules/.bin/aletha");
+}
+
+/**
+ * The SARIF log `aletha rules` (`cli`) writes in a copy of the Python rules fixture, each run's
+ * results sorted: ast-grep scans files in parallel, so their order varies from run to run.
+ */
+function rulesLog(cli) {
+  const repo = tempDir("aletha-package-rules-");
+  cpSync(RULES_FIXTURE, repo, { recursive: true });
+  const args = ["rules", "--out", "rules.sarif", "--ast-grep", AST_GREP];
+  const result = run(cli[0], [...cli.slice(1), ...args], { cwd: repo });
+  expect(result.code, result.out).toBe(0);
+  const log = JSON.parse(readFileSync(join(repo, "rules.sarif"), "utf8"));
+  for (const sarifRun of log.runs) {
+    sarifRun.results = sarifRun.results.map((r) => JSON.stringify(r)).sort();
+  }
+  return log;
+}
+
 describe("the package's contents", () => {
   it(
-    "holds exactly the bundle, template/, package.json and the docs, and no dependency",
+    "holds exactly the bundle, template/, ast-grep/, package.json and the docs, and no dependency",
     { timeout: BUILD_MS },
     () => {
       const out = tempDir("aletha-package-out-");
@@ -145,12 +185,13 @@ describe("the package's contents", () => {
       const dir = join(out, PACKAGE);
       expect(result).toEqual({ dirs: [dir, join(out, PLUGIN_PACKAGE)], version: VERSION });
       const files = packed(dir);
-      const template = readdirSync(TEMPLATE, { recursive: true, withFileTypes: true })
-        .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
-        .map((entry) => join("template", relative(TEMPLATE, join(entry.parentPath, entry.name))));
+      const template = packageFiles(TEMPLATE, "template");
       expect(template.length).toBeGreaterThan(5);
+      const rules = packageFiles(RULES, "ast-grep");
+      expect(rules).toContain("ast-grep/sgconfig.yml");
+      expect(rules).toContain("ast-grep/rules/python/no-comments.yml");
       expect(files).toEqual(
-        [...template, "LICENSE", "NOTICE", "README.md", BIN, "package.json"].sort(),
+        [...template, ...rules, "LICENSE", "NOTICE", "README.md", BIN, "package.json"].sort(),
       );
       const json = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
       expect(json).toEqual(manifest(VERSION));
@@ -160,7 +201,7 @@ describe("the package's contents", () => {
         type: "module",
         engines: { node: ">=24" },
         license: "Apache-2.0",
-        files: ["aletha.mjs", "template", "README.md", "LICENSE", "NOTICE"],
+        files: ["aletha.mjs", "template", "ast-grep", "README.md", "LICENSE", "NOTICE"],
       });
       expect(FILES).toEqual(json.files);
       const keys = Object.keys(json);
@@ -204,14 +245,7 @@ describe("the installed package", () => {
     "runs from the tarball installed offline and writes what the sources write",
     { timeout: BUILD_MS },
     () => {
-      const out = tempDir("aletha-package-out-");
-      const [dir] = writePackage(out).dirs;
-      const cache = tempDir("aletha-package-cache-");
-      const [{ filename }] = JSON.parse(npm(["pack", dir, "--json"], out, cache));
-      const project = tempDir("aletha-package-project-");
-      writeFileSync(join(project, "package.json"), '{ "name": "probe", "private": true }\n');
-      npm(["install", "--offline", "--no-audit", "--no-fund", join(out, filename)], project, cache);
-      const installed = join(project, "node_modules/.bin/aletha");
+      const installed = installedBin();
       expect(run(installed, ["--version"])).toMatchObject({ code: 0, stdout: `${VERSION}\n` });
       const fromPackage = scaffold([installed]);
       expect(fromPackage).toContain(".agents/skills/verify-demo/drivers/");
@@ -220,6 +254,16 @@ describe("the installed package", () => {
         `.agents/skills/create-verification-skill/SKILL.md\n${generator}`,
       );
       expect(fromPackage).toEqual(scaffold([process.execPath, SOURCES_BIN]));
+    },
+  );
+
+  it(
+    "runs the rules from the installed package and writes the log the sources write",
+    { timeout: BUILD_MS },
+    () => {
+      const fromPackage = rulesLog([installedBin()]);
+      expect(fromPackage.runs[0].results.join("\n")).toContain('"ruleId":"python/no-comments"');
+      expect(fromPackage).toEqual(rulesLog([process.execPath, SOURCES_BIN]));
     },
   );
 });

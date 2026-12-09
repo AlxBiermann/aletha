@@ -5,11 +5,11 @@
 // (docs/architecture/release.md). Each bundle is built as `pnpm promote` builds its vendored
 // counterpart (`CLI_BUNDLE` and `PLUGIN_BUILD` through `buildBundle`, with the same guard), so
 // neither package has a dependency; the plugin names `eslint` as its peer. Next to the CLI bundle
-// lie the template folders the CLI reads relative to its own module
+// lie the data folders the CLI reads relative to its own module
 // (`packages/cli/src/verify-skill/template/` as `template/`: `verify new`, the generator install of
-// `init`). Each package holds the repo's `README.md`, `LICENSE` and `NOTICE`, and a `package.json`
-// naming exactly its entries. A failed build writes nothing; an existing package folder is refused,
-// never overwritten.
+// `init`; `packages/cli/src/rules/ast-grep/` as `ast-grep/`: `aletha rules`). Each package holds
+// the repo's `README.md`, `LICENSE` and `NOTICE`, and a `package.json` naming exactly its entries.
+// A failed build writes nothing; an existing package folder is refused, never overwritten.
 import {
   cpSync,
   existsSync,
@@ -34,10 +34,12 @@ export const PLUGIN_PACKAGE = "eslint-plugin-aletha";
 export const PLUGIN_MAIN = "index.mjs";
 /** Repo-relative folder copied into the CLI package as `template/`. */
 const TEMPLATE = "packages/cli/src/verify-skill/template";
+/** Repo-relative folder of Aletha's own ast-grep rules, copied into the CLI package as `ast-grep/`. */
+const RULES = "packages/cli/src/rules/ast-grep";
 /** Repo-relative files copied into each package as they are. */
 const DOCS = ["README.md", "LICENSE", "NOTICE"];
 /** The CLI package's `files`: every entry but `package.json`, which npm always packs. */
-export const FILES = [BIN, "template", ...DOCS];
+export const FILES = [BIN, "template", "ast-grep", ...DOCS];
 /** The plugin package's `files`, likewise. */
 export const PLUGIN_FILES = [PLUGIN_MAIN, ...DOCS];
 const REPOSITORY = "https://github.com/AlxBiermann/aletha";
@@ -88,16 +90,26 @@ export function pluginManifest(version) {
   };
 }
 
-/** The packages: folder name, bundle file and its mode, promote build, manifest, template folder. */
+/** The packages: folder name, bundle file and its mode, promote build, manifest, data folders. */
 const PACKAGES = [
-  { name: PACKAGE, file: BIN, mode: 0o755, build: CLI_BUNDLE, manifest, template: TEMPLATE },
+  {
+    name: PACKAGE,
+    file: BIN,
+    mode: 0o755,
+    build: CLI_BUNDLE,
+    manifest,
+    folders: [
+      { from: TEMPLATE, to: "template" },
+      { from: RULES, to: "ast-grep" },
+    ],
+  },
   {
     name: PLUGIN_PACKAGE,
     file: PLUGIN_MAIN,
     build: PLUGIN_BUILD,
     manifest: pluginManifest,
     mode: 0o644,
-    template: null,
+    folders: [],
   },
 ];
 
@@ -122,12 +134,12 @@ function buildAll(root) {
   return { built };
 }
 
-/** Writes one built package of the repo at `root` into `dir`. Dotfiles in the template stay out. */
+/** Writes one built package of the repo at `root` into `dir`. Dotfiles in its data folders stay out. */
 function writeOne(dir, pkg, version, root) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, pkg.file), pkg.bytes, { mode: pkg.mode });
-  if (pkg.template !== null) {
-    cpSync(join(root, pkg.template), join(dir, "template"), {
+  for (const { from, to } of pkg.folders) {
+    cpSync(join(root, from), join(dir, to), {
       recursive: true,
       filter: (source) => !basename(source).startsWith("."),
     });
