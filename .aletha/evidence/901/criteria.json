@@ -4,5 +4,11 @@
   "hash": "0cfb462d82cb94626555e4f01f31455735f44ab67a34a915f7fc75849084e37d",
   "criteria": "- [ ] **P1** The reproduction that failed before the fix passes: a command that runs `perf.test.ts` under the load that reproduced the race (recorded in summary.md, at least 20 repetitions) exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The file passes by path: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/perf.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
   "frozenAt": "2026-12-09",
-  "changes": []
+  "changes": [
+    {
+      "at": "2026-12-09",
+      "hash": "a50e39b5591680aae9b6f923b3bb6273bb20a0856c2b69d7661e9445b1c111c1",
+      "reason": "P1 names the forced-gap reproduction command and removes its temp folder on exit; Scope moved from the drive web files to packages/cli/src/testing (index.ts, cli-worker.ts, cli.test.ts) and docs/architecture/gate-exec-time.md"
+    }
+  ]
 }
