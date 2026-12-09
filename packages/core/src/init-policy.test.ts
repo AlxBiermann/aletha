@@ -61,6 +61,7 @@ describe("initialPolicy", () => {
       ".omp/hooks/pre/aletha.ts",
       ".aletha/policy.json",
       ".aletha/gate.json",
+      ".aletha/ratchet/ruff.toml",
       "eslint.config.mjs",
       "apps/web/eslint.config.ratchet.mjs",
       "tsconfig.json",

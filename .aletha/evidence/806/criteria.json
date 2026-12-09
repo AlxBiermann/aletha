@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 806,
+  "hash": "0c4202c30d73a47c92f66e55606f621bf20c8f4f791138c594db2639d9d34164",
+  "criteria": "- [ ] **P1** The workspace's ast-grep is the pinned version: `pnpm exec ast-grep --version` exits 0 and its output matches `^ast-grep 0\\.51\\.3$`.\n- [ ] **P2** The plugin package resolves `@aletha/core`: `node --input-type=module -e \"import { createRequire } from 'node:module'; console.log(createRequire(process.cwd() + '/packages/eslint-plugin/package.json').resolve('@aletha/core'))\"` exits 0 and its output matches `packages/core/src/index\\.ts$`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

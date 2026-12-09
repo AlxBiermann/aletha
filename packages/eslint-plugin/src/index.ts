@@ -1,7 +1,7 @@
 // The ESLint plugin `aletha`: rules whose messages name the root-cause fix, and the `node`,
-// `react`, `electron`, `vue` and `test` presets. A preset has no `files`: the consumer's config
-// entries after it scope it and designate the layers that may break its rules. Every preset
-// registers the same plugin object, so they stack in one config.
+// `react`, `electron`, `angular`, `vue` and `test` presets. A preset has no `files`: the
+// consumer's config entries after it scope it and designate the layers that may break its rules.
+// Every preset registers the same plugin object, so they stack in one config.
 import type { ESLint, Linter } from "eslint";
 import packageJson from "../package.json" with { type: "json" };
 import { noComments } from "./rules/no-comments.ts";
@@ -9,6 +9,7 @@ import { noDerivedWatch } from "./rules/no-derived-watch.ts";
 import { noFlakeWorkarounds } from "./rules/no-flake-workarounds.ts";
 import { noImperativeTimers } from "./rules/no-imperative-timers.ts";
 import { noSwallowedCatch } from "./rules/no-swallowed-catch.ts";
+import { noUnmanagedSubscribe } from "./rules/no-unmanaged-subscribe.ts";
 import { noUnsafeWebPreferences } from "./rules/no-unsafe-web-preferences.ts";
 import { noUseEffect } from "./rules/no-use-effect.ts";
 
@@ -32,6 +33,13 @@ const electron: Linter.Config = {
   name: "aletha/electron",
   rules: {
     "aletha/no-unsafe-web-preferences": "error",
+  },
+};
+
+const angular: Linter.Config = {
+  name: "aletha/angular",
+  rules: {
+    "aletha/no-unmanaged-subscribe": "error",
   },
 };
 
@@ -62,13 +70,16 @@ const plugin = {
     "no-flake-workarounds": noFlakeWorkarounds,
     "no-imperative-timers": noImperativeTimers,
     "no-swallowed-catch": noSwallowedCatch,
+    "no-unmanaged-subscribe": noUnmanagedSubscribe,
     "no-unsafe-web-preferences": noUnsafeWebPreferences,
     "no-use-effect": noUseEffect,
   },
-  configs: { node, react, electron, vue, test },
+  configs: { node, react, electron, angular, vue, test },
 } satisfies ESLint.Plugin;
 
 // Each preset registers the plugin that holds it under the prefix its rule ids use.
-for (const preset of [node, react, electron, vue, test]) preset.plugins = { aletha: plugin };
+for (const preset of [node, react, electron, angular, vue, test]) {
+  preset.plugins = { aletha: plugin };
+}
 
 export default plugin;

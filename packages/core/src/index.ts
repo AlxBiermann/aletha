@@ -35,6 +35,7 @@ export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
 export { gitEnv } from "./git-env.ts";
 export * from "./init-gate.ts";
+export type { SarifStep } from "./init-sarif-step.ts";
 export {
   CORRECTIONS_PATH,
   CorrectionError,
@@ -142,6 +143,7 @@ export {
   evidenceBundlePath,
   evidenceDir,
   evidenceRunProblems,
+  evidenceRoundsPath,
   evidenceTranscriptPath,
   evidenceUsagePath,
   USAGE_FILE,
@@ -154,6 +156,13 @@ export {
   upsertRun,
 } from "./evidence.ts";
 export type { EvidenceBundle, EvidenceRun } from "./evidence.ts";
+export {
+  RoundsFileError,
+  parseRoundsFile,
+  roundsFileIssues,
+  roundsLine,
+} from "./evidence-rounds.ts";
+export type { RoundsLine } from "./evidence-rounds.ts";
 export * from "./repo-signals.ts";
 export {
   chapterFileRefusal,

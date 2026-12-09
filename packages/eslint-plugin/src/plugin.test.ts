@@ -75,6 +75,14 @@ describe("plugin", () => {
     expect(plugin.configs.electron.ignores).toBeUndefined();
   });
 
+  it("the angular preset registers the plugin as aletha and turns no-unmanaged-subscribe on", () => {
+    expect(plugin.configs.angular.name).toBe("aletha/angular");
+    expect(plugin.configs.angular.plugins).toEqual({ aletha: plugin });
+    expect(plugin.configs.angular.rules).toEqual({ "aletha/no-unmanaged-subscribe": "error" });
+    expect(plugin.configs.angular.files).toBeUndefined();
+    expect(plugin.configs.angular.ignores).toBeUndefined();
+  });
+
   it("the vue preset registers the plugin as aletha and turns no-derived-watch on", () => {
     expect(plugin.configs.vue.name).toBe("aletha/vue");
     expect(plugin.configs.vue.plugins).toEqual({ aletha: plugin });
@@ -140,6 +148,7 @@ describe("plugin", () => {
         "./rules/no-flake-workarounds-roots.ts",
         "./rules/no-imperative-timers.ts",
         "./rules/no-swallowed-catch.ts",
+        "./rules/no-unmanaged-subscribe.ts",
         "./rules/no-unsafe-web-preferences.ts",
         "./rules/no-use-effect.ts",
         "./rules/no-derived-watch.ts",
@@ -193,6 +202,11 @@ describe("message contract", () => {
       slept: expect.stringContaining(". Fix: ") as string,
     });
     expect(plugin.configs.test.rules?.["aletha/no-flake-workarounds"]).toBe("error");
+  });
+
+  it("covers no-unmanaged-subscribe, which the angular preset turns on as error", () => {
+    expect(plugin.rules["no-unmanaged-subscribe"].meta?.messages).toHaveProperty("unmanaged");
+    expect(plugin.configs.angular.rules?.["aletha/no-unmanaged-subscribe"]).toBe("error");
   });
 
   it("covers no-unsafe-web-preferences, which the electron preset turns on as error", () => {
