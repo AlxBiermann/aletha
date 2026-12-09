@@ -16,9 +16,10 @@ export const INITIAL_PROTECTED_PATHS: readonly string[] = [
   ".cursor/**",
   ".codex/**",
   ".omp/**",
-  // The policy and the gate's check list themselves.
+  // The policy and the gate's check list themselves, and the ratchet's linter configs.
   ".aletha/policy.json",
   ".aletha/gate.json",
+  ".aletha/ratchet/**",
   // Lint and compiler config, and the manifests that name the scripts the gate runs.
   "**/eslint.config.*",
   "**/tsconfig*.json",
