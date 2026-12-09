@@ -21,7 +21,7 @@ none
 - The PR workflow's required check `aletha/judge` runs only `--phase static`, so it never runs `ratchet-exec`. A PR that adds clippy or SpotBugs findings passes it; the stop hook and the pre-push gate catch them. The doc names this gap for #685 and #686.
 - Admission paths stand unquoted in the shell command, so the planner accepts only letters, digits and `. _ - + @ /`, with no `.` or `..` segment and no leading `/` or `-`. They must be files: a folder is not matched by the protected patterns, so only `.aletha/ratchet`, which the planner adds itself, admits as a folder.
 - `RatchetCommands.check` is now optional, because a root with only `exec` steps has no `ratchet` row. An overload keeps it a `string` for callers that pass `eslint`, so no existing caller changed.
-- `packages/core/src/index.ts` is in Scope but did not need a change: `export * from "./init-gate.ts"` already exports the new `SarifStep` type.
+- `packages/core/src/index.ts` exports the new `SarifStep` type. The step type and its checks live in the new file `packages/core/src/init-sarif-step.ts`, which I added to the ticket's Scope: with them inside, `init-gate.ts` went over the 400-line limit.
 
 ## Untested until merge
 
