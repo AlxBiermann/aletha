@@ -254,6 +254,21 @@ describe("aletha init --local refuses, and nothing is written", SPAWNS, () => {
     expect(git(at.tree, "status", "--porcelain")).toBe("");
   });
 
+  // Only a case-insensitive file system (macOS, Windows) names the work tree in another case.
+  const probe = join(SCRATCH, "case-probe");
+  mkdirSync(probe);
+  it.runIf(existsSync(join(SCRATCH, "CASE-PROBE")))(
+    "an ALETHA_HOME inside the work tree, written in another letter case",
+    () => {
+      const at = repo("cased");
+      const home = join(SCRATCH, "CASED", "APP", ".home");
+      const result = runInitLocal({ root: at.tree }, { env: { ...ENV, ALETHA_HOME: home } });
+      expect(result.code).toBe(1);
+      expect(result.err[0]).toMatch(/^init: the local folder .* lies inside the work tree/);
+      expect(git(at.tree, "status", "--porcelain")).toBe("");
+    },
+  );
+
   it("a --root outside any git work tree", () => {
     const outside = join(SCRATCH, "outside");
     mkdirSync(outside);

@@ -30,8 +30,9 @@ interface Target {
 }
 
 /**
- * `path` with every folder that exists resolved to its real path, the rest appended as it is: the
- * local folder need not exist yet.
+ * `path` with every folder that exists resolved to its real path, in the case the file system
+ * stores (`native`: on a case-insensitive one a differently cased path names the same folder),
+ * the rest appended as it is: the local folder need not exist yet.
  */
 function realPathOf(path: string): string {
   const rest: string[] = [];
@@ -40,13 +41,13 @@ function realPathOf(path: string): string {
     rest.unshift(basename(existing));
     existing = dirname(existing);
   }
-  return join(realpathSync(existing), ...rest);
+  return join(realpathSync.native(existing), ...rest);
 }
 
 /** Why the local folder `folder` cannot be used for the work tree `top`: it lies inside it. */
 function insideProblem(top: string, folder: string): string | null {
   const real = realPathOf(folder);
-  const tree = realpathSync(top);
+  const tree = realpathSync.native(top);
   if (real !== tree && !real.startsWith(`${tree}${sep}`)) return null;
   return `the local folder ${folder} lies inside the work tree, which init --local leaves unchanged: set ALETHA_HOME to an absolute path outside ${top}`;
 }
@@ -78,7 +79,7 @@ function target(
 ): Target | { readonly problems: readonly string[] } {
   try {
     const top = workTreeTop(root, local);
-    if (realpathSync(root) !== realpathSync(top)) {
+    if (realpathSync.native(root) !== realpathSync.native(top)) {
       return {
         problems: [
           `--root ${root}: is not the top folder of its git work tree (${top}): run init --local there`,
