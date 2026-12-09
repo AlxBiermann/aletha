@@ -34,8 +34,9 @@ interface Imported {
 }
 
 /**
- * Where setup code runs: `injection` in the constructor and field initializers, where Angular's
- * injection context lets `takeUntilDestroyed()` find its `DestroyRef`; `hook` in a lifecycle hook.
+ * Where setup code runs: `injection` directly in the constructor or a field initializer, where
+ * Angular's injection context lets `takeUntilDestroyed()` find its `DestroyRef`; `hook` in a
+ * lifecycle hook or in a function nested in setup code, which runs outside that context.
  */
 type SetupKind = "injection" | "hook";
 
@@ -61,6 +62,8 @@ const SETUP_METHODS = new Set([
 const FIELDS = new Set(["PropertyDefinition", "AccessorProperty"]);
 // A field holding a function is an event handler; its body runs when it is called, not at setup.
 const FUNCTIONS = new Set(["ArrowFunctionExpression", "FunctionExpression"]);
+// A function boundary: code inside runs when the function is called, outside the setup's context.
+const BOUNDARIES = new Set([...FUNCTIONS, "FunctionDeclaration"]);
 // TypeScript wrappers that leave the wrapped value as it is: `x as T`, `x!`, `x satisfies T`.
 const TS_WRAPPERS = new Set(["TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression"]);
 
@@ -155,7 +158,7 @@ function isTornDown(receiver: Node, teardown: Set<object>, kind: SetupKind): boo
 
 /** A field initializer runs at setup unless it is static or holds an event handler function. */
 function fieldKind(field: Field, via: Node): SetupKind | undefined {
-  const runs = !field.static && field.value === via && !FUNCTIONS.has(via.type);
+  const runs = !field.static && field.value === via && !FUNCTIONS.has(unwrapped(via).type);
   return runs ? "injection" : undefined;
 }
 
@@ -169,17 +172,30 @@ function setupKind(member: Node, via: Node): SetupKind | undefined {
   return hook ? "hook" : undefined;
 }
 
-/** The setup code that holds `node`: the nearest class member around it, if a setup one. */
-function setupOf(node: Node): Setup | undefined {
+/**
+ * The nearest class member around `node`, its child `via` on the way, and whether a function lies
+ * between `node` and `via`: such code runs later, outside Angular's injection context.
+ */
+function enclosingMember(node: Node) {
   let via = node;
+  let nested = false;
   let member: Node | null = node.parent;
   while (member !== null && member.parent?.type !== "ClassBody") {
+    nested ||= BOUNDARIES.has(via.type);
     via = member;
     member = member.parent;
   }
-  const kind = member === null ? undefined : setupKind(member, via);
-  const owner = member?.parent?.parent ?? undefined;
-  return kind === undefined || owner === undefined ? undefined : { owner, kind };
+  return member === null ? undefined : { member, via, nested };
+}
+
+/** The setup code that holds `node`: the nearest class member around it, if a setup one. */
+function setupOf(node: Node): Setup | undefined {
+  const found = enclosingMember(node);
+  if (found === undefined) return undefined;
+  const kind = setupKind(found.member, found.via);
+  const owner = found.member.parent?.parent ?? undefined;
+  if (kind === undefined || owner === undefined) return undefined;
+  return { owner, kind: found.nested ? "hook" : kind };
 }
 
 /** Whether a class carries `@Component(…)` or `@Directive(…)` from `@angular/core`. */

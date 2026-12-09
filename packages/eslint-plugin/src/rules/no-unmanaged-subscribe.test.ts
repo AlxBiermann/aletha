@@ -147,6 +147,36 @@ ruleTester.run("no-unmanaged-subscribe invalid", noUnmanagedSubscribe, {
       "this.events$",
     ),
     invalid(
+      "takeUntilDestroyed() in an effect callback in the constructor has no injection context",
+      "pipe(…)",
+      component(
+        "constructor() { effect(() => { this.events$.pipe(takeUntilDestroyed()).subscribe(log); }); }",
+      ),
+      "this.events$",
+    ),
+    invalid(
+      "takeUntilDestroyed() in a timer callback in the constructor has no injection context",
+      "pipe(…)",
+      component(
+        "constructor() { setTimeout(() => this.events$.pipe(takeUntilDestroyed()).subscribe(log)); }",
+      ),
+      "this.events$",
+    ),
+    invalid(
+      "takeUntilDestroyed() in a deferred callback in a field initializer has no injection context",
+      "pipe(…)",
+      component("sub = defer(() => this.events$.pipe(takeUntilDestroyed()).subscribe(log));"),
+      "this.events$",
+    ),
+    invalid(
+      "takeUntilDestroyed() in a function declared in the constructor has no injection context",
+      "pipe(…)",
+      component(
+        "constructor() { function later(events$) { events$.pipe(takeUntilDestroyed()).subscribe(log); } queue(later); }",
+      ),
+      "events$.pipe",
+    ),
+    invalid(
       "a subscribe in an accessor initializer",
       "items$",
       component("accessor sub = this.items$.subscribe(show);"),
@@ -196,6 +226,12 @@ ruleTester.run("no-unmanaged-subscribe valid", noUnmanagedSubscribe, {
     {
       name: "a function expression field is an event handler",
       code: component("onSave = function () { this.http.post(url, body).subscribe(done); };"),
+    },
+    {
+      name: "an arrow function field through `as` is an event handler",
+      code: component(
+        "onSave = (() => { this.http.post(url, body).subscribe(done); }) as Handler;",
+      ),
     },
     {
       name: "an aliased takeUntilDestroyed",

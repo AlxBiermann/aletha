@@ -28,17 +28,20 @@ status: verified
   included. TypeScript's `as`, `!` and `satisfies` around the receiver change nothing.
 - Not reported: a receiver `<source>.pipe(…)` whose last argument is a call of
   `takeUntilDestroyed` imported by name from `@angular/core/rxjs-interop` (also renamed), with an
-  argument (`takeUntilDestroyed(this.destroyRef)`) anywhere, without one only in the constructor
-  and field initializers, Angular's injection context; a `subscribe` in any other method (an
-  event handler's request completes; `ngOnDestroy`), in a field whose value is an arrow function
-  or function expression (`onSave = () => …`, an event handler too), in a static initializer or
+  argument (`takeUntilDestroyed(this.destroyRef)`) anywhere, without one only directly in the
+  constructor and field initializers, Angular's injection context; a `subscribe` in any other
+  method (an event handler's request completes; `ngOnDestroy`), in a field whose value is an
+  arrow function or function expression, also through `as`, `!` or `satisfies`
+  (`onSave = () => …`, an event handler too), in a static initializer or
   static block, or in a class nested in the setup code; classes without either decorator (an
   `@Injectable` service, a plain class); a local `Component` decorator or one from another
   module; type-only imports (`import type`, `import { type Component }`).
 - Reported on purpose: Scope analysis decides what comes from Angular, so a `takeUntilDestroyed`
   from another module is no exemption, and a `takeUntilDestroyed` before another operator in the
-  `pipe` ends nothing. `takeUntilDestroyed()` without an argument in a hook is reported: there
-  Angular throws NG0203 (no injection context). The rule has no type information, so
+  `pipe` ends nothing. `takeUntilDestroyed()` without an argument in a hook, or in a function
+  nested in the constructor or a field initializer (an `effect(() => …)` or timer callback), is
+  reported: that code runs outside the injection context and Angular throws NG0203. The rule has
+  no type information, so
   `pipe(take(1))`, `first()`, and a component-owned `EventEmitter` or form `valueChanges` are
   reported as well: `take(1)` on a source that never emits still leaks, and which source ends
   with the component is the author's to show with `takeUntilDestroyed`.
