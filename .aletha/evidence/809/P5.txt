@@ -1,0 +1,80 @@
+## rules writes the log of the Python fixture
+$ aletha rules --out rules.sarif --ast-grep /Users/alexanderbiermann/Develop/trellis-worktrees/809/node_modules/.bin/ast-grep   (cwd: temp copy)
+rules: 18 finding(s) in 4 file(s): rules.sarif
+exit 0
+ok
+
+## ratchet update --init takes the log as its baseline
+$ aletha ratchet update --init --sarif rules.sarif   (cwd: temp copy)
+ratchet update --init: wrote .aletha/baseline.json, 18 violation(s) in 4 file(s)
+exit 0
+ok
+
+## the baseline counts 5 ast-grep/python/no-imperative-timers in timers.py
+ok
+
+## a second time.sleep(1) appended to timers.py
+ok
+
+## rules again
+$ aletha rules --out rules.sarif --ast-grep /Users/alexanderbiermann/Develop/trellis-worktrees/809/node_modules/.bin/ast-grep   (cwd: temp copy)
+rules: 19 finding(s) in 4 file(s): rules.sarif
+exit 0
+ok
+
+## ratchet check refuses the new timer, naming its file and rule
+$ aletha ratchet check --sarif rules.sarif   (cwd: temp copy)
+timers.py: ast-grep/python/no-imperative-timers 6 > 5 allowed
+  timers.py:10:5 `time.sleep` waits for a guessed duration. Fix: wait on the event, future or condition that signals completion (`threading.Event.wait`, `asyncio.Event.wait`, `await` the task); for a deadline, pass a timeout to the call that waits (`event.wait(timeout)`, `asyncio.wait_for(…, timeout)`).
+  timers.py:11:5 `clock.sleep` waits for a guessed duration. Fix: wait on the event, future or condition that signals completion (`threading.Event.wait`, `asyncio.Event.wait`, `await` the task); for a deadline, pass a timeout to the call that waits (`event.wait(timeout)`, `asyncio.wait_for(…, timeout)`).
+  timers.py:12:5 `nap` waits for a guessed duration. Fix: wait on the event, future or condition that signals completion (`threading.Event.wait`, `asyncio.Event.wait`, `await` the task); for a deadline, pass a timeout to the call that waits (`event.wait(timeout)`, `asyncio.wait_for(…, timeout)`).
+  timers.py:16:11 `asyncio.sleep` waits for a guessed duration. Fix: wait on the event, future or condition that signals completion (`threading.Event.wait`, `asyncio.Event.wait`, `await` the task); for a deadline, pass a timeout to the call that waits (`event.wait(timeout)`, `asyncio.wait_for(…, timeout)`).
+  timers.py:17:11 `trio.sleep` waits for a guessed duration. Fix: wait on the event, future or condition that signals completion (`threading.Event.wait`, `asyncio.Event.wait`, `await` the task); for a deadline, pass a timeout to the call that waits (`event.wait(timeout)`, `asyncio.wait_for(…, timeout)`).
+  … 1 more
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+exit 1
+ok
+
+## rules with an ast-grep that exits 2 writes nothing
+$ aletha rules --out failed.sarif --ast-grep /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-absrdm/ast-grep   (cwd: temp copy)
+rules: ast-grep exited 2
+ast-grep broke
+exit 1
+ok
+
+## no failed.sarif
+ok
+
+## rules writes the log of the Python fixture
+$ aletha rules --out rules.sarif --ast-grep /Users/alexanderbiermann/Develop/trellis-worktrees/809/node_modules/.bin/ast-grep   (cwd: temp copy)
+rules: 18 finding(s) in 4 file(s): rules.sarif
+exit 0
+ok
+
+## ratchet update --init takes the log as its baseline
+$ aletha ratchet update --init --sarif rules.sarif   (cwd: temp copy)
+ratchet update --init: wrote .aletha/baseline.json, 18 violation(s) in 4 file(s)
+exit 0
+ok
+
+## time.sleep(1)  # ast-grep-ignore appended to timers.py
+ok
+
+## rules again counts the suppression, not the hidden timer
+$ aletha rules --out rules.sarif --ast-grep /Users/alexanderbiermann/Develop/trellis-worktrees/809/node_modules/.bin/ast-grep   (cwd: temp copy)
+rules: 19 finding(s) in 4 file(s): rules.sarif
+exit 0
+ok
+
+## ratchet check refuses the suppression, naming its file and rule
+$ aletha ratchet check --sarif rules.sarif   (cwd: temp copy)
+timers.py: ast-grep/suppression 1 > 0 allowed
+  timers.py:18:18 `ast-grep-ignore` hides findings from the ratchet. Fix: remove the suppression and fix the finding
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+new rule(s) unknown to the baseline: ast-grep/suppression; a rule just turned on enters it only with `aletha ratchet update --admit-new-rules`, in a change the owner merges
+exit 1
+ok
+
+drive rules: ok
