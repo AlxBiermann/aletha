@@ -1048,6 +1048,22 @@ function driveRecordRefused(dir, tree) {
   }
 }
 
+/**
+ * Runs `aletha <args>` in `cwd`, prints the transcript, and asserts exit 1 and an output of
+ * exactly the red report and one line `gate: rounds not recorded: <note>…`.
+ */
+function expectNote({ label, args, cwd, note }) {
+  const { code, out } = aletha(args, cwd);
+  console.log(`## ${label}\n$ aletha ${args.join(" ")}   (cwd: temp copy)\n${out}exit ${code}`);
+  const tail = out.startsWith(RED_REPORT) ? out.slice(RED_REPORT.length) : null;
+  const prefix = `gate: rounds not recorded: ${note}`;
+  const one = tail !== null && tail.startsWith(prefix) && /^[^\n]+\n$/.test(tail);
+  if (code !== 1 || !one) {
+    throw new DriveFailure(`${label}: expected exit 1, the red report and one "${prefix}…" line`);
+  }
+  console.log("ok\n");
+}
+
 /** Red runs on `main`, on a detached HEAD, with an invalid policy and an unwritable bundle. */
 function driveRecordNone(dir, tree) {
   git(["switch", "-q", "main"], tree);
@@ -1068,22 +1084,20 @@ function driveRecordNone(dir, tree) {
   });
   git(["switch", "-q", "bot/7-probe"], tree);
   writeFileSync(join(tree, ".aletha/policy.json"), "{}\n");
-  expectRun({
+  expectNote({
     label: "an invalid policy: nothing recorded, one stderr line, the report and exit code stay",
     args: RECORD_RED,
     cwd: dir,
-    exit: 1,
-    includes: [`${RED_REPORT}gate: rounds not recorded: .aletha/policy.json cannot be used: `],
+    note: ".aletha/policy.json cannot be used: ",
   });
   git(["checkout", "-q", "--", ".aletha/policy.json"], tree);
   git(["switch", "-q", "-c", "bot/8-unwritable"], tree);
   writeFileSync(join(tree, ".aletha/evidence/8"), "a file where the bundle goes\n");
-  expectRun({
+  expectNote({
     label: "a bundle that cannot be written: nothing recorded, one stderr line",
     args: RECORD_RED,
     cwd: dir,
-    exit: 1,
-    includes: [`${RED_REPORT}gate: rounds not recorded: `],
+    note: "",
   });
   git(["switch", "-q", "bot/7-probe"], tree);
 }
@@ -1133,12 +1147,11 @@ function driveRecord() {
       out: `${RED_REPORT}gate: rounds not recorded: .aletha/policy.json is missing\n`,
     });
     cpSync(join(tree, ".aletha"), join(dir, ".aletha"), { recursive: true });
-    expectRun({
+    expectNote({
       label: "with a policy outside a git work tree: git fails, nothing is recorded",
       args: plain,
       cwd: dir,
-      exit: 1,
-      includes: [`${RED_REPORT}gate: rounds not recorded: \`git symbolic-ref HEAD\` failed: `],
+      note: "`git symbolic-ref HEAD` failed: ",
     });
   });
 }
