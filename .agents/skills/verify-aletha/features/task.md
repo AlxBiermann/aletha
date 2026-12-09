@@ -36,6 +36,28 @@ status: verified
   `Ready` is linted and clears `needsHuman` and `question`; `In progress` and `Done` are refused,
   naming `aletha task start` and `aletha task done`, and so is any status change of a task that
   is `In progress` or `Done`.
+- `aletha task next`: one decision, exit 0: `continue: #<N> <title> (<branch>)` for the lowest
+  In progress task once `wip.maxInProgress` tasks are In progress; else `start: #<N> <title>` for
+  the first Ready task without `needsHuman` whose `## Blocked by` tasks are all Done; else
+  `groom: #<N> <title>` for the first Backlog task without `needsHuman` that no task names as
+  `parent`; else `nothing to do`. Ready and Backlog go by priority (P0, P1, P2, none), then
+  number. Then one `waiting: #<N> <title>: <question>` line per task with `needsHuman`.
+- `aletha task start <N>`: refused with one line each and nothing changed (task files, criteria,
+  branches, HEAD, `.git/config`): an unknown task; a status other than Ready or In progress; a
+  body the lint refuses; a blocker that is not Done (`#<N> (<status>)`); the WIP limit reached by
+  other tasks; uncommitted or untracked files in the work tree (when the state root is the work
+  tree, its `.aletha/tasks/` and `.aletha/evidence/` do not count); the policy's `base` not
+  found; the task's branch existing already for a Ready task; an invalid `criteria.json`, or for
+  a Ready task one that holds other criteria than its body. Otherwise the
+  branch `<branchPrefix><N>-<slug>` (slug: lower case ASCII, runs of other characters as one `-`,
+  at most 40) is created from `base` with `--no-track` and checked out, nothing fetched; the
+  `## Proof criteria` section, normalised as Stage 0 does (LF, HTML comments dropped, trailing
+  blanks removed, ticked boxes unticked), is frozen into `.aletha/evidence/<N>/criteria.json`
+  under the state root with its sha256 (`criteria frozen now: <hash12> (<path>)`); the record
+  becomes In progress with `branch`; the last line is `started: #<N> on <branch>`. An In progress
+  task is resumed: its branch checked out (created from `base` when it is gone), its frozen
+  criteria left as they are (`criteria frozen <date>: <hash12> (<path>)`), and the last line is
+  `resumed: #<N> on <branch>`.
 - A folder entry that is no task file, a record that does not parse, a body without its record,
   a record without its body and a file that cannot be read are each named with the file; every
   command refuses them.
@@ -44,7 +66,8 @@ status: verified
 
 In a repository whose local folder holds a policy with `tracker.adapter: "local"`
 (`aletha local path` prints it), write a task file anywhere and run `aletha task new <file>`, then
-`aletha task list`, `aletha task show <N>`, `aletha task set <N> …`. During development the
+`aletha task list`, `aletha task show <N>`, `aletha task set <N> …`, `aletha task next` and
+`aletha task start <N>`. During development the
 command is `node packages/cli/src/bin.ts task …`.
 
 ## Driving it with the CLI harness
@@ -62,7 +85,16 @@ without its record, a record without its body, a stray file and a task file that
 (mode 000) refused by each of `list`, `show`, `set` and `new`; a record that does not parse; an
 unreadable policy; with
 `fixtures/policy/valid/.aletha/policy.json` in the work tree, the "tracker is github-labels"
-line; a folder outside git. `git status --porcelain` of the repository stays empty.
+line; a folder outside git. Then `next` offers `#2`, not the groomed requirement `#1`; with `#2`
+waiting for the human and no parent, `next` grooms `#1` and prints the `waiting:` line; with `#2`
+waiting and `#1` its parent, `nothing to do` and the `waiting:` line; `start 9` is refused; a task `#3`
+blocked by `#2` is refused by `start`, so are the Backlog `#1` and `#2` with an untracked file in
+the work tree, with `main` still checked out and no criteria frozen; `start 2` freezes the
+criteria in the local folder and checks out `<branchPrefix>2-export-the-report-as-csv` (the
+prefix read from the policy fixture); `next` continues it; `start 3` names the blocker and the
+WIP limit; after `git switch main`, `start 2` resumes on the branch with the frozen file
+unchanged; a commit and `aletha evidence run P1` on the branch record the proof in the local
+folder. `git status --porcelain` of the repository stays empty.
 
 ## Gotchas
 
@@ -71,3 +103,7 @@ line; a folder outside git. `git status --porcelain` of the repository stays emp
 - A temp file a crashed write left (`.<N>.json.<pid>.tmp`) is named as no task file; delete it.
 - `--status` of `new` and `set` takes only `Backlog` and `Ready`: starting and finishing a task are
   `aletha task start` and `aletha task done`.
+- `start` never fetches: a `base` under `refs/remotes/` is as fresh as the last fetch the user ran.
+- `next` continues an In progress task only when the WIP limit is reached; below it, it offers the
+  next Ready task, then a Backlog one to groom, and says `nothing to do` even while tasks are In
+  progress.

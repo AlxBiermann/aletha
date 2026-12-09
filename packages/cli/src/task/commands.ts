@@ -23,7 +23,7 @@ export interface NewOptions extends FieldOptions {
 }
 
 /** Runs `command`; a `TaskFailure` prints its lines to stderr and the exit code is 1. */
-function refusing(command: () => void): number {
+export function refusing(command: () => void): number {
   try {
     command();
     return 0;
@@ -52,14 +52,14 @@ function settableStatus(value: string): TaskStatus {
 }
 
 /** The task number `value` (`7` or `#7`); refused otherwise. */
-function taskNumber(value: string): number {
+export function taskNumber(value: string): number {
   const match = /^#?([1-9]\d*)$/.exec(value);
   if (match === null) throw new TaskFailure([`task: "${value}" is no task number`]);
   return Number(match[1]);
 }
 
 /** Task `id` of `tasks`; refused when there is none. */
-function find(tasks: readonly Task[], id: number): Task {
+export function find(tasks: readonly Task[], id: number): Task {
   const task = tasks.find((known) => known.record.id === id);
   if (task === undefined) throw new TaskFailure([`task: there is no task #${String(id)}`]);
   return task;
