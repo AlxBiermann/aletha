@@ -10,6 +10,8 @@ import type { Command } from "commander";
 
 interface Request {
   readonly args: readonly string[];
+  /** The call's working directory: the test process's, which the caller set for the call. */
+  readonly cwd: string;
   /** Set to 1 and notified once the answer is on `port`. */
   readonly done: Int32Array;
   readonly port: MessagePort;
@@ -32,6 +34,13 @@ function collect(stream: "stdout" | "stderr"): typeof process.stdout.write {
 // For good: nothing this thread prints belongs on the test process's own streams.
 process.stdout.write = collect("stdout");
 process.stderr.write = collect("stderr");
+
+// The working directory as the request names it, never Node's own view in this thread: a worker
+// caches the directory per count of the main thread's `chdir`s, and the main thread counts before
+// it changes, so a read in between (this thread's start, while the first call changes to its
+// directory) keeps the old directory for the whole call (#901).
+let cwd = process.cwd();
+process.cwd = () => cwd;
 
 function overrideExits(command: Command): void {
   command.exitOverride();
@@ -77,6 +86,7 @@ async function run(args: readonly string[]): Promise<number> {
 
 async function serve(request: Request): Promise<void> {
   pending = request;
+  cwd = request.cwd;
   Object.assign(captured, { stdout: "", stderr: "", output: "" });
   process.exitCode = undefined;
   process.argv = [process.execPath, BIN, ...request.args];
