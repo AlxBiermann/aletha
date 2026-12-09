@@ -1012,4 +1012,32 @@ describe("aletha init on a root that configures a tool", () => {
     const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
     expect(protectedFiles([".importlinter"], policy.protectedPaths)).toHaveLength(1);
   });
+
+  it("writes the depguard row on a go root with a golangci-lint config", () => {
+    const dir = mkdtempSync(join(SCRATCH, "depguard-"));
+    writeFileSync(join(dir, "go.mod"), "module example.com/app\n\ngo 1.26.0\n");
+    const rules =
+      'version: "2"\nlinters:\n  settings:\n    depguard:\n      rules:\n        domain:\n          files: ["**/domain/**"]\n          deny:\n            - pkg: example.com/app/infra\n';
+    writeFileSync(join(dir, ".golangci.yml"), rules);
+    const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
+    expect(result.err).toEqual([]);
+    expect(result.code).toBe(0);
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    const ids = gate.checks.map((check) => check.id).slice(0, 3);
+    expect(ids).toEqual(["go-test", "depguard", "ratchet"]);
+    const row = gate.checks[1];
+    if (row === undefined || !("run" in row)) throw new Error("no run row after go-test");
+    expect(row.run).toContain(
+      "go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages",
+    );
+    expect(row.fix).toContain(
+      "install golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>`",
+    );
+    expect(checkPhase(row)).toBe("exec");
+    // init leaves the rules as they were, in a file the policy it wrote protects
+    expect(read(dir, ".golangci.yml")).toBe(rules);
+    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
+    const configs = [".golangci.yml", ".golangci.yaml", ".golangci.toml", ".golangci.json"];
+    expect(protectedFiles(configs, policy.protectedPaths)).toHaveLength(4);
+  });
 });
