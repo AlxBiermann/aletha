@@ -9,17 +9,28 @@ message: >-
 utils:
   skip-name:
     regex: "(?i)^mark(?:TestSkipped|TestIncomplete)$"
+  condition-reads-state:
+    has:
+      field: condition
+      has:
+        stopBy: end
+        any:
+          - kind: variable_name
+          - kind: name
+            not: { regex: "(?i)^(?:true|false|null)$" }
   conditional:
     inside:
-      kind: if_statement
-      not:
-        has: { field: condition, has: { kind: boolean, regex: "(?i)^true$" } }
       stopBy:
         any:
           - kind: method_declaration
           - kind: function_definition
           - kind: anonymous_function
           - kind: arrow_function
+      any:
+        - inside: { kind: if_statement, field: body, matches: condition-reads-state }
+        - inside: { kind: else_if_clause, field: body, matches: condition-reads-state }
+        - kind: else_clause
+          inside: { kind: if_statement, matches: condition-reads-state }
 rule:
   all:
     - any:

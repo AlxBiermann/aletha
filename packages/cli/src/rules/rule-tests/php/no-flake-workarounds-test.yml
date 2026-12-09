@@ -41,6 +41,17 @@ valid:
     }
   - |
     <?php
+    final class T extends TestCase {
+        public function test_a(): void {
+            if (true) {
+            } elseif (\PHP_OS_FAMILY === 'Windows') {
+                $this->markTestSkipped('posix only');
+            }
+            if (self::NEEDS_INTL) $this->markTestSkipped('needs intl');
+        }
+    }
+  - |
+    <?php
     $runner->markTestSkipped('not a test case');
     Other::markTestSkipped('nor this');
 invalid:
@@ -96,6 +107,62 @@ invalid:
         public function test_a(): void {
             if ($a) {
                 $skip = function (): void { $this->markTestSkipped('later'); };
+            }
+        }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void {
+            if (1) {
+                $this->markTestSkipped('later');
+            }
+        }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void {
+            if (!false) {
+                $this->markTestSkipped('later');
+            }
+        }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void {
+            if ((true)) {
+                $this->markTestSkipped('later');
+            }
+        }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void {
+            if (\true) {
+                $this->markTestSkipped('later');
+            }
+        }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void {
+            if (TRUE) {
+                $this->markTestSkipped('later');
+            }
+        }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void {
+            if ($a) {
+                $this->run();
+            } elseif (true) {
+                $this->markTestSkipped('later');
             }
         }
     }

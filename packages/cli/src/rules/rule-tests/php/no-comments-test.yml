@@ -35,8 +35,24 @@ valid:
     final class Typed extends Collection {}
   - |
     <?php
-    /** @property-read int $id @method static self make() */
+    /**
+     * @property-read int $id
+     * @method static self make(int $id, string ...$names)
+     * @phpstan-import-type Row from Other as R
+     */
     final class Model {}
+  - |
+    <?php
+    /** @return ($x is int ? string : bool) */
+    function pick(mixed $x): string|bool { return true; }
+  - |
+    <?php
+    /** @var array<string, callable(int): void> $handlers */
+    $handlers = [];
+  - |
+    <?php
+    /** @param int | string $x */
+    function f($x): void {}
   - |
     <?php
     #[Attribute]
@@ -93,6 +109,34 @@ invalid:
     <?php
     /** @dataProvider cases */
     function test_a(): void {}
+  - |
+    <?php
+    /** @var int this counter is incremented whenever a job runs */
+    $x = 1;
+  - |
+    <?php
+    /** @param int $x The number of retries, because the API flakes */
+    function f(int $x): void {}
+  - |
+    <?php
+    /** @var int @deprecated */
+    $x = 1;
+  - |
+    <?php
+    /** @var int $x @phpstan-ignore-next-line */
+    $x = f();
+  - |
+    <?php
+    /** @return int @psalm-suppress MixedAssignment */
+    function f() { return g(); }
+  - |
+    <?php
+    /** @property-read int $id @method static self make() */
+    final class Model {}
+  - |
+    <?php
+    /** @var */
+    $x = 1;
   - |
     <?php
     /** */

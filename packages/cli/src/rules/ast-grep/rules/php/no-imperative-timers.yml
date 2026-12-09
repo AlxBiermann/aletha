@@ -9,19 +9,25 @@ message: >-
 utils:
   global-sleep:
     regex: "(?i)^\\\\?(?:sleep|usleep|time_nanosleep|time_sleep_until)$"
+  sleep-import:
+    kind: namespace_use_declaration
+    regex: "(?i)^use\\s+function\\b"
+    has:
+      kind: namespace_use_clause
+      all:
+        - has: { nthChild: 1, matches: global-sleep }
+        - has: { field: alias, pattern: $PHP_SLEEP_ALIAS }
   sleep-alias:
     kind: name
     pattern: $PHP_SLEEP_ALIAS
-    inside:
-      kind: program
-      stopBy: end
-      has:
-        stopBy: end
-        kind: namespace_use_clause
-        all:
-          - inside: { kind: namespace_use_declaration, regex: "^use\\s+function\\b" }
-          - has: { nthChild: 1, matches: global-sleep }
-          - has: { field: alias, pattern: $PHP_SLEEP_ALIAS }
+    any:
+      - inside:
+          kind: namespace_definition
+          stopBy: end
+          has: { field: body, has: { matches: sleep-import } }
+      - all:
+          - not: { inside: { kind: namespace_definition, stopBy: end } }
+          - inside: { kind: program, stopBy: end, has: { matches: sleep-import } }
 rule:
   kind: function_call_expression
   has:

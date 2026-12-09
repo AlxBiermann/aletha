@@ -24,6 +24,15 @@ valid:
   - |
     <?php
     $sleeper = 'sleep';
+  - |
+    <?php
+    namespace A {
+        use function sleep as zz;
+    }
+    namespace B {
+        function zz(): void {}
+        zz();
+    }
 invalid:
   - |
     <?php
@@ -58,3 +67,13 @@ invalid:
     <?php
     use function \usleep as pause;
     function f(): void { pause(1); }
+  - |
+    <?php
+    USE FUNCTION sleep AS nap;
+    nap(1);
+  - |
+    <?php
+    namespace A {
+        use function usleep as pause;
+        function f(): void { pause(1); }
+    }
