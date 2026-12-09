@@ -107,12 +107,14 @@ export interface RatchetCommandLines {
 
 /**
  * A build tool's row of the planned gate, run in phase `exec`: each value one line, not blank. A
- * configured tool's row (`config-rows.ts`) has a `fix` too.
+ * configured tool's row (`config-rows.ts`) has a `fix` too, and `phase: "static"` when it runs no
+ * code of the repository.
  */
 export interface InitialBuildCheck {
   readonly id: string;
   readonly run: string;
   readonly fix?: string;
+  readonly phase?: "static";
 }
 
 export interface InitialGateInput {
@@ -475,15 +477,15 @@ function buildCheckIssues(
 
 /**
  * The first `.aletha/gate.json` of a repository: one row per script among `lint`, `typecheck` and
- * `test` it has (`scripts`), then the build tools' rows as given (both phase `exec`: they run its
- * code), the ratchet's rows (`ratchetRows`: `ratchet-exec` with an `exec` step, `ratchet` with
- * `eslint` or a `static` step), then the built-ins `skills`, `corrections`, `feature-map` and
- * `map-drift`. Only the `ratchet` row with ESLint has an `edit` command: a package script and a
- * build tool take no file list, and a built-in has none. No `budgetSeconds` and no `stop`: the
- * product's defaults apply. Throws an `InitGateError` for a blank or multi-line `scripts.run`,
- * `cli` or `eslint`, for a SARIF step `ratchetCommands` refuses, and for a build row whose `id`,
- * `run` or `fix` is blank or more than one line, or whose `id` is not kebab-case or repeats
- * another row's.
+ * `test` it has (`scripts`), then the build tools' rows as given (phase `exec`, they run its code,
+ * unless a configured tool's row says `static`), the ratchet's rows (`ratchetRows`: `ratchet-exec`
+ * with an `exec` step, `ratchet` with `eslint` or a `static` step), then the built-ins `skills`,
+ * `corrections`, `feature-map` and `map-drift`. Only the `ratchet` row with ESLint has an `edit`
+ * command: a package script and a build tool take no file list, and a built-in has none. No
+ * `budgetSeconds` and no `stop`: the product's defaults apply. Throws an `InitGateError` for a
+ * blank or multi-line `scripts.run`, `cli` or `eslint`, for a SARIF step `ratchetCommands`
+ * refuses, and for a build row whose `id`, `run` or `fix` is blank or more than one line, or whose
+ * `id` is not kebab-case or repeats another row's.
  */
 export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
   const { scripts, cli, eslint, buildChecks = [] } = input;
@@ -508,10 +510,11 @@ export function initialGateConfig(input: InitialGateInput): InitialGateConfig {
       [...scriptChecks, ...tail].map(({ id }) => id),
     ),
   );
-  const buildRows = buildChecks.map(({ id, run, fix }) => ({
+  const buildRows = buildChecks.map(({ id, run, fix, phase }) => ({
     id: id.trim(),
     run: run.trim(),
     ...(fix === undefined ? {} : { fix: fix.trim() }),
+    ...(phase === undefined ? {} : { phase }),
   }));
   return { schema: 1, checks: [...scriptChecks, ...buildRows, ...tail] };
 }

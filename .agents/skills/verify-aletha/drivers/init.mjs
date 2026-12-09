@@ -938,10 +938,15 @@ const LINT_IMPORTS = `lint-imports ${LINT_IMPORTS_ARGS}`;
 /** pip's import-linter, run by the interpreter the requirements were installed into. */
 const PIP_LINT_IMPORTS = `python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" ${LINT_IMPORTS_ARGS}`;
 
+/** The `depguard` row of a Go root: depguard alone, over the module's packages. */
+const DEPGUARD = `packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages`;
+
 /**
- * Roots that configure tools by a file of their own (`mypy`, `import-linter`), the rows their gate
- * config starts with, and per configured row what its fix names; a `[tool.mypy]` or
- * `[tool.importlinter]` table in `pyproject.toml` is not seen by names and gets no row.
+ * Roots that configure tools by a file of their own (`mypy`, `import-linter`, `depguard`), the
+ * rows their gate config starts with, per configured row what its fix names, and the phase those
+ * rows run in (`exec` unless `phase` says otherwise); a `[tool.mypy]` or `[tool.importlinter]`
+ * table in `pyproject.toml` is not seen by names and gets no row, nor does a golangci-lint config
+ * without Go.
  */
 const CONFIGURED_ROOTS = [
   {
@@ -988,15 +993,34 @@ const CONFIGURED_ROOTS = [
     rows: ["pytest=uv run pytest"],
     installs: {},
   },
+  {
+    label: "a Go root with .golangci.yml",
+    files: {
+      "go.mod": "module example.com/app\n\ngo 1.26.0\n",
+      ".golangci.yml": 'version: "2"\n',
+    },
+    rows: ["go-test=go test ./...", `depguard=${DEPGUARD}`],
+    installs: {
+      depguard:
+        "install golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>` (pinned in `go.mod` and `go.sum`)",
+    },
+    phase: "static",
+  },
+  {
+    label: "a uv root with .golangci.yml",
+    files: { "pyproject.toml": '[project]\nname = "app"\n', "uv.lock": "", ".golangci.yml": "" },
+    rows: ["pytest=uv run pytest"],
+    installs: {},
+  },
 ];
 
 /**
  * Each of `CONFIGURED_ROOTS` set up: the configured tools' rows after the build tool's row, run
- * from the install's environment without the tool's cache, phase `exec`, each fix naming the
- * pinned install.
+ * from the install's environment (Python's without the tool's cache), in the root's phase, each
+ * fix naming the pinned install.
  */
 function driveConfiguredTools() {
-  for (const { label, files, rows, installs } of CONFIGURED_ROOTS) {
+  for (const { label, files, rows, installs, phase = "exec" } of CONFIGURED_ROOTS) {
     const dir = makeTempDir();
     for (const [path, text] of Object.entries(files)) writeFileSync(join(dir, path), text);
     const args = ["init", "--repo", "acme/app", "--harness", "codex", "--cli", CLI];
@@ -1006,20 +1030,26 @@ function driveConfiguredTools() {
     });
     expectGateRows(label, dir, [...rows, "ratchet (static)"]);
     const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
-    for (const [id, install] of Object.entries(installs)) expectFix(label, checks, id, install);
+    for (const [id, install] of Object.entries(installs)) {
+      expectFix(
+        label,
+        checks.find((check) => check.id === id),
+        install,
+        phase,
+      );
+    }
   }
 }
 
-/** The `id` row among `checks` runs in phase `exec` and its fix names `install`. */
-function expectFix(label, checks, id, install) {
-  const row = checks.find((check) => check.id === id);
-  console.log(`## ${label}: the ${id} row's fix\n${row.fix}`);
-  if ("phase" in row || !row.fix.includes(install)) {
+/** `row` runs in `phase` and its fix names `install`. */
+function expectFix(label, row, install, phase) {
+  console.log(`## ${label}: the ${row.id} row's fix\n${row.fix}`);
+  if ((row.phase ?? "exec") !== phase || !row.fix.includes(install)) {
     throw new DriveFailure(
-      `${label}: the ${id} row is not phase exec or its fix lacks the install`,
+      `${label}: the ${row.id} row is not phase ${phase} or its fix lacks the install`,
     );
   }
-  console.log("ok: phase exec, the fix names the install\n");
+  console.log(`ok: phase ${phase}, the fix names the install\n`);
 }
 
 const GOLANGCI_CONFIG = ".aletha/ratchet/.golangci.yml";
