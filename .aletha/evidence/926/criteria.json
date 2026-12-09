@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 926,
+  "hash": "a1cff28a7d8cd4cb5cd3221d72a1c07f2ab0678392a743208376d6ad0543f9fa",
+  "criteria": "- [ ] **P1** With `--local` a red row on a task branch blocks the session and the state file is written in the local folder, for every harness: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook -t \"local folder\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** With `--local` the hook is silent outside git, in a work tree with tracked Aletha files and in a repository without a local folder: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook -t \"lets the session end silently\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Without `--local` a missing policy is still red: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mv .aletha/policy.json policy.away && git switch -q -c \"$(node -e \"console.log(JSON.parse(require(\\\"fs\\\").readFileSync(\\\"policy.away\\\",\\\"utf8\\\")).branchPrefix)\")1-x\" && echo \"{}\" | node packages/cli/src/bin.ts hook stop --harness claude'` exits 0 and its output matches `policy\\.json is missing`.\n- [ ] **P4** The edit hook with `--local` reports a finding of the local folder's `edit` row and is silent without a local folder: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/edit.test.ts -t \"local\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** Both features are driven: `for f in hook-stop hook-edit; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done` exits 0 and its output matches `^drive hook-edit: ok$`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

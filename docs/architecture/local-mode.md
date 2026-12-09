@@ -104,10 +104,18 @@ every session on the machine:
   tree, in a work tree that holds `.aletha/policy.json` (its own project-level hook gates it), and
   in a repository without a local folder.
 - Otherwise it judges as `hook stop` does, every file it reads or writes under the local folder:
-  policy, gate config, `.aletha/.cache/stop-state.json`, the marker `.aletha/.cache/blocked-<N>`,
-  the usage file. Since work trees share the folder, a session in a second work tree counts as a
-  new session, as a saved state with another session id does.
+  policy, gate config, `.aletha/.cache/stop-state.json`, the marker `.aletha/.cache/blocked-<N>`
+  (the default next step names its absolute path there), the usage and rounds files. The gate runs
+  as `gate run` without `--config` does in local mode: the local folder judges the work tree
+  (`--changed` against the local policy's `base`). Since work trees share the folder, a session in
+  a second work tree counts as a new session, as a saved state with another session id does.
+  `aletha hook start` has no `--local`, so a session that changed nothing is gated like any other.
+- A relative `ALETHA_HOME` leaves open whether there is a local folder: the stop goes through with
+  one stderr line naming it, and the edit hook names it on stderr. `--local` excludes `--config`.
 - Without `--local` both commands behave as before.
+- `aletha usage record` reads the state root's policy and appends to the usage file under it.
+- No repository hook means no pre-push: `gate run --record pre-push` records rounds only in a
+  tracked setup; the stop hook's rounds land in the local folder.
 
 ## Skills
 
@@ -176,3 +184,4 @@ Each ticket of #918 adds its line here.
 - #925: `aletha evidence run|check|rerun|summary|artifacts|page` keep bundle, transcripts, lock and page under the state root and measure the work tree; an artifact path under `.aletha/` is looked up in the state root, so the media `aletha drive web` writes there register; under a local gate `aletha/evidence` judges the local folder's bundle ([evidence.md](evidence.md)).
 - #929: `aletha correct add|check|report` default to `.aletha/corrections.jsonl` under the state root; `correct collect` and `correct propose` without `--file` are refused in local mode, naming `--file` ([correction-loop.md](correction-loop.md)).
 - #930: `aletha init --local [--root] [--base] [--cli]` writes the generator skill, the policy (`localPolicy`: tracker `local`, no `board`, `base` from `--base`, `origin/HEAD` or the current branch), the gate config (`localGateConfig`: script rows, `skills`, `corrections`, `feature-map`, `evidence`) and an empty correction queue into the local folder, and leaves the work tree and `.git/config` unchanged; it prints the user-level hook commands to add by hand ([init.md](init.md#init---local)).
+- #926: `aletha hook stop --local` and `aletha hook edit --local` gate only a repository whose state root is its local folder, with policy, gate config, stop state, blocked marker, usage and rounds there, and are silent in every other session; `aletha usage record` reads and writes under the state root ([self-hosting.md](self-hosting.md)).

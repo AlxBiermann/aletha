@@ -1,0 +1,1 @@
+{"decision":"block","reason":"hook stop: .aletha/policy.json is missing\n\nA policy that cannot be read keeps the stop gate closed: without its branch prefix no branch is known to be safe. Fix it, then check it with `aletha policy check`."}
