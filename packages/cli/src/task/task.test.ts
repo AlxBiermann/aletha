@@ -605,6 +605,40 @@ describe("aletha task next and start", () => {
       });
       expect(snapshot(repo)).toBe(before);
       rmSync(join(repo.tree, "notes.txt"));
+      writeFileSync(join(repo.tree, "src/app.js"), "export const changed = 1;\n");
+      expect(task(repo, "start", "2")).toMatchObject({
+        status: 1,
+        stderr:
+          "task: the work tree has uncommitted changes (src/app.js); commit or stash them first\n",
+      });
+      git(repo.tree, repo.env, "checkout", "--", "src/app.js");
+
+      const criteria = join(folderOf(repo), ".aletha/evidence/2/criteria.json");
+      mkdirSync(join(criteria, ".."), { recursive: true });
+      writeFileSync(criteria, "{");
+      expect(task(repo, "start", "2")).toMatchObject({ status: 1 });
+      expect(task(repo, "start", "2").stderr).toMatch(new RegExp(`^task: ${criteria}: .*JSON`));
+      writeFileSync(criteria, JSON.stringify({ schema: 1, issue: 3 }));
+      expect(task(repo, "start", "2").stderr).toMatch(
+        new RegExp(`^task: ${criteria}: issue: must be 2\n`),
+      );
+      const otherCriteria = "- [ ] **P1** Something else: `true` exits 0.";
+      const hash = createHash("sha256").update(otherCriteria, "utf8").digest("hex");
+      const stale = {
+        schema: 1,
+        issue: 2,
+        hash,
+        criteria: otherCriteria,
+        frozenAt: "2026-12-01",
+        changes: [],
+      };
+      writeFileSync(criteria, JSON.stringify(stale));
+      expect(task(repo, "start", "2")).toMatchObject({
+        status: 1,
+        stderr: `task: ${criteria} holds other criteria than #2 (frozen 2026-12-01, ${hash.slice(0, 12)}); delete it to freeze the current ones\n`,
+      });
+      expect(head(repo)).toBe("main");
+      rmSync(criteria);
 
       expect(task(repo, "start", "2").status).toBe(0);
       git(repo.tree, repo.env, "switch", "-q", "main");
@@ -615,6 +649,34 @@ describe("aletha task next and start", () => {
       });
       expect(snapshot(repo)).toBe(before);
       expect(head(repo)).toBe("main");
+    },
+  );
+});
+
+describe("aletha task start in a work tree that keeps its Aletha files", () => {
+  it(
+    "start: the task store and the frozen criteria in the work tree do not count as changes",
+    SLOW,
+    () => {
+      const repo = localRepo();
+      mkdirSync(join(repo.tree, ".aletha"));
+      writeFileSync(join(repo.tree, ".aletha/policy.json"), LOCAL_POLICY);
+      git(repo.tree, repo.env, "add", "-A");
+      git(repo.tree, repo.env, "commit", "-q", "-m", "policy");
+      const ready = inboxFile(repo, "ready.md", READY);
+      expect(task(repo, "new", ready, "--status", "Ready").stdout).toBe("#1\n");
+      const branch = `${PREFIX}1-export-the-report-as-csv`;
+      expect(task(repo, "start", "1").stdout).toMatch(`started: #1 on ${branch}\n`);
+      expect(existsSync(join(repo.tree, ".aletha/evidence/1/criteria.json"))).toBe(true);
+      git(repo.tree, repo.env, "switch", "-q", "main");
+      expect(task(repo, "start", "1")).toMatchObject({
+        status: 0,
+        stdout: expect.stringMatching(`resumed: #1 on ${branch}\n$`) as unknown,
+      });
+      writeFileSync(join(repo.tree, "notes.txt"), "draft\n");
+      expect(task(repo, "start", "1").stderr).toBe(
+        "task: the work tree has uncommitted changes (notes.txt); commit or stash them first\n",
+      );
     },
   );
 });

@@ -45,8 +45,10 @@ status: verified
 - `aletha task start <N>`: refused with one line each and nothing changed (task files, criteria,
   branches, HEAD, `.git/config`): an unknown task; a status other than Ready or In progress; a
   body the lint refuses; a blocker that is not Done (`#<N> (<status>)`); the WIP limit reached by
-  other tasks; uncommitted or untracked files in the work tree; the policy's `base` not found;
-  the task's branch existing already for a Ready task; an invalid `criteria.json`. Otherwise the
+  other tasks; uncommitted or untracked files in the work tree (when the state root is the work
+  tree, its `.aletha/tasks/` and `.aletha/evidence/` do not count); the policy's `base` not
+  found; the task's branch existing already for a Ready task; an invalid `criteria.json`, or for
+  a Ready task one that holds other criteria than its body. Otherwise the
   branch `<branchPrefix><N>-<slug>` (slug: lower case ASCII, runs of other characters as one `-`,
   at most 40) is created from `base` with `--no-track` and checked out, nothing fetched; the
   `## Proof criteria` section, normalised as Stage 0 does (LF, HTML comments dropped, trailing
@@ -83,7 +85,9 @@ without its record, a record without its body, a stray file and a task file that
 (mode 000) refused by each of `list`, `show`, `set` and `new`; a record that does not parse; an
 unreadable policy; with
 `fixtures/policy/valid/.aletha/policy.json` in the work tree, the "tracker is github-labels"
-line; a folder outside git. Then `next` offers `#2`, not the groomed requirement `#1`; a task `#3`
+line; a folder outside git. Then `next` offers `#2`, not the groomed requirement `#1`; with `#2`
+waiting for the human and no parent, `next` grooms `#1` and prints the `waiting:` line; with `#2`
+waiting and `#1` its parent, `nothing to do` and the `waiting:` line; `start 9` is refused; a task `#3`
 blocked by `#2` is refused by `start`, so are the Backlog `#1` and `#2` with an untracked file in
 the work tree, with `main` still checked out and no criteria frozen; `start 2` freezes the
 criteria in the local folder and checks out `<branchPrefix>2-export-the-report-as-csv` (the
@@ -101,4 +105,5 @@ folder. `git status --porcelain` of the repository stays empty.
   `aletha task start` and `aletha task done`.
 - `start` never fetches: a `base` under `refs/remotes/` is as fresh as the last fetch the user ran.
 - `next` continues an In progress task only when the WIP limit is reached; below it, it offers the
-  next Ready task.
+  next Ready task, then a Backlog one to groom, and says `nothing to do` even while tasks are In
+  progress.

@@ -9,7 +9,6 @@ import {
   parseTaskFile,
   parseTaskRecord,
   startRefusals,
-  taskBlockers,
   taskBranch,
 } from "./index.ts";
 import type { TaskEntry, TaskRecord } from "./index.ts";
@@ -217,6 +216,15 @@ function entry(id: number, fields: Partial<TaskRecord>, body = BODY): TaskEntry 
 const blockedBy = (ids: string): string => withSection("Blocked by", ids);
 
 describe("nextTask", () => {
+  it("next: reads the blockers of a Ready task in its Blocked by section, none for none", () => {
+    const done = entry(1, { status: "Done" });
+    const open = entry(2, { status: "Backlog" });
+    const task = (ids: string) => entry(3, { status: "Ready" }, blockedBy(ids));
+    expect(nextTask([done, open, task("#1")], 1)).toEqual(["start: #3 Task 3"]);
+    expect(nextTask([done, open, task("#1, #2")], 1)).toEqual(["groom: #2 Task 2"]);
+    expect(nextTask([done, entry(3, { status: "Ready" })], 1)).toEqual(["start: #3 Task 3"]);
+  });
+
   it("next: continues the lowest In progress task once the WIP limit is reached", () => {
     const tasks = [
       entry(4, { status: "In progress", branch: "agent/4-task-4" }),
@@ -263,12 +271,6 @@ describe("nextTask", () => {
     expect(nextTask(tasks, 1)).toEqual(["groom: #4 Task 4", "waiting: #5 Task 5: Which?"]);
     expect(nextTask(tasks.slice(0, 2), 1)).toEqual(["nothing to do"]);
     expect(nextTask([], 1)).toEqual(["nothing to do"]);
-  });
-
-  it("next: reads the blockers of a body, none for none", () => {
-    expect(taskBlockers(blockedBy("#3, #12"))).toEqual([3, 12]);
-    expect(taskBlockers(BODY)).toEqual([]);
-    expect(taskBlockers("")).toEqual([]);
   });
 });
 

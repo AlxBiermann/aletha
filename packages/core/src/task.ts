@@ -285,7 +285,7 @@ export interface TaskEntry {
 }
 
 /** The task numbers the `## Blocked by` section of `body` names; none without that section. */
-export function taskBlockers(body: string): number[] {
+function taskBlockers(body: string): number[] {
   const section = scanSections(body.replace(/\r\n?/g, "\n"), 1).find(
     (found) => found.name === "Blocked by",
   );

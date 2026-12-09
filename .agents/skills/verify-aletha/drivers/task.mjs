@@ -338,6 +338,32 @@ function driveStart({ run, tree, tasks, folder, home }) {
     exit: 0,
     out: "start: #2 Export the report as CSV\n",
   });
+  const record2 = readFileSync(join(tasks, "2.json"), "utf8");
+  const waiting = { needsHuman: true, question: "CSV or TSV?" };
+  writeFileSync(
+    join(tasks, "2.json"),
+    JSON.stringify({ ...JSON.parse(record2), ...waiting, parent: null }),
+  );
+  run({
+    label: "next grooms the requirement nobody sliced, and lists the task waiting for the human",
+    args: ["next"],
+    exit: 0,
+    out: "groom: #1 Reports can be exported\nwaiting: #2 Export the report as CSV: CSV or TSV?\n",
+  });
+  writeFileSync(join(tasks, "2.json"), JSON.stringify({ ...JSON.parse(record2), ...waiting }));
+  run({
+    label: "next has nothing to do when the only Ready task waits for the human",
+    args: ["next"],
+    exit: 0,
+    out: "nothing to do\nwaiting: #2 Export the report as CSV: CSV or TSV?\n",
+  });
+  writeFileSync(join(tasks, "2.json"), record2);
+  run({
+    label: "start refuses an unknown task",
+    args: ["start", "9"],
+    exit: 1,
+    out: "task: there is no task #9\n",
+  });
   const blocked = join(makeTempDir(), "blocked.md");
   writeFileSync(
     blocked,
