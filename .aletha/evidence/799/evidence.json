@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 799,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The planner puts each step into the row of its phase and every step into the baseline commands",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"plans SARIF steps into the ratchet rows by phase\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/799/P1.txt",
+      "sourceHash": "74809d508a606a64af0ce07f1e58427a1f27d27df936626f527f1f9fd34d84d5",
+      "changeHash": "3a765db615cbb874380fb4a47eed02bdd720b80f2e45254ca5b99503754e77ce"
+    },
+    {
+      "id": "P2",
+      "claim": "A JavaScript root without steps keeps today's ratchet row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"lists the repo's scripts in the gate's order, then the ratchet, then the built-ins\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/799/P2.txt",
+      "sourceHash": "74809d508a606a64af0ce07f1e58427a1f27d27df936626f527f1f9fd34d84d5",
+      "changeHash": "3a765db615cbb874380fb4a47eed02bdd720b80f2e45254ca5b99503754e77ce"
+    },
+    {
+      "id": "P3",
+      "claim": "A step without {reports}, with a repeated or non-kebab id, an unknown phase or an absolute admission path is refused, naming each key",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"refuses SARIF steps it cannot plan, naming each key\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/799/P3.txt",
+      "sourceHash": "74809d508a606a64af0ce07f1e58427a1f27d27df936626f527f1f9fd34d84d5",
+      "changeHash": "3a765db615cbb874380fb4a47eed02bdd720b80f2e45254ca5b99503754e77ce"
+    },
+    {
+      "id": "P4",
+      "claim": "The policy init writes protects .aletha/ratchet/** and every admission path of the steps",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"protects every path the ratchet admits on, the SARIF steps' included\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/799/P4.txt",
+      "sourceHash": "74809d508a606a64af0ce07f1e58427a1f27d27df936626f527f1f9fd34d84d5",
+      "changeHash": "3a765db615cbb874380fb4a47eed02bdd720b80f2e45254ca5b99503754e77ce"
+    },
+    {
+      "id": "P5",
+      "claim": "With the real CLI and runner, a step that writes a SARIF log with node is green at its baseline and red on one new result, while the ESLint ratchet row stays green over the same baseline",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t \"judges a SARIF step's log in its own row, green at the baseline and red on a new result\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/799/P5.txt",
+      "sourceHash": "74809d508a606a64af0ce07f1e58427a1f27d27df936626f527f1f9fd34d84d5",
+      "changeHash": "3a765db615cbb874380fb4a47eed02bdd720b80f2e45254ca5b99503754e77ce"
+    },
+    {
+      "id": "P6",
+      "claim": "A step that writes no log turns its row red instead of passing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t \"is red when a SARIF step writes no log\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/799/P6.txt",
+      "sourceHash": "74809d508a606a64af0ce07f1e58427a1f27d27df936626f527f1f9fd34d84d5",
+      "changeHash": "3a765db615cbb874380fb4a47eed02bdd720b80f2e45254ca5b99503754e77ce"
+    },
+    {
+      "id": "P7",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/799/P7.txt",
+      "sourceHash": "74809d508a606a64af0ce07f1e58427a1f27d27df936626f527f1f9fd34d84d5",
+      "changeHash": "3a765db615cbb874380fb4a47eed02bdd720b80f2e45254ca5b99503754e77ce"
+    }
+  ]
+}
