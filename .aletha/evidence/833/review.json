@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 833,
+  "reviewer": "omp task Review833",
+  "changedHash": "1b959ce26449ad92b3113bf3650af6078c663f7629e3bd1d2f353ebd5c962fc6",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-detect.ts",
+      "line": 149,
+      "summary": "A root with both solid-js and vite+react used to get the react preset and now falls back to the node preset until the Solid preset of #690 lands. The ticket asks for this order, the summary states it, and init-detect.test.ts pins it; nothing to change now, but the Solid preset ticket should handle that root.",
+      "resolution": "ticket:#837"
+    }
+  ]
+}
