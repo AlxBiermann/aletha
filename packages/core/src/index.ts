@@ -170,6 +170,7 @@ export {
   evidenceUsagePath,
   USAGE_FILE,
   ROUNDS_FILE,
+  isKeyed,
   isProofId,
   issueFromBranch,
   outputPatternError,

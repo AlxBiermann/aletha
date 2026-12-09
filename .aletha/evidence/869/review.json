@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 869,
+  "reviewer": "omp task Review869",
+  "changedHash": "faa4745a9faaf0e3a43013e8a236fc0de1e21f607950b7cbeb19501bed25242a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/evidence.ts",
+      "line": 36,
+      "summary": "Any file under `.delos/receipts/` is now left out of the change key, including non-receipt files, and nothing checks what that folder holds. `.aletha/evidence/<N>/` has a check that rejects unexpected files; this folder has none. Repro through with-copy: after `evidence run`, writing `.delos/receipts/evil.mjs` still gives `evidence ok: 1 run(s) of #999`. Today nothing imports or runs files from `.delos/` (the only references are in the evidence and receipt code and docs), so this is not usable yet. A keyed import pointing there would be visible in review, but the file it points to could then be changed after review and proofs without making them stale. `.aletha/evidence/` at the root level already has the same hole (`.aletha/evidence/evil.mjs` also gives evidence ok). Keeping the whole prefix is what the ticket asks for, to match Delos (delos#114). Fix in a follow-up ticket: reject any file under `.delos/receipts/` that is not `<N>.json` or `<N>.bundle.json` (in the #585 receipt check or guardrails), or narrow `isKeyed` to those names if Delos agrees.",
+      "resolution": "ticket:#915"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence.ts",
+      "line": 36,
+      "summary": "The receipts root `.delos/receipts/` is now written out in two places: here and in `packages/core/src/delos-receipt.ts:352` (`.delos/receipts/${issue}`) (checklist item 14). Fix: export one constant (e.g. `DELOS_RECEIPTS_ROOT`) and use it in both. The doc comment on `ReceiptInput.receipt` (line 196) can stay as prose.",
+      "resolution": "fixed"
+    }
+  ]
+}
