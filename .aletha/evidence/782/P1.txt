@@ -1,3 +1,3 @@
 $ node tools/promote.mjs --check
-promote: tools/vendor/aletha.mjs is up to date (1280062 bytes, sha256 c378ff9c602dd735d284cee01db3ab43c488ff3d0cde1a02065f71f094731872; rolldown 1.2.19)
+promote: tools/vendor/aletha.mjs is up to date (1280127 bytes, sha256 68df069df2adf5d62b138656593b7067f4bb61ebdda08fa467d56c0311bf924f; rolldown 1.2.19)
 promote: tools/vendor/eslint-plugin.mjs is up to date (69650 bytes, sha256 67ac5d343692fa4bfb8d4cf5b77ec7164b6698e09959e299ab343c1e3168464c; rolldown 1.2.19)
