@@ -29,6 +29,7 @@ import {
   ticketNext,
   unfinishedNote,
 } from "./reason.ts";
+import { recordRound } from "./rounds.ts";
 import { readStopState, saveStopState } from "./state.ts";
 import { recordUsage } from "./usage.ts";
 import type { UsageTicket } from "./usage.ts";
@@ -67,14 +68,20 @@ interface Steps {
 
 /**
  * The session before the loop guard: not gated, untouched (it changed nothing in the work tree of
- * ticket `issue` since it started), green, red with a report and its steps, or cut off by the
- * budget: red only through `checks`, which did not finish, so no verdict on the change.
+ * ticket `issue` since it started), green, red with a report, its steps and the checks that were
+ * red (none for a refused gate or a failure), or cut off by the budget: red only through `checks`,
+ * which did not finish, so no verdict on the change.
  */
 type Outcome =
   | { readonly kind: "pass" }
   | { readonly kind: "untouched"; readonly issue: number }
   | { readonly kind: "green" }
-  | { readonly kind: "red"; readonly report: string; readonly steps: Steps }
+  | {
+      readonly kind: "red";
+      readonly report: string;
+      readonly steps: Steps;
+      readonly red: readonly string[];
+    }
   | { readonly kind: "unfinished"; readonly checks: readonly string[] };
 
 /**
@@ -183,10 +190,10 @@ async function gateOutcome(
     const gate = await runner(config, { cwd: root, env, changed: true, ...selected });
     if (gate.green) return { kind: "green" };
     if (gate.outOfBudget !== undefined) return { kind: "unfinished", checks: gate.outOfBudget };
-    return { kind: "red", report: gate.report, steps };
+    return { kind: "red", report: gate.report, steps, red: gate.red };
   } catch (error) {
     if (!(error instanceof GateRefusal)) throw error;
-    return { kind: "red", report: error.message, steps };
+    return { kind: "red", report: error.message, steps, red: [] };
   }
 }
 
@@ -211,9 +218,10 @@ function untouched(root: string, session: string | undefined, env: NodeJS.Proces
 /**
  * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker
  * (`gateOutcome`) unless the stop's session `session` left the work tree untouched; any other
- * branch passes. `ticket`: the checked-out ticket and where its token usage goes (`recordUsage`),
- * null off a ticket branch and for an untouched session, which did not work on the ticket. The
- * fingerprint is taken before anything is recorded: the usage file is in the work tree.
+ * branch passes. `ticket`: the checked-out ticket, where its token usage goes (`recordUsage`) and
+ * whose rounds file a judged stop adds to (`recordRound`), null off a ticket branch and for an
+ * untouched session, which did not work on the ticket. The fingerprint is taken before anything
+ * is recorded: the usage and rounds files are in the work tree.
  */
 async function judge(
   root: string,
@@ -239,16 +247,16 @@ async function judge(
 /** Any failure as a red outcome: an expected one with its message, anything else as internal. */
 function failed(error: unknown): Outcome {
   if (error instanceof HookFailure) {
-    return { kind: "red", report: error.message, steps: failureSteps(error.next) };
+    return { kind: "red", report: error.message, steps: failureSteps(error.next), red: [] };
   }
   const message = error instanceof Error ? error.message : String(error);
   const report = `hook stop: internal error: ${message}`;
-  return { kind: "red", report, steps: failureSteps(ERROR_NEXT) };
+  return { kind: "red", report, steps: failureSteps(ERROR_NEXT), red: [] };
 }
 
 /**
  * The work tree (the cwd when there is none, for the state file), the outcome of the stop of
- * session `session`, and the ticket whose usage it records (null after a failure).
+ * session `session`, and the ticket whose usage and round it records (null after a failure).
  */
 async function locate(
   options: StopHookOptions,
@@ -338,9 +346,10 @@ function unguardedNote(outcome: Outcome): string | null {
  * budget cut off before any check that finished was red is no verdict on the change: the stop is
  * allowed with a note naming the checks that did not finish, and the guard's state stays as it was
  * (no round counted, none cleared). On a ticket branch the session's token usage is appended to
- * the ticket's usage file too (`recordUsage`, #635), whatever the verdict. Never rejects: any
- * failure becomes a red report that the loop guard releases after its hand-over round, like a red
- * gate.
+ * the ticket's usage file too (`recordUsage`, #635), whatever the verdict, and a stop the gate
+ * judged green or red adds its line to the ticket's rounds file after the guard's state is saved
+ * (`recordRound`, #865). Never rejects: any failure becomes a red report that the loop guard
+ * releases after its hand-over round, like a red gate.
  */
 export async function stopHook(
   options: StopHookOptions,
@@ -362,5 +371,16 @@ export async function stopHook(
   const decision = guardStop(stop, { green: !red, hash }, readStopState(root), rounds);
   const unsaved = saveStopState(root, decision.next);
   const { verdict, stderr } = verdictOf(outcome, decision, unsaved, stop);
-  return { stdout: codec.render(verdict), stderr: `${usage}${stderr}` };
+  const round =
+    ticket === null
+      ? ""
+      : recordRound({
+          root,
+          issue: ticket.issue,
+          session: stop.session,
+          red: red ? outcome.red : null,
+          decision,
+          verdict,
+        });
+  return { stdout: codec.render(verdict), stderr: `${usage}${stderr}${round}` };
 }

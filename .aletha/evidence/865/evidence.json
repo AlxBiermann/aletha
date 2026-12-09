@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 865,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A green stop, a red stop and the hand-over round each append their line with the red check ids, and nothing is appended off a ticket branch, with a blocked marker, for an untouched session or for a budget-cut gate",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/rounds.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/865/P1.txt",
+      "sourceHash": "2c257168e037d8a08b499235e3541928d64ec4d8e551165f09f8f680c3d23fe4",
+      "changeHash": "ba530b9644a0b19aa4dcd9a4641aa7f71d5b17aec6f9e1c5c98ac3aab095f641"
+    },
+    {
+      "id": "P2",
+      "claim": "A rounds file that cannot be written (its path is a directory) leaves the verdict a block and prints rounds not recorded",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/rounds.test.ts -t 'not recorded'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/865/P2.txt",
+      "sourceHash": "2c257168e037d8a08b499235e3541928d64ec4d8e551165f09f8f680c3d23fe4",
+      "changeHash": "ba530b9644a0b19aa4dcd9a4641aa7f71d5b17aec6f9e1c5c98ac3aab095f641"
+    },
+    {
+      "id": "P3",
+      "claim": "runGate names the failed checks in file order and none on green",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-result.test.ts -t 'runGate red checks'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/865/P3.txt",
+      "sourceHash": "2c257168e037d8a08b499235e3541928d64ec4d8e551165f09f8f680c3d23fe4",
+      "changeHash": "ba530b9644a0b19aa4dcd9a4641aa7f71d5b17aec6f9e1c5c98ac3aab095f641"
+    },
+    {
+      "id": "P4",
+      "claim": "The verify driver runs aletha hook stop --harness claude on a red ticket branch and shows the written line",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop",
+      "expectExit": 0,
+      "expectOutput": "rounds\\.jsonl[\\s\\S]*drive hook-stop: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/865/P4.txt",
+      "sourceHash": "2c257168e037d8a08b499235e3541928d64ec4d8e551165f09f8f680c3d23fe4",
+      "changeHash": "ba530b9644a0b19aa4dcd9a4641aa7f71d5b17aec6f9e1c5c98ac3aab095f641"
+    },
+    {
+      "id": "P5",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/865/P5.txt",
+      "sourceHash": "2c257168e037d8a08b499235e3541928d64ec4d8e551165f09f8f680c3d23fe4",
+      "changeHash": "ba530b9644a0b19aa4dcd9a4641aa7f71d5b17aec6f9e1c5c98ac3aab095f641"
+    }
+  ]
+}

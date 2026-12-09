@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 865,
+  "reviewer": "omp task Review865",
+  "changedHash": "ba530b9644a0b19aa4dcd9a4641aa7f71d5b17aec6f9e1c5c98ac3aab095f641",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/hook/fingerprint.ts",
+      "line": 18,
+      "summary": "The fingerprint leaves out only `.aletha/.cache/` and the usage line under `usage: \"local\"` is written there, but the new `rounds.jsonl` is always written in the bundle; so once another session's judged stop has written it, an untouched session is gated at its next stop (reproduced under usage local: the base `stop.ts` lets the second session through, this branch blocks it with the red reason; with the default policy the same happens on any stop without a transcript, where no usage line is written). Fix: leave `.aletha/evidence/<N>/rounds.jsonl` out of `statusEntries` the way the cache is left out (widen scope openly) and add an untouched.test case with `usage: \"local\"` where another session's judged stop comes first.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/session-start.md",
+      "line": 93,
+      "summary": "The 'Still open' paragraph still says only the usage file breaks the untouched check 'unless the policy keeps usage local', which is no longer true now that `rounds.jsonl` is always written; correct it to match the fix, or name `rounds.jsonl`, and fix the summary.md risk line that says the usage line 'already does' the same thing, which is wrong under usage local and for stops without a transcript.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/865/criteria.json",
+      "line": null,
+      "summary": "P3's filter `-t \"red\"` matches 7 tests, most of them unrelated to the new `red` field, so P3 would pass even without the new `runGate red checks` tests; narrow it to `-t \"runGate red checks\"` (through `ship --criteria-changed`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/hook-stop.mjs",
+      "line": 24,
+      "summary": "`driveRoundsFile` calls `readFileSync` on `rounds.jsonl` without checking it exists, so a stop that records nothing fails with an ENOENT error instead of a `DriveFailure`; check `existsSync` first and throw a `DriveFailure` naming the missing file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/fingerprint.ts",
+      "line": 134,
+      "summary": "HOOK_RECORD hard-codes `.aletha/evidence/`, `usage.jsonl` and `rounds.jsonl`, which `@aletha/core` already defines (EVIDENCE_ROOT, USAGE_FILE, ROUNDS_FILE in evidence.ts); build the regex from those constants (exporting ROUNDS_FILE), so the fingerprint cannot drift from where the hook writes.",
+      "resolution": "fixed"
+    }
+  ]
+}

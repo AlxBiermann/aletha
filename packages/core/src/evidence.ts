@@ -32,7 +32,7 @@ const SUMMARY_FILE = "summary.md";
 /** The usage file of a bundle folder (#635): one line per agent session's token totals. */
 export const USAGE_FILE = "usage.jsonl";
 /** The rounds file of a bundle folder (#612): one line per gated stop and red pre-push run. */
-const ROUNDS_FILE = "rounds.jsonl";
+export const ROUNDS_FILE = "rounds.jsonl";
 /** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
 const FOLDER_FILES: readonly string[] = [
   BUNDLE_FILE,

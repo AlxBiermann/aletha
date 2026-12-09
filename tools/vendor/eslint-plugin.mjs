@@ -6,7 +6,7 @@ const EXPECT_ERROR_LINE = /^\/?\s*@ts-expect-error/;
 const EXPECT_ERROR_BLOCK = /^[/*]*\s*@ts-expect-error/;
 const REFERENCE = /^\/\s*<reference\s.*?\/>/i;
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
-const messages$5 = { comment: "Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc." };
+const messages$7 = { comment: "Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc." };
 /** A comment TypeScript reads as `@ts-expect-error`, with or without a description. */
 function isExpectError(comment) {
 	if (comment.type === "Line") return EXPECT_ERROR_LINE.test(comment.value);
@@ -26,7 +26,7 @@ const noComments = {
 		type: "suggestion",
 		docs: { description: "Disallow comments, except the `@ts-expect-error` and triple-slash reference directives TypeScript reads" },
 		schema: [],
-		messages: messages$5
+		messages: messages$7
 	},
 	create(context) {
 		const { sourceCode } = context;
@@ -42,6 +42,229 @@ const noComments = {
 				});
 			}
 		} };
+	}
+};
+// packages/eslint-plugin/src/rules/no-derived-watch.ts
+const WATCHERS = /* @__PURE__ */ new Map([
+	["watch", 1],
+	["watchEffect", 0],
+	["watchPostEffect", 0],
+	["watchSyncEffect", 0]
+]);
+const ALL = new Set(WATCHERS.keys());
+const SOURCES = /* @__PURE__ */ new Map([
+	["vue", ALL],
+	["#imports", ALL],
+	["@vue/runtime-core", ALL],
+	["@vue/reactivity", /* @__PURE__ */ new Set(["watch"])],
+	["vue-demi", ALL],
+	["@vue/composition-api", ALL]
+]);
+const TS_WRAPPERS$4 = /* @__PURE__ */ new Set([
+	"TSAsExpression",
+	"TSNonNullExpression",
+	"TSSatisfiesExpression"
+]);
+const messages$6 = { derived: "`{{watcher}}()` only writes derived state into `{{name}}`. Fix: derive it with `computed(() => …)`, or with a writable `computed({ get, set })`; keep watchers for work outside Vue's state (a request, storage, the DOM)." };
+/** The value of a string literal or of a template literal without `${}`. */
+function stringValue$4(node) {
+	if (node.type === "Literal") return typeof node.value === "string" ? node.value : void 0;
+	if (node.type !== "TemplateLiteral" || node.expressions?.length !== 0) return void 0;
+	return node.quasis?.[0]?.value.cooked ?? void 0;
+}
+/** The name in `object.name`, `object["name"]`, `import { name }`, `import { "name" as x }`. */
+function staticName$5(key, computed = false) {
+	if (computed || key.type !== "Identifier") return stringValue$4(key);
+	return typeof key.name === "string" ? key.name : void 0;
+}
+/** `import type …` and `import { type x }` load nothing at run time. */
+function isTypeOnly$5(node) {
+	return "importKind" in node && node.importKind === "type";
+}
+/** `node` without the TypeScript wrappers around it: `(x as T)` is `x`. */
+function unwrapped$4(node) {
+	let inner = node;
+	while (TS_WRAPPERS$4.has(inner.type) && "expression" in inner) inner = inner.expression;
+	return inner;
+}
+/** Records each read of `variable` as a call of `watcher`. */
+function addReads(callees, variable, watcher) {
+	for (const ref of variable.references) callees.set(ref.identifier, watcher);
+}
+/** Records each `ns.watch` and `ns["watch"]` of a namespace import's variable. */
+function addMembers(callees, variable, names) {
+	for (const { identifier } of variable.references) {
+		const member = identifier.parent;
+		if (member?.type !== "MemberExpression" || member.object !== identifier) continue;
+		const name = staticName$5(member.property, member.computed);
+		if (name !== void 0 && names.has(name)) callees.set(member, name);
+	}
+}
+/** Records the calls of a watcher one import specifier of a Vue module brings in. */
+function addSpecifier(callees, specifier, variable, names) {
+	if (specifier.type === "ImportNamespaceSpecifier") addMembers(callees, variable, names);
+	if (specifier.type !== "ImportSpecifier" || specifier.imported === void 0) return;
+	const name = staticName$5(specifier.imported);
+	if (name !== void 0 && names.has(name)) addReads(callees, variable, name);
+}
+/** The callees that call a watcher imported from one of Vue's modules by one import declaration. */
+function addImported(sourceCode, declaration, callees) {
+	const names = SOURCES.get(stringValue$4(declaration.source) ?? "");
+	if (names === void 0 || isTypeOnly$5(declaration)) return;
+	for (const specifier of declaration.specifiers) {
+		if (isTypeOnly$5(specifier)) continue;
+		for (const variable of sourceCode.getDeclaredVariables(specifier)) addSpecifier(callees, specifier, variable, names);
+	}
+}
+/** The callees that call a watcher as a global: Nuxt's auto-imports, declared or not. */
+function addGlobals(globalScope, callees) {
+	for (const ref of globalScope.through) {
+		const name = ref.identifier.name;
+		if (WATCHERS.has(name)) callees.set(ref.identifier, name);
+	}
+	for (const watcher of WATCHERS.keys()) {
+		const variable = globalScope.set.get(watcher);
+		if (variable?.defs.length === 0) addReads(callees, variable, watcher);
+	}
+}
+/** Every callee node that calls a Vue watcher, mapped to the watcher's name. */
+function watcherCallees(sourceCode, statements) {
+	const callees = /* @__PURE__ */ new Map();
+	for (const statement of statements) {
+		if (statement.type !== "ImportDeclaration") continue;
+		addImported(sourceCode, statement, callees);
+	}
+	const globalScope = sourceCode.scopeManager.globalScope;
+	if (globalScope !== null) addGlobals(globalScope, callees);
+	return callees;
+}
+/** The child nodes of `node`, without the static names in `a.name` and `{ name: … }`. */
+function childNodes(node, sourceCode) {
+	const fields = node;
+	const named = (node.type === "MemberExpression" || node.type === "Property") && !node.computed;
+	return (sourceCode.visitorKeys[node.type] ?? []).filter((key) => !named || key !== "property" && key !== "key").flatMap((key) => [fields[key]].flat()).filter((child) => typeof child === "object" && child !== null);
+}
+/** The identifier an expression starts from: `state` of `state.total`; none for `this.x`. */
+function rootIdentifier(node) {
+	let inner = unwrapped$4(node);
+	while (inner.type === "MemberExpression") inner = unwrapped$4(inner.object);
+	return inner.type === "Identifier" ? inner : void 0;
+}
+/** The variable an expression's root identifier resolves to; none for a global or `this`. */
+function rootVariable(node, sourceCode) {
+	const root = rootIdentifier(node);
+	if (root === void 0) return void 0;
+	let scope = sourceCode.getScope(root);
+	while (scope !== null && !scope.set.has(root.name)) scope = scope.upper;
+	return scope?.set.get(root.name);
+}
+/**
+* Whether `node` reads `target`: the same source text with its root resolving to the same
+* variable, so a parameter that reuses the ref's name (`(total, p) => total + p`) is no read.
+*/
+function readsTarget(node, target, sourceCode) {
+	return (node.type === "Identifier" || node.type === "MemberExpression") && sourceCode.getText(node) === sourceCode.getText(target) && rootVariable(node, sourceCode) === rootVariable(target, sourceCode) || childNodes(node, sourceCode).some((child) => readsTarget(child, target, sourceCode));
+}
+/**
+* The ref an expression writes, `x` of `x.value = …`; none for any other expression, for an
+* element behind a template ref (`input.value.value = …`, a DOM write), and for a right side that
+* reads the ref itself (`count.value = count.value + 1` accumulates, which `computed` cannot).
+*/
+function refTarget(expression, sourceCode) {
+	if (expression.type !== "AssignmentExpression" || expression.operator !== "=") return void 0;
+	const left = expression.left;
+	if (left.type !== "MemberExpression") return void 0;
+	if (staticName$5(left.property, left.computed) !== "value") return void 0;
+	const target = unwrapped$4(left.object);
+	if (target.type === "MemberExpression" && staticName$5(target.property, target.computed) === "value") return;
+	return readsTarget(expression.right, target, sourceCode) ? void 0 : target;
+}
+/** Whether `outer`'s source range holds `inner`'s. */
+function within(inner, outer) {
+	const [start, end] = outer.range ?? [0, -1];
+	const [from, to] = inner.range ?? [0, -1];
+	return from >= start && to <= end;
+}
+/** Whether a `watch` callback reads its second parameter, the old value `computed` never sees. */
+function readsOldValue(callback, sourceCode) {
+	const old = "params" in callback ? callback.params[1] : void 0;
+	if (old === void 0) return false;
+	return sourceCode.getDeclaredVariables(callback).some((variable) => variable.defs.some((def) => within(def.name, old)) && variable.references.some((ref) => ref.isRead()));
+}
+/** The callback when it may only derive: a synchronous function, for `watch` blind to old values. */
+function derivingCallback(argument, watcher, sourceCode) {
+	const callback = argument === void 0 ? argument : unwrapped$4(argument);
+	if (callback?.type !== "ArrowFunctionExpression" && callback?.type !== "FunctionExpression") return;
+	if (callback.async || callback.generator) return void 0;
+	if (watcher === "watch" && readsOldValue(callback, sourceCode)) return void 0;
+	return callback;
+}
+/** The refs a callback body writes when it does nothing but write refs; none otherwise. */
+function writtenRefs(body, sourceCode) {
+	if (body.type !== "BlockStatement") {
+		const target = refTarget(body, sourceCode);
+		return target === void 0 ? void 0 : [target];
+	}
+	const targets = body.body.flatMap((statement) => {
+		const target = statement.type === "ExpressionStatement" ? refTarget(statement.expression, sourceCode) : void 0;
+		return target === void 0 ? [] : [target];
+	});
+	return targets.length > 0 && targets.length === body.body.length ? targets : void 0;
+}
+/**
+* The first ref a watcher's callback writes when it only derives refs; none when it writes
+* anything else, or writes back into what `watch` watches (`watch(count, (v) => { count.value =
+* Math.min(v, 10); })` clamps its own source, which `computed` cannot).
+*/
+function onlyWrittenRef(call, watcher, sourceCode) {
+	const argument = call.arguments[WATCHERS.get(watcher) ?? 0];
+	const callback = derivingCallback(argument, watcher, sourceCode);
+	const targets = callback === void 0 ? void 0 : writtenRefs(callback.body, sourceCode);
+	if (targets === void 0) return void 0;
+	const source = watcher === "watch" ? call.arguments[0] : void 0;
+	return source !== void 0 && targets.some((target) => readsTarget(source, target, sourceCode)) ? void 0 : targets[0];
+}
+/** `{ once: true }`: a watcher that runs once takes a snapshot, which `computed` does not. */
+function runsOnce(options) {
+	if (options?.type !== "ObjectExpression") return false;
+	return options.properties.some((property) => property.type === "Property" && staticName$5(property.key, property.computed) === "once" && property.value.type === "Literal" && property.value.value === true);
+}
+/** The ref as the message shows it: its last member, `state.fullName` is `fullName`. */
+function refName(target, sourceCode) {
+	if (target.type === "Identifier") return target.name;
+	if (target.type === "MemberExpression" && target.property.type !== "PrivateIdentifier") return staticName$5(target.property, target.computed) ?? sourceCode.getText(target);
+	return sourceCode.getText(target);
+}
+const noDerivedWatch = {
+	meta: {
+		type: "problem",
+		docs: { description: "Disallow Vue watchers whose callback only writes refs; derive them with `computed`" },
+		schema: [],
+		messages: messages$6
+	},
+	create(context) {
+		const { sourceCode } = context;
+		let callees = /* @__PURE__ */ new Map();
+		return {
+			Program(node) {
+				callees = watcherCallees(sourceCode, node.body);
+			},
+			CallExpression(node) {
+				const watcher = callees.get(unwrapped$4(node.callee));
+				if (watcher === void 0 || runsOnce(node.arguments[2])) return;
+				const target = onlyWrittenRef(node, watcher, sourceCode);
+				if (target === void 0) return;
+				const name = refName(target, sourceCode);
+				context.report({
+					node,
+					messageId: "derived",
+					data: {
+						watcher,
+						name
+					}
+				});
+			}
+		};
 	}
 };
 // packages/eslint-plugin/src/rules/no-flake-workarounds-roots.ts
@@ -88,13 +311,13 @@ function asNode$3(node) {
 	return node;
 }
 /** The name in `object.name`, `object["name"]`, `{ name: x }`, `{ "name": x }`, `import { name }`. */
-function staticName$3(key, computed = false) {
+function staticName$4(key, computed = false) {
 	if (key.type === "Literal") return typeof key.value === "string" ? key.value : void 0;
 	if (computed || key.type !== "Identifier") return void 0;
 	return typeof key.name === "string" ? key.name : void 0;
 }
 /** `import type …` and `import { type x }` bind no value. */
-function isTypeOnly$3(node) {
+function isTypeOnly$4(node) {
 	return "importKind" in node && node.importKind === "type";
 }
 /** Every read of `name` that resolves to the global: unresolved, or a configured global. */
@@ -112,7 +335,7 @@ function importReads(sourceCode, specifier) {
 function namespaceMember(use, exports, playwright) {
 	const parent = use.parent;
 	if (parent?.type !== "MemberExpression" || parent.object !== use) return [];
-	const name = staticName$3(parent.property, parent.computed);
+	const name = staticName$4(parent.property, parent.computed);
 	const kind = name === void 0 ? void 0 : exports.get(name);
 	return kind === void 0 ? [] : [{
 		node: parent,
@@ -123,11 +346,11 @@ function namespaceMember(use, exports, playwright) {
 /** The roots one import specifier of a known module yields: one per use. */
 function specifierRoots(sourceCode, specifier, module) {
 	const exports = MODULES.get(module);
-	if (exports === void 0 || isTypeOnly$3(specifier)) return [];
+	if (exports === void 0 || isTypeOnly$4(specifier)) return [];
 	const uses = importReads(sourceCode, specifier);
 	const playwright = module === PLAYWRIGHT;
 	if (specifier.type === "ImportSpecifier") {
-		const name = staticName$3(specifier.imported);
+		const name = staticName$4(specifier.imported);
 		const kind = name === void 0 ? void 0 : exports.get(name);
 		return kind === void 0 ? [] : uses.map((node) => ({
 			node,
@@ -145,7 +368,7 @@ function specifierRoots(sourceCode, specifier, module) {
 /** The roots of one import declaration; none for a type-only import or an unknown module. */
 function importRoots(sourceCode, declaration) {
 	const module = declaration.source.value;
-	if (typeof module !== "string" || isTypeOnly$3(declaration)) return [];
+	if (typeof module !== "string" || isTypeOnly$4(declaration)) return [];
 	return declaration.specifiers.flatMap((specifier) => specifierRoots(sourceCode, specifier, module));
 }
 /** Every use of a test runner's binding in the file, globals and imports. */
@@ -169,26 +392,26 @@ const OFF_WHEN_TRUE = /* @__PURE__ */ new Set(["skipIf", "todoIf"]);
 const OFF_WHEN_FALSE = /* @__PURE__ */ new Set(["runIf", "if"]);
 const SKIP_OPTIONS = /* @__PURE__ */ new Set(["skip", "todo"]);
 const RETRY_KEYS = /* @__PURE__ */ new Set(["retry", "retries"]);
-const TS_WRAPPERS$2 = /* @__PURE__ */ new Set([
+const TS_WRAPPERS$3 = /* @__PURE__ */ new Set([
 	"TSAsExpression",
 	"TSNonNullExpression",
 	"TSSatisfiesExpression",
 	"TSTypeAssertion"
 ]);
 /** `node` without the TypeScript wrappers around it. */
-function unwrapped$2(node) {
+function unwrapped$3(node) {
 	let inner = node;
-	while (TS_WRAPPERS$2.has(inner.type) && "expression" in inner) inner = inner.expression;
+	while (TS_WRAPPERS$3.has(inner.type) && "expression" in inner) inner = inner.expression;
 	return asNode$3(inner);
 }
 /** Whether `node` is the literal `value` (through TypeScript wrappers). */
 function isLiteral(node, value) {
-	const literal = node === void 0 ? void 0 : unwrapped$2(node);
+	const literal = node === void 0 ? void 0 : unwrapped$3(node);
 	return literal?.type === "Literal" && literal.value === value;
 }
 /** A text that is not empty: a string literal, or a template literal with text or `${}`. */
 function isText(node) {
-	const value = unwrapped$2(node);
+	const value = unwrapped$3(node);
 	if (value.type === "TemplateLiteral") return value.expressions.length > 0 || value.quasis.some((quasi) => quasi.value.raw !== "");
 	return value.type === "Literal" && typeof value.value === "string" && value.value !== "";
 }
@@ -199,7 +422,7 @@ function skipsOff(node) {
 /** The next link after `current`: a member or call on it, through TypeScript wrappers. */
 function nextLink(current) {
 	let inner = current;
-	while (inner.parent !== null && TS_WRAPPERS$2.has(inner.parent.type)) inner = inner.parent;
+	while (inner.parent !== null && TS_WRAPPERS$3.has(inner.parent.type)) inner = inner.parent;
 	const parent = inner.parent;
 	if (parent?.type === "MemberExpression" && parent.object === inner) return parent;
 	return parent?.type === "CallExpression" && parent.callee === inner ? parent : void 0;
@@ -211,8 +434,8 @@ function chainOf(start) {
 	return links;
 }
 /** The name of a member link; undefined for a call or a computed member. */
-function memberName(link) {
-	return link.type === "MemberExpression" ? staticName$3(link.property, link.computed) : void 0;
+function memberName$1(link) {
+	return link.type === "MemberExpression" ? staticName$4(link.property, link.computed) : void 0;
 }
 /** The call whose callee is `link`, through TypeScript wrappers, if the chain goes on with one. */
 function callOf(link) {
@@ -255,11 +478,11 @@ function conditionSwitchesOff(name, condition) {
 * (`test.skip(condition)`); `test.describe.skip` and `test.step.skip` have no such form.
 */
 function isConditionalForm(root, link) {
-	return root.playwright && link.type === "MemberExpression" && unwrapped$2(link.object) === root.node;
+	return root.playwright && link.type === "MemberExpression" && unwrapped$3(link.object) === root.node;
 }
 /** The skip one link of a test chain makes, if any. */
 function linkSkip(sourceCode, root, link) {
-	const name = memberName(link);
+	const name = memberName$1(link);
 	if (name === void 0) return void 0;
 	if (SKIPS.has(name)) return !isConditionalForm(root, link) || playwrightSwitchesOff(callOf(link)) ? skipped(sourceCode, link) : void 0;
 	const call = callOf(link);
@@ -270,7 +493,7 @@ function linkSkip(sourceCode, root, link) {
 function optionFindings(sourceCode, options) {
 	return options.properties.flatMap((property) => {
 		if (property.type !== "Property") return [];
-		const key = staticName$3(property.key, property.computed);
+		const key = staticName$4(property.key, property.computed);
 		if (key === void 0) return [];
 		if (SKIP_OPTIONS.has(key)) return skipsOff(property.value) ? [skipped(sourceCode, asNode$3(property))] : [];
 		return RETRY_KEYS.has(key) && !isLiteral(property.value, 0) ? [retried(asNode$3(property), key)] : [];
@@ -279,15 +502,15 @@ function optionFindings(sourceCode, options) {
 /** The object literals among a call's arguments, from `first` to the third argument. */
 function objectArguments(call, first) {
 	return call.arguments.slice(first, 3).flatMap((argument) => {
-		const value = unwrapped$2(argument);
+		const value = unwrapped$3(argument);
 		return value.type === "ObjectExpression" ? [value] : [];
 	});
 }
 /** `<test>.describe.configure({ … })`: its argument holds options too. */
 function isDescribeConfigure(call) {
 	const callee = call.callee;
-	if (callee.type !== "MemberExpression" || memberName(asNode$3(callee)) !== "configure") return false;
-	return memberName(asNode$3(callee.object)) === "describe";
+	if (callee.type !== "MemberExpression" || memberName$1(asNode$3(callee)) !== "configure") return false;
+	return memberName$1(asNode$3(callee.object)) === "describe";
 }
 /** A test chain: its first skip, the options of each of its calls, the bodies it receives. */
 function testFindings(sourceCode, root) {
@@ -303,13 +526,13 @@ function testFindings(sourceCode, root) {
 }
 /** Each `retry` or `retries` key in the object and array literals of a config, at any depth. */
 function configFindings(node) {
-	const value = unwrapped$2(node);
+	const value = unwrapped$3(node);
 	if (value.type === "ArrayExpression") return value.elements.flatMap((element) => element === null || element.type === "SpreadElement" ? [] : configFindings(element));
 	if (value.type === "ArrowFunctionExpression") return value.body.type === "BlockStatement" ? [] : configFindings(value.body);
 	if (value.type !== "ObjectExpression") return [];
 	return value.properties.flatMap((property) => {
 		if (property.type !== "Property") return [];
-		const key = staticName$3(property.key, property.computed);
+		const key = staticName$4(property.key, property.computed);
 		if (key === void 0 || !RETRY_KEYS.has(key)) return configFindings(property.value);
 		return isLiteral(property.value, 0) ? [] : [retried(asNode$3(property), key)];
 	});
@@ -318,7 +541,7 @@ function configFindings(node) {
 function methodCall(root, method) {
 	const member = root.node.parent;
 	if (member?.type !== "MemberExpression" || member.object !== root.node) return void 0;
-	return memberName(member) === method ? callOf(member) : void 0;
+	return memberName$1(member) === method ? callOf(member) : void 0;
 }
 /** `jest.retryTimes(n)` with `n` not the literal `0`. */
 function jestFindings(sourceCode, root) {
@@ -330,7 +553,7 @@ function jestFindings(sourceCode, root) {
 /** `cy.wait(<number literal>)`; `cy.wait("@alias")` waits on a request. */
 function cypressFindings(sourceCode, root) {
 	const call = methodCall(root, "wait");
-	const duration = call?.arguments[0] === void 0 ? void 0 : unwrapped$2(call.arguments[0]);
+	const duration = call?.arguments[0] === void 0 ? void 0 : unwrapped$3(call.arguments[0]);
 	if (call === void 0 || duration?.type !== "Literal" || typeof duration.value !== "number") return [];
 	return [{
 		node: call,
@@ -364,7 +587,7 @@ function rootFindings(sourceCode, root) {
 	}
 }
 // packages/eslint-plugin/src/rules/no-flake-workarounds.ts
-const messages$4 = {
+const messages$5 = {
 	skipped: "`{{call}}` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that cannot run on a platform states the condition with `skipIf(<condition>)`; a test that is wrong is deleted, with the reason in the commit message.",
 	retried: "`{{key}}` runs a failing test again until it passes. Fix: find what differs between a passing and a failing run (shared state, order, time, a port) and remove it; keep `{{key}}` at 0.",
 	slept: "`{{call}}` waits for a guessed duration. Fix: wait on the condition the test needs (a locator, a response, `expect.poll`)."
@@ -378,7 +601,7 @@ const noFlakeWorkarounds = {
 		type: "problem",
 		docs: { description: "Disallow skipping, retrying and sleeping in tests: workarounds that leave a flaky test's cause in place" },
 		schema: [],
-		messages: messages$4
+		messages: messages$5
 	},
 	create(context) {
 		const { sourceCode } = context;
@@ -394,7 +617,7 @@ const noFlakeWorkarounds = {
 			CallExpression(node) {
 				const { callee } = node;
 				if (callee.type !== "MemberExpression") return;
-				const name = staticName$3(callee.property, callee.computed);
+				const name = staticName$4(callee.property, callee.computed);
 				if (name === "waitForTimeout") {
 					report({
 						node,
@@ -442,7 +665,7 @@ const TIMER_MODULES = /* @__PURE__ */ new Set([
 ]);
 const TYPE_POSITIONS$1 = /* @__PURE__ */ new Set(["TSTypeQuery", "TSQualifiedName"]);
 const INERT_OPERATORS$1 = /* @__PURE__ */ new Set(["typeof", "delete"]);
-const messages$3 = { imperativeTimer: "`{{name}}` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits." };
+const messages$4 = { imperativeTimer: "`{{name}}` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits." };
 /** ESLint sets `parent` on every node before rules run; scope references carry plain nodes. */
 function asNode$2(node) {
 	return node;
@@ -455,14 +678,14 @@ function globalReferences(globalScope, name) {
 	return [.../* @__PURE__ */ new Set([...unresolved, ...configured])];
 }
 /** The value of a string literal or of a template literal without `${}`. */
-function stringValue$2(node) {
+function stringValue$3(node) {
 	if (node.type === "Literal") return typeof node.value === "string" ? node.value : void 0;
 	if (node.type !== "TemplateLiteral" || node.expressions?.length !== 0) return void 0;
 	return node.quasis?.[0]?.value.cooked ?? void 0;
 }
 /** The name in `object.name`, `object["name"]`, `{ name }`, `{ "name": x }`, `import { name }`. */
-function staticName$2(key, computed = false) {
-	if (computed || key.type !== "Identifier") return stringValue$2(key);
+function staticName$3(key, computed = false) {
+	if (computed || key.type !== "Identifier") return stringValue$3(key);
 	return typeof key.name === "string" ? key.name : void 0;
 }
 /** A use that cannot wait: in a type, `typeof x`, `delete x.y`, or the target of an assignment. */
@@ -493,7 +716,7 @@ function destructuredTimers(object, objectName) {
 	const target = destructuringTarget$1(object);
 	if (target?.type !== "ObjectPattern") return [];
 	return target.properties.flatMap((property) => {
-		const name = property.type === "Property" ? staticName$2(property.key, property.computed) : void 0;
+		const name = property.type === "Property" ? staticName$3(property.key, property.computed) : void 0;
 		if (name === void 0 || !TIMERS.has(name)) return [];
 		return [{
 			node: asNode$2(property),
@@ -506,7 +729,7 @@ function memberTimers(ref) {
 	const object = asNode$2(ref.identifier);
 	const parent = object.parent;
 	if (parent?.type !== "MemberExpression" || parent.object !== object) return destructuredTimers(object, ref.identifier.name);
-	const name = staticName$2(parent.property, parent.computed);
+	const name = staticName$3(parent.property, parent.computed);
 	if (name === void 0 || !TIMERS.has(name) || isInert$1(parent)) return [];
 	return [{
 		node: parent,
@@ -515,7 +738,7 @@ function memberTimers(ref) {
 }
 /** The timer module a source literal names, if any. */
 function timerModule(source) {
-	const module = source ? stringValue$2(source) : void 0;
+	const module = source ? stringValue$3(source) : void 0;
 	return module !== void 0 && TIMER_MODULES.has(module) ? module : void 0;
 }
 /** `require("node:timers")` through the global `require`. */
@@ -541,7 +764,7 @@ function globalFindings(globalScope) {
 	].filter((finding) => finding !== void 0);
 }
 /** `import type …`, `export type …` and `import { type x }` have no run-time effect. */
-function isTypeOnly$2(node) {
+function isTypeOnly$3(node) {
 	return "importKind" in node && node.importKind === "type" || "exportKind" in node && node.exportKind === "type";
 }
 /**
@@ -549,7 +772,7 @@ function isTypeOnly$2(node) {
 * the module, `promises` of `timers` as `timers/promises`; nothing else.
 */
 function takenName(module, key) {
-	const name = staticName$2(key);
+	const name = staticName$3(key);
 	if (name === "default") return module;
 	if (name === "promises" && !module.endsWith("/promises")) return `${module}/promises`;
 	return name !== void 0 && TIMERS.has(name) ? name : void 0;
@@ -559,7 +782,7 @@ const noImperativeTimers = {
 		type: "problem",
 		docs: { description: "Disallow timers (`setTimeout`, `setInterval`, `setImmediate`) that wait for a guessed duration" },
 		schema: [],
-		messages: messages$3
+		messages: messages$4
 	},
 	create(context) {
 		const report = ({ node, name }) => {
@@ -572,10 +795,10 @@ const noImperativeTimers = {
 		return {
 			ImportDeclaration(node) {
 				const module = timerModule(node.source);
-				if (module === void 0 || isTypeOnly$2(node)) return;
+				if (module === void 0 || isTypeOnly$3(node)) return;
 				for (const specifier of node.specifiers) {
 					const name = specifier.type === "ImportSpecifier" ? takenName(module, specifier.imported) : module;
-					if (name !== void 0 && !isTypeOnly$2(specifier)) report({
+					if (name !== void 0 && !isTypeOnly$3(specifier)) report({
 						node: asNode$2(specifier),
 						name
 					});
@@ -583,10 +806,10 @@ const noImperativeTimers = {
 			},
 			ExportNamedDeclaration(node) {
 				const module = timerModule(node.source);
-				if (module === void 0 || isTypeOnly$2(node)) return;
+				if (module === void 0 || isTypeOnly$3(node)) return;
 				for (const specifier of node.specifiers) {
 					const name = takenName(module, specifier.local);
-					if (name !== void 0 && !isTypeOnly$2(specifier)) report({
+					if (name !== void 0 && !isTypeOnly$3(specifier)) report({
 						node: asNode$2(specifier),
 						name
 					});
@@ -594,7 +817,7 @@ const noImperativeTimers = {
 			},
 			ExportAllDeclaration(node) {
 				const module = timerModule(node.source);
-				if (module !== void 0 && !isTypeOnly$2(node)) report({
+				if (module !== void 0 && !isTypeOnly$3(node)) report({
 					node,
 					name: module
 				});
@@ -608,7 +831,7 @@ const noImperativeTimers = {
 			},
 			TSImportEqualsDeclaration(node) {
 				const { moduleReference } = node;
-				if (moduleReference.type !== "TSExternalModuleReference" || isTypeOnly$2(node)) return;
+				if (moduleReference.type !== "TSExternalModuleReference" || isTypeOnly$3(node)) return;
 				const module = timerModule(moduleReference.expression);
 				if (module !== void 0) report({
 					node: asNode$2(node),
@@ -623,14 +846,14 @@ const noImperativeTimers = {
 	}
 };
 // packages/eslint-plugin/src/rules/no-swallowed-catch.ts
-const messages$2 = { swallowed: "This `catch` swallows every error, not only the one it expects. Fix: let the error pass; or catch the one expected failure (test its `code` or type and rethrow the rest) and return a result that names it." };
+const messages$3 = { swallowed: "This `catch` swallows every error, not only the one it expects. Fix: let the error pass; or catch the one expected failure (test its `code` or type and rethrow the rest) and return a result that names it." };
 const FRAMES = "FunctionDeclaration, FunctionExpression, ArrowFunctionExpression, StaticBlock, TryStatement[handler] > BlockStatement.block";
 const noSwallowedCatch = {
 	meta: {
 		type: "problem",
 		docs: { description: "Disallow a `catch` that neither throws nor reads the error it caught" },
 		schema: [],
-		messages: messages$2
+		messages: messages$3
 	},
 	create(context) {
 		const frames = [[]];
@@ -653,6 +876,196 @@ const noSwallowedCatch = {
 				if (!context.sourceCode.getDeclaredVariables(node).some((variable) => variable.references.some((reference) => reference.isRead()))) context.report({
 					node,
 					messageId: "swallowed"
+				});
+			}
+		};
+	}
+};
+// packages/eslint-plugin/src/rules/no-unmanaged-subscribe.ts
+const CORE = "@angular/core";
+const INTEROP = "@angular/core/rxjs-interop";
+const DECORATORS = /* @__PURE__ */ new Set(["Component", "Directive"]);
+const TEARDOWN = /* @__PURE__ */ new Set(["takeUntilDestroyed"]);
+const SETUP_METHODS = /* @__PURE__ */ new Set([
+	"ngOnInit",
+	"ngOnChanges",
+	"ngDoCheck",
+	"ngAfterContentInit",
+	"ngAfterContentChecked",
+	"ngAfterViewInit",
+	"ngAfterViewChecked"
+]);
+const FIELDS = /* @__PURE__ */ new Set(["PropertyDefinition", "AccessorProperty"]);
+const FUNCTIONS$1 = /* @__PURE__ */ new Set(["ArrowFunctionExpression", "FunctionExpression"]);
+const BOUNDARIES = /* @__PURE__ */ new Set([...FUNCTIONS$1, "FunctionDeclaration"]);
+const TS_WRAPPERS$2 = /* @__PURE__ */ new Set([
+	"TSAsExpression",
+	"TSNonNullExpression",
+	"TSSatisfiesExpression"
+]);
+const messages$2 = { unmanaged: "`{{name}}.subscribe()` keeps running after the component is destroyed. Fix: bind the observable in the template with the `async` pipe, turn it into a signal with `toSignal()`, or end it with `.pipe(takeUntilDestroyed(this.destroyRef))` right before `subscribe`." };
+/** The value of a string literal or of a template literal without `${}`. */
+function stringValue$2(node) {
+	if (node.type === "Literal") return typeof node.value === "string" ? node.value : void 0;
+	if (node.type !== "TemplateLiteral" || node.expressions?.length !== 0) return void 0;
+	return node.quasis?.[0]?.value.cooked ?? void 0;
+}
+/** The name in `object.name`, `object["name"]`, `import { name }`, `import { "name" as x }`. */
+function staticName$2(key, computed = false) {
+	if (computed || key.type !== "Identifier") return stringValue$2(key);
+	return typeof key.name === "string" ? key.name : void 0;
+}
+/** `import type …` and `import { type x }` load nothing at run time. */
+function isTypeOnly$2(node) {
+	return "importKind" in node && node.importKind === "type";
+}
+/** The names an import from `source` may bring in, and the set their reads go into. */
+function wanted(source, found) {
+	if (source === CORE) return {
+		names: DECORATORS,
+		reads: found.decorators
+	};
+	if (source === INTEROP) return {
+		names: TEARDOWN,
+		reads: found.teardown
+	};
+}
+/** Every identifier that reads one of the wanted names of an import declaration. */
+function collectReads(sourceCode, declaration, found) {
+	const target = wanted(stringValue$2(declaration.source), found);
+	if (target === void 0 || isTypeOnly$2(declaration)) return;
+	for (const specifier of declaration.specifiers) {
+		if (specifier.type !== "ImportSpecifier" || isTypeOnly$2(specifier)) continue;
+		const name = staticName$2(specifier.imported);
+		if (name === void 0 || !target.names.has(name)) continue;
+		for (const variable of sourceCode.getDeclaredVariables(specifier)) variable.references.forEach((ref) => target.reads.add(ref.identifier));
+	}
+}
+/** The reads of Angular's decorators and `takeUntilDestroyed` in a module's statements. */
+function importedReads(sourceCode, statements) {
+	const found = {
+		decorators: /* @__PURE__ */ new Set(),
+		teardown: /* @__PURE__ */ new Set()
+	};
+	for (const statement of statements) {
+		if (statement.type !== "ImportDeclaration") continue;
+		collectReads(sourceCode, statement, found);
+	}
+	return found;
+}
+/** `node` without the TypeScript wrappers around it: `(x as T)` is `x`. */
+function unwrapped$2(node) {
+	let inner = node;
+	while (TS_WRAPPERS$2.has(inner.type) && "expression" in inner) inner = inner.expression;
+	return inner;
+}
+/** The receiver of `<receiver>.subscribe(…)` or `<receiver>["subscribe"](…)`. */
+function subscribeReceiver(call) {
+	const callee = call.callee;
+	if (callee.type !== "MemberExpression") return void 0;
+	if (staticName$2(callee.property, callee.computed) !== "subscribe") return void 0;
+	return unwrapped$2(callee.object);
+}
+/**
+* `<source>.pipe(…, takeUntilDestroyed(…))` with Angular's `takeUntilDestroyed` last. Without an
+* argument it ends the subscription only in an injection context; in a hook Angular throws NG0203.
+*/
+function isTornDown(receiver, teardown, kind) {
+	if (receiver.type !== "CallExpression" || receiver.callee.type !== "MemberExpression") return false;
+	if (staticName$2(receiver.callee.property, receiver.callee.computed) !== "pipe") return false;
+	const last = receiver.arguments.at(-1);
+	if (last?.type !== "CallExpression" || !teardown.has(last.callee)) return false;
+	return last.arguments.length > 0 || kind === "injection";
+}
+/** A field initializer runs at setup unless it is static or holds an event handler function. */
+function fieldKind(field, via) {
+	return !field.static && field.value === via && !FUNCTIONS$1.has(unwrapped$2(via).type) ? "injection" : void 0;
+}
+/** The kind of setup code a class member runs, with `via` its child on the way; none if none. */
+function setupKind(member, via) {
+	if (FIELDS.has(member.type)) return fieldKind(member, via);
+	if (member.type !== "MethodDefinition" || member.static || member.value !== via) return void 0;
+	if (member.kind === "constructor") return "injection";
+	const name = staticName$2(member.key, member.computed);
+	return member.kind === "method" && name !== void 0 && SETUP_METHODS.has(name) ? "hook" : void 0;
+}
+/**
+* The nearest class member around `node`, its child `via` on the way, and whether a function lies
+* between `node` and `via`: such code runs later, outside Angular's injection context.
+*/
+function enclosingMember(node) {
+	let via = node;
+	let nested = false;
+	let member = node.parent;
+	while (member !== null && member.parent?.type !== "ClassBody") {
+		nested ||= BOUNDARIES.has(via.type);
+		via = member;
+		member = member.parent;
+	}
+	return member === null ? void 0 : {
+		member,
+		via,
+		nested
+	};
+}
+/** The setup code that holds `node`: the nearest class member around it, if a setup one. */
+function setupOf(node) {
+	const found = enclosingMember(node);
+	if (found === void 0) return void 0;
+	const kind = setupKind(found.member, found.via);
+	const owner = found.member.parent?.parent ?? void 0;
+	if (kind === void 0 || owner === void 0) return void 0;
+	return {
+		owner,
+		kind: found.nested ? "hook" : kind
+	};
+}
+/** Whether a class carries `@Component(…)` or `@Directive(…)` from `@angular/core`. */
+function isAngularClass(node, decorators) {
+	return (node.decorators ?? []).some(({ expression }) => decorators.has(expression.callee ?? expression));
+}
+/** A member's last name: `this.route.params` is `params`, `this.#items` is `#items`. */
+function memberName(node, sourceCode) {
+	const { property } = node;
+	if (property.type === "PrivateIdentifier") return `#${property.name}`;
+	return staticName$2(property, node.computed) ?? sourceCode.getText(node);
+}
+/** The receiver as the message shows it: its last member, `get(…)` for a call. */
+function shortName(receiver, sourceCode) {
+	if (receiver.type === "Identifier") return receiver.name;
+	if (receiver.type === "MemberExpression") return memberName(receiver, sourceCode);
+	if (receiver.type === "CallExpression") return `${shortName(receiver.callee, sourceCode)}(…)`;
+	return sourceCode.getText(receiver);
+}
+const noUnmanagedSubscribe = {
+	meta: {
+		type: "problem",
+		docs: { description: "Disallow `subscribe` in the setup code of an Angular component or directive unless `takeUntilDestroyed` ends it" },
+		schema: [],
+		messages: messages$2
+	},
+	create(context) {
+		const { sourceCode } = context;
+		let imported = {
+			decorators: /* @__PURE__ */ new Set(),
+			teardown: /* @__PURE__ */ new Set()
+		};
+		return {
+			Program(node) {
+				imported = importedReads(sourceCode, node.body);
+			},
+			CallExpression(node) {
+				if (imported.decorators.size === 0) return;
+				const receiver = subscribeReceiver(node);
+				if (receiver === void 0) return;
+				const setup = setupOf(node);
+				if (setup === void 0 || !isAngularClass(setup.owner, imported.decorators)) return;
+				if (isTornDown(receiver, imported.teardown, setup.kind)) return;
+				const name = shortName(receiver, sourceCode);
+				context.report({
+					node,
+					messageId: "unmanaged",
+					data: { name }
 				});
 			}
 		};
@@ -1158,6 +1571,14 @@ const electron = {
 	name: "aletha/electron",
 	rules: { "aletha/no-unsafe-web-preferences": "error" }
 };
+const angular = {
+	name: "aletha/angular",
+	rules: { "aletha/no-unmanaged-subscribe": "error" }
+};
+const vue = {
+	name: "aletha/vue",
+	rules: { "aletha/no-derived-watch": "error" }
+};
 const test = {
 	name: "aletha/test",
 	rules: {
@@ -1172,9 +1593,11 @@ const plugin = {
 	},
 	rules: {
 		"no-comments": noComments,
+		"no-derived-watch": noDerivedWatch,
 		"no-flake-workarounds": noFlakeWorkarounds,
 		"no-imperative-timers": noImperativeTimers,
 		"no-swallowed-catch": noSwallowedCatch,
+		"no-unmanaged-subscribe": noUnmanagedSubscribe,
 		"no-unsafe-web-preferences": noUnsafeWebPreferences,
 		"no-use-effect": noUseEffect
 	},
@@ -1182,6 +1605,8 @@ const plugin = {
 		node,
 		react,
 		electron,
+		angular,
+		vue,
 		test
 	}
 };
@@ -1189,6 +1614,8 @@ for (const preset of [
 	node,
 	react,
 	electron,
+	angular,
+	vue,
 	test
 ]) preset.plugins = { aletha: plugin };
 export { plugin as default };
