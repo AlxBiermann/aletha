@@ -32,9 +32,10 @@ describe("ticket author: the tickets a pull request names", () => {
       "Closes #12",
       "fixes: o/r#13 and RESOLVED https://github.com/o/r/issues/14",
       "fix #12, **Closes** #15, Fixes\n#16, resolves\u00a0#17",
+      "__Fixes__: #18, _closes_ #19",
     ].join("\n");
     expect(numbers(pull({ body, ref: `${branchPrefix}9-topic` }))).toEqual([
-      9, 12, 13, 14, 15, 16, 17,
+      9, 12, 13, 14, 15, 16, 17, 18, 19,
     ]);
     expect(numbers(pull({ ref: `${branchPrefix}0789-x` }))).toEqual([789]);
   });

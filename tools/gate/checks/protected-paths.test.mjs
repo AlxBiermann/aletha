@@ -452,8 +452,12 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
       "concurrency:\n  group: protected-paths-${{ github.event.pull_request.number }}\n" +
         "  cancel-in-progress: false\n",
     );
-    expect(yaml).toContain("\npermissions:\n  contents: read\n");
-    expect(yaml).toContain("\n  issues: read\n  pull-requests: write\n\n");
+    expect(yaml).toContain(
+      "\npermissions:\n  contents: read\n" +
+        "  # tools/ci/ticket-author.mjs (Approve step) reads the tickets the PR names: REST issues/<N> and\n" +
+        "  # GraphQL closingIssuesReferences. Without it a private repository withholds every ticket PR.\n" +
+        "  issues: read\n  pull-requests: write\n\n",
+    );
   });
 
   it("keeps a newline in a name across pages and renames, labels the PR, exits 1", () => {

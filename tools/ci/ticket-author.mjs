@@ -27,12 +27,13 @@ export const MAX_TICKETS = 20;
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 /**
  * A closing keyword and the issue it names: `#N`, `owner/repo#N` or the issue's URL, after an
- * optional colon, Markdown emphasis and any white space, newlines and NBSP included
+ * optional colon, Markdown emphasis (`*` or `_`) and any white space, newlines and NBSP included
  * (https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue).
+ * The keyword is delimited by non-alphanumerics rather than `\b`, so `__Fixes__` counts.
  * Wider than GitHub's own reading on purpose: a number too many can only withhold.
  */
 const CLOSING =
-  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b[*_:]*\s+[*_]*(?:([\w.-]+\/[\w.-]+)#|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/|#)([0-9]+)\b/gi;
+  /(?<![A-Za-z0-9])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?![A-Za-z0-9])[*_:]*\s+[*_]*(?:([\w.-]+\/[\w.-]+)#|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/|#)([0-9]+)\b/gi;
 /** GitHub's closing references of a pull request; `first` above MAX_TICKETS, so a full page withholds. */
 const LINKED_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
