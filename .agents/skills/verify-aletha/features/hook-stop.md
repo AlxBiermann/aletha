@@ -40,8 +40,8 @@ status: verified
   blocks on any branch, since without its branch prefix no branch is known to be safe.
 - On a ticket branch it runs `aletha gate run --changed` in-process (`runGate` of
   `packages/cli/src/gate`) in the work tree's top level with `--config` (default
-  `.aletha/gate.json`, relative to the top level) and `--base` (default
-  `refs/remotes/origin/main`), within the config's budget (`budgetSeconds`, default 120 s). It
+  `.aletha/gate.json`, relative to the top level) and `--base` (default the policy's `base`, else
+  `refs/remotes/origin/main`, #923), within the config's budget (`budgetSeconds`, default 120 s). It
   passes no `--root`: the work tree is both judge and judged tree, so the checks' `ALETHA_GATE_ROOT`
   and `ALETHA_GATE_JUDGE` both name the top level. With the config's `stop.skip` (#209; schema in
   feature map `gate-run`) it runs every other check (`--only`), so a check too slow for the stop

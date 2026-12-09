@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -854,4 +855,56 @@ describe("hook stop: the command", () => {
       expect([code, signal, Buffer.concat(chunks).toString()]).toEqual([null, "SIGTERM", ""]);
     },
   );
+});
+
+describe("hook stop: policy base", () => {
+  /**
+   * A copy of `fixtures/hook/repo` without a remote whose policy names `base` (none when null),
+   * with `list.json` (one check that prints the changed Markdown files and fails), committed on
+   * `trunk`, then `bot/7-probe` with `notes.md` changed and committed.
+   */
+  function trunkRepo(base: string | null): string {
+    const dir = tempDir();
+    cpSync(FIXTURE, dir, { recursive: true });
+    const path = join(dir, ".aletha/policy.json");
+    const policy = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+    writeFileSync(path, JSON.stringify(base === null ? policy : { ...policy, base }));
+    const print =
+      'node -e "for (const f of process.argv.slice(1)) console.log(f); process.exit(1)"';
+    const check = { id: "list", files: ["**/*.md"], run: "exit 1", changed: `${print} {files}` };
+    writeFileSync(join(dir, "list.json"), JSON.stringify({ schema: 1, checks: [check] }));
+    writeFileSync(join(dir, "notes.md"), "notes\n");
+    writeFileSync(join(dir, "other.md"), "other\n");
+    git(dir, "init", "-q", "-b", "trunk");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "base");
+    git(dir, "switch", "-q", "-c", "bot/7-probe");
+    writeFileSync(join(dir, "notes.md"), "notes, on the branch\n");
+    git(dir, "commit", "-q", "-am", "branch");
+    return dir;
+  }
+
+  it("leaves the policy base to gate run in the work tree, so a map-drift row's base stays ahead", async () => {
+    const runs: { cwd: string | undefined; base: string | undefined }[] = [];
+    const recording: GateRunner = (config, options) => {
+      runs.push({ cwd: options?.cwd, base: options?.base });
+      return red(config, options);
+    };
+    const dir = trunkRepo("refs/heads/trunk");
+    const top = realpathSync(dir);
+    await stop(dir, FRESH, recording);
+    await stop(dir, FRESH, recording, { base: "HEAD" });
+    // The work tree is the judge whose policy `runGate` reads; only `--base` is passed on.
+    expect(runs).toEqual([
+      { cwd: top, base: undefined },
+      { cwd: top, base: "HEAD" },
+    ]);
+  });
+
+  it("lists the files changed since the policy base without a remote", SLOW, async () => {
+    const { reason } = await stop(trunkRepo("refs/heads/trunk"), FRESH, undefined, {
+      config: "list.json",
+    });
+    expect(reason).toMatch(/^✖ list\n\n✖ list\nnotes\.md\n\ngate: RED \(list\)/);
+  });
 });

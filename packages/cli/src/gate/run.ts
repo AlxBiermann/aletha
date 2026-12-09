@@ -1,5 +1,5 @@
-import { statSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
   DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
@@ -12,6 +12,7 @@ import {
 } from "@aletha/core";
 import type { GateCheck, GateConfig, GatePhase, PlanContext } from "@aletha/core";
 import type { Command } from "commander";
+import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { ProcessGroups, forwardSignals } from "../process/index.ts";
 import { listChangedFiles } from "./run-changed.ts";
 import { GateRefusal, readGateConfigFile } from "./run-config.ts";
@@ -50,7 +51,8 @@ export interface GateRunOptions {
   readonly changed?: boolean;
   /**
    * The ref `changed` measures from, also the base of every `aletha/map-drift` check (over its
-   * own `base`); only with `changed`. Default: `refs/remotes/origin/main`.
+   * own `base`); only with `changed`. Default: `base` of the judge's `.aletha/policy.json` when
+   * that file is there and names one, else `refs/remotes/origin/main`.
    */
   readonly base?: string;
   /** Seconds the whole run may take; overrides the config's `budgetSeconds` (default 120). */
@@ -164,15 +166,52 @@ function budgetOf(config: GateConfig, override: number | undefined): number {
 }
 
 /**
- * The changed files of a `--changed` run (`undefined` without it), listed by git in the judged
- * `tree`; refuses when git cannot list them, naming `--root` when one was given.
+ * Whether the run needs the judge's policy `base`: no `--base`, and `--changed` or a selected
+ * `aletha/map-drift` check without its own `base`.
  */
-function changedFilesOf(options: GateRunOptions, tree: string, env: NodeJS.ProcessEnv) {
+function needsPolicyBase(options: GateRunOptions, checks: readonly GateCheck[]): boolean {
+  if (options.base !== undefined) return false;
+  if (options.changed === true) return true;
+  return checks.some(
+    (check) => "use" in check && check.use === "aletha/map-drift" && check.base === undefined,
+  );
+}
+
+/**
+ * `base` of the judge's `.aletha/policy.json`; undefined when that file is not there or names
+ * none. A file that is there and cannot be read or validated is refused with each problem.
+ */
+function policyBase(judge: string): string | undefined {
+  const path = join(judge, DEFAULT_POLICY_PATH);
+  if (!existsSync(path)) return undefined;
+  const read = readPolicyFile(path);
+  if ("policy" in read) return read.policy.base;
+  throw new GateRefusal(
+    [
+      `gate: the default base comes from ${DEFAULT_POLICY_PATH}, which cannot be used:`,
+      ...read.problems.map((problem) => `  ${problem}`),
+      "fix the policy (aletha policy check) or pass --base <ref>",
+    ].join("\n"),
+  );
+}
+
+/**
+ * The changed files of a `--changed` run (`undefined` without it), listed by git in the judged
+ * `tree` since the merge base with `--base`, else `defaultBase` (the judge's policy), else
+ * `DEFAULT_BASE`; refuses when git cannot list them, naming `--root` when one was given.
+ */
+function changedFilesOf(
+  options: GateRunOptions,
+  tree: string,
+  env: NodeJS.ProcessEnv,
+  defaultBase: string | undefined,
+) {
   if (options.changed !== true) {
     if (options.base !== undefined) throw new GateRefusal("gate: --base needs --changed");
     return undefined;
   }
-  const listed = listChangedFiles(tree, options.base ?? DEFAULT_BASE, env, options.root);
+  const base = options.base ?? defaultBase ?? DEFAULT_BASE;
+  const listed = listChangedFiles(tree, base, env, options.root);
   if ("refusal" in listed) throw new GateRefusal(listed.refusal);
   return listed.files;
 }
@@ -346,7 +385,8 @@ async function runForwarded(
  * comes with `changed`, `fix` or `phase`, or selects no check with an `edit` command, `root` is not a
  * directory, the config is missing or invalid, `options.only` names no known check,
  * `options.phase` selects no check, the budget is not a positive whole number, `base` comes
- * without `changed`, the changed files of a `changed` run cannot be listed, or a selected
+ * without `changed`, the judge's policy is there but cannot be read when its `base` is needed
+ * (`needsPolicyBase`), the changed files of a `changed` run cannot be listed, or a selected
  * built-in check has no CLI entry script to run; with `results` also when that file cannot be
  * replaced or its directory is missing, and after the checks when it cannot be written.
  */
@@ -365,11 +405,12 @@ export async function runGate(
   const selected = selectChecks(config.checks, options.only, options.phase);
   const checks = options.edited === undefined ? selected : editChecks(selected);
   const budgetSeconds = budgetOf(config, options.budgetSeconds);
-  const changedFiles = changedFilesOf(options, tree, env);
+  const defaultBase = needsPolicyBase(options, checks) ? policyBase(judge) : undefined;
+  const changedFiles = changedFilesOf(options, tree, env, defaultBase);
   const edited =
     options.edited === undefined ? {} : { editedFiles: editedFiles(options.edited, judge, tree) };
   const cli = cliOf(checks, options.cliEntry ?? process.argv[1]);
-  const plan = { changedFiles, ...edited, cli, base: options.base };
+  const plan = { changedFiles, ...edited, cli, base: options.base, defaultBase };
   // Set over any inherited value: a check must not trust an ALETHA_GATE_* the caller passed on.
   const checkEnv = { ...env, ALETHA_GATE_ROOT: tree, ALETHA_GATE_JUDGE: judge };
   const clock = options.clock ?? (() => performance.now());
@@ -485,7 +526,7 @@ export function addRunCommand(gate: Command): void {
     .option("--changed", "run checks with files on the changed files only; skip those with none")
     .option(
       "--base <ref>",
-      `the ref --changed measures from, also for aletha/map-drift checks (default: ${DEFAULT_BASE})`,
+      `the ref --changed measures from, also for aletha/map-drift checks (default: base of .aletha/policy.json, else ${DEFAULT_BASE})`,
     )
     .option(
       "--edited <paths...>",

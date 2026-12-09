@@ -23,7 +23,10 @@
   Each run records `changeHash` and the review record `changedHash`, both a key of the branch's
   own change (`changeKey` in `tools/lib/change-key.mjs`, #263), and the `evidence` and `review`
   checks compare only that. The **change key** covers every file the branch changes against its
-  merge base with origin/main (committed or not, untracked included, evidence folder excluded):
+  merge base with origin/main, in the product with the policy's `base` when it names one (#923;
+  under the gate the judge's policy's, as for the branch prefix; a ref that cannot be found is
+  refused naming it, with `git fetch` only for a ref under `refs/remotes/`) (committed or not,
+  untracked included, evidence folder excluded):
   a text file by the hunks of a blob-to-blob `git diff` of the merge base's version against the
   current one (the working-tree side written to the object database first, so it is what is on
   disk, whatever the index says) with 3 lines of context (`CONTEXT_LINES`), each hunk header
