@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 904,
+  "hash": "89a3cfdb812ae8fe8fbc0ae80d306771d011b6e2eeb1fbb84a705dda0c787ea4",
+  "criteria": "- [ ] **P1** The rendered config anchors the folders at the root: `pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"ruff\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A tracked package named `build` below the root is linted while a root `build/` is not: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t \"ruff\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed` (the committed SARIF log, written by ruff from a probe tree with both folders, holds the nested file's findings and none of the root's).\n- [ ] **P3** The init driver passes: `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

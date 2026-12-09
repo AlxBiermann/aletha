@@ -116,8 +116,10 @@ status: verified
   and `map-drift` as red.
 - A Python root (uv, Poetry, pip; rivals excepted) gets ruff's lint preset (#802):
   `.aletha/ratchet/ruff.toml` sets `respect-gitignore = false` (no unprotected `.gitignore` or
-  `.ignore` line hides a tracked file) and `extend-exclude` with the folders the ESLint ratchet
-  config ignores and `.aletha`, and selects only `C901`, `PLR0913`, `PLR0915` and
+  `.ignore` line hides a tracked file), `exclude` with ruff's default list without `dist`
+  (environments, caches and dependencies such as `node_modules`, at any depth) and
+  `extend-exclude` with the other folders the ESLint ratchet config ignores and `.aletha` at the
+  root only (`./build`, …, so a package such as `src/build` is linted), and selects only `C901`, `PLR0913`, `PLR0915` and
   `PLR1702` with `max-complexity = 10`, `max-args = 4`, `max-statements = 60` and
   `max-nested-blocks = 3` (`preview` with `explicit-preview-rules`), and the `ratchet` row (phase
   `static`, no `edit` without ESLint) runs, after ESLint when there is a `package.json`,
@@ -242,7 +244,7 @@ copy of the Cargo fixture with `Cargo.lock` and no GitHub Actions: no workflow, 
 `<cli> gate workflow --cli '<cli>' --root .`. Then a uv root (`pyproject.toml`, `uv.lock`, no
 `package.json`) with the harness codex: `build tools: uv (uv.lock)`, `created: .aletha/ratchet/ruff.toml`
 between the corrections file and `AGENTS.md`, nine `created:` lines, the config holding
-`respect-gitignore = false`, the `extend-exclude` line, the select line and the four limits, the
+`respect-gitignore = false`, the `exclude` and `extend-exclude` lines, the select line and the four limits, the
 rows `pytest=uv run pytest` and `ratchet (static)`, the `ratchet` row starting with the ruff step
 above, judging `.aletha/.cache/ratchet-ruff/*.sarif`, admitting only on
 `.aletha/ratchet pyproject.toml uv.lock`, its fix naming ruff's install with `uv add --dev ruff`,

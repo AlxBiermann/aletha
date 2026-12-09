@@ -1,5 +1,6 @@
 import {
   copyFileSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -16,7 +17,8 @@ import { runCli } from "../testing/index.ts";
 /**
  * The logs ruff 0.17.6 wrote with the preset's config for `probe.py` (`base.sarif`) and for
  * `probe-grown.py` in its place (`grown.sarif`), run in `PROBE`, a git repository whose
- * `.gitignore` and `.ignore` each held the line `probe.py`, as the step runs it:
+ * `.gitignore` and `.ignore` each held the line `probe.py`, and which held `package.py` in each
+ * folder of `NESTED` and `SKIPPED`, as the step runs it:
  * `ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif
  * --output-file <log> --exit-zero .`, then laid out by Prettier (the JSON is unchanged). That the
  * logs hold the findings shows `respect-gitignore = false` at work: ruff left the ignored file in.
@@ -26,17 +28,25 @@ import { runCli } from "../testing/index.ts";
 const FIXTURES = resolve(import.meta.dirname, "../../../../fixtures/sarif/ruff");
 const PROBE = "file:///private/tmp/aletha-ruff-probe/";
 const BASELINE = "baseline.json";
+/** Folders named like build output below the root, which ruff lints, as a tracked package. */
+const NESTED = ["src/build", "src/dist", "src/out"];
+/** Build output at the root and dependencies at any depth, which ruff skips. */
+const SKIPPED = ["build/lib", "dist", "out", "node_modules/pkg", "src/node_modules/pkg"];
 
 const temps: string[] = [];
 afterEach(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-/** A fresh folder holding `probe.py` and each log, its URIs moved below the folder. */
+/** A fresh folder holding the probe tree and each log, its URIs moved below the folder. */
 function workspace(): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-ruff-preset-")));
   temps.push(dir);
   copyFileSync(join(FIXTURES, "probe.py"), join(dir, "probe.py"));
+  for (const folder of [...NESTED, ...SKIPPED]) {
+    mkdirSync(join(dir, folder), { recursive: true });
+    copyFileSync(join(FIXTURES, "package.py"), join(dir, folder, "package.py"));
+  }
   for (const log of ["base.sarif", "grown.sarif"]) {
     const text = readFileSync(join(FIXTURES, log), "utf8");
     expect(text).toContain(PROBE);
@@ -75,6 +85,21 @@ describe("the ruff preset in the ratchet", () => {
     expect(grown.out).toContain(
       "  probe.py:106:5 Too many arguments in function definition (5 > 4)\n",
     );
+  });
+
+  it("counts a ruff finding in a package named build below the root, none in the root's build output or in node_modules", () => {
+    const dir = workspace();
+    expect(ratchet(dir, "update", "--init", "--sarif", "base.sarif").code).toBe(0);
+    const { counts } = JSON.parse(readFileSync(join(dir, BASELINE), "utf8")) as {
+      counts: Record<string, Record<string, number>>;
+    };
+    expect(Object.keys(counts).sort()).toEqual([
+      "probe.py",
+      ...NESTED.map((folder) => `${folder}/package.py`),
+    ]);
+    for (const folder of NESTED) {
+      expect(counts[`${folder}/package.py`]).toEqual({ "ruff/too-many-arguments": 1 });
+    }
   });
 });
 
