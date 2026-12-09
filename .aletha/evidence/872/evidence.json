@@ -90,6 +90,16 @@
       "changeHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367"
     },
     {
+      "id": "P9",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P9.txt",
+      "sourceHash": "8cb3d2ee395a3c65691467853e8fda21d8dfd513a4c6e941eec5a936648b1602",
+      "changeHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367"
+    },
+    {
       "id": "P10",
       "claim": "A rule that returns no known verdict still denies the gh, curl or wget call, and only undefined lets it pass",
       "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard-gh.test.mjs",
