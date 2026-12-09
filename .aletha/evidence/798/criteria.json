@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 798,
+  "hash": "3a7164e9d91f84c8b48a3612aa563f4e5394775229dff16d67bab93d31d28522",
+  "criteria": "- [ ] **P1** `@angular/core` is stack `angular`, also next to `vite` and `react`, and Electron still wins: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-detect.test.ts -t \"angular\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The fallback names every row: `node packages/cli/src/bin.ts init detect --root fixtures/init/detect/mixed` exits 0 and its output matches `^stack: node \\(no dependency electron, next, @angular/core, or vite with react\\)$`.\n- [ ] **P3** The CLI names the stack and its fact: `node packages/cli/src/bin.ts init detect --root fixtures/init/detect/angular` exits 0 and its output matches `^stack: angular \\(dependency @angular/core\\)$`.\n- [ ] **P4** The ratchet config and the edit filter skip `.angular/`: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"\\.angular\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** The first policy protects `angular.json` at the root and in a workspace package, and still leaves `src/app/app.component.ts` to the agent: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t \"angular.json\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P6** `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect` exits 0 and its output matches `stack: angular \\(dependency @angular/core\\)`.\n- [ ] **P7** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

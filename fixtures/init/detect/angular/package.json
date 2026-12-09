@@ -1,0 +1,7 @@
+{
+  "name": "init-detect-angular",
+  "private": true,
+  "dependencies": {
+    "@angular/core": "21.0.0"
+  }
+}
