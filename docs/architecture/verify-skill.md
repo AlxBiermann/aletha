@@ -419,6 +419,27 @@ editing `SKILL.md`; `verify install` copies whatever the template folder holds a
 verifier's reference: its tests and the `verify-install` drive take the file count from the
 folder and `VERIFIERS`.
 
+## Local mode (#927)
+
+In local mode ([local-mode.md](local-mode.md)) a repository's skills live in
+`<local folder>/.agents/skills/`, outside the repository. Without `--root` (and, for
+`doctor|list|drive|cleanup`, without `--skill`), in a work tree whose state root is its local
+folder, the commands default to the state root's skills:
+
+| Command                                     | Default in local mode                                                                                                         |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `verify install`, `verify new <app>`        | Write into `<local folder>/.agents/skills/`; `installed:`, `created:` and the refusals name the absolute path                 |
+| `verify list`, `doctor`, `drive`, `cleanup` | The local folder's only `verify-*` skill; the app still runs in the working directory; a record lies next to its map          |
+| `skills lint`                               | The local folder's `.agents/skills`, from anywhere in the work tree, paths absolute; nothing may lead out of the local folder |
+
+One function decides it: `localSkillsRoot` (`cli/src/skills/state-root.ts`) asks `stateRoot` of
+`cli/src/local` for the work tree around the working directory and returns the local folder when
+that is the state root, null outside git or when the work tree is the state root, and the refusal
+of a relative `ALETHA_HOME`. `--root`, `--skill` and a directory argument keep their meaning, and
+a work tree that holds `.aletha/policy.json` behaves as before. The generator's `SKILL.md` has a
+section `Local mode`: the skill folder is the one `aletha verify new` prints, nothing is committed,
+and `covers` globs stay paths of the work tree.
+
 ## Verifier packages (#273)
 
 A verifier package is `packages/verify-<stack>/`, named `@aletha/verify-<stack>` and

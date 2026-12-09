@@ -4,6 +4,7 @@ import { verifierReferences } from "@aletha/core";
 import type { Verifier } from "@aletha/core";
 import { Command } from "commander";
 import { VERIFIERS } from "./verifiers.ts";
+import { writeRoot } from "./write-root.ts";
 
 /** The generator skill: the name of its folder in the template and in a repository. */
 const GENERATOR = "create-verification-skill";
@@ -113,6 +114,16 @@ export function installGenerator(
   template: string = TEMPLATE,
   verifiers: readonly Verifier[] = VERIFIERS,
 ): GeneratorInstall {
+  return installInto(root, TARGET, template, verifiers);
+}
+
+/** `installGenerator`, its refusals naming the skill folder as `shown`. */
+function installInto(
+  root: string,
+  shown: string,
+  template: string = TEMPLATE,
+  verifiers: readonly Verifier[] = VERIFIERS,
+): GeneratorInstall {
   const files = templateFiles(template);
   if (!files.includes("SKILL.md")) {
     return {
@@ -137,7 +148,7 @@ export function installGenerator(
     if (!hasCode(error, "EEXIST")) throw error;
     return {
       ok: false,
-      refusal: `${TARGET} already exists; nothing written (remove it to install the generator again)`,
+      refusal: `${shown} already exists; nothing written (remove it to install the generator again)`,
     };
   }
   try {
@@ -154,19 +165,30 @@ interface InstallOptions {
   root?: string;
 }
 
+/**
+ * Installs into `--root`; without it into the local folder when that is the state root of the
+ * work tree around the working directory, shown by its absolute path, else the working directory.
+ */
 function install(options: InstallOptions): number {
+  let shown = TARGET;
   let result: GeneratorInstall;
   try {
-    result = installGenerator(options.root ?? ".");
+    const where = writeRoot(options.root);
+    if (where.ok) {
+      shown = where.shown(TARGET);
+      result = installInto(where.root, shown);
+    } else {
+      result = where;
+    }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    result = { ok: false, refusal: `cannot install ${TARGET}: ${reason}` };
+    result = { ok: false, refusal: `cannot install ${shown}: ${reason}` };
   }
   if (!result.ok) {
     for (const line of result.refusal.split("\n")) console.error(`verify install: ${line}`);
     return 1;
   }
-  console.log(`installed: ${TARGET} (${String(result.files.length)} files)`);
+  console.log(`installed: ${shown} (${String(result.files.length)} files)`);
   return 0;
 }
 
@@ -176,7 +198,10 @@ export function installCommand(): Command {
     .description(
       `put the generator skill ${GENERATOR}, which writes a repository's verify-<app> skill, into ${TARGET}`,
     )
-    .option("--root <dir>", "the repository root (default: the working directory)")
+    .option(
+      "--root <dir>",
+      "the repository root (default: the working directory, or the local folder in local mode)",
+    )
     .action((options: InstallOptions) => {
       process.exitCode = install(options);
     });

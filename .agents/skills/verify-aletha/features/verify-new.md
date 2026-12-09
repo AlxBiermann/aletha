@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/verify-skill/new*"
   - "packages/cli/src/verify-skill/template/verify-app/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -32,6 +32,11 @@ status: verified
   kebab-case of lowercase letters and digits or longer than 57 characters; a `--root` that is no
   folder; `.agents/skills/verify-<app>` existing (a broken symlink of that name too); and a build
   without the template folder, which is read next to the command's source.
+- Local mode (#927): without `--root`, in a work tree whose state root is its local folder
+  (`docs/architecture/local-mode.md`), the skeleton goes to `<local folder>/.agents/skills/verify-<app>/`
+  and `created:` and the refusal of an existing folder name it by its absolute path; the work tree
+  stays unchanged. A relative `ALETHA_HOME` there is refused with its line. `--root`, and a work
+  tree that holds `.aletha/policy.json`, behave as before.
 - An IO error (a file where `.agents/skills` belongs, a folder that may not be written) is one
   line `verify new: cannot write .agents/skills/verify-<app>: <reason>`, exit 1; what the command
   had created by then is removed again.
@@ -54,7 +59,14 @@ it fills the skeleton in as the generator would (the angle brackets of `SKILL.md
 fixture skill's map and driver copied in as `counter` and `second`) and asserts the exact ok line
 of `verify lint` with `0 verified`, both maps as `draft` from `verify list`, the refusal by
 `--require-verified`, and that `verify doctor` fails with the scaffolded `app.mjs`'s message. Last
-it scaffolds a second skill through `--root`.
+it scaffolds a second skill through `--root`. In local mode it makes a temp git repository of the
+fixture app and its local folder by hand (a policy under a temp `ALETHA_HOME`), and asserts the
+exact `created:` line with the absolute path, the skeleton's entries there, an empty
+`git status --porcelain`, the refusal of a second scaffold naming that path, and that
+`verify list` finds the skeleton there and refuses its eight findings; then `verify install` puts
+the generator next to it (`installed:` with the absolute path, the repository still clean), and a
+relative `ALETHA_HOME` is refused with its line. The temp home shows as `<home>` in the
+transcript.
 
 ## Gotchas
 
@@ -71,4 +83,5 @@ it scaffolds a second skill through `--root`.
   build's job (#30). The drive runs from sources and does not show that case; `new.test.ts` does,
   with a template folder that does not exist. The IO error is in `new.test.ts` only as well: its
   reason is the system's message with an absolute temp path, which a transcript must not hold.
-- `created:` names the folder relative to `--root`, not to the working directory.
+- `created:` names the folder relative to `--root`, not to the working directory; in local mode
+  by its absolute path, since the local folder is no folder the user works in.

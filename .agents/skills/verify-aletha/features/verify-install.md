@@ -39,6 +39,14 @@ status: verified
   `verify install: .agents/skills/create-verification-skill already exists; nothing written (remove it to install the generator again)`,
   exit 1, and left as it is; a copy that fails removes what it wrote and exits 1 with
   `verify install: cannot install .agents/skills/create-verification-skill: <reason>`.
+- Local mode (#927): without `--root`, in a work tree whose state root is its local folder
+  (`docs/architecture/local-mode.md`), the generator goes to
+  `<local folder>/.agents/skills/create-verification-skill/`, and `installed:` and the refusal of
+  an existing folder name it by its absolute path; the work tree stays unchanged. `--root`, and a
+  work tree that holds `.aletha/policy.json`, behave as before.
+- The generator's `SKILL.md` has a section `Local mode` (#927): when `aletha local path` exits 0
+  the skill folder is the one `aletha verify new` prints, nothing is committed (step 4.6 and the
+  `.gitignore` change are skipped), and `covers` globs stay paths of the work tree.
 - A root that is no folder is refused with `verify install: --root <dir>: no such folder`, or
   `…: not a folder` when it is a file.
 - The template is read next to the module's source. A build that does not carry it (the bundle

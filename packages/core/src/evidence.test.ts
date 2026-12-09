@@ -9,6 +9,7 @@ import {
   parseEvidenceBundle,
   runFailure,
   serializeEvidenceBundle,
+  unkeyedRootIssues,
   upsertRun,
 } from "./evidence.ts";
 import type { EvidenceRun } from "./evidence.ts";
@@ -144,6 +145,39 @@ describe("former evidence root", () => {
     expect(EVIDENCE_ROOTS[0]).toBe(EVIDENCE_ROOT);
     expect(new Set(EVIDENCE_ROOTS).size).toBe(EVIDENCE_ROOTS.length);
     expect(EVIDENCE_ROOTS.every((root) => root.endsWith("/") && !root.startsWith("/"))).toBe(true);
+  });
+});
+
+describe("unkeyedRootIssues", () => {
+  it("accepts ticket folders and receipt files, absent roots included", () => {
+    const evidence = [{ name: "7", kind: "directory" as const }];
+    const receipts = [
+      { name: "7.json", kind: "file" as const },
+      { name: "7.bundle.json", kind: "file" as const },
+    ];
+    expect(unkeyedRootIssues(evidence, receipts)).toEqual([]);
+    expect(unkeyedRootIssues([], [])).toEqual([]);
+  });
+
+  it("refuses names off the pattern and quotes a name the shell would split", () => {
+    const issues = unkeyedRootIssues(
+      [
+        { name: "07", kind: "directory" },
+        { name: "it's here", kind: "file" },
+      ],
+      [{ name: "7.json.bak", kind: "file" }],
+    );
+    expect(issues.map((line) => line.slice(line.indexOf(". Fix: ")))).toEqual([
+      ". Fix: remove it: rm -r .aletha/evidence/07",
+      `. Fix: remove it: rm '.aletha/evidence/it'\\''s here'`,
+      ". Fix: remove it: rm .delos/receipts/7.json.bak",
+    ]);
+  });
+
+  it("refuses a root that is no directory", () => {
+    expect(unkeyedRootIssues(null, [])).toEqual([
+      ".aletha/evidence: no directory; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm .aletha/evidence",
+    ]);
   });
 });
 
