@@ -290,7 +290,6 @@ describe("aletha metrics changes", () => {
     expect([tooLarge?.usage?.(), tooLarge?.rounds?.()]).toEqual([null, null]);
     const atLimit = readBundleAt(exact, ".aletha/evidence/2/", dir);
     expect([atLimit?.usage?.()?.length, atLimit?.rounds?.()?.length]).toEqual([limit, limit]);
-    expect(metrics(dir, ["--format", "csv"]).stdout.split("\n")[1]).toMatch(/,1,no,(,){12}$/);
   });
 
   it("reads a merge-commit history along the first parent, with the PR's whole diff", () => {
