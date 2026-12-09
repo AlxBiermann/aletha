@@ -934,10 +934,11 @@ function driveMixedPython() {
 
 const GOLANGCI_CONFIG = ".aletha/ratchet/.golangci.yml";
 /** The golangci-lint step of a Go root as the `ratchet` row runs it, in its own report folder. */
-const GOLANGCI_STEP = `rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config ${GOLANGCI_CONFIG} --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 ./... )`;
+const GOLANGCI_STEP = `rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config ${GOLANGCI_CONFIG} --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 $packages )`;
 const GOLANGCI_INSTALL =
   "golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>`";
 const GOLANGCI_SETTINGS = [
+  'version: "2"',
   "  relative-path-mode: wd",
   "  default: standard",
   "  enable: [cyclop, funlen, revive, godox, nolintlint]",
@@ -946,26 +947,29 @@ const GOLANGCI_SETTINGS = [
   "          arguments: [4]",
   "          arguments: [3]",
   "          arguments: [{ max: 400, skipComments: true, skipBlankLines: true }]",
-  '      keywords: ["nolint", "revive:disable", "Code generated"]',
+  '      keywords: ["nolint", "/nolint", "revive:disable", "Code generated", "// Code generated"]',
+  "      require-specific: true",
   "    generated: disable",
+  '      - "(^|/)node_modules/"',
+  "      - '^(dist|build|out|\\.next|\\.angular|\\.nuxt|\\.output|\\.vinxi|coverage|\\.aletha)/'",
   "  max-issues-per-linter: 0",
   "  max-same-issues: 0",
   "  uniq-by-line: false",
 ];
 
 /**
- * A Go root (`go.mod` alone): the golangci-lint config with the thresholds, the `go-test` row and a
- * `ratchet` row (no `edit`) that runs golangci-lint into SARIF, admits only on `go.mod` and
- * `go.sum` and names the tool directive install in its fix and in the baseline next step.
+ * A Go root (`go.mod` or `go.work` alone): the golangci-lint config with the thresholds, the
+ * `go-test` row and a `ratchet` row (no `edit`) that runs golangci-lint into SARIF, admits only on
+ * `go.mod` and `go.sum` and names the tool directive install in its fix and in the baseline step.
  */
-function driveGoRoot() {
+function driveGoRoot(manifest, text) {
   const dir = makeTempDir();
-  writeFileSync(join(dir, "go.mod"), "module example.com/app\n\ngo 1.26.0\n");
+  writeFileSync(join(dir, manifest), text);
   const args = ["init", "--repo", "acme/app", "--harness", "codex", "--cli", CLI];
-  expect("a Go root gets the golangci-lint preset", args, dir, {
+  expect(`a Go root with ${manifest} gets the golangci-lint preset`, args, dir, {
     exit: 0,
     includes: [
-      "build tools: go (go.mod)\n",
+      `build tools: go (${manifest})\n`,
       `created: .aletha/corrections.jsonl\ncreated: ${GOLANGCI_CONFIG}\ncreated: AGENTS.md\n`,
       `1. Install ${GOLANGCI_INSTALL} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
       `   ${GOLANGCI_STEP} && ${CLI} ratchet update --init --sarif .aletha/.cache/ratchet-golangci-lint/*.sarif\n`,
@@ -1003,5 +1007,6 @@ export default function drive() {
   driveCargoWithoutCi();
   drivePythonRoot();
   driveMixedPython();
-  driveGoRoot();
+  driveGoRoot("go.mod", "module example.com/app\n\ngo 1.26.0\n");
+  driveGoRoot("go.work", "go 1.26.0\n\nuse ./app\n");
 }

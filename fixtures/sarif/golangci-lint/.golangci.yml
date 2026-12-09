@@ -24,15 +24,15 @@ linters:
         - name: file-length-limit
           arguments: [{ max: 400, skipComments: true, skipBlankLines: true }]
     godox:
-      keywords: ["nolint", "revive:disable", "Code generated"]
+      keywords: ["nolint", "/nolint", "revive:disable", "Code generated", "// Code generated"]
     nolintlint:
       require-specific: true
       allow-unused: true
   exclusions:
     generated: disable
     paths:
-      - '(^|/)(node_modules|dist|build|out|\.next|\.angular|\.nuxt|\.output|\.vinxi|coverage)/'
-      - '^\.aletha/'
+      - "(^|/)node_modules/"
+      - '^(dist|build|out|\.next|\.angular|\.nuxt|\.output|\.vinxi|coverage|\.aletha)/'
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

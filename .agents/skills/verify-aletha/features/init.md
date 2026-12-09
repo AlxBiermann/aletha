@@ -135,10 +135,12 @@ status: verified
   `.aletha/ratchet/.golangci.yml` (`version: "2"`, `relative-path-mode: wd`, the standard
   linters plus `cyclop` with `max-complexity: 10`, `funlen` with `lines: 60`, revive's
   `argument-limit` 4, `max-control-nesting` 3 and `file-length-limit` 400, `godox` counting
-  `nolint`, `revive:disable` and `Code generated` comments, `nolintlint` with `require-specific`,
-  `generated: disable`, the folders the ESLint ratchet ignores excluded, and no issue caps and
-  `uniq-by-line: false`), and the `ratchet` row (phase `static`, no `edit` without ESLint) runs
-  `rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 ./... )`,
+  `nolint`, `/nolint`, `revive:disable`, `Code generated` and `// Code generated` comments,
+  `nolintlint` with `require-specific`, `generated: disable`, `node_modules` excluded at any depth
+  and the other folders the ESLint ratchet ignores and `.aletha` at the root, and no issue caps
+  and `uniq-by-line: false`), and the `ratchet` row (phase `static`, no `edit` without ESLint),
+  over the folders of the module's packages that `go list -deps ./...` reaches, runs
+  `rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 $packages )`,
   then `ratchet check` with `--sarif .aletha/.cache/ratchet-golangci-lint/*.sarif`, admitting
   new rules on a change to `.aletha/ratchet`, `go.mod` and `go.sum`. The baseline next step and
   the row's `fix` name the install
@@ -251,10 +253,12 @@ second run with `9 kept`. Last, the mixed fixture with `pyproject.toml` and `uv.
 configs created, the next step installing ESLint's packages and ruff, the rows
 `maven-verify`, `pytest`, `ratchet (static)`, one `ratchet` row running ESLint, then ruff, with
 ESLint's `edit`. The drive installs no ruff; `packages/cli/src/init/lint-presets.test.ts` judges
-logs ruff wrote (`fixtures/sarif/ruff/`). Then a Go root (`go.mod` alone, harness codex):
-`build tools: go (go.mod)`, `created: .aletha/ratchet/.golangci.yml` between the corrections file
-and `AGENTS.md`, the config holding the thresholds, `godox`'s keywords, `generated: disable` and
-the lifted caps, the rows `go-test=go test ./...` and `ratchet (static)`, the `ratchet` row
+logs ruff wrote (`fixtures/sarif/ruff/`). Then a Go root, once with `go.mod` alone and once with
+`go.work` alone (harness codex): `build tools: go (go.mod)` (or `go.work`),
+`created: .aletha/ratchet/.golangci.yml` between the corrections file and `AGENTS.md`, the
+config holding `version: "2"`, the thresholds, `godox`'s keywords, `require-specific: true`,
+`generated: disable`, both exclusion paths and the lifted caps, the rows `go-test=go test ./...`
+and `ratchet (static)`, the `ratchet` row
 starting with the golangci-lint step above, judging `.aletha/.cache/ratchet-golangci-lint/*.sarif`,
 admitting only on `.aletha/ratchet go.mod go.sum`, without `edit`, and its fix and the baseline
 next step naming the `go get -tool` install. The drive installs no Go;

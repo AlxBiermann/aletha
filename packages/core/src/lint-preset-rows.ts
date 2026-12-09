@@ -85,22 +85,28 @@ function ruff(command: string, admission: string, install: string): LintPreset {
 
 /**
  * The folders golangci-lint's findings are dropped in, as regular expressions on the path below
- * the root: those the ESLint ratchet skips, at any depth, and `.aletha` at the root. Go's `./...`
- * itself skips `vendor`, `testdata` and folders whose name starts with `.` or `_`.
+ * the root: `node_modules` at any depth, and the other folders the ESLint ratchet skips and
+ * `.aletha` at the root only, since a Go package may well be named `build` or `out`
+ * (`internal/build`), while Go writes no `.go` file into a build output folder. A pattern with a
+ * backslash is single-quoted, where YAML reads it as written; the other double-quoted, as
+ * Prettier writes it.
  */
 const GOLANGCI_EXCLUDED = [
-  `(^|/)(${RATCHET_IGNORED_FOLDERS.map((folder) => folder.replaceAll(".", "\\.")).join("|")})/`,
-  "^\\.aletha/",
-].map((pattern) => `      - '${pattern}'`);
+  "(^|/)node_modules/",
+  `^(${[...RATCHET_IGNORED_FOLDERS.filter((folder) => folder !== "node_modules"), ".aletha"]
+    .map((folder) => folder.replaceAll(".", "\\."))
+    .join("|")})/`,
+].map((pattern) => `      - ${pattern.includes("\\") ? `'${pattern}'` : `"${pattern}"`}`);
 
 /**
  * golangci-lint's config: its standard linters, the threshold linters with the ratchet's limits,
  * and every finding reported. `relative-path-mode: wd` makes paths, the log's among them, relative
  * to the root, not to this file's folder. `godox` and `nolintlint` count the comments that hide
  * findings and that golangci-lint and revive obey with no switch to turn them off (`//nolint`,
- * `//revive:disable`, a generated-code header), so adding one is a new finding; `generated:
- * disable` keeps a generated-code header from hiding a file from the other linters. The issue
- * caps (50 per linter, 3 per text) and `uniq-by-line` (one finding per line) would drop findings.
+ * also as `///nolint`, `//revive:disable`, a generated-code header, also inside a block comment),
+ * so adding one is a new finding; `generated: disable` keeps a generated-code header from hiding a
+ * file from the other linters. The issue caps (50 per linter, 3 per text) and `uniq-by-line` (one
+ * finding per line) would drop findings.
  */
 const GOLANGCI_CONFIG: LintConfigFile = {
   path: ".aletha/ratchet/.golangci.yml",
@@ -131,7 +137,7 @@ const GOLANGCI_CONFIG: LintConfigFile = {
     "        - name: file-length-limit",
     "          arguments: [{ max: 400, skipComments: true, skipBlankLines: true }]",
     "    godox:",
-    '      keywords: ["nolint", "revive:disable", "Code generated"]',
+    '      keywords: ["nolint", "/nolint", "revive:disable", "Code generated", "// Code generated"]',
     "    nolintlint:",
     "      require-specific: true",
     "      allow-unused: true",
@@ -148,21 +154,30 @@ const GOLANGCI_CONFIG: LintConfigFile = {
 };
 
 /**
+ * The folder of every package of the main module that `./...` reaches through its imports: Go's
+ * `./...` skips folders named `testdata` or starting with `.` or `_`, yet a package there that the
+ * module imports is built into it. Standard library and dependencies have no main module.
+ */
+const MODULE_PACKAGES = `go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...`;
+
+/**
  * golangci-lint built from the module cache at the version the module's `tool` directive pins in
  * `go.mod` and `go.sum`: `go run -mod=readonly` ignores a `vendor/` folder, which `go tool` would
- * build from, and whose files no policy protects. `--config` replaces every config golangci-lint
- * would discover, `--issues-exit-code 0` passes findings on with exit 0, while a missing tool, a
- * config it cannot read or a pattern that matches no package exits non-zero. Loading the packages
- * runs no code of the module: `go list` compiles cgo preambles but runs neither tests nor
- * `go generate`, so the phase is `static`.
+ * build from, and whose files no policy protects. It lints the folders of `MODULE_PACKAGES`, which
+ * must list them first (`&&`: a `go list` that fails ends the step). `--config` replaces every
+ * config golangci-lint would discover, `--issues-exit-code 0` passes findings on with exit 0,
+ * while a missing tool, a config it cannot read or a folder it cannot find exits non-zero.
+ * Loading the packages runs no code of the module: `go list` compiles cgo preambles but runs
+ * neither tests nor `go generate`, so the phase is `static`.
  */
 const GOLANGCI_LINT: LintPreset = {
   step: {
     id: "golangci-lint",
     run: [
+      `packages=$(${MODULE_PACKAGES}) &&`,
       "go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run",
       `--config ${GOLANGCI_CONFIG.path} --output.text.path stderr`,
-      `--output.sarif.path ${REPORTS}golangci-lint.sarif --issues-exit-code 0 ./...`,
+      `--output.sarif.path ${REPORTS}golangci-lint.sarif --issues-exit-code 0 $packages`,
     ].join(" "),
     phase: "static",
     admission: ["go.mod", "go.sum"],

@@ -89,9 +89,10 @@ describe("LINT_PRESET_ROWS", () => {
     const step = LINT_PRESET_ROWS.go?.step;
     expect(step).toEqual({
       id: "golangci-lint",
+      // the folders of the module's packages `./...` reaches, `_hid` and `testdata/` ones included;
       // -mod=readonly: built from the module cache at go.mod's version; `go tool` would build a
       // vendor/ copy, which no policy protects
-      run: "go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path {reports}golangci-lint.sarif --issues-exit-code 0 ./...",
+      run: "packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path {reports}golangci-lint.sarif --issues-exit-code 0 $packages",
       phase: "static",
       admission: ["go.mod", "go.sum"],
       install: "`go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>`",
@@ -131,17 +132,18 @@ describe("LINT_PRESET_ROWS", () => {
       "          arguments: [{ max: 400, skipComments: true, skipBlankLines: true }]",
       // the comments golangci-lint and revive obey count as findings
       "    godox:",
-      '      keywords: ["nolint", "revive:disable", "Code generated"]',
+      '      keywords: ["nolint", "/nolint", "revive:disable", "Code generated", "// Code generated"]',
       "    nolintlint:",
       "      require-specific: true",
       "      allow-unused: true",
       "  exclusions:",
       // a generated-code header hides no file from the linters that honour this setting
       "    generated: disable",
-      // what the ESLint ratchet skips
+      // node_modules at any depth; the other folders the ESLint ratchet skips at the root alone,
+      // so a package such as internal/build still counts
       "    paths:",
-      "      - '(^|/)(node_modules|dist|build|out|\\.next|\\.angular|\\.nuxt|\\.output|\\.vinxi|coverage)/'",
-      "      - '^\\.aletha/'",
+      '      - "(^|/)node_modules/"',
+      "      - '^(dist|build|out|\\.next|\\.angular|\\.nuxt|\\.output|\\.vinxi|coverage|\\.aletha)/'",
       // golangci-lint's defaults drop findings: 50 per linter, 3 per text, one per line
       "issues:",
       "  max-issues-per-linter: 0",

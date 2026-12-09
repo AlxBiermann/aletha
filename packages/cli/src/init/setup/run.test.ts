@@ -940,7 +940,7 @@ describe("aletha init on a root with a lint preset", () => {
       "golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>`";
     expect(row?.fix).toContain(`install its tool (${install}) and repair`);
     expect(row?.run).toContain(
-      "( go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 ./... )",
+      "( packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 $packages )",
     );
     expect(row?.run).toContain("--admit-new-rules-if-changed .aletha/ratchet go.mod go.sum");
     expect(Object.keys(readInstalled(read(dir, ".aletha/installed.json")).files)).toContain(

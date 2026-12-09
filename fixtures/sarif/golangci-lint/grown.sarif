@@ -65,7 +65,7 @@
           "ruleId": "godox",
           "level": "error",
           "message": {
-            "text": "Line contains nolint/revive:disable/Code generated: \"nolint:revive\""
+            "text": "Line contains nolint//nolint/revive:disable/Code generated/// Code generated: \"nolint:revive\""
           },
           "locations": [
             {
@@ -80,7 +80,7 @@
           "ruleId": "godox",
           "level": "error",
           "message": {
-            "text": "Line contains nolint/revive:disable/Code generated: \"revive:disable-next-line:argument-limit\""
+            "text": "Line contains nolint//nolint/revive:disable/Code generated/// Code generated: \"revive:disable-next-line:argument-limit\""
           },
           "locations": [
             {
@@ -95,7 +95,7 @@
           "ruleId": "godox",
           "level": "error",
           "message": {
-            "text": "Line contains nolint/revive:disable/Code generated: \"nolint:revive\""
+            "text": "Line contains nolint//nolint/revive:disable/Code generated/// Code generated: \"nolint:revive\""
           },
           "locations": [
             {

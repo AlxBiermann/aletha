@@ -81,11 +81,10 @@ describe("the ruff preset in the ratchet", () => {
 /**
  * The logs golangci-lint v2.15.0 (Go 1.27.5) wrote with the preset's config for `probe.go`
  * (`base.sarif`) and for `probe-grown.go` in its place (`grown.sarif`), in a module whose `go.mod`
- * pinned it with `go get -tool`, as the step runs it: `go run -mod=readonly
- * github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml
- * --output.text.path stderr --output.sarif.path <log> --issues-exit-code 0 ./...`, then laid out by
- * Prettier (the JSON is unchanged). golangci-lint names the linter as `ruleId` and writes paths
- * relative to the root (`relative-path-mode: wd`).
+ * pinned it with `go get -tool`, as the step runs it (`LINT_PRESET_ROWS.go.step.run`, the log in
+ * place of `{reports}golangci-lint.sarif`), then laid out by Prettier (the JSON is unchanged).
+ * golangci-lint names the linter as `ruleId` and writes paths relative to the root
+ * (`relative-path-mode: wd`), also for the absolute package folders the step passes it.
  */
 const GOLANGCI = resolve(import.meta.dirname, "../../../../fixtures/sarif/golangci-lint");
 
@@ -124,7 +123,7 @@ describe("the golangci-lint preset in the ratchet", () => {
     expect(grown.code).toBe(1);
     expect(grown.out).toContain("probe.go: golangci-lint/godox 3 > 2 allowed\n");
     expect(grown.out).toContain(
-      '  probe.go:612:2 Line contains nolint/revive:disable/Code generated: "nolint:revive"\n',
+      '  probe.go:612:2 Line contains nolint//nolint/revive:disable/Code generated/// Code generated: "nolint:revive"\n',
     );
   });
 });
