@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 983,
+  "hash": "a38dd234595ecdc666fa78c612abbd5ba7d1e26a8c29a060606eb36f0fe0cb58",
+  "criteria": "- [ ] **P1** A policy without the pattern is refused with its fix, one with it passes: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/receipt/check.test.ts -t \"keys are not protected\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** This repo protects the keys: `node -e 'const p=require(\"./.aletha/policy.json\"); process.exit(p.protectedPaths.includes(\".delos/keys/**\")?0:1)'` exits 0.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
