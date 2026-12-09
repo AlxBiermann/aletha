@@ -9,7 +9,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { DriveFailure, ROOT, aletha, expectRun, withFixtures } from "../scripts/drive.mjs";
+import {
+  DriveFailure,
+  ROOT,
+  aletha,
+  expectRun,
+  makeTempDir,
+  withFixtures,
+} from "../scripts/drive.mjs";
 
 const CARGO = "init/detect/cargo";
 export const fixtures = [`${CARGO}/Cargo.toml`];
@@ -121,6 +128,42 @@ function driveKept() {
   });
 }
 
+/**
+ * A uv root set up before it had `mypy.ini`: with the config added, the rendered gate config gains
+ * the `mypy` row, so `.aletha/gate.json` is behind; `update` replaces it with the row in it.
+ */
+function driveMypy() {
+  const dir = makeTempDir();
+  writeFileSync(join(dir, "pyproject.toml"), '[project]\nname = "app"\n');
+  writeFileSync(join(dir, "uv.lock"), "version = 1\n");
+  expectRun({
+    label: "init sets a uv repository up without a mypy config",
+    args: ["init", "--cli", CLI, "--repo", "acme/app", "--harness", "codex"],
+    cwd: dir,
+    exit: 0,
+    includes: ["created: .aletha/gate.json\n"],
+  });
+  writeFileSync(join(dir, "mypy.ini"), "[mypy]\n");
+  expectCheck("with mypy.ini added the gate config is behind", dir, {
+    exit: 1,
+    includes: ["will be replaced: .aletha/gate.json\n", "update: behind: .aletha/gate.json\n"],
+  });
+  expectRun({
+    label: "update writes the gate config with the mypy row",
+    args: ["update"],
+    cwd: dir,
+    exit: 0,
+    includes: ["replaced: .aletha/gate.json\n"],
+  });
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  const rows = checks.slice(0, 2).map(({ id, run }) => `${id}=${run}`);
+  console.log(`## rows of .aletha/gate.json after update\n${rows.join("\n")}`);
+  if (rows[1] !== "mypy=uv run --no-sync mypy --no-incremental .") {
+    throw new DriveFailure("update did not write the mypy row after the pytest row");
+  }
+  console.log("ok\n");
+}
+
 export default function drive() {
   withFixtures([CARGO], (dir) => {
     mkdirSync(join(dir, ".github/workflows"), { recursive: true });
@@ -188,4 +231,5 @@ export default function drive() {
   });
   drivePinned();
   driveKept();
+  driveMypy();
 }

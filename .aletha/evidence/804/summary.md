@@ -19,7 +19,9 @@ none
 - The row is pass or fail, with no baseline, because mypy writes no SARIF. If a repository already has type errors, the row is red from the start. A new `# type: ignore` or `# mypy: ignore-errors` comment in a source file hides errors and the row stays green, because source files are not protected. mypy's config files (`mypy.ini`, `.mypy.ini`, `pyproject.toml`, `setup.cfg`) are protected by the policy `init` writes.
 - The commands differ from the ticket's first draft (`uv run mypy .`). `--no-sync` keeps the gate from building the project or rewriting `uv.lock`, the same as the ruff step does. `--no-incremental` closes the cache hole above. The issue's Goal and Scope were edited to match; the proof criteria are unchanged.
 - The rows are phase `exec`, so the PR workflow's static judge does not run them. The local gate and the pre-push gate do.
-- If a config file cannot be parsed, mypy does not stop: it prints the parse error and checks with its default settings.
+- If `mypy.ini` cannot be parsed, mypy does not stop: it prints the parse error and falls back to the next config file (`.mypy.ini`, then `[tool.mypy]` in `pyproject.toml`, then `setup.cfg`). All of these files are protected.
+- `mypy .` overrides the `files`, `packages` and `modules` settings in the config. A repository that limits mypy to `src`, has two `conftest.py` files in folders without `__init__.py`, or keeps a `venv/` folder at the root gets a red row from the start. The fix is an `exclude` in the protected config, or a `run` edited by hand in `.aletha/gate.json`.
+- The scope now also includes `packages/core/src/init-gate.test.ts` (refusal tests for `fix`) and `.agents/skills/verify-aletha/drivers/update.mjs` (an `update` case for the `mypy` row), added after review.
 
 ## Untested until merge
 
