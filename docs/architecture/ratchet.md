@@ -79,7 +79,7 @@
     lines and comments not counted (#783; the p90 of the distribution measured in #613). No
     other threshold (a `describe` callback is a function, so per-function limits would judge
     whole suites) and no `no-comments` there, and the `node` entry ignores them. #783 admitted
-    the test files already above 600 with their measured line counts: 19 of 244 test files, the
+    the test files already above 600 with their measured line counts: 20 of 248 test files, the
     largest `packages/cli/src/gate/run.test.ts` (1,420), `packages/cli/src/ratchet/ratchet.test.ts`
     (1,245) and `packages/cli/src/correct/correct.test.ts` (1,106); they may only shrink. A new
     test file above 600 is red as `<file>: max-lines 1 > 0 allowed`, an admitted one that grows
