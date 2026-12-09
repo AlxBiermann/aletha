@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 920,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Both requirement rows H-4 and H-5 are in the table",
+      "command": "grep -cE '^\\| H-[45] \\|' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "^2$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/920/P1.txt",
+      "sourceHash": "128a9797ec1649d36cf6f22cf35ad70a9cdd888c18e3efd06110f068f2dd835a",
+      "changeHash": "7c9ff10e742e74f20bbf8e5ce4c5c5a3eb0cc5702ebc4b171d9145815bbfd81b"
+    },
+    {
+      "id": "P2",
+      "claim": "Journey J5 is there once",
+      "command": "grep -c '^### J5 ' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/920/P2.txt",
+      "sourceHash": "128a9797ec1649d36cf6f22cf35ad70a9cdd888c18e3efd06110f068f2dd835a",
+      "changeHash": "7c9ff10e742e74f20bbf8e5ce4c5c5a3eb0cc5702ebc4b171d9145815bbfd81b"
+    },
+    {
+      "id": "P3",
+      "claim": "The state of implementation names the tracker",
+      "command": "grep -c '^| H-4, H-5 | offen |' docs/prd.md",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/920/P3.txt",
+      "sourceHash": "128a9797ec1649d36cf6f22cf35ad70a9cdd888c18e3efd06110f068f2dd835a",
+      "changeHash": "7c9ff10e742e74f20bbf8e5ce4c5c5a3eb0cc5702ebc4b171d9145815bbfd81b"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/920/P4.txt",
+      "sourceHash": "128a9797ec1649d36cf6f22cf35ad70a9cdd888c18e3efd06110f068f2dd835a",
+      "changeHash": "7c9ff10e742e74f20bbf8e5ce4c5c5a3eb0cc5702ebc4b171d9145815bbfd81b"
+    }
+  ]
+}
