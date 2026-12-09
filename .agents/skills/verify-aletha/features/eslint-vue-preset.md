@@ -20,28 +20,43 @@ status: verified
 - `aletha/no-derived-watch` (`meta.type: "problem"`, no options, no autofix, no suggestion: which
   `computed` fits is the author's call) reports a call of `watch`, `watchEffect`,
   `watchPostEffect` or `watchSyncEffect`, at the call, when the watcher comes from Vue: imported
-  by name from `vue` (also renamed, also a string name `{ "watch" as w }`), a member of a
-  namespace import of `vue` (`Vue.watch`, `Vue["watchEffect"]`), or, since Nuxt auto-imports
-  them, one of those names that resolves to no variable or to a global the config declares
-  (`languageOptions.globals`). Reported only when the callback (the second argument of `watch`,
-  the first of the others), an arrow function or function expression, also behind TypeScript's
-  `as`, `!` or `satisfies`, does nothing but write refs: its expression body, or every statement
-  of its non-empty block body, is an assignment `<target>.value = …` (also `<target>["value"]`),
-  with `as`, `!` and `satisfies` around the target ignored. Calls inside nested functions
-  (`setup()`) are found too.
+  by name from `vue`, `#imports` (Nuxt's explicit auto-import module), `@vue/runtime-core`,
+  `vue-demi` or `@vue/composition-api` (all four), or `@vue/reactivity` (only `watch`, the one
+  it exports), also renamed, also a string name `{ "watch" as w }`; a member of a namespace
+  import of one of those modules (`Vue.watch`, `Vue["watchEffect"]`); or, since Nuxt
+  auto-imports them, one of those names that resolves to no variable or to a global the config
+  declares (`languageOptions.globals`). Reported only when the callback (the second argument of
+  `watch`, the first of the others), an arrow function or function expression, also behind
+  TypeScript's `as`, `!` or `satisfies`, does nothing but write refs: its expression body, or
+  every statement of its non-empty block body, is an assignment `<target>.value = …` (also
+  `<target>["value"]`), with `as`, `!` and `satisfies` around the target ignored, whose right
+  side does not read the target. Calls inside nested functions (`setup()`) are found too.
 - Not reported: a callback with any other statement (a function call, a `localStorage` write, a
   `console` call, a variable declaration), an `async` or generator callback (an `await` needs
-  one), an empty callback, a compound assignment or update (`count.value += 1`, `count.value++`:
-  it counts changes, which `computed` cannot), a write that is no `.value` (`state.x = …`,
-  `document.title = …`), a callback passed by name, the getter of `watch` (its first argument), a
-  local function, variable or parameter named like a watcher, an import from another module
-  (`node:fs`'s `watch`, `./watch.js`), a namespace import of another module, other members of
+  one), an empty callback, an accumulator, which `computed` cannot express: a right side that
+  reads the ref it writes (`count.value = count.value + 1`, `history.value = [...history.value,
+v]`, compared by source text), a compound assignment or update (`count.value += 1`,
+  `count.value++`); a `watch` callback that reads its second parameter, the old value
+  (`(n, old) => { delta.value = n - old; }`, destructured too); a `watch` with the option
+  `{ once: true }` (a snapshot); a DOM write through a template ref
+  (`inputEl.value.value = t`, `input.value!.value = t`); a write that is no `.value`
+  (`state.x = …`, `document.title = …`), a callback passed by name, the getter of `watch` (its
+  first argument), a local function, variable or parameter named like a watcher, an import from
+  another module (`node:fs`'s `watch`, `./watch.js`), a watcher a module does not export
+  (`watchEffect` from `@vue/reactivity`), a namespace import of another module, other members of
   Vue's namespace, type-only imports (`import type`, `import { type watch }`), and `computed`
   itself.
+- Known false positives, reported on purpose since the rule has no type information: a local
+  draft of a prop (`const draft = ref(props.v); watch(() => props.v, (v) => { draft.value = v; })`,
+  where a writable `computed` or a `key` on the component is the fix the message offers); a right
+  side that reads state Vue does not track (`stamp.value = Date.now()`,
+  `el.value = document.querySelector(…)`), which `computed` would not refresh; and a DOM element
+  held in a plain variable (`input.value = t` where `input` is the element, not a ref). Calls on
+  the right side stay reported, since most derive (`fullName.value = format(first.value)`).
 - Out of reach: Vue 2's options API (`watch: { … }` in a component object), a `reactive` object
   written by property, a watcher whose callback derives through a local variable first, a watcher
-  taken through a value the rule cannot follow (`const { watch } = Vue`), and an explicit import
-  from Nuxt's `#imports`.
+  taken through a value the rule cannot follow (`const { watch } = Vue`), and an accumulator
+  that reads the ref through a helper (`count.value = increment()`).
 - Message, with the Vue name of the watcher and the first target shortened to its last member
   (`state.greeting` → `greeting`): "`watch()` only writes derived state into `fullName`. Fix:
   derive it with `computed(() => …)`, or with a writable `computed({ get, set })`; keep watchers
@@ -89,7 +104,8 @@ containing ``. Fix: derive it with `computed(``:
   `document.title` is not reported.
 - `fixtures/eslint-plugin/vue/clean.js` (`computed`, a writable `computed({ get, set })`, an
   `async` watcher that saves, a watcher that writes `localStorage`, `node:fs`'s `watch` named
-  `watchFile` whose callback writes a ref) exits 0 with no message.
+  `watchFile` whose callback writes a ref, an appended history, a watcher that reads the old
+  value) exits 0 with no message.
 
 ## Gotchas
 

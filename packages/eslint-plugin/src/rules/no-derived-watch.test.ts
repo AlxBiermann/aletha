@@ -126,6 +126,34 @@ ruleTester.run("no-derived-watch invalid", noDerivedWatch, {
       `${IMPORT} watch(first, () => { fullName["value"] = first.value; });`,
       "watch(",
     ),
+    ...["#imports", "@vue/runtime-core", "@vue/reactivity", "vue-demi", "@vue/composition-api"].map(
+      (source) =>
+        invalid(
+          `watch imported from ${source}`,
+          WATCH,
+          `import { watch } from "${source}"; watch(first, ${WRITE});`,
+          "watch(",
+        ),
+    ),
+    invalid(
+      "watchEffect from vue-demi's namespace",
+      ["watchEffect", "fullName"],
+      `import * as Vue from "vue-demi"; Vue.watchEffect(${WRITE});`,
+      "Vue.",
+    ),
+    invalid(
+      "an old-value parameter that is never read",
+      WATCH,
+      `${IMPORT} watch(first, (a, old) => { fullName.value = a; });`,
+      "watch(",
+    ),
+    invalid(
+      "a right side that reads another ref",
+      ["watch", "count"],
+      `${IMPORT} watch(first, () => { count.value = counter.value + 1; });`,
+      "watch(",
+    ),
+    invalid("once: false", WATCH, `${IMPORT} watch(first, ${WRITE}, { once: false });`, "watch("),
   ],
 });
 
@@ -223,6 +251,32 @@ ruleTester.run("no-derived-watch valid", noDerivedWatch, {
     ),
     valid("computed with a block", `${IMPORT} computed(${WRITE});`),
     valid("the getter of watch", `${IMPORT} watch(() => { fullName.value = first.value; }, show);`),
+    valid("an accumulator", `${IMPORT} watch(first, () => { count.value = count.value + 1; });`),
+    valid(
+      "an appended history",
+      `${IMPORT} watch(first, (a) => { history.value = [...history.value, a]; });`,
+    ),
+    valid(
+      "an accumulator held in an object",
+      `${IMPORT} watch(price, (p) => { state.total.value = state.total.value + p; });`,
+    ),
+    valid(
+      "a read of the old value",
+      `${IMPORT} watch(count, (n, old) => { delta.value = n - old; });`,
+    ),
+    valid(
+      "a read of a destructured old value",
+      `${IMPORT} watch([a, b], ([x], [oldX]) => { delta.value = x - oldX; });`,
+    ),
+    valid(
+      "a DOM write through a template ref",
+      `${IMPORT} watch(text, (t) => { inputEl.value.value = t; });`,
+    ),
+    valid("once: true", `${IMPORT} watch(first, ${WRITE}, { once: true });`),
+    valid(
+      "watchEffect from @vue/reactivity, which has none",
+      `import { watchEffect } from "@vue/reactivity"; watchEffect(${WRITE});`,
+    ),
   ],
   invalid: [],
 });
@@ -234,6 +288,10 @@ new RuleTester({ languageOptions: typescript }).run(
     valid: [
       valid("an `import type`", `import type { watch } from "vue"; watch(first, ${WRITE});`),
       valid("an inline type import", `import { type watch } from "vue"; watch(first, ${WRITE});`),
+      valid(
+        "a DOM write through a template ref behind `!`",
+        `${IMPORT} watch(text, (t: string) => { input.value!.value = t; });`,
+      ),
     ],
     invalid: [],
   },

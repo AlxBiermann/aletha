@@ -180,7 +180,9 @@ describe("message contract", () => {
   });
 
   it("covers no-derived-watch, which the vue preset turns on as error", () => {
-    expect(plugin.rules["no-derived-watch"].meta?.messages).toHaveProperty("derived");
+    expect(plugin.rules["no-derived-watch"].meta?.messages).toEqual({
+      derived: expect.stringContaining(". Fix: derive it with `computed(") as string,
+    });
     expect(plugin.configs.vue.rules?.["aletha/no-derived-watch"]).toBe("error");
   });
 

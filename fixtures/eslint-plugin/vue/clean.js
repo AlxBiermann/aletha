@@ -10,6 +10,8 @@ export function useProfile(user, api) {
     set: (value) => api.rename(value),
   });
   const saved = ref(false);
+  const history = ref([]);
+  const growth = ref(0);
 
   watch(fullName, async (name) => {
     saved.value = false;
@@ -22,6 +24,12 @@ export function useProfile(user, api) {
   watchFile("profile.json", () => {
     saved.value = false;
   });
+  watch(fullName, (name) => {
+    history.value = [...history.value, name];
+  });
+  watch(fullName, (name, old) => {
+    growth.value = name.length - (old?.length ?? 0);
+  });
 
-  return { fullName, nickname, saved };
+  return { fullName, nickname, saved, history, growth };
 }
