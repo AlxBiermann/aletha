@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 904,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The rendered ruff config anchors the build output folders at the root",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t ruff",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/904/P1.txt",
+      "sourceHash": "69e42ac3eacf850d7acd6f59ac8de390a0ad6e969101400fe9cff26bf5543ada",
+      "changeHash": "e74376393d11bd1839aa29acb827983ebe9f54d09e6047178ac98e0fa38eead3"
+    },
+    {
+      "id": "P2",
+      "claim": "Ruff's committed log counts packages named build, dist and out below the root and none at the root or in node_modules",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t ruff",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/904/P2.txt",
+      "sourceHash": "69e42ac3eacf850d7acd6f59ac8de390a0ad6e969101400fe9cff26bf5543ada",
+      "changeHash": "e74376393d11bd1839aa29acb827983ebe9f54d09e6047178ac98e0fa38eead3"
+    },
+    {
+      "id": "P3",
+      "claim": "The init driver passes",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/904/P3.txt",
+      "sourceHash": "69e42ac3eacf850d7acd6f59ac8de390a0ad6e969101400fe9cff26bf5543ada",
+      "changeHash": "e74376393d11bd1839aa29acb827983ebe9f54d09e6047178ac98e0fa38eead3"
+    }
+  ]
+}
