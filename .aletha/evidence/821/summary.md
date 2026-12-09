@@ -32,20 +32,20 @@ config is byte for byte what it was.
 
 ## After merge
 
-- Publish an aletha release that carries the `rules` command and its rules (#975) before anyone
-  runs `init` with this change on a build-tool root. The published `aletha@0.1.0` has no `rules`
-  command (`npx --yes aletha@0.1.0 rules --out x.sarif` prints `error: unknown command 'rules'`),
-  and `init` from this checkout pins `npx --yes aletha@0.1.0`, so that root's `ratchet` row stays
-  red until the pin names a release with the rules.
+none
 
 ## Risks and deviations
 
 - Scope lines added openly: `steps.ts` and `agents-text.ts` (the baseline command and
   `AGENTS.md` must run and name the same steps as the gate, or the first baseline would miss the
   rules' findings and the row would be red right after it), `run.test.ts` (its build-tool roots'
-  expectations gain the step) and the `update` map (its `covers` names `render.ts`). The Goal's
-  `{reports}/aletha-rules.sarif` is written `{reports}aletha-rules.sarif`: `{reports}` already
-  ends in a slash (`init-gate.md`), and the driver expects the single-slash path.
+  expectations gain the step) and the `update` map (its `covers` names `render.ts`). The Goal was
+  edited openly to drop the slash in `{reports}/aletha-rules.sarif`: `{reports}` already ends in
+  one (`init-gate.md`), so the step writes `{reports}aletha-rules.sarif`.
+- A released `init` pins its own version, which carries `rules`. Only `init` run from sources
+  pins the published `aletha@0.1.0`, which lacks `rules` and also `ratchet --sarif` and
+  `--admit-new-rules-if-changed`, so it already turns the existing ruff and golangci-lint rows
+  red. Not a gate on this merge: the next release, which bumps past 0.1.0, carries all of them.
 - Network: on its first run on a machine the step's inner `npx` fetches `@ast-grep/cli@0.51.3`
   from the registry (with the user's `~/.npmrc`), as the outer `npx --yes aletha@<version>`
   fetches the CLI. The stop hook and the PR workflow's static judge need the registry once.
@@ -62,7 +62,7 @@ config is byte for byte what it was.
 
 ## Untested until merge
 
-- The step through the real nested `npx` (`npx --yes aletha@<release>` running `npx` for
-  ast-grep): no published release carries the rules yet. The test runs the real CLI with an `npx`
-  stand-in that checks it was asked for `@ast-grep/cli@0.51.3` and runs the workspace's install
-  of that release.
+- The step through `npx --yes aletha@<release>` from the registry: no published release carries
+  the rules yet. The reviewer ran the nested `npx` from a local tarball of this branch
+  (`rules: 1 finding(s)`); the test runs the real CLI with an `npx` stand-in that checks it was
+  asked for `@ast-grep/cli@0.51.3` and runs the workspace's install of that release.
