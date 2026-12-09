@@ -38,11 +38,12 @@ const RUFF: SarifStep = {
   id: "ruff",
   run: 'uv run ruff check --output-format sarif --output-file {reports}ruff.sarif . || [ "$?" -eq 1 ]',
   phase: "static",
-  admission: ["pyproject.toml", "uv.lock", ".aletha/ratchet"],
+  admission: ["pyproject.toml", "uv.lock", ".aletha/ratchet/ruff.toml"],
 };
+/** clippy's JSON goes to a file first, so a failed `cargo clippy` ends the step red. */
 const CLIPPY: SarifStep = {
   id: "clippy",
-  run: "cargo clippy --message-format=json | clippy-sarif > {reports}clippy.sarif",
+  run: "cargo clippy --message-format=json > {reports}clippy.json && clippy-sarif < {reports}clippy.json > {reports}clippy.sarif",
   phase: "exec",
   admission: ["Cargo.toml", "Cargo.lock", "clippy.toml"],
 };
@@ -58,7 +59,7 @@ const NOT_BELOW =
 /** A step's part of a ratchet command: its folder anew, then its run in a subshell. */
 function stepRun({ id, run }: SarifStep): string {
   const folder = `.aletha/.cache/ratchet-${id}`;
-  return `rm -rf ${folder} && mkdir -p ${folder} && ( ${run.trim().replace("{reports}", `${folder}/`)} )`;
+  return `rm -rf ${folder} && mkdir -p ${folder} && ( ${run.trim().replaceAll("{reports}", `${folder}/`)} )`;
 }
 
 /** The paths after `--admit-new-rules-if-changed` in a row's command. */
@@ -240,8 +241,15 @@ describe("initialGateConfig: SARIF steps", () => {
     ]);
     const sarif = (...ids: string[]) =>
       `--sarif ${ids.map((id) => `.aletha/.cache/ratchet-${id}/*.sarif`).join(" ")}`;
-    const paths = [".aletha/ratchet", "pyproject.toml", "uv.lock", "Cargo.toml", "Cargo.lock"];
-    const admitted = [...ADMISSION, ...paths, "clippy.toml", "mypy.ini"];
+    const paths = [".aletha/ratchet", "pyproject.toml", "uv.lock", ".aletha/ratchet/ruff.toml"];
+    const admitted = [
+      ...ADMISSION,
+      ...paths,
+      "Cargo.toml",
+      "Cargo.lock",
+      "clippy.toml",
+      "mypy.ini",
+    ];
     const admission = `--admit-new-rules-if-changed ${admitted.join(" ")}`;
     const base = "--base refs/remotes/origin/main";
     const cli = "pnpm exec aletha ratchet";
@@ -324,6 +332,16 @@ describe("initialGateConfig: SARIF steps", () => {
       notBelow(2, "-x"),
       "sarifSteps.3.id: must not be blank",
       notBelow(3, "a b"),
+    ]);
+  });
+
+  it("refuses an admission path the policy init writes does not protect", () => {
+    const sarifSteps = [{ ...RUFF, admission: ["ruff.toml", "src/app.py", "ruff.toml.bak"] }];
+    const unprotected = (path: string) =>
+      `sarifSteps.0.admission: "${path}" is not protected by the policy init writes: add a pattern for it to INITIAL_PROTECTED_PATHS`;
+    expect(issuesOf(() => ratchetCommands({ ...PNPM, sarifSteps }))).toEqual([
+      unprotected("src/app.py"),
+      unprotected("ruff.toml.bak"),
     ]);
   });
 

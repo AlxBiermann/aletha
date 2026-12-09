@@ -201,13 +201,15 @@ const GREEN_RATCHET = { report: "✔ ratchet\n\ngate: GREEN", green: true };
 
 /**
  * A linter that writes SARIF, run with `node` in phase `exec`: one result of `probe/P1` per line
- * of `findings.txt`, each naming the file on it, into `probe.sarif` in the folder it is given.
+ * of `findings.txt`, each naming the file on it, into `probe.sarif` in the folder it is given. The
+ * script lies in `.aletha/ratchet/`, a path the policy `init` writes protects.
  */
+const PROBE_PATH = ".aletha/ratchet/probe.mjs";
 const PROBE: SarifStep = {
   id: "probe",
-  run: `${NODE} probe.mjs {reports}`,
+  run: `${NODE} ${PROBE_PATH} {reports}`,
   phase: "exec",
-  admission: ["probe.mjs"],
+  admission: [PROBE_PATH],
 };
 const PROBE_SCRIPT = `import { readFileSync, writeFileSync } from "node:fs";
 const results = readFileSync("findings.txt", "utf8").split("\\n").filter(Boolean).map((uri) => ({
@@ -223,7 +225,8 @@ const PROBE_COMMANDS = ratchetCommands({ ...LINES, sarifSteps: [PROBE] });
 /** A planned repository with the `PROBE` step, one finding, and a baseline of both tools. */
 function probeRepo(name: string): string {
   const dir = plannedRepo(name, [PROBE]);
-  writeFileSync(join(dir, "probe.mjs"), PROBE_SCRIPT);
+  mkdirSync(join(dir, ".aletha/ratchet"), { recursive: true });
+  writeFileSync(join(dir, PROBE_PATH), PROBE_SCRIPT);
   writeFileSync(join(dir, "findings.txt"), "src/effects.jsx\n");
   expect(sh(dir, PROBE_COMMANDS.init)).toMatchObject({ code: 0 });
   return dir;
@@ -406,7 +409,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
 
   it("is red when a SARIF step writes no log", async () => {
     const dir = probeRepo("sarif-none");
-    writeFileSync(join(dir, "probe.mjs"), "");
+    writeFileSync(join(dir, PROBE_PATH), "");
     const none = await gate(dir, ["ratchet-exec"]);
     expect(none.green).toBe(false);
     expect(none.report).toContain("sarif invalid: .aletha/.cache/ratchet-probe/*.sarif");

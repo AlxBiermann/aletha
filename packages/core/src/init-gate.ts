@@ -6,6 +6,8 @@
  */
 import { CORRECTIONS_PATH } from "./correction.ts";
 import { CHECK_ID, CHECK_ID_MESSAGE, DEFAULT_BASE } from "./gate-config.ts";
+import { INITIAL_PROTECTED_PATHS } from "./init-policy.ts";
+import { protectedFiles } from "./policy-paths.ts";
 
 /** The ESLint config the `ratchet` row passes with `--config`; ESLint never discovers this name. */
 export const RATCHET_ESLINT_CONFIG_PATH = "eslint.config.ratchet.mjs";
@@ -47,10 +49,12 @@ const SARIF_PHASES = ["static", "exec"] as const;
 
 /**
  * A linter of the ratchet that writes SARIF (`docs/architecture/init-gate.md`, "SARIF steps"):
- * `run` writes one or more `*.sarif` logs into the folder `{reports}` stands for and exits 0 when
- * the tool ran, whatever it found; `phase` is `static` when the tool runs no code of the
- * repository, `exec` when it compiles or loads it; `admission` lists the repo-relative paths
- * whose change on a branch admits the tool's new rules (its config, the file pinning its version).
+ * `run` writes one or more `*.sarif` logs into the folder `{reports}` stands for (with its trailing
+ * slash), exits 0 when the tool analysed the tree, whatever it found, and non-zero when it did not
+ * (no pipe that drops the tool's exit); `phase` is `static` when the tool runs no code of the
+ * repository, `exec` when it compiles or loads it; `admission` lists the files whose change on a
+ * branch admits the tool's new rules (its config, the file pinning its version), each protected by
+ * `INITIAL_PROTECTED_PATHS`.
  */
 export interface SarifStep {
   readonly id: string;
@@ -276,6 +280,27 @@ function stepRunIssues(key: string, run: string): string[] {
   return run.includes(REPORTS) ? [] : [`${key}: must write its SARIF logs into ${REPORTS}`];
 }
 
+/**
+ * The issues of the admission paths at `key`: one git would not read as a file below the root, or
+ * one the policy `init` writes does not protect, so a change to it would admit without a human.
+ */
+function admissionIssues(key: string, admission: readonly string[]): string[] {
+  const paths = admission.filter(isRepoPath);
+  const guarded = new Set(protectedFiles(paths, INITIAL_PROTECTED_PATHS).map(({ file }) => file));
+  return admission.flatMap((path) => {
+    if (!isRepoPath(path)) {
+      return [
+        `${key}: ${JSON.stringify(path)} is not a path below the repository root (letters, digits, . _ - + @ between slashes; no . or .. segment, no leading / or -)`,
+      ];
+    }
+    return guarded.has(path)
+      ? []
+      : [
+          `${key}: ${JSON.stringify(path)} is not protected by the policy init writes: add a pattern for it to INITIAL_PROTECTED_PATHS`,
+        ];
+  });
+}
+
 /** The issues of the step at `key`, whose `id` must not be among `ids`. */
 function stepIssues(step: SarifStep, key: string, ids: ReadonlySet<string>): string[] {
   const { id, run, phase, admission } = step;
@@ -286,12 +311,7 @@ function stepIssues(step: SarifStep, key: string, ids: ReadonlySet<string>): str
     ...(phases.includes(phase)
       ? []
       : [`${key}.phase: expected static or exec, not ${JSON.stringify(phase)}`]),
-    ...admission
-      .filter((path) => !isRepoPath(path))
-      .map(
-        (path) =>
-          `${key}.admission: ${JSON.stringify(path)} is not a path below the repository root (letters, digits, . _ - + @ between slashes; no . or .. segment, no leading / or -)`,
-      ),
+    ...admissionIssues(`${key}.admission`, admission),
   ];
 }
 
