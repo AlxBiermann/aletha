@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { TaskError, lintTaskBody, parseTaskFile, parseTaskRecord } from "./index.ts";
+import {
+  TaskError,
+  freezeTaskCriteria,
+  lintTaskBody,
+  nextTask,
+  normaliseTaskCriteria,
+  parseFrozenCriteria,
+  parseTaskFile,
+  parseTaskRecord,
+  startRefusals,
+  taskBranch,
+} from "./index.ts";
+import type { TaskEntry, TaskRecord } from "./index.ts";
 
 const BODY = `## Goal
 
@@ -192,5 +204,176 @@ describe("parseTaskRecord", () => {
     ]);
     expect(issues({ ...RECORD, extra: true })).toEqual(['(root): Unrecognized key: "extra"']);
     expect(issues([])).toEqual(["(root): must be a JSON object"]);
+  });
+});
+
+/** Task `id` with the record fields `fields` and, for a Ready or In progress one, `BODY`. */
+function entry(id: number, fields: Partial<TaskRecord>, body = BODY): TaskEntry {
+  const record = { ...RECORD, id, parent: null, priority: null, ...fields } as TaskRecord;
+  return { record, title: `Task ${String(id)}`, body, bodyStart: 3 };
+}
+
+const blockedBy = (ids: string): string => withSection("Blocked by", ids);
+
+describe("nextTask", () => {
+  it("next: reads the blockers of a Ready task in its Blocked by section, none for none", () => {
+    const done = entry(1, { status: "Done" });
+    const open = entry(2, { status: "Backlog" });
+    const task = (ids: string) => entry(3, { status: "Ready" }, blockedBy(ids));
+    expect(nextTask([done, open, task("#1")], 1)).toEqual(["start: #3 Task 3"]);
+    expect(nextTask([done, open, task("#1, #2")], 1)).toEqual(["groom: #2 Task 2"]);
+    expect(nextTask([done, entry(3, { status: "Ready" })], 1)).toEqual(["start: #3 Task 3"]);
+  });
+
+  it("next: continues the lowest In progress task once the WIP limit is reached", () => {
+    const tasks = [
+      entry(4, { status: "In progress", branch: "agent/4-task-4" }),
+      entry(2, { status: "In progress", branch: "agent/2-task-2" }),
+      entry(1, { status: "Ready", priority: "P0" }),
+    ];
+    expect(nextTask(tasks, 2)).toEqual(["continue: #2 Task 2 (agent/2-task-2)"]);
+    expect(nextTask(tasks, 3)).toEqual(["start: #1 Task 1"]);
+  });
+
+  it("next: starts the first Ready task by priority, then id", () => {
+    const tasks = [
+      entry(1, { status: "Ready" }),
+      entry(2, { status: "Ready", priority: "P2" }),
+      entry(3, { status: "Ready", priority: "P1" }),
+      entry(4, { status: "Ready", priority: "P1" }),
+      entry(5, { status: "Backlog", priority: "P0" }),
+    ];
+    expect(nextTask(tasks, 1)).toEqual(["start: #3 Task 3"]);
+    expect(nextTask(tasks.slice(0, 2), 1)).toEqual(["start: #2 Task 2"]);
+  });
+
+  it("next: skips a Ready task with a blocker that is not Done, or that waits for the human", () => {
+    const tasks = [
+      entry(1, { status: "Ready", priority: "P0" }, blockedBy("#3, #4")),
+      entry(2, { status: "Ready", priority: "P0", needsHuman: true, question: "CSV or TSV?" }),
+      entry(3, { status: "Done" }),
+      entry(4, { status: "Ready", priority: "P1" }),
+      entry(5, { status: "Ready", priority: "P2" }, blockedBy("#9")),
+    ];
+    expect(nextTask(tasks, 1)).toEqual(["start: #4 Task 4", "waiting: #2 Task 2: CSV or TSV?"]);
+    const done = tasks.map((task) => (task.record.id === 4 ? entry(4, { status: "Done" }) : task));
+    expect(nextTask(done, 1)).toEqual(["start: #1 Task 1", "waiting: #2 Task 2: CSV or TSV?"]);
+  });
+
+  it("next: grooms the first Backlog task no task names as parent, then nothing to do", () => {
+    const tasks = [
+      entry(1, { status: "Backlog", priority: "P0" }, ""),
+      entry(2, { status: "Done", parent: 1 }),
+      entry(3, { status: "Backlog" }, ""),
+      entry(4, { status: "Backlog", priority: "P2" }, ""),
+      entry(5, { status: "Backlog", priority: "P1", needsHuman: true, question: "Which?" }, ""),
+    ];
+    expect(nextTask(tasks, 1)).toEqual(["groom: #4 Task 4", "waiting: #5 Task 5: Which?"]);
+    expect(nextTask(tasks.slice(0, 2), 1)).toEqual(["nothing to do"]);
+    expect(nextTask([], 1)).toEqual(["nothing to do"]);
+  });
+});
+
+describe("startRefusals", () => {
+  it("lets a Ready task start and an In progress one resume", () => {
+    const ready = entry(1, { status: "Ready" });
+    const running = entry(2, { status: "In progress", branch: "agent/2-x" });
+    expect(startRefusals(ready, [ready], 1)).toEqual([]);
+    expect(startRefusals(running, [running], 1)).toEqual([]);
+  });
+
+  it("names the status, the lint, an open blocker and the WIP limit", () => {
+    expect(startRefusals(entry(1, { status: "Backlog" }), [], 1)).toEqual([
+      "#1 cannot be started: it is Backlog; set it Ready first",
+    ]);
+    expect(startRefusals(entry(1, { status: "Done" }), [], 1)).toEqual([
+      "#1 cannot be started: it is Done",
+    ]);
+    const blocker = entry(2, { status: "Ready" });
+    const running = entry(3, { status: "In progress", branch: "agent/3-x" });
+    const task = entry(
+      1,
+      { status: "Ready" },
+      blockedBy("#2, #7").replace("## Playbook", "## Play"),
+    );
+    expect(startRefusals(task, [task, blocker, running], 1)).toEqual([
+      '#1 is not ready: section "## Playbook" is missing',
+      "#1 is blocked by #2 (Ready), #7 (no such task); each must be Done first",
+      "the WIP limit (wip.maxInProgress 1) is reached by #3; finish one first",
+    ]);
+  });
+});
+
+describe("taskBranch", () => {
+  it("is the prefix, the number and a slug of at most 40 characters", () => {
+    expect(taskBranch("me/", 7, "Export the report as CSV!")).toBe("me/7-export-the-report-as-csv");
+    expect(taskBranch("x-", 2, "Ünïcode  -- über ~ Größe")).toBe("x-2-unicode-uber-gro-e");
+    expect(taskBranch("p/", 3, "a".repeat(39) + " b c")).toBe(`p/3-${"a".repeat(39)}`);
+    expect(taskBranch("p/", 4, "???")).toBe("p/4-task");
+  });
+});
+
+/** A stand-in for the caller's sha256: 64 hex digits that differ when the text differs. */
+function sha256(text: string): string {
+  let sum = 7;
+  for (const char of text) sum = (sum * 31 + (char.codePointAt(0) ?? 0)) % 4294967291;
+  return sum.toString(16).padStart(64, "0");
+}
+const hashOf = (body: string): string => sha256(normaliseTaskCriteria(body) ?? "");
+
+describe("frozen criteria", () => {
+  it("criteria: normalised as Stage 0 does: LF, comments dropped, trailing blanks, boxes unticked", () => {
+    const body = withSection(
+      "Proof criteria",
+      "- [X] **P1** One.  \r\n<!-- a note\nover lines -->\n- [x] **P2** Two.\t\n  - [x] nested",
+    );
+    expect(normaliseTaskCriteria(body)).toBe(
+      "- [ ] **P1** One.\n\n- [ ] **P2** Two.\n  - [ ] nested",
+    );
+    expect(normaliseTaskCriteria("## Goal\n\nx\n")).toBeNull();
+    expect(normaliseTaskCriteria(withSection("Proof criteria", "<!-- none -->"))).toBeNull();
+    expect(normaliseTaskCriteria("## Proof criteria\n\n```\n## Not a heading\n```\n# End\nx")).toBe(
+      "```\n## Not a heading\n```",
+    );
+  });
+
+  it("criteria: a ticked box does not change the frozen hash, a reworded criterion does", () => {
+    const ticked = BODY.replace("- [ ] **P1**", "- [x] **P1**").replace(
+      "- [x] **P2**",
+      "- [ ] **P2**",
+    );
+    expect(hashOf(ticked)).toBe(hashOf(BODY));
+    expect(hashOf(`${BODY}\n<!-- later -->\n`)).toBe(hashOf(BODY));
+    expect(hashOf(BODY.replace("one row per entry", "one row per item"))).not.toBe(hashOf(BODY));
+  });
+
+  it("criteria: the frozen record has Stage 0's shape and its hash must match its text", () => {
+    const text = normaliseTaskCriteria(BODY) ?? "";
+    const frozen = freezeTaskCriteria(5, text, "2026-12-09", sha256);
+    expect(frozen).toEqual({
+      schema: 1,
+      issue: 5,
+      hash: sha256(text),
+      criteria: text,
+      frozenAt: "2026-12-09",
+      changes: [],
+    });
+    expect(parseFrozenCriteria(JSON.parse(JSON.stringify(frozen)), 5, sha256)).toEqual(frozen);
+    const refused = (input: unknown): readonly string[] => {
+      try {
+        parseFrozenCriteria(input, 5, sha256);
+      } catch (error) {
+        if (error instanceof TaskError) return error.issues;
+        throw error;
+      }
+      throw new Error("parsed");
+    };
+    expect(refused({ ...frozen, criteria: `${text}!` })).toEqual([
+      'hash: is not the sha256 of "criteria"; the frozen record was edited',
+    ]);
+    expect(refused({ ...frozen, issue: 6, frozenAt: "today" })).toEqual([
+      "issue: must be 5",
+      "frozenAt: must be a YYYY-MM-DD date",
+    ]);
   });
 });
