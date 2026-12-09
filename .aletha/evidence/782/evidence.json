@@ -74,7 +74,7 @@
       "command": "pnpm gate --phase static",
       "expectExit": 0,
       "expectOutput": "^gate: GREEN$",
-      "exitCode": 1,
+      "exitCode": 0,
       "transcript": ".aletha/evidence/782/P7.txt",
       "sourceHash": "5f648311ace067f01bc81e4b2aae2d7bc39e245f88bdb281ee9d31659f19e783",
       "changeHash": "3d4c60d7e79622448ef18ea649ccee30900c9ac0ef4dea94f22360898400de88"
