@@ -143,7 +143,7 @@ function run(id: string, claim = `claim ${id}`): EvidenceRun {
 /** Commits `written` as one writer; returns the ids of dropped rewrites. */
 function commit(root: string, written: Omit<WrittenRun, "output">[]): string[] {
   const withOutput = written.map((w) => ({ ...w, output: `${w.run.id} ${w.run.claim}\n` }));
-  return commitRuns(root, ISSUE, withOutput, fakeIo(root));
+  return commitRuns(root, ISSUE, withOutput, { io: fakeIo(root) });
 }
 
 function claims(root: string): string[] {
@@ -169,7 +169,9 @@ describe("withEvidenceLock", () => {
       let held: string | null = null;
       let error: unknown = null;
       try {
-        withEvidenceLock(root, ISSUE, () => (held = readFileSync(join(root, LOCK), "utf8")), io);
+        withEvidenceLock(root, ISSUE, () => (held = readFileSync(join(root, LOCK), "utf8")), {
+          io,
+        });
       } catch (thrown) {
         error = thrown;
       }
@@ -193,7 +195,7 @@ describe("withEvidenceLock", () => {
     const boom = (): never => {
       throw new Error("boom");
     };
-    expect(() => withEvidenceLock(root, ISSUE, boom, fakeIo(root))).toThrow("boom");
+    expect(() => withEvidenceLock(root, ISSUE, boom, { io: fakeIo(root) })).toThrow("boom");
     expect(existsSync(join(root, LOCK))).toBe(false);
   });
 });

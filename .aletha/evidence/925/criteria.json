@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 925,
+  "hash": "63f7fb212171db67b4bdaebe6bb25b673905eb98d0033fd1930d104401f74592",
+  "criteria": "- [ ] **P1** A proof recorded in local mode lands in the local folder and leaves the work tree clean: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence -t \"local folder\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `evidence check` in local mode is red on a stale run and on a missing bundle, naming the file in the local folder: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/check.test.ts -t \"local folder\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The feature is driven, the local case included: `node .agents/skills/verify-aletha/scripts/drive.mjs evidence` exits 0 and its output matches `^drive evidence: ok$`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
