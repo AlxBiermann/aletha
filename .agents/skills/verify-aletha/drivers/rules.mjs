@@ -3,13 +3,13 @@ import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import { DriveFailure, ROOT, expectRun, makeTempDir, withFixtures } from "../scripts/drive.mjs";
 
-export const fixtures = ["rules/python", "rules/java"];
+export const fixtures = ["rules/python", "rules/java", "rules/rust"];
 
 /** The workspace's pinned ast-grep: nothing is downloaded. */
 const AST_GREP = join(ROOT, "node_modules/.bin/ast-grep");
 
 /**
- * Per language: its fixture, the summary line of its log, the file with the timers, the code
+ * Per language: its fixture, the findings and files of its log, the file with the timers, the code
  * appended there to add one timer, and the same code hidden by `ast-grep-ignore`.
  */
 const LANGUAGES = [
@@ -17,6 +17,7 @@ const LANGUAGES = [
     name: "Python",
     fixture: "rules/python",
     findings: 18,
+    files: 4,
     file: "timers.py",
     rule: "ast-grep/python/no-imperative-timers",
     timer: "time.sleep(1)\n",
@@ -26,12 +27,23 @@ const LANGUAGES = [
     name: "Java",
     fixture: "rules/java",
     findings: 14,
+    files: 4,
     file: "Timers.java",
     rule: "ast-grep/java/no-imperative-timers",
     timer:
       "class More {\n  void more() throws InterruptedException {\n    Thread.sleep(1);\n  }\n}\n",
     hidden:
       "class Hidden {\n  void hidden() throws InterruptedException {\n    Thread.sleep(1); // ast-grep-ignore\n  }\n}\n",
+  },
+  {
+    name: "Rust",
+    fixture: "rules/rust",
+    findings: 11,
+    files: 3,
+    file: "timers.rs",
+    rule: "ast-grep/rust/no-imperative-timers",
+    timer: "fn more() {\n    thread::sleep(Duration::from_millis(10));\n}\n",
+    hidden: "fn hidden() {\n    thread::sleep(Duration::from_millis(10)); // ast-grep-ignore\n}\n",
   },
 ];
 
@@ -52,7 +64,9 @@ function baseline(dir, language) {
     args: RULES,
     cwd: dir,
     exit: 0,
-    includes: [`rules: ${String(language.findings)} finding(s) in 4 file(s): rules.sarif\n`],
+    includes: [
+      `rules: ${String(language.findings)} finding(s) in ${String(language.files)} file(s): rules.sarif\n`,
+    ],
   });
   expectRun({
     label: "ratchet update --init takes the log as its baseline",
@@ -92,7 +106,9 @@ function driveSuppression(dir, language) {
     args: RULES,
     cwd: dir,
     exit: 0,
-    includes: [`rules: ${String(language.findings + 1)} finding(s) in 4 file(s): rules.sarif\n`],
+    includes: [
+      `rules: ${String(language.findings + 1)} finding(s) in ${String(language.files)} file(s): rules.sarif\n`,
+    ],
   });
   expectRun({
     label: "ratchet check refuses the suppression, naming its file and rule",

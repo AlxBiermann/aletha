@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 769,
+  "hash": "fedde81b83c2984d064d43d11f3505bf77dd50fec99054acec81d28eb21ca9eb",
+  "criteria": "- [ ] **P1** A new swallowed `catch` turns the ratchet red with the rule's fix: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"export function probe(text) {\\n  try {\\n    return JSON.parse(text);\\n  } catch {\\n    return null;\\n  }\\n}\\n\" > packages/core/src/probe.ts && pnpm gate --only ratchet'` exits 1 (`--expect-exit 1`) and its output matches `^packages/core/src/probe\\.ts: aletha/no-swallowed-catch 1 > 0 allowed$`.\n- [ ] **P2** A `catch` that rethrows what it does not expect passes: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"export function probe(text) {\\n  try {\\n    return JSON.parse(text);\\n  } catch (error) {\\n    if (!(error instanceof SyntaxError)) throw error;\\n    return null;\\n  }\\n}\\n\" > packages/core/src/probe.ts && pnpm gate --only ratchet'` exits 0 and its output matches `^✔ ratchet$`.\n- [ ] **P3** The baseline holds the admitted counts in source files only: `jq -e '[.counts | to_entries[] | select(.value[\"aletha/no-swallowed-catch\"]) | .key] | length > 0 and all(test(\"\\\\.test\\\\.(ts|mjs)$\") | not)' .aletha/baseline.json` exits 0 and its output matches `^true$`.\n- [ ] **P4** The config no longer holds the rule off: `grep -c -F 'no-swallowed-catch' eslint.config.ratchet.js` exits 1 (`--expect-exit 1`) and its output matches `^0$`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

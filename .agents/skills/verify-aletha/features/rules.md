@@ -10,7 +10,7 @@ status: verified
 ## Sub-features
 
 - `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]` runs Aletha's own rules for
-  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`, Python and Java so far) over the root
+  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`, Python, Java and Rust so far) over the root
   with `ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <ignore and glob options> .`, the
   root (default: the working directory) as the scan's working directory, so the log's paths are
   relative to it. On exit 0 with a log `parseSarifResults` reads it writes the log to `--out`
@@ -24,6 +24,15 @@ status: verified
   `java/no-flake-workarounds/skipped` (`@Disabled`, `@Ignore`) and
   `java/no-flake-workarounds/retried` (`@RetryingTest`, `@RepeatedIfExceptionsTest`); a
   `// ast-grep-ignore` in a `.java` file is counted as `ast-grep/suppression`.
+- Rust (`rules/rust/`, files `.rs`): `rust/no-comments` (every line, block and doc comment but
+  a `// SAFETY:` line comment and the line comments after it up to a statement whose expression
+  or value is an `unsafe` block, or up to an `unsafe impl`), `rust/no-imperative-timers`
+  (`std::thread::sleep`, `thread::sleep`, `tokio::time::sleep`, `std::thread::sleep_ms` and a
+  `sleep` the file imports from either, aliases included; `tokio::time::timeout` passes),
+  `rust/no-flake-workarounds` (`#[ignore]`, `#[ignore = "…"]` and
+  `#[cfg_attr(<condition>, ignore)]` whose condition is `test`, `all()`, `any(test)` or
+  `all(test)`; any other condition passes). A `// ast-grep-ignore` counts as
+  `ast-grep/suppression` as in Python.
 - Files: no ignore file hides one (`--no-ignore vcs|dot|exclude|global|parent`: no `.gitignore`,
   `.ignore` or `.git/info/exclude` line, which no policy protects), hidden folders are scanned
   (`--no-ignore hidden`), and `--globs` skip the folders the ruff preset skips: environments,
@@ -83,6 +92,12 @@ The same on two copies of `fixtures/rules/java/`: 14 findings in 4 files, the ba
 gives `Timers.java: ast-grep/java/no-imperative-timers 6 > 5 allowed`, and one with
 `Thread.sleep(1); // ast-grep-ignore` gives 15 findings and
 `Timers.java: ast-grep/suppression 1 > 0 allowed`.
+
+The same on two copies of `fixtures/rules/rust/`: 11 findings in 3 files, the baseline counts
+`ast-grep/rust/no-imperative-timers` in `timers.rs`; a function with `thread::sleep(…);` appended
+gives `timers.rs: ast-grep/rust/no-imperative-timers 6 > 5 allowed`, and one with
+`thread::sleep(…); // ast-grep-ignore` gives 12 findings and
+`timers.rs: ast-grep/suppression 1 > 0 allowed`.
 
 On a third copy of the Python fixture, `--ast-grep` pointing at a script that exits 2 gives exit 1,
 its stderr, and no `--out` file.
