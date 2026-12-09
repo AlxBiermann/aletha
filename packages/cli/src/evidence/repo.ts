@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
-import { EVIDENCE_ROOT, branchPattern, issueFromBranch } from "@aletha/core";
+import { branchPattern, isKeyed, issueFromBranch } from "@aletha/core";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 
 /** A refusal with its reason and next step; the command prints it and exits 1. */
@@ -103,14 +103,15 @@ function entryKind(path: string): "file" | "symlink" | "other" {
 
 /**
  * sha256 over `path\0oid\n` for every tracked or untracked-but-not-ignored file that exists in the
- * repo at `root`, excluding `.aletha/evidence/**`, sorted by path. `oid` is the git blob id of the
- * file as git would store it (filters applied); for a symlink, the blob id of its target. Equal to
- * `sourceHash()` of `tools/lib/source-hash.mjs`.
+ * repo at `root`, excluding every path no key covers (`isKeyed`: `.aletha/evidence/**` and
+ * `.delos/receipts/**`), sorted by path. `oid` is the git blob id of the file as git would store
+ * it (filters applied); for a symlink, the blob id of its target. Equal to `sourceHash()` of
+ * `tools/lib/source-hash.mjs` on a tree without `.delos/receipts/` (Stage 0 follows in #871).
  */
 export function sourceHash(root: string): string {
   const listed = git(["ls-files", "-co", "--exclude-standard", "-z"], root)
     .split("\0")
-    .filter((path) => path !== "" && !path.startsWith(EVIDENCE_ROOT));
+    .filter((path) => path !== "" && isKeyed(path));
   const files: string[] = [];
   const links: string[] = [];
   for (const path of [...new Set(listed)].sort()) {

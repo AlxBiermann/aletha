@@ -20,6 +20,7 @@ import {
   expectRun,
   git,
   initGitRepo,
+  initRepo,
   aletha,
   withFixtures,
 } from "../scripts/drive.mjs";
@@ -46,6 +47,7 @@ export const fixtures = [
   "gate/edited/src/clean.txt",
   "gate/edited/src/todo.txt",
   "gate/edited/src/-dash todo.txt",
+  "gate/record/.aletha/policy.json",
   "feature-map/repo/.agents/skills/verify-demo/features/greet.md",
   "feature-map/repo/src/greet/index.js",
 ];
@@ -994,6 +996,166 @@ function driveResults() {
   });
 }
 
+/** The rounds file of issue 7 in the bundle of the judged tree `record/` (#866). */
+const ROUNDS = "record/.aletha/evidence/7/rounds.jsonl";
+
+/** Prints the rounds file and asserts its lines, each as `<source> [<red ids>]`. */
+function expectRounds(label, dir, expected) {
+  const text = readFileSync(join(dir, ROUNDS), "utf8");
+  console.log(`## ${label}\n$ cat ${ROUNDS}\n${text}`);
+  const lines = text
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const { source, red } = JSON.parse(line);
+      return `${source} [${red.join(",")}]`;
+    });
+  if (JSON.stringify(lines) !== JSON.stringify(expected)) {
+    throw new DriveFailure(`${ROUNDS}: expected ${expected.join("; ")}`);
+  }
+  console.log("ok\n");
+}
+
+/** A red run of `red.json` with `--record pre-push` under `--root record` from `dir`. */
+const RECORD_RED = [
+  "gate",
+  "run",
+  "--config",
+  "red.json",
+  "--root",
+  "record",
+  "--record",
+  "pre-push",
+];
+
+/** The refusals of `--record`, each with the red config under `--root record`: nothing written. */
+function driveRecordRefused(dir, tree) {
+  expectExact({
+    label: "--record takes only pre-push",
+    args: ["gate", "run", "--config", "red.json", "--root", "record", "--record", "later"],
+    cwd: dir,
+    exit: 1,
+    out: 'gate: unknown --record "later"; valid: pre-push\n',
+  });
+  for (const flag of [["--fix"], ["--edited", "../red.json"]]) {
+    expectExact({
+      label: `--record with ${flag[0]} is refused: such a run is no push`,
+      args: ["gate", "run", "--config", "../red.json", "--record", "pre-push", ...flag],
+      cwd: tree,
+      exit: 1,
+      out: `gate: --record and ${flag[0]} exclude each other; such a run is no push\n`,
+    });
+  }
+}
+
+/**
+ * Runs `aletha <args>` in `cwd`, prints the transcript, and asserts exit 1 and an output of
+ * exactly the red report and one line `gate: rounds not recorded: <note>…`.
+ */
+function expectNote({ label, args, cwd, note }) {
+  const { code, out } = aletha(args, cwd);
+  console.log(`## ${label}\n$ aletha ${args.join(" ")}   (cwd: temp copy)\n${out}exit ${code}`);
+  const tail = out.startsWith(RED_REPORT) ? out.slice(RED_REPORT.length) : null;
+  const prefix = `gate: rounds not recorded: ${note}`;
+  const one = tail !== null && tail.startsWith(prefix) && /^[^\n]+\n$/.test(tail);
+  if (code !== 1 || !one) {
+    throw new DriveFailure(`${label}: expected exit 1, the red report and one "${prefix}…" line`);
+  }
+  console.log("ok\n");
+}
+
+/** Red runs on `main`, on a detached HEAD, with an invalid policy and an unwritable bundle. */
+function driveRecordNone(dir, tree) {
+  git(["switch", "-q", "main"], tree);
+  expectExact({
+    label: "a red run on main records nothing",
+    args: RECORD_RED,
+    cwd: dir,
+    exit: 1,
+    out: RED_REPORT,
+  });
+  git(["switch", "-q", "--detach", "bot/7-probe"], tree);
+  expectExact({
+    label: "a red run on a detached HEAD records nothing",
+    args: RECORD_RED,
+    cwd: dir,
+    exit: 1,
+    out: RED_REPORT,
+  });
+  git(["switch", "-q", "bot/7-probe"], tree);
+  writeFileSync(join(tree, ".aletha/policy.json"), "{}\n");
+  expectNote({
+    label: "an invalid policy: nothing recorded, one stderr line, the report and exit code stay",
+    args: RECORD_RED,
+    cwd: dir,
+    note: ".aletha/policy.json cannot be used: ",
+  });
+  git(["checkout", "-q", "--", ".aletha/policy.json"], tree);
+  git(["switch", "-q", "-c", "bot/8-unwritable"], tree);
+  writeFileSync(join(tree, ".aletha/evidence/8"), "a file where the bundle goes\n");
+  expectNote({
+    label: "a bundle that cannot be written: nothing recorded, one stderr line",
+    args: RECORD_RED,
+    cwd: dir,
+    note: "",
+  });
+  git(["switch", "-q", "bot/7-probe"], tree);
+}
+
+/**
+ * `--record pre-push` (#866), in a copy of `fixtures/gate/` whose `record/` (policy prefix
+ * `bot/`) is a git repo on ticket branch `bot/7-probe`: a red run under `--root record` prints
+ * the red report as ever and appends its line; a green run, the refusals, a run on `main` or a
+ * detached HEAD, an invalid policy and an unwritable bundle append none. In the copy itself, no
+ * git repo: without a policy, and with one but no git, the run says so in one stderr line.
+ */
+function driveRecord() {
+  withFixtures(["gate"], (dir) => {
+    const tree = join(dir, "record");
+    initRepo(tree, []);
+    git(["add", "-A"], tree);
+    git(["commit", "-q", "-m", "base"], tree);
+    git(["switch", "-q", "-c", "bot/7-probe"], tree);
+    expectExact({
+      label: "--record pre-push on a red run in a ticket branch: the report as ever",
+      args: RECORD_RED,
+      cwd: dir,
+      exit: 1,
+      out: RED_REPORT,
+    });
+    expectExact({
+      label: "--record pre-push on a green run",
+      args: ["gate", "run", "--config", "green.json", "--root", "record", "--record", "pre-push"],
+      cwd: dir,
+      exit: 0,
+      out: "✔ always-green\n\ngate: GREEN\n",
+    });
+    expectRounds(
+      "the red run is a line of the judged tree's rounds.jsonl; the green one is none",
+      dir,
+      ["pre-push [always-red]"],
+    );
+    driveRecordRefused(dir, tree);
+    driveRecordNone(dir, tree);
+    expectRounds("the refused and unrecorded runs added nothing", dir, ["pre-push [always-red]"]);
+    const plain = ["gate", "run", "--config", "red.json", "--record", "pre-push"];
+    expectExact({
+      label: "without a policy nothing is recorded; the report and exit code stay",
+      args: plain,
+      cwd: dir,
+      exit: 1,
+      out: `${RED_REPORT}gate: rounds not recorded: .aletha/policy.json is missing\n`,
+    });
+    cpSync(join(tree, ".aletha"), join(dir, ".aletha"), { recursive: true });
+    expectNote({
+      label: "with a policy outside a git work tree: git fails, nothing is recorded",
+      args: plain,
+      cwd: dir,
+      note: "`git symbolic-ref HEAD` failed: ",
+    });
+  });
+}
+
 export default function drive() {
   withFixtures(["gate"], (dir) => {
     expectExact({
@@ -1102,4 +1264,5 @@ export default function drive() {
   driveSelfHostBuiltins();
   driveFix();
   driveResults();
+  driveRecord();
 }

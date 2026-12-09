@@ -116,8 +116,10 @@ status: verified
   and `map-drift` as red.
 - A Python root (uv, Poetry, pip; rivals excepted) gets ruff's lint preset (#802):
   `.aletha/ratchet/ruff.toml` sets `respect-gitignore = false` (no unprotected `.gitignore` or
-  `.ignore` line hides a tracked file) and `extend-exclude` with the folders the ESLint ratchet
-  config ignores and `.aletha`, and selects only `C901`, `PLR0913`, `PLR0915` and
+  `.ignore` line hides a tracked file), `exclude` with ruff's default list without `dist`
+  (environments, caches and dependencies such as `node_modules`, at any depth) and
+  `extend-exclude` with the other folders the ESLint ratchet config ignores and `.aletha` at the
+  root only (`./build`, …, so a package such as `src/build` is linted), and selects only `C901`, `PLR0913`, `PLR0915` and
   `PLR1702` with `max-complexity = 10`, `max-args = 4`, `max-statements = 60` and
   `max-nested-blocks = 3` (`preview` with `explicit-preview-rules`), and the `ratchet` row (phase
   `static`, no `edit` without ESLint) runs, after ESLint when there is a `package.json`,
@@ -154,6 +156,12 @@ status: verified
   no ruff step or config; a next step names both files with their tools (delete the
   stale one, then add the remaining tool's row) and both candidate rows,
   `{"id":"pytest","run":"poetry run pytest"}` and `{"id":"pytest","run":"uv run pytest"}`.
+- A Python root (uv, Poetry, pip; rivals excepted) with `mypy.ini` or `.mypy.ini` at the root
+  gets a `mypy` row (#804), phase `exec`, right after its build tool's row: `uv run --no-sync mypy --no-incremental .`
+  (`poetry run mypy --no-incremental .`, `python -I -m mypy --no-incremental .`), its `fix` naming
+  the pinned install (``install mypy with `uv add --dev mypy` (pinned in `uv.lock`), then `uv sync` ``;
+  Poetry `poetry add --group dev mypy`; pip a line `mypy==<version>` in `requirements.txt`). A
+  `[tool.mypy]` table in `pyproject.toml` or `setup.cfg` is not seen by names and gets no row.
 - A folder with no manifest at all is refused with the detection's line, which names every
   manifest init sets up:
   `init: no manifest init knows at the root: init reads package.json, pom.xml, …; run it in the folder that holds one`.
@@ -242,7 +250,7 @@ copy of the Cargo fixture with `Cargo.lock` and no GitHub Actions: no workflow, 
 `<cli> gate workflow --cli '<cli>' --root .`. Then a uv root (`pyproject.toml`, `uv.lock`, no
 `package.json`) with the harness codex: `build tools: uv (uv.lock)`, `created: .aletha/ratchet/ruff.toml`
 between the corrections file and `AGENTS.md`, nine `created:` lines, the config holding
-`respect-gitignore = false`, the `extend-exclude` line, the select line and the four limits, the
+`respect-gitignore = false`, the `exclude` and `extend-exclude` lines, the select line and the four limits, the
 rows `pytest=uv run pytest` and `ratchet (static)`, the `ratchet` row starting with the ruff step
 above, judging `.aletha/.cache/ratchet-ruff/*.sarif`, admitting only on
 `.aletha/ratchet pyproject.toml uv.lock`, its fix naming ruff's install with `uv add --dev ruff`,
@@ -263,7 +271,14 @@ starting with the golangci-lint step above, judging `.aletha/.cache/ratchet-gola
 admitting only on `.aletha/ratchet go.mod go.sum`, without `edit`, and its fix and the baseline
 next step naming the `go get -tool` install. The drive installs no Go;
 `packages/cli/src/init/lint-presets.test.ts` judges logs golangci-lint wrote
-(`fixtures/sarif/golangci-lint/`).
+(`fixtures/sarif/golangci-lint/`). Between the mixed Python root and the Go roots, three roots
+with the harness codex: a uv root with `.mypy.ini` (rows `pytest=uv run pytest`,
+`mypy=uv run --no-sync mypy --no-incremental .`, `ratchet (static)`), a pip root with
+`requirements.txt` and `mypy.ini` (`pytest=python -m pytest`,
+`mypy=python -I -m mypy --no-incremental .`, `ratchet (static)`), each `mypy` row without
+`phase` and its fix naming the install, and a uv root whose `pyproject.toml` holds only
+`[tool.mypy]` (`pytest=uv run pytest`, `ratchet (static)`, no `mypy`). The drive installs no
+mypy.
 
 ## Gotchas
 

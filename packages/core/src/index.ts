@@ -59,6 +59,7 @@ export { gitEnv } from "./git-env.ts";
 export * from "./init-gate.ts";
 export type { SarifStep } from "./init-sarif-step.ts";
 export * from "./lint-preset-rows.ts";
+export { configRowChecks } from "./config-rows.ts";
 export {
   CORRECTIONS_PATH,
   CorrectionError,
@@ -171,6 +172,7 @@ export {
   evidenceUsagePath,
   USAGE_FILE,
   ROUNDS_FILE,
+  isKeyed,
   isProofId,
   issueFromBranch,
   outputPatternError,

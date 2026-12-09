@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "issue": 904,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The rendered ruff config anchors the build output folders at the root",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t ruff",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/904/P1.txt",
+      "sourceHash": "9f5c9820fa7ccc3c0caf1ed5678e24bc98f83d39cb702ecfe61adabfb47438df",
+      "changeHash": "a92e9360b98f8cef339b64ac905f898bb9cc6ca7c9f24e002399eda5f7efc72b"
+    },
+    {
+      "id": "P2",
+      "claim": "Ruff's committed log counts packages named build, dist and out below the root and none at the root or in node_modules",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t ruff",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/904/P2.txt",
+      "sourceHash": "9f5c9820fa7ccc3c0caf1ed5678e24bc98f83d39cb702ecfe61adabfb47438df",
+      "changeHash": "a92e9360b98f8cef339b64ac905f898bb9cc6ca7c9f24e002399eda5f7efc72b"
+    },
+    {
+      "id": "P3",
+      "claim": "The init driver passes",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/904/P3.txt",
+      "sourceHash": "9f5c9820fa7ccc3c0caf1ed5678e24bc98f83d39cb702ecfe61adabfb47438df",
+      "changeHash": "a92e9360b98f8cef339b64ac905f898bb9cc6ca7c9f24e002399eda5f7efc72b"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/904/P4.txt",
+      "sourceHash": "9f5c9820fa7ccc3c0caf1ed5678e24bc98f83d39cb702ecfe61adabfb47438df",
+      "changeHash": "a92e9360b98f8cef339b64ac905f898bb9cc6ca7c9f24e002399eda5f7efc72b"
+    }
+  ]
+}

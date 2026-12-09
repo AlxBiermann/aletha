@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DELOS_RECEIPTS_ROOT } from "./evidence.ts";
 import { DEFAULT_BASE } from "./gate-config.ts";
 
 // The Delos receipt check (#585), its pure part: the receipt and bundle schemas, their canonical
@@ -349,7 +350,7 @@ export function checkReceipt(input: ReceiptInput, crypto: ReceiptCrypto): Receip
   const { repo, issue } = input;
   if (repo === null)
     return broken("base-missing", `${DEFAULT_BASE} or its .aletha/policy.json is missing`);
-  const base = `.delos/receipts/${String(issue)}`;
+  const base = `${DELOS_RECEIPTS_ROOT}${String(issue)}`;
   const receipt = parseFile(input.receipt, delosReceiptSchema, "receipt", `${base}.json`);
   if (!receipt.ok) return receipt;
   const bundle = parseFile(input.bundle, delosBundleSchema, "bundle", `${base}.bundle.json`);

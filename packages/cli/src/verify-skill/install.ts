@@ -1,6 +1,9 @@
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
+import { verifierReferences } from "@aletha/core";
+import type { Verifier } from "@aletha/core";
 import { Command } from "commander";
+import { VERIFIERS } from "./verifiers.ts";
 
 /** The generator skill: the name of its folder in the template and in a repository. */
 const GENERATOR = "create-verification-skill";
@@ -11,7 +14,10 @@ const TARGET = `.agents/skills/${GENERATOR}`;
 /** The template, read next to this module's source; a bundle does not carry it (#30). */
 const TEMPLATE = join(import.meta.dirname, "template", GENERATOR);
 
-/** The template's files that were written, relative to the skill folder, or the one-line refusal. */
+/**
+ * The generator's files that were written, relative to the skill folder, or the refusal: one line
+ * per problem.
+ */
 export type GeneratorInstall = { ok: true; files: string[] } | { ok: false; refusal: string };
 
 /** True for the error `code` of a file system call. */
@@ -20,8 +26,9 @@ function hasCode(error: unknown, code: string): boolean {
 }
 
 /**
- * The regular files of the template folder, relative to it and sorted; none when the folder is
- * missing. Dotfiles (a `.DS_Store` the Finder left) and other kinds of entry are no template.
+ * The regular files of the template folder, relative to it, `/`-separated and sorted; none when
+ * the folder is missing. Dotfiles (a `.DS_Store` the Finder left) and other kinds of entry are no
+ * template.
  */
 function templateFiles(template: string): string[] {
   try {
@@ -29,6 +36,7 @@ function templateFiles(template: string): string[] {
       .filter((entry) => entry.isFile())
       .map((entry) => relative(template, join(entry.parentPath, entry.name)))
       .filter((file) => !file.split(sep).some((part) => part.startsWith(".")))
+      .map((file) => file.split(sep).join("/"))
       .sort();
   } catch (error) {
     if (hasCode(error, "ENOENT")) return [];
@@ -37,14 +45,40 @@ function templateFiles(template: string): string[] {
 }
 
 /**
- * The files `installGenerator` copies, read from the template: each path below the skill folder,
- * `/`-separated, with its bytes. None when this build does not carry the template.
+ * The generator's files: the template's paths and the text of each verifier's reference by its
+ * path, all paths sorted; or the problems `verifierReferences` reports, one per line.
  */
-export function generatorTemplate(): { readonly path: string; readonly bytes: Buffer }[] {
-  return templateFiles(TEMPLATE).map((file) => ({
-    path: file.split(sep).join("/"),
-    bytes: readFileSync(join(TEMPLATE, file)),
-  }));
+function generatorFiles(
+  files: readonly string[],
+  verifiers: readonly Verifier[],
+):
+  | { ok: true; paths: string[]; references: Map<string, string> }
+  | { ok: false; problems: string[] } {
+  const result = verifierReferences(verifiers, files);
+  if (!result.ok) return result;
+  const references = new Map(result.files.map(({ path, text }) => [path, text]));
+  return { ok: true, paths: [...files, ...references.keys()].sort(), references };
+}
+
+/**
+ * The files `installGenerator` writes: each path below the skill folder, `/`-separated and sorted,
+ * with its bytes, the template's read from it and each verifier's reference as UTF-8. None when
+ * this build does not carry the template; a verifier `verifierReferences` refuses throws.
+ */
+export function generatorTemplate(
+  verifiers: readonly Verifier[] = VERIFIERS,
+): { readonly path: string; readonly bytes: Buffer }[] {
+  const files = templateFiles(TEMPLATE);
+  if (files.length === 0) return [];
+  const generator = generatorFiles(files, verifiers);
+  if (!generator.ok) throw new Error(generator.problems.join("\n"));
+  return generator.paths.map((path) => {
+    const reference = generator.references.get(path);
+    return {
+      path,
+      bytes: reference === undefined ? readFileSync(join(TEMPLATE, path)) : Buffer.from(reference),
+    };
+  });
 }
 
 /** Why `root` is no folder to install into (a link to a folder is one), or null when it is. */
@@ -56,17 +90,41 @@ function rootProblem(root: string): string | null {
   }
 }
 
+/** Writes each of `paths` below `target`: a reference's text, or the template file's bytes. */
+function writeFiles(
+  target: string,
+  template: string,
+  { paths, references }: { paths: readonly string[]; references: ReadonlyMap<string, string> },
+): void {
+  for (const path of paths) {
+    mkdirSync(dirname(join(target, path)), { recursive: true });
+    writeFileSync(join(target, path), references.get(path) ?? readFileSync(join(template, path)));
+  }
+}
+
 /**
- * Copies the generator skill `create-verification-skill` from `template` into
- * `<root>/.agents/skills/`. All or nothing: an existing folder, file or link of that name is
- * refused and left as it is, and a copy that fails removes what it wrote before it throws.
+ * Writes the generator skill `create-verification-skill` into `<root>/.agents/skills/`: the files
+ * of `template` and each verifier's reference as `references/<id>.md`. All or nothing: a verifier
+ * `verifierReferences` refuses, and an existing folder, file or link of that name, are refused
+ * and nothing is written, and a write that fails removes what it wrote before it throws.
  */
-export function installGenerator(root: string, template: string = TEMPLATE): GeneratorInstall {
+export function installGenerator(
+  root: string,
+  template: string = TEMPLATE,
+  verifiers: readonly Verifier[] = VERIFIERS,
+): GeneratorInstall {
   const files = templateFiles(template);
   if (!files.includes("SKILL.md")) {
     return {
       ok: false,
       refusal: `no template at ${template}: this build of aletha does not carry the generator skill; run aletha from its sources`,
+    };
+  }
+  const generator = generatorFiles(files, verifiers);
+  if (!generator.ok) {
+    return {
+      ok: false,
+      refusal: generator.problems.map((problem) => `${problem}; nothing written`).join("\n"),
     };
   }
   const problem = rootProblem(root);
@@ -83,15 +141,12 @@ export function installGenerator(root: string, template: string = TEMPLATE): Gen
     };
   }
   try {
-    for (const file of files) {
-      mkdirSync(dirname(join(target, file)), { recursive: true });
-      copyFileSync(join(template, file), join(target, file));
-    }
+    writeFiles(target, template, generator);
   } catch (error) {
     rmSync(target, { recursive: true, force: true });
     throw error;
   }
-  return { ok: true, files };
+  return { ok: true, files: generator.paths };
 }
 
 /** `verify install`'s options. */
@@ -108,7 +163,7 @@ function install(options: InstallOptions): number {
     result = { ok: false, refusal: `cannot install ${TARGET}: ${reason}` };
   }
   if (!result.ok) {
-    console.error(`verify install: ${result.refusal}`);
+    for (const line of result.refusal.split("\n")) console.error(`verify install: ${line}`);
     return 1;
   }
   console.log(`installed: ${TARGET} (${String(result.files.length)} files)`);

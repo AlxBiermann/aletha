@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 804,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A uv, Poetry and pip root with mypy.ini gets a mypy row with its build tool's command, phase exec, after the pytest row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t 'adds mypy when the root has a mypy config'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/804/P1.txt",
+      "sourceHash": "056f2d6cf450657facf640f855a88bee243728d2b488536bfedf133ecf357b9c",
+      "changeHash": "8e98e19121e7c27bd43fecec322ccbd7382b4d4b1a91a0a8c13d6695af2bcabf"
+    },
+    {
+      "id": "P2",
+      "claim": "A Python root without mypy.ini or .mypy.ini, and a non-Python root with one, get no mypy row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t 'adds no mypy row without a mypy config or a python build tool'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/804/P2.txt",
+      "sourceHash": "056f2d6cf450657facf640f855a88bee243728d2b488536bfedf133ecf357b9c",
+      "changeHash": "8e98e19121e7c27bd43fecec322ccbd7382b4d4b1a91a0a8c13d6695af2bcabf"
+    },
+    {
+      "id": "P3",
+      "claim": "init on a uv root with .mypy.ini writes the row into .aletha/gate.json, which the gate's parser accepts",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'writes the mypy row on a python root with a mypy config'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/804/P3.txt",
+      "sourceHash": "056f2d6cf450657facf640f855a88bee243728d2b488536bfedf133ecf357b9c",
+      "changeHash": "8e98e19121e7c27bd43fecec322ccbd7382b4d4b1a91a0a8c13d6695af2bcabf"
+    },
+    {
+      "id": "P4",
+      "claim": "node .agents/skills/verify-aletha/scripts/drive.mjs init exits 0",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "mypy=uv run --no-sync mypy --no-incremental \\.[\\s\\S]*mypy=python -I -m mypy --no-incremental \\.[\\s\\S]*drive init: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/804/P4.txt",
+      "sourceHash": "056f2d6cf450657facf640f855a88bee243728d2b488536bfedf133ecf357b9c",
+      "changeHash": "8e98e19121e7c27bd43fecec322ccbd7382b4d4b1a91a0a8c13d6695af2bcabf"
+    },
+    {
+      "id": "P5",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/804/P5.txt",
+      "sourceHash": "056f2d6cf450657facf640f855a88bee243728d2b488536bfedf133ecf357b9c",
+      "changeHash": "8e98e19121e7c27bd43fecec322ccbd7382b4d4b1a91a0a8c13d6695af2bcabf"
+    }
+  ]
+}

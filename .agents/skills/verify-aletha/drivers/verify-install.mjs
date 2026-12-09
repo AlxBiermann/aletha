@@ -9,6 +9,7 @@ import {
   expectExact,
   makeTempDir,
 } from "../scripts/drive.mjs";
+import { VERIFIERS } from "../../../../packages/cli/src/verify-skill/verifiers.ts";
 
 export const fixtures = ["verify-skill/app/index.html", "verify-skill/app/serve.mjs"];
 
@@ -26,19 +27,29 @@ function filesOf(dir) {
     .sort();
 }
 
-/** Fails the drive unless `<root>/<TARGET>` holds exactly the template's files, byte for byte. */
-function expectTemplate(label, root, template) {
+/** The bytes the generator's `file` holds: a bundled verifier's reference as UTF-8, else the template's. */
+function expectedBytes(file) {
+  const verifier = VERIFIERS.find(({ id }) => `references/${id}.md` === file);
+  if (verifier !== undefined) return Buffer.from(verifier.reference, "utf8");
+  return readFileSync(join(TEMPLATE, file));
+}
+
+/**
+ * Fails the drive unless `<root>/<TARGET>` holds exactly the template's files and the bundled
+ * verifiers' references (`generator`), byte for byte.
+ */
+function expectTemplate(label, root, generator) {
   console.log(`## ${label}`);
   const installed = filesOf(join(root, TARGET));
   for (const file of installed) console.log(`${TARGET}/${file}`);
-  if (installed.join("\n") !== template.join("\n")) {
+  if (installed.join("\n") !== generator.join("\n")) {
     throw new DriveFailure(
-      `${label}: expected ${template.join(", ")}, got ${installed.join(", ")}`,
+      `${label}: expected ${generator.join(", ")}, got ${installed.join(", ")}`,
     );
   }
-  for (const file of template) {
-    if (!readFileSync(join(root, TARGET, file)).equals(readFileSync(join(TEMPLATE, file)))) {
-      throw new DriveFailure(`${label}: ${file} differs from the template`);
+  for (const file of generator) {
+    if (!readFileSync(join(root, TARGET, file)).equals(expectedBytes(file))) {
+      throw new DriveFailure(`${label}: ${file} differs from the template or its verifier`);
     }
   }
   console.log("ok\n");
@@ -159,7 +170,10 @@ function driveSkillsLint(template) {
 }
 
 export default function drive() {
-  const template = filesOf(TEMPLATE);
+  const template = [
+    ...filesOf(TEMPLATE),
+    ...VERIFIERS.map(({ id }) => `references/${id}.md`),
+  ].sort();
   const root = driveInstall(template);
   driveRefusals(root, template);
   driveSkillsLint(template);
