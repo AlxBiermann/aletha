@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 877,
+  "hash": "f8aa7c0201aaaac716bc8b064571d1b3e8c17fcd98b82a6f29dbb77dd9513081",
+  "criteria": "- [ ] **P1** A list of verifiers gives one reference per verifier, sorted: `pnpm exec vitest run --config vitest.config.ts packages/core/src/verifier.test.ts -t \"lists the reference of each verifier, sorted by path\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A verifier listed twice is refused: `pnpm exec vitest run --config vitest.config.ts packages/core/src/verifier.test.ts -t \"refuses a verifier listed twice\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** A reference without its title line, or without exactly one final newline, is refused: `pnpm exec vitest run --config vitest.config.ts packages/core/src/verifier.test.ts -t \"refuses a reference without its heading\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** A reference the template already holds is refused: `pnpm exec vitest run --config vitest.config.ts packages/core/src/verifier.test.ts -t \"refuses a reference the template already holds\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** Every architecture file this ticket changes names the packages: `! grep -L '@aletha/verify-' docs/architecture/principles.md docs/architecture/packages.md docs/architecture/module-map.md docs/architecture/verify-skill.md docs/architecture/stack-packs.md` exits 0.\n- [ ] **P6** The packaging question is closed: `! grep -n '#273 decides' docs/architecture/stack-packs.md` exits 0.\n- [ ] **P7** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
