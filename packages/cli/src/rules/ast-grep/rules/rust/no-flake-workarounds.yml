@@ -1,0 +1,12 @@
+id: rust/no-flake-workarounds
+language: rust
+severity: warning
+message: >-
+  `$ATTR` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that
+  cannot run on a platform states the condition with `#[cfg_attr(<condition>, ignore)]`; a test
+  that is wrong is deleted, with the reason in the commit message.
+rule:
+  pattern: $ATTR
+  all:
+    - kind: attribute_item
+    - pattern: "#[ignore]"

@@ -1,0 +1,30 @@
+id: rust/no-flake-workarounds
+valid:
+  - |
+    #[test]
+    fn passes() {}
+  - |
+    #[test]
+    #[cfg_attr(windows, ignore)]
+    fn posix_only() {}
+  - |
+    #[test]
+    #[cfg(unix)]
+    fn unix_only() {}
+  - |
+    #[test]
+    #[should_panic]
+    fn panics() {}
+invalid:
+  - |
+    #[test]
+    #[ignore]
+    fn later() {}
+  - |
+    #[test]
+    #[ignore = "flaky on CI"]
+    fn later() {}
+  - |
+    #[ignore]
+    #[tokio::test]
+    async fn later() {}

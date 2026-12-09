@@ -8,6 +8,7 @@ import { ANY_DEPTH_FOLDERS, ROOT_ONLY_FOLDERS } from "@aletha/core";
  */
 export const LANGUAGE_EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
   python: [".py", ".py3", ".pyi", ".bzl"],
+  rust: [".rs"],
 };
 
 /** The text that makes ast-grep drop a finding on its line or the next; no flag turns that off. */

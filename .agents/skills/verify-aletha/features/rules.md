@@ -10,12 +10,19 @@ status: verified
 ## Sub-features
 
 - `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]` runs Aletha's own rules for
-  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`, Python so far) over the root
+  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`: Python and Rust) over the root
   with `ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <ignore and glob options> .`, the
   root (default: the working directory) as the scan's working directory, so the log's paths are
   relative to it. On exit 0 with a log `parseSarifResults` reads it writes the log to `--out`
   (relative to the working directory, its folder created) and prints
   `rules: <n> finding(s) in <m> file(s): <file>`.
+- Rust (`rules/rust/`, files `.rs`): `rust/no-comments` (every line, block and doc comment but
+  a run of `// SAFETY:` line comments directly before a statement whose expression or value is an
+  `unsafe` block, or before an `unsafe impl`), `rust/no-imperative-timers`
+  (`std::thread::sleep`, `thread::sleep`, `tokio::time::sleep` and a `sleep` the file imports from
+  either, aliases included; `tokio::time::timeout` passes), `rust/no-flake-workarounds`
+  (`#[ignore]` and `#[ignore = "…"]`; `#[cfg_attr(<condition>, ignore)]` passes). A
+  `// ast-grep-ignore` counts as `ast-grep/suppression` as in Python.
 - The log is what `aletha ratchet update|check --sarif <file>` judges: rule ids read
   `ast-grep/<language>/<rule>`, and `ast-grep/suppression` for each `ast-grep-ignore`.
 - Files: no ignore file hides one (`--no-ignore vcs|dot|exclude|global|parent`: no `.gitignore`,
@@ -69,7 +76,11 @@ copy, after `time.sleep(1)` is appended to `timers.py`, `rules` again and
 `timers.py: ast-grep/python/no-imperative-timers 6 > 5 allowed`; `--ast-grep` pointing at a script
 that exits 2 gives exit 1, its stderr, and no `--out` file. In the second, after
 `time.sleep(1)  # ast-grep-ignore` is appended, `rules` reports 19 findings and `ratchet check`
-exits 1 with `timers.py: ast-grep/suppression 1 > 0 allowed`.
+exits 1 with `timers.py: ast-grep/suppression 1 > 0 allowed`. On a copy of `fixtures/rules/rust/`:
+`rules` prints `rules: 11 finding(s) in 3 file(s): rules.sarif`, the baseline counts
+`ast-grep/rust/no-imperative-timers` in `timers.rs`; a sixth `thread::sleep` makes `ratchet check`
+exit 1 with `timers.rs: ast-grep/rust/no-imperative-timers 6 > 5 allowed`; one more behind
+`// ast-grep-ignore` gives 13 findings and adds `timers.rs: ast-grep/suppression 1 > 0 allowed`.
 
 ## Gotchas
 
