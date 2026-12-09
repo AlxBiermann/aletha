@@ -1,0 +1,165 @@
+# Local mode (H-4, H-5, J5)
+
+The owner's requirement of 2026-12-09 (#918): Aletha runs for one developer without GitHub and
+without a file in the repository. The developer puts requirements in; an agent grooms, implements
+and verifies them on that machine; nobody else in the project lives the workflow. This file holds
+the decisions the tickets of #918 build on. Each ticket adds its line to "Built so far"; a section
+describes the target until its line is there.
+
+## What it is for, and what not
+
+- **For:** one developer in a repository whose team has not adopted Aletha. `aletha init --local`
+  sets the repository up without changing its work tree or its `.git` folder; `aletha task`
+  carries a requirement to a verified local branch; `aletha task pr` optionally opens a draft pull
+  request with the proofs and is the only command of the flow that goes online.
+- **Not in local mode,** each staying as it is in a tracked setup:
+
+| Command                                                            | Why not                                                                                               |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `aletha level`                                                     | Reads committed history and GitHub signals; a level is earned by the team's repository, not one user. |
+| `aletha metrics`                                                   | Reads committed history and a GitHub snapshot.                                                        |
+| `aletha correct collect`, `aletha correct fetch`                   | Read committed history (`collect`) or GitHub (`fetch`).                                               |
+| `aletha map drift`                                                 | Reads which maps changed with the code from a git diff; in local mode the maps are not in git.        |
+| `aletha gate publish`, `workflow`, `codeowners`, `protected-paths` | Write to GitHub or describe files GitHub enforces (check runs, workflow, `CODEOWNERS`, ruleset).      |
+| `aletha ratchet check --base`                                      | Reads the baseline of the base commit from git; the local baseline is not committed.                  |
+
+## The local folder
+
+- **Where.** `<home>/<key>/`. `<home>` is `ALETHA_HOME` (must be an absolute path) or `~/.aletha`.
+- **Key.** `<name>-<8 hex>`: `<name>` is the folder name of the main work tree (the parent of the
+  git common dir when that is named `.git`, else the common dir's name without a trailing `.git`),
+  characters outside `A-Za-z0-9._-` replaced by `-`; the hex digits are the first 8 of the sha256
+  of the real path of the git common dir (`git rev-parse --git-common-dir`). So the key is stable
+  across work trees and moves with neither a rename of a linked work tree nor a branch switch.
+- **Shared.** All work trees of a repository share the folder, and so its policy, gate, task store
+  and stop state.
+- **Layout.** Every file has the repo-relative path it has in a tracked setup, so no schema changes
+  (a transcript in `evidence.json` stays `.aletha/evidence/<N>/P1.txt`):
+
+| Path in the local folder    | What                                                     |
+| --------------------------- | -------------------------------------------------------- |
+| `.aletha/policy.json`       | The policy (`tracker.adapter: "local"`, `base`)          |
+| `.aletha/gate.json`         | The gate config the local judge reads                    |
+| `.aletha/corrections.jsonl` | The correction queue                                     |
+| `.aletha/baseline.json`     | The ratchet baseline                                     |
+| `.aletha/evidence/<N>/`     | A task's frozen criteria, proofs, transcripts and review |
+| `.aletha/.cache/`           | Stop state, blocked markers, locks, pages, drive output  |
+| `.aletha/tasks/`            | The task store                                           |
+| `.agents/skills/`           | The repository's skills                                  |
+| `eslint.config.ratchet.mjs` | The ratchet's ESLint config                              |
+
+`aletha local path` prints the folder of the current repository (exit 0) or says why there is
+none (exit 1); it writes nothing.
+
+## The state root
+
+One function (`stateRoot`) decides where a work tree's Aletha files are; every command that reads
+or writes them goes through it instead of joining a repo-relative constant to the git top level.
+
+| Work tree holds `.aletha/policy.json` | Local folder holds `.aletha/policy.json` | State root   |
+| ------------------------------------- | ---------------------------------------- | ------------ |
+| yes                                   | any                                      | work tree    |
+| no                                    | yes                                      | local folder |
+| no                                    | no                                       | work tree    |
+
+Only the file's presence counts, not whether it parses. Repo files win: a repository with tracked
+Aletha files behaves exactly as before local mode, byte for byte. What a command measures (branch,
+change key, a proof's working directory, the files a check judges) stays the work tree's.
+
+## Policy
+
+- `tracker.adapter: "local"` names the product's task store (`.aletha/tasks/`) and makes `board`
+  optional; a `board` that is present is checked as before (it can name the GitHub repository for
+  `aletha task pr`). Without the local tracker `board` stays required. Both readers
+  (`parsePolicy` and Stage 0's `validatePolicy`) are pinned by `fixtures/policy/cases/`.
+- `base`: a full ref name (`refs/…`), default `refs/remotes/origin/main`. A task branch starts
+  from it and the change key, the stop hook and `gate run --changed` measure against it. A
+  repository without a remote sets `refs/heads/<branch>`.
+- This repo's `tools/ticket.mjs` refuses the local tracker: it stays on GitHub.
+
+## Gate
+
+In local mode the judge is the local folder and the judged tree is the work tree: the split
+`aletha gate run --root` already has ([gate-runner.md](gate-runner.md)). A `gate run` without
+`--root` and `--config`, in a work tree whose state root is its local folder, reads the local
+folder's `.aletha/gate.json`, runs every check in the work tree's top level, and sets
+`ALETHA_GATE_JUDGE` (local folder) and `ALETHA_GATE_ROOT` (work tree). `--fix` is allowed there; its
+refusal with `--root` stays for an explicit `--root`, a judge that must not write the tree it judges. The built-ins read the
+state root: `aletha/corrections` its queue, `aletha/skills` its skills, `aletha/map-lint` the maps
+of its `verify-*` skills, `aletha/evidence` its bundle. `aletha/map-drift` is red in local mode
+with its reason (above).
+
+## Hooks
+
+The repository gets no hook file, so the hooks live in the harness's user-level files and run in
+every session on the machine:
+
+- `aletha hook stop --harness <name> --local` and `aletha hook edit --harness <name> --local`.
+- With `--local` the hook gates only a repository whose state root is its local folder. It lets
+  the session end silently (the harness's allow verdict, nothing on stderr) outside a git work
+  tree, in a work tree that holds `.aletha/policy.json` (its own project-level hook gates it), and
+  in a repository without a local folder.
+- Otherwise it judges as `hook stop` does, every file it reads or writes under the local folder:
+  policy, gate config, `.aletha/.cache/stop-state.json`, the marker `.aletha/.cache/blocked-<N>`,
+  the usage file. Since work trees share the folder, a session in a second work tree counts as a
+  new session, as a saved state with another session id does.
+- Without `--local` both commands behave as before.
+
+## Skills
+
+- The repository's skills (`create-verification-skill`, `verify-<app>`, `groom-task`,
+  `work-task`, `review-task`) live in `<local folder>/.agents/skills/`; `aletha verify` and
+  `aletha skills lint` default to the state root's skills.
+- One pointer skill `aletha-local` at user level, in the harness's skills folder: run
+  `aletha local path`; exit 1 means the repository is not in local mode; otherwise read
+  `<path>/.agents/skills/<name>/SKILL.md`.
+- Nothing is committed; a feature map's `covers` globs are paths of the work tree as always.
+
+## Tasks
+
+A task is two files under `.aletha/tasks/`:
+
+- `<N>.md`: a first line `# <title>`, then the sections `## Goal`, `## Proof criteria`, `## Scope`,
+  `## Blocked by`, `## Playbook`, with the grammar of this repo's ticket lint (no `## PRD`, no
+  `## Related`). The user's and the agent's to edit.
+- `<N>.json`: `schema`, `id`, `status` (`Backlog`, `Ready`, `In progress`, `Done`), `priority`,
+  `size`, `parent`, `needsHuman`, `question`, `branch`, `createdAt`. Written only by the CLI.
+
+A `Backlog` task is a requirement to groom. `<N>` is the number of the branch
+`<branchPrefix><N>-<slug>`, so evidence, stop gate and usage work unchanged. Commands:
+
+- `aletha task new <file.md>`: files a requirement (`Backlog`) or a linted task (`--status Ready`), prints `#<N>`.
+- `aletha task list`: one line per task with status, priority, size and title.
+- `aletha task show <N>`: fields, the path of `<N>.md`, the body.
+- `aletha task set <N>`: changes status (`Backlog`, `Ready`), priority or size; `Ready` is linted and answers a block.
+- `aletha task next`: one decision: continue, start, groom or nothing, plus the tasks waiting for the human.
+- `aletha task start <N>`: freezes the criteria into `.aletha/evidence/<N>/criteria.json`, creates the branch from `base`, marks it `In progress`; resumes one that is.
+- `aletha task done`: clean tree, frozen criteria, a proof per criterion, every proof re-run, the whole gate green; then `Done`. The branch stays local and unmerged.
+- `aletha task block <N> "<question>"`: writes the blocked marker, moves the task to `Backlog` with `needsHuman`, so the stop hook lets the session end.
+- `aletha task pr`: pushes a `Done` branch and opens (or updates) a draft pull request with goal, criteria, proofs and review; the only command of the flow that goes online.
+
+## Review
+
+`aletha review hash` prints the branch's change key; `aletha review check` brings this repo's
+`review.json` rule ([review.md](review.md)) into the product: off a task branch or for a
+Markdown-only change it is not required, otherwise `.aletha/evidence/<N>/review.json` under the
+state root must parse and match the change key now. The built-in `aletha/review` runs it, and the
+local gate config holds its row, so `aletha task done` requires a current review for a change
+beyond Markdown. The skill `review-task` has a second agent review the diff; the writing session
+never reviews itself.
+
+## What local mode does not enforce
+
+- **No clean-checkout re-run.** Proofs re-run in the author's work tree with `aletha task done`, not
+  on a fresh checkout in CI.
+- **No protected paths.** Nothing outside the session holds a code-owner approval; the policy's
+  `protectedPaths` have no enforcer.
+- **The agent can change its own gate.** An agent that may write the local folder can edit the
+  policy, gate config and records that judge it (PRD principle 7 is not enforced).
+- **Sandboxes.** A harness sandbox that confines writes to the work tree must allow the local
+  folder (`ALETHA_HOME` or `~/.aletha`): `aletha evidence run` and `aletha task` write there.
+- **No level, no metrics, no auto-merge.** They start when the team adopts Aletha in the repository.
+
+## Built so far
+
+Each ticket of #918 adds its line here.

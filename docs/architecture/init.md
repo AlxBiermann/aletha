@@ -100,8 +100,8 @@ cursor` on a repository set up for `claude` records both), and the `repo` the ru
 the recorded one. Its `files` keep every earlier entry and add `{written: h, rendered: h}` (`h` =
 `sha256:` and the hex SHA-256 of the bytes, hashed with `node:crypto`) for each path of the
 templated kind the run creates: each file of the generator skill
-(`.agents/skills/create-verification-skill/<file>`, read through `generatorTemplate`, the template
-`installGenerator` copies), `.aletha/policy.json`, `.aletha/gate.json`,
+(`.agents/skills/create-verification-skill/<file>`, read through `generatorTemplate`, the files
+`installGenerator` writes), `.aletha/policy.json`, `.aletha/gate.json`,
 `eslint.config.ratchet.mjs`, `.github/workflows/aletha.yml` and `AGENTS.md`. A kept file gets no
 entry, so a repository set up before #743 gets a manifest with its inputs and no file entries on
 its next run. Not recorded: the hook files (every run merges them again), `.claude/skills`,

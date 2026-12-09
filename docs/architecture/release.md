@@ -10,7 +10,8 @@
   failed build writes nothing. The CLI package holds:
   - `aletha.mjs`, the bin: the CLI bundle built as `pnpm promote` builds
     `tools/vendor/aletha.mjs` ([promote.md](promote.md)), through the same `buildBundle` with the
-    same entry and tsconfig (`CLI_BUNDLE` of `tools/promote.mjs`). `@aletha/core`, `commander` and
+    same entry and tsconfig (`CLI_BUNDLE` of `tools/promote.mjs`). `@aletha/core`, the verifier
+    packages (`@aletha/verify-<stack>`, whose references the generator gets), `commander` and
     `zod` are inlined, so the package has no dependencies; the bundle passes the same guard, which
     refuses a load of anything but a Node builtin and the one admitted import. Its second line,
     after the shebang, keeps promote's banner, which ends ``Verify: `pnpm promote --check`.``, on

@@ -2,6 +2,7 @@
 covers:
   - "packages/cli/src/verify-skill/install*"
   - "packages/cli/src/verify-skill/template/create-verification-skill/**"
+  - "packages/verify-*/src/**"
 last_verified: 2026-12-09
 status: verified
 ---
@@ -18,17 +19,18 @@ status: verified
   parent folders are created; other skills in `.agents/skills/` stay as they are.
 - The files are the regular files of the template folder
   `packages/cli/src/verify-skill/template/create-verification-skill/`, copied byte for byte:
-  `SKILL.md`, `references/web.md`, `references/no-driver.md`, `references/next.md` (#373: what
-  differs for Next.js; #507: a state equal to the server's default, such as a box left unchecked
-  after a reload, is asserted after an action only the browser's code answers),
+  `SKILL.md`, `references/web.md`, `references/no-driver.md`,
   `references/electron.md` (#374: what differs for Electron, which `launch`
   starts with a debugging port and every driver attaches to) and every reference file a later
   ticket adds there. Dotfiles and links in the template are not copied.
 - The references come from two places (#879): the template folder, and the verifier packages
-  the CLI bundles (`VERIFIERS` in `packages/cli/src/verify-skill/verifiers.ts`, empty until
-  #880), each verifier's `reference` written as `references/<id>.md` in UTF-8 and counted in the
-  `installed:` line. A verifier `verifierReferences` refuses (its reference also a template file,
-  listed twice, or failing the schema) is refused with one
+  the CLI bundles (`VERIFIERS` in `packages/cli/src/verify-skill/verifiers.ts`), each verifier's
+  `reference` written as `references/<id>.md` in UTF-8 and counted in the `installed:` line.
+  `references/next.md` comes from `@aletha/verify-next` (#880; `packages/verify-next/`, the text
+  the template held before, byte for byte: #373, what differs for Next.js; #507, a state equal
+  to the server's default, such as a box left unchecked after a reload, is asserted after an
+  action only the browser's code answers). A verifier `verifierReferences` refuses (its
+  reference also a template file, listed twice, or failing the schema) is refused with one
   `verify install: <problem>; nothing written` line per problem, exit 1, after the missing
   template and before the root is checked. `aletha init` and `aletha update` read the same list
   through `generatorTemplate()`.

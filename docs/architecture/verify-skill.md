@@ -412,11 +412,12 @@ it cannot drive (the skill is written, `launch` or each driver fails with the re
 stays a draft),
 and `references/<framework>.md` when the folder holds one for the framework the interview found.
 How a session is attached to a desktop app is in that framework's reference; while the folder
-holds none for it, the app is a surface without a driver. Until #879 and #880 land, a framework
-reference is a template file (#373 `references/next.md`, #374 `references/electron.md`), added
-without editing `SKILL.md`, and `verify install` copies whatever the template folder holds: its
-tests and the `verify-install` drive take the file count from the folder. After them, the
-framework references come from the verifier packages (see below).
+holds none for it, the app is a surface without a driver. A framework reference comes from a
+verifier package (see below): #373's `references/next.md` from `@aletha/verify-next` (#880).
+Until #882 lands, `references/electron.md` (#374) is still a template file, added without
+editing `SKILL.md`; `verify install` copies whatever the template folder holds and adds each
+verifier's reference: its tests and the `verify-install` drive take the file count from the
+folder and `VERIFIERS`.
 
 ## Verifier packages (#273)
 

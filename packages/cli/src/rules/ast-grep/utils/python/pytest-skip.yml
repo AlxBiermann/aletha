@@ -1,0 +1,66 @@
+id: python/pytest-skip
+language: python
+rule:
+  any:
+    - kind: attribute
+      all:
+        - has: { field: attribute, regex: "^(skip|xfail)$" }
+        - has:
+            field: object
+            kind: identifier
+            any:
+              - regex: "^pytest$"
+              - all:
+                  - pattern: $PYTEST_SKIP_MODULE
+                  - inside:
+                      kind: module
+                      stopBy: end
+                      has:
+                        stopBy: end
+                        kind: aliased_import
+                        all:
+                          - inside: { kind: import_statement }
+                          - has: { field: name, regex: "^pytest$" }
+                          - has: { field: alias, pattern: $PYTEST_SKIP_MODULE }
+    - kind: identifier
+      not:
+        any:
+          - inside: { kind: import_from_statement, stopBy: end }
+          - inside: { kind: import_statement, stopBy: end }
+          - inside: { kind: attribute, field: attribute }
+          - inside: { kind: keyword_argument, field: name }
+      any:
+        - all:
+            - pattern: $PYTEST_SKIP_NAME
+            - inside:
+                kind: module
+                stopBy: end
+                has:
+                  stopBy: end
+                  kind: import_from_statement
+                  all:
+                    - has: { field: module_name, regex: "^pytest$" }
+                    - any:
+                        - has:
+                            {
+                              kind: dotted_name,
+                              not: { nthChild: 1 },
+                              regex: "^(skip|xfail)$",
+                              pattern: $PYTEST_SKIP_NAME,
+                            }
+                        - has:
+                            kind: aliased_import
+                            all:
+                              - has: { field: name, regex: "^(skip|xfail)$" }
+                              - has: { field: alias, pattern: $PYTEST_SKIP_NAME }
+        - all:
+            - regex: "^(skip|xfail)$"
+            - inside:
+                kind: module
+                stopBy: end
+                has:
+                  stopBy: end
+                  kind: import_from_statement
+                  all:
+                    - has: { field: module_name, regex: "^pytest$" }
+                    - has: { kind: wildcard_import }
