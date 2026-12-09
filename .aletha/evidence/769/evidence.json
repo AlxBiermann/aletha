@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 769,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A new swallowed catch turns the ratchet red with the rule's fix",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"export function probe(text) {\\n  try {\\n    return JSON.parse(text);\\n  } catch {\\n    return null;\\n  }\\n}\\n\" > packages/core/src/probe.ts && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "^packages/core/src/probe\\.ts: aletha/no-swallowed-catch 1 > 0 allowed$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/769/P1.txt",
+      "sourceHash": "82956b4d63491c634662be4c74cf164fa21cf9605382ddb6fefc7f621bca5462",
+      "changeHash": "fcb0cb42b6ff4fbceacbf5232c45d59c6b0159a3c6e0daefdeb47c7c55e96552"
+    },
+    {
+      "id": "P2",
+      "claim": "A catch that rethrows what it does not expect passes the ratchet",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"export function probe(text) {\\n  try {\\n    return JSON.parse(text);\\n  } catch (error) {\\n    if (!(error instanceof SyntaxError)) throw error;\\n    return null;\\n  }\\n}\\n\" > packages/core/src/probe.ts && pnpm gate --only ratchet'",
+      "expectExit": 0,
+      "expectOutput": "^✔ ratchet$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/769/P2.txt",
+      "sourceHash": "82956b4d63491c634662be4c74cf164fa21cf9605382ddb6fefc7f621bca5462",
+      "changeHash": "fcb0cb42b6ff4fbceacbf5232c45d59c6b0159a3c6e0daefdeb47c7c55e96552"
+    },
+    {
+      "id": "P3",
+      "claim": "The baseline holds the admitted counts in source files only",
+      "command": "jq -e '[.counts | to_entries[] | select(.value[\"aletha/no-swallowed-catch\"]) | .key] | length > 0 and all(test(\"\\\\.test\\\\.(ts|mjs)$\") | not)' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/769/P3.txt",
+      "sourceHash": "82956b4d63491c634662be4c74cf164fa21cf9605382ddb6fefc7f621bca5462",
+      "changeHash": "fcb0cb42b6ff4fbceacbf5232c45d59c6b0159a3c6e0daefdeb47c7c55e96552"
+    },
+    {
+      "id": "P4",
+      "claim": "The config no longer holds the rule off",
+      "command": "grep -c -F 'no-swallowed-catch' eslint.config.ratchet.js",
+      "expectExit": 1,
+      "expectOutput": "^0$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/769/P4.txt",
+      "sourceHash": "82956b4d63491c634662be4c74cf164fa21cf9605382ddb6fefc7f621bca5462",
+      "changeHash": "fcb0cb42b6ff4fbceacbf5232c45d59c6b0159a3c6e0daefdeb47c7c55e96552"
+    }
+  ]
+}
