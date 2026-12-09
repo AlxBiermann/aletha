@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 871,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Stage 0 leaves receipts out and still counts the rest of .delos/",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/source-hash.test.mjs -t 'excludes .delos/receipts/'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/871/P1.txt",
+      "sourceHash": "5a1c69acc2104f02d0f49ea275afc61d00da4ad0de52802d76a146e35935e6ae",
+      "changeHash": "186f5d3af89a94ed31ed96fa9b88734a0a88841c97748806d59e8911ab38f425"
+    },
+    {
+      "id": "P2",
+      "claim": "Product and Stage 0 agree on a branch with a receipt",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/change-key.test.ts -t 'leaves out .delos/receipts/'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/871/P2.txt",
+      "sourceHash": "5a1c69acc2104f02d0f49ea275afc61d00da4ad0de52802d76a146e35935e6ae",
+      "changeHash": "186f5d3af89a94ed31ed96fa9b88734a0a88841c97748806d59e8911ab38f425"
+    }
+  ]
+}
