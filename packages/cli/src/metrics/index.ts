@@ -1,4 +1,9 @@
-import { DEFAULT_API_URL, GITHUB_SNAPSHOT_PATH } from "@aletha/core";
+import {
+  DEFAULT_API_URL,
+  GITHUB_SNAPSHOT_PATH,
+  SUMMARY_SCHEMAS,
+  SUMMARY_SCHEMA_LATEST,
+} from "@aletha/core";
 import { Command, Option } from "commander";
 import { CHANGES_FORMATS, runChanges } from "./changes.ts";
 import type { ChangesOptions } from "./changes.ts";
@@ -16,7 +21,7 @@ export { readSummary } from "./summary.ts";
 
 /**
  * `aletha metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>]
- * [--min-sample <n>] [--github <file>] [--format …]`.
+ * [--min-sample <n>] [--github <file>] [--format …] [--schema <n>]`.
  */
 function summaryCommand(): Command {
   return new Command("summary")
@@ -38,6 +43,10 @@ function summaryCommand(): Command {
     )
     .addOption(
       new Option("--format <format>", "output format").choices(SUMMARY_FORMATS).default("text"),
+    )
+    .option(
+      "--schema <n>",
+      `JSON schema to write, ${SUMMARY_SCHEMAS.map(({ schema }) => String(schema)).join(" or ")} (default: the latest, ${String(SUMMARY_SCHEMA_LATEST)}); --format json only`,
     )
     .action((options: SummaryOptions) => {
       process.exitCode = runSummary(options);

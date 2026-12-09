@@ -4,6 +4,7 @@ import {
   summaryCsv,
   summaryJson,
   summaryRows,
+  summarySchema,
   summarySpec,
   summaryText,
 } from "@aletha/core";
@@ -25,6 +26,8 @@ export interface SummaryOptions {
   readonly minSample: string;
   readonly github?: string;
   readonly format: (typeof SUMMARY_FORMATS)[number];
+  /** The JSON schema to write, as typed; `--format json` only. */
+  readonly schema?: string;
 }
 
 /**
@@ -66,10 +69,31 @@ export function readSummary(
   return { sha, spec, rows: summaryRows(changes, spec, snapshot?.ci ?? null), snapshot };
 }
 
-/** The output of `summary` in `format`; text starts with the snapshot's line. */
-function render({ sha, spec, rows, snapshot }: Summary, format: SummaryOptions["format"]): string {
+/**
+ * The JSON schema `--schema` pins (undefined without it), checked before git is read; a
+ * `MetricsFailure` for a schema not in `SUMMARY_SCHEMAS` or a format other than JSON.
+ */
+function pinnedSchema({ schema, format }: SummaryOptions): number | undefined {
+  if (schema === undefined) return undefined;
+  if (format !== "json") {
+    throw new MetricsFailure([`${COMMAND}: --schema applies to --format json only`]);
+  }
+  try {
+    return summarySchema(schema);
+  } catch (error) {
+    if (!(error instanceof MetricsError)) throw error;
+    throw new MetricsFailure([`${COMMAND}: ${error.message}`]);
+  }
+}
+
+/** The output of `summary` in `format`, JSON in `schema`; text starts with the snapshot's line. */
+function render(
+  { sha, spec, rows, snapshot }: Summary,
+  format: SummaryOptions["format"],
+  schema: number | undefined,
+): string {
   if (format === "csv") return summaryCsv(rows);
-  if (format === "json") return summaryJson(sha, spec, rows);
+  if (format === "json") return summaryJson(sha, spec, rows, schema);
   const text = summaryText(rows, spec, snapshot?.ci ?? null);
   return snapshot === null ? text : `${snapshot.line}\n\n${text}`;
 }
@@ -84,8 +108,9 @@ export function runSummary(options: SummaryOptions, cwd = process.cwd()): number
     minSample: options.minSample,
   };
   try {
+    const schema = pinnedSchema(options);
     const summary = readSummary(options.ref, input, cwd, options.github ?? null);
-    process.stdout.write(render(summary, options.format));
+    process.stdout.write(render(summary, options.format, schema));
     return 0;
   } catch (error) {
     if (!(error instanceof MetricsFailure)) throw error;
