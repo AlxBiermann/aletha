@@ -18,7 +18,7 @@ none
 - P1 has no rejecting case: with its load (4 rounds of 8 copies next to one `yes` per CPU), the test also passed 32 of 32 before the fix, and on Linux, where CI runs it, inotify has no such gap. It shows that the test still passes under load, not that the fix works. The evidence for the fix is the heavier reproduction below, run by hand on macOS.
 - Reproduction before the fix, on this Mac (10 cores): 16 copies of the test ran at once next to 20 `yes > /dev/null` processes, with a 30 s test timeout. 2 of 96 runs hung to the timeout, then 5 of 128 with a stage log. All 5 stuck runs had written `release`, and none had `temp-dir.txt`, so the app's `launch()` never saw the release. A plain script that writes a file right after `fs.watch()`, run in 40 processes at once, missed the event in 7 of 40.
 - After the fix, the same load ran 128 times with 0 failures.
-- To run it again, in a checkout of `origin/main` before this PR (before the fix) or of this branch (after it), run this script, the one used for both numbers, as `bash loop.sh 8 16 20` (8 rounds of 16 copies at once, next to 20 `yes` processes):
+- To run it again, in a checkout of `origin/main` before this PR (before the fix) or of this branch (after it), run this script, the one used for every count above. It ran as `bash loop.sh 6 16 20` for the 2 of 96 (6 rounds of 16 copies at once, next to 20 `yes` processes) and as `bash loop.sh 8 16 20` for the 5 of 128 and the 128 after the fix (8 rounds):
 
   ```sh
   rounds=$1; par=$2; burn=$3
