@@ -109,6 +109,7 @@ every session on the machine:
   as `gate run` without `--config` does in local mode: the local folder judges the work tree
   (`--changed` against the local policy's `base`). Since work trees share the folder, a session in
   a second work tree counts as a new session, as a saved state with another session id does.
+  `aletha hook start` has no `--local`, so a session that changed nothing is gated like any other.
 - A relative `ALETHA_HOME` leaves open whether there is a local folder: the stop goes through with
   one stderr line naming it, and the edit hook names it on stderr. `--local` excludes `--config`.
 - Without `--local` both commands behave as before.

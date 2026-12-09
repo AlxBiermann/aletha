@@ -255,7 +255,7 @@ function untouched(sides: Sides, session: string | undefined, env: NodeJS.Proces
  * branch passes. `ticket`: the checked-out ticket, where its token usage goes (`recordUsage`) and
  * whose rounds file a judged stop adds to (`recordRound`), null off a ticket branch and for an
  * untouched session, which did not work on the ticket. The fingerprint is taken before anything
- * is recorded: the usage and rounds files are in the work tree.
+ * is recorded: the usage and rounds files are under the state root, in a tracked setup the work tree.
  */
 async function judge(
   sides: Sides,

@@ -122,7 +122,7 @@ describe("hook stop --local: a repository with a local folder", SPAWNS, () => {
       expect(git(tree, "status", "--porcelain")).toBe("");
     });
 
-    it(`${harness}: local folder: the base branch and a green row let the session end`, async () => {
+    it(`${harness}: local folder: main, no ticket branch, and a green row of the local folder on a ticket branch let the session end`, async () => {
       const { tree, folder, env } = localRepo(`base-${harness}`, "red.json", "main");
       const allow = CODECS[harness].render({ block: false });
       expect(await stop(harness, tree, env)).toEqual({ stdout: allow, stderr: "" });

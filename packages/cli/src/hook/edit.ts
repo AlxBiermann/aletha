@@ -1,4 +1,4 @@
-import { isAbsolute, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { GATE_CONFIG_PATH, hasEdit } from "@aletha/core";
 import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
 import { hookObject } from "./codecs.ts";
@@ -174,14 +174,16 @@ async function editContext(
   folder: string | undefined,
 ): Promise<string | null> {
   const cwd = options.cwd ?? process.cwd();
-  const configPath = folder === undefined ? (options.config ?? GATE_CONFIG_PATH) : undefined;
-  if (!readGateConfig(configPath ?? GATE_CONFIG_PATH, folder ?? cwd).checks.some(hasEdit)) {
-    return null;
-  }
+  const config =
+    folder === undefined ? (options.config ?? GATE_CONFIG_PATH) : join(folder, GATE_CONFIG_PATH);
+  if (!readGateConfig(config, cwd).checks.some(hasEdit)) return null;
   const budgetSeconds = options.budgetSeconds ?? EDIT_BUDGET_SECONDS;
   const env = options.env === undefined ? {} : { env: options.env };
   const run = { cwd, edited, budgetSeconds, ...env };
-  const { report, green, outOfBudget } = await runner(configPath, run);
+  const { report, green, outOfBudget } = await runner(
+    folder === undefined ? config : undefined,
+    run,
+  );
   return green ? null : contextOf(report, outOfBudget);
 }
 

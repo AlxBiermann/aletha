@@ -795,7 +795,7 @@ function driveLocal(dir) {
   const local = { dir, stdin: FRESH, env };
   expectHook({
     ...local,
-    label: "--local, base branch: the session may stop",
+    label: "--local, main (no ticket branch): the session may stop",
     args: ["--harness", "claude", "--local"],
     out: "",
     err: /^$/,

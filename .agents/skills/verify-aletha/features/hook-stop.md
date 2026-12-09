@@ -116,8 +116,9 @@ status: verified
 local folder is unknown, so the stop goes through ungated` on stderr. Otherwise it judges as
   without `--local`, every file under the local folder: the policy (branch prefix, `usage`,
   `base`; a bad one is named by its absolute path), the stop state, the blocked marker (the
-  default next and hand-over steps name its absolute path), the session-start record, the usage
-  and the rounds file. The gate runs without a config path in the work tree's top level, so
+  default next and hand-over steps name its absolute path), the usage and the rounds file. The
+  session-start record is read there too, but `aletha hook start` has no `--local` and writes it
+  in the work tree, so a session that changed nothing is not exempted in local mode. The gate runs without a config path in the work tree's top level, so
   `runGate` judges it with the local folder's `.aletha/gate.json` and the local folder as judge
   (feature map `gate-run`). `--local` with `--config` is a commander usage error (exit 1). All
   work trees of a repository share the local folder and so the stop state: a session in a second
