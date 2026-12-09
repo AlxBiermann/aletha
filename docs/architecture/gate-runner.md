@@ -31,7 +31,9 @@
   `refs/remotes/origin/main` (`DEFAULT_BASE`); the built-in `aletha/map-drift` takes the same
   default behind the run's `--base` and its row's `base` (#923). A policy file that is there and
   cannot be read is refused before a check runs, when its `base` is needed; a missing one is no
-  problem. `aletha hook stop` hands the policy's `base` to its run unless `--base` is given.
+  problem. `aletha hook stop` runs the gate with the work tree as judge and passes only its own
+  `--base`, so it measures from the work tree's policy `base` the same way, and a map-drift row's
+  own `base` stays ahead of the policy's.
 - **Check times in the report.** `aletha gate run --durations` ends each check's line with its
   seconds as Stage 0's `pnpm gate --durations` does (`✔ test (149.2 s)`; a skipped check and one
   the budget left unrun show `(0.0 s)`), so `gate-exec`'s log keeps its per-check times when

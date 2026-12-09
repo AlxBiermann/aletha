@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -883,16 +884,21 @@ describe("hook stop: policy base", () => {
     return dir;
   }
 
-  it("hands the policy base to gate run --changed, and --base over it", async () => {
-    const bases: (string | undefined)[] = [];
-    const recording: GateRunner = (_config, options) => {
-      bases.push(options?.base);
-      return red(_config, options);
+  it("leaves the policy base to gate run in the work tree, so a map-drift row's base stays ahead", async () => {
+    const runs: { cwd: string | undefined; base: string | undefined }[] = [];
+    const recording: GateRunner = (config, options) => {
+      runs.push({ cwd: options?.cwd, base: options?.base });
+      return red(config, options);
     };
-    await stop(trunkRepo("refs/heads/trunk"), FRESH, recording);
-    await stop(trunkRepo("refs/heads/trunk"), FRESH, recording, { base: "HEAD" });
-    await stop(trunkRepo(null), FRESH, recording);
-    expect(bases).toEqual(["refs/heads/trunk", "HEAD", undefined]);
+    const dir = trunkRepo("refs/heads/trunk");
+    const top = realpathSync(dir);
+    await stop(dir, FRESH, recording);
+    await stop(dir, FRESH, recording, { base: "HEAD" });
+    // The work tree is the judge whose policy `runGate` reads; only `--base` is passed on.
+    expect(runs).toEqual([
+      { cwd: top, base: undefined },
+      { cwd: top, base: "HEAD" },
+    ]);
   });
 
   it("lists the files changed since the policy base without a remote", SLOW, async () => {

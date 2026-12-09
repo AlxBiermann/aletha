@@ -250,9 +250,9 @@ function worktreeSides(root: string, paths: readonly string[]): Map<string, Chan
 
 /**
  * The change key of the branch checked out at `root`: each file it changes against its merge base
- * with `ref` (default `DEFAULT_BASE`, origin/main), as the working tree holds it (untracked files included, whatever the index
- * says), hashed by `changeKey` of `@aletha/core`. Equal to `changeKey(root)` of Stage 0's
- * `tools/lib/change-key.mjs`.
+ * with `ref` (default `DEFAULT_BASE`, origin/main), as the working tree holds it (untracked files
+ * included, whatever the index says), hashed by `changeKey` of `@aletha/core`. Equal to
+ * `changeKey(root)` of Stage 0's `tools/lib/change-key.mjs`.
  */
 export function branchChangeKey(root: string, ref: string = DEFAULT_BASE): string {
   const base = mergeBase(root, ref);
