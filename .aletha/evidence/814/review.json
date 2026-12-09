@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 814,
+  "reviewer": "omp task Review814",
+  "changedHash": "d8bb727e88b9713bf2de5c8e8e264c052d6ff3de697d90c95c1500bd30241461",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/ast-grep/rules/rust/no-flake-workarounds.yml",
+      "line": 12,
+      "summary": "`#[cfg_attr(test, ignore)]` passes as an allowed platform condition, but `test` is always set when tests compile, so it turns a test off as completely as `#[ignore]` (I ran it on 0.51.3 and nothing was reported); report a `cfg_attr` whose condition is `test` (or `all()`), or at least list `test` next to `all()` in the out-of-reach column.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/stack-packs.md",
+      "line": 129,
+      "summary": "The no-comments out-of-reach list names only `f(unsafe { … })`, but my probes show a `// SAFETY:` is also reported above `x = unsafe { … };`, `return unsafe { … };` and an attribute between the comment and an `unsafe impl` (`#[allow(x)]`); list these cases too, or say \"an `unsafe` block that is not the statement's direct child, or a comment above an attribute\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/stack-packs.md",
+      "line": 129,
+      "summary": "The doc says \"a run of `//` line comments whose first starts `// SAFETY:`\", but the rule (`follows`/`precedes`, which skip blank lines) exempts every line comment after a SAFETY line, even across blank lines (`// SAFETY: x` / blank line / `// any prose` / `unsafe {…};` all pass), while comments before the SAFETY line are reported; reword it to match: \"line comments from a `// SAFETY:` line down to the statement, blank lines not ending the run\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/stack-packs.md",
+      "line": 130,
+      "summary": "The no-imperative-timers out-of-reach list leaves out `use std::thread as th; th::sleep(…)` and the deprecated `std::thread::sleep_ms(…)`, both of which my probes showed unreported; add them to the list.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/ast-grep/rules/rust/no-flake-workarounds.yml",
+      "line": 14,
+      "summary": "The `,.*\\bignore\\b` part of the cfg_attr regex matches the word `ignore` inside a string literal, so `#[cfg_attr(test, doc = \"we ignore nothing\")]` and `#[cfg_attr(test, path = \"ignore.rs\")]` are reported as switched-off tests (I saw both reported on 0.51.3); require `ignore` as an identifier directly inside the attribute's arguments (e.g. `has: { kind: token_tree, has: { kind: identifier, regex: \"^ignore$\" } }`) instead of matching the attribute text, and add one of these as a valid case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/814/summary.md",
+      "line": null,
+      "summary": "The summary is behind the docs: Changes still says \"a run of `// SAFETY:` line comments directly before\" where the docs now say \"a `// SAFETY:` line comment and every line comment after it\"; the timers bullet lacks a comma before \"the deprecated `sleep_ms`\"; and Risks names only `f(unsafe { … })` where the docs also list `x = unsafe { … };`, `return unsafe { … };` and the comment above an attribute; bring all three in line with `docs/architecture/stack-packs.md`.",
+      "resolution": "fixed"
+    }
+  ]
+}

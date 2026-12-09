@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 814,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every Rust pattern passes its valid and rejects its invalid case",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"passes and rejects each pattern\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/814/P1.txt",
+      "sourceHash": "d6c3c93258dd5b10dd5b8894626370ade298c77099c8d62a70ace50ec0939012",
+      "changeHash": "d8bb727e88b9713bf2de5c8e8e264c052d6ff3de697d90c95c1500bd30241461"
+    },
+    {
+      "id": "P2",
+      "claim": "The SARIF log of the Rust fixture passes parseSarifResults with exactly the Rust rule ids",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"writes SARIF the ratchet reads\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/814/P2.txt",
+      "sourceHash": "d6c3c93258dd5b10dd5b8894626370ade298c77099c8d62a70ace50ec0939012",
+      "changeHash": "d8bb727e88b9713bf2de5c8e8e264c052d6ff3de697d90c95c1500bd30241461"
+    },
+    {
+      "id": "P3",
+      "claim": "Every Rust message names its fix",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"every rule message names its fix\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/814/P3.txt",
+      "sourceHash": "d6c3c93258dd5b10dd5b8894626370ade298c77099c8d62a70ace50ec0939012",
+      "changeHash": "d8bb727e88b9713bf2de5c8e8e264c052d6ff3de697d90c95c1500bd30241461"
+    },
+    {
+      "id": "P4",
+      "claim": "aletha rules on the Rust fixture is judged by the ratchet",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs rules",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/814/P4.txt",
+      "sourceHash": "d6c3c93258dd5b10dd5b8894626370ade298c77099c8d62a70ace50ec0939012",
+      "changeHash": "d8bb727e88b9713bf2de5c8e8e264c052d6ff3de697d90c95c1500bd30241461"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/814/P5.txt",
+      "sourceHash": "d6c3c93258dd5b10dd5b8894626370ade298c77099c8d62a70ace50ec0939012",
+      "changeHash": "d8bb727e88b9713bf2de5c8e8e264c052d6ff3de697d90c95c1500bd30241461"
+    }
+  ]
+}
