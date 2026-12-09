@@ -4,5 +4,11 @@
   "hash": "a84ae9ca9c09bcb0d5ca0f0b1c6c55769e0e8e33404a28d9405143d6cac7fc0c",
   "criteria": "- [ ] **P1** The default invocation runs the npx next to `process.execPath`, not the one on `PATH`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t \"pins the workspace's ast-grep\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The bundle guard admits exactly those lines: `pnpm exec vitest run --config vitest.config.ts tools/package.test.mjs -t \"holds exactly the bundle\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
   "frozenAt": "2026-12-09",
-  "changes": []
+  "changes": [
+    {
+      "at": "2026-12-09",
+      "hash": "60850a0acd46c417fa256c709f60eff4555c00926dfaea9e1c6f8f83d86f1a2e",
+      "reason": "P4 added: the refusal test proves the PATH npx never runs"
+    }
+  ]
 }
