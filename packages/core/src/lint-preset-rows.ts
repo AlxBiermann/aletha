@@ -32,9 +32,10 @@ function tomlList(values: readonly string[]): string {
 
 /**
  * Ruff 0.17.6's default `exclude` (`--show-settings`) without `dist`: environments, caches and
- * dependency folders, `node_modules` among them, skipped at any depth.
+ * dependency folders, `node_modules` among them, skipped at any depth. `aletha rules` skips the
+ * same.
  */
-const RUFF_EXCLUDE = tomlList([
+export const ANY_DEPTH_FOLDERS: readonly string[] = [
   ".bzr",
   ".direnv",
   ".eggs",
@@ -59,14 +60,17 @@ const RUFF_EXCLUDE = tomlList([
   "node_modules",
   "site-packages",
   "venv",
-]);
+];
+
+const RUFF_EXCLUDE = tomlList(ANY_DEPTH_FOLDERS);
 
 /**
  * The folders the presets skip at the root only: those the ESLint ratchet skips but
  * `node_modules`, which they skip at any depth, and `.aletha`. A tracked package may well be named
  * `build` or `out` (`src/build`, `internal/build`), while build output sits at the root.
+ * `aletha rules` skips the same.
  */
-const ROOT_ONLY_FOLDERS = [
+export const ROOT_ONLY_FOLDERS: readonly string[] = [
   ...RATCHET_IGNORED_FOLDERS.filter((folder) => folder !== "node_modules"),
   ".aletha",
 ];

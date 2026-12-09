@@ -10,15 +10,25 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
-import { parseSarifResults } from "@aletha/core";
+import { delimiter, dirname, join, resolve } from "node:path";
+import {
+  ANY_DEPTH_FOLDERS,
+  ROOT_ONLY_FOLDERS,
+  messageFindings,
+  parseSarifResults,
+} from "@aletha/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "../testing/index.ts";
 import { rulesCommand } from "./index.ts";
 import { AST_GREP_VERSION, RULES_DIR } from "./run.ts";
+import { LANGUAGE_EXTENSIONS, SUPPRESSION_MESSAGE } from "./suppressions.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../../..");
+const BIN = join(ROOT, "packages/cli/src/bin.ts");
+const SUPPRESSION_ID = "ast-grep/suppression";
+
 const AST_GREP = join(ROOT, "node_modules/.bin/ast-grep");
 const FIXTURE = join(ROOT, "fixtures/rules/python");
 const CONFIG = join(RULES_DIR, "sgconfig.yml");
@@ -102,6 +112,60 @@ describe("aletha rules", () => {
       "ast-grep/python/no-flake-workarounds/skipped",
       "ast-grep/python/no-imperative-timers",
     ]);
+  });
+
+  it("writes the SARIF log of the rules over files an ignore file or a hidden folder holds, without environments and build output", () => {
+    const root = repo();
+    expect(spawnSync("git", ["init", "-q"], { cwd: root }).status).toBe(0);
+    writeFileSync(join(root, ".gitignore"), "timers.py\n");
+    writeFileSync(join(root, ".ignore"), "comments.py\n");
+    writeFileSync(join(root, ".git/info/exclude"), "test_skipped.py\n");
+    const timer = "import time\ntime.sleep(1)\n";
+    for (const path of [
+      ".hidden/t.py",
+      "src/build/t.py",
+      "build/t.py",
+      "pkg/node_modules/t.py",
+      ".venv/t.py",
+    ]) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), timer);
+    }
+    const run = aletha(root, ["rules", "--out", "rules.sarif", "--ast-grep", AST_GREP]);
+    expect(run.code).toBe(0);
+    const results = parseSarifResults(JSON.parse(readFileSync(join(root, "rules.sarif"), "utf8")));
+    expect(results.map(({ filePath }) => filePath).sort()).toEqual([
+      ".hidden/t.py",
+      "comments.py",
+      "src/build/t.py",
+      "test_retried.py",
+      "test_skipped.py",
+      "timers.py",
+    ]);
+  });
+
+  it("writes the SARIF log of the rules with every ast-grep-ignore comment as a finding, so a suppressed timer still raises a count", () => {
+    const root = tempDir();
+    writeFileSync(join(root, "a.py"), "import time\n");
+    mkdirSync(join(root, "node_modules"));
+    writeFileSync(join(root, "node_modules/b.py"), "x = 1  # ast-grep-ignore\n");
+    writeFileSync(join(root, "notes.txt"), "ast-grep-ignore\n");
+    const rules = ["rules", "--out", "rules.sarif", "--ast-grep", AST_GREP];
+    expect(aletha(root, rules).out).toBe("rules: 0 finding(s) in 0 file(s): rules.sarif\n");
+    expect(aletha(root, ["ratchet", "update", "--init", "--sarif", "rules.sarif"]).code).toBe(0);
+    writeFileSync(join(root, "a.py"), "import time\ntime.sleep(1)  # ast-grep-ignore\n");
+    expect(aletha(root, rules).out).toBe("rules: 1 finding(s) in 1 file(s): rules.sarif\n");
+    const results = parseSarifResults(JSON.parse(readFileSync(join(root, "rules.sarif"), "utf8")));
+    expect(results).toEqual([
+      {
+        filePath: "a.py",
+        messages: [{ ruleId: SUPPRESSION_ID, message: SUPPRESSION_MESSAGE, line: 2, column: 18 }],
+      },
+    ]);
+    expect(messageFindings(SUPPRESSION_ID, { "a.py:2": SUPPRESSION_MESSAGE })).toEqual([]);
+    const check = aletha(root, ["ratchet", "check", "--sarif", "rules.sarif"]);
+    expect(check.out).toContain(`a.py: ${SUPPRESSION_ID} 1 > 0 allowed`);
+    expect(check.code).toBe(1);
   });
 
   it("writes nothing when ast-grep fails: a non-zero exit gives its code and stderr", () => {
@@ -193,26 +257,83 @@ describe("aletha rules", () => {
     expect(readdirSync(cwd)).toEqual([]);
   });
 
-  it("pins the workspace's ast-grep and runs it through npx outside the scanned repository", () => {
+  it("pins the workspace's ast-grep and runs it through the npx next to node, outside the scanned repository", () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
       devDependencies: Record<string, string>;
     };
     expect(AST_GREP_VERSION).toBe(manifest.devDependencies["@ast-grep/cli"]);
     const root = repo();
-    const bin = tempDir();
+    const nodeDir = tempDir();
+    const record = (name: string) => `'${join(nodeDir, name)}'`;
     script(
-      bin,
+      nodeDir,
       "npx",
-      `printf '%s\\n' "$PWD" "$@" > '${join(bin, "called")}'\necho '${EMPTY_LOG}'`,
+      [
+        `printf '%s\\n' "$PWD" > ${record("cwd")}`,
+        `printf '%s\\n' "\${PATH%%${delimiter}*}" > ${record("path")}`,
+        `env | grep -i '^npm_config_' > ${record("env")}`,
+        `printf '%s\\n' "$@" > ${record("args")}`,
+        `echo '${EMPTY_LOG}'`,
+      ].join("\n"),
     );
-    const env = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
-    const run = aletha(root, ["rules", "--out", "rules.sarif"], env);
-    expect(run.out).toBe("rules: 0 finding(s) in 0 file(s): rules.sarif\n");
-    expect(run.code).toBe(0);
-    const [cwd, ...args] = readFileSync(join(bin, "called"), "utf8").trimEnd().split("\n");
-    expect(realpathSync(cwd ?? "")).toBe(realpathSync(root));
-    expect(`npx ${args.join(" ")}`).toBe(
-      `npx --yes --prefix ${RULES_DIR} --package=@ast-grep/cli@0.51.3 ast-grep scan -c ${CONFIG} --format sarif .`,
+    const onPath = tempDir();
+    script(onPath, "npx", `touch '${join(onPath, "ran")}'\nexit 3`);
+    const env = {
+      ...process.env,
+      PATH: `${onPath}${delimiter}${process.env.PATH ?? ""}`,
+      npm_config_registry: "http://127.0.0.1:9/",
+      NPM_CONFIG_USERCONFIG: join(root, ".npmrc"),
+    };
+    // A node whose `process.execPath` names `nodeDir`, as when node is installed there.
+    const execPath = `process.execPath=${JSON.stringify(join(nodeDir, "node"))}`;
+    const run = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        `data:text/javascript,${encodeURIComponent(execPath)}`,
+        BIN,
+        "rules",
+        "--out",
+        "rules.sarif",
+      ],
+      { cwd: root, env, encoding: "utf8" },
     );
+    expect(`${run.stdout}${run.stderr}`).toBe("rules: 0 finding(s) in 0 file(s): rules.sarif\n");
+    expect(run.status).toBe(0);
+    expect(existsSync(join(onPath, "ran"))).toBe(false);
+    const recorded = (name: string) => readFileSync(join(nodeDir, name), "utf8");
+    expect(realpathSync(recorded("cwd").trimEnd())).toBe(realpathSync(root));
+    expect(recorded("path")).toBe(`${nodeDir}\n`);
+    expect(recorded("env")).toBe("");
+    const globs = [
+      ...ANY_DEPTH_FOLDERS.map((folder) => `!${folder}`),
+      ...ROOT_ONLY_FOLDERS.map((folder) => `!/${folder}`),
+    ];
+    expect(globs).toEqual(
+      expect.arrayContaining(["!node_modules", "!.venv", "!/build", "!/.aletha"]),
+    );
+    expect(recorded("args").trimEnd().split("\n")).toEqual([
+      "--yes",
+      "--prefix",
+      RULES_DIR,
+      "--package=@ast-grep/cli@0.51.3",
+      "ast-grep",
+      "scan",
+      "-c",
+      CONFIG,
+      "--format",
+      "sarif",
+      ...["vcs", "dot", "exclude", "global", "parent", "hidden"].flatMap((kind) => [
+        "--no-ignore",
+        kind,
+      ]),
+      ...globs.flatMap((glob) => ["--globs", glob]),
+      ".",
+    ]);
+  });
+
+  it("knows the file extensions of every language it has rules for", () => {
+    const languages = readdirSync(join(RULES_DIR, "rules"));
+    expect(languages.filter((language) => LANGUAGE_EXTENSIONS[language] === undefined)).toEqual([]);
   });
 });

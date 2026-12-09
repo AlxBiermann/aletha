@@ -68,27 +68,47 @@ and PHP (#687) are G-6.
   `ast-grep/<id>`; every result has `ruleId`, a `uri` that is the path as given (relative for
   `.`) and `region.startLine`; a clean scan writes `"results": []`; there are no `invocations`.
 - **Command (#809).** `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]` runs
-  `<ast-grep> scan -c <rules dir>/sgconfig.yml --format sarif .` with the root (default `.`) as
-  working directory, so the log's URIs are relative to it, as `--sarif` expects, and ast-grep
-  honours the root's `.gitignore`. `<rules dir>` is `join(import.meta.dirname, "ast-grep")` of
-  `run.ts`: `packages/cli/src/rules/ast-grep/` in the sources, `ast-grep/` next to `aletha.mjs` in
-  the npm package; the bundle in `tools/vendor/` carries none, and the command refuses there. The
-  log is written to `--out` only after `parseSarifResults` read it; a non-zero exit of ast-grep, or
-  a stdout the reader refuses, is exit 1 with nothing written. Then
+  `<ast-grep> scan -c <rules dir>/sgconfig.yml --format sarif <file options> .` with the root
+  (default `.`) as working directory, so the log's URIs are relative to it, as `--sarif` expects.
+  `<rules dir>` is `join(import.meta.dirname, "ast-grep")` of `run.ts`:
+  `packages/cli/src/rules/ast-grep/` in the sources, `ast-grep/` next to `aletha.mjs` in the npm
+  package; the bundle in `tools/vendor/` carries none, and the command refuses there. The log is
+  written to `--out` only after `parseSarifResults` read it; a non-zero exit of ast-grep, or a
+  stdout the reader refuses, is exit 1 with nothing written. Then
   `aletha ratchet check|update --sarif <file>` judges it.
+- **Files: no ignore file is read.** ast-grep would skip what the root's `.gitignore`, `.ignore`,
+  `.git/info/exclude`, a parent's or the global ignore file lists, and hidden folders; none of
+  these is protected, so one line would hide a tracked file from the ratchet (measured: each hid a
+  tracked `.py`). The file options are `--no-ignore` `vcs`, `dot`, `exclude`, `global`, `parent`
+  and `hidden`, then one `--globs '!<folder>'` per folder of `ANY_DEPTH_FOLDERS` (environments,
+  caches, `node_modules`, at any depth) and one `--globs '!/<folder>'` per folder of
+  `ROOT_ONLY_FOLDERS` (build output and `.aletha`, at the root), the lists the ruff preset skips
+  (`packages/core/src/lint-preset-rows.ts`), as its `respect-gitignore = false` does for ruff.
+- **Suppressions are counted.** ast-grep drops a finding on the line of, or the line after, an
+  `ast-grep-ignore` comment, and a bare one also hides its own `no-comments` finding;
+  `ast-grep scan` has no flag to turn that off. After the scan Aletha reads the same files (the
+  rules' languages' extensions, `packages/cli/src/rules/suppressions.ts`, the same folders
+  skipped) and adds a run with one result per `ast-grep-ignore`, rule `ast-grep/suppression`, before
+  `parseSarifResults` reads the log: a suppressed finding still raises a count, as `nolintlint` and
+  `--ignore-noqa` do for the other linters. A string holding the text counts too.
 - **Pin (#809, decided in #682).** `AST_GREP_VERSION = "0.51.3"` in `run.ts`, the workspace's
   `@ast-grep/cli` devDependency; `run.test.ts` holds the two equal. Without `--ast-grep` the
-  command runs
-  `npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan -c <rules dir>/sgconfig.yml --format sarif .`,
+  command runs the `npx` next to the running Node (`dirname(process.execPath)`):
+  `npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <file options> .`,
   the form `aletha init` pins the CLI with on a root without `package.json` (#777); it needs Node
   24 and, on the first run, the network. `--ast-grep <path>` runs that executable instead (the
   tests and the driver pass the workspace's `node_modules/.bin/ast-grep`).
 - **Nothing of the scanned repository picks the rules or the program.** The config goes by its
-  absolute path, so a `sgconfig.yml` in the root is never read; without `--prefix`, `npx` would
+  absolute path, so a `sgconfig.yml` in the root is never read. Without `--prefix`, `npx` would
   run an `@ast-grep/cli@0.51.3` from the working directory's `node_modules` (measured: a planted
   bin ran) and read its `.npmrc`, so `--prefix` points npx at the rules folder, which holds
-  neither; `--ast-grep` is made absolute against the working directory before the root becomes the
-  child's; no shell takes part.
+  neither. The `npx` is not looked up on `PATH`, which `npm run` starts with the repository's
+  `node_modules/.bin`; the child gets no `npm_config_*` variable, which npm and pnpm fill from the
+  repository's config for a script they run, and the running Node's folder first on `PATH` for the
+  `#!/usr/bin/env node` of `npx` and of ast-grep's launcher. `--ast-grep` is made absolute against
+  the working directory before the root becomes the child's; no shell takes part. What remains
+  outside Aletha is the user's own npm config (`~/.npmrc`, the global one), which picks the
+  registry and proxy for the download.
 - **Rejected: Semgrep CE.** LGPL-2.1, and it needs a Python runtime.
 
 ### Rules per language

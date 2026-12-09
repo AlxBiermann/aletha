@@ -17,15 +17,16 @@ function expectBaselined(dir, file, rule) {
   console.log(`## the baseline counts ${String(count)} ${rule} in ${file}\nok\n`);
 }
 
-/** A grown violation in the repository fails the ratchet on the next log. */
-function driveRatchet(dir) {
-  const rules = ["rules", "--out", "rules.sarif", "--ast-grep", AST_GREP];
+const RULES = ["rules", "--out", "rules.sarif", "--ast-grep", AST_GREP];
+
+/** `rules` and `ratchet update --init` on the fixture copy `dir`. */
+function baseline(dir) {
   expectRun({
     label: "rules writes the log of the Python fixture",
-    args: rules,
+    args: RULES,
     cwd: dir,
     exit: 0,
-    includes: ["finding(s) in 4 file(s): rules.sarif"],
+    includes: ["rules: 18 finding(s) in 4 file(s): rules.sarif\n"],
   });
   expectRun({
     label: "ratchet update --init takes the log as its baseline",
@@ -34,16 +35,42 @@ function driveRatchet(dir) {
     exit: 0,
     includes: ["ratchet update --init: wrote .aletha/baseline.json"],
   });
+}
+
+/** A grown violation in the repository fails the ratchet on the next log. */
+function driveRatchet(dir) {
+  baseline(dir);
   expectBaselined(dir, "timers.py", TIMERS);
   appendFileSync(join(dir, "timers.py"), "time.sleep(1)\n");
   console.log("## a second time.sleep(1) appended to timers.py\nok\n");
-  expectRun({ label: "rules again", args: rules, cwd: dir, exit: 0, includes: ["rules.sarif"] });
+  expectRun({ label: "rules again", args: RULES, cwd: dir, exit: 0, includes: ["rules.sarif"] });
   expectRun({
     label: "ratchet check refuses the new timer, naming its file and rule",
     args: ["ratchet", "check", "--sarif", "rules.sarif"],
     cwd: dir,
     exit: 1,
     includes: [`timers.py: ${TIMERS} 6 > 5 allowed`, "ratchet check failed: 1 count(s)"],
+  });
+}
+
+/** A timer hidden by `# ast-grep-ignore` still fails the ratchet: the comment is counted. */
+function driveSuppression(dir) {
+  baseline(dir);
+  appendFileSync(join(dir, "timers.py"), "time.sleep(1)  # ast-grep-ignore\n");
+  console.log("## time.sleep(1)  # ast-grep-ignore appended to timers.py\nok\n");
+  expectRun({
+    label: "rules again counts the suppression, not the hidden timer",
+    args: RULES,
+    cwd: dir,
+    exit: 0,
+    includes: ["rules: 19 finding(s) in 4 file(s): rules.sarif\n"],
+  });
+  expectRun({
+    label: "ratchet check refuses the suppression, naming its file and rule",
+    args: ["ratchet", "check", "--sarif", "rules.sarif"],
+    cwd: dir,
+    exit: 1,
+    includes: ["timers.py: ast-grep/suppression 1 > 0 allowed", "ratchet check failed: 1 count(s)"],
   });
 }
 
@@ -65,8 +92,9 @@ function driveFailure(dir) {
 }
 
 export default function drive() {
-  withFixtures(["rules/python"], (dir) => {
+  withFixtures(["rules/python", "rules/python"], (dir, other) => {
     driveRatchet(dir);
     driveFailure(dir);
+    driveSuppression(other);
   });
 }

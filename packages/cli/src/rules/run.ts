@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { RatchetInputError, parseSarifResults, type SarifFileResult } from "@aletha/core";
+import { excludedGlobs, suppressionRun } from "./suppressions.ts";
 
 /** The `@ast-grep/cli` release the rules are written and tested against; the workspace pins the same. */
 export const AST_GREP_VERSION = "0.51.3";
@@ -33,18 +34,44 @@ interface Invocation {
 }
 
 /**
+ * Every ignore file off and hidden folders scanned, as the ruff preset's `respect-gitignore =
+ * false`: no `.gitignore`, `.ignore` or `.git/info/exclude` line, which no policy protects, and no
+ * global or parent ignore file hides a file from the rules.
+ */
+const NO_IGNORE = ["vcs", "dot", "exclude", "global", "parent", "hidden"].flatMap((kind) => [
+  "--no-ignore",
+  kind,
+]);
+
+/**
  * How ast-grep is run over the working directory with the rules in `rulesDir`. The config is
  * passed by its absolute path, so a `sgconfig.yml` of the scanned repository is never read. An
  * `astGrep` path is made absolute against the working directory, so `--root` cannot turn it into a
- * file of the scanned repository. Without one `npx` runs the pinned release with `--prefix` at the
- * rules folder: npx then neither runs an `@ast-grep/cli` from the repository's `node_modules` nor
- * reads its `.npmrc`.
+ * file of the scanned repository. Without one the `npx` next to the running Node (not the first on
+ * `PATH`, which `npm run` starts with the repository's `node_modules/.bin`) runs the pinned
+ * release with `--prefix` at the rules folder: npx then neither runs an `@ast-grep/cli` from the
+ * repository's `node_modules` nor reads its `.npmrc`.
  */
 export function astGrepInvocation(rulesDir: string, astGrep: string | undefined): Invocation {
-  const scan = ["scan", "-c", join(rulesDir, CONFIG), "--format", "sarif", "."];
+  const config = join(rulesDir, CONFIG);
+  const scan = ["scan", "-c", config, "--format", "sarif", ...NO_IGNORE, ...excludedGlobs(), "."];
   if (astGrep !== undefined) return { file: resolve(astGrep), args: scan };
+  const npx = join(dirname(process.execPath), "npx");
   const pinned = `--package=@ast-grep/cli@${AST_GREP_VERSION}`;
-  return { file: "npx", args: ["--yes", "--prefix", rulesDir, pinned, "ast-grep", ...scan] };
+  return { file: npx, args: ["--yes", "--prefix", rulesDir, pinned, "ast-grep", ...scan] };
+}
+
+/**
+ * The child's environment: this one without npm's `npm_config_*` settings (npm and pnpm pass the
+ * repository's to a script they run), and the running Node's folder first on `PATH`, so the
+ * `#!/usr/bin/env node` of `npx` and of ast-grep's launcher finds that Node.
+ */
+function childEnv(): NodeJS.ProcessEnv {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !/^npm_config_/i.test(name)),
+  );
+  env.PATH = [dirname(process.execPath), process.env.PATH ?? ""].join(delimiter);
+  return env;
 }
 
 /** The outcome of a step: its value, or the lines to print and exit 1 with. */
@@ -60,6 +87,7 @@ function scan(invocation: Invocation, root: string): Step<string> {
   const run = spawnSync(invocation.file, invocation.args, {
     cwd: root,
     encoding: "utf8",
+    env: childEnv(),
     maxBuffer: Infinity,
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -74,25 +102,52 @@ function scan(invocation: Invocation, root: string): Step<string> {
   return { ok: true, value: run.stdout };
 }
 
-/** The log `stdout` holds as the ratchet reads it, or the reader's lines. */
-function read(stdout: string): Step<SarifFileResult[]> {
+/** A log `aletha rules` refuses, with the lines that say why. */
+function refused(issues: readonly string[]): { ok: false; lines: string[] } {
+  const lines = issues.map((line) => `  ${line}`);
+  return { ok: false, lines: ["rules: ast-grep wrote no SARIF the ratchet reads:", ...lines] };
+}
+
+/** The languages of the rules in `rulesDir`: the folders of `rules/`. */
+function languagesOf(rulesDir: string): string[] {
+  return readdirSync(join(rulesDir, "rules"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+}
+
+/** The log to write and what the ratchet reads in it. */
+interface Log {
+  readonly text: string;
+  readonly read: SarifFileResult[];
+}
+
+/**
+ * ast-grep's `stdout` with a run of every suppression comment under `root` added, as the ratchet
+ * reads it, or the reader's lines.
+ */
+function read(stdout: string, root: string, rulesDir: string): Step<Log> {
+  let log: unknown;
   try {
-    return { ok: true, value: parseSarifResults(JSON.parse(stdout) as unknown) };
+    log = JSON.parse(stdout);
   } catch (error) {
-    const issues =
-      error instanceof RatchetInputError
-        ? error.issues
-        : [`stdout is no JSON: ${reasonOf(error).replace(/\s+/g, " ")}`];
-    const lines = issues.map((line) => `  ${line}`);
-    return { ok: false, lines: ["rules: ast-grep wrote no SARIF the ratchet reads:", ...lines] };
+    return refused([`stdout is no JSON: ${reasonOf(error).replace(/\s+/g, " ")}`]);
+  }
+  const suppressions = suppressionRun(root, languagesOf(rulesDir));
+  const runs = typeof log === "object" && log !== null && "runs" in log ? log.runs : undefined;
+  if (suppressions !== null && Array.isArray(runs)) runs.push(suppressions);
+  try {
+    return {
+      ok: true,
+      value: { text: `${JSON.stringify(log, null, 2)}\n`, read: parseSarifResults(log) },
+    };
+  } catch (error) {
+    if (error instanceof RatchetInputError) return refused(error.issues);
+    throw error;
   }
 }
 
 /** Checks the rules and the root, runs ast-grep and reads its log; nothing is written before. */
-function scanned(
-  options: RulesOptions,
-  rulesDir: string,
-): Step<{ log: string; read: SarifFileResult[] }> {
+function scanned(options: RulesOptions, rulesDir: string): Step<Log> {
   if (statSync(join(rulesDir, CONFIG), { throwIfNoEntry: false })?.isFile() !== true) {
     const refusal = `rules: no rules at ${rulesDir}: this build of aletha does not carry them; run aletha from its sources or its npm package`;
     return { ok: false, lines: [refusal] };
@@ -101,10 +156,13 @@ function scanned(
   if (statSync(root, { throwIfNoEntry: false })?.isDirectory() !== true) {
     return { ok: false, lines: [`rules: --root ${root}: no such folder`] };
   }
-  const log = scan(astGrepInvocation(rulesDir, options.astGrep), root);
-  if (!log.ok) return log;
-  const results = read(log.value);
-  return results.ok ? { ok: true, value: { log: log.value, read: results.value } } : results;
+  const stdout = scan(astGrepInvocation(rulesDir, options.astGrep), root);
+  if (!stdout.ok) return stdout;
+  try {
+    return read(stdout.value, root, rulesDir);
+  } catch (error) {
+    return { ok: false, lines: [`rules: cannot read the files under ${root}: ${reasonOf(error)}`] };
+  }
 }
 
 /**
@@ -119,7 +177,7 @@ export function runRules(options: RulesOptions, rulesDir: string): number {
   }
   try {
     mkdirSync(dirname(options.out), { recursive: true });
-    writeFileSync(options.out, result.value.log);
+    writeFileSync(options.out, result.value.text);
   } catch (error) {
     console.error(`rules: cannot write ${options.out}: ${reasonOf(error)}`);
     return 1;
