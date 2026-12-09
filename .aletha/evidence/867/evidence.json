@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 867,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every forbidden command is still denied and every allowed one still passes",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs -t checkCommand",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/867/P1.txt",
+      "sourceHash": "c54fdda1380593a66530279b318b8b785272b782595704be396c0e3a6096b246",
+      "changeHash": "a051264b4af1b19be535aa621506f42a2ad6609ea4b435bdd20490363f7d9b86"
+    },
+    {
+      "id": "P2",
+      "claim": "The hook still denies a force-push through the CLI",
+      "command": "sh -c 'echo \"{\\\"tool_input\\\":{\\\"command\\\":\\\"git push --force-with origin x\\\"}}\" | node tools/hooks/command-guard.mjs'",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\": ?\"deny\"[\\s\\S]*force-pushing is blocked",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/867/P2.txt",
+      "sourceHash": "c54fdda1380593a66530279b318b8b785272b782595704be396c0e3a6096b246",
+      "changeHash": "a051264b4af1b19be535aa621506f42a2ad6609ea4b435bdd20490363f7d9b86"
+    },
+    {
+      "id": "P3",
+      "claim": "The hook still denies a commit that skips the hooks",
+      "command": "sh -c 'echo \"{\\\"tool_input\\\":{\\\"command\\\":\\\"git -C . commit -anm x\\\"}}\" | node tools/hooks/command-guard.mjs'",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\": ?\"deny\"[\\s\\S]*--no-verify",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/867/P3.txt",
+      "sourceHash": "c54fdda1380593a66530279b318b8b785272b782595704be396c0e3a6096b246",
+      "changeHash": "a051264b4af1b19be535aa621506f42a2ad6609ea4b435bdd20490363f7d9b86"
+    },
+    {
+      "id": "P4",
+      "claim": "The test file is unchanged",
+      "command": "git diff --exit-code origin/main -- tools/hooks/command-guard.test.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/867/P4.txt",
+      "sourceHash": "c54fdda1380593a66530279b318b8b785272b782595704be396c0e3a6096b246",
+      "changeHash": "a051264b4af1b19be535aa621506f42a2ad6609ea4b435bdd20490363f7d9b86"
+    },
+    {
+      "id": "P5",
+      "claim": "The omp extension still blocks a force-push from its copied checkout",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/omp-extension.test.mjs -t 'still blocks a force-push'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/867/P5.txt",
+      "sourceHash": "c54fdda1380593a66530279b318b8b785272b782595704be396c0e3a6096b246",
+      "changeHash": "a051264b4af1b19be535aa621506f42a2ad6609ea4b435bdd20490363f7d9b86"
+    },
+    {
+      "id": "P6",
+      "claim": "The baseline holds only the three remaining counts of the guard and nothing for the new module",
+      "command": "jq -e '.counts[\"tools/hooks/command-guard.mjs\"] == {\"complexity\":1,\"max-depth\":1,\"max-lines\":1} and .counts[\"tools/hooks/command-guard-git.mjs\"] == null' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/867/P6.txt",
+      "sourceHash": "c54fdda1380593a66530279b318b8b785272b782595704be396c0e3a6096b246",
+      "changeHash": "a051264b4af1b19be535aa621506f42a2ad6609ea4b435bdd20490363f7d9b86"
+    },
+    {
+      "id": "P7",
+      "claim": "The recipe this change used is recorded next to the module it names",
+      "command": "grep -A4 'command-guard-git\\.mjs' .agents/skills/work-ticket/references/refactoring.md",
+      "expectExit": 0,
+      "expectOutput": "\\*\\*Shown in:\\*\\* #[0-9]+",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/867/P7.txt",
+      "sourceHash": "c54fdda1380593a66530279b318b8b785272b782595704be396c0e3a6096b246",
+      "changeHash": "a051264b4af1b19be535aa621506f42a2ad6609ea4b435bdd20490363f7d9b86"
+    }
+  ]
+}

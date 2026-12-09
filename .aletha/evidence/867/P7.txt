@@ -1,0 +1,3 @@
+  functions. Move the lot into `tools/hooks/command-guard-git.mjs`, returning a reason key that
+  the old file turns into its message.
+- **Shown in:** #867
