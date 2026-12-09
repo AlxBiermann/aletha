@@ -12,6 +12,8 @@ process is left running when they are copied.
 
 - `rerun-cases.test.ts` sets `gc.auto 0` and `maintenance.auto false` in the template repository
   that every case copies, as `level.test.ts`, `correct.test.ts` and the `metrics` tests already do.
+- The `evidence` feature map (`.agents/skills/verify-aletha/features/evidence.md`) says so; the
+  feature was driven again.
 
 ## After merge
 
@@ -19,6 +21,8 @@ none
 
 ## Risks and deviations
 
+- Scope changed in the open: the feature map joined it (it covers the test file), and
+  `packages/cli/src/testing/**` left it (`runCli` is not involved).
 - P1's command was open in the frozen criteria; the issue now names it (changed in the open, intent
   kept). The condition: a `git` first on `PATH` that adds a background maintenance task due on
   every run (`maintenance.commit-graph.auto=-1`, `maintenance.gc.enabled=false`) and a config hook
