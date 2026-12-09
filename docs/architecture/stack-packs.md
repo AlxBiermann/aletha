@@ -19,9 +19,10 @@ packaging below; the tickets named here complete each part.
 Python (#683) and Go (#684) are G-4 and have the same six parts; Java/Spring (#685), Rust (#686)
 and PHP (#687) are G-6.
 
-| Stack  | Build tools     | Lint preset                                                                                                                                                                   | Gaps                                                                                 |
-| ------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Python | uv, Poetry, pip | ruff from the repository's environment with `.aletha/ratchet/ruff.toml`: `C901`, `PLR0913`, `PLR1702`, `PLR0915`; phase `static`; admission `pyproject.toml` and the lockfile | `max-lines` 400 (no ruff rule); `max-lines-per-function` 60 counted as 60 statements |
+| Stack  | Build tools                      | Lint preset                                                                                                                                                                                                                                                                                                                                                                                                                 | Gaps                                                                                                                                                                                                                     |
+| ------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Python | uv, Poetry, pip                  | ruff from the repository's environment with `.aletha/ratchet/ruff.toml`: `C901`, `PLR0913`, `PLR1702`, `PLR0915`; phase `static`; admission `pyproject.toml` and the lockfile                                                                                                                                                                                                                                               | `max-lines` 400 (no ruff rule); `max-lines-per-function` 60 counted as 60 statements                                                                                                                                     |
+| Go     | Go modules (`go.mod`, `go.work`) | golangci-lint v2 pinned by the module's `tool` directive, run with `go run -mod=readonly` and `.aletha/ratchet/.golangci.yml` over the module's packages that `go list -deps ./...` reaches: its standard linters, `cyclop`, `funlen`, `revive` (`argument-limit`, `max-control-nesting`, `file-length-limit`), and `godox` and `nolintlint` counting suppression comments; phase `static`; admission `go.mod` and `go.sum` | the log names linters, not rules: revive's three thresholds share one count; `funlen` counts the lines between the braces; a `//nolint` that names `godox` hides itself, and an existing one widened or moved hides more |
 
 ## Engine for Aletha's own rules outside JS: ast-grep
 
@@ -84,10 +85,12 @@ relies on it.
 
 - **Inside `aletha`, no package per stack (owner, #675).** Detection, protected paths and gate
   rows stay in the `aletha` package.
-- **A framework's ESLint preset** goes where #273 decides for framework packages; until then it
-  lives in `@aletha/eslint-plugin` next to `react` and `electron`
-  ([eslint-plugin.md](eslint-plugin.md)).
-- **The verifier part of a stack** (V-1's knowledge in a `verify-<app>` skill) is a #273 package.
+- **A framework's ESLint preset** stays in `@aletha/eslint-plugin` next to `react` and `electron`
+  ([eslint-plugin.md](eslint-plugin.md)), not in a verifier package (#273). That package is
+  published as `eslint-plugin-aletha` and loaded by the repo's own ESLint, while a verifier package
+  `@aletha/verify-<stack>` is inlined in the CLI bundle, which ESLint never loads.
+- **The verifier part of a stack** (the framework reference V-1's generator needs) is a package
+  `@aletha/verify-<stack>`: [Verifier packages](verify-skill.md#verifier-packages-273).
 
 ## Framework presets (G-7)
 
