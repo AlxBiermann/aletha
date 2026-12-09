@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 878,
+  "hash": "b16cc140f735d1ff49a61d1ac898978531a6d6fd1f818987da5a7f089717b90d",
+  "criteria": "- [ ] **P1** The driver drives every listed path green: `node .agents/skills/verify-aletha/scripts/drive.mjs delos-receipt` exits 0.\n- [ ] **P2** The driver fails when the command is wrong. `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'sed -i.bak \"s/receipt ok: /receipt fine: /\" packages/core/src/delos-receipt.ts && node .agents/skills/verify-aletha/scripts/drive.mjs delos-receipt'` exits 1 (`--expect-exit 1`) (rejecting case).\n- [ ] **P3** The doctor finds the map and its driver paired: `node .agents/skills/verify-aletha/scripts/drive.mjs doctor` exits 0 and its output matches `^doctor: ready$`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": [
+    {
+      "at": "2026-12-09",
+      "hash": "c0b3274cfe5a0ef80f5e69477ec05e3262c8cdd5227c755e84743edfbbe8b8c5",
+      "reason": "P5 added after review: the drive fails when the signature, repo, issue or verdict rule is switched off"
+    }
+  ]
+}

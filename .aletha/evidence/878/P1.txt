@@ -1,0 +1,229 @@
+## a fresh ed25519 key pair; its public half at .delos/keys/local/drive.pub
+
+## a fresh p256 key pair; its public half at .delos/keys/local/p256.pub
+
+## main pins both keys and is refs/remotes/origin/main; on branch feature
+
+## outside a git repository the check is refused
+$ aletha receipt check   (cwd: temp copy)
+receipt check: `git symbolic-ref HEAD` failed: fatal: not a git repository (or any of the parent directories): .git
+exit 1
+ok
+
+## off a ticket branch the check passes
+$ aletha receipt check   (cwd: temp copy)
+receipt ok: branch "feature" is not bot/<N>-…
+exit 0
+ok
+
+## a bidi character in the branch name is written as \u{202e}
+$ aletha receipt check   (cwd: temp copy)
+receipt ok: branch "feature\u{202e}" is not bot/<N>-…
+exit 0
+ok
+
+## on bot/1-probe, src/app.js changed and committed
+
+## a ticket branch without a receipt is receipt-missing
+$ aletha receipt check   (cwd: temp copy)
+receipt receipt-missing: .delos/receipts/1.json is missing; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## evidence run records the branch's change key
+$ aletha evidence run P1 the branch's change -- true   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+exit 0
+ok
+
+evidence.json: P1 changeHash df4cf0829c90a0838bbbd2e0dc19129206998f684319c6dc7637a3a55b07fc8b
+
+## signed .delos/receipts/1.bundle.json with ed25519 as local:drive; .delos/receipts/1.json names it
+
+## a current receipt is green, naming key and isolation
+$ aletha receipt check   (cwd: temp copy)
+receipt ok: bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J for #1, locally signed (local:drive), isolation container; unsigned link https://delos.example/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J
+exit 0
+ok
+
+## --min-isolation container admits the container run
+$ aletha receipt check --min-isolation container   (cwd: temp copy)
+receipt ok: bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J for #1, locally signed (local:drive), isolation container; unsigned link https://delos.example/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J
+exit 0
+ok
+
+## --min-isolation microvm refuses the container run
+$ aletha receipt check --min-isolation microvm   (cwd: temp copy)
+receipt isolation: the run's isolation container is below microvm; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## inside a proof run the check passes unread
+$ aletha receipt check   (cwd: temp copy)
+receipt ok: inside an evidence run
+exit 0
+ok
+
+## a bundle that is missing is never judged as current
+$ aletha receipt check   (cwd: temp copy)
+receipt bundle-missing: .delos/receipts/1.bundle.json is missing; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## a bundle that is not JSON is never judged as current
+$ aletha receipt check   (cwd: temp copy)
+receipt bundle-invalid: .delos/receipts/1.bundle.json is not JSON; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## a bundle that is a directory is never judged as current
+$ aletha receipt check   (cwd: temp copy)
+receipt bundle-invalid: .delos/receipts/1.bundle.json is not a regular file; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## a receipt that is over 16384 bytes is never judged as current
+$ aletha receipt check   (cwd: temp copy)
+receipt receipt-invalid: .delos/receipts/1.json is larger than 16384 bytes; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## a receipt that is a symlink to the bundle is never judged as current
+$ aletha receipt check   (cwd: temp copy)
+receipt receipt-invalid: .delos/receipts/1.json is not a regular file; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## .delos/receipts/1.bundle.json edited after signing: proofs pass → fail
+
+## a bundle edited after signing is bundle-hash
+$ aletha receipt check   (cwd: temp copy)
+receipt bundle-hash: the bundle's canonical sha256 is not the receipt's bundleSha256; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## the restored files are green again
+$ aletha receipt check   (cwd: temp copy)
+receipt ok: bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J for #1, locally signed (local:drive), isolation container; unsigned link https://delos.example/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J
+exit 0
+ok
+
+## signed .delos/receipts/1.bundle.json with ed25519 as local:drive (changed before signing: receipt isolation); .delos/receipts/1.json names it
+
+## a receipt claiming another isolation than its bundle is receipt-mismatch
+$ aletha receipt check   (cwd: temp copy)
+receipt receipt-mismatch: the bundle has another isolation; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## signed .delos/receipts/1.bundle.json with ed25519 as local:p256; .delos/receipts/1.json names it
+
+## a P-256 key pinned for an ed25519 signature is key-invalid
+$ aletha receipt check   (cwd: temp copy)
+receipt key-invalid: .delos/keys/local/p256.pub is no SPKI PEM key for ed25519; fix: pin an SPKI PEM key of the signature's alg on main under .delos/keys/<origin>/<name>.pub
+exit 1
+ok
+
+## signed .delos/receipts/1.bundle.json with ed25519 as local:drive; .delos/receipts/1.json names it
+
+## a bundle signed by another key under local:drive is signature
+$ aletha receipt check   (cwd: temp copy)
+receipt signature: the bundle's signature does not verify against .delos/keys/local/drive.pub; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## signed .delos/receipts/1.bundle.json with ed25519 as local:drive (changed before signing: repo); .delos/receipts/1.json names it
+
+## a signed bundle of another repository is repo
+$ aletha receipt check   (cwd: temp copy)
+receipt repo: the bundle is for example/other, not example/app; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## signed .delos/receipts/1.bundle.json with ed25519 as local:drive (changed before signing: issue); .delos/receipts/1.json names it
+
+## a signed bundle of another issue is issue
+$ aletha receipt check   (cwd: temp copy)
+receipt issue: the bundle is for #2, not #1; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## signed .delos/receipts/1.bundle.json with ed25519 as local:drive (changed before signing: verdict); .delos/receipts/1.json names it
+
+## a signed bundle of a run whose proofs failed is verdict
+$ aletha receipt check   (cwd: temp copy)
+receipt verdict: the run did not pass: proofs fail; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## signed .delos/receipts/1.bundle.json with ecdsa-p256-sha256 as local:p256; .delos/receipts/1.json names it
+
+## a receipt signed with the pinned P-256 key is green
+$ aletha receipt check   (cwd: temp copy)
+receipt ok: bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J for #1, locally signed (local:p256), isolation container; unsigned link https://delos.example/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J
+exit 0
+ok
+
+## signed .delos/receipts/1.bundle.json with ed25519 as local:drive; .delos/receipts/1.json names it
+
+## the receipt signed with local:drive again is green
+$ aletha receipt check   (cwd: temp copy)
+receipt ok: bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J for #1, locally signed (local:drive), isolation container; unsigned link https://delos.example/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J
+exit 0
+ok
+
+## refs/remotes/origin/main deleted
+
+## without the base ref the check is base-missing, never key-missing
+$ aletha receipt check   (cwd: temp copy)
+receipt base-missing: refs/remotes/origin/main or its .aletha/policy.json is missing; fix: `git fetch origin main`
+exit 1
+ok
+
+## src/app.js edited after the run, uncommitted
+
+## an edit after the run is stale
+$ aletha receipt check   (cwd: temp copy)
+receipt stale: the branch changed since the run: its change key differs; fix: run `delos run` or MCP `verify_run` again
+exit 1
+ok
+
+## with the edit undone the receipt is current again
+$ aletha receipt check   (cwd: temp copy)
+receipt ok: bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J for #1, locally signed (local:drive), isolation container; unsigned link https://delos.example/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J
+exit 0
+ok
+
+## under the gate the judge's policy names the ticket branch
+$ aletha receipt check   (cwd: temp copy)
+receipt ok: branch "bot/1-probe" is not agent/<N>-…
+exit 0
+ok
+
+## a policy without branchPrefix is refused
+$ aletha receipt check   (cwd: temp copy)
+receipt check: the ticket branch prefix (branchPrefix) comes from .aletha/policy.json, which cannot be used:
+  branchPrefix: Invalid input: expected string, received undefined
+fix the policy, then check it from the repo root: aletha policy check
+exit 1
+ok
+
+## a fresh ed25519 key pair; its public half at .delos/keys/local/branch.pub
+
+## evidence run records the branch's change key
+$ aletha evidence run P1 the branch's change -- true   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+exit 0
+ok
+
+evidence.json: P1 changeHash a02c0de55e6d354601563acebc2d65101992c103f7c8b9685267a6ca151f62a4
+
+## signed .delos/receipts/1.bundle.json with ed25519 as local:branch; .delos/receipts/1.json names it
+
+## a key pinned only on the branch is key-missing
+$ aletha receipt check   (cwd: temp copy)
+receipt key-missing: refs/remotes/origin/main has no .delos/keys/local/branch.pub; fix: pin the key on main under .delos/keys/<origin>/<name>.pub
+exit 1
+ok
+
+drive delos-receipt: ok
