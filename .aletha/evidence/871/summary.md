@@ -16,7 +16,7 @@ none
 
 ## Risks and deviations
 
-Scope gained six files: `tools/lib/evidence-bundle.mjs` (protected) now exports its `DELOS_RECEIPTS_ROOT`, so Stage 0 names the prefix once; `tools/review.mjs` and `tools/review.test.mjs` (protected), after the review, so the review's files follow the key; `packages/cli/src/evidence/unkeyed-roots.test.ts`, `packages/cli/src/evidence/repo.ts` and `docs/architecture/evidence.md` had comments or sentences saying Stage 0 follows in #871, now updated. `tools/` is protected, so this PR waits for the owner's merge.
+Scope gained seven files: `tools/lib/evidence-bundle.mjs` (protected) now exports its `DELOS_RECEIPTS_ROOT`, so Stage 0 names the prefix once; `tools/review.mjs`, `tools/review.test.mjs` and a comment in `tools/ticket/summary.mjs` (protected), after the review, so the review's files follow the key; `packages/cli/src/evidence/unkeyed-roots.test.ts`, `packages/cli/src/evidence/repo.ts` and `docs/architecture/evidence.md` had comments or sentences saying Stage 0 follows in #871, now updated. `tools/` is protected, so this PR waits for the owner's merge.
 
 ## Untested until merge
 
