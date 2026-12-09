@@ -165,3 +165,4 @@ never reviews itself.
 Each ticket of #918 adds its line here.
 
 - #922: `cli/src/local` (`localFolder`, `stateRoot`) and `aletha local path`; nothing reads the state root yet.
+- #927: `aletha verify install|new|list|doctor|drive|cleanup` and `aletha skills lint` default to the state root's `.agents/skills` (`localSkillsRoot`, [verify-skill.md](verify-skill.md#local-mode-927)); the generator skill has a section on local mode.

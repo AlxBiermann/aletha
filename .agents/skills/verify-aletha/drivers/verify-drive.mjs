@@ -3,7 +3,18 @@
 // Chromium, and a run killed with SIGKILL whose server `aletha verify cleanup` stops. Contract:
 // ../SKILL.md.
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, readdirSync, watch, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  watch,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import {
   BIN,
@@ -12,11 +23,16 @@ import {
   FIXTURES,
   ROOT,
   expectExact,
+  git,
   makeTempDir,
   aletha,
 } from "../scripts/drive.mjs";
 
+/** A valid policy, copied into the local folder that the local-mode case makes by hand. */
+const POLICY = "policy/valid/.aletha/policy.json";
+
 export const fixtures = [
+  POLICY,
   "verify-skill/app/index.html",
   "verify-skill/app/serve.mjs",
   "verify-skill/app-broken/index.html",
@@ -33,11 +49,23 @@ const PLAYWRIGHT = join(ROOT, "node_modules/.bin/playwright");
 /** Milliseconds a `playwright cli list` may take before it is killed, as drive-electron's steps. */
 const LIST_TIMEOUT_MS = 120_000;
 
-/** Runs `aletha <args>` in `cwd`, prints the transcript, asserts exit, texts and the last line. */
-function step({ label, args, cwd = ROOT, exit, includes = [], last }) {
-  const { code, out } = aletha(args, cwd);
+/** Runs `aletha <args>` in `cwd` with `ALETHA_HOME=home`; returns `{ code, out }`. */
+function alethaWithHome(args, cwd, home) {
+  const env = { ...ENV, ALETHA_HOME: home };
+  const result = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8", env });
+  if (result.error) throw result.error;
+  return { code: result.status ?? 1, out: result.stdout + result.stderr };
+}
+
+/**
+ * Runs `aletha <args>` in `cwd` (with `ALETHA_HOME=home` when given), prints the transcript,
+ * asserts exit, texts and the last line.
+ */
+function step({ label, args, cwd = ROOT, home, exit, includes = [], last }) {
+  const { code, out } = home === undefined ? aletha(args, cwd) : alethaWithHome(args, cwd, home);
   console.log(`## ${label}`);
-  console.log(`$ aletha ${args.join(" ")}${cwd === ROOT ? "" : "   (cwd: temp copy)"}`);
+  const prefix = home === undefined ? "" : `ALETHA_HOME=${home} `;
+  console.log(`$ ${prefix}aletha ${args.join(" ")}${cwd === ROOT ? "" : "   (cwd: temp copy)"}`);
   process.stdout.write(out.endsWith("\n") || out === "" ? out : `${out}\n`);
   console.log(`exit ${code}`);
   const problems = [];
@@ -642,8 +670,64 @@ function driveRecorded() {
   list("list shows the feature as a draft again", "counter\tdraft\n");
 }
 
+/**
+ * Local mode: the fixture skill lies in the local folder of a temp git repository holding the
+ * fixture app, made by hand (a policy under a temp `ALETHA_HOME`). `verify doctor`, `list` and
+ * `drive --record` without `--skill` and `--root` take it from there, run the app in the work
+ * tree and write the record next to the map in the local folder.
+ */
+function driveLocalFolder() {
+  const tree = join(makeTempDir(), "app");
+  cpSync(join(FIXTURES, "verify-skill/app"), tree, { recursive: true });
+  git(["init", "-q", "-b", "main"], tree);
+  git(["add", "-A"], tree);
+  git(["commit", "-q", "-m", "base"], tree);
+  const home = join(makeTempDir(), "home");
+  const key = createHash("sha256")
+    .update(realpathSync(join(tree, ".git")))
+    .digest("hex");
+  const folder = join(home, `app-${key.slice(0, 8)}`);
+  mkdirSync(join(folder, ".aletha"), { recursive: true });
+  copyFileSync(join(FIXTURES, POLICY), join(folder, ".aletha/policy.json"));
+  const skill = join(folder, ".agents/skills/verify-ok");
+  cpSync(join(ROOT, SKILL), skill, { recursive: true });
+  const list = (label, out) =>
+    step({ label, args: ["verify", "list"], cwd: tree, home, exit: 0, last: out });
+  step({
+    label: "local mode: doctor finds the local folder's only verify skill",
+    args: ["verify", "doctor"],
+    cwd: tree,
+    home,
+    exit: 0,
+    last: "verify doctor ok: verify-ok (1 feature(s))",
+  });
+  list("local mode: list shows its feature as a draft", "counter\tdraft");
+  const passed = step({
+    label:
+      "local mode: a recorded drive runs the app in the work tree and records in the local folder",
+    args: ["verify", "drive", "counter", "--record"],
+    cwd: tree,
+    home,
+    exit: 0,
+    includes: ['button "Count: 1"', "\nrecorded features/counter.run.json: "],
+    last: "verify drive counter: ok",
+  });
+  noSessionLeft(passed);
+  if (!existsSync(join(skill, "features/counter.run.json"))) {
+    throw new DriveFailure(
+      "the recorded drive wrote no record next to the map in the local folder",
+    );
+  }
+  list("local mode: list shows the recorded feature as verified", "counter\tverified");
+  if (existsSync(join(tree, ".agents"))) {
+    throw new DriveFailure("local mode: the work tree got an .agents folder");
+  }
+  console.log(`local mode: the record lies in ${skill}/features, the work tree has no .agents\n`);
+}
+
 export default async function drive() {
   driveRefusals();
+  driveLocalFolder();
   drivePassAndFail();
   driveArtifactLine();
   await driveTwoCopiesAtOnce();
