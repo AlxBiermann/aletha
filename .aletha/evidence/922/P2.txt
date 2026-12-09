@@ -1,0 +1,1 @@
+local: this repository keeps its Aletha files in its work tree (.aletha/policy.json)

@@ -163,3 +163,5 @@ never reviews itself.
 ## Built so far
 
 Each ticket of #918 adds its line here.
+
+- #922: `cli/src/local` (`localFolder`, `stateRoot`) and `aletha local path`; nothing reads the state root yet.

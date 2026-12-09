@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 922,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The key is stable across work trees and the state root follows the rule",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/local",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/922/P1.txt",
+      "sourceHash": "9323acfc05e5ffd61fcb54c334684581a0d8b574f796c9cfac085d809fa088be",
+      "changeHash": "386e322bb0c70ecb269693020c48c4c70c9f566b5f6e27130ae7afd9e0b5ae2d"
+    },
+    {
+      "id": "P2",
+      "claim": "A repository with tracked Aletha files is told so",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'ALETHA_HOME=\"$PWD/.home\" node packages/cli/src/bin.ts local path'",
+      "expectExit": 1,
+      "expectOutput": "^local: this repository keeps its Aletha files in its work tree",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/922/P2.txt",
+      "sourceHash": "9323acfc05e5ffd61fcb54c334684581a0d8b574f796c9cfac085d809fa088be",
+      "changeHash": "386e322bb0c70ecb269693020c48c4c70c9f566b5f6e27130ae7afd9e0b5ae2d"
+    },
+    {
+      "id": "P3",
+      "claim": "A relative ALETHA_HOME is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'ALETHA_HOME=relative/home node packages/cli/src/bin.ts local path'",
+      "expectExit": 1,
+      "expectOutput": "^local: .*ALETHA_HOME",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/922/P3.txt",
+      "sourceHash": "9323acfc05e5ffd61fcb54c334684581a0d8b574f796c9cfac085d809fa088be",
+      "changeHash": "386e322bb0c70ecb269693020c48c4c70c9f566b5f6e27130ae7afd9e0b5ae2d"
+    },
+    {
+      "id": "P4",
+      "claim": "The command is driven on a repository without Aletha files",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs local",
+      "expectExit": 0,
+      "expectOutput": "^drive local: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/922/P4.txt",
+      "sourceHash": "9323acfc05e5ffd61fcb54c334684581a0d8b574f796c9cfac085d809fa088be",
+      "changeHash": "386e322bb0c70ecb269693020c48c4c70c9f566b5f6e27130ae7afd9e0b5ae2d"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/922/P5.txt",
+      "sourceHash": "9323acfc05e5ffd61fcb54c334684581a0d8b574f796c9cfac085d809fa088be",
+      "changeHash": "386e322bb0c70ecb269693020c48c4c70c9f566b5f6e27130ae7afd9e0b5ae2d"
+    }
+  ]
+}
