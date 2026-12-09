@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 866,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A red run on a ticket branch appends its line with the red ids, and a green run, a run off a ticket branch and a run without --record append nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-record.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/866/P1.txt",
+      "sourceHash": "1d4215eb176f828695f6ca04dd94ce566bb9cbe57845581ddb19b44bd7b54a35",
+      "changeHash": "e813651896eb5edba814f24ab66bb9f85c948a38af8ab9b55b494c6f81c69d46"
+    },
+    {
+      "id": "P2",
+      "claim": "--record later, and --record pre-push with --edited or --fix, are refused with exit 1 and nothing is written",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-record.test.ts -t refuses",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/866/P2.txt",
+      "sourceHash": "1d4215eb176f828695f6ca04dd94ce566bb9cbe57845581ddb19b44bd7b54a35",
+      "changeHash": "e813651896eb5edba814f24ab66bb9f85c948a38af8ab9b55b494c6f81c69d46"
+    },
+    {
+      "id": "P3",
+      "claim": "The verify driver runs aletha gate run --record pre-push red on a ticket branch and shows the written line",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "expectOutput": "rounds\\.jsonl[\\s\\S]*drive gate-run: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/866/P3.txt",
+      "sourceHash": "1d4215eb176f828695f6ca04dd94ce566bb9cbe57845581ddb19b44bd7b54a35",
+      "changeHash": "e813651896eb5edba814f24ab66bb9f85c948a38af8ab9b55b494c6f81c69d46"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/866/P4.txt",
+      "sourceHash": "1d4215eb176f828695f6ca04dd94ce566bb9cbe57845581ddb19b44bd7b54a35",
+      "changeHash": "e813651896eb5edba814f24ab66bb9f85c948a38af8ab9b55b494c6f81c69d46"
+    }
+  ]
+}
