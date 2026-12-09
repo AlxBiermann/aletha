@@ -44,12 +44,12 @@ const NO_IGNORE = ["vcs", "dot", "exclude", "global", "parent", "hidden"].flatMa
 ]);
 
 /**
- * The folder of the running Node, which holds the `npx` installed with it. Under `npm run` (or any
- * `PATH` with `<repo>/node_modules/.bin` first) a lookup on `PATH` would run a repository's `npx`
- * or `node`. One line, so `pnpm promote`'s bundle guard admits one use of `execPath`
+ * The `npx` installed with the running Node, next to it. Under `npm run` (or any `PATH` with
+ * `<repo>/node_modules/.bin` first) a lookup on `PATH` would run a repository's `npx` or `node`.
+ * One line naming the program, so `pnpm promote`'s bundle guard admits this one use of `execPath`
  * (`ADMITTED_CODE` in `tools/promote-code.mjs`).
  */
-const NODE_FOLDER = dirname(process.execPath);
+const NPX = join(dirname(process.execPath), "npx");
 
 /**
  * How ast-grep is run over the working directory with the rules in `rulesDir`. The config is
@@ -64,8 +64,7 @@ export function astGrepInvocation(rulesDir: string, astGrep: string | undefined)
   const scan = ["scan", "-c", config, "--format", "sarif", ...NO_IGNORE, ...excludedGlobs(), "."];
   if (astGrep !== undefined) return { file: resolve(astGrep), args: scan };
   const pinned = `--package=@ast-grep/cli@${AST_GREP_VERSION}`;
-  const npx = join(NODE_FOLDER, "npx");
-  return { file: npx, args: ["--yes", "--prefix", rulesDir, pinned, "ast-grep", ...scan] };
+  return { file: NPX, args: ["--yes", "--prefix", rulesDir, pinned, "ast-grep", ...scan] };
 }
 
 /**
@@ -79,7 +78,8 @@ function childEnv(): NodeJS.ProcessEnv {
     Object.entries(process.env).filter(([name]) => !/^npm_config_/i.test(name)),
   );
   const path = env.PATH ?? "";
-  return { ...env, PATH: path === "" ? NODE_FOLDER : `${NODE_FOLDER}${delimiter}${path}` };
+  const folder = dirname(NPX);
+  return { ...env, PATH: path === "" ? folder : `${folder}${delimiter}${path}` };
 }
 
 /** The outcome of a step: its value, or the lines to print and exit 1 with. */
@@ -100,7 +100,10 @@ function scan(invocation: Invocation, root: string): Step<string> {
     stdio: ["ignore", "pipe", "pipe"],
   });
   if (run.error !== undefined) {
-    return { ok: false, lines: [`rules: cannot run ${invocation.file}: ${run.error.message}`] };
+    const line = `rules: cannot run ${invocation.file}: ${run.error.message}`;
+    if (invocation.file !== NPX) return { ok: false, lines: [line] };
+    const fix = `Fix: install npm next to the Node in ${dirname(NPX)}, or pass --ast-grep <path> to an ast-grep executable`;
+    return { ok: false, lines: [`${line}. ${fix}`] };
   }
   if (run.status !== 0) {
     const code = run.status === null ? String(run.signal) : String(run.status);

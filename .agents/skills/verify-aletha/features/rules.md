@@ -39,7 +39,8 @@ status: verified
   `npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan …`, the version of
   the workspace's `@ast-grep/cli`. `--prefix` keeps npx from running an `@ast-grep/cli` out of the
   scanned repository's `node_modules` and from reading its `.npmrc`. No `npx` there: exit 1,
-  `rules: cannot run <node folder>/npx: …`. Windows (`npx.cmd`) is not handled.
+  `rules: cannot run <node folder>/npx: … ENOENT. Fix: install npm next to the Node in <node folder>, or pass --ast-grep <path> to an ast-grep executable`,
+  and the `npx` on `PATH` does not run. Windows (`npx.cmd`) is not handled.
 - The child gets no `npm_config_*` variables (any case), and its `PATH` starts with the running
   Node's folder, so the `#!/usr/bin/env node` of `npx` and of ast-grep's launcher finds that Node,
   not a repository-planted one under `npm run`. What it still depends on: the user's `~/.npmrc`

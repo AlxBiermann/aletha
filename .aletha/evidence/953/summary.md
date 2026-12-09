@@ -14,10 +14,17 @@ touches `tools/promote-code.mjs` and waits for your merge.
   ast-grep's launcher finds the running Node. No empty `PATH` entry is added (one would mean the
   scanned root).
 - `ADMITTED_CODE` in `tools/promote-code.mjs` admits one more line,
-  `const NODE_FOLDER = dirname(process.execPath);` from `packages/cli/src/rules/run.ts`.
-- The npx test runs the CLI as a process with a preload that sets `process.execPath` to a folder
-  holding a fake `npx`, puts a second fake `npx` first on `PATH`, and checks that only the first
-  ran, with the full argument list and that folder first on its `PATH`.
+  `const NPX = join(dirname(process.execPath), "npx");` from `packages/cli/src/rules/run.ts`: it
+  names the program, so a later use of the Node folder for another program is refused by the
+  guard.
+- No `npx` next to the running Node (a distribution's `nodejs` without npm, Bun): exit 1 with
+  `rules: cannot run <folder>/npx: … ENOENT. Fix: install npm next to the Node in <folder>, or pass --ast-grep <path> to an ast-grep executable`;
+  the `npx` on `PATH` never runs.
+- Tests run the CLI as a process with a preload that sets `process.execPath` into a temp folder,
+  with a planted `npx` first on `PATH` that must not run: with a fake `npx` in that folder (full
+  argument list, working directory, that folder first on `PATH`, no `npm_config_*`), without one
+  (the refusal above), and with an empty `PATH` (the child's `PATH` is that folder alone).
+- `--ast-grep`'s help says the default runs through the npx next to the running Node.
 - `docs/architecture/stack-packs.md`, `docs/architecture/promote.md` (now 8 admitted lines) and
   the `rules` feature map describe this.
 
@@ -30,11 +37,10 @@ none
 - The ticket's Goal named two admitted lines; the code reads `process.execPath` on one line that
   the `npx` path and `PATH` both use, so one line is admitted. Goal edited openly; the proof
   criteria are unchanged.
-- Scope line added openly: `docs/architecture/promote.md`, which counts and names the admitted
-  lines.
-- A Node installed without `npx` beside it (some distribution packages ship `npm` separately) now
-  makes the command exit 1 with `rules: cannot run <folder>/npx: … ENOENT` instead of using an
-  `npx` from `PATH`; `--ast-grep <path>` is the way out (checked by hand).
+- Scope lines added openly: `docs/architecture/promote.md`, which counts and names the admitted
+  lines, and `packages/cli/src/rules/index.ts`, the `--ast-grep` help text.
+- A Node installed without `npx` beside it now exits 1 (with the fix above) instead of using an
+  `npx` from `PATH`.
 - Windows (`npx.cmd`) is still not handled, as #809 documented: the child is spawned without a
   shell.
 

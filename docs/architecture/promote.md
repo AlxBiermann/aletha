@@ -149,9 +149,9 @@
   `ADMITTED_CODE` lists, each by the module the source map attributes its line to and its exact
   text: the CLI starting its own entry (`process.execPath` with `process.argv[1]`) in
   `packages/cli/src/gate/run.ts` (`gate run` built-ins), `verify-skill/run-command.ts` and
-  `verify-skill/cleanup.ts`; `aletha rules` taking the folder of the running Node
-  (`const NODE_FOLDER = dirname(process.execPath);` in `packages/cli/src/rules/run.ts`, #953),
-  whose `npx` it starts, another program and not code in the bundle's process; zod's
+  `verify-skill/cleanup.ts`; `aletha rules` naming the `npx` next to the running Node
+  (`const NPX = join(dirname(process.execPath), "npx");` in `packages/cli/src/rules/run.ts`,
+  #953), which it starts, another program and not code in the bundle's process; zod's
   `new Function("")` (`zod/v4/core/util.js`, its JIT probe) and
   `const F = Function` (`zod/v4/core/doc.js`, its JIT), which compile code zod builds from the
   bundle's own schemas; and commander's two lines in `lib/command.js` that launch an executable

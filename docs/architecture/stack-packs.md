@@ -110,8 +110,9 @@ and PHP (#687) are G-6.
   child's `PATH` starts with the running Node's folder, so the `#!/usr/bin/env node` of `npx` and
   of ast-grep's launcher finds that Node: under `npm run` (or any `PATH` with
   `<repo>/node_modules/.bin` first) a repository-planted `npx` or `node` does not run (#953;
-  `pnpm promote`'s bundle guard admits the one `execPath` line). Without an `npx` next to the
-  running Node the command exits 1 (`rules: cannot run <path>`); `--ast-grep` is the way out.
+  `pnpm promote`'s bundle guard admits the one `execPath` line, which names `npx`). Without an
+  `npx` next to the running Node (a distribution's `nodejs` without npm, Bun) the command exits 1:
+  `rules: cannot run <folder>/npx: … Fix: install npm next to the Node in <folder>, or pass --ast-grep <path> to an ast-grep executable`.
   Windows (`npx.cmd`) is not handled: the child is spawned without a shell. Outside Aletha, the
   user's own npm config (`~/.npmrc`, the global one) picks the registry and proxy for the
   download.

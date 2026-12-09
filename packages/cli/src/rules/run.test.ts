@@ -79,6 +79,25 @@ function aletha(cwd: string, args: string[], env?: NodeJS.ProcessEnv) {
   return { code: result.status, stdout: result.stdout, out: result.output };
 }
 
+/**
+ * `aletha rules --out rules.sarif` in `root`, in a process of its own whose `process.execPath` a
+ * preload points into `nodeFolder`, as if that folder held the running Node.
+ */
+function rulesWithNodeIn(nodeFolder: string, root: string, env: NodeJS.ProcessEnv) {
+  const preload = join(tempDir(), "exec-path.mjs");
+  writeFileSync(preload, `process.execPath = ${JSON.stringify(join(nodeFolder, "node"))};\n`);
+  const args = ["--import", preload, BIN, "rules", "--out", "rules.sarif"];
+  const run = spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env });
+  return { code: run.status, out: run.stdout + run.stderr };
+}
+
+/** A folder holding an `npx` that records that it ran; `ran` says whether it did. */
+function plantedNpx() {
+  const dir = tempDir();
+  script(dir, "npx", `touch '${join(dir, "ran")}'\necho '${EMPTY_LOG}'`);
+  return { dir, ran: () => existsSync(join(dir, "ran")) };
+}
+
 describe("aletha rules", () => {
   it("writes the SARIF log of the rules, paths relative to the root", () => {
     const root = repo();
@@ -264,7 +283,6 @@ describe("aletha rules", () => {
     expect(AST_GREP_VERSION).toBe(manifest.devDependencies["@ast-grep/cli"]);
     const root = repo();
     const node = tempDir();
-    const planted = tempDir();
     const record = (name: string) => `'${join(node, name)}'`;
     script(
       node,
@@ -277,23 +295,17 @@ describe("aletha rules", () => {
         `echo '${EMPTY_LOG}'`,
       ].join("\n"),
     );
-    script(planted, "npx", `touch '${join(planted, "ran")}'\necho '${EMPTY_LOG}'`);
-    const preload = join(tempDir(), "exec-path.mjs");
-    writeFileSync(preload, `process.execPath = ${JSON.stringify(join(node, "node"))};\n`);
+    const planted = plantedNpx();
     const env = {
       ...process.env,
-      PATH: `${planted}${delimiter}${process.env.PATH ?? ""}`,
+      PATH: `${planted.dir}${delimiter}${process.env.PATH ?? ""}`,
       npm_config_registry: "http://127.0.0.1:9/",
       NPM_CONFIG_USERCONFIG: join(root, ".npmrc"),
     };
-    const run = spawnSync(
-      process.execPath,
-      ["--import", preload, BIN, "rules", "--out", "rules.sarif"],
-      { cwd: root, encoding: "utf8", env },
-    );
-    expect(run.stdout + run.stderr).toBe("rules: 0 finding(s) in 0 file(s): rules.sarif\n");
-    expect(run.status).toBe(0);
-    expect(existsSync(join(planted, "ran"))).toBe(false);
+    const run = rulesWithNodeIn(node, root, env);
+    expect(run.out).toBe("rules: 0 finding(s) in 0 file(s): rules.sarif\n");
+    expect(run.code).toBe(0);
+    expect(planted.ran()).toBe(false);
     const recorded = (name: string) => readFileSync(join(node, name), "utf8");
     expect(realpathSync(recorded("cwd").trimEnd())).toBe(realpathSync(root));
     expect(recorded("path").trimEnd()).toBe(`${node}${delimiter}${env.PATH}`);
@@ -323,6 +335,30 @@ describe("aletha rules", () => {
       ...globs.flatMap((glob) => ["--globs", glob]),
       ".",
     ]);
+  });
+
+  it("refuses with a fix when no npx is next to the running Node, and never runs the one on PATH", () => {
+    const root = repo();
+    const node = tempDir();
+    const planted = plantedNpx();
+    const env = { ...process.env, PATH: `${planted.dir}${delimiter}${process.env.PATH ?? ""}` };
+    const run = rulesWithNodeIn(node, root, env);
+    const npx = join(node, "npx");
+    expect(run.out).toBe(
+      `rules: cannot run ${npx}: spawnSync ${npx} ENOENT. Fix: install npm next to the Node in ${node}, or pass --ast-grep <path> to an ast-grep executable\n`,
+    );
+    expect(run.code).toBe(1);
+    expect(planted.ran()).toBe(false);
+    expect(existsSync(join(root, "rules.sarif"))).toBe(false);
+  });
+
+  it("gives the child a PATH of the running Node's folder alone when its own PATH is empty", () => {
+    const root = repo();
+    const node = tempDir();
+    script(node, "npx", `printf '%s\\n' "$PATH" > '${join(node, "path")}'\necho '${EMPTY_LOG}'`);
+    const run = rulesWithNodeIn(node, root, { ...process.env, PATH: "" });
+    expect(run.out).toBe("rules: 0 finding(s) in 0 file(s): rules.sarif\n");
+    expect(readFileSync(join(node, "path"), "utf8")).toBe(`${node}\n`);
   });
 
   it("knows the file extensions of every language it has rules for", () => {
