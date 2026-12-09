@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 875,
+  "reviewer": "omp task Review875",
+  "changedHash": "a8d75a26b247b1ccb669d7db2b86e944b4efb64e3ea1f06884e8949bb49f7af0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/delos-receipt.md",
+      "line": 36,
+      "summary": "The doc says every git call runs with `gitEnv`, and summary.md line 18 says the same, but that is false. Only `read.ts` uses it. `ticketBranch` (`currentBranch`/`repoRoot` in `packages/cli/src/evidence/repo.ts`) and `branchChangeKey` (`process.env`) don't. A probe with `GIT_DIR=<another repo on main>` turned a ticket branch with no receipt green (`receipt ok: branch \"main\" is not agent/<N>-…`). Fix: pass `gitEnv(env)` into `ticketBranch`'s and `branchChangeKey`'s git calls, or narrow both claims to the base-ref reads and list the inherited-env skip under Honest limits.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/receipt/read.ts",
+      "line": 15,
+      "summary": "`POLICY_PATH = \".aletha/policy.json\"` repeats `DEFAULT_POLICY_PATH`, which `packages/cli/src/policy/index.ts` already exports (checklist 14). Import that constant instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/delos-receipt/schema.valid.json",
+      "line": null,
+      "summary": "`schema.valid.json` and `schema.invalid.json` are copied but no Aletha test reads them, so a drift of `delosReceiptSchema` from Delos's schema cases goes unnoticed. Fix: add a test that the core schema accepts every valid case and rejects every invalid one at the path it names.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/receipt/read.ts",
+      "line": 28,
+      "summary": "`readCapped` always allocates `cap + 1` bytes, which is 32 MiB for every bundle even when it is a few KB. Allocate `min(stat.size, cap) + 1` and keep the read loop so a file that grows still reports oversize.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/receipt/read.ts",
+      "line": 52,
+      "summary": "`O_NOFOLLOW` guards only the last path part, so a parent swapped for a symlink between the `lstat` walk and `openSync` is still followed. The cap and `fstat` still hold, so the only effect is reading a regular file outside the tree. Either say in the doc that the `lstat` walk is not race-free for parents, or open the parents with `O_DIRECTORY|O_NOFOLLOW` (or fstat-compare dev/ino) before opening the file.",
+      "resolution": "fixed"
+    }
+  ]
+}

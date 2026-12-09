@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 869,
+  "hash": "0e95e0752243bc24e8174072d0e0564616d3372cbca07ea757d6051eef140754",
+  "criteria": "- [ ] **P1** The change key and `sourceHash` stay the same when receipts are written or committed, and change for a path that only shares the prefix: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/unkeyed-roots.test.ts -t \"leaves out .delos/receipts/\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`. The tests write `.delos/receipts/1.json` and `.delos/receipts/1.bundle.json` and then commit them, and `branchChangeKey` and `sourceHash` stay unchanged at each step. Writing `.delos/receipts-old/1.json` or `.delos/keys/local/a.pub` changes both (rejecting cases).\n- [ ] **P2** A proof stays current after a receipt is committed: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"true\" -- true && mkdir -p .delos/receipts && printf \"{}\\n\" > .delos/receipts/999.json && git add -A && git commit -qm receipt && node packages/cli/src/bin.ts evidence check'` exits 0 and its output matches `^evidence ok: 1 run\\(s\\) of #999$`.\n- [ ] **P3** Any other file under `.delos/` still stales it: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"true\" -- true && mkdir -p .delos/keys/local && printf \"k\\n\" > .delos/keys/local/a.pub && node packages/cli/src/bin.ts evidence check'` exits 1 (`--expect-exit 1`) and its output matches `stale|changeHash differs`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

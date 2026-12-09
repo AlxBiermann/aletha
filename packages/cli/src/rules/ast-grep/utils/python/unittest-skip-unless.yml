@@ -1,0 +1,66 @@
+id: python/unittest-skip-unless
+language: python
+rule:
+  any:
+    - kind: attribute
+      all:
+        - has: { field: attribute, regex: "^skipUnless$" }
+        - has:
+            field: object
+            kind: identifier
+            any:
+              - regex: "^unittest$"
+              - all:
+                  - pattern: $UNITTEST_SKIP_UNLESS_MODULE
+                  - inside:
+                      kind: module
+                      stopBy: end
+                      has:
+                        stopBy: end
+                        kind: aliased_import
+                        all:
+                          - inside: { kind: import_statement }
+                          - has: { field: name, regex: "^unittest$" }
+                          - has: { field: alias, pattern: $UNITTEST_SKIP_UNLESS_MODULE }
+    - kind: identifier
+      not:
+        any:
+          - inside: { kind: import_from_statement, stopBy: end }
+          - inside: { kind: import_statement, stopBy: end }
+          - inside: { kind: attribute, field: attribute }
+          - inside: { kind: keyword_argument, field: name }
+      any:
+        - all:
+            - pattern: $UNITTEST_SKIP_UNLESS_NAME
+            - inside:
+                kind: module
+                stopBy: end
+                has:
+                  stopBy: end
+                  kind: import_from_statement
+                  all:
+                    - has: { field: module_name, regex: "^unittest$" }
+                    - any:
+                        - has:
+                            {
+                              kind: dotted_name,
+                              not: { nthChild: 1 },
+                              regex: "^skipUnless$",
+                              pattern: $UNITTEST_SKIP_UNLESS_NAME,
+                            }
+                        - has:
+                            kind: aliased_import
+                            all:
+                              - has: { field: name, regex: "^skipUnless$" }
+                              - has: { field: alias, pattern: $UNITTEST_SKIP_UNLESS_NAME }
+        - all:
+            - regex: "^skipUnless$"
+            - inside:
+                kind: module
+                stopBy: end
+                has:
+                  stopBy: end
+                  kind: import_from_statement
+                  all:
+                    - has: { field: module_name, regex: "^unittest$" }
+                    - has: { kind: wildcard_import }

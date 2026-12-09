@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
   - "packages/cli/src/process/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -249,7 +249,9 @@ status: verified
   no merge base, or a failing git listing.
 - `packages/cli/src/gate/index.ts` exports the runner and the config reader for the `hook`
   module: `runGate(configPath, { cwd, root, only, phase, env, changed, base, budgetSeconds, cliEntry, durations, fix, clock })`
-  returns a promise of `{ report, green }` (with `fix` also `fixes`, the number of `autofix`
+  returns a promise of `{ report, green, red }` (`red`: the ids of the checks that failed, in
+  file order, `[]` on green; `aletha hook stop` writes them to the ticket's rounds file, #865; with
+  `fix` also `fixes`, the number of `autofix`
   commands it started; and `outOfBudget`, the ids in file order, when the run is red and every
   red check is one the budget cut off: killed at the budget (a check that exited by itself as the
   budget ran out counts as finished, `packages/cli/src/gate/run-exec.test.ts`), not run, or not
@@ -298,6 +300,21 @@ status: verified
   file's own checks do not imply, a check with a result that its group does not list, a check of
   a group with neither a result nor a `missing` entry, and an id listed twice, each as
   `<key.path>: <message>` in a `GateResultError`.
+- `--record pre-push` (#866, `packages/cli/src/gate/run-record.ts`; `run.ts` only registers the
+  option and wraps `runGate` in `recordedRun`): after a red run, when the judged tree (`--root`
+  against the working directory, else the working directory) has a ticket branch checked out
+  (`branchPrefix` of that tree's `.aletha/policy.json` + `<N>-…`; git asked without `GIT_DIR` and
+  its kin, `gitEnv`, which a git hook sets), the command appends
+  `{ "schema": 1, "at": …, "source": "pre-push", "red": [<ids>] }` (`roundsLine`, core) to that
+  tree's `.aletha/evidence/<N>/rounds.jsonl`, `red` being `runGate`'s `red`. A green run, a branch
+  that is no ticket branch, a detached HEAD and a run without the flag append nothing; a refused
+  run (no check ran) records nothing either. Refused, before the config is read, exit 1:
+  any other value (`gate: unknown --record "later"; valid: pre-push`) and `--record` with
+  `--edited` or `--fix` (`gate: --record and --fix exclude each other; such a run is no push`).
+  Recording never changes the verdict: a missing or invalid policy, a git failure (no work tree)
+  or a write error records nothing and adds one stderr line after the report,
+  `gate: rounds not recorded: <message>`; stdout and the exit code stay. Format and counting:
+  `docs/architecture/break-rate.md`, "Recording before a push".
 
 ## How to get to it (user POV)
 
@@ -404,6 +421,21 @@ for `guardrails` (missing `ratchet`) and `evidence` (missing `proofs`). `group-i
 directory. `red.json --results` prints exactly the red report. Made a git repository,
 `green.json --results` names the copy's `HEAD` as `head`, all three groups `neutral`. The driver
 prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
+
+Last, `--record pre-push`, in a sixth copy of `fixtures/gate/` whose `record/` (only
+`.aletha/policy.json`, prefix `bot/`) is made a git repo on ticket branch `bot/7-probe`:
+`red.json --root record --record pre-push` prints exactly the red report with exit 1,
+`green.json` the same way the green one; the driver then prints `record/`'s `rounds.jsonl` and
+asserts it holds one line, `pre-push` with `[always-red]`. Refused: `--record later` under
+`--root record`, and, in `record/`, `--record pre-push` with `--fix` and with `--edited`. The red
+run then prints exactly the red report on `main` and on a detached HEAD, and the red report plus
+one `gate: rounds not recorded: …` line with `{}` as the policy and on branch `bot/8-unwritable`
+whose bundle path `.aletha/evidence/8` is a file; after all these the rounds file still holds
+its one line. In the copy itself, no git repo, `red.json --record pre-push` prints the red report
+and `gate: rounds not recorded: .aletha/policy.json is missing`, and, with `record/`'s policy
+copied in, ``gate: rounds not recorded: `git symbolic-ref HEAD` failed: …``, each exit 1.
+`run-record.test.ts` also runs it with `GIT_DIR` and `GIT_WORK_TREE` naming another repository
+on another ticket branch, as inside a git hook: only the judged tree's ticket gets the line.
 
 ## Gotchas
 

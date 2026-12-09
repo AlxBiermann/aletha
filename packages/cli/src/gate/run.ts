@@ -17,6 +17,7 @@ import { listChangedFiles } from "./run-changed.ts";
 import { GateRefusal, readGateConfigFile } from "./run-config.ts";
 import { editChecks, editedFiles, refuseEdited } from "./run-edited.ts";
 import { executeCheck, fixTimedOut, notRun } from "./run-exec.ts";
+import { recordedRun } from "./run-record.ts";
 import { renderReport } from "./run-report.ts";
 import type { TimedResult } from "./run-report.ts";
 import { judgedHead, openResults, writeResults } from "./run-result.ts";
@@ -235,14 +236,16 @@ async function runFixes(checks: readonly GateCheck[], context: RunContext): Prom
 }
 
 /**
- * The result of `runGate`; `fixes`, only with `fix`, counts the `autofix` commands started.
- * `outOfBudget`, only when the run is red and every red check is one the budget ended before it
- * finished (timed out, or never started), names those checks in file order: the run has no
- * verdict on them and found nothing red in the checks that finished.
+ * The result of `runGate`; `red` names the checks that failed, in file order (none on green);
+ * `fixes`, only with `fix`, counts the `autofix` commands started. `outOfBudget`, only when the
+ * run is red and every red check is one the budget ended before it finished (timed out, or never
+ * started), names those checks in file order: the run has no verdict on them and found nothing red
+ * in the checks that finished.
  */
 export interface GateRunResult {
   readonly report: string;
   readonly green: boolean;
+  readonly red: readonly string[];
   readonly fixes?: number;
   readonly outOfBudget?: readonly string[];
 }
@@ -263,9 +266,11 @@ function resultOf(
   durations: boolean,
   fixes: FixRun | undefined,
 ): GateRunResult {
+  const red = results.filter((result) => result.status === "fail").map(({ id }) => id);
   return {
     report: renderReport(results, durations),
-    green: results.every((result) => result.status !== "fail"),
+    green: red.length === 0,
+    red,
     ...(fixes === undefined ? {} : { fixes: fixes.ran }),
     ...outOfBudgetOf(results),
   };
@@ -391,6 +396,7 @@ interface RunFlags {
   readonly durations?: true | undefined;
   readonly fix?: true | undefined;
   readonly results?: string | undefined;
+  readonly record?: string | undefined;
 }
 
 /** `--budget` as seconds; refuses, quoting the flag as given, anything but digits for 1 or more. */
@@ -443,9 +449,12 @@ async function runCommand(flags: RunFlags): Promise<number> {
   try {
     // Before the flags are read: a run refused for a bad --phase or --budget leaves no file either.
     openResults(flags.results, process.cwd(), flags.config);
-    const { report, green, fixes } = await runGate(flags.config, optionsOf(flags));
+    const { report, green, fixes, note } = await recordedRun(flags, () =>
+      runGate(flags.config, optionsOf(flags)),
+    );
     if (fixes === 0) console.error(NO_FIXES);
     console.log(report);
+    process.stderr.write(note);
     return green ? 0 : 1;
   } catch (error) {
     if (!(error instanceof GateRefusal)) throw error;
@@ -457,7 +466,7 @@ async function runCommand(flags: RunFlags): Promise<number> {
 /**
  * Adds `aletha gate run [--config <path>] [--root <dir>] [--only a,b] [--phase static|exec]
  * [--changed [--base <ref>]] [--edited <path…>] [--budget <s>] [--durations] [--fix]
- * [--results <file>]`.
+ * [--results <file>] [--record pre-push]`.
  */
 export function addRunCommand(gate: Command): void {
   gate
@@ -491,6 +500,10 @@ export function addRunCommand(gate: Command): void {
     .option(
       "--results <file>",
       `also write the result as JSON: each check, and a conclusion for each of the groups ${GATE_GROUPS.join(", ")}`,
+    )
+    .option(
+      "--record <source>",
+      "on a red run in a ticket branch, add a line to the ticket's rounds.jsonl: pre-push",
     )
     .action(async (flags: RunFlags) => {
       process.exitCode = await runCommand(flags);

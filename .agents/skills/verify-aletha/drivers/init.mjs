@@ -827,6 +827,266 @@ function driveCargoWithoutCi() {
   if (existsSync(join(dir, WORKFLOW))) throw new DriveFailure("a workflow was written without CI");
 }
 
+const RUFF_CONFIG = ".aletha/ratchet/ruff.toml";
+/** The ruff step of a uv root as the `ratchet` row runs it, in its own report folder. */
+const RUFF_STEP = `rm -rf .aletha/.cache/ratchet-ruff && mkdir -p .aletha/.cache/ratchet-ruff && ( uv run --no-sync ruff check --config ${RUFF_CONFIG} --ignore-noqa --output-format sarif --output-file .aletha/.cache/ratchet-ruff/ruff.sarif --exit-zero . )`;
+const RUFF_SETTINGS = [
+  "respect-gitignore = false",
+  'exclude = [".bzr", ".direnv", ".eggs", ".git", ".git-rewrite", ".hg", ".ipynb_checkpoints", ".mypy_cache", ".nox", ".pants.d", ".pyenv", ".pytest_cache", ".pytype", ".ruff_cache", ".svn", ".tox", ".venv", ".vscode", "__pypackages__", "_build", "buck-out", "node_modules", "site-packages", "venv"]',
+  'extend-exclude = ["./dist", "./build", "./out", "./.next", "./.angular", "./.nuxt", "./.output", "./.vinxi", "./coverage", "./.aletha"]',
+  'select = ["C901", "PLR0913", "PLR0915", "PLR1702"]',
+  "max-complexity = 10",
+  "max-args = 4",
+  "max-nested-blocks = 3",
+  "max-statements = 60",
+];
+
+/** The `ratchet` row of the gate config in `dir`. */
+function ratchetRow(dir) {
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  return checks.find((check) => check.id === "ratchet");
+}
+
+/**
+ * A uv root without package.json: the ruff config with the four thresholds, the `pytest` row and
+ * a `ratchet` row (no `edit`) that runs ruff into SARIF, admits only on ruff's paths and names
+ * ruff's install in its fix, the config in the installed manifest, the ruff install before the
+ * baseline command, and `AGENTS.md` naming the admission paths; a second run keeps every path.
+ */
+function drivePythonRoot() {
+  const dir = makeTempDir();
+  writeFileSync(join(dir, "pyproject.toml"), '[project]\nname = "app"\n');
+  writeFileSync(join(dir, "uv.lock"), "version = 1\n");
+  const args = ["init", "--repo", "acme/app", "--harness", "codex", "--cli", CLI];
+  const out = expect("a uv root without package.json gets the ruff preset", args, dir, {
+    exit: 0,
+    includes: [
+      "build tools: uv (uv.lock)\n",
+      `created: .aletha/corrections.jsonl\ncreated: ${RUFF_CONFIG}\ncreated: AGENTS.md\n`,
+      "init: 9 created, 0 updated, 0 kept\n",
+      "1. Install ruff with `uv add --dev ruff` (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n",
+      `   ${RUFF_STEP} && ${CLI} ratchet update --init --sarif .aletha/.cache/ratchet-ruff/*.sarif\n`,
+      "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red",
+    ],
+  });
+  const config = readFileSync(join(dir, RUFF_CONFIG), "utf8");
+  console.log(`## ${RUFF_CONFIG}\n${config}`);
+  const missing = RUFF_SETTINGS.filter((line) => !config.split("\n").includes(line));
+  if (missing.length > 0) throw new DriveFailure(`${RUFF_CONFIG} lacks ${missing.join(", ")}`);
+  expectGateRows("uv root", dir, ["pytest=uv run pytest", "ratchet (static)"]);
+  const row = ratchetRow(dir);
+  console.log(`## uv root: the ratchet row\n${masked(row.run)}`);
+  if (!row.run.startsWith(`${RUFF_STEP} && `) || "edit" in row) {
+    throw new DriveFailure(
+      "the uv root's ratchet row does not start with the ruff step or has an edit",
+    );
+  }
+  if (!row.run.includes("--sarif .aletha/.cache/ratchet-ruff/*.sarif --base")) {
+    throw new DriveFailure("the uv root's ratchet row does not judge ruff's log");
+  }
+  if (!row.run.endsWith(" --admit-new-rules-if-changed .aletha/ratchet pyproject.toml uv.lock")) {
+    throw new DriveFailure("the uv root's ratchet row admits on other paths than ruff's");
+  }
+  if (!row.fix.includes("install its tool (ruff with `uv add --dev ruff`)")) {
+    throw new DriveFailure("the uv root's ratchet row's fix does not name ruff's install");
+  }
+  console.log(
+    "ok: the row runs ruff into its folder, judges its log, admits on ruff's paths, names its install, no edit\n",
+  );
+  expectManifest("uv root", dir, {
+    inputs: { cli: CLI, harnesses: ["codex"], repo: "acme/app" },
+    templated: [POLICY, ".aletha/gate.json", RUFF_CONFIG, "AGENTS.md"],
+  });
+  const agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
+  const admission = "a change to a file under `.aletha/ratchet/`, `pyproject.toml` or `uv.lock`;";
+  if (!agents.includes(admission) || /eslint/i.test(`${out}${agents}`)) {
+    throw new DriveFailure("the uv root's AGENTS.md does not name ruff's admission paths alone");
+  }
+  console.log("ok: AGENTS.md names the admission paths, nothing names ESLint\n");
+  expect("a second run keeps every path", args, dir, {
+    exit: 0,
+    includes: ["init: 0 created, 0 updated, 9 kept\n"],
+  });
+}
+
+/** `package.json` and `uv.lock`: ESLint and ruff in the one `ratchet` row, both configs written. */
+function driveMixedPython() {
+  const dir = mixedRepo({ "pyproject.toml": '[project]\nname = "app"\n', "uv.lock": "" });
+  expect("package.json, pom.xml and uv.lock: ESLint and ruff", initArgs("mixed"), dir, {
+    exit: 0,
+    includes: [
+      "build tools: maven, uv (pom.xml, uv.lock)\n",
+      `created: eslint.config.ratchet.mjs\ncreated: ${RUFF_CONFIG}\n`,
+      "1. Install eslint, eslint-plugin-aletha as dev dependencies and ruff with `uv add --dev ruff`",
+    ],
+  });
+  expectGateRows("package.json and uv.lock", dir, [
+    "maven-verify=mvn -B verify",
+    "pytest=uv run pytest",
+    "ratchet (static)",
+  ]);
+  const row = ratchetRow(dir);
+  const eslintFirst = row.run.indexOf("eslint.config.ratchet.mjs") < row.run.indexOf(RUFF_STEP);
+  if (!eslintFirst || !row.run.includes("--eslint-json") || !row.edit) {
+    throw new DriveFailure("the ratchet row does not run ESLint, then ruff, with ESLint's edit");
+  }
+  console.log("ok: one ratchet row runs ESLint, then ruff; its edit stays ESLint's\n");
+}
+
+const LINT_IMPORTS_ARGS = "--config .importlinter --no-cache";
+const LINT_IMPORTS = `lint-imports ${LINT_IMPORTS_ARGS}`;
+/** pip's import-linter, run by the interpreter the requirements were installed into. */
+const PIP_LINT_IMPORTS = `python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" ${LINT_IMPORTS_ARGS}`;
+
+/**
+ * Roots that configure tools by a file of their own (`mypy`, `import-linter`), the rows their gate
+ * config starts with, and per configured row what its fix names; a `[tool.mypy]` or
+ * `[tool.importlinter]` table in `pyproject.toml` is not seen by names and gets no row.
+ */
+const CONFIGURED_ROOTS = [
+  {
+    label: "a uv root with .mypy.ini",
+    files: { "pyproject.toml": '[project]\nname = "app"\n', "uv.lock": "", ".mypy.ini": "" },
+    rows: ["pytest=uv run pytest", "mypy=uv run --no-sync mypy --no-incremental ."],
+    installs: {
+      mypy: "install mypy with `uv add --dev mypy` (pinned in `uv.lock`), then `uv sync`",
+    },
+  },
+  {
+    label: "a pip root with mypy.ini and .importlinter",
+    files: { "requirements.txt": "", "mypy.ini": "[mypy]\n", ".importlinter": "" },
+    rows: [
+      "pytest=python -m pytest",
+      "mypy=python -I -m mypy --no-incremental .",
+      `import-linter=${PIP_LINT_IMPORTS}`,
+    ],
+    installs: {
+      mypy: "install mypy with a line `mypy==<version>` in `requirements.txt`",
+      "import-linter":
+        "install import-linter with a line `import-linter==<version>` in `requirements.txt`",
+    },
+  },
+  {
+    label: "a poetry root with .importlinter",
+    files: {
+      "pyproject.toml": '[project]\nname = "app"\n',
+      "poetry.lock": "",
+      ".importlinter": "[importlinter]\nroot_package = app\n",
+    },
+    rows: ["pytest=poetry run pytest", `import-linter=poetry run ${LINT_IMPORTS}`],
+    installs: {
+      "import-linter":
+        "install import-linter with `poetry add --group dev import-linter` (pinned in `poetry.lock`)",
+    },
+  },
+  {
+    label: "a uv root with [tool.mypy] and [tool.importlinter] in pyproject.toml",
+    files: {
+      "pyproject.toml": '[tool.mypy]\nstrict = true\n[tool.importlinter]\nroot_package = "app"\n',
+      "uv.lock": "",
+    },
+    rows: ["pytest=uv run pytest"],
+    installs: {},
+  },
+];
+
+/**
+ * Each of `CONFIGURED_ROOTS` set up: the configured tools' rows after the build tool's row, run
+ * from the install's environment without the tool's cache, phase `exec`, each fix naming the
+ * pinned install.
+ */
+function driveConfiguredTools() {
+  for (const { label, files, rows, installs } of CONFIGURED_ROOTS) {
+    const dir = makeTempDir();
+    for (const [path, text] of Object.entries(files)) writeFileSync(join(dir, path), text);
+    const args = ["init", "--repo", "acme/app", "--harness", "codex", "--cli", CLI];
+    expect(`${label} is set up`, args, dir, {
+      exit: 0,
+      includes: ["created: .aletha/gate.json\n"],
+    });
+    expectGateRows(label, dir, [...rows, "ratchet (static)"]);
+    const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+    for (const [id, install] of Object.entries(installs)) expectFix(label, checks, id, install);
+  }
+}
+
+/** The `id` row among `checks` runs in phase `exec` and its fix names `install`. */
+function expectFix(label, checks, id, install) {
+  const row = checks.find((check) => check.id === id);
+  console.log(`## ${label}: the ${id} row's fix\n${row.fix}`);
+  if ("phase" in row || !row.fix.includes(install)) {
+    throw new DriveFailure(
+      `${label}: the ${id} row is not phase exec or its fix lacks the install`,
+    );
+  }
+  console.log("ok: phase exec, the fix names the install\n");
+}
+
+const GOLANGCI_CONFIG = ".aletha/ratchet/.golangci.yml";
+/** The golangci-lint step of a Go root as the `ratchet` row runs it, in its own report folder. */
+const GOLANGCI_STEP = `rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config ${GOLANGCI_CONFIG} --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 $packages )`;
+const GOLANGCI_INSTALL =
+  "golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>`";
+const GOLANGCI_SETTINGS = [
+  'version: "2"',
+  "  relative-path-mode: wd",
+  "  default: standard",
+  "  enable: [cyclop, funlen, revive, godox, nolintlint]",
+  "      max-complexity: 10",
+  "      lines: 60",
+  "          arguments: [4]",
+  "          arguments: [3]",
+  "          arguments: [{ max: 400, skipComments: true, skipBlankLines: true }]",
+  '      keywords: ["nolint", "/nolint", "revive:disable", "Code generated", "// Code generated"]',
+  "      require-specific: true",
+  "    generated: disable",
+  '      - "(^|/)node_modules/"',
+  "      - '^(dist|build|out|\\.next|\\.angular|\\.nuxt|\\.output|\\.vinxi|coverage|\\.aletha)/'",
+  "  max-issues-per-linter: 0",
+  "  max-same-issues: 0",
+  "  uniq-by-line: false",
+];
+
+/**
+ * A Go root (`go.mod` or `go.work` alone): the golangci-lint config with the thresholds, the
+ * `go-test` row and a `ratchet` row (no `edit`) that runs golangci-lint into SARIF, admits only on
+ * `go.mod` and `go.sum` and names the tool directive install in its fix and in the baseline step.
+ */
+function driveGoRoot(manifest, text) {
+  const dir = makeTempDir();
+  writeFileSync(join(dir, manifest), text);
+  const args = ["init", "--repo", "acme/app", "--harness", "codex", "--cli", CLI];
+  expect(`a Go root with ${manifest} gets the golangci-lint preset`, args, dir, {
+    exit: 0,
+    includes: [
+      `build tools: go (${manifest})\n`,
+      `created: .aletha/corrections.jsonl\ncreated: ${GOLANGCI_CONFIG}\ncreated: AGENTS.md\n`,
+      `1. Install ${GOLANGCI_INSTALL} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n`,
+      `   ${GOLANGCI_STEP} && ${CLI} ratchet update --init --sarif .aletha/.cache/ratchet-golangci-lint/*.sarif\n`,
+    ],
+  });
+  const config = readFileSync(join(dir, GOLANGCI_CONFIG), "utf8");
+  console.log(`## ${GOLANGCI_CONFIG}\n${config}`);
+  const missing = GOLANGCI_SETTINGS.filter((line) => !config.split("\n").includes(line));
+  if (missing.length > 0) throw new DriveFailure(`${GOLANGCI_CONFIG} lacks ${missing.join(", ")}`);
+  expectGateRows("Go root", dir, ["go-test=go test ./...", "ratchet (static)"]);
+  const row = ratchetRow(dir);
+  console.log(`## Go root: the ratchet row\n${masked(row.run)}`);
+  const judged = row.run.includes("--sarif .aletha/.cache/ratchet-golangci-lint/*.sarif --base");
+  if (!row.run.startsWith(`${GOLANGCI_STEP} && `) || !judged || "edit" in row) {
+    throw new DriveFailure("the Go root's ratchet row does not run and judge golangci-lint alone");
+  }
+  if (!row.run.endsWith(" --admit-new-rules-if-changed .aletha/ratchet go.mod go.sum")) {
+    throw new DriveFailure(
+      "the Go root's ratchet row admits on other paths than go.mod and go.sum",
+    );
+  }
+  if (!row.fix.includes(`install its tool (${GOLANGCI_INSTALL})`)) {
+    throw new DriveFailure("the Go root's ratchet row's fix does not name the tool directive");
+  }
+  console.log("ok: the row runs golangci-lint, judges its log, admits on go.mod and go.sum\n");
+}
+
 export default function drive() {
   for (const [name, stack] of Object.entries(REFERENCE)) driveReference(name, stack);
   driveExisting();
@@ -835,4 +1095,9 @@ export default function drive() {
   driveMixedRoot();
   driveMixedWorkflow();
   driveCargoWithoutCi();
+  drivePythonRoot();
+  driveMixedPython();
+  driveConfiguredTools();
+  driveGoRoot("go.mod", "module example.com/app\n\ngo 1.26.0\n");
+  driveGoRoot("go.work", "go 1.26.0\n\nuse ./app\n");
 }

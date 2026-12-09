@@ -62,7 +62,7 @@ const PINNED = [
     file: "tools/gate/checks/ratchet.mjs",
     call: "runBundle([...args, ",
     subcommand: "ratchet check",
-    functions: { judge: "bb4f7d461ee151a79fbf18e5037f6703e54dfd19d2b6d9f611eb185306e41a4d" },
+    functions: { judge: "7cd36fb772d03fb8f1e9bd3d57d24e0792c163adde6a85e06879168c955f7902" },
     within: "judge",
     head: null,
     words: {},
@@ -510,14 +510,14 @@ describe("problems", () => {
     const judge = (from, to) => pinned("tools/gate/checks/ratchet.mjs", ratchet.replace(from, to));
     expect(
       judge(
-        "  const admit = configChanged(root)",
-        '  args.unshift("verify");\n  const admit = configChanged(root)',
+        "  const ran = runBundle([...args, ",
+        '  args.unshift("verify");\n  const ran = runBundle([...args, ',
       ),
     ).toMatch(/ \(function judge is now [0-9a-f]{64}\); /);
     expect(
       judge(
-        "function judge(json, root, toolsRoot) {\n  const args",
-        'function judge(json, root, toolsRoot, args = ["verify", "drive"]) {\n  // const args',
+        "function judge(json, admit, root, toolsRoot) {\n  const args",
+        'function judge(json, admit, root, toolsRoot, args = ["verify", "drive"]) {\n  // const args',
       ),
     ).toMatch(/ \(function judge is now [0-9a-f]{64}\); /);
     const copy = `${ratchet}\nexport function other(root) {\n  const args = ["verify", "drive"];\n  return runBundle([...args, "--base"], root);\n}\n`;

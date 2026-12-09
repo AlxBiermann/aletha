@@ -161,6 +161,25 @@ describe("fingerprint: what does not count", () => {
     expect(after).toBe(before);
   });
 
+  it("stays the same for the stop hook's usage and rounds lines in a bundle", SLOW, () => {
+    const dir = repo();
+    const [before, after] = across(dir, () => {
+      mkdirSync(join(dir, ".aletha/evidence/7"), { recursive: true });
+      writeFileSync(join(dir, ".aletha/evidence/7/usage.jsonl"), "{}\n");
+      writeFileSync(join(dir, ".aletha/evidence/7/rounds.jsonl"), "{}\n");
+    });
+    expect(after).toBe(before);
+  });
+
+  it("changes for any other file in a bundle", SLOW, () => {
+    const dir = repo();
+    const [before, after] = across(dir, () => {
+      mkdirSync(join(dir, ".aletha/evidence/7"), { recursive: true });
+      writeFileSync(join(dir, ".aletha/evidence/7/summary.md"), "x\n");
+    });
+    expect(after).not.toBe(before);
+  });
+
   it("is not redirected by GIT_LITERAL_PATHSPECS, GIT_DIR or GIT_WORK_TREE", SLOW, () => {
     const dir = repo();
     const other = repo();

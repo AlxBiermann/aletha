@@ -38,6 +38,11 @@
       "reason": "run by .github/workflows/ruleset-drift.yml"
     },
     {
+      "glob": "tools/ci/ticket-author.mjs",
+      "kind": "script",
+      "reason": "run by the Approve step of .github/workflows/protected-paths.yml: withholds the approval for a ticket a stranger wrote (#789)"
+    },
+    {
       "glob": "tools/evidence.mjs",
       "kind": "script",
       "reason": "node tools/evidence.mjs: proofs (work-ticket skill), ship and CI"
@@ -176,11 +181,6 @@
       "glob": "packages/cli/src/verify/drive-web-harness.ts",
       "kind": "support",
       "reason": "test harness of aletha drive web, shared by its test files"
-    },
-    {
-      "glob": "packages/eslint-plugin/src/message-contract.ts",
-      "kind": "support",
-      "reason": "the G-1 message contract plugin.test.ts holds the real plugin to"
     },
     {
       "glob": "tools/ticket/body-fixture.mjs",

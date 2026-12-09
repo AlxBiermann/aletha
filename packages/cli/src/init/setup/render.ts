@@ -4,7 +4,9 @@ import {
   GateWorkflowError,
   InitGateError,
   PolicyError,
+  LINT_PRESET_ROWS,
   RATCHET_ESLINT_CONFIG_PATH,
+  configRowChecks,
   hasEditHook,
   initialGateConfig,
   initialPolicy,
@@ -15,7 +17,7 @@ import {
   ratchetEslintConfig,
   renderGateWorkflow,
 } from "@aletha/core";
-import type { InitialGateInput, StopHookHarness, StopHookPlan } from "@aletha/core";
+import type { InitialGateInput, LintPreset, StopHookHarness, StopHookPlan } from "@aletha/core";
 import { DEFAULT_POLICY_PATH } from "../../policy/index.ts";
 import { agentsMd, agentsTextInput } from "./agents-text.ts";
 import type { InitInputs } from "./inputs.ts";
@@ -58,15 +60,32 @@ export function policyRendering({ repo }: InitInputs): Rendering {
 }
 
 /**
- * What `initialGateConfig` is given: each detected build tool's row, and on a root with
- * `package.json` the script rows and the ratchet. A tool whose lockfile has a rival gets no row:
+ * The lint presets (`LINT_PRESET_ROWS`) of the detected build tools whose lockfile has no rival,
+ * in the detection's order: a tool that gets no gate row gets no linter either.
+ */
+export function lintPresets({ detection }: InitInputs): LintPreset[] {
+  return detection.buildTools.flatMap(({ value, rival }) => {
+    const preset = rival ? undefined : LINT_PRESET_ROWS[value];
+    return preset === undefined ? [] : [preset];
+  });
+}
+
+/**
+ * What `initialGateConfig` is given: each detected build tool's row and its preset's SARIF step,
+ * then the rows of the tools the root configures (`configRowChecks`), and on a root with
+ * `package.json` the script rows and ESLint. A tool whose lockfile has a rival gets none of them:
  * which one stays is a next step (`rivalsStep`).
  */
-function gateInput({ cli, javascript, detection }: InitInputs): InitialGateInput {
-  const buildChecks = detection.buildTools.flatMap(({ check, rival }) => (rival ? [] : [check]));
-  if (javascript === null) return { cli, typescript: false, buildChecks };
+function gateInput(inputs: InitInputs): InitialGateInput {
+  const { cli, javascript, detection, rootEntries } = inputs;
+  const buildChecks = [
+    ...detection.buildTools.flatMap(({ check, rival }) => (rival ? [] : [check])),
+    ...configRowChecks(detection.buildTools, rootEntries),
+  ];
+  const sarifSteps = lintPresets(inputs).map(({ step }) => step);
+  if (javascript === null) return { cli, typescript: false, buildChecks, sarifSteps };
   const { scripts, eslint, typescript } = javascript;
-  return { cli, scripts, eslint, typescript, buildChecks };
+  return { cli, scripts, eslint, typescript, buildChecks, sarifSteps };
 }
 
 export function gateConfigRendering(inputs: InitInputs): Rendering {
@@ -76,16 +95,22 @@ export function gateConfigRendering(inputs: InitInputs): Rendering {
   };
 }
 
-/** The ratchet's ESLint config, only for a root with `package.json`. */
-export function ratchetRendering({ javascript }: InitInputs): Rendering[] {
-  if (javascript === null) return [];
+/**
+ * The ratchet's linter configs: the ESLint config on a root with `package.json`, then the config
+ * of each lint preset (`lintPresets`), each path once.
+ */
+export function ratchetRendering(inputs: InitInputs): Rendering[] {
+  const { javascript } = inputs;
+  const configs = new Map(lintPresets(inputs).map(({ config }) => [config.path, config.text]));
+  const presets = [...configs].map(([path, text]) => ({ path, render: () => text }));
+  if (javascript === null) return presets;
   const render = () =>
     ratchetEslintConfig({
       presets: presetsForStack(javascript.stack),
       typescript: javascript.typescript,
       plugin: PLUGIN,
     });
-  return [{ path: RATCHET_ESLINT_CONFIG_PATH, render }];
+  return [{ path: RATCHET_ESLINT_CONFIG_PATH, render }, ...presets];
 }
 
 /**
@@ -105,7 +130,8 @@ export function workflowRendering(inputs: InitInputs): Rendering[] {
 }
 
 export function agentsRendering(inputs: InitInputs): Rendering {
-  return { path: AGENTS_PATH, render: () => agentsMd(agentsTextInput(inputs)) };
+  const text = { ...inputs, presets: lintPresets(inputs) };
+  return { path: AGENTS_PATH, render: () => agentsMd(agentsTextInput(text)) };
 }
 
 /**

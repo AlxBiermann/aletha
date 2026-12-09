@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///private/tmp/aletha-ruff-probe/probe.py"
+                },
+                "region": {
+                  "endColumn": 13,
+                  "endLine": 4,
+                  "startColumn": 5,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "`branches` is too complex (11 > 10)"
+          },
+          "ruleId": "complex-structure"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///private/tmp/aletha-ruff-probe/probe.py"
+                },
+                "region": {
+                  "endColumn": 11,
+                  "endLine": 28,
+                  "startColumn": 5,
+                  "startLine": 28
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Too many arguments in function definition (5 > 4)"
+          },
+          "ruleId": "too-many-arguments"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///private/tmp/aletha-ruff-probe/probe.py"
+                },
+                "region": {
+                  "endColumn": 32,
+                  "endLine": 37,
+                  "startColumn": 5,
+                  "startLine": 33
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Too many nested blocks (4 > 3)"
+          },
+          "ruleId": "too-many-nested-blocks"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///private/tmp/aletha-ruff-probe/probe.py"
+                },
+                "region": {
+                  "endColumn": 15,
+                  "endLine": 41,
+                  "startColumn": 5,
+                  "startLine": 41
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Too many statements (61 > 60)"
+          },
+          "ruleId": "too-many-statements"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///private/tmp/aletha-ruff-probe/probe.py"
+                },
+                "region": {
+                  "endColumn": 16,
+                  "endLine": 106,
+                  "startColumn": 5,
+                  "startLine": 106
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Too many arguments in function definition (5 > 4)"
+          },
+          "ruleId": "too-many-arguments"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///private/tmp/aletha-ruff-probe/src/build/package.py"
+                },
+                "region": {
+                  "endColumn": 16,
+                  "endLine": 4,
+                  "startColumn": 5,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Too many arguments in function definition (5 > 4)"
+          },
+          "ruleId": "too-many-arguments"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///private/tmp/aletha-ruff-probe/src/dist/package.py"
+                },
+                "region": {
+                  "endColumn": 16,
+                  "endLine": 4,
+                  "startColumn": 5,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Too many arguments in function definition (5 > 4)"
+          },
+          "ruleId": "too-many-arguments"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///private/tmp/aletha-ruff-probe/src/out/package.py"
+                },
+                "region": {
+                  "endColumn": 16,
+                  "endLine": 4,
+                  "startColumn": 5,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Too many arguments in function definition (5 > 4)"
+          },
+          "ruleId": "too-many-arguments"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/astral-sh/ruff",
+          "name": "ruff",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "enabled": false,
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "## What it does\nChecks for functions with a high `McCabe` complexity.\n\n## Why is this bad?\nThe `McCabe` complexity of a function is a measure of the complexity of\nthe control flow graph of the function. It is calculated by adding\none to the number of decision points in the function. A decision\npoint is a place in the code where the program has a choice of two\nor more paths to follow.\n\nFunctions with a high complexity are hard to understand and maintain.\n\n## Example\n```python\ndef normalize_status(status):\n    if status == \"new\":\n        return \"queued\"\n    if status == \"queued\":\n        return \"running\"\n    if status == \"running\":\n        return \"done\"\n    if status == \"failed\":\n        return \"retry\"\n    if status == \"cancelled\":\n        return \"closed\"\n    return \"unknown\"\n```\n\nUse instead:\n\n```python\nSTATUS_TRANSITIONS = {\n    \"new\": \"queued\",\n    \"queued\": \"running\",\n    \"running\": \"done\",\n    \"failed\": \"retry\",\n    \"cancelled\": \"closed\",\n}\n\n\ndef normalize_status(status):\n    return STATUS_TRANSITIONS.get(status, \"unknown\")\n```\n\nNote that this example assumes a `lint.mccabe.max-complexity` of 5 or less to trigger a\ndiagnostic because the initial code only has a complexity of 6.\n\n## Options\n- `lint.mccabe.max-complexity`\n"
+              },
+              "help": {
+                "text": "`{name}` is too complex ({complexity} > {max_complexity})"
+              },
+              "helpUri": "https://docs.astral.sh/ruff/rules/complex-structure",
+              "id": "complex-structure",
+              "properties": {
+                "id": "complex-structure",
+                "kind": null,
+                "name": "complex-structure",
+                "problem.severity": "error"
+              },
+              "shortDescription": {
+                "text": "`{name}` is too complex ({complexity} > {max_complexity})"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "enabled": false,
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "## What it does\nChecks for function definitions that include too many arguments.\n\nBy default, this rule allows up to five arguments, as configured by the\n[`lint.pylint.max-args`] option.\n\nThis rule exempts methods decorated with [`@typing.override`][override].\nChanging the signature of a subclass method may cause type checkers to\ncomplain about a violation of the Liskov Substitution Principle if it\nmeans that the method now incompatibly overrides a method defined on a\nsuperclass. Explicitly decorating an overriding method with `@override`\nsignals to Ruff that the method is intended to override a superclass\nmethod and that a type checker will enforce that it does so; Ruff\ntherefore knows that it should not enforce rules about methods having\ntoo many arguments.\n\n## Why is this bad?\nFunctions with many arguments are harder to understand, maintain, and call.\nConsider refactoring functions with many arguments into smaller functions\nwith fewer arguments, or using objects to group related arguments.\n\n## Example\n```python\ndef calculate_position(x_pos, y_pos, z_pos, x_vel, y_vel, z_vel, time):\n    new_x = x_pos + x_vel * time\n    new_y = y_pos + y_vel * time\n    new_z = z_pos + z_vel * time\n    return new_x, new_y, new_z\n```\n\nUse instead:\n```python\nfrom typing import NamedTuple\n\n\nclass Vector(NamedTuple):\n    x: float\n    y: float\n    z: float\n\n\ndef calculate_position(pos: Vector, vel: Vector, time: float) -> Vector:\n    return Vector(*(p + v * time for p, v in zip(pos, vel)))\n```\n\n## Options\n- `lint.pylint.max-args`\n\n[override]: https://docs.python.org/3/library/typing.html#typing.override\n"
+              },
+              "help": {
+                "text": "Too many arguments in function definition ({c_args} > {max_args})"
+              },
+              "helpUri": "https://docs.astral.sh/ruff/rules/too-many-arguments",
+              "id": "too-many-arguments",
+              "properties": {
+                "id": "too-many-arguments",
+                "kind": null,
+                "name": "too-many-arguments",
+                "problem.severity": "error"
+              },
+              "shortDescription": {
+                "text": "Too many arguments in function definition ({c_args} > {max_args})"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "enabled": false,
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "## What it does\nChecks for functions or methods with too many nested blocks.\n\nBy default, this rule allows up to five nested blocks.\nThis can be configured using the [`lint.pylint.max-nested-blocks`] option.\n\n## Why is this bad?\nFunctions or methods with too many nested blocks are harder to understand\nand maintain.\n\n## Options\n- `lint.pylint.max-nested-blocks`\n"
+              },
+              "help": {
+                "text": "Too many nested blocks ({nested_blocks} > {max_nested_blocks})"
+              },
+              "helpUri": "https://docs.astral.sh/ruff/rules/too-many-nested-blocks",
+              "id": "too-many-nested-blocks",
+              "properties": {
+                "id": "too-many-nested-blocks",
+                "kind": null,
+                "name": "too-many-nested-blocks",
+                "problem.severity": "error"
+              },
+              "shortDescription": {
+                "text": "Too many nested blocks ({nested_blocks} > {max_nested_blocks})"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "enabled": false,
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "## What it does\nChecks for functions or methods with too many statements.\n\nBy default, this rule allows up to 50 statements, as configured by the\n[`lint.pylint.max-statements`] option.\n\n## Why is this bad?\nFunctions or methods with many statements are harder to understand\nand maintain.\n\nInstead, consider refactoring the function or method into smaller\nfunctions or methods, or identifying generalizable patterns and\nreplacing them with generic logic or abstractions.\n\n## Example\n```python\ndef is_even(number: int) -> bool:\n    if number == 0:\n        return True\n    elif number == 1:\n        return False\n    elif number == 2:\n        return True\n    elif number == 3:\n        return False\n    elif number == 4:\n        return True\n    elif number == 5:\n        return False\n    else:\n        ...\n```\n\nUse instead:\n```python\ndef is_even(number: int) -> bool:\n    return number % 2 == 0\n```\n\n## Options\n- `lint.pylint.max-statements`\n"
+              },
+              "help": {
+                "text": "Too many statements ({statements} > {max_statements})"
+              },
+              "helpUri": "https://docs.astral.sh/ruff/rules/too-many-statements",
+              "id": "too-many-statements",
+              "properties": {
+                "id": "too-many-statements",
+                "kind": null,
+                "name": "too-many-statements",
+                "problem.severity": "error"
+              },
+              "shortDescription": {
+                "text": "Too many statements ({statements} > {max_statements})"
+              }
+            }
+          ],
+          "version": "0.17.6"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

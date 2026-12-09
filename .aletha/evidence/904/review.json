@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 904,
+  "reviewer": "omp task Review904",
+  "changedHash": "a92e9360b98f8cef339b64ac905f898bb9cc6ca7c9f24e002399eda5f7efc72b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/904/summary.md",
+      "line": 8,
+      "summary": "The sentence 'keeps its config until `aletha update` writes the new one' leaves out what follows: once update writes the new config, a repo with a nested package such as `src/build` gets new counts. `--admit-new-rules-if-changed` admits only new rules, not new files, so that update's ratchet must take those counts. Say this in the sentence (inferred from docs/architecture/ratchet.md; not run).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 72,
+      "summary": "The filter `RATCHET_IGNORED_FOLDERS.filter((folder) => folder !== \"node_modules\")` plus `.aletha` is now written out twice, in RUFF_EXTEND_EXCLUDE and in GOLANGCI_EXCLUDED (line 141). Move it into one shared constant so the Go and Python rows cannot drift apart.",
+      "resolution": "fixed"
+    }
+  ]
+}

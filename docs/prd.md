@@ -1,6 +1,6 @@
 # PRD: Aletha – agentische Entwicklung nach dem „Trust first, then parallel“-Prinzip
 
-Nov 17, 2026 · @Alexander Biermann · Status: Entwurf · Arbeitstitel
+Nov 17, 2026 · Stand Dec 9, 2026 · @Alexander Biermann · Status: Entwurf · Arbeitstitel
 
 ## Überblick
 
@@ -59,7 +59,7 @@ Die Engineering-Leitung kauft Aletha. Die Tech Lead, die den „Garten“ der Co
 | Engineering-Leitung (Käufer) | Verantwortet Durchsatz und Risiko | Bevor ich mehr Autonomie erlaube, will ich sehen, ob Agenten-Arbeit sicherer wird. | Es gibt keine Kennzahl zwischen Hype und Verbot. |
 | Drive-by-Contributor (PM, Design) | Macht kleine Änderungen mit wenig Kontext | Ich will eine Kleinigkeit ändern, ohne das Kernteam zu belasten. | Er weiß nicht, welche Regeln gelten und wie man prüft. |
 
-Sekundäres Segment sind Solo-Entwickler und kleine Agenturen. Sie nutzen den Open-Source-Kern im Self-Service und sind der Weg zu späteren Teamkunden.
+Sekundäres Segment sind Solo-Entwickler und kleine Agenturen. Sie nutzen den Open-Source-Kern im Self-Service und sind der Weg zu späteren Teamkunden. Dazu gehören Einzelne in einem Team, das Aletha nicht eingeführt hat: Im lokalen Modus (J5) arbeiten sie mit Aletha, ohne dass eine Datei im Repo liegt oder das Team den Ablauf übernimmt.
 
 ## Produktprinzipien
 
@@ -68,7 +68,7 @@ Die Prinzipien folgen Tans umgekehrter Vertrauenspyramide: Korrekturen landen so
 1. **Struktur vor Prosa.** Jede Regel braucht eine Durchsetzung durch Typ, Lint, Test oder CI-Check. Aletha markiert AGENTS.md-Einträge ohne Durchsetzung und legt sie in die Korrektur-Queue.
 2. **Fertig heißt belegt.** Ein Agent ist erst fertig, wenn die Checks grün sind und ein Laufzeit-Beleg vorliegt.
 3. **Vertrauen wird verdient, nicht eingestellt.** Messwerte schalten Parallelität und Auto-Merge frei. Verschlechtern sich die Werte, entzieht Aletha die Freigabe wieder.
-4. **Das Repo ist die Quelle der Wahrheit.** Skills, Feature Map, Regeln und Merge-Politik liegen als Dateien im Repo und sind harness-neutral.
+4. **Das Repo ist die Quelle der Wahrheit.** Skills, Feature Map, Regeln und Merge-Politik liegen als Dateien im Repo und sind harness-neutral. Im lokalen Modus liegen dieselben Dateien im lokalen Ordner des Repos auf der Maschine der Nutzerin statt im Repo.
 5. **Bring your own agent.** Aletha ersetzt keinen Harness, sondern macht jeden vorhandenen verlässlicher.
 6. **Nur bei Irreversiblem fragen.** Agenten warten nicht auf Menschen. Ausnahmen sind Migrationen, Löschungen, Deploys und Geheimnisse.
 7. **Agenten ändern ihre eigenen Gates nicht.** Hooks, Workflows, Lint-Konfiguration und Aletha-Politik sind geschützte Pfade. CI urteilt mit dem Stand des Default-Branch, nicht mit dem des PR.
@@ -95,7 +95,7 @@ Der Einstieg ist `npx aletha init`. Danach nutzen Teams `aletha verify`, `aletha
 
 ## Kern-User-Journeys
 
-Vier Abläufe tragen das Produkt: Einstieg an Tag 1, die einzelne Aufgabe, der Weg von der Korrektur zur Regel und, ab Stufe 4, der Weg vom Signal zum Fix.
+Fünf Abläufe tragen das Produkt: Einstieg an Tag 1, die einzelne Aufgabe, der Weg von der Korrektur zur Regel, ab Stufe 4 der Weg vom Signal zum Fix, und der lokale Modus für Einzelne.
 
 ### J1 Einstieg: erster belegter PR an Tag 1
 
@@ -132,6 +132,16 @@ Vier Abläufe tragen das Produkt: Einstieg an Tag 1, die einzelne Aufgabe, der W
 5. Auto-Merge greift nur auf erlaubten Pfaden. Alle anderen PRs landen in der Review-Queue im Cockpit.
 6. Bei jedem Release nutzt ein Fuzzing-Lauf die App wie ein Nutzer und öffnet Fix-PRs für jeden Fund.
 
+### J5 Lokal allein: von der Anforderung zum verifizierten Branch
+
+1. Eine Entwicklerin führt `aletha init --local` in einem Repo aus. Aletha legt Politik, Gate, Skills und Korrektur-Queue im lokalen Ordner `~/.aletha/<repo>/` ab und trägt Stop-Gate und einen Zeiger-Skill in die Benutzer-Konfiguration ihres Harness ein. Im Repo ändert sich nichts.
+2. Sie gibt eine Anforderung als Datei hinein (`aletha task new`). Ein Agent schneidet sie mit dem Skill `groom-task` in Aufgaben mit Beweiskriterien und Scope.
+3. `aletha task start` friert die Kriterien ein und legt den Aufgaben-Branch an. Der Agent setzt um; Edit-Hook und Stop-Gate laufen wie in J2.
+4. Der Agent belegt jedes Kriterium (`aletha evidence run`), ein zweiter Agent prüft den Diff. `aletha task done` führt jeden Beleg erneut aus und lässt das ganze Gate laufen. Erst dann ist die Aufgabe `Done`.
+5. Der verifizierte Branch bleibt lokal. Push und PR laufen auf dem Weg des Teams, oder `aletha task pr` öffnet einen Draft-PR mit den Belegen in der Beschreibung. Das ist der einzige Schritt, der online geht.
+
+Der lokale Modus braucht kein Remote, kein GitHub und keine CI. Er kennt keine Stufe und kein Auto-Merge: Gemessen und freigeschaltet wird erst, wenn das Team Aletha im Repo einführt.
+
 ## Funktionale Anforderungen
 
 Das MVP braucht 15 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Korrektur-Loop und die Gates ab. Auto-Merge und die Factory folgen erst in Beta und GA.
@@ -159,6 +169,8 @@ Das MVP braucht 15 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Ko
 | H-1 | Stop-Gate für Claude Code, Gegenstück für Cursor und Codex. Nach drei roten Runden in Folge hört der Agent auf zu reparieren und übergibt an einen Menschen | P0 · MVP | Der Agent kann bei rotem Gate nicht als fertig enden. Das Stop-Gate gibt eine rote Session erst frei, nachdem es die Übergabe verlangt hat. Am Merge wird nie durchgelassen |
 | H-2 | GitHub App mit Required Checks für Guardrails, Verify-Belege und Feature-Map-Lint | P0 · MVP | Die Checks sind in der Branch Protection auswählbar |
 | H-3 | Geschützte Pfade: Hooks, Workflows, Lint- und Aletha-Konfiguration und die Regeln des Reviewers. CI urteilt mit den Gate-Werkzeugen und der Politik des Default-Branch, nie mit denen aus dem PR | P0 · MVP | Agenten-PRs auf diesen Pfaden brauchen eine CODEOWNERS-Freigabe. Ein PR, der ein Gate-Werkzeug oder die Politik lockert, wird noch nach dem Stand des Default-Branch geprüft |
+| H-4 | Lokaler Modus: `aletha init --local` legt alle Aletha-Dateien eines Repos im lokalen Ordner `~/.aletha/<repo>/` ab. Stop-Gate, Gate, Belege und Verify arbeiten ohne Remote, ohne GitHub und ohne Datei im Repo | P1 · Beta | Nach `init --local` und einer abgeschlossenen Aufgabe zeigt `git status` im Repo keine Änderung. Kein Befehl des Ablaufs außer `aletha task pr` öffnet eine Netzverbindung |
+| H-5 | Lokaler Aufgaben-Ablauf `aletha task`: Anforderung erfassen, in Aufgaben mit Beweiskriterien schneiden, starten mit eingefrorenen Kriterien und WIP-Limit, verifiziert abschließen. Auf Wunsch ein Draft-PR mit den Belegen in der Beschreibung | P1 · Beta | Eine Aufgabe wird nur `Done`, wenn jedes Kriterium einen aktuellen Beleg hat, das Gate grün ist und das Review-Protokoll vorliegt |
 | F-1 | Auto-Merge mit Pfad-Allowlist, erst ab Stufe 3 | P1 · Beta | Freischaltung nur bei erfüllten Gates, jede Aktion steht im Audit-Log |
 | F-2 | Auto-Revert bei roter Hauptlinie oder Smoke-Fehler nach dem Merge | P1 · Beta | Revert in höchstens 10 Minuten, der PR geht zurück an den Autor-Agenten |
 | F-3 | Signal-Automationen: Slack, Sentry, Linear → Triage → Repro → Fix | P2 · GA | Nur kuratierte Quellen, ohne Repro kein Fix-PR |
@@ -169,6 +181,12 @@ Das MVP braucht 15 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Ko
 | K-4 | Automatische Rückstufung bei Verschlechterung | P1 · Beta | Benachrichtigung mit Ursache, Auto-Merge wird sofort abgeschaltet |
 
 Die Präfixe stehen für V Verify, G Guardrails, L Loop, H Gates, F Factory und K Cockpit.
+
+### Stand der Umsetzung
+
+| ID | Stand | Gebaut als, oder was offen ist |
+| --- | --- | --- |
+| H-4, H-5 | offen | Tracker Lokaler Modus (#918) |
 
 ## Reifegradmodell und Freischaltlogik
 
@@ -195,7 +213,7 @@ Aletha schreibt Code in fremde Repos und schaltet Merges frei. Sicherheit und Ko
 | Datenschutz | Das Cockpit speichert Metadaten, Kennzahlen und Belege, aber keinen Quellcode. Transkripte verlassen die Maschine nur per Opt-in. Telemetrie von Fremdtools ist standardmäßig aus, bei Chrome DevTools MCP etwa per `--no-usage-statistics` und `--no-performance-crux`. Es gibt eine EU-Hosting-Option. |
 | Browser-Isolation | Verifikationsläufe nutzen ein eigenes Browserprofil ohne echte Logins und Seed-Daten statt Produktionsdaten. |
 | Kosten | Token-Budget je Automation und je Tag, harte Abschaltung bei Überschreitung. Kosten je gemergtem PR sind sichtbar. Laut Tan geht der Großteil der Tokens in die Verifikation. |
-| Kompatibilität | Claude Code, Cursor und Codex über den Agent-Skills-Standard und AGENTS.md. GitHub ab MVP, GitLab ab GA. Node 24+ für die CLI. |
+| Kompatibilität | Claude Code, Cursor und Codex über den Agent-Skills-Standard und AGENTS.md. GitHub ab MVP, GitLab ab GA. Node 24+ für die CLI. Der lokale Modus (H-4) braucht weder GitHub noch ein Remote. |
 | Performance | Stop-Gate auf geänderten Dateien lokal in höchstens 2 Minuten, CI-Gates in höchstens 10 Minuten, Doctor in höchstens 30 Sekunden. |
 | Zuverlässigkeit | Gate-Flakes werden gezählt. Eine Flake-Rate über 2 % sperrt den Aufstieg in die nächste Stufe. |
 | Kein Lock-in | Der Open-Source-Kern funktioniert ohne Cockpit. Skills, Map, Regeln und Kennzahlen liegen als Dateien im Repo und lassen sich exportieren. |

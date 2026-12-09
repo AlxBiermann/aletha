@@ -54,8 +54,10 @@ another session worked the ticket in the same checkout. `aletha init` wiring the
   What changes inside an untracked nested repository (`? nested/`) or a submodule is left out
   too: status lists the directory, which hashes as the constant `other`, and git does not look
   inside a nested repository; of a submodule only its status line counts (a new commit, or its
-  first dirty file turning it `S.M.`), not a further edit. The stop hook's token usage file
-  under `.aletha/evidence/<N>/` is in the tree, so the stop hook compares before it records usage.
+  first dirty file turning it `S.M.`), not a further edit. The files the stop hook appends to in
+  a ticket's bundle, `.aletha/evidence/<N>/usage.jsonl` and `rounds.jsonl` (#865), are left out
+  the same way: a judged stop of another session writes them while this one runs. Any other file
+  in a bundle counts.
 - **Cost.** Only what status lists is read: git walks the untracked directories once (it does
   anyway for `git status`), and each listed file is read whole, in 64 KiB chunks. The cost grows
   with the bytes of the listed files, at every start and at every stop of a recorded session on a
@@ -85,14 +87,14 @@ another session worked the ticket in the same checkout. `aletha init` wiring the
   started, and one that commits on another branch and switches back: the gate never judged
   stashed work or a commit no longer checked out, and a push of that commit is still gated by
   pre-push and CI. `refs/stash` is shared by every worktree of the repository, so it must not
-  enter one worktree's fingerprint. The fingerprint is taken before any usage line is written:
-  written first, the session's own usage line would make every session look changed.
+  enter one worktree's fingerprint. The fingerprint is taken before any usage or rounds line is
+  written, and leaves both files out besides.
 - **Still open.** Two sessions editing one checkout at once still share one verdict: the
   fingerprint cannot tell whose change it is. That stays with `wip.maxInProgress` and worktrees
-  ([parallel work](parallel-work.md)). So does a change another session makes while this one
-  runs: a stop of the working session in between appends to its usage file in
-  `.aletha/evidence/<N>/` (unless the policy keeps usage local), and the session that only
-  answered a question is then gated. A harness without a start event keeps today's behaviour.
+  ([parallel work](parallel-work.md)). A stop of the working session in between appends only to
+  the usage and rounds files, which the fingerprint leaves out (#865), so the session that only
+  answered a question still stops; any other change the working session makes meanwhile gates
+  it. A harness without a start event keeps today's behaviour.
 - **Trust.** The record has the trust of the `blocked-<N>` marker: an agent can write either, and
   so could write a record matching the tree it leaves. Like the marker, it only lets a session
   stop; pre-push and CI still gate the merge.

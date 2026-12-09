@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 874,
+  "reviewer": "omp task Review874",
+  "changedHash": "2300f10732cce0ef4c58baef1582829eccbc1078771d26934180aeaead855683",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 210,
+      "summary": "The blank-line test `/^ *$/` is done twice: once in the block-scalar predicate in LINE_STATES, and again at the start of blockScalarLine. It's correct, but the predicate could pass a flag, or the handler could rely on `indent > block.parent` plus the blank arm. It's cosmetic and doesn't block this change.",
+      "resolution": "wontfix: cosmetic; behaviour proven byte-identical to main over 630,082 inputs, not worth another review round on a protected gate file"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 187,
+      "summary": "`unkeyedProblem` is the only new helper without a one-line `/** … Pure. */` doc comment. The others (tokenValue, plainValue, unquoted, codeOf, valueCheck) all have one. Adding it would keep the file consistent.",
+      "resolution": "wontfix: cosmetic; behaviour proven byte-identical to main over 630,082 inputs, not worth another review round on a protected gate file"
+    }
+  ]
+}

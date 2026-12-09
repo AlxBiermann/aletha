@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 804,
+  "reviewer": "omp task Review804",
+  "changedHash": "8e98e19121e7c27bd43fecec322ccbd7382b4d4b1a91a0a8c13d6695af2bcabf",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 161,
+      "summary": "The claim that mypy 'checks with its defaults' when a config cannot be parsed is wrong: mypy 2.4.1 moves on to the next config (`.mypy.ini`, then `pyproject.toml`'s `[tool.mypy]`, then `setup.cfg`), and a broken `mypy.ini` plus `[tool.mypy] ignore_errors = true` exited 0; fix this sentence and the matching line in summary.md's risks to say it falls back to the next config file in mypy's order, all of which are protected.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 159,
+      "summary": "The `.` argument replaces the config's `files =`/`packages`/`modules`, so a repo that limits mypy to `src` has `scripts/` checked; two `conftest.py` files without `__init__.py` give `Duplicate module named` (exit 2); a non-dot `venv/` made by uv or virtualenv gets `activate_this.py` checked; add these to the row's limits as a red-from-start cause, with the remedy (`exclude` in the protected config, or a hand-edited `run`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-gate.test.ts",
+      "line": 416,
+      "summary": "The new refusal `buildChecks.<index>.fix` (blank or more than one line) added in `buildCheckIssues` has no rejecting test, though summary.md claims it; add a blank-`fix` case and a multi-line-`fix` case next to the existing `buildChecks.N.run` cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init-gate.md",
+      "line": 165,
+      "summary": "A `# type: ignore` on a file's first line hides the whole file (confirmed: exit 0 on a type error), not only one line; name this form in the limit next to `# mypy: ignore-errors`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/update.md",
+      "line": 47,
+      "summary": "The new claim that `update` renders the `mypy` row has no case in the update driver; add a case for a root with `mypy.ini` whose gate config is behind, or point the claim at the init case that shares the renderer.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/update.mjs",
+      "line": 147,
+      "summary": "driveMypy's 'behind' check would also pass if gate.json were already behind right after init; run expectCheck with 'update: nothing is behind' (exit 0) before writing mypy.ini so the check proves the new file caused it.",
+      "resolution": "fixed"
+    }
+  ]
+}

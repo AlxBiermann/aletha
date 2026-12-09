@@ -5,7 +5,7 @@ covers:
   - "packages/cli/src/hook/index.ts"
   - "packages/cli/src/hook/reason.ts"
   - "fixtures/hook/edit/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -79,7 +79,7 @@ Claude Code's `Edit` (empty, the gate's `no config at .aletha/gate.json` on stde
   `apply_patch` payload, derived paths winning over the payload, relative paths resolved against
   an absolute `cwd` and a relative one ignored), a run the budget cut off, a failure that is no
   gate refusal, and a real run with an absolute path and `/etc/hosts`, which `gate run --edited`
-  drops.
+  drops. Their fake gate results carry `runGate`'s `red` (#865), which the edit hook does not read.
 - Changes an omp `resolve` writes (the apply of an `ast_edit`) are not seen per edit; the stop
   hook still judges them.
 - Only when omp gives no derived paths does the payload fallback matter, and two cases stay open

@@ -59,6 +59,21 @@ more section below, with `- **Shown in:** #<ticket>`.
   function (`noLongerMatchLine`) so the text stays identical.
 - **Shown in:** 2034a2d5 (#533)
 
+## Turn a line loop with carried state into a state table
+
+- **Smell:** `complexity` 15 and `max-depth` 4 in a loop over lines that carries `let` state
+  between iterations (an open block, a pending value) and tests it in nested `if … continue` arms,
+  next to a value parser with one `else if` arm per first character (`complexity` 21), e.g.
+  `workflowProblems` and `parseValue` in `tools/gate/checks/actions-pinned.mjs`.
+- **Recipe:** hold the carried variables in one state object (`{ block, scalar }`) that every
+  handler takes and returns with its finding (`{ state, problem }`), copied, never mutated; list
+  `[predicate, handler]` pairs in the order of the old arms (`LINE_STATES`), the last one always
+  true, so the loop body is `find`, call, push, assign. For the parser, key one reader per value
+  kind by its first character in a `Map` (`VALUE_KINDS`), each returning `{ token }` or
+  `{ error }`, and keep what all token kinds share (text after the token) in one function. Message
+  texts move into constants so each arm stays one line.
+- **Shown in:** #874 (`tools/gate/checks/actions-pinned.mjs`)
+
 ## Classify each argument word instead of nesting `if`s in the scan loop
 
 - **Smell:** `complexity` 20 and `max-depth` 5 in an argument scan: one `for` loop over the words

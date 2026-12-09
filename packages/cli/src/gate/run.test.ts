@@ -371,6 +371,7 @@ describe("runGate", () => {
     expect(await runGate(file, { cwd: missing })).toEqual({
       report: "✖ never\n\n✖ never\ncannot run: spawn /bin/sh ENOENT\n\ngate: RED (never)",
       green: false,
+      red: ["never"],
     });
     const killed = config("killed", [{ id: "killed", run: "echo before; kill -9 $$" }]);
     expect((await runGate(killed, { cwd: SCRATCH })).report).toBe(
@@ -412,6 +413,7 @@ describe("runGate", () => {
       expect(await runGate(file, { cwd: SCRATCH, phase: "exec" })).toEqual({
         report: "✔ unit\n\ngate: GREEN",
         green: true,
+        red: [],
       });
       expect(await refusalOf(file, { cwd: SCRATCH, phase: "static" })).toBe(
         "gate: check feature-map runs the aletha CLI, but no entry script is known; pass cliEntry",
@@ -728,6 +730,7 @@ describe("--root", () => {
     expect(await runGate(file, { ...options, phase: "static", only: ["static-tree"] })).toEqual({
       report: "✔ static-tree\n\ngate: GREEN",
       green: true,
+      red: [],
     });
     const { report, outOfBudget } = await runGate(file, { ...options, phase: "static" });
     expect(report).toMatch(
@@ -885,6 +888,7 @@ describe("budget", () => {
     expect(await runGate(file, { cwd: dir, env: ENV })).toEqual({
       report: "✔ leaves\n✔ next\n\ngate: GREEN",
       green: true,
+      red: [],
     });
     expect(performance.now() - started).toBeLessThan(25_000); // well below the 300 s sleep
     await gone(Number(readFileSync(join(dir, "leftover.pid"), "utf8")), held);
@@ -953,6 +957,7 @@ describe("budget", () => {
       expect(await runGate(file, { cwd: dir, env: ENV, budgetSeconds: 20 })).toEqual({
         report: "✔ escapes\n✔ next\n\ngate: GREEN",
         green: true,
+        red: [],
       });
       expect(performance.now() - started).toBeLessThan(15_000); // not the 30 s sleep, nor 20 s
     } finally {
@@ -1165,6 +1170,7 @@ describe("--fix", () => {
     expect(await runGate(file, { cwd, env: ENV, fix: true })).toEqual({
       report: "✔ a\n✔ before\n✔ b\n✔ env\n\ngate: GREEN",
       green: true,
+      red: [],
       fixes: 3,
     });
     expect(readFileSync(join(cwd, "order.txt"), "utf8")).toBe("a\nb\n");
@@ -1194,10 +1200,11 @@ describe("--fix", () => {
     expect(fixed).toEqual({
       report: "✖ broken\n✔ missing\n\n✖ broken\n(no output)\nfix: repair it\n\ngate: RED (broken)",
       green: false,
+      red: ["broken"],
       fixes: 2,
     });
-    const { report, green } = fixed;
-    expect({ report, green }).toEqual(await runGate(file, { cwd, env: ENV }));
+    const { report, green, red } = fixed;
+    expect({ report, green, red }).toEqual(await runGate(file, { cwd, env: ENV }));
   });
 
   it("--fix: without it no autofix runs and the report is byte for byte the one without autofix, also with --durations", async () => {
@@ -1248,6 +1255,7 @@ describe("--fix", () => {
     expect(await runGate(file, { cwd, env: ENV, fix: true, only: ["plain"] })).toEqual({
       report: "✔ plain\n\ngate: GREEN",
       green: true,
+      red: [],
       fixes: 0,
     });
     expect(gateRun(["--config", file, "--fix", "--only", "plain"], cwd)).toEqual({
@@ -1304,6 +1312,7 @@ describe("--fix", () => {
     expect(run).toEqual({
       report: "– docs (no changed files)\n\ngate: GREEN",
       green: true,
+      red: [],
       fixes: 1,
     });
     expect(existsSync(join(repo, "docs.fixed"))).toBe(true);
@@ -1364,7 +1373,11 @@ describe("the report layout", () => {
   }
 
   it("renders a red gate: status lines, each red check's capped output and fix, the verdict", async () => {
-    expect(await product("layout-red", REPORT_CASES)).toEqual({ report: REPORT_RED, green: false });
+    expect(await product("layout-red", REPORT_CASES)).toEqual({
+      report: REPORT_RED,
+      green: false,
+      red: ["silent", "blank", "ansi", "forty", "forty-one", "many"],
+    });
   });
 
   it("renders a green gate: only its status lines and the verdict", async () => {
@@ -1372,6 +1385,7 @@ describe("the report layout", () => {
     expect(await product("layout-green", green)).toEqual({
       report: "✔ green\n\ngate: GREEN",
       green: true,
+      red: [],
     });
   });
 
@@ -1393,6 +1407,7 @@ describe("the report layout", () => {
     expect(await runGate("gate.json", { cwd: judge, root: "../layout-root-tree" })).toEqual({
       report: REPORT_RED,
       green: false,
+      red: ["silent", "blank", "ansi", "forty", "forty-one", "many"],
     });
   });
 
@@ -1445,6 +1460,7 @@ describe("the report layout", () => {
         "gate: RED (red, slow, unrun)",
       ].join("\n\n"),
       green: false,
+      red: ["red", "slow", "unrun"],
     });
   });
 
@@ -1471,6 +1487,7 @@ describe("the report layout", () => {
     expect(result).toEqual({
       report: "✔ tree (0.3 s)\n– unchanged (no changed files) (0.0 s)\n\ngate: GREEN",
       green: true,
+      red: [],
     });
   });
 

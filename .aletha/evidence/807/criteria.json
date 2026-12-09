@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 807,
+  "hash": "928bf7759366b04b875991181747f8b6e4770109258262241010f6dcf70ff0dc",
+  "criteria": "- [ ] **P1** A Python root with `.importlinter` gets an `import-linter` row with its build tool's command, phase `exec`: `pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t \"adds import-linter when the root has contracts\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A Python root without `.importlinter` gets none: `pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t \"adds no import-linter row without contracts\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `init` on a Poetry root with `.importlinter` writes the row, which the gate's parser accepts: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"writes the import-linter row on a python root with contracts\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

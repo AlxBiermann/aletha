@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 874,
+  "hash": "e2004e8413ddee2f7be1198136fc71e6a24e8b1829c97ef641583ab9803a1751",
+  "criteria": "- [ ] **P1** The check's tests pass unchanged, the rejecting cases included: `pnpm exec vitest run --config vitest.config.ts tools/gate/checks/actions-pinned.test.mjs -t \"actions-pinned\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** An unpinned action in a new workflow is still refused with file, line and fix: `node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"on: push\\njobs:\\n  a:\\n    runs-on: ubuntu-latest\\n    steps:\\n      - uses: actions/checkout@v4\\n\" > .github/workflows/probe.yml && node tools/gate/checks/actions-pinned.mjs --root .'` exits 1 (`--expect-exit 1`) and its output matches `^\\.github/workflows/probe\\.yml:6: actions/checkout@v4 is not pinned to a commit SHA; pin <owner>/<repo>@<40-hex commit sha> # <tag>$`.\n- [ ] **P3** This repo's workflows still pass: `node tools/gate/checks/actions-pinned.mjs --root .` exits 0.\n- [ ] **P4** The test file is unchanged: `git diff --exit-code origin/main -- tools/gate/checks/actions-pinned.test.mjs` exits 0.\n- [ ] **P5** The file is not in the baseline: `jq -e '.counts[\"tools/gate/checks/actions-pinned.mjs\"] == null and .values[\"tools/gate/checks/actions-pinned.mjs\"] == null' .aletha/baseline.json` exits 0 and its output matches `^true$`.\n- [ ] **P6** The recipe this change used is recorded next to the file it names: `grep -A4 'actions-pinned\\.mjs' .agents/skills/work-ticket/references/refactoring.md` exits 0 and its output matches `\\*\\*Shown in:\\*\\* #[0-9]+`.\n- [ ] **P7** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

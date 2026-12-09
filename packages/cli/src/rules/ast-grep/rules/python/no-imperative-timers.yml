@@ -1,0 +1,19 @@
+id: python/no-imperative-timers
+language: python
+severity: warning
+message: >-
+  `$CALLEE` waits for a guessed duration. Fix: wait on the event, future or condition that signals
+  completion (`threading.Event.wait`, `asyncio.Event.wait`, `await` the task); for a deadline, pass
+  a timeout to the call that waits (`event.wait(timeout)`, `asyncio.wait_for(…, timeout)`).
+rule:
+  kind: call
+  has:
+    field: function
+    pattern: $CALLEE
+    any:
+      - matches: python/time-sleep
+      - all:
+          - matches: python/async-sleep
+          - not:
+              inside:
+                pattern: $CALLEE(0)

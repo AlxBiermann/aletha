@@ -25,7 +25,9 @@ status: verified
   the one Stage 0's
   `changeKey` (`tools/lib/change-key.mjs`, #263) computes on the same checkout (#192): every file
   the branch changes against its merge base with `refs/remotes/origin/main` (committed or not,
-  untracked included, `.aletha/evidence/` excluded), a text file by its hunks with 3 lines of
+  untracked included, `.aletha/evidence/` and `.delos/receipts/` excluded, `isKeyed`, #869; Stage 0
+  excludes `.delos/receipts/` only from #871 on, and the rest of `.delos/` counts), a text file by
+  its hunks with 3 lines of
   context and the place each sits at, an added, deleted, binary or symlinked file by its whole
   sides, a submodule by `160000` and its commit (in the working tree the checked-out one, else the
   index's gitlink, as a merged tree holds it, #430). Pure hashing in
@@ -92,7 +94,10 @@ status: verified
   out of the check; a judge without a usable policy is refused naming that file, and so is a
   value that is no absolute path (`evidence check: ALETHA_GATE_JUDGE must be an absolute path, got "<value>"; aletha gate run sets it, outside the gate unset it`).
   The pure rule is `evidenceRunProblems` in `packages/core/src/evidence.ts`; the gate's built-in
-  `aletha/evidence` runs this command (feature map `gate-run`).
+  `aletha/evidence` runs this command (feature map `gate-run`). `aletha receipt check` (#875,
+  `docs/architecture/delos-receipt.md`) shares this branch and judge rule: `ticketBranch` and
+  `judgeRoot` in `packages/cli/src/evidence/repo.ts`, reached through the module's `index.ts` with
+  `EVIDENCE_RUN_ENV` and `branchChangeKey`; its lines start with `receipt ok: ` instead.
 - `evidence summary` prints the Markdown for a PR body: a table `id | claim | command | result`
   and the first 60 transcript lines per run.
 - `evidence artifacts <P-id>` reads the transcript of run `<P-id>` and stores the files its
@@ -281,7 +286,9 @@ refused naming P3 and the path, and the page is gone.
   therefore live outside `.aletha/evidence/<N>/`. The policy key `usage` (`"commit"`, the default,
   or `"local"`) decides whether the stop hook writes there or under `.aletha/.cache/usage/`; it
   never moves `rounds.jsonl`. A `usage.jsonl` or `rounds.jsonl` that is no regular file (a
-  directory) is named as an `unexpected entry`, never read.
+  directory) is named as an `unexpected entry`, never read. `@aletha/core` exports both names
+  (`USAGE_FILE`, `ROUNDS_FILE`); the stop hook's work-tree fingerprint leaves those two files out
+  (#865, `docs/architecture/session-start.md`).
 - An unknown key in `evidence.json` is an error here; Stage 0 ignores it (so also anything wrong
   inside `artifacts`). A misspelt `expectOutput` would otherwise drop its assertion silently.
 - The verdicts of both readers on a bundle are pinned by the shared cases in

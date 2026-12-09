@@ -36,8 +36,8 @@ const ompInput = (toolName: string, input: object, isError = false) =>
 
 const RED = "✖ x\n\n✖ x\nsrc/todo.txt: a TODO\n\ngate: RED (x)";
 type Runner = Parameters<typeof editHook>[1];
-const red: Runner = () => Promise.resolve({ report: RED, green: false });
-const green: Runner = () => Promise.resolve({ report: "✔ x\n\ngate: GREEN", green: true });
+const red: Runner = () => Promise.resolve({ report: RED, green: false, red: ["x"] });
+const green: Runner = () => Promise.resolve({ report: "✔ x\n\ngate: GREEN", green: true, red: [] });
 const unreachable: Runner = () => Promise.reject(new Error("the gate must not run"));
 
 async function hook(harness: EditHarness, stdin: string, runner?: Runner, cwd = repo()) {
@@ -197,6 +197,7 @@ describe("hook edit: the case table", () => {
       Promise.resolve({
         report: "✖ x\n\n✖ x\ntimed out\n\ngate: RED (x)",
         green: false,
+        red: ["x"],
         outOfBudget: ["x"],
       });
     const out = await hook("omp", ompInput("edit", { path: "src/todo.txt" }), cut);

@@ -25,6 +25,24 @@ export const EVIDENCE_ROOT = ".aletha/evidence/";
  */
 export const EVIDENCE_ROOTS: readonly string[] = [EVIDENCE_ROOT, ".trellis/evidence/"];
 
+/** Repo-relative POSIX folder of the Delos receipts (#585), with a trailing slash. */
+export const DELOS_RECEIPTS_ROOT = ".delos/receipts/";
+
+/**
+ * Every repo-relative POSIX prefix no key covers: the product's change key and `sourceHash` leave
+ * out each path under one of them. The evidence folder, and the Delos receipts
+ * (`.delos/receipts/<N>.json`, `<N>.bundle.json`, #585, #869), which are committed after the run
+ * they record and are bound to the change key, so counting them would stale every receipt. Delos
+ * keys its own source state over exactly these two prefixes (AlxBiermann/delos#114): the rest of
+ * `.delos/` (its keys among it) still counts.
+ */
+const UNKEYED_ROOTS: readonly string[] = [EVIDENCE_ROOT, DELOS_RECEIPTS_ROOT];
+
+/** Whether a key covers the repo-relative POSIX `path`: it lies under none of `UNKEYED_ROOTS`. */
+export function isKeyed(path: string): boolean {
+  return !UNKEYED_ROOTS.some((root) => path.startsWith(root));
+}
+
 const BUNDLE_FILE = "evidence.json";
 const REVIEW_FILE = "review.json";
 const CRITERIA_FILE = "criteria.json";
@@ -32,7 +50,7 @@ const SUMMARY_FILE = "summary.md";
 /** The usage file of a bundle folder (#635): one line per agent session's token totals. */
 export const USAGE_FILE = "usage.jsonl";
 /** The rounds file of a bundle folder (#612): one line per gated stop and red pre-push run. */
-const ROUNDS_FILE = "rounds.jsonl";
+export const ROUNDS_FILE = "rounds.jsonl";
 /** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
 const FOLDER_FILES: readonly string[] = [
   BUNDLE_FILE,

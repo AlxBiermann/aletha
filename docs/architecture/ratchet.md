@@ -82,25 +82,34 @@
     a test file is red with the rule's message and its fix text under the count. Test files are
     judged under the same `noInlineConfig` as other files now, so an `eslint-disable` comment in
     one is a message without a rule id there too, which the ratchet refuses.
-  - **Admitting a new rule.** `ratchet.mjs` passes `--admit-new-rules` to
-    `ratchet check --base` and to `ratchet update` exactly when `eslint.config.ratchet.js` in
-    the judged tree (working tree included) differs from the one at its merge base with
-    `refs/remotes/origin/main`, which only a protected, human-merged change can do. On such a
-    branch `update` writes the counts of rules no baseline has seen
-    (`admitted: <rule> <n> count(s) in <m> file(s)`) and refuses with `no new rule` when there
-    is none, so there the baseline is lowered only once the config change is on `main`; the
-    check accepts the `ratchet base: new rule … admitted` lines between `ratchet ok:` and
-    `ratchet base ok:`. Limits: a rule is known only through a count or `cleared`, so an
-    enabled rule without any violation (`aletha/no-flake-workarounds` since #380, as
-    `aletha/no-imperative-timers` was from #282 to #380) stays new, and the next config change
-    would admit violations of it that arrive with that change. And the judge is `main`'s
-    `ratchet.mjs`: the PR that first enables a rule with existing violations is judged by code
-    that may not admit yet. #171's own `gate` run admitted nothing, which is why #282 removed the
-    two timers first (#283 tracks the general case). #380 is the first PR that admits existing
-    violations with a judge on `main` that already passes `--admit-new-rules`: that PR is the
-    admission, and the owner's merge of its protected config change is the approval.
-    A known rule whose scope or threshold changes (`max-lines` for test files, #613) cannot
-    enter that way: every new count is a grown known rule.
+  - **Admitting a config change.** `ratchet check --base` and `ratchet update` admit only on a
+    branch whose `eslint.config.ratchet.js` (working tree included) differs from the one at its
+    merge base with `refs/remotes/origin/main`, which only a protected, human-merged change can
+    do. There `ratchet.mjs` lints the same tree a second time with the merge base's config (#782)
+    and passes that report as `--admit-from <eslint json>`: the config is written with
+    `git show` to a scratch file under the gitignored `.aletha/.cache/` and removed in a
+    `finally`; same targets, same `ALETHA_ESLINT_PLUGIN`, so only the config differs. The file
+    lies inside the judged tree so that its imports (`typescript-eslint`) resolve from the tree's
+    `node_modules` and ESLint keeps the working directory as base path; a copy outside the tree
+    fails with `ERR_MODULE_NOT_FOUND`. A merge-base config ESLint cannot load is red with
+    ESLint's output; a config absent at the merge base (the PR that introduces it) gets no second
+    run and admits nothing. So a changed threshold or scope of a known rule (`max-lines` for test
+    files, #613) enters the baseline in the PR that changes the config, and so does every count of
+    a new rule, which the merge base's config lacks. Only a violation the merge base's config
+    also reports stays red. Limits: the second run lints the same tree, so code the branch adds
+    that breaks only the changed threshold or the newly enabled rule is admitted with the config
+    change (max-params 4 → 3 plus a new 4-parameter function: `max-params 0 → 1`, green); a
+    config change admits the violations of the changed rule that arrive with it. Change the
+    config in a PR of its own, without other code. `update` prints
+    `admitted by the config change: <file>: <rule> <old> → <new>` per admitted count, and a
+    second run admits nothing more; the check accepts the same lines, prefixed
+    `ratchet base: `, between `ratchet ok:` and `ratchet base ok:`. Before #782 the gate passed
+    `--admit-new-rules` instead (#171): it admitted only rules no baseline had seen, so a rule
+    enabled without a violation stayed new, and a known rule's changed threshold could not enter
+    at all. The judge is `main`'s `ratchet.mjs`: a PR that changes the config is judged by the
+    admission `main` already has. #380 was the first PR that admitted existing violations that
+    way: that PR is the admission, and the owner's merge of its protected config change is the
+    approval.
     `ratchet update --admit-from <eslint json>` and
     `ratchet check --base <ref> --admit-from <eslint json>` (#781) take the ESLint
     report of the same tree linted with the previous config and admit, per file and rule, only
@@ -110,9 +119,7 @@
     (`admitted by the config change: <file>: <rule> <old> → <new>`, under `check --base` with
     the prefix `ratchet base: `). It excludes `--admit-new-rules`, `--files`, `--init`,
     `--measure` and `--sarif` (the previous config's run covers ESLint only). The pure split is
-    `packages/core/src/baseline-admit.ts`, the CLI wiring `packages/cli/src/ratchet/admit.ts`;
-    `ratchet.mjs` does not pass it yet (#782 adds the second ESLint run with the merge base's
-    config).
+    `packages/core/src/baseline-admit.ts`, the CLI wiring `packages/cli/src/ratchet/admit.ts`.
     A repository that adopted Aletha has no `ratchet.mjs`: its gate row runs the CLI, so the
     CLI carries the same rule (#784, #613).
     `ratchet check --base <ref> --admit-new-rules-if-changed <path…>` behaves as
@@ -198,5 +205,6 @@
     `check --files` refuses `--sarif`, because a log lists only the files with results and an
     unanalysed file would pass as clean; a per-edit row for SARIF tools comes with the stack
     packs. `aletha init`'s planner runs SARIF steps in its `ratchet` and `ratchet-exec` rows
-    (#799, [init-gate.md](init-gate.md#sarif-steps)); the CLI passes none until the first stack's
-    lint preset (#683).
+    (#799, [init-gate.md](init-gate.md#sarif-steps)); the CLI passes the steps of the detected
+    build tools' lint presets, ruff on a uv, Poetry or pip root
+    ([init-gate.md](init-gate.md#lint-presets-of-the-build-tools)).

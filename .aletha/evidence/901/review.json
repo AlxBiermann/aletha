@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 901,
+  "reviewer": "omp task Review901",
+  "changedHash": "857669752271b5d1ea6d73006942f1b2d3a668fe460cf9b749da423369d44dfa",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/testing/cli-worker.ts",
+      "line": 43,
+      "summary": "No test in the suite fails without the `process.cwd` override: only P1 guards it, and P1 is re-run only while this is a ticket branch, so after merge a refactor could drop the line silently. Add a `cli.test.ts` case, for example in a vitest project with `--expose-internals` that forces the counted-but-not-yet-made chdir and asserts the first call's command sees `options.cwd`, or record why one is not worth the cost.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/901/evidence.json",
+      "line": null,
+      "summary": "The P1 command never removes its `mktemp -d` dir (preload, config and `run.log`), so every rerun leaves one behind; add `trap 'rm -rf \"$d\"' EXIT` after `d=$(mktemp -d)`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/testing/cli.test.ts",
+      "line": 112,
+      "summary": "The `answer` promise listens only on port1, so if the worker fails to load or throws before it answers, the test waits out vitest's timeout instead of failing at once with the cause; also reject it on the worker's `error` event.",
+      "resolution": "wontfix: the test still fails (at vitest's timeout, naming the test); a faster failure path for a load error does not justify another review round"
+    }
+  ]
+}
