@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 881,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "gate config takes minIsolation only with aletha/delos-receipt and only at the five levels",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-config.test.ts -t delos-receipt",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/881/P1.txt",
+      "sourceHash": "01d1f9e3002a0a8cf8085bd42d0c80459fe61e02ff2b1f18147ca6e685fff08a",
+      "changeHash": "79903c13a73c229b7f664d453b407392d1e7eb94a509c4e8d843b105ce83b06b"
+    },
+    {
+      "id": "P2",
+      "claim": "gate run runs aletha/delos-receipt: red without a receipt on a ticket branch, green off one, --min-isolation passed through",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-builtin.test.ts -t aletha/delos-receipt",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/881/P2.txt",
+      "sourceHash": "01d1f9e3002a0a8cf8085bd42d0c80459fe61e02ff2b1f18147ca6e685fff08a",
+      "changeHash": "79903c13a73c229b7f664d453b407392d1e7eb94a509c4e8d843b105ce83b06b"
+    },
+    {
+      "id": "P3",
+      "claim": "the new built-in is pinned and receipt check is allowed",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs -t built-in",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/881/P3.txt",
+      "sourceHash": "01d1f9e3002a0a8cf8085bd42d0c80459fe61e02ff2b1f18147ca6e685fff08a",
+      "changeHash": "79903c13a73c229b7f664d453b407392d1e7eb94a509c4e8d843b105ce83b06b"
+    },
+    {
+      "id": "P4",
+      "claim": "the gate-run feature drives green",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/881/P4.txt",
+      "sourceHash": "01d1f9e3002a0a8cf8085bd42d0c80459fe61e02ff2b1f18147ca6e685fff08a",
+      "changeHash": "79903c13a73c229b7f664d453b407392d1e7eb94a509c4e8d843b105ce83b06b"
+    }
+  ]
+}
