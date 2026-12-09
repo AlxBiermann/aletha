@@ -1,0 +1,124 @@
+id: python/no-flake-workarounds/skipped
+language: python
+severity: warning
+message: >-
+  `$CALL` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that
+  cannot run on a platform states the condition with `@pytest.mark.skipif(<condition>, reason=…)`
+  or `@unittest.skipIf(<condition>, …)`, and one that needs an optional module imports it with
+  `pytest.importorskip("<module>")`; a test that is wrong is deleted, with the reason in the
+  commit message.
+utils:
+  mark:
+    kind: attribute
+    has: { field: object, matches: python/pytest-mark }
+  first-argument-true:
+    has:
+      field: arguments
+      any:
+        - has: { nthChild: 1, kind: "true" }
+        - has:
+            kind: keyword_argument
+            all:
+              - has: { field: name, regex: "^condition$" }
+              - has: { field: value, kind: "true" }
+  first-argument-false:
+    has:
+      field: arguments
+      any:
+        - has: { nthChild: 1, kind: "false" }
+        - has:
+            kind: keyword_argument
+            all:
+              - has: { field: name, regex: "^condition$" }
+              - has: { field: value, kind: "false" }
+  strict-and-run:
+    kind: call
+    all:
+      - has:
+          field: arguments
+          has:
+            kind: keyword_argument
+            all:
+              - has: { field: name, regex: "^strict$" }
+              - has: { field: value, kind: "true" }
+      - not:
+          has:
+            field: arguments
+            has:
+              kind: keyword_argument
+              all:
+                - has: { field: name, regex: "^run$" }
+                - has: { field: value, kind: "false" }
+  unconditional:
+    not:
+      inside:
+        kind: if_statement
+        not:
+          has: { field: condition, kind: "true" }
+        stopBy:
+          any:
+            - kind: function_definition
+            - kind: lambda
+rule:
+  any:
+    - pattern: $CALL
+      any:
+        - all:
+            - matches: mark
+            - has: { field: attribute, regex: "^skip$" }
+        - matches: python/unittest-skip
+    - pattern: $CALL
+      all:
+        - matches: mark
+        - has: { field: attribute, regex: "^xfail$" }
+        - not:
+            inside: { matches: strict-and-run }
+    - kind: call
+      all:
+        - has:
+            field: function
+            pattern: $CALL
+            any:
+              - all:
+                  - matches: mark
+                  - has: { field: attribute, regex: "^skipif$" }
+              - matches: python/unittest-skip-if
+        - matches: first-argument-true
+    - kind: call
+      all:
+        - has: { field: function, pattern: $CALL, matches: python/unittest-skip-unless }
+        - matches: first-argument-false
+    - kind: call
+      all:
+        - has:
+            field: function
+            pattern: $CALL
+            any:
+              - matches: python/pytest-skip
+              - kind: attribute
+                has: { field: attribute, regex: "^skipTest$" }
+        - matches: unconditional
+    - kind: raise_statement
+      all:
+        - has:
+            any:
+              - pattern: $CALL
+                matches: python/unittest-skip-test
+              - kind: call
+                has: { field: function, pattern: $CALL, matches: python/unittest-skip-test }
+        - matches: unconditional
+---
+id: python/no-flake-workarounds/retried
+language: python
+severity: warning
+message: >-
+  `$KEY` runs a failing test again until it passes. Fix: find what differs between a passing and
+  a failing run (shared state, order, time, a port) and remove it; then delete `$KEY`.
+rule:
+  pattern: $KEY
+  any:
+    - kind: attribute
+      all:
+        - has: { field: object, matches: python/pytest-mark }
+        - has: { field: attribute, regex: "^flaky$" }
+    - matches: python/flaky

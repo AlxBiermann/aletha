@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 808,
+  "reviewer": "omp task Review808",
+  "changedHash": "2fead8ce5018496a2ebf3fca5ebc31f388758c94fa7bd16dc48f12bff86cdc77",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/rules/ast-grep/rules/python/no-flake-workarounds.yml",
+      "line": 149,
+      "summary": "A bare or non-strict `@pytest.mark.xfail` (and the valid case `xfail(run=True, reason=…)` at rule-tests/python/no-flake-workarounds-skipped-test.yml:56) is allowed, although pytest's default `strict=False` passes both a failing and a passing run, so it mutes a flaky test, unlike the `test.fails` the docs compare it to (docs/architecture/stack-packs.md:76); report `xfail` unless it has `strict=True`, move the non-strict case to `invalid`, and fix the docs row and summary.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/ast-grep/rules/python/no-comments.yml",
+      "line": 9,
+      "summary": "A bare string statement used as a comment (`\"explain the next line\"` in the middle of a function or module) is not reported and not listed under 'Out of reach'; it can be caught (`kind: string` inside an `expression_statement` that is `not: { nthChild: 1 }`, which leaves real docstrings alone, measured in 0.51.3), so add that rule with a valid and an invalid case, or at least name it in the table.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/stack-packs.md",
+      "line": 75,
+      "summary": "The 'Out of reach' cell for `python/no-imperative-timers` says it lists what the rule does not see, but it omits `trio.sleep`, `anyio.sleep` and `getattr(time, \"sleep\")`, none of which is reported (measured); add them there or report the trio/anyio forms, which follow the same pattern as `asyncio.sleep`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/ast-grep/rules/python/no-flake-workarounds.yml",
+      "line": 465,
+      "summary": "The `retried` document has an unused copy of the `unittest` util, and the `pytest`/`mark` utils are copied in both documents, while the docs say utilities belong to one YAML document (docs/architecture/stack-packs.md:53) though a `utilDirs` util capturing `$ALIAS` works in 0.51.3; delete the dead util and either move the shared utils to `utilDirs` (which changes the ticket's sgconfig constraint) or correct the docs sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/stack-packs.md",
+      "line": 63,
+      "summary": "A SARIF `uri` is relative only when the scanned path argument is relative (an absolute path argument writes absolute uris, measured), so say 'the path as given, relative for `.`' instead of 'relative to the working directory'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/rules/ast-grep/rules/python/no-flake-workarounds.yml",
+      "line": 4,
+      "summary": "`try: import foo` / `except ImportError: pytest.skip(…)` is reported (it is not an `if`), but the message's Fix names only `skipif`/`skipIf`; add `pytest.importorskip(\"foo\")` to the Fix so the common case has its remedy.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/rules/python/allowed.py",
+      "line": 3,
+      "summary": "allowed.py and the no-comments valid cases contain only a module docstring; add a function and a class docstring so the claim that docstrings are not reported is pinned for the forms most code uses.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/ast-grep/rules/python/no-comments.yml",
+      "line": 31,
+      "summary": "A string statement used as a comment that is the first statement of an `if`/`else`/`for`/`while`/`with`/`try`/`except` block is not reported (measured: `if x:\\n    \"note\"`, `for …:`, `with …:`, `try:`, `except E:`), because the 'nothing but comments before it' exemption meant for docstrings applies to every block. Limit the exemption to a string whose `block` parent belongs to a `function_definition` or `class_definition` (or that sits directly in the module), and add an invalid case. The docs Allowed cell (docs/architecture/stack-packs.md:78) currently says only module, class and function docstrings pass.",
+      "resolution": "fixed"
+    }
+  ]
+}

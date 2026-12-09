@@ -1,5 +1,6 @@
-// PRD G-1: every rule's message names the root-cause fix. The contract is checked in a test on the
-// real plugin, so a rule without a `Fix:` part cannot ship.
+// PRD G-1: every rule's message names the root-cause fix. The contract is checked in tests on the
+// real ESLint plugin and on the SARIF log of the ast-grep rules, so a rule without a `Fix:` part
+// cannot ship.
 
 /** The parts of a preset the message contract reads. */
 interface ContractPreset {
@@ -15,7 +16,14 @@ export interface ContractPlugin {
 
 const FIX = /\. Fix: \S/;
 
-function ruleFindings(id: string, messages: Record<string, string> | undefined): string[] {
+/**
+ * One finding per message of rule `id` without `. Fix: ` and text after it, keyed by its message
+ * id, or one finding when the rule has no messages at all.
+ */
+export function messageFindings(
+  id: string,
+  messages: Record<string, string> | undefined,
+): string[] {
   if (messages === undefined || Object.keys(messages).length === 0) {
     return [`rule ${id}: no meta.messages; every report needs a message that names its fix`];
   }
@@ -46,7 +54,7 @@ function presetFindings(plugin: ContractPlugin, name: string, preset: ContractPr
  */
 export function messageContract(plugin: ContractPlugin): string[] {
   const messages = Object.entries(plugin.rules).flatMap(([id, rule]) =>
-    ruleFindings(id, rule.meta?.messages),
+    messageFindings(id, rule.meta?.messages),
   );
   const presets = Object.entries(plugin.configs).flatMap(([name, preset]) =>
     presetFindings(plugin, name, preset),

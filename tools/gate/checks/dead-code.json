@@ -183,11 +183,6 @@
       "reason": "test harness of aletha drive web, shared by its test files"
     },
     {
-      "glob": "packages/eslint-plugin/src/message-contract.ts",
-      "kind": "support",
-      "reason": "the G-1 message contract plugin.test.ts holds the real plugin to"
-    },
-    {
       "glob": "tools/ticket/body-fixture.mjs",
       "kind": "support",
       "reason": "ticket body builder shared by the ticket tool's tests"

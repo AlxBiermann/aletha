@@ -165,7 +165,7 @@ describe("installGenerator", () => {
       "references/.hidden/note.md": "hidden\n",
     });
     symlinkSync("SKILL.md", join(source, "LINK.md"));
-    expect(installGenerator(root, source)).toEqual({
+    expect(installGenerator(root, source, [])).toEqual({
       ok: true,
       files: ["SKILL.md", "references/deep/next.md"],
     });

@@ -28,6 +28,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 
 - [gate.md](architecture/gate.md): Stage 0, Phases, Explicit config paths, Rule-table enforcers (`gate:agents-md`).
 - [gate-runner.md](architecture/gate-runner.md): The product runner judging another tree (`aletha gate run --root`).
+- [local-mode.md](architecture/local-mode.md): Local mode (H-4, H-5, J5, #918): the local folder, the state root, policy `tracker.adapter: "local"` and `base`, gate, user-level hooks, skills, tasks (`aletha task`), review, what it does not enforce.
 - [check-runs.md](architecture/check-runs.md): Check runs (H-2): groups `guardrails`, `evidence`, `feature-map` as data, the results file (`aletha gate run --results`), the conclusion rule.
 - [self-hosting.md](architecture/self-hosting.md): Self-hosting (#25): `.aletha/gate.json`, the stop hook (`aletha hook stop`), the steps to the product runner, the edit hook of this repo (#624).
 - [init-hooks.md](architecture/init-hooks.md): Stop-hook files of the harnesses (`planStopHook`, J1): file and entry per harness, merge rules, refusals, what no test shows.
@@ -50,6 +51,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [merge-queue.md](architecture/merge-queue.md): the owner's merge queue: Catch-up (#157), Keep-current (#326).
 - [ruleset.md](architecture/ruleset.md): Ruleset drift: What a token sees, Drift job, Ship precondition, Changing and applying the ruleset.
 - [evidence.md](architecture/evidence.md): CI fails closed, Evidence re-runs in CI (when a proof is current), Frozen proof criteria.
+- [delos-receipt.md](architecture/delos-receipt.md): Delos receipt check (`aletha receipt check`, #585): what it reads and from where, the rule order, trust anchors on the base ref, honest limits.
 - [owner-summary.md](architecture/owner-summary.md): Summary for the owner.
 - [review.md](architecture/review.md): Independent review (`review.json`).
 - [harness-guard.md](architecture/harness-guard.md): Harness guard (`tools/hooks/command-guard.mjs`).

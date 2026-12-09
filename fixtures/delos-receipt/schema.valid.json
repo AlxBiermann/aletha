@@ -1,0 +1,50 @@
+[
+  {
+    "name": "local run",
+    "value": {
+      "schema": 1,
+      "bundleId": "bel_01JF8ZQ6X4N3V2T7R9K5M1H0BC",
+      "bundleSha256": "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:alex-mbp",
+        "value": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw=="
+      },
+      "changeHash": "12ea12eace7d655f471ce55e34f89b1b77a3d9d05a445ca82877dd2235beaa51",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01JF8ZQ6X4N3V2T7R9K5M1H0BC"
+    }
+  },
+  {
+    "name": "cloud run in a microVM",
+    "value": {
+      "schema": 1,
+      "bundleId": "bel_01JF8ZQ6X4N3V2T7R9K5M1H0BC",
+      "bundleSha256": "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "delos-eu:bundles",
+        "value": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw=="
+      },
+      "changeHash": "12ea12eace7d655f471ce55e34f89b1b77a3d9d05a445ca82877dd2235beaa51",
+      "isolation": "microvm",
+      "reportUrl": "https://eu.delos.dev/r/bel_01JF8ZQ6X4N3V2T7R9K5M1H0BC"
+    }
+  },
+  {
+    "name": "delos push without sandbox",
+    "value": {
+      "schema": 1,
+      "bundleId": "bel_01JF8ZQ6X4N3V2T7R9K5M1H0BC",
+      "bundleSha256": "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:alex-mbp",
+        "value": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw=="
+      },
+      "changeHash": "12ea12eace7d655f471ce55e34f89b1b77a3d9d05a445ca82877dd2235beaa51",
+      "isolation": "none",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01JF8ZQ6X4N3V2T7R9K5M1H0BC"
+    }
+  }
+]
