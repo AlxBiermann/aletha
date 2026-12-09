@@ -7,6 +7,9 @@ message: >-
   that is wrong is deleted, with the reason in the commit message.
 rule:
   pattern: $ATTR
-  all:
-    - kind: attribute_item
+  kind: attribute_item
+  any:
     - pattern: "#[ignore]"
+    - has:
+        kind: attribute
+        regex: "^cfg_attr\\s*\\(\\s*(test|all\\s*\\(\\s*\\)|(any|all)\\s*\\(\\s*test\\s*\\))\\s*,.*\\bignore\\b"

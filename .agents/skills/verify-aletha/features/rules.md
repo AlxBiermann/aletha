@@ -17,12 +17,14 @@ status: verified
   (relative to the working directory, its folder created) and prints
   `rules: <n> finding(s) in <m> file(s): <file>`.
 - Rust (`rules/rust/`, files `.rs`): `rust/no-comments` (every line, block and doc comment but
-  a run of `// SAFETY:` line comments directly before a statement whose expression or value is an
-  `unsafe` block, or before an `unsafe impl`), `rust/no-imperative-timers`
-  (`std::thread::sleep`, `thread::sleep`, `tokio::time::sleep` and a `sleep` the file imports from
-  either, aliases included; `tokio::time::timeout` passes), `rust/no-flake-workarounds`
-  (`#[ignore]` and `#[ignore = "…"]`; `#[cfg_attr(<condition>, ignore)]` passes). A
-  `// ast-grep-ignore` counts as `ast-grep/suppression` as in Python.
+  a `// SAFETY:` line comment and the line comments after it up to a statement whose expression
+  or value is an `unsafe` block, or up to an `unsafe impl`), `rust/no-imperative-timers`
+  (`std::thread::sleep`, `thread::sleep`, `tokio::time::sleep`, `std::thread::sleep_ms` and a
+  `sleep` the file imports from either, aliases included; `tokio::time::timeout` passes),
+  `rust/no-flake-workarounds` (`#[ignore]`, `#[ignore = "…"]` and
+  `#[cfg_attr(<condition>, ignore)]` whose condition is `test`, `all()`, `any(test)` or
+  `all(test)`; any other condition passes). A `// ast-grep-ignore` counts as
+  `ast-grep/suppression` as in Python.
 - The log is what `aletha ratchet update|check --sarif <file>` judges: rule ids read
   `ast-grep/<language>/<rule>`, and `ast-grep/suppression` for each `ast-grep-ignore`.
 - Files: no ignore file hides one (`--no-ignore vcs|dot|exclude|global|parent`: no `.gitignore`,

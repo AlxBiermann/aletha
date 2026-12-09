@@ -86,3 +86,12 @@ invalid:
     fn f() {
         sleep(Duration::from_secs(1));
     }
+  - |
+    fn f() {
+        std::thread::sleep_ms(10);
+    }
+  - |
+    use std::thread;
+    fn f() {
+        thread::sleep_ms(10);
+    }

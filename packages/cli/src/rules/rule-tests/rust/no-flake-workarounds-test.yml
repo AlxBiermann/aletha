@@ -9,6 +9,14 @@ valid:
     fn posix_only() {}
   - |
     #[test]
+    #[cfg_attr(not(test), ignore)]
+    fn runs_under_test() {}
+  - |
+    #[test]
+    #[cfg_attr(test, allow(clippy::ignored_unit_patterns))]
+    fn allows_a_lint() {}
+  - |
+    #[test]
     #[cfg(unix)]
     fn unix_only() {}
   - |
@@ -28,3 +36,19 @@ invalid:
     #[ignore]
     #[tokio::test]
     async fn later() {}
+  - |
+    #[test]
+    #[cfg_attr(test, ignore)]
+    fn later() {}
+  - |
+    #[test]
+    #[cfg_attr(all(), ignore = "always")]
+    fn later() {}
+  - |
+    #[test]
+    #[cfg_attr(any(test), ignore)]
+    fn later() {}
+  - |
+    #[test]
+    #[cfg_attr( all( test ) , ignore)]
+    fn later() {}

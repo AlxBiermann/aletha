@@ -43,7 +43,7 @@ rule:
     pattern: $CALLEE
     any:
       - kind: scoped_identifier
-        regex: "^(::)?(std::thread|thread|tokio::time)::sleep$"
+        regex: "^(::)?((std::thread|thread|tokio::time)::sleep|(std::thread|thread)::sleep_ms)$"
       - kind: identifier
         regex: "^sleep$"
         inside:
