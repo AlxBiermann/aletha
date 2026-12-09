@@ -25,8 +25,8 @@ protected file, so this PR ends `awaiting human merge`.
   `tools/ci/metrics-workflow.test.mjs` covers the pinned command and the wrong-schema cases.
 - Docs: `docs/architecture/metrics.md`, "Daily summary", lists the columns of each schema, the
   rule that each appended column gets a new schema number, and `--schema`. The feature maps
-  `metrics-summary`, `metrics-changes`, `metrics-fetch` and `metrics-hotspots` are updated and
-  driven again.
+  `metrics-summary`, `metrics-changes`, `metrics-fetch`, `metrics-hotspots` and `level` are
+  updated and driven again.
 
 ## After merge
 
@@ -38,10 +38,10 @@ protected file, so this PR ends `awaiting human merge`.
 
 - Added to the ticket's Scope during the work: `.github/workflows/metrics.yml` and
   `tools/ci/metrics-workflow.test.mjs` (the daily run checked `schema === 1`, so the new default
-  would have turned it red), and the feature maps `metrics-changes.md`, `metrics-fetch.md` and
+  would have turned it red), and the feature maps `metrics-changes.md`, `metrics-fetch.md`,
   `metrics-hotspots.md` (they cover `packages/cli/src/metrics/index.ts`, where `--schema` is
-  registered). Removed from Scope: `packages/core/src/metrics-lead-time.test.ts`, which did not
-  need a change.
+  registered) and `level.md` (it covers `packages/cli/src/metrics/summary.ts`). Removed from
+  Scope: `packages/core/src/metrics-lead-time.test.ts`, which did not need a change.
 - A reader that checked `schema === 1` without pinning sees `2` after merge. Pinning
   `--schema 1` gives it the same shape and values it read before #645.
 
