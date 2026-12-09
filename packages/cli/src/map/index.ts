@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { lintFeatureMap } from "@aletha/core";
 import { Command } from "commander";
 import { driftMaps } from "./drift.ts";
@@ -7,10 +7,12 @@ import { DEFAULT_LOCATION, defaultFeatureFiles, featureFiles } from "./files.ts"
 
 /**
  * Lints the feature-map files in `dir` (default: every verify skill) under `root` (default: the
- * working directory); returns the exit code. With `root` every path is shown joined to it.
+ * working directory); returns the exit code. With `root` every relative path is shown joined to
+ * it; an absolute `dir` stays as it is.
  */
 function lintMaps(dir: string | undefined, root: string | undefined): number {
-  const shown = (path: string) => (root === undefined ? path : join(root, path));
+  const shown = (path: string) =>
+    root === undefined || isAbsolute(path) ? path : join(root, path);
   const location = shown(dir ?? DEFAULT_LOCATION);
   let files: string[];
   try {

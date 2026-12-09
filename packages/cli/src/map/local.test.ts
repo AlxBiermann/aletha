@@ -103,6 +103,10 @@ describe("aletha map in local mode", () => {
       expect(aletha(tree, env, "map", "lint", "--root", folder, MAPS).out).toContain(
         `${folder}/${MAPS}/greet.md:`,
       );
+      const absolute = join(folder, MAPS);
+      expect(aletha(tree, env, "map", "lint", "--root", tree, absolute).out).toContain(
+        `${absolute}/greet.md:`,
+      );
       expect(aletha(tree, env, "map", "lint", "--root", tree)).toEqual({
         code: 1,
         out: `map lint: no feature-map files in ${tree}/.agents/skills/verify-*/features\n`,
