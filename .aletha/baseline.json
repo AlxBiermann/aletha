@@ -34,8 +34,8 @@
       "max-depth": 1
     },
     "tools/hooks/command-guard.mjs": {
-      "complexity": 4,
-      "max-depth": 8,
+      "complexity": 1,
+      "max-depth": 1,
       "max-lines": 1
     },
     "tools/identity/token-file.test.mjs": {
@@ -94,9 +94,9 @@
       "max-depth": [4]
     },
     "tools/hooks/command-guard.mjs": {
-      "complexity": [20, 15, 13, 12],
-      "max-depth": [5, 5, 4, 4, 4, 4, 4, 4],
-      "max-lines": [547]
+      "complexity": [13],
+      "max-depth": [4],
+      "max-lines": [436]
     },
     "tools/lib/evidence-bundle.mjs": {
       "complexity": [16, 11]

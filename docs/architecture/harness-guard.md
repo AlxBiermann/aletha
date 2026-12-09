@@ -46,7 +46,9 @@
   and keeps next to each word a copy with its quoted characters masked, so the rules that ask what
   the shell still expands (a brace, a glob, a variable) tell `'{a,b}'` from `{a,'b c'}` (#134).
   The rules beyond the parser and the first command tables live in
-  `tools/hooks/command-guard-rules.mjs`. Hook input it cannot read is denied. The guard is
+  `tools/hooks/command-guard-rules.mjs`, the `git` rules (force-push, `--no-verify`, a push to
+  main, `core.hooksPath`) in `tools/hooks/command-guard-git.mjs`. Hook input it cannot read is
+  denied. The guard is
   advisory: it runs from the working tree, so the agent it guards can edit it, and it sees only
   the command line: not the scripts a command runs (a command line handed to a shell as above
   excepted), not the expansion of an alias defined before, not git hooks or config, and not the
