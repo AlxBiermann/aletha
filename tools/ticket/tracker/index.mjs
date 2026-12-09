@@ -42,8 +42,8 @@ export function adapterName(policy) {
 export function refuseLocalTracker(policy) {
   if (adapterName(policy) !== LOCAL) return;
   throw new Refusal(
-    `tracker.adapter "${LOCAL}" is the product's task store (aletha task); tools/ticket.mjs needs ${[...ADAPTERS.keys()].join(" or ")}`,
-    `set tracker.adapter in .aletha/policy.json to ${[...ADAPTERS.keys()].join(" or ")}, or use aletha task`,
+    `tracker.adapter "${LOCAL}" is the product's task store (local mode); tools/ticket.mjs needs ${[...ADAPTERS.keys()].join(" or ")}`,
+    `set tracker.adapter in .aletha/policy.json to ${[...ADAPTERS.keys()].join(" or ")}`,
   );
 }
 

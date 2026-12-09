@@ -242,14 +242,18 @@ describe("aletha update --check", () => {
     expect(absent.code).toBe(1);
   });
 
-  it("refuses a local-tracker policy without board like a missing one, naming --repo", () => {
+  it("keeps a local-tracker policy without board in init, and refuses it in update naming --repo", () => {
     const dir = initialized();
     rmSync(join(dir, MANIFEST_PATH));
     expect(runInit({ root: dir, harness: "claude,codex,cursor,omp" }).code).toBe(0);
     const policy = JSON.parse(read(dir, POLICY)) as Record<string, unknown>;
     const local = { ...policy, tracker: { adapter: "local" } };
     Reflect.deleteProperty(local, "board");
-    writeFileSync(join(dir, POLICY), JSON.stringify(local));
+    const text = JSON.stringify(local);
+    writeFileSync(join(dir, POLICY), text);
+    const init = runInit({ root: dir, harness: "claude,codex,cursor,omp" });
+    expect(init.code).toBe(0);
+    expect(read(dir, POLICY)).toBe(text);
     const result = check(dir);
     expect(result.err).toEqual([
       "update: .aletha/policy.json: the repository's name on GitHub is not known (the remote origin of this folder names none): pass --repo <owner>/<repo>",

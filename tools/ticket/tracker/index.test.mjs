@@ -20,7 +20,7 @@ describe("the local tracker", () => {
   it("is refused by trackerFor by name, naming the adapters the ticket tools need", () => {
     const error = refusal(() => trackerFor(localWithoutBoard));
     expect(error.message).toBe(
-      `tracker.adapter "local" is the product's task store (aletha task); tools/ticket.mjs needs github-labels or github-project`,
+      `tracker.adapter "local" is the product's task store (local mode); tools/ticket.mjs needs github-labels or github-project`,
     );
     expect(error.next).toMatch(/github-labels or github-project/);
   });
