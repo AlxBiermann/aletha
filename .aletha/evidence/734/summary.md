@@ -23,10 +23,13 @@ held by that ticket's red gate; a session that changed any file is gated as befo
   `npx --yes aletha@<release>` to its own newer release (#792); detection, default check rows,
   protected paths and PR workflow toolchains for Maven, Gradle, Cargo, Python, Composer and Go
   (#696, #698, #718, #719, #721, #722, #723, #725, #726, #727, #728, #729, #746); SARIF input to
-  the ratchet (#699, #700) and `ratchet update|check --base --admit-from` (#788); level signal
-  `ratchet-baseline` (#716); `usage record` counting omp subagent sessions (#771); `verify drive`
-  re-emitting artifact lines and `evidence artifacts` refusing paths inside `.aletha/evidence/`
-  (#774, #775); and the `drive web` harness change of #672.
+  the ratchet (#699, #700), `ratchet update|check --base --admit-from` (#788) and
+  `ratchet check --base --admit-new-rules-if-changed` (#794), used by `aletha init`'s ratchet row
+  and named in the `AGENTS.md` text it writes (#796, #797); stack `angular` in `aletha init`
+  (#858); the PR workflow's gate step running Python tools from the installed environment (#859);
+  level signal `ratchet-baseline` (#716); `usage record` counting omp subagent sessions (#771);
+  `verify drive` re-emitting artifact lines and `evidence artifacts` refusing paths inside
+  `.aletha/evidence/` (#774, #775); and the `drive web` harness change of #672.
 - `tools/vendor/eslint-plugin.mjs` re-promoted: it gains #772's rule `no-swallowed-catch` in the
   `node` preset, still `"off"` in `eslint.config.ratchet.js`; the `eslint-plugin-bundle` feature
   map was driven again and its `last_verified` moved to 2026-12-08.

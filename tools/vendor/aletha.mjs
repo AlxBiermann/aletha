@@ -9544,6 +9544,16 @@ function codeownersDifference(expected, actual) {
 		actual: have[index] ?? null
 	};
 }
+// packages/core/src/git-env.ts
+/**
+* Variables a calling harness or git hook may set that point git at another repository, index or
+* work tree, or change how it reads pathspecs: none of them may decide which tree git judges.
+*/
+const REDIRECTS = /^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|PREFIX|\w+_PATHSPECS)$/;
+/** `env` without the variables that would make git judge anything but the tree at its cwd. */
+function gitEnv(env) {
+	return Object.fromEntries(Object.entries(env).filter(([key]) => !REDIRECTS.test(key)));
+}
 // packages/core/src/evidence.ts
 /**
 * Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash:
@@ -10737,6 +10747,23 @@ const RATCHET_ESLINT_CONFIG_PATH = "eslint.config.ratchet.mjs";
 * runs at the same time in one tree can delete each other's report, and one of them is red.
 */
 const ESLINT_REPORT = ".aletha/.cache/ratchet-eslint.json";
+/**
+* The paths whose change on a branch lets the `ratchet` row admit a rule its base does not know
+* (`--admit-new-rules-if-changed`): the ratchet config, the manifest and every lockfile of
+* `PACKAGE_MANAGERS` (`init-detect.ts`, which imports from here) in its order, where a plugin
+* upgrade shows. The policy `init` writes protects each (`INITIAL_PROTECTED_PATHS`), so an
+* admission rides on a change a human merges.
+*/
+const ADMISSION_PATHS = [
+	RATCHET_ESLINT_CONFIG_PATH,
+	"package.json",
+	"pnpm-lock.yaml",
+	"package-lock.json",
+	"npm-shrinkwrap.json",
+	"yarn.lock",
+	"bun.lock",
+	"bun.lockb"
+];
 const JS_EXTENSIONS = [
 	"js",
 	"mjs",
@@ -10755,6 +10782,7 @@ const IGNORED = [
 	"build",
 	"out",
 	".next",
+	".angular",
 	"coverage"
 ];
 /** The package scripts that become a check when the repository has them, in the gate's order. */
@@ -10824,7 +10852,9 @@ function lintIntoReport(eslint) {
 /**
 * The commands of baseline mode for a repository whose CLI and ESLint run as `cli` and `eslint`:
 * the `ratchet` row of the gate, the command that creates the first baseline (what `init` prints
-* as the next step), and the one that lowers it. Each runs in the repository root under `sh`.
+* as the next step), the one that lowers it, and the one that admits a new rule's counts. Each
+* runs in the repository root under `sh`. The row admits a rule its base does not know only on a
+* branch that changes one of `ADMISSION_PATHS`.
 * Throws an `InitGateError` for a blank or multi-line `cli` or `eslint`.
 */
 function ratchetCommands({ cli, eslint }) {
@@ -10834,10 +10864,12 @@ function ratchetCommands({ cli, eslint }) {
 	}));
 	const lint = lintIntoReport(eslint.trim());
 	const ratchet = `${cli.trim()} ratchet`;
+	const admission = `--admit-new-rules-if-changed ${ADMISSION_PATHS.join(" ")}`;
 	return {
-		check: `${lint} && ${ratchet} check --eslint-json ${ESLINT_REPORT} --base ${DEFAULT_BASE}`,
+		check: `${lint} && ${ratchet} check --eslint-json ${ESLINT_REPORT} --base ${DEFAULT_BASE} ${admission}`,
 		init: `${lint} && ${ratchet} update --init --eslint-json ${ESLINT_REPORT}`,
-		update: `${lint} && ${ratchet} update --eslint-json ${ESLINT_REPORT}`
+		update: `${lint} && ${ratchet} update --eslint-json ${ESLINT_REPORT}`,
+		admit: `${lint} && ${ratchet} update --eslint-json ${ESLINT_REPORT} --admit-new-rules`
 	};
 }
 /**
@@ -10889,7 +10921,7 @@ function ratchetCheck(lines, typescript) {
 		run: commands.check,
 		edit: ratchetEdit(lines, typescript),
 		phase: "static",
-		fix: `ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports; no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with \`${commands.update}\``
+		fix: `ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports; no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with \`${commands.update}\`; after upgrading eslint-plugin-aletha or turning a rule on in ${RATCHET_ESLINT_CONFIG_PATH}, admit the new rule's existing violations with \`${commands.admit}\` and commit .aletha/baseline.json in the same change`
 	};
 }
 /** The issue of a one-line build row `id`: not kebab-case as the gate requires, or in `ids`. */
@@ -11299,6 +11331,7 @@ const INITIAL_PROTECTED_PATHS = [
 	"**/eslint.config.*",
 	"**/tsconfig*.json",
 	"**/package.json",
+	"**/angular.json",
 	"**/pnpm-lock.yaml",
 	"**/pnpm-workspace.yaml",
 	"**/.pnpmfile.*",
@@ -17371,6 +17404,34 @@ const PYTHON = {
 	action: "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0",
 	with: (entries) => [entries.has(".python-version") ? "python-version-file: pr/.python-version" : "python-version: 3.x"]
 };
+/** `settings` as the assignments that start an install command. */
+function assignments(settings) {
+	return settings.map(({ name, value }) => typeof value === "string" ? `${name}=${value}` : `${name}="$RUNNER_TEMP/${value.temp}"`).join(" ");
+}
+/** `settings` as `env:` lines of the gate step. */
+function envLines(settings) {
+	return settings.map(({ name, value }) => typeof value === "string" ? `${name}: ${value}` : `${name}: \${{ runner.temp }}/${value.temp}`);
+}
+/** Where `uv sync` puts the environment: outside `pr/`, which `uv run --no-sync` then uses. */
+const UV_ENVIRONMENT = [{
+	name: "UV_PROJECT_ENVIRONMENT",
+	value: { temp: "aletha-uv-venv" }
+}];
+/** Where Poetry puts the environment, whatever a `poetry.toml` says; `poetry run` finds it there. */
+const POETRY_ENVIRONMENT = [
+	{
+		name: "POETRY_VIRTUALENVS_CREATE",
+		value: "true"
+	},
+	{
+		name: "POETRY_VIRTUALENVS_IN_PROJECT",
+		value: "false"
+	},
+	{
+		name: "POETRY_VIRTUALENVS_PATH",
+		value: { temp: "aletha-poetry-venvs" }
+	}
+];
 /**
 * One row per build tool, in the order of the build tool table of `init-detect.ts`. A setup
 * action's cache would be written from the pull request's tree (zizmor `cache-poisoning`), so a
@@ -17387,11 +17448,13 @@ const TOOLCHAINS = {
 	uv: {
 		action: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
 		with: () => ["enable-cache: false", "add-problem-matchers: false"],
-		install: () => "UV_PROJECT_ENVIRONMENT=\"$RUNNER_TEMP/aletha-uv-venv\" uv sync --locked --no-install-workspace --no-build"
+		gateEnv: envLines(UV_ENVIRONMENT),
+		install: () => `${assignments(UV_ENVIRONMENT)} uv sync --locked --no-install-workspace --no-build`
 	},
 	poetry: {
 		...PYTHON,
-		install: () => "pipx install poetry==2.5.2 && POETRY_VIRTUALENVS_CREATE=true POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH=\"$RUNNER_TEMP/aletha-poetry-venvs\" POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction"
+		gateEnv: envLines(POETRY_ENVIRONMENT),
+		install: () => `pipx install poetry==2.5.2 && ${assignments(POETRY_ENVIRONMENT)} POETRY_INSTALLER_ONLY_BINARY=:all: POETRY_INSTALLER_NO_BINARY=:none: poetry install --no-root --no-directory --no-interaction`
 	},
 	pip: {
 		...PYTHON,
@@ -17422,15 +17485,18 @@ function buildToolProblems$1(buildTools) {
 		return buildTools.indexOf(id) !== buildTools.lastIndexOf(id) ? [`buildTools: ${name} is named more than once`] : [];
 	});
 }
+/** A step's `env:` block of `lines`; none for none. */
+function envBlock(lines = []) {
+	return lines.length === 0 ? [] : ["        env:", ...lines.map((line) => `          ${line}`)];
+}
 /** The setup step of `row`: its pinned action, `with:` inputs and `env:`. */
 function setupStep(row, entries) {
 	const inputs = row.with(entries).map((input) => `          ${input}`);
-	const env = row.env === void 0 ? [] : ["        env:", ...row.env.map((v) => `          ${v}`)];
 	return [
 		`      - uses: ${row.action}`,
 		"        with:",
 		...inputs,
-		...env
+		...envBlock(row.env)
 	];
 }
 /** The steps for `buildTools`, in table order; one setup step per distinct action. */
@@ -17439,8 +17505,10 @@ function toolchainSteps(buildTools, rootEntries) {
 	const actions = /* @__PURE__ */ new Set();
 	const setups = [];
 	const installs = [];
+	const gateEnv = [];
 	for (const tool of KNOWN_BUILD_TOOLS.filter((name) => buildTools.includes(name))) {
 		const row = TOOLCHAINS[tool];
+		gateEnv.push(...row.gateEnv ?? []);
 		if (!actions.has(row.action)) {
 			actions.add(row.action);
 			setups.push(...setupStep(row, entries));
@@ -17451,7 +17519,8 @@ function toolchainSteps(buildTools, rootEntries) {
 	}
 	return {
 		setups,
-		installs
+		installs,
+		gateEnv
 	};
 }
 /** The job that reads the pull request: `contents: read`, no token in any step. */
@@ -17482,6 +17551,7 @@ function judgeJob(cli, install, toolchain) {
 		...toolchain.installs,
 		"      - name: Gate, static phase",
 		"        working-directory: base",
+		...envBlock(toolchain.gateEnv),
 		`        run: ${yamlScalar(`${cli} gate run --phase static --root ../pr --results ${RESULTS}`)}`,
 		"      # After a red gate too: that is when the red check runs are needed.",
 		"      - name: Hand the results to the publishing job",
@@ -18412,10 +18482,17 @@ const STACKS = [
 		dependencies: ["next"]
 	},
 	{
+		stack: "angular",
+		dependencies: ["@angular/core"]
+	},
+	{
 		stack: "vite-react",
 		dependencies: ["vite", "react"]
 	}
 ];
+/** The fallback's fact, naming every row: `no dependency electron, …, or vite with react`. */
+const STACK_ROWS = STACKS.map((row) => row.dependencies.join(" with "));
+const NO_STACK = `no dependency ${STACK_ROWS.slice(0, -1).join(", ")}, or ${STACK_ROWS.at(-1) ?? ""}`;
 /** The harnesses by name, as `aletha hook stop --harness` names them, and the root entries of each. */
 const HARNESSES$1 = [
 	{
@@ -18520,7 +18597,7 @@ function stackOf(dependencies) {
 	const found = STACKS.find((row) => row.dependencies.every((name) => dependencies.has(name)));
 	if (found === void 0) return {
 		value: "node",
-		fact: "no dependency electron, next, or vite with react"
+		fact: NO_STACK
 	};
 	const [first] = found.dependencies;
 	return {
@@ -22049,7 +22126,7 @@ function sha256$2(text) {
 * is an `EvidenceFailure` naming the fetch that brings it. `run` and `rerun` call it before any
 * proof runs, so they refuse first.
 */
-function mergeBase$1(root) {
+function mergeBase$2(root) {
 	try {
 		return git$8(root, [
 			"merge-base",
@@ -22230,7 +22307,7 @@ function worktreeSides(root, paths) {
 * `tools/lib/change-key.mjs`.
 */
 function branchChangeKey(root) {
-	const base = mergeBase$1(root);
+	const base = mergeBase$2(root);
 	const paths = branchFiles(root, base);
 	const before = treeSides(root, base, paths);
 	const after = worktreeSides(root, paths);
@@ -22459,7 +22536,7 @@ function runEvidence(argv) {
 	const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
 	const { issue, root } = ticketRepo();
 	withEvidenceLock(root, issue, () => readBundle(root, issue));
-	mergeBase$1(root);
+	mergeBase$2(root);
 	const { exitCode, output } = executeProof(root, command);
 	const entry = {
 		id,
@@ -22564,7 +22641,7 @@ function rerunEvidence(check, refresh) {
 		return 0;
 	}
 	const stored = loadRuns(root, issue);
-	mergeBase$1(root);
+	mergeBase$2(root);
 	if (check) return checkEvidence(root, stored);
 	let failed = 0;
 	const written = [];
@@ -22796,7 +22873,7 @@ function treeIsOwned(policy) {
 * Whether `actual` differs from the `expected` rendering; prints where, and the command that
 * regenerates `file`.
 */
-function differs(expected, actual, file, policyPath) {
+function differs$1(expected, actual, file, policyPath) {
 	const difference = codeownersDifference(expected, actual);
 	if (difference === null) return false;
 	console.error(`codeowners: ${file} differs from the rendering of ${policyPath} at line ${String(difference.line)}`);
@@ -22816,7 +22893,7 @@ function checkFile(expected, file, policyPath, policy) {
 		console.error(`codeowners: ${actual.refusal}`);
 		return 1;
 	}
-	if (differs(expected, actual.text, file, policyPath)) return 1;
+	if (differs$1(expected, actual.text, file, policyPath)) return 1;
 	if (!treeIsOwned(policy)) return 1;
 	console.log(`codeowners ok: ${file}`);
 	return 0;
@@ -23150,7 +23227,7 @@ function nulList(out) {
 	return out.split("\0").filter((name) => name !== "");
 }
 /** The commit `--changed` diffs against, or the refusal: no work tree, not its top level, bad base. */
-function mergeBase(cwd, base, env, { where, within }) {
+function mergeBase$1(cwd, base, env, { where, within }) {
 	const inside = git$7(["rev-parse", "--is-inside-work-tree"], cwd, env);
 	if (!inside.ok || inside.out.trim() !== "true") return { refusal: `gate: --changed needs a git work tree; ${where} is not in one` };
 	const prefix = git$7(["rev-parse", "--show-prefix"], cwd, env).out.trim();
@@ -23177,7 +23254,7 @@ function mergeBase(cwd, base, env, { where, within }) {
 * A refusal names `root` (the `--root` argument as given) when there is one.
 */
 function listChangedFiles(cwd, base, env, root) {
-	const since = mergeBase(cwd, base, env, root === void 0 ? {
+	const since = mergeBase$1(cwd, base, env, root === void 0 ? {
 		where: "the working directory",
 		within: ""
 	} : {
@@ -24288,15 +24365,6 @@ async function editHook(options, runner = runGate) {
 * here rather than by a pathspec, which `GIT_LITERAL_PATHSPECS` and its kin would change.
 */
 const OWN_CACHE = Buffer.from(".aletha/.cache/");
-/**
-* Variables a calling harness or git hook may set that point git at another repository, index or
-* work tree, or change how it reads pathspecs: none of them may decide which tree is fingerprinted.
-*/
-const REDIRECTS = /^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|PREFIX|\w+_PATHSPECS)$/;
-/** `env` without the variables that would make git judge anything but the tree at its cwd. */
-function gitEnv(env) {
-	return Object.fromEntries(Object.entries(env).filter(([key]) => !REDIRECTS.test(key)));
-}
 /** sha256 of `text` (UTF-8) as 64 lowercase hex characters. */
 function sha256$1(text) {
 	return createHash("sha256").update(text).digest("hex");
@@ -27673,27 +27741,42 @@ function agentsTextInput(input) {
 	const { cli, javascript } = input;
 	if (javascript === null) return {
 		cli,
-		ratchetUpdate: null
+		ratchet: null
 	};
+	const { update, admit } = ratchetCommands({
+		cli,
+		eslint: javascript.eslint
+	});
 	return {
 		cli,
-		ratchetUpdate: ratchetCommands({
-			cli,
-			eslint: javascript.eslint
-		}).update
+		ratchet: {
+			update,
+			admit
+		}
 	};
 }
-/** The rule that the baseline only shrinks, for a repository with the ratchet. */
-function baselineRule(ratchetUpdate) {
-	if (ratchetUpdate === null) return [];
-	return ["- The baseline `.aletha/baseline.json` only shrinks. After a violation was removed, lower it:", `  \`${ratchetUpdate}\``];
+/**
+* The rules that the baseline only shrinks and that a new rule's counts are admitted only in a
+* change to the paths the `ratchet` row names, for a repository with the ratchet.
+*/
+function baselineRule(ratchet) {
+	if (ratchet === null) return [];
+	return [
+		"- The baseline `.aletha/baseline.json` only shrinks. After a violation was removed, lower it:",
+		`  \`${ratchet.update}\``,
+		`- After upgrading eslint-plugin-aletha or turning a rule on in \`${RATCHET_ESLINT_CONFIG_PATH}\`,`,
+		"  admit the new rule's existing violations and commit the baseline in the same change:",
+		`  \`${ratchet.admit}\``,
+		"  The gate accepts them only in a change to that config, the root `package.json` or its pnpm,",
+		"  npm, Yarn or Bun lockfile; these are protected paths, so the code owner merges that change."
+	];
 }
 /**
 * What an agent in a repository set up by `init` has to know, as Markdown without a title: the
 * gate, the stop hook, how work is proven, and the rules no check can explain by itself.
 * `init` writes it as `AGENTS.md` under a title, or prints it for an `AGENTS.md` that exists.
 */
-function agentsSection({ cli, ratchetUpdate }) {
+function agentsSection({ cli, ratchet }) {
 	return [
 		"## The gate",
 		"",
@@ -27713,7 +27796,7 @@ function agentsSection({ cli, ratchetUpdate }) {
 		"",
 		"- The paths under `protectedPaths` in `.aletha/policy.json` (hooks, CI, lint and compiler config,",
 		"  manifests, this file) change only when the task is about them.",
-		...baselineRule(ratchetUpdate),
+		...baselineRule(ratchet),
 		"- A human corrected you, or the same mistake happened twice: record it with",
 		`  \`${cli} correct add --class <class> --source <url> --note <sentence>\`.`
 	];
@@ -30026,7 +30109,7 @@ function inputNames({ eslintJson, sarif }) {
 	return [...eslintJson === void 0 ? [] : [eslintJson], ...sarif].join(", ");
 }
 // packages/cli/src/ratchet/admit.ts
-const CLASHES = [
+const CLASHES$1 = [
 	[
 		"--admit-new-rules",
 		({ admit }) => admit,
@@ -30059,7 +30142,7 @@ const CLASHES = [
 */
 function refuseAdmitFrom(action, usage) {
 	if (usage.admitFrom === void 0) return;
-	const clash = CLASHES.find(([, applies]) => applies(usage, action === "init"));
+	const clash = CLASHES$1.find(([, applies]) => applies(usage, action === "init"));
 	if (clash !== void 0) {
 		const [option, , why] = clash;
 		throw new RatchetFailure([`ratchet: --admit-from and ${option} exclude each other; ${why}`]);
@@ -30124,16 +30207,23 @@ function updateAdmitted({ admit, admitFrom }, rules, config) {
 const FIX_BASE = "fix: the baseline only shrinks: restore these counts from the base and fix the violations instead; raising the baseline is an owner decision";
 const FIX_FORGOTTEN = "fix: keep every rule the base knows; a rule without counts stays under \"cleared\", where `aletha ratchet update` puts it";
 const REGULAR_FILE = ["100644", "100755"];
-/** Runs git in the working directory; `{ ok, stdout, stderr }`, or a refusal if git cannot run. */
+/**
+* Runs git in the working directory, without the variables that point it at another repository,
+* index or work tree (`gitEnv`); `{ ok, status, stdout, stderr }`, or a refusal if git cannot run.
+*/
 function git$1(args) {
+	const env = gitEnv(process.env);
 	const result = spawnSync("git", args, {
 		encoding: "utf8",
+		env,
 		maxBuffer: 268435456
 	});
 	if (result.error) throw new RatchetFailure([`ratchet: cannot run git: ${result.error.message}`]);
+	const { status, stdout } = result;
 	return {
-		ok: result.status === 0,
-		stdout: result.stdout,
+		ok: status === 0,
+		status,
+		stdout,
 		stderr: result.stderr.trim()
 	};
 }
@@ -30244,7 +30334,7 @@ function judgeBase(branch, base, admission, where) {
 		]
 	};
 	const unadmitted = newRules || added !== null ? [] : split.admitted.map(({ rule }) => rule);
-	const how = "is admitted only with `--admit-new-rules`";
+	const how = admission.how ?? "is admitted only with `--admit-new-rules`";
 	return {
 		failed: true,
 		lines: [
@@ -30289,6 +30379,217 @@ function compareWithBase(baselinePath, branch, ref, admission) {
 		failed: true,
 		lines: dropped
 	} : judgeBase(branch, base, admission, where);
+}
+// packages/cli/src/ratchet/admit-if-changed.ts
+const OPTION = "--admit-new-rules-if-changed";
+const QUIET_DIFF = [
+	"--literal-pathspecs",
+	"diff",
+	"--quiet",
+	"--no-ext-diff"
+];
+const SUBMODULE = "160000";
+const SYMLINK = "120000";
+const REFUSED_PATHS = `ratchet check: ${OPTION}: path(s) empty, starting with -, absolute, the working directory itself or outside it; list paths below it`;
+const CLASHES = [
+	[
+		"--admit-new-rules",
+		({ admit }) => admit,
+		"--admit-new-rules admits new rules whatever the change"
+	],
+	[
+		"--files",
+		({ files }) => files !== void 0,
+		"--files judges the listed files against their own baseline entries"
+	],
+	[
+		"--admit-from",
+		({ admitFrom }) => admitFrom !== void 0,
+		"--admit-from admits what the config change adds, new rules included"
+	]
+];
+/**
+* `path` as a git pathspec relative to the working directory (POSIX), or `null` for a path that is
+* empty, starts with `-` (git would read an option), is absolute, or is the working directory
+* itself (any change would admit) or outside it.
+*/
+function pathspec(path) {
+	if (path === "" || path.startsWith("-") || isAbsolute(path)) return null;
+	const rel = relative(process.cwd(), resolve(path));
+	if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
+	return rel.split(sep).join("/");
+}
+/**
+* Refuses `--admit-new-rules-if-changed` next to an option it excludes, without `--base`, and with
+* a path `pathspec` refuses, naming each.
+*/
+function refuseAdmitIfChanged(usage) {
+	const paths = usage.admitIfChanged;
+	if (paths === void 0) return;
+	const clash = CLASHES.find(([, applies]) => applies(usage));
+	if (clash !== void 0) {
+		const [option, , why] = clash;
+		throw new RatchetFailure([`ratchet: ${OPTION} and ${option} exclude each other; ${why}`]);
+	}
+	if (usage.base === void 0) throw new RatchetFailure([`ratchet check: ${OPTION} needs --base <ref>; it compares the listed paths with the merge base of HEAD and <ref>`]);
+	const refused = paths.filter((path) => pathspec(path) === null);
+	if (refused.length > 0) throw new RatchetFailure([REFUSED_PATHS, ...refused.map((path) => `  ${JSON.stringify(path)}`)]);
+}
+/** The merge base of `HEAD` and `ref`'s commit, or `null` when they have none. */
+function mergeBase(ref) {
+	const result = git$1([
+		"merge-base",
+		"HEAD",
+		resolveCommit(ref)
+	]);
+	if (result.ok) return result.stdout.trim();
+	if (result.status === 1 && result.stderr === "") return null;
+	throw new RatchetFailure([`ratchet: cannot find the merge base of HEAD and ${ref}: ${result.stderr}`]);
+}
+/** The stdout of git `args`; a refusal naming `path` when git fails. */
+function gitOut(args, path) {
+	const result = git$1(args);
+	if (!result.ok) throw new RatchetFailure([`ratchet: cannot compare ${path} with the merge base: ${result.stderr}`]);
+	return result.stdout;
+}
+/** Whether `git diff --quiet` with `args` finds a difference (exit 1); any other failure refuses. */
+function diffFinds(args, path) {
+	const result = git$1([...QUIET_DIFF, ...args]);
+	if (result.status === 1) return true;
+	if (result.ok) return false;
+	throw new RatchetFailure([`ratchet: cannot compare ${path} with the merge base: ${result.stderr}`]);
+}
+/** The git object id of a blob holding `content`, in the hash of the repo (`oid`'s length). */
+function blobId(content, oid) {
+	const hash = createHash(oid.length === 64 ? "sha256" : "sha1");
+	hash.update(`blob ${String(content.length)}\0`);
+	return hash.update(content).digest("hex");
+}
+/**
+* The bytes a checkout of the index entry of `file` (relative to the working directory) writes:
+* `git cat-file --filters`, so end-of-line conversion, `ident` and filter drivers apply as they
+* would in a fresh clone of this tree.
+*/
+function checkoutBytes(file, path) {
+	const result = spawnSync("git", [
+		"cat-file",
+		"--filters",
+		`:./${file}`
+	], {
+		env: gitEnv(process.env),
+		maxBuffer: 268435456
+	});
+	if (result.error) throw new RatchetFailure([`ratchet: cannot run git: ${result.error.message}`]);
+	if (result.status !== 0) throw new RatchetFailure([`ratchet: cannot compare ${path} with the merge base: ${result.stderr.toString().trim()}`]);
+	return result.stdout;
+}
+/**
+* Whether the working-tree file `file` differs from its index entry (`mode`, `oid`): missing, or
+* of another kind, is changed; a symlink by its target; a regular file only when its bytes differ
+* both from the blob (as `git hash-object --no-filters` sees them) and from what checking the blob
+* out writes (`checkoutBytes`). So neither a branch that only changes `.gitattributes` nor a
+* checkout's conversion (`core.autocrlf`, `eol`) makes an unchanged file count. A submodule is
+* judged through the trees and the index only.
+*/
+function fileDiffers(file, entry, path) {
+	const { mode, oid } = entry;
+	if (mode === SUBMODULE) return false;
+	const stat = lstatSync(file, { throwIfNoEntry: false });
+	if (stat === void 0) return true;
+	if (mode === SYMLINK) return !stat.isSymbolicLink() || blobId(Buffer.from(readlinkSync(file)), oid) !== oid;
+	if (!stat.isFile()) return true;
+	const content = readFileSync(file);
+	return blobId(content, oid) !== oid && !content.equals(checkoutBytes(file, path));
+}
+/** Whether a tracked file under `spec` differs in the working tree from the index (`fileDiffers`). */
+function workTreeDiffers(spec, path) {
+	return gitOut([
+		"--literal-pathspecs",
+		"ls-files",
+		"-z",
+		"--stage",
+		"--",
+		spec
+	], path).split("\0").filter((entry) => entry !== "").some((entry) => {
+		const [meta = "", file = ""] = entry.split("	");
+		const [mode = "", oid = ""] = meta.split(" ");
+		return fileDiffers(file, {
+			mode,
+			oid
+		}, path);
+	});
+}
+/**
+* Whether `path` differs from `commit`, working tree included: the trees of `commit` and `HEAD`,
+* `HEAD` and the index (object ids, no conversion), the index and the working tree
+* (`workTreeDiffers`), or an untracked file git does not ignore. A path absent on both sides is
+* unchanged; present on one side only (added, deleted, renamed) changed.
+*/
+function differs(commit, path) {
+	const spec = pathspec(path) ?? path;
+	if (diffFinds([
+		commit,
+		"HEAD",
+		"--",
+		spec
+	], path)) return true;
+	if (diffFinds([
+		"--cached",
+		"HEAD",
+		"--",
+		spec
+	], path)) return true;
+	if (gitOut([
+		...[
+			"--literal-pathspecs",
+			"ls-files",
+			"-z",
+			"--others",
+			"--exclude-standard"
+		],
+		"--",
+		spec
+	], path) !== "") return true;
+	return workTreeDiffers(spec, path);
+}
+/**
+* The admission of `check --base <ref>`: without `--admit-new-rules-if-changed`, `--admit-new-rules`
+* as given; with it, new rules exactly when a listed path differs from the merge base of `HEAD`
+* and `ref` (`differs`), naming the changed paths. Without a merge base nothing is admitted, and
+* a line says so; a refusal then names the listed paths as the way a new rule enters.
+*/
+function baseAdmission(usage, ref, added) {
+	const paths = usage.admitIfChanged;
+	if (paths === void 0) return {
+		admission: {
+			newRules: usage.admit,
+			added
+		},
+		lines: []
+	};
+	const refused = {
+		newRules: false,
+		added,
+		how: `is admitted only along with a change to ${paths.length === 1 ? paths[0] ?? "" : `one of ${paths.join(", ")}`}`
+	};
+	const commit = mergeBase(ref);
+	if (commit === null) return {
+		admission: refused,
+		lines: [`ratchet base: no merge base of HEAD and ${ref}: new rules are not admitted`]
+	};
+	const changed = paths.filter((path) => differs(commit, path));
+	if (changed.length === 0) return {
+		admission: refused,
+		lines: []
+	};
+	const verb = changed.length === 1 ? "differs" : "differ";
+	return {
+		admission: {
+			newRules: true,
+			added
+		},
+		lines: [`ratchet base: ${changed.join(", ")} ${verb} from the merge base with ${ref}: new rules are admitted`]
+	};
 }
 // packages/cli/src/ratchet/ratchet.ts
 const FIX_GROWN = "fix: fix the new violation at its cause; the baseline only shrinks";
@@ -30341,16 +30642,19 @@ function countedReport(linted, baseline, offenders) {
 	return [...offenderReport(offenders, linted, "ratchet check failed"), ...newRuleNote(unknown, "the baseline", ADMIT_HOW)];
 }
 /**
-* `compareWithBase`, or `null` without a base. A refusal from it (unknown ref, invalid base file)
-* keeps the `counted` report in front, so neither report is lost.
+* `compareWithBase` after the lines of `baseAdmission`, or `null` without a base. A refusal from
+* either (unknown ref, invalid base file, git failure) keeps the `counted` report in front, so
+* neither report is lost.
 */
 function compareBase(run, branch, counted, added) {
 	if (run.base === void 0) return null;
 	try {
-		return compareWithBase(run.baseline, branch, run.base, {
-			newRules: run.admit,
-			added
-		});
+		const { admission, lines } = baseAdmission(run, run.base, added);
+		const report = compareWithBase(run.baseline, branch, run.base, admission);
+		return {
+			failed: report.failed,
+			lines: [...lines, ...report.lines]
+		};
 	} catch (error) {
 		if (error instanceof RatchetFailure) throw new RatchetFailure([...counted, ...error.lines]);
 		throw error;
@@ -30566,11 +30870,13 @@ function refuseInputs({ eslintJson, sarif, base, admit, files }) {
 	throw new RatchetFailure([`ratchet check: --files and ${clash} exclude each other; ${clash === "--sarif" ? "a SARIF log lists only the files with results, so a file the tool never analysed would pass as clean" : "--files judges the listed files against their own baseline entries"}`]);
 }
 /**
-* Refuses what `refuseInputs` does, and `--admit-new-rules` where it has no meaning: `check`
+* Refuses what `refuseAdmitIfChanged`, `refuseInputs` and `refuseAdmitFrom` do, and
+* `--admit-new-rules` where it has no meaning: `check`
 * without a base, `--init`, and next to `--measure` (one run either admits rules or writes the
 * values).
 */
 function refuseUsage(action, run) {
+	refuseAdmitIfChanged(run);
 	refuseInputs(run);
 	refuseAdmitFrom(action, run);
 	const { base, admit, measure } = run;
@@ -30609,11 +30915,12 @@ function withOptions(command) {
 /**
 * `aletha ratchet check|update [--eslint-json <file>] [--sarif <file…>] [--baseline <file>]
 * [--base <ref>] [--admit-new-rules] [--admit-from <file>] [--measure]`; `check` also takes
-* `--files <path…>`. At least one of `--eslint-json` and `--sarif` is given.
+* `--files <path…>` and `--admit-new-rules-if-changed <path…>`. At least one of `--eslint-json`
+* and `--sarif` is given.
 */
 function ratchetCommand() {
 	const ratchet = new Command("ratchet").description("existing lint violations stay allowed but may only shrink (.aletha/baseline.json)");
-	withOptions(ratchet.command("check").description("fail when a rule/file count or a measured value exceeds the baseline or an input holds a message without a rule id").option("--base <ref>", "also fail when the baseline holds a count above the same file at <ref> (spell a branch as a full ref, e.g. refs/remotes/origin/main, so no tag shadows it)").option("--admit-new-rules", "with --base: accept counts above <ref>'s baseline for rules it does not know at all, naming each").option("--files <paths...>", "judge only these files, each against its own baseline entries; only what is above it, no --base, no --sarif")).action((options) => {
+	withOptions(ratchet.command("check").description("fail when a rule/file count or a measured value exceeds the baseline or an input holds a message without a rule id").option("--base <ref>", "also fail when the baseline holds a count above the same file at <ref> (spell a branch as a full ref, e.g. refs/remotes/origin/main, so no tag shadows it)").option("--admit-new-rules", "with --base: accept counts above <ref>'s baseline for rules it does not know at all, naming each").option("--admit-new-rules-if-changed <paths...>", "with --base: act as --admit-new-rules when one of these paths (from the working directory) differs from the merge base of HEAD and <ref>, working tree included; otherwise admit nothing").option("--files <paths...>", "judge only these files, each against its own baseline entries; only what is above it, no --base, no --sarif")).action((options) => {
 		const { eslintJson, sarif = [], baseline, base, admitNewRules, admitFrom, files } = options;
 		const run = {
 			eslintJson,
@@ -30622,10 +30929,13 @@ function ratchetCommand() {
 			base,
 			admit: admitNewRules === true,
 			admitFrom,
-			measure: false,
+			admitIfChanged: options.admitNewRulesIfChanged,
 			files
 		};
-		process.exitCode = runRatchet("check", run);
+		process.exitCode = runRatchet("check", {
+			...run,
+			measure: false
+		});
 	});
 	withOptions(ratchet.command("update").description("lower the baseline to the current counts and measured values; refuse if any grew").option("--init", "create the baseline from the current counts; refuse if it exists").option("--admit-new-rules", "also write the counts of rules the baseline does not know at all, naming each; refuse if there is none").option("--measure", "turn a counts-only (schema 1) baseline into schema 2: also record the measured value of every complexity, max-depth, max-params, max-lines-per-function and max-lines violation (--init always records them)")).action((options) => {
 		const { eslintJson, sarif = [], baseline, init, admitNewRules, admitFrom, measure } = options;
