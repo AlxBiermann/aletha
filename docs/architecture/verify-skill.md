@@ -408,21 +408,24 @@ it cannot drive (the skill is written, `launch` or each driver fails with the re
 stays a draft),
 and `references/<framework>.md` when the folder holds one for the framework the interview found.
 How a session is attached to a desktop app is in that framework's reference; while the folder
-holds none for it, the app is a surface without a driver. So a ticket adds a framework reference
-as a new file without editing `SKILL.md` (#373 `references/next.md`, #374
-`references/electron.md`), and `verify install` copies whatever the folder holds: its tests and
-the `verify-install` drive take the file count from the folder.
+holds none for it, the app is a surface without a driver. Until #879 and #880 land, a framework
+reference is a template file (#373 `references/next.md`, #374 `references/electron.md`), added
+without editing `SKILL.md`, and `verify install` copies whatever the template folder holds: its
+tests and the `verify-install` drive take the file count from the folder. After them, the
+framework references come from the verifier packages (see below).
 
 ## Verifier packages (#273)
 
 A verifier package is `packages/verify-<stack>/`, named `@aletha/verify-<stack>` and
-`private: true`, where `<stack>` is a stack `aletha init detect` prints other than `node` (`next`,
-`electron`, `angular`, …). Its entry exports `verifier: Verifier` (`core/src/verifier.ts`): `id`
-is the stack, and `reference` holds the framework's reference as a TypeScript string, the text the
-generator gets as `references/<id>.md`. A string, not a Markdown file, because the bundle under
-`tools/vendor/` and the published `aletha` inline TypeScript but carry no file next to it, and
-Node imports no Markdown. `verifierSchema` holds the shape: a kebab-case `id`, and a `reference`
-whose first line is its title (`# …`) and which ends in exactly one newline.
+`private: true`, where `<stack>` is a stack `aletha init detect` prints other than `node` and
+`vite-react` (`next`, `electron`, `angular`, …). Its entry exports `verifier: Verifier`
+(`core/src/verifier.ts`): `id` is the stack, and `reference` holds the framework's reference as a
+TypeScript string, the text the generator gets as `references/<id>.md`. A string, not a Markdown
+file, because the bundle under `tools/vendor/` and the published `aletha` inline TypeScript but
+carry no file next to it, and Node imports no Markdown. `verifierSchema` holds the shape: an `id`
+from that list of stacks (the type makes a stack added to `init-detect` a type error until the list
+names it), and a `reference` whose first line is its title (`# …`) and which ends in exactly one
+newline.
 `verifierReferences(verifiers, taken)` turns the bundled verifiers into the files to write,
 sorted by path, or refuses with one line per problem: a verifier the schema refuses, one listed
 twice, or one whose `references/<id>.md` the template (`taken`) already holds.

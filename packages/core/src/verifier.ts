@@ -2,11 +2,24 @@ import { z } from "zod";
 import type { RepoStack } from "./init-detect.ts";
 
 /**
- * A framework verifier package's export (#273): its id is a stack `aletha init detect` prints,
- * `node` aside, and `reference` is the text the generator skill gets as `references/<id>.md`.
+ * The stacks a verifier may serve: each stack `aletha init detect` prints, except `node` and
+ * `vite-react`, whose knowledge `references/web.md` already holds (#273).
  */
+type VerifierId = Exclude<RepoStack, "node" | "vite-react">;
+
+/** Every verifier id once; the mapped type makes a stack added to `init-detect` a type error here. */
+const VERIFIER_IDS: { readonly [Id in VerifierId]: Id } = {
+  electron: "electron",
+  next: "next",
+  angular: "angular",
+  nuxt: "nuxt",
+  vue: "vue",
+  solid: "solid",
+};
+
+/** A framework verifier package's export (#273): `reference` is the generator's `references/<id>.md`. */
 export interface Verifier {
-  readonly id: Exclude<RepoStack, "node">;
+  readonly id: VerifierId;
   readonly reference: string;
 }
 
@@ -19,9 +32,9 @@ export interface VerifierReferenceFile {
 export type VerifierReferences =
   { ok: true; files: VerifierReferenceFile[] } | { ok: false; problems: string[] };
 
-/** A verifier's shape: a kebab-case id and a reference that opens with its title and ends in one newline. */
+/** A verifier's shape: a stack id and a reference that opens with its title and ends in one newline. */
 export const verifierSchema = z.strictObject({
-  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "not kebab-case"),
+  id: z.enum(VERIFIER_IDS),
   reference: z
     .string()
     .regex(/^# \S/, "the first line is not a title `# <title>`")

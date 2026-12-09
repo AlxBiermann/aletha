@@ -47,12 +47,14 @@ describe("verifierReferences", () => {
     });
   });
 
-  it("refuses an id that is not kebab-case and a key the contract does not know", () => {
-    const loud = { id: "Next", reference: NEXT.reference } as unknown as Verifier;
+  it("refuses an id that is no verifier stack and a key the contract does not know", () => {
+    const unknown = { id: "foo", reference: NEXT.reference } as unknown as Verifier;
+    const viteReact = { id: "vite-react", reference: NEXT.reference } as unknown as Verifier;
     const extra = { ...ELECTRON, driver: "drive.mjs" } as unknown as Verifier;
-    const result = verifierReferences([loud, extra], TEMPLATE);
+    const result = verifierReferences([unknown, viteReact, extra], TEMPLATE);
     expect(result.ok ? [] : result.problems).toEqual([
-      "verifier Next: id: not kebab-case",
+      expect.stringMatching(/^verifier foo: id: .*"next"/),
+      expect.stringMatching(/^verifier vite-react: id: /),
       expect.stringMatching(/^verifier electron: \(root\): .*driver/),
     ]);
   });

@@ -11,7 +11,7 @@
 - Packages import each other only through their entry, `packages/<name>/src/index.ts`.
 - Inside `cli`, a module is reachable from other modules only through `src/<module>/index.ts`.
 - A verifier package `@aletha/verify-<stack>` (#273) imports only its own non-test `src` files and
-  the `core` entry, and only `cli` imports it.
+  the `core` entry.
 - Network code lives only in `cli/src/github`: the GitHub client and its token lookup, which every
   command that talks to GitHub reaches through that module's entry, passing in Node's `fetch`. The
   steps around the client that the snapshot commands (`metrics fetch`, `correct fetch`) share live
@@ -30,15 +30,15 @@
 The rules live in `.dependency-cruiser.cjs` and run as `gate:boundaries`. Every new package or
 module boundary comes with its rule in the same PR.
 
-| Rule                     | Forbids                                                                                                                                                                                                             |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `no-circular`            | any dependency cycle                                                                                                                                                                                                |
-| `core-is-pure`           | `packages/core/src` importing Node builtins                                                                                                                                                                         |
-| `core-only-zod`          | `packages/core/src` (tests excepted) importing any npm package other than `zod`                                                                                                                                     |
-| `core-tests-only-vitest` | `packages/core/src/**/*.test.ts` importing npm packages other than `zod`, `vitest`                                                                                                                                  |
-| `core-no-siblings`       | `packages/core/` importing other packages                                                                                                                                                                           |
-| `eslint-plugin-pure`     | `packages/eslint-plugin/src` (tests excepted) importing anything but its non-test `src` files, `package.json`, the `core` entry, and `eslint` type-only                                                             |
-| `package-entry-only`     | importing another package's files other than its `src/index.ts`                                                                                                                                                     |
-| `cli-module-entry`       | `packages/cli/src` importing another module's files other than its `index.ts`                                                                                                                                       |
-| `tools-standalone`       | `tools/` importing from `packages/`                                                                                                                                                                                 |
-| `verifier-pure`          | `packages/verify-*/src` (tests excepted) importing anything but its non-test `src` files and the `core` entry, and any package but `cli` importing a verifier package; comes with the first verifier package (#880) |
+| Rule                     | Forbids                                                                                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `no-circular`            | any dependency cycle                                                                                                                                        |
+| `core-is-pure`           | `packages/core/src` importing Node builtins                                                                                                                 |
+| `core-only-zod`          | `packages/core/src` (tests excepted) importing any npm package other than `zod`                                                                             |
+| `core-tests-only-vitest` | `packages/core/src/**/*.test.ts` importing npm packages other than `zod`, `vitest`                                                                          |
+| `core-no-siblings`       | `packages/core/` importing other packages                                                                                                                   |
+| `eslint-plugin-pure`     | `packages/eslint-plugin/src` (tests excepted) importing anything but its non-test `src` files, `package.json`, the `core` entry, and `eslint` type-only     |
+| `package-entry-only`     | importing another package's files other than its `src/index.ts`                                                                                             |
+| `cli-module-entry`       | `packages/cli/src` importing another module's files other than its `index.ts`                                                                               |
+| `tools-standalone`       | `tools/` importing from `packages/`                                                                                                                         |
+| `verifier-pure`          | `packages/verify-*/src` (tests excepted) importing anything but its non-test `src` files and the `core` entry; comes with the first verifier package (#880) |
