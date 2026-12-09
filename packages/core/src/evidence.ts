@@ -25,6 +25,21 @@ export const EVIDENCE_ROOT = ".aletha/evidence/";
  */
 export const EVIDENCE_ROOTS: readonly string[] = [EVIDENCE_ROOT, ".trellis/evidence/"];
 
+/**
+ * Every repo-relative POSIX prefix no key covers: the product's change key and `sourceHash` leave
+ * out each path under one of them. The evidence folder, and the Delos receipts
+ * (`.delos/receipts/<N>.json`, `<N>.bundle.json`, #585, #869), which are committed after the run
+ * they record and are bound to the change key, so counting them would stale every receipt. Delos
+ * keys its own source state over exactly these two prefixes (AlxBiermann/delos#114): the rest of
+ * `.delos/` (its keys among it) still counts.
+ */
+const UNKEYED_ROOTS: readonly string[] = [EVIDENCE_ROOT, ".delos/receipts/"];
+
+/** Whether a key covers the repo-relative POSIX `path`: it lies under none of `UNKEYED_ROOTS`. */
+export function isKeyed(path: string): boolean {
+  return !UNKEYED_ROOTS.some((root) => path.startsWith(root));
+}
+
 const BUNDLE_FILE = "evidence.json";
 const REVIEW_FILE = "review.json";
 const CRITERIA_FILE = "criteria.json";

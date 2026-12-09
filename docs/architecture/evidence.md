@@ -67,9 +67,17 @@
   `gh workflow run gate --ref main`, the tests and workflow lint on the merged tree.
   `sourceHash` (the whole tree) is still written by the product and format-checked by both
   readers, but compared by no check; `packages/core/src/evidence.ts` requires it and accepts an
-  optional `changeHash`. **The product's key (#192):** `aletha evidence run` and `rerun` write the
+  optional `changeHash`. **What no key covers (#869):** the product's change key and `sourceHash`
+  leave out every path under `.aletha/evidence/` and under `.delos/receipts/` (`isKeyed` in
+  `packages/core/src/evidence.ts`): a Delos receipt (#585) is committed after the run it records
+  and is bound to the change key, so counting it would make every receipt stale. Delos keys its
+  own source state over the same two prefixes (AlxBiermann/delos#114); the rest of `.delos/`, its
+  keys among it, still counts. Stage 0 leaves out `.delos/receipts/` only from #871 on; until
+  then the two keys differ on a branch that touches it, and none in this repository does.
+  **The product's key (#192):** `aletha evidence run` and `rerun` write the
   change key as `changeHash`, byte for byte the string Stage 0's `changeKey` computes on the same
-  checkout: the hashing is pure in `packages/core/src/change-key.ts` (sha256 handed in), the git
+  checkout (outside `.delos/receipts/`): the hashing is pure in `packages/core/src/change-key.ts`
+  (sha256 handed in), the git
   calls with the same pinned options in `packages/cli/src/evidence/change-key.ts`, and since
   `tools/` cannot import `packages/` the two implementations are pinned to each other by the
   cases in `packages/cli/src/evidence/change-key.test.ts`, which build small git histories and
