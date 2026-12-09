@@ -22,7 +22,7 @@ const REPORT = ".aletha/.cache/ratchet-eslint.json";
 const LINT = `mkdir -p .aletha/.cache && rm -f ${REPORT} && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file ${REPORT} . || [ "$?" -eq 1 ]; }`;
 const EDIT_REPORT = `mkdir -p .aletha/.cache && r=$(mktemp .aletha/.cache/ratchet-eslint-edit.XXXXXX) && trap 'rm -f "$r"' EXIT`;
 const IGNORED =
-  "node_modules/*|*/node_modules/*|dist/*|*/dist/*|build/*|*/build/*|out/*|*/out/*|.next/*|*/.next/*|.angular/*|*/.angular/*|.nuxt/*|*/.nuxt/*|.output/*|*/.output/*|coverage/*|*/coverage/*|.aletha/*";
+  "node_modules/*|*/node_modules/*|dist/*|*/dist/*|build/*|*/build/*|out/*|*/out/*|.next/*|*/.next/*|.angular/*|*/.angular/*|.nuxt/*|*/.nuxt/*|.output/*|*/.output/*|.vinxi/*|*/.vinxi/*|coverage/*|*/coverage/*|.aletha/*";
 /** The paths whose change admits a new rule: the ratchet config, the manifest, every lockfile. */
 const ADMISSION = [
   "eslint.config.ratchet.mjs",
@@ -208,6 +208,13 @@ describe("initialGateConfig", () => {
     expect(edit).toContain("|.nuxt/*|*/.nuxt/*|.output/*|*/.output/*|");
     const config = ratchetEslintConfig({ presets: [], typescript: false, plugin: "p" });
     expect(config).toContain('      "**/.nuxt/**",\n      "**/.output/**",\n');
+  });
+
+  it("skips SolidStart's generated folders .vinxi/ and .output/ in the ratchet config and the ratchet edit filter", () => {
+    const edit = initialGateConfig(PLAN).checks.find((check) => check.id === "ratchet")?.edit ?? "";
+    expect(edit).toContain("|.output/*|*/.output/*|.vinxi/*|*/.vinxi/*|");
+    const config = ratchetEslintConfig({ presets: [], typescript: false, plugin: "p" });
+    expect(config).toContain('      "**/.output/**",\n      "**/.vinxi/**",\n');
   });
 });
 
@@ -488,6 +495,7 @@ describe("presetsForStack", () => {
 
   it("has no preset for a stack it does not know, also one named like an object key", () => {
     expect(presetsForStack("vue")).toEqual([]);
+    expect(presetsForStack("solid")).toEqual([]);
     expect(presetsForStack("constructor")).toEqual([]);
   });
 });
@@ -518,6 +526,7 @@ describe("ratchetEslintConfig", () => {
         '      "**/.angular/**",',
         '      "**/.nuxt/**",',
         '      "**/.output/**",',
+        '      "**/.vinxi/**",',
         '      "**/coverage/**",',
         '      ".aletha/**",',
         "    ],",

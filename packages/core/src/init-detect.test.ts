@@ -111,11 +111,26 @@ describe("detectRepo: stack", () => {
     expect(detected(facts({ peerDependencies: vue })).stack.value).toBe("node");
   });
 
+  it("is solid for solid-js, also next to vite and react, and electron still wins", () => {
+    const solid = { "@solidjs/start": "2.2.5", "solid-js": "1.9.20" };
+    expect(detected(facts({ dependencies: solid })).stack).toEqual({
+      value: "solid",
+      fact: "dependency solid-js",
+    });
+    const web = { dependencies: solid, devDependencies: { vite: "8.3.8" } };
+    expect(detected(facts(web)).stack.value).toBe("solid");
+    const mixed = { ...solid, vite: "8.3.8", react: "19.3.1" };
+    expect(detected(facts({ devDependencies: mixed })).stack.value).toBe("solid");
+    const desktop = { ...solid, electron: "45.4.1" };
+    expect(detected(facts({ dependencies: desktop })).stack.value).toBe("electron");
+    expect(detected(facts({ peerDependencies: solid })).stack.value).toBe("node");
+  });
+
   it("names the facts a stack rests on, also for the fallback", () => {
     const vite = { dependencies: { react: "19.3.1" }, devDependencies: { vite: "8.3.8" } };
     expect(detected(facts(vite)).stack.fact).toBe("dependencies vite and react");
     expect(detected(facts({})).stack.fact).toBe(
-      "no dependency electron, next, @angular/core, nuxt, vue, or vite with react",
+      "no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react",
     );
   });
 });
@@ -401,7 +416,7 @@ describe("detectRepo: a monorepo root", () => {
     };
     const entries = ["packages", "pnpm-workspace.yaml", "pnpm-lock.yaml", ".claude", ".omp"];
     expect(detectionLines(detected(facts(json, entries, ["gate.yml"])))).toEqual([
-      "stack: node (no dependency electron, next, @angular/core, nuxt, vue, or vite with react)",
+      "stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)",
       "package manager: pnpm (packageManager pnpm@11.25.0)",
       "typescript: yes (dependency typescript)",
       "build tools: none",
