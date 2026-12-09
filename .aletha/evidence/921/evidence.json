@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/921/P1.txt",
-      "sourceHash": "3608f7b2efa628154456ba8bf377f26ea828e0b4c01a9763238928f63f84f947",
-      "changeHash": "0aa96c0b2fd9a5b68238719f1220eb3d32ed4f66bec46ce77861057f92a976e3"
+      "sourceHash": "fd015112bcdc226e1d8437afa59561c45ac68729edf5f503c84618b9652c361a",
+      "changeHash": "a24c637988f007537d5e61ac3cf541084e3617ec7a20126fd43f9574e64d78c6"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/921/P2.txt",
-      "sourceHash": "3608f7b2efa628154456ba8bf377f26ea828e0b4c01a9763238928f63f84f947",
-      "changeHash": "0aa96c0b2fd9a5b68238719f1220eb3d32ed4f66bec46ce77861057f92a976e3"
+      "sourceHash": "fd015112bcdc226e1d8437afa59561c45ac68729edf5f503c84618b9652c361a",
+      "changeHash": "a24c637988f007537d5e61ac3cf541084e3617ec7a20126fd43f9574e64d78c6"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^policy ok: ",
       "exitCode": 0,
       "transcript": ".aletha/evidence/921/P3.txt",
-      "sourceHash": "95bfa9317f3ea5457fd2c5ddd7e983018489eec2a8051c8c2261283050d1d25c",
-      "changeHash": "92f0dbd80522b77876a927a9bd9fc135237c0eb6e0fb71151d56951c2b44a4dd"
+      "sourceHash": "fd015112bcdc226e1d8437afa59561c45ac68729edf5f503c84618b9652c361a",
+      "changeHash": "a24c637988f007537d5e61ac3cf541084e3617ec7a20126fd43f9574e64d78c6"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "board: ",
       "exitCode": 1,
       "transcript": ".aletha/evidence/921/P4.txt",
-      "sourceHash": "95bfa9317f3ea5457fd2c5ddd7e983018489eec2a8051c8c2261283050d1d25c",
-      "changeHash": "92f0dbd80522b77876a927a9bd9fc135237c0eb6e0fb71151d56951c2b44a4dd"
+      "sourceHash": "fd015112bcdc226e1d8437afa59561c45ac68729edf5f503c84618b9652c361a",
+      "changeHash": "a24c637988f007537d5e61ac3cf541084e3617ec7a20126fd43f9574e64d78c6"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "base: ",
       "exitCode": 1,
       "transcript": ".aletha/evidence/921/P5.txt",
-      "sourceHash": "95bfa9317f3ea5457fd2c5ddd7e983018489eec2a8051c8c2261283050d1d25c",
-      "changeHash": "92f0dbd80522b77876a927a9bd9fc135237c0eb6e0fb71151d56951c2b44a4dd"
+      "sourceHash": "fd015112bcdc226e1d8437afa59561c45ac68729edf5f503c84618b9652c361a",
+      "changeHash": "a24c637988f007537d5e61ac3cf541084e3617ec7a20126fd43f9574e64d78c6"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/921/P6.txt",
-      "sourceHash": "3608f7b2efa628154456ba8bf377f26ea828e0b4c01a9763238928f63f84f947",
-      "changeHash": "0aa96c0b2fd9a5b68238719f1220eb3d32ed4f66bec46ce77861057f92a976e3"
+      "sourceHash": "fd015112bcdc226e1d8437afa59561c45ac68729edf5f503c84618b9652c361a",
+      "changeHash": "a24c637988f007537d5e61ac3cf541084e3617ec7a20126fd43f9574e64d78c6"
     },
     {
       "id": "P7",
@@ -76,18 +76,18 @@
       "expectOutput": "^drive correct: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/921/P7.txt",
-      "sourceHash": "95bfa9317f3ea5457fd2c5ddd7e983018489eec2a8051c8c2261283050d1d25c",
-      "changeHash": "92f0dbd80522b77876a927a9bd9fc135237c0eb6e0fb71151d56951c2b44a4dd"
+      "sourceHash": "fd015112bcdc226e1d8437afa59561c45ac68729edf5f503c84618b9652c361a",
+      "changeHash": "a24c637988f007537d5e61ac3cf541084e3617ec7a20126fd43f9574e64d78c6"
     },
     {
       "id": "P8",
       "claim": "pnpm gate --phase static exits 0",
       "command": "pnpm gate --phase static",
       "expectExit": 0,
-      "exitCode": 1,
+      "exitCode": 0,
       "transcript": ".aletha/evidence/921/P8.txt",
-      "sourceHash": "3608f7b2efa628154456ba8bf377f26ea828e0b4c01a9763238928f63f84f947",
-      "changeHash": "0aa96c0b2fd9a5b68238719f1220eb3d32ed4f66bec46ce77861057f92a976e3"
+      "sourceHash": "fd015112bcdc226e1d8437afa59561c45ac68729edf5f503c84618b9652c361a",
+      "changeHash": "a24c637988f007537d5e61ac3cf541084e3617ec7a20126fd43f9574e64d78c6"
     }
   ]
 }
