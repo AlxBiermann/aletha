@@ -716,8 +716,9 @@ async function driveCloseWhileRecording(origin) {
  */
 async function devToolsPort(profile) {
   const file = join(profile, "DevToolsActivePort");
-  const read = () => (existsSync(file) ? readFileSync(file, "utf8").split("\n")[0] : "");
-  const written = () => /^\d+$/.test(read());
+  const content = () => (existsSync(file) ? readFileSync(file, "utf8") : "");
+  /** The port line is complete once its newline is written: a poll mid-write sees no newline yet. */
+  const written = () => /^\d+\n/.test(content());
   if (!written()) {
     await new Promise((resolve, reject) => {
       const watcher = watch(profile, { signal: AbortSignal.timeout(10_000) });
@@ -739,7 +740,7 @@ async function devToolsPort(profile) {
       check();
     });
   }
-  return read();
+  return content().split("\n")[0];
 }
 
 /**

@@ -5,6 +5,7 @@ The `drive-web` driver could fail a drive at random with `Chromium wrote no DevT
 ## Changes
 
 - `devToolsPort` in the `drive-web` driver checks for the port on every `fs.watch` event and on a 50 ms poll until its 10 s abort; the poll stops when the wait ends. It still reads the port from `DevToolsActivePort`, not from Chromium's stderr: Playwright's `launchPersistentContext` does not hand the driver Chromium's stderr.
+- The port counts as written only once its line ends with a newline, so a poll that reads the file while Chromium writes it cannot take a cut-off port.
 - The `drive-web` feature map describes the new wait, and the feature was driven again.
 
 ## After merge
@@ -14,11 +15,11 @@ none
 ## Risks and deviations
 
 - P1 has no rejecting case: one drive rarely hits the gap, so it passed before the fix too. It shows the drive still works end to end; the evidence for the fix is the reproduction below, run by hand on macOS.
-- Reproduction, on this Mac: a script runs the driver's own `devToolsPort` (cut from the driver file) on a fresh directory and writes `DevToolsActivePort` right after the wait began, the moment Chromium could. 40 copies ran at once next to 20 `yes > /dev/null` processes. Before the fix (`origin/main`'s driver) 46 of 160 copies failed with `Chromium wrote no DevToolsActivePort` (4, 11, 26 and 5 of 40 per round). After it, 0 of 320 (8 rounds of 40).
+- Reproduction, on this Mac: a script runs the driver's own `devToolsPort` (cut from the driver file) on a fresh directory and writes `DevToolsActivePort` right after the wait began, the moment Chromium could. 40 copies ran at once next to 20 `yes > /dev/null` processes. Before the fix (`origin/main`'s driver) 22 of 120 copies failed with `Chromium wrote no DevToolsActivePort` (11, 3 and 8 of 40 per round). After it, 0 of 320 (8 rounds of 40). The script removes its directory when it ends.
 - To run it again, save the two files below and run `bash loop.sh <driver file> 40 20`, with `<driver file>` the absolute path of `.agents/skills/verify-aletha/drivers/drive-web.mjs` in a checkout of `origin/main` before this PR or of this branch. `repro.mjs`, next to `loop.sh` in `/tmp/rv971/`:
 
   ```js
-  import { existsSync, mkdtempSync, readFileSync, watch, writeFileSync } from "node:fs";
+  import { existsSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
   import { tmpdir } from "node:os";
   import { join } from "node:path";
   class DriveFailure extends Error {}
@@ -30,8 +31,16 @@ none
   const profile = mkdtempSync(join(tmpdir(), "dtp-"));
   const waiting = devToolsPort(profile);
   writeFileSync(join(profile, "DevToolsActivePort"), "4321\n/devtools/browser/x\n");
-  try { console.log((await waiting) === "4321" ? "ok" : "wrong"); }
-  catch (e) { console.log("miss:", e.message); process.exitCode = 1; }
+  try {
+    const port = await waiting;
+    console.log(port === "4321" ? "ok" : `wrong port: ${port}`);
+    if (port !== "4321") process.exitCode = 1;
+  } catch (e) {
+    console.log("miss:", e.message);
+    process.exitCode = 1;
+  } finally {
+    rmSync(profile, { recursive: true, force: true });
+  }
   ```
 
   `loop.sh`:
