@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { CorrectionError, parseCorrectionQueue } from "@aletha/core";
-import { CorrectFailure, NotInRepository, queueAt } from "./queue.ts";
+import { CorrectFailure, NotInRepository, queueAt, queueIn } from "./queue.ts";
 import type { Queue } from "./queue.ts";
 
 /** The verdict of `correct check` on one queue file: its result line, or its problem lines. */
@@ -45,16 +45,17 @@ export function checkQueueFile(path: string, shown: string): QueueVerdict {
 }
 
 /**
- * The queue `check` reads: `--file`, else the one at the git repository root, else (outside a git
- * repository: a judged tree need not be one, and Stage 0 needs no git either) the one in the
- * working directory. A git that cannot run is still a refusal.
+ * The queue `check` reads: `--file`, else the one under the state root of the git repository
+ * (`queueAt`: the local folder's in local mode), else (outside a git repository: a judged tree
+ * need not be one, and Stage 0 needs no git either) the one in the working directory. A git that
+ * cannot run is still a refusal.
  */
 function checkedQueue(file: string | undefined): Queue {
   try {
     return queueAt(file);
   } catch (error) {
     if (!(error instanceof NotInRepository)) throw error;
-    return queueAt(undefined, process.cwd());
+    return queueIn(process.cwd());
   }
 }
 

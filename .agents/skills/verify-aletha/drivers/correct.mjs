@@ -1,16 +1,24 @@
 // Driver of features/correct.md: `aletha correct add|check|collect|report`. Contract: ../SKILL.md.
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  BIN,
   DriveFailure,
+  ENV,
+  FIXTURES,
   OWNER_MARKER,
   commitAt,
   expectExact,
   expectRun,
+  git,
   gitAt,
   initRepo,
+  makeTempDir,
   withFixtures,
 } from "../scripts/drive.mjs";
+
+const LOCAL_POLICY = "policy/cases/valid/tracker-local-without-board.json";
 
 export const fixtures = [
   "corrections/queue/.aletha/corrections.jsonl",
@@ -20,6 +28,7 @@ export const fixtures = [
   "corrections/reviews/.aletha/evidence/173/review.json",
   "corrections/github/snapshot.json",
   "corrections/github/.aletha/policy.json",
+  LOCAL_POLICY,
 ];
 
 /**
@@ -209,6 +218,85 @@ function expectRepeatedAddRefused(dir, args, last, today) {
   if (readFileSync(file, "utf8") !== before) {
     throw new DriveFailure("the refused add changed the queue");
   }
+}
+
+/** `text` as a regular expression that matches it literally. */
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Local mode: a repository without Aletha files and its local folder under a temp `ALETHA_HOME`,
+ * built by hand where `aletha local path` names it. `add`, `check` and `report` use the local
+ * folder's queue and name it by its absolute path; `collect` without `--file` is refused naming
+ * `--file`; the work tree's `git status --porcelain` stays empty throughout.
+ */
+function driveLocalFolder() {
+  const tree = join(makeTempDir(), "app");
+  mkdirSync(join(tree, "src"), { recursive: true });
+  writeFileSync(join(tree, "src/app.js"), "export {};\n");
+  initRepo(tree, []);
+  git(["add", "-A"], tree);
+  git(["commit", "-q", "-m", "base"], tree);
+  const env = { ...ENV, ALETHA_HOME: join(makeTempDir(), "home") };
+  const run = (args) => {
+    const result = spawnSync(process.execPath, [BIN, ...args], {
+      cwd: tree,
+      encoding: "utf8",
+      env,
+    });
+    if (result.error) throw result.error;
+    return { code: result.status ?? 1, out: result.stdout + result.stderr };
+  };
+  const folder = run(["local", "path"]).out.match(/no local folder \((.+)\);/)?.[1];
+  if (folder === undefined) throw new DriveFailure("aletha local path named no folder");
+  mkdirSync(join(folder, ".aletha"), { recursive: true });
+  copyFileSync(join(FIXTURES, LOCAL_POLICY), join(folder, ".aletha/policy.json"));
+  const queue = join(folder, ".aletha/corrections.jsonl");
+  const expectLocal = (label, args, exit, expected) => {
+    const { code, out } = run(["correct", ...args]);
+    console.log(`## local folder: ${label}`);
+    console.log(`$ ALETHA_HOME=<temp> aletha correct ${args.join(" ")}   (cwd: temp repo)`);
+    process.stdout.write(out);
+    console.log(`exit ${code}`);
+    if (code !== exit || !expected.test(out)) {
+      throw new DriveFailure(`local folder: ${label}: got exit ${code} and ${JSON.stringify(out)}`);
+    }
+    const status = spawnSync("git", ["status", "--porcelain", "--untracked-files=all"], {
+      cwd: tree,
+      encoding: "utf8",
+      env,
+    });
+    if (status.status !== 0 || status.stdout !== "") {
+      throw new DriveFailure(`local folder: ${label}: the work tree changed: ${status.stdout}`);
+    }
+    console.log("git status --porcelain: empty\nok\n");
+  };
+  for (const pull of ["3", "6"]) {
+    const source = `https://github.com/acme/widgets/pull/${pull}`;
+    expectLocal(
+      `add appends PR ${pull} to the local folder's queue`,
+      ["add", "--class", "missing-evidence", "--source", source, "--note", "No proof run."],
+      0,
+      new RegExp(`^correct add: appended missing-evidence \\(.+\\) to ${literal(queue)}\\n$`),
+    );
+  }
+  const lines = readFileSync(queue, "utf8").trimEnd().split("\n");
+  if (lines.length !== 2)
+    throw new DriveFailure(`local folder: ${queue} holds ${lines.length} lines`);
+  expectLocal(
+    "check reads the local folder's queue",
+    ["check"],
+    0,
+    /^corrections ok: 2 line\(s\)\n$/,
+  );
+  expectLocal("report reads it", ["report"], 0, /^missing-evidence 2\n$/);
+  expectLocal(
+    "collect without --file is not part of local mode",
+    ["collect", "--since", "2020-01-01"],
+    1,
+    new RegExp(
+      `^correct collect: not part of local mode: it reads committed history, and this repository keeps its Aletha files in ${literal(folder)}; pass --file <path> for a queue of your choice\\n$`,
+    ),
+  );
 }
 
 export default function drive() {
@@ -406,6 +494,7 @@ export default function drive() {
 
       driveReviewRecords(reviews, tag);
       driveGithubSnapshot(github);
+      driveLocalFolder();
     },
   );
 }
