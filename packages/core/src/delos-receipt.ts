@@ -385,13 +385,14 @@ function reportLine(result: ReceiptResult): string {
   return `receipt ok: ${result.bundleId} for #${String(result.issue)}, ${signed}, isolation ${result.isolation}; unsigned link ${result.reportUrl}`;
 }
 
-const INVISIBLE_ALL = new RegExp(INVISIBLE, "gu");
+/** `INVISIBLE` plus format characters (`\p{Cf}`: marks, zero widths, BOM) a detail may quote. */
+const UNPRINTABLE = new RegExp(`${INVISIBLE}|\\p{Cf}`, "gu");
 
 /**
  * The gate's line for `result`. A detail can quote a key name from the receipt, so every
- * character of `INVISIBLE` is written as `\u{…}`: the line stays one line and shows what it says.
+ * character of `UNPRINTABLE` is written as `\u{…}`: the line stays one line and shows what it says.
  */
 export function receiptReport(result: ReceiptResult): string {
   const escape = (char: string) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`;
-  return reportLine(result).replace(INVISIBLE_ALL, escape);
+  return reportLine(result).replace(UNPRINTABLE, escape);
 }

@@ -421,14 +421,14 @@ describe("receiptReport", () => {
     );
   });
 
-  it("keeps a red line one line, writing control and bidi characters as escapes", () => {
-    const broken = { ok: false, rule: "repo", detail: "a\nb\u001b[31m\u202ec" } as const;
-    expect(receiptReport(broken)).toBe(
-      "receipt repo: a\\u{a}b\\u{1b}[31m\\u{202e}c; fix: run `delos run` or MCP `verify_run` again",
+  it("keeps a red line one line, writing control, bidi and format characters as escapes", () => {
+    const detail = "a\nb\u001b[31m\u202ec\u200fd\u200b\ufeff";
+    expect(receiptReport({ ok: false, rule: "repo", detail })).toBe(
+      "receipt repo: a\\u{a}b\\u{1b}[31m\\u{202e}c\\u{200f}d\\u{200b}\\u{feff}; fix: run `delos run` or MCP `verify_run` again",
     );
-    const evil = { ...RECEIPT, "x\n\u001b[31mevil": 1 } as DelosReceipt;
+    const evil = { ...RECEIPT, "x\n\u001b[31mevil\u200fa\u200bb": 1 } as DelosReceipt;
     expect(receiptReport(check({ receipt: evil }).result)).toMatch(
-      /^receipt receipt-invalid: [^\p{Cc}]+$/u,
+      /^receipt receipt-invalid: [^\p{Cc}\p{Cf}]+$/u,
     );
   });
 });
