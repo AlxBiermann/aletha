@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 825,
+  "reviewer": "omp task Review825",
+  "changedHash": "485ae9e4627e622888e6f724909f3d2a494f8d1e3dd40fc515df41fbeea3d6f9",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/eslint-plugin/src/rules/no-derived-watch.ts",
+      "line": 129,
+      "summary": "refTarget reports a self-referential write such as `count.value = count.value + 1` or `history.value = [...history.value, v]`, an accumulator that `computed` cannot express (it would be circular) and that contradicts the deliberate `+=`/`++` exemption; skip an assignment whose right side reads the target ref (same source text or same identifier), and add valid cases for both forms.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/eslint-plugin/src/rules/no-derived-watch.ts",
+      "line": 138,
+      "summary": "A `watch` callback that reads its second parameter (`(v, old) => { delta.value = v - old }`) is reported, but `computed` has no previous value, so the suggested fix is impossible; do not report a `watch` callback whose old-value parameter is referenced (check its variable's references via getDeclaredVariables), and add a valid case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/eslint-plugin/src/rules/no-derived-watch.ts",
+      "line": 134,
+      "summary": "A write through a template ref to a DOM element's value (`inputEl.value.value = v`, `input.value!.value = v`) is reported as derived state named `value`, though the message itself says DOM work belongs in watchers; return no target when the unwrapped target is itself a `.value` member access, and add valid cases in JS and TS.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-derived-watch.ts",
+      "line": 180,
+      "summary": "`watch(src, cb, { once: true })` is reported although a one-shot snapshot is not derived state; skip `watch` calls whose third argument is an object literal with `once: true`, or list it under the map's out-of-reach notes.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/eslint-vue-preset.md",
+      "line": null,
+      "summary": "The map doesn't say that the common local-draft pattern (`const draft = ref(props.v); watch(() => props.v, v => { draft.value = v })`) and right sides that read non-reactive state (`Date.now()`, `document.querySelector(...)`) are reported even though neither `computed` nor a writable `computed` fits them; document these as known false positives in the map and in summary.md's Risks, or narrow the rule.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-derived-watch.ts",
+      "line": 27,
+      "summary": "SOURCE accepts only `vue`, so watchers imported from `@vue/runtime-core`, `@vue/reactivity`, `vue-demi` or Nuxt's explicit `#imports` are silently missed; accept a set of Vue sources (at least `#imports` and `vue-demi`), or name the missed ones beyond `#imports` in the map's out-of-reach list.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/plugin.test.ts",
+      "line": 182,
+      "summary": "The P3-filtered test 'covers no-derived-watch' would still pass if the message lost its `. Fix: ` part, because the `messageContract(plugin)` zero-findings test does not match `-t \"vue preset\"`; assert `stringContaining(\". Fix: \")` on `messages.derived` so P3 actually proves the contract it claims.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/825/summary.md",
+      "line": null,
+      "summary": "The Risks list explains why `+=`/`++` are exempt, but doesn't say that the equivalent `x.value = x.value + 1` is still reported; once the finding on line 129 is fixed, or if it is kept, state the behavior so the summary doesn't claim more than the rule does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-derived-watch.ts",
+      "line": 159,
+      "summary": "readsText compares source text without scope, so a nested parameter that reuses the ref's name (`total.value = list.reduce((total, p) => total + p, 0)`, `x.value = l.map((x) => x * 2)`) wrongly marks a plain derivation as an accumulator and hides the report; resolve the target's root identifier to its scope variable and count only references that resolve to that same variable, or name this gap in the map's out-of-reach list.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-derived-watch.ts",
+      "line": 177,
+      "summary": "A `watch` callback that writes back into its own source (`watch(count, (v) => { count.value = Math.min(v, 10) })`, clamping or normalising) is reported as derived state, but `computed` cannot replace a write to the source itself; treat a target whose text equals the `watch` source (first argument, or an element of its array) like a self-read, or list it among the known false positives in the map and summary.",
+      "resolution": "fixed"
+    }
+  ]
+}
