@@ -1,0 +1,4 @@
+{"schema":1,"session":"01a25b4c-5c98-7744-8616-d76b65a04db9","harness":"omp","at":"2026-12-09T15:02:00.857Z","models":[{"model":"claude-opus-5-5","input":576,"output":6171,"cacheRead":915093,"cacheWrite":30872,"cost":0.5557186}]}
+{"schema":1,"session":"01a25b48-f079-77e3-8f9a-93ff301c54c6","harness":"omp","at":"2026-12-09T15:02:00.857Z","models":[{"model":"claude-opus-5-5","input":1148,"output":8978,"cacheRead":2118563,"cacheWrite":44802,"cost":0.9662806}]}
+{"schema":1,"session":"01a25b4c-5c98-7744-8616-d76b65a04db9","harness":"omp","at":"2026-12-09T16:57:00.445Z","models":[{"model":"claude-opus-5-5","input":586,"output":8154,"cacheRead":1144695,"cacheWrite":65193,"cost":0.915907}]}
+{"schema":1,"session":"01a25b48-f079-77e3-8f9a-93ff301c54c6","harness":"omp","at":"2026-12-09T16:57:00.445Z","models":[{"model":"claude-opus-5-5","input":2317,"output":12196,"cacheRead":3210919,"cacheWrite":98225,"cost":1.6811718}]}
