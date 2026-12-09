@@ -207,26 +207,43 @@ const MODULE_PACKAGES = `go list -mod=readonly -deps -f '{{if .Module}}{{if .Mod
 
 /**
  * golangci-lint built from the module cache at the version the module's `tool` directive pins in
- * `go.mod` and `go.sum`: `go run -mod=readonly` ignores a `vendor/` folder, which `go tool` would
- * build from, and whose files no policy protects. It lints the folders of `MODULE_PACKAGES`, which
- * must list them first (`&&`: a `go list` that fails ends the step). `--config` replaces every
- * config golangci-lint would discover, `--issues-exit-code 0` passes findings on with exit 0,
- * while a missing tool, a config it cannot read or a folder it cannot find exits non-zero.
+ * `go.mod` and `go.sum`, run with `args` over the folders of `MODULE_PACKAGES`: `go run
+ * -mod=readonly` ignores a `vendor/` folder, which `go tool` would build from, and whose files no
+ * policy protects; `MODULE_PACKAGES` must list the folders first (`&&`: a `go list` that fails ends
+ * the step). A missing tool, a config it cannot read or a folder it cannot find exits non-zero.
  * Loading the packages runs no code of the module: `go list` compiles cgo preambles but runs
- * neither tests nor `go generate`, so the phase is `static`.
+ * neither tests nor `go generate`. The config decides the rest: one of the repository's own can
+ * name `goplugin` custom linters, which golangci-lint opens (and so runs) on every run.
+ */
+export const golangciLintRun = (args: string): string =>
+  [
+    `packages=$(${MODULE_PACKAGES}) &&`,
+    "go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run",
+    args,
+    "$packages",
+  ].join(" ");
+
+/** The install that pins golangci-lint in `go.mod` and `go.sum` (a `tool` directive). */
+export const GOLANGCI_LINT_INSTALL =
+  "`go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>`";
+
+/**
+ * golangci-lint with the ratchet's config: `--config` replaces every config golangci-lint would
+ * discover, so no config of the repository loads a plugin, and the phase is `static`;
+ * `--issues-exit-code 0` passes findings on with exit 0.
  */
 const GOLANGCI_LINT: LintPreset = {
   step: {
     id: "golangci-lint",
-    run: [
-      `packages=$(${MODULE_PACKAGES}) &&`,
-      "go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run",
-      `--config ${GOLANGCI_CONFIG.path} --output.text.path stderr`,
-      `--output.sarif.path ${REPORTS}golangci-lint.sarif --issues-exit-code 0 $packages`,
-    ].join(" "),
+    run: golangciLintRun(
+      [
+        `--config ${GOLANGCI_CONFIG.path} --output.text.path stderr`,
+        `--output.sarif.path ${REPORTS}golangci-lint.sarif --issues-exit-code 0`,
+      ].join(" "),
+    ),
     phase: "static",
     admission: ["go.mod", "go.sum"],
-    install: "`go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>`",
+    install: GOLANGCI_LINT_INSTALL,
   },
   config: GOLANGCI_CONFIG,
 };
