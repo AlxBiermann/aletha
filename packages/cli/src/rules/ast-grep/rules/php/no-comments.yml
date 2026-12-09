@@ -1,0 +1,26 @@
+id: php/no-comments
+language: php
+severity: warning
+message: >-
+  Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted
+  function, a type, or a test that pins the behaviour); write a type PHP cannot say in a docblock
+  of PHPStan type tags only (`/** @var list<int> $ids */`); turn an annotation into its attribute
+  (`#[DataProvider('cases')]`, `#[RequiresPhpExtension('intl')]`); put a tool setting in the
+  tool's config (`phpstan.neon`, `phpcs.xml`); record the reason for a decision in the commit
+  message or the architecture doc.
+utils:
+  shebang:
+    all:
+      - regex: "^#!"
+      - nthChild: 1
+      - inside: { kind: program }
+  type-tag-docblock:
+    all:
+      - regex: "@"
+      - regex: '^/\*\*[ \t]*(?:(?:@(?:(?:phpstan|psalm)-)?(?:var|param(?:-out)?|return|template(?:-covariant|-contravariant)?|extends|implements|use|property(?:-read|-write)?|assert(?:-if-true|-if-false)?|self-out|this-out)[ \t]+[^\s@*](?:[^\s@*]|[,:<{(=][ \t]+|[ \t]*[|&?:][ \t]*|[ \t]+[>})]|[ \t]+(?:of|as|is|super)[ \t]+)*(?:[ \t]+&?(?:\.\.\.)?\$[A-Za-z_][A-Za-z0-9_]*)?|@(?:(?:phpstan|psalm)-)?method[ \t]+(?:static[ \t]+)?(?:[^\s@*](?:[^\s@*]|[,:<{(=][ \t]+|[ \t]*[|&?:][ \t]*|[ \t]+[>})]|[ \t]+(?:of|as|is|super)[ \t]+)*[ \t]+)?[A-Za-z_][A-Za-z0-9_]*\((?:(?:[^\s@*](?:[^\s@*]|[,:<{(=][ \t]+|[ \t]*[|&?:][ \t]*|[ \t]+[>})]|[ \t]+(?:of|as|is|super)[ \t]+)*[ \t]+)?&?(?:\.\.\.)?\$[A-Za-z_][A-Za-z0-9_]*(?:[ \t]*=[ \t]*[^\s,)@*]+)?(?:,[ \t]*(?:[^\s@*](?:[^\s@*]|[,:<{(=][ \t]+|[ \t]*[|&?:][ \t]*|[ \t]+[>})]|[ \t]+(?:of|as|is|super)[ \t]+)*[ \t]+)?&?(?:\.\.\.)?\$[A-Za-z_][A-Za-z0-9_]*(?:[ \t]*=[ \t]*[^\s,)@*]+)?)*)?\)|@(?:phpstan|psalm)-type[ \t]+[A-Za-z_][A-Za-z0-9_]*(?:[ \t]*=[ \t]*|[ \t]+)[^\s@*](?:[^\s@*]|[,:<{(=][ \t]+|[ \t]*[|&?:][ \t]*|[ \t]+[>})]|[ \t]+(?:of|as|is|super)[ \t]+)*|@(?:phpstan|psalm)-import-type[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]+from[ \t]+[^\s@*](?:[^\s@*]|[,:<{(=][ \t]+|[ \t]*[|&?:][ \t]*|[ \t]+[>})]|[ \t]+(?:of|as|is|super)[ \t]+)*(?:[ \t]+as[ \t]+[A-Za-z_][A-Za-z0-9_]*)?))?[ \t\r]*(?:\n[ \t]*\*?[ \t]*(?:(?:@(?:(?:phpstan|psalm)-)?(?:var|param(?:-out)?|return|template(?:-covariant|-contravariant)?|extends|implements|use|property(?:-read|-write)?|assert(?:-if-true|-if-false)?|self-out|this-out)[ \t]+[^\s@*](?:[^\s@*]|[,:<{(=][ \t]+|[ \t]*[|&?:][ \t]*|[ \t]+[>})]|[ \t]+(?:of|as|is|super)[ \t]+)*(?:[ \t]+&?(?:\.\.\.)?\$[A-Za-z_][A-Za-z0-9_]*)?|@(?:(?:phpstan|psalm)-)?method[ \t]+(?:static[ \t]+)?(?:[^\s@*](?:[^\s@*]|[,:<{(=][ \t]+|[ \t]*[|&?:][ \t]*|[ \t]+[>})]|[ \t]+(?:of|as|is|super)[ \t]+)*[ \t]+)?[A-Za-z_][A-Za-z0-9_]*\((?:(?:[^\s@*](?:[^\s@*]|[,:<{(=][ \t]+|[ \t]*[|&?:][ \t]*|[ \t]+[>})]|[ \t]+(?:of|as|is|super)[ \t]+)*[ \t]+)?&?(?:\.\.\.)?\$[A-Za-z_][A-Za-z0-9_]*(?:[ \t]*=[ \t]*[^\s,)@*]+)?(?:,[ \t]*(?:[^\s@*](?:[^\s@*]|[,:<{(=][ \t]+|[ \t]*[|&?:][ \t]*|[ \t]+[>})]|[ \t]+(?:of|as|is|super)[ \t]+)*[ \t]+)?&?(?:\.\.\.)?\$[A-Za-z_][A-Za-z0-9_]*(?:[ \t]*=[ \t]*[^\s,)@*]+)?)*)?\)|@(?:phpstan|psalm)-type[ \t]+[A-Za-z_][A-Za-z0-9_]*(?:[ \t]*=[ \t]*|[ \t]+)[^\s@*](?:[^\s@*]|[,:<{(=][ \t]+|[ \t]*[|&?:][ \t]*|[ \t]+[>})]|[ \t]+(?:of|as|is|super)[ \t]+)*|@(?:phpstan|psalm)-import-type[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]+from[ \t]+[^\s@*](?:[^\s@*]|[,:<{(=][ \t]+|[ \t]*[|&?:][ \t]*|[ \t]+[>})]|[ \t]+(?:of|as|is|super)[ \t]+)*(?:[ \t]+as[ \t]+[A-Za-z_][A-Za-z0-9_]*)?))?[ \t\r]*)*\*/$'
+rule:
+  kind: comment
+  not:
+    any:
+      - matches: shebang
+      - matches: type-tag-docblock

@@ -3,7 +3,7 @@ import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import { DriveFailure, ROOT, expectRun, makeTempDir, withFixtures } from "../scripts/drive.mjs";
 
-export const fixtures = ["rules/python", "rules/java", "rules/rust"];
+export const fixtures = ["rules/python", "rules/java", "rules/rust", "rules/php"];
 
 /** The workspace's pinned ast-grep: nothing is downloaded. */
 const AST_GREP = join(ROOT, "node_modules/.bin/ast-grep");
@@ -44,6 +44,16 @@ const LANGUAGES = [
     rule: "ast-grep/rust/no-imperative-timers",
     timer: "fn more() {\n    thread::sleep(Duration::from_millis(10));\n}\n",
     hidden: "fn hidden() {\n    thread::sleep(Duration::from_millis(10)); // ast-grep-ignore\n}\n",
+  },
+  {
+    name: "PHP",
+    fixture: "rules/php",
+    findings: 12,
+    files: 3,
+    file: "timers.php",
+    rule: "ast-grep/php/no-imperative-timers",
+    timer: "sleep(1);\n",
+    hidden: "sleep(1); // ast-grep-ignore\n",
   },
 ];
 

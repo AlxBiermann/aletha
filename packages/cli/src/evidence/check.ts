@@ -4,7 +4,7 @@ import type { EvidenceRun } from "@aletha/core";
 import { readBundle, readTranscript } from "./bundle.ts";
 import { branchChangeKey } from "./change-key.ts";
 import { EVIDENCE_RUN_ENV } from "./proof.ts";
-import { EvidenceFailure, judgeRoot, ticketBranch } from "./repo.ts";
+import { EvidenceFailure, judgeRoot, shownPath, ticketBranch } from "./repo.ts";
 
 /** Prints `lines` and returns `code`. */
 function verdict(code: number, lines: readonly string[]): number {
@@ -12,12 +12,15 @@ function verdict(code: number, lines: readonly string[]): number {
   return code;
 }
 
-/** The stored transcript of `run`; gone since the record was read is a refusal, never empty output. */
-function transcriptOf(root: string, run: EvidenceRun): string {
-  const transcript = readTranscript(root, run.transcript);
+/**
+ * The stored transcript of `run` under the state root `state`; gone since the record was read is
+ * a refusal naming it as `shownPath` does, never empty output.
+ */
+function transcriptOf(state: string, shownIn: string | undefined, run: EvidenceRun): string {
+  const transcript = readTranscript(state, run.transcript);
   if (transcript !== null) return transcript;
   throw new EvidenceFailure(
-    `transcript ${run.transcript} of ${run.id} is missing; capture it again: aletha evidence run ${run.id} "<claim>" -- <command>`,
+    `transcript ${shownPath(run.transcript, shownIn)} of ${run.id} is missing; capture it again: aletha evidence run ${run.id} "<claim>" -- <command>`,
   );
 }
 
@@ -30,16 +33,23 @@ function transcriptOf(root: string, run: EvidenceRun): string {
  * naming each entry. Passes with the reason inside a proof run and off a ticket branch; every
  * passing end prints a line that starts with `evidence ok: `, which the gate's built-in
  * `aletha/evidence` requires. Under the gate (`ALETHA_GATE_JUDGE`) the branch prefix and the base
- * are the judge's, so the judged tree cannot rename its branch out of the check.
+ * are the judge's, so the judged tree cannot rename its branch out of the check. The record is
+ * the state root's (the local folder in local mode, its paths named absolute), the change key the
+ * work tree's.
  */
 export function checkBundle(cwd: string, env: NodeJS.ProcessEnv): number {
   if (env[EVIDENCE_RUN_ENV]) return verdict(0, ["evidence ok: inside an evidence run"]);
-  const { root, branch, issue, pattern, base } = ticketBranch(cwd, env, judgeRoot(env));
+  const { root, state, shownIn, branch, issue, pattern, base } = ticketBranch(
+    cwd,
+    env,
+    judgeRoot(env),
+  );
   if (issue === null) return verdict(0, [`evidence ok: branch "${branch}" is not ${pattern}`]);
-  const bundle = readBundle(root, issue);
+  const record = evidenceBundlePath(issue);
+  const bundle = readBundle(state, issue, shownIn);
   if (bundle === null) {
     return verdict(1, [
-      `${evidenceBundlePath(issue)} is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>`,
+      `${shownPath(record, shownIn)} is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>`,
     ]);
   }
   const problems = evidenceRunProblems(
@@ -47,10 +57,17 @@ export function checkBundle(cwd: string, env: NodeJS.ProcessEnv): number {
       issue,
       runs: bundle.runs,
       current: branchChangeKey(root, base),
-      transcriptOf: (run) => transcriptOf(root, run),
+      transcriptOf: (run) => transcriptOf(state, shownIn, run),
     },
     stripVTControlCharacters,
   );
-  if (problems.length > 0) return verdict(1, problems);
+  if (problems.length > 0) {
+    // Each problem starts with the record's path (`evidenceRunProblems`).
+    const shown = shownPath(record, shownIn);
+    return verdict(
+      1,
+      problems.map((line) => (line.startsWith(record) ? shown + line.slice(record.length) : line)),
+    );
+  }
   return verdict(0, [`evidence ok: ${String(bundle.runs.length)} run(s) of #${String(issue)}`]);
 }

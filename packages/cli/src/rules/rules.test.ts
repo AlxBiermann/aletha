@@ -37,6 +37,15 @@ const FIXTURES: Record<string, Fixture> = {
     allowed: "Allowed.java",
     comments: { file: "Comments.java", lines: [5, 8], kind: "line_comment" },
   },
+  php: {
+    found: {
+      "comments.php": reported("php", "no-comments", 4),
+      "timers.php": reported("php", "no-imperative-timers", 5),
+      "SkippedTest.php": reported("php", "no-flake-workarounds", 3),
+    },
+    allowed: "allowed.php",
+    comments: { file: "comments.php", lines: [3, 4, 6, 13], kind: "comment" },
+  },
   python: {
     found: {
       "comments.py": reported("python", "no-comments", 3),
@@ -118,6 +127,9 @@ const RULE_IDS = [
   "java/no-flake-workarounds/retried",
   "java/no-flake-workarounds/skipped",
   "java/no-imperative-timers",
+  "php/no-comments",
+  "php/no-flake-workarounds",
+  "php/no-imperative-timers",
   "python/no-comments",
   "python/no-flake-workarounds/retried",
   "python/no-flake-workarounds/skipped",

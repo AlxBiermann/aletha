@@ -1,0 +1,46 @@
+id: php/no-flake-workarounds
+language: php
+severity: warning
+message: >-
+  `$NAME` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that
+  cannot run on a platform states the condition with PHPUnit's attribute
+  (`#[RequiresOperatingSystemFamily('Linux')]`, `#[RequiresPhpExtension('intl')]`) or skips inside
+  an `if` on that condition; a test that is wrong is deleted, with the reason in the commit message.
+utils:
+  skip-name:
+    regex: "(?i)^mark(?:TestSkipped|TestIncomplete)$"
+  condition-reads-state:
+    has:
+      field: condition
+      has:
+        stopBy: end
+        any:
+          - kind: variable_name
+          - kind: name
+            not: { regex: "(?i)^(?:true|false|null)$" }
+  conditional:
+    inside:
+      stopBy:
+        any:
+          - kind: method_declaration
+          - kind: function_definition
+          - kind: anonymous_function
+          - kind: arrow_function
+      any:
+        - inside: { kind: if_statement, field: body, matches: condition-reads-state }
+        - inside: { kind: else_if_clause, field: body, matches: condition-reads-state }
+        - kind: else_clause
+          inside: { kind: if_statement, matches: condition-reads-state }
+rule:
+  all:
+    - any:
+        - kind: member_call_expression
+          all:
+            - has: { field: object, kind: variable_name, regex: "^\\$this$" }
+            - has: { field: name, pattern: $NAME, matches: skip-name }
+        - kind: scoped_call_expression
+          all:
+            - has: { field: scope, kind: relative_scope, regex: "(?i)^(?:self|static|parent)$" }
+            - has: { field: name, pattern: $NAME, matches: skip-name }
+    - not:
+        matches: conditional
