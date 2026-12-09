@@ -4,8 +4,9 @@ The ticket asked for a command that runs Aletha's own rules for languages other 
 (ast-grep, Python so far) over a repository and writes a SARIF log that `aletha ratchet --sarif`
 judges. `aletha rules --out <file>` now does that: it runs the pinned `@ast-grep/cli@0.51.3`
 through `npx` (or the executable `--ast-grep` names) and writes the log only once the ratchet's
-reader accepts it. The scanned repository's files cannot pick the rules, the program, or what is
-scanned: no ignore file is read, and every `ast-grep-ignore` comment is counted as a finding.
+reader accepts it. The rules come only from Aletha's package, and the scanned repository cannot
+narrow what is scanned: no ignore file is read, and every `ast-grep-ignore` comment is counted as a
+finding.
 
 ## Changes
 
@@ -17,7 +18,7 @@ scanned: no ignore file is read, and every `ast-grep-ignore` comment is counted 
   the root) are not, the folders the ruff preset skips (now exported from `@aletha/core`).
 - Each `ast-grep-ignore` comment is a finding `ast-grep/suppression`, so a finding hidden by one
   still raises a count.
-- Without `--ast-grep` it runs the `npx` next to the running Node, not the one on `PATH`:
+- Without `--ast-grep` it runs `npx` from `PATH`:
   `npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan …`, without
   `npm_config_*` variables; a test holds `0.51.3` equal to the workspace's `@ast-grep/cli`.
 - Exit 1 and no file when ast-grep exits non-zero (its stderr is shown), cannot start, or writes
@@ -33,10 +34,15 @@ none
 ## Risks and deviations
 
 - Criteria P1 and P4 and the Goal changed openly (issue edited): the `npx` line gains
-  `--prefix <rules dir>` and the ignore and glob options, `npx` is the one next to Node, and P1
-  also covers ignore files and suppressions. Without `--prefix`, `npx` runs a matching
-  `@ast-grep/cli` from the scanned repository's `node_modules` (measured: a planted bin ran) and
-  reads the repository's `.npmrc`.
+  `--prefix <rules dir>` and the ignore and glob options and runs without `npm_config_*`
+  variables, and P1 also covers ignore files and suppressions. Without `--prefix`, `npx` runs a
+  matching `@ast-grep/cli` from the scanned repository's `node_modules` (measured: a planted bin
+  ran) and reads the repository's `.npmrc`.
+- `npx` is looked up on `PATH`, and so is the `node` of its `#!/usr/bin/env node` and of
+  ast-grep's launcher: under `npm run` (or any `PATH` with `<repo>/node_modules/.bin` first) a
+  repository-planted `npx` or `node` runs, the exposure every other tool Aletha starts from `PATH`
+  has. Running the `npx` next to `process.execPath` instead is refused by `pnpm promote`'s bundle
+  guard (`tools/promote-code.mjs`, protected); follow-up #953 admits that use (owner merge).
 - Two scope lines added openly: `packages/cli/src/rules/suppressions.ts` (new) and
   `packages/core/src/lint-preset-rows.ts` (exports the two folder lists the ruff preset already
   used; its config text is unchanged).
@@ -46,9 +52,9 @@ none
 - The suppression count reads text: a string holding `ast-grep-ignore` counts too.
 - A baseline taken with no suppression in the repository does not know `ast-grep/suppression`, so
   the first one is also reported as a new rule; `ratchet check` fails either way.
-- The default `npx` line is not run in tests or the driver (it needs the network); a test runs the
-  CLI with a preloaded `process.execPath` that points at a fake `npx`, and checks its exact
-  arguments, working directory, `PATH` and environment, and that the `npx` on `PATH` did not run.
+- The default `npx` line is not run in tests or the driver (it needs the network); a test puts a
+  fake `npx` first on `PATH` and checks its exact arguments, working directory and that it gets no
+  `npm_config_*` variable.
 - The command spawns `npx` without a shell, which works on macOS and Linux; Windows (`npx.cmd`) is
   not handled.
 

@@ -28,16 +28,17 @@ status: verified
   skipped) adds one result per `ast-grep-ignore` as rule `ast-grep/suppression`, message
   `` `ast-grep-ignore` hides findings from the ratchet. Fix: remove the suppression and fix the finding ``.
   A suppressed timer is still a new count.
-- Pin: without `--ast-grep` it runs the `npx` next to the running Node (`process.execPath`'s
-  folder, not the first `npx` on `PATH`):
+- Pin: without `--ast-grep` it runs `npx` from `PATH`:
   `npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan …`, the version of
   the workspace's `@ast-grep/cli`. `--prefix` keeps npx from running an `@ast-grep/cli` out of the
   scanned repository's `node_modules` and from reading its `.npmrc`.
-- The child gets no `npm_config_*` variables (any case) and the running Node's folder first on
-  `PATH`. What it still depends on outside Aletha: the user's `~/.npmrc` and global npm config
-  (registry, proxy) for the download.
-- No repository file picks the rules or the program: the config is passed by its absolute path, so
-  a `sgconfig.yml` in the root is not read; `--ast-grep` is made absolute against the working
+- The child gets no `npm_config_*` variables (any case). What it still depends on: `PATH`, so
+  under `npm run` (or any `PATH` with `<repo>/node_modules/.bin` first) a repository-planted `npx`
+  or `node` runs, as for every tool Aletha starts from `PATH` (#953 runs the `npx` next to the
+  running Node); and the user's `~/.npmrc` and global npm config (registry, proxy) for the
+  download.
+- The rules come only from Aletha's package: the config is passed by its absolute path, so a
+  `sgconfig.yml` in the root is not read; `--ast-grep` is made absolute against the working
   directory, not the root; nothing runs through a shell.
 - Refusals, exit 1, nothing written: ast-grep exits non-zero (`rules: ast-grep exited <code>` and
   its stderr); it cannot start (`rules: cannot run <path>: …`); its stdout is no SARIF the ratchet
@@ -73,8 +74,7 @@ exits 1 with `timers.py: ast-grep/suppression 1 > 0 allowed`.
 ## Gotchas
 
 - The default `npx` line needs the network on the first run and Node 24; the driver and the tests
-  never take it. The tests check the line with a fake `npx` in the folder a preloaded module names
-  as `process.execPath`, and a second fake first on `PATH` that must not run.
+  never take it. The tests check the line with a fake `npx` first on `PATH`.
 - Without `--prefix`, `npx --package=@ast-grep/cli@0.51.3` runs a matching package from the
   working directory's `node_modules`, a file the scanned repository could plant.
 - A bare `# ast-grep-ignore` also hides the `python/no-comments` finding of its own line, so the

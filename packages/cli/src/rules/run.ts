@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { RatchetInputError, parseSarifResults, type SarifFileResult } from "@aletha/core";
 import { excludedGlobs, suppressionRun } from "./suppressions.ts";
 
@@ -47,31 +47,26 @@ const NO_IGNORE = ["vcs", "dot", "exclude", "global", "parent", "hidden"].flatMa
  * How ast-grep is run over the working directory with the rules in `rulesDir`. The config is
  * passed by its absolute path, so a `sgconfig.yml` of the scanned repository is never read. An
  * `astGrep` path is made absolute against the working directory, so `--root` cannot turn it into a
- * file of the scanned repository. Without one the `npx` next to the running Node (not the first on
- * `PATH`, which `npm run` starts with the repository's `node_modules/.bin`) runs the pinned
- * release with `--prefix` at the rules folder: npx then neither runs an `@ast-grep/cli` from the
+ * file of the scanned repository. Without one `npx` (looked up on `PATH`) runs the pinned release
+ * with `--prefix` at the rules folder: npx then neither runs an `@ast-grep/cli` from the
  * repository's `node_modules` nor reads its `.npmrc`.
  */
 export function astGrepInvocation(rulesDir: string, astGrep: string | undefined): Invocation {
   const config = join(rulesDir, CONFIG);
   const scan = ["scan", "-c", config, "--format", "sarif", ...NO_IGNORE, ...excludedGlobs(), "."];
   if (astGrep !== undefined) return { file: resolve(astGrep), args: scan };
-  const npx = join(dirname(process.execPath), "npx");
   const pinned = `--package=@ast-grep/cli@${AST_GREP_VERSION}`;
-  return { file: npx, args: ["--yes", "--prefix", rulesDir, pinned, "ast-grep", ...scan] };
+  return { file: "npx", args: ["--yes", "--prefix", rulesDir, pinned, "ast-grep", ...scan] };
 }
 
 /**
- * The child's environment: this one without npm's `npm_config_*` settings (npm and pnpm pass the
- * repository's to a script they run), and the running Node's folder first on `PATH`, so the
- * `#!/usr/bin/env node` of `npx` and of ast-grep's launcher finds that Node.
+ * The child's environment: this one without npm's `npm_config_*` settings, in any case (npm and
+ * pnpm pass the repository's to a script they run).
  */
 function childEnv(): NodeJS.ProcessEnv {
-  const env = Object.fromEntries(
+  return Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !/^npm_config_/i.test(name)),
   );
-  env.PATH = [dirname(process.execPath), process.env.PATH ?? ""].join(delimiter);
-  return env;
 }
 
 /** The outcome of a step: its value, or the lines to print and exit 1 with. */
