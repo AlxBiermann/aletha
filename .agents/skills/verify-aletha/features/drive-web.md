@@ -273,10 +273,12 @@ writes it on `perf stop` only; the unit test covers the removal of a file of tha
 after `close` exit 1 with one line. Attach: the driver starts Playwright's own headless Chromium
 through the `playwright` package of the root install
 (`chromium.launchPersistentContext(<temp profile>, { args: ["--remote-debugging-port=0"] })`),
-reads the port from the first line of `<profile>/DevToolsActivePort` (waiting for the file with
-`fs.watch` when it is not there yet), loads the fixture page in its page and prints the endpoint as
-`<endpoint>`. `attach <endpoint>` prints `attached: <endpoint> (session <session>)`; `snapshot`
-shows the heading; `fill #name Ada` and `click #greet` make the next snapshot show `Hello, Ada`;
+reads the port from the first line of `<profile>/DevToolsActivePort` (when it is not there yet,
+checking again on every `fs.watch` event and every 50 ms for at most 10 s: on macOS a file written
+just after `watch()` returns fires no event), loads the fixture page in its page and prints the
+endpoint as `<endpoint>`. `attach <endpoint>` prints `attached: <endpoint> (session <session>)`;
+`snapshot` shows the heading; `fill #name Ada` and `click #greet` make the next snapshot show
+`Hello, Ada`;
 `console` lists `[LOG] greeted Ada`; `screenshot --name attached` writes a PNG; `close` prints
 `closed: session <session>`, and the browser the driver started is still connected with
 `Hello, Ada` in its page. Then, exit 1 with one line each: a click names `open` and `attach`;
