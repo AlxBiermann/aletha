@@ -1,0 +1,444 @@
+## report lists the class with two unenforced entries, not the enforced or single one
+$ aletha correct report   (cwd: temp copy)
+missing-evidence 2
+exit 0
+ok
+
+## check accepts the queue
+$ aletha correct check   (cwd: temp copy)
+corrections ok: 5 line(s)
+exit 0
+ok
+
+## add appends a second flaky-test entry with today's date
+$ aletha correct add --class flaky-test --source https://github.com/acme/widgets/pull/8 --note A test raced its own temp directory.   (cwd: temp copy)
+correct add: appended flaky-test (2026-12-09) to .aletha/corrections.jsonl
+exit 0
+ok
+
+## add refuses the same entry again, names its line, writes nothing
+$ aletha correct add --class flaky-test --source https://github.com/acme/widgets/pull/8 --note A test raced its own temp directory.   (cwd: temp copy)
+correct add: line 6 of .aletha/corrections.jsonl is already this entry; nothing written
+exit 1
+ok
+
+## the gate row corrections accepts the queue the CLI wrote
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+corrections ok: 6 line(s)
+exit 0
+ok
+
+## report now lists both classes, by name at equal counts
+$ aletha correct report   (cwd: temp copy)
+flaky-test 2
+missing-evidence 2
+exit 0
+ok
+
+## report lists the real class, never unclassified or dismissed, and counts the triage
+$ aletha correct report --file corrections.jsonl   (cwd: temp copy)
+missing-evidence 2
+triage: 3 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## check refuses a missing queue in Stage 0's words
+$ aletha correct check   (cwd: temp copy)
+.aletha/corrections.jsonl is missing; create it empty
+exit 1
+ok
+
+## outside a git repo check reads the working directory's queue: none yet
+$ aletha correct check   (cwd: temp copy)
+.aletha/corrections.jsonl is missing; create it empty
+exit 1
+ok
+
+## outside a git repo check reads the working directory's queue: all 8 lines
+$ aletha correct check   (cwd: temp copy)
+corrections ok: 8 line(s)
+exit 0
+ok
+
+## collect adds the workaround comment and the revert since the date
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
++ unclassified a2020b99e657d83844cc3bf8e5aa847c9dc65b88:src/app.js:2
++ unclassified dc81b8663be2e7478d1374e2568b581efb6c73f1
+correct collect: 2 entries added to .aletha/corrections.jsonl (1 revert, 1 workaround comment, 0 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## check accepts the collected queue
+$ aletha correct check   (cwd: temp copy)
+corrections ok: 2 line(s)
+exit 0
+ok
+
+## .aletha/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified workaround comment: HACK comment added in src/app.js:2: the API drops the first call
+unclassified revert: Revert "feat: cache"
+ok
+
+## report lists no class for collected signals, only the triage count
+$ aletha correct report   (cwd: temp copy)
+triage: 2 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## a second collect adds nothing: the sources are already queued
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## a later --since leaves out the older comment commit
+$ aletha correct collect --since 2026-11-02 --file later.jsonl   (cwd: temp copy)
++ unclassified dc81b8663be2e7478d1374e2568b581efb6c73f1
+correct collect: 1 entry added to later.jsonl (1 revert, 0 workaround comment, 0 review finding), 0 already queued; main since 2026-11-02
+exit 0
+ok
+
+## with a GitHub origin the sources are blob and commit URLs
+$ aletha correct collect --since 2026-01-01 --file github.jsonl   (cwd: temp copy)
++ unclassified https://github.com/acme/widgets/blob/a2020b99e657d83844cc3bf8e5aa847c9dc65b88/src/app.js#L2
++ unclassified https://github.com/acme/widgets/commit/dc81b8663be2e7478d1374e2568b581efb6c73f1
+correct collect: 2 entries added to github.jsonl (1 revert, 1 workaround comment, 0 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## an impossible --since date is rejected
+$ aletha correct collect --since 2026-02-30   (cwd: temp copy)
+correct collect: --since must be a YYYY-MM-DD date, got "2026-02-30"
+exit 1
+ok
+
+## report refuses an invalid queue, naming line and key
+$ aletha correct report   (cwd: temp copy)
+correct: .aletha/corrections.jsonl is invalid; nothing written
+  .aletha/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## add refuses to append to an invalid queue
+$ aletha correct add --class flaky-test --source s --note n   (cwd: temp copy)
+correct: .aletha/corrections.jsonl is invalid; nothing written
+  .aletha/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## check names the line and key in Stage 0's words
+$ aletha correct check   (cwd: temp copy)
+.aletha/corrections.jsonl:2: "class" must be kebab-case (a-z, 0-9, -)
+exit 1
+ok
+
+## the invalid queue is unchanged
+ok
+
+## collect adds the two major findings of #173 and skips the unparsable record of #9
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .aletha/evidence/9/review.json at 6a662ee: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
++ unclassified 6a662ee915d2061f94500b06f1f62d6658a299cc:.aletha/evidence/173/review.json#finding-1
++ unclassified 6a662ee915d2061f94500b06f1f62d6658a299cc:.aletha/evidence/173/review.json#finding-2
+correct collect: 2 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 2 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## the gate row corrections accepts the queue the CLI wrote
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+corrections ok: 2 line(s)
+exit 0
+ok
+
+## .aletha/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:121: The budget can be overrun. `executeCheck` resolves only on `close`, so a process that leaves the check's group (setsid, or `spawn(..., {…
+unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:81: Killing the gate leaves the running check behind. Each check runs in its own process group (`detached: true`), so Ctrl-C, or a hook runne…
+ok
+
+## a second collect adds nothing and still names the unparsable record
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .aletha/evidence/9/review.json at 6a662ee: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## records edited by a later commit are read at the commit that added them only
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .aletha/evidence/9/review.json at 6a662ee: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## collect --github adds the closed agent PR, the human change request and thread start
+$ aletha correct collect --since 2026-11-10 --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z
++ unclassified https://github.com/acme/widgets/pull/7
++ unclassified https://github.com/acme/widgets/pull/8#pullrequestreview-3001
++ unclassified https://github.com/acme/widgets/pull/8#discussion_r4001
+correct collect: 3 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding, 1 closed agent PR, 1 changes requested, 1 review comment), 0 already queued; main since 2026-11-10
+exit 0
+ok
+
+## the gate row corrections accepts the queue the CLI wrote
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+corrections ok: 3 line(s)
+exit 0
+ok
+
+## .aletha/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified closed agent PR: #7 (agent/7-retry-the-login) closed without merge
+unclassified changes requested: on agent PR #8
+unclassified review comment: on agent PR #8 at src/app.ts:12
+ok
+
+## a second collect --github adds nothing: the links are already queued
+$ aletha correct collect --since 2026-11-10 --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding, 0 closed agent PR, 0 changes requested, 0 review comment), 3 already queued; main since 2026-11-10
+exit 0
+ok
+
+## a --since before the snapshot's since is refused
+$ aletha correct collect --since 2026-10-31 --github snapshot.json   (cwd: temp copy)
+correct collect: --since 2026-10-31 is before the snapshot's since 2026-11-01; it holds no signals from before then; nothing written
+fix: collect --since 2026-11-01 or later, or fetch again with `aletha correct fetch --since 2026-10-31`
+exit 1
+ok
+
+## local folder: add appends PR 3 to the local folder's queue
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ioyegf/home aletha correct add --class missing-evidence --source https://github.com/acme/widgets/pull/3 --note No proof run.   (cwd: temp repo)
+correct add: appended missing-evidence (2026-12-09) to /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ioyegf/home/app-6cb89e72/.aletha/corrections.jsonl
+exit 0
+git status --porcelain: empty
+ok
+
+## local folder: add appends PR 6 to the local folder's queue
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ioyegf/home aletha correct add --class missing-evidence --source https://github.com/acme/widgets/pull/6 --note No proof run.   (cwd: temp repo)
+correct add: appended missing-evidence (2026-12-09) to /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ioyegf/home/app-6cb89e72/.aletha/corrections.jsonl
+exit 0
+git status --porcelain: empty
+ok
+
+## local folder: check reads the local folder's queue
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ioyegf/home aletha correct check   (cwd: temp repo)
+corrections ok: 2 line(s)
+exit 0
+git status --porcelain: empty
+ok
+
+## local folder: report reads it
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ioyegf/home aletha correct report   (cwd: temp repo)
+missing-evidence 2
+exit 0
+git status --porcelain: empty
+ok
+
+## local folder: collect without --file is not part of local mode
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ioyegf/home aletha correct collect --since 2020-01-01   (cwd: temp repo)
+correct collect: not part of local mode: it reads committed history, and this repository keeps its Aletha files in /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ioyegf/home/app-6cb89e72; pass --file <path> for a queue of your choice
+exit 1
+git status --porcelain: empty
+ok
+
+## local folder: propose without --file is not part of local mode
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ioyegf/home aletha correct propose /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-vOo1J1/proposal.json --no-run   (cwd: temp repo)
+correct propose: not part of local mode: it reads a cited commit, and this repository keeps its Aletha files in /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-ioyegf/home/app-6cb89e72; pass --file <path> for a queue of your choice
+exit 1
+git status --porcelain: empty
+ok
+
+## local folder: a relative ALETHA_HOME is refused by name
+$ ALETHA_HOME=relative/home aletha correct report   (cwd: temp repo)
+correct: ALETHA_HOME must be an absolute path, got "relative/home"
+exit 1
+git status --porcelain: empty
+ok
+
+drive correct: ok
+## valid
+$ aletha correct propose .aletha/proposals/valid.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites b17ffc05e5e7e1dc448e8451d16d279009c712f7, an ancestor of HEAD
+fails at b17ffc05e5e7e1dc448e8451d16d279009c712f7: exit 1
+passes on the working tree: exit 0
+correct propose: missing-evidence: valid
+exit 0
+ok: repository unchanged, one worktree, no copy left
+
+## source not queued
+$ aletha correct propose .aletha/proposals/source-not-queued.json   (cwd: temp copy)
+correct propose: .aletha/proposals/source-not-queued.json: missing-evidence refused; check not run
+  sources.2: https://github.com/acme/widgets/pull/12 is the source of no queue entry
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## foreign rule
+$ aletha correct propose .aletha/proposals/foreign-rule.json   (cwd: temp copy)
+correct propose: .aletha/proposals/foreign-rule.json: guard-parses-shell-loosely refused; check not run
+  class: guard-parses-shell-loosely is enforced already: the entry from https://github.com/acme/widgets/issues/4 has rule "hook:command-guard", not null or the proposal's "gate:lint"
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## same rule
+$ aletha correct propose .aletha/proposals/same-rule.json   (cwd: temp copy)
+correct propose: guard-parses-shell-loosely: 2 occurrences (acme/widgets#4, acme/widgets#7); cites b17ffc05e5e7e1dc448e8451d16d279009c712f7, an ancestor of HEAD
+fails at b17ffc05e5e7e1dc448e8451d16d279009c712f7: exit 1
+passes on the working tree: exit 0
+correct propose: guard-parses-shell-loosely: valid
+exit 0
+ok: repository unchanged, one worktree, no copy left
+
+## one pull request
+$ aletha correct propose .aletha/proposals/one-pull-request.json   (cwd: temp copy)
+correct propose: .aletha/proposals/one-pull-request.json: wrong-layer refused; check not run
+  sources: 1 occurrence (acme/widgets#9) of wrong-layer in the queue; a proposal needs at least 2 distinct occurrences (sources of one issue, pull request, review record or commit count once)
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## commit unknown
+$ aletha correct propose .aletha/proposals/commit-unknown.json   (cwd: temp copy)
+correct propose: .aletha/proposals/commit-unknown.json: missing-evidence refused; check not run
+  failsAt.commit: ffffffffffffffffffffffffffffffffffffffff is not a commit of this repository
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## commit not an ancestor
+$ aletha correct propose .aletha/proposals/commit-not-an-ancestor.json   (cwd: temp copy)
+correct propose: .aletha/proposals/commit-not-an-ancestor.json: missing-evidence refused; check not run
+  failsAt.commit: 9140cc7021b30cc16232603147a6116f52f124a1 is not a strict ancestor of HEAD
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## commit is head
+$ aletha correct propose .aletha/proposals/commit-is-head.json   (cwd: temp copy)
+correct propose: .aletha/proposals/commit-is-head.json: missing-evidence refused; check not run
+  failsAt.commit: a03921b72a8155049da488b504af4e4eb554d1f2 is HEAD itself, not a strict ancestor of HEAD
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## check file outside
+$ aletha correct propose .aletha/proposals/check-file-outside.json   (cwd: temp copy)
+correct propose: .aletha/proposals/check-file-outside.json: missing-evidence refused; check not run
+  check.files.0: ../evidence.mjs leaves the repository
+fix: correct the proposal or the queue; the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## reserved class
+$ aletha correct propose .aletha/proposals/reserved-class.json   (cwd: temp copy)
+correct propose: .aletha/proposals/reserved-class.json is invalid; check not run
+  class: is a queue state (unclassified, dismissed), not the class of a mistake
+fix: correct each named key; the format is in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## pull request commit
+$ aletha correct propose .aletha/proposals/pull-request-commit.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites d2b6f6ac27be409a95f6d616dca7fc9702df0a81, a commit of pull request #3 merged as a03921b72a8155049da488b504af4e4eb554d1f2, from bundles/pr-3.bundle (head 5403af62b68b515b004c8528ab6aca217f95f29d)
+compare: git bundle list-heads bundles/pr-3.bundle refs/pull/3/head
+compare: git ls-remote origin refs/pull/3/head
+fails at d2b6f6ac27be409a95f6d616dca7fc9702df0a81: exit 1
+passes on the working tree: exit 0
+correct propose: missing-evidence: valid
+exit 0
+ok: repository unchanged, one worktree, no copy left
+
+## pull request ref missing
+$ aletha correct propose .aletha/proposals/pull-request-ref-missing.json   (cwd: temp copy)
+correct propose: .aletha/proposals/pull-request-ref-missing.json: missing-evidence refused; check not run
+  failsAt.pullRequest.bundle: bundles/pr-3.bundle has no refs/pull/6/head (it holds refs/pull/3/head)
+  failsAt.pullRequest.number: no commit of HEAD's first-parent history has a subject ending in (#6), as the pull request's squash merge would
+fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base refs/pull/6/head:refs/pull/6/head, then git bundle create bundles/pr-3.bundle refs/pull/6/head ^base); the rules are in docs/architecture/correction-loop.md
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## fails on the working tree
+$ aletha correct propose .aletha/proposals/fails-on-the-working-tree.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites b17ffc05e5e7e1dc448e8451d16d279009c712f7, an ancestor of HEAD
+fails at b17ffc05e5e7e1dc448e8451d16d279009c712f7: exit 1
+correct propose: .aletha/proposals/fails-on-the-working-tree.json: missing-evidence refused: the check exits 1 on the working tree; it must pass there
+the check printed nothing on the working tree
+fix: the check must pass on what this branch ships: correct the check, or remove the mistake it still finds from the working tree
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## setup fails
+$ aletha correct propose .aletha/proposals/setup-fails.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites b17ffc05e5e7e1dc448e8451d16d279009c712f7, an ancestor of HEAD
+correct propose: .aletha/proposals/setup-fails.json: missing-evidence refused: setup exits 1 at b17ffc05e5e7e1dc448e8451d16d279009c712f7
+output of setup at b17ffc05e5e7e1dc448e8451d16d279009c712f7, the copy's path shown as <copy>:
+  no package.json here
+fix: setup runs in a copy without .git or node_modules and must install what the check needs there (this repository: pnpm install --frozen-lockfile --offline --ignore-scripts --trust-lockfile)
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## cannot start
+$ aletha correct propose .aletha/proposals/cannot-start.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites b17ffc05e5e7e1dc448e8451d16d279009c712f7, an ancestor of HEAD
+correct propose: .aletha/proposals/cannot-start.json: missing-evidence refused: the check cannot start at b17ffc05e5e7e1dc448e8451d16d279009c712f7: exit 127 (command not found)
+the check printed nothing at b17ffc05e5e7e1dc448e8451d16d279009c712f7
+fix: a script the check runs belongs in check.files, a tool it needs comes from check.setup or PATH; exit 126 or 127 is never the failure a check looks for
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## times out
+$ aletha correct propose .aletha/proposals/times-out.json --timeout 1   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites b17ffc05e5e7e1dc448e8451d16d279009c712f7, an ancestor of HEAD
+correct propose: .aletha/proposals/times-out.json: missing-evidence refused: the check timed out after 1 s at b17ffc05e5e7e1dc448e8451d16d279009c712f7
+the check printed nothing at b17ffc05e5e7e1dc448e8451d16d279009c712f7
+fix: make the check faster, or allow more with --timeout <seconds>
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## terminated: SIGTERM while the check runs
+propose ended by SIGTERM; the check's process is gone
+ok: repository unchanged, one worktree, no copy left
+
+## report lists what propose accepts
+missing-evidence 2
+triage: 2 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+ok
+
+drive correct-propose: ok
+## fetch: page 1 (#8 open with reviews and threads, #9 merged, #7 closed without merge), the second thread page of #8, page 2 (#3, updated before --since: dropped)
+$ GITHUB_TOKEN=<dummy> aletha correct fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+fetched 3 pull requests (2 reviews, 4 review threads) of acme/widgets since 2026-11-01: snapshot.json
+3 API calls
+exit 0
+stub saw: POST /graphql, POST /graphql, POST /graphql
+ok
+
+queries: page 1, the second thread page of #8 by its own cursor, page 2 (it ends before --since, so no page 3 and no call for #3's threads); no query asks for a body or a title
+
+the snapshot equals fixtures/corrections/api/expected-snapshot.json but for fetchedAt; no token, none of the 8 logins of the responses
+
+## 401: the error and the access it needs; the snapshot stays as it was
+$ GITHUB_TOKEN=<dummy> aletha correct fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+correct fetch: POST /graphql: 401 Bad credentials
+correct fetch: the token needs read access to Pull requests and Contents (in a workflow: `permissions: { contents: read, pull-requests: read }`)
+exit 1
+stub saw: POST /graphql
+ok
+
+401: snapshot.json is byte-identical
+
+## defaults: the repository of the origin remote, the snapshot under .aletha/.cache/
+$ GITHUB_TOKEN=<dummy> aletha correct fetch --since 2026-11-01 --api-url <stub>   (cwd: temp dir)
+fetched 3 pull requests (2 reviews, 4 review threads) of acme/widgets since 2026-11-01: .aletha/.cache/corrections/github.json
+3 API calls
+exit 0
+stub saw: POST /graphql, POST /graphql, POST /graphql
+ok
+
+the snapshot equals fixtures/corrections/api/expected-snapshot.json but for fetchedAt; no token, none of the 8 logins of the responses
+
+.aletha/.cache/corrections/github.json is git-ignored in this repository
+
+drive correct-fetch: ok
