@@ -17,9 +17,9 @@ none
 
 ## Risks and deviations
 
-- #983 (PR #987: `receipt check` refuses unprotected keys on the base) changes `receipt check` itself; the built-in calls that command, so it inherits that rule once #987 merges, with no change here. #987 also edits the imports of `delos-receipt.ts`, the exports of `index.ts` and `docs/architecture/delos-receipt.md` next to this PR's hunks; whichever merges second resolves that by hand, keeping both sides.
+- Scope grew openly by three files, added to the issue: `packages/core/src/delos-receipt.ts` and `packages/core/src/index.ts` (the move of `ISOLATIONS`, to avoid the import cycle), and the feature map `.agents/skills/verify-aletha/features/delos-receipt.md`, which covers `delos-receipt.ts`.
 - `tools/lib/bundle-callers.test.mjs` is protected, so this PR waits for the owner's merge.
-- #983 (PR #987: `receipt check` refuses unprotected keys on the base) changes `receipt check` itself; the built-in calls that command, so it inherits that rule once #987 merges, with no change here.
+- #983 (PR #987: `receipt check` refuses unprotected keys on the base) changes `receipt check` itself; the built-in calls that command, so it inherits that rule once #987 merges, with no change here. #987 also edits the imports of `delos-receipt.ts`, the exports of `index.ts` and `docs/architecture/delos-receipt.md` next to this PR's hunks; whichever merges second resolves that by hand, keeping both sides.
 - The bundled `tools/vendor/aletha.mjs` is unchanged: it takes the new built-in on the next promote.
 
 ## Untested until merge
