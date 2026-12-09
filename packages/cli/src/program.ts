@@ -14,6 +14,7 @@ import { metricsCommand } from "./metrics/index.ts";
 import { policyCommand } from "./policy/index.ts";
 import { ratchetCommand } from "./ratchet/index.ts";
 import { receiptCommand } from "./receipt/index.ts";
+import { rulesCommand } from "./rules/index.ts";
 import { skillsCommand } from "./skills/index.ts";
 import { usageCommand } from "./usage/index.ts";
 import { verifyCommand } from "./verify-skill/index.ts";
@@ -39,6 +40,7 @@ export function createProgram(): Command {
     .addCommand(policyCommand())
     .addCommand(ratchetCommand())
     .addCommand(receiptCommand())
+    .addCommand(rulesCommand())
     .addCommand(skillsCommand())
     .addCommand(updateCommand())
     .addCommand(usageCommand())
