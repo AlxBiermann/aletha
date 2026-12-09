@@ -145,11 +145,14 @@
   the identifier `eval`, the identifier `Worker`, the identifier `fork` (a call or the function
   taken as a value), and the identifiers `execPath`
   and `argv0` and `process.argv[0]` (also as rolldown's `process$1`), which start Node with a
-  script of the caller's choosing (`tools/promote-code.mjs`). Admitted are the 7 lines
+  script of the caller's choosing (`tools/promote-code.mjs`). Admitted are the 8 lines
   `ADMITTED_CODE` lists, each by the module the source map attributes its line to and its exact
   text: the CLI starting its own entry (`process.execPath` with `process.argv[1]`) in
   `packages/cli/src/gate/run.ts` (`gate run` built-ins), `verify-skill/run-command.ts` and
-  `verify-skill/cleanup.ts`; zod's `new Function("")` (`zod/v4/core/util.js`, its JIT probe) and
+  `verify-skill/cleanup.ts`; `aletha rules` taking the folder of the running Node
+  (`const NODE_FOLDER = dirname(process.execPath);` in `packages/cli/src/rules/run.ts`, #953),
+  whose `npx` it starts, another program and not code in the bundle's process; zod's
+  `new Function("")` (`zod/v4/core/util.js`, its JIT probe) and
   `const F = Function` (`zod/v4/core/doc.js`, its JIT), which compile code zod builds from the
   bundle's own schemas; and commander's two lines in `lib/command.js` that launch an executable
   subcommand, which run only for a subcommand declared as one, and the CLI declares none. A
@@ -157,7 +160,8 @@
   its admitted lines; any other candidate of an admitting module refuses them all. A dependency's
   module is named from `node_modules/` on, without the pnpm store folder, so a version bump keeps
   the pin while the line text stays. Measured on the bundles of 2026-11-28: the ESLint plugin
-  holds none of these forms, the CLI exactly the 7 admitted lines. Not read: a spawn of another
+  holds none of these forms; on the CLI bundle of 2026-12-09 (#953): exactly the 8 admitted
+  lines. Not read: a spawn of another
   program (`git`, `bash` for proof commands, Playwright), which runs that program and not code in
   the bundle's process, and spellings a text search cannot see (`globalThis["Fun" + "ction"]`, a
   `.constructor` chain, `node:vm`, `process.argv` destructured as `const [node] = process.argv`),

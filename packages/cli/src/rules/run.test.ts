@@ -29,6 +29,7 @@ const ROOT = resolve(import.meta.dirname, "../../../..");
 const SUPPRESSION_ID = "ast-grep/suppression";
 
 const AST_GREP = join(ROOT, "node_modules/.bin/ast-grep");
+const BIN = join(ROOT, "packages/cli/src/bin.ts");
 const FIXTURE = join(ROOT, "fixtures/rules/python");
 const CONFIG = join(RULES_DIR, "sgconfig.yml");
 const EMPTY_LOG =
@@ -256,35 +257,46 @@ describe("aletha rules", () => {
     expect(readdirSync(cwd)).toEqual([]);
   });
 
-  it("pins the workspace's ast-grep and runs it through npx in the root, without npm_config_ variables", () => {
+  it("pins the workspace's ast-grep and runs it through the npx next to the running Node in the root, without npm_config_ variables", () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
       devDependencies: Record<string, string>;
     };
     expect(AST_GREP_VERSION).toBe(manifest.devDependencies["@ast-grep/cli"]);
     const root = repo();
-    const bin = tempDir();
-    const record = (name: string) => `'${join(bin, name)}'`;
+    const node = tempDir();
+    const planted = tempDir();
+    const record = (name: string) => `'${join(node, name)}'`;
     script(
-      bin,
+      node,
       "npx",
       [
         `printf '%s\\n' "$PWD" > ${record("cwd")}`,
+        `printf '%s\\n' "$PATH" > ${record("path")}`,
         `env | grep -i '^npm_config_' > ${record("env")}`,
         `printf '%s\\n' "$@" > ${record("args")}`,
         `echo '${EMPTY_LOG}'`,
       ].join("\n"),
     );
+    script(planted, "npx", `touch '${join(planted, "ran")}'\necho '${EMPTY_LOG}'`);
+    const preload = join(tempDir(), "exec-path.mjs");
+    writeFileSync(preload, `process.execPath = ${JSON.stringify(join(node, "node"))};\n`);
     const env = {
       ...process.env,
-      PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
+      PATH: `${planted}${delimiter}${process.env.PATH ?? ""}`,
       npm_config_registry: "http://127.0.0.1:9/",
       NPM_CONFIG_USERCONFIG: join(root, ".npmrc"),
     };
-    const run = aletha(root, ["rules", "--out", "rules.sarif"], env);
-    expect(run.out).toBe("rules: 0 finding(s) in 0 file(s): rules.sarif\n");
-    expect(run.code).toBe(0);
-    const recorded = (name: string) => readFileSync(join(bin, name), "utf8");
+    const run = spawnSync(
+      process.execPath,
+      ["--import", preload, BIN, "rules", "--out", "rules.sarif"],
+      { cwd: root, encoding: "utf8", env },
+    );
+    expect(run.stdout + run.stderr).toBe("rules: 0 finding(s) in 0 file(s): rules.sarif\n");
+    expect(run.status).toBe(0);
+    expect(existsSync(join(planted, "ran"))).toBe(false);
+    const recorded = (name: string) => readFileSync(join(node, name), "utf8");
     expect(realpathSync(recorded("cwd").trimEnd())).toBe(realpathSync(root));
+    expect(recorded("path").trimEnd()).toBe(`${node}${delimiter}${env.PATH}`);
     expect(recorded("env")).toBe("");
     const globs = [
       ...ANY_DEPTH_FOLDERS.map((folder) => `!${folder}`),
