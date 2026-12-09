@@ -32,11 +32,20 @@ interface ConfigRow {
 const MYPY = "mypy --no-incremental .";
 
 /**
- * import-linter over the contracts of `.importlinter`, the file that adds the row (else a
+ * import-linter's arguments: the contracts of `.importlinter`, the file that adds the row (else a
  * `setup.cfg` with an `[importlinter]` section would win), without its cache: a committed
  * `.import_linter_cache` whose entry matches a file's size and time hides that file's imports.
  */
-const LINT_IMPORTS = "lint-imports --config .importlinter --no-cache";
+const LINT_IMPORTS_ARGS = "--config .importlinter --no-cache";
+const LINT_IMPORTS = `lint-imports ${LINT_IMPORTS_ARGS}`;
+
+/**
+ * pip's import-linter, run by the interpreter the requirements were installed into rather than the
+ * first `lint-imports` on `PATH` (a pipx or global one, unpinned): it has no `python -m
+ * importlinter`, so `-c` calls its console script's function; `-I` keeps the root off `sys.path`
+ * until import-linter adds it itself, after its own imports.
+ */
+const PIP_LINT_IMPORTS = `python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" ${LINT_IMPORTS_ARGS}`;
 
 const CONFIG_ROWS: readonly ConfigRow[] = [
   {
@@ -73,7 +82,7 @@ const CONFIG_ROWS: readonly ConfigRow[] = [
         install: "`poetry add --group dev import-linter` (pinned in `poetry.lock`)",
       },
       pip: {
-        run: LINT_IMPORTS,
+        run: PIP_LINT_IMPORTS,
         install:
           "a line `import-linter==<version>` in `requirements.txt`, then `python -I -m pip install -r requirements.txt`",
       },

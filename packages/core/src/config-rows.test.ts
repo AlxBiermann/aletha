@@ -115,7 +115,7 @@ describe("configRowChecks", () => {
       },
       pip: {
         id: "import-linter",
-        run: "lint-imports --config .importlinter --no-cache",
+        run: 'python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" --config .importlinter --no-cache',
         phase: "exec",
         fix: importLinterFix(
           "a line `import-linter==<version>` in `requirements.txt`, then `python -I -m pip install -r requirements.txt`",

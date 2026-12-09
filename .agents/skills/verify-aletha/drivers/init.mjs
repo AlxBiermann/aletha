@@ -933,7 +933,10 @@ function driveMixedPython() {
   console.log("ok: one ratchet row runs ESLint, then ruff; its edit stays ESLint's\n");
 }
 
-const LINT_IMPORTS = "lint-imports --config .importlinter --no-cache";
+const LINT_IMPORTS_ARGS = "--config .importlinter --no-cache";
+const LINT_IMPORTS = `lint-imports ${LINT_IMPORTS_ARGS}`;
+/** pip's import-linter, run by the interpreter the requirements were installed into. */
+const PIP_LINT_IMPORTS = `python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" ${LINT_IMPORTS_ARGS}`;
 
 /**
  * Roots that configure tools by a file of their own (`mypy`, `import-linter`), the rows their gate
@@ -955,7 +958,7 @@ const CONFIGURED_ROOTS = [
     rows: [
       "pytest=python -m pytest",
       "mypy=python -I -m mypy --no-incremental .",
-      `import-linter=${LINT_IMPORTS}`,
+      `import-linter=${PIP_LINT_IMPORTS}`,
     ],
     installs: {
       mypy: "install mypy with a line `mypy==<version>` in `requirements.txt`",

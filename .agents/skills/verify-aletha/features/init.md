@@ -166,7 +166,8 @@ status: verified
   `import-linter` row (#807), phase `exec`, after its build tool's row and the `mypy` row:
   `uv run --no-sync lint-imports --config .importlinter --no-cache`
   (`poetry run lint-imports --config .importlinter --no-cache`,
-  `lint-imports --config .importlinter --no-cache`), its `fix` naming the pinned install
+  `python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" --config .importlinter --no-cache`),
+  its `fix` naming the pinned install
   (``install import-linter with `uv add --dev import-linter` (pinned in `uv.lock`), then `uv sync` ``;
   Poetry `poetry add --group dev import-linter`; pip a line `import-linter==<version>` in
   `requirements.txt`) and that a broken contract is fixed at the import, a changed contract being
@@ -287,7 +288,8 @@ with the harness codex: a uv root with `.mypy.ini` (rows `pytest=uv run pytest`,
 `mypy=uv run --no-sync mypy --no-incremental .`, `ratchet (static)`), a pip root with
 `requirements.txt`, `mypy.ini` and `.importlinter` (`pytest=python -m pytest`,
 `mypy=python -I -m mypy --no-incremental .`,
-`import-linter=lint-imports --config .importlinter --no-cache`, `ratchet (static)`), a Poetry
+`import-linter=python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" --config .importlinter --no-cache`,
+`ratchet (static)`), a Poetry
 root with `.importlinter` (`pytest=poetry run pytest`,
 `import-linter=poetry run lint-imports --config .importlinter --no-cache`, `ratchet (static)`),
 each `mypy` and `import-linter` row without `phase` and its fix naming the install, and a uv root
