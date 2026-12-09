@@ -90,8 +90,8 @@ status: verified
   property may hold one) is printed as a space.
 - `screenshot [--name <n>]` writes `<out>/<n>.png` (default `screenshot-<k>.png`, one above the
   highest existing) through an absolute `--filename`, and prints `artifact: screenshot <path>`,
-  relative to the base directory (below; with `--out` the git top level, else the working
-  directory) in POSIX form (absolute when `--out` lies outside it), only once
+  relative to the base directory (below; with `--out` the git top level, or the working directory outside
+  git) in POSIX form (absolute when `--out` lies outside it), only once
   the file exists; a refused or file-less screenshot removes the directories it created.
 - Options follow the action: `--session <name>` (default `aletha`) and `--name` match
   `^[a-z0-9][a-z0-9-]{0,62}$`; `--out <dir>` defaults to `.aletha/.cache/drive/<session>/` under
