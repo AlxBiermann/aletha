@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/feature-map*"
   - "packages/cli/src/map/**"
-last_verified: 2026-12-06
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -12,6 +12,11 @@ status: verified
 
 - Without an argument, lints every `.agents/skills/verify-*/features/*.md` in the working directory
   except `README.md`; with a directory argument, every `*.md` in it except `README.md`.
+- `--root <dir>` (#924): the folder whose `.agents/skills/verify-*/features` are linted and that a
+  directory argument is relative to (default: the working directory); with it every printed path
+  is joined to `<dir>`, so the local folder's maps are named by absolute path. The gate's
+  `aletha/map-lint` passes the local folder as `--root` in local mode. Tests:
+  `packages/cli/src/map/local.test.ts`.
 - Frontmatter: `covers` is a non-empty list of globs, `last_verified` an ISO date, `status` one of
   `verified`, `draft`, `stale`. An invalid or missing key is reported at its line, prefixed with the
   key (for example `status: Invalid option: …`).

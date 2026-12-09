@@ -1,0 +1,1112 @@
+## a green config prints the green report
+$ aletha gate run --config green.json   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+exit 0
+ok
+
+## a red check prints its output and fix in Stage 0's layout
+$ aletha gate run --config red.json   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## --durations: each check's line ends with its seconds; the rest is unchanged
+$ aletha gate run --config green.json --durations   (cwd: temp copy)
+✔ always-green (0.2 s)
+
+gate: GREEN
+exit 0
+ok
+
+## --durations on a red gate: same exit code, details and last line
+$ aletha gate run --config red.json --durations   (cwd: temp copy)
+✔ always-green (0.1 s)
+✖ always-red (0.2 s)
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## an invalid config is refused with its key path
+$ aletha gate run --config invalid.json   (cwd: temp copy)
+gate config invalid: invalid.json
+  checks.1.run: required unless use names a built-in check
+exit 1
+ok
+
+## without .aletha/gate.json and --config the gate refuses
+$ aletha gate run   (cwd: temp copy)
+gate: no config at .aletha/gate.json; create it or pass --config
+exit 1
+ok
+
+## the default config is .aletha/gate.json; --only runs the named checks
+$ aletha gate run --only always-green   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+exit 0
+ok
+
+## --only in another order keeps the file order
+$ aletha gate run --only always-red,always-green   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## an unknown --only id is refused
+$ aletha gate run --only nope   (cwd: temp copy)
+unknown check id(s): nope; valid: always-green, always-red
+exit 1
+ok
+
+## an empty --only list is refused
+$ aletha gate run --only ,   (cwd: temp copy)
+unknown check id(s): (none given); valid: always-green, always-red
+exit 1
+ok
+
+## every check runs in the cwd with colour off; output is cleaned, capped, and explained
+$ aletha gate run --config edges.json   (cwd: temp copy)
+✔ in-cwd
+✖ colour-off
+✖ ansi
+✖ long
+✖ silent
+✖ killed
+
+✖ colour-off
+10
+
+✖ ansi
+red
+to stderr
+fix: strip it
+
+✖ long
+line 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+line 10
+line 11
+line 12
+line 13
+line 14
+line 15
+line 16
+line 17
+line 18
+line 19
+line 20
+line 21
+line 22
+line 23
+line 24
+line 25
+line 26
+line 27
+line 28
+line 29
+line 30
+line 31
+line 32
+line 33
+line 34
+line 35
+line 36
+line 37
+line 38
+line 39
+line 40
+… 5 more lines (run the check alone to see all)
+
+✖ silent
+(no output)
+
+✖ killed
+before
+killed by SIGKILL
+
+gate: RED (colour-off, ansi, long, silent, killed)
+exit 1
+ok
+
+## a check still running when the 1-second budget ends is killed; the rest is not run
+$ aletha gate run --config slow.json   (cwd: temp copy)
+✖ slow
+✖ after
+
+✖ slow
+timed out after the gate's budget of 1 s
+fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)
+
+✖ after
+not run: the gate's budget of 1 s was spent
+
+gate: RED (slow, after)
+exit 1
+ok
+
+## --durations on a timed-out check and one not run, which shows (0.0 s)
+$ aletha gate run --config slow.json --durations   (cwd: temp copy)
+✖ slow (1.0 s)
+✖ after (0.0 s)
+
+✖ slow
+timed out after the gate's budget of 1 s
+fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)
+
+✖ after
+not run: the gate's budget of 1 s was spent
+
+gate: RED (slow, after)
+exit 1
+ok
+
+## a built-in check with run and use together is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.use: not allowed together with run
+exit 1
+ok
+
+## a built-in check with an unknown use is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.use: unknown built-in check "aletha/nope"; known: aletha/codeowners, aletha/corrections, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/skills
+exit 1
+ok
+
+## a built-in check with dir on map drift is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.dir: only with use aletha/map-lint
+exit 1
+ok
+
+## a built-in check with files is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.files: not allowed with use; a built-in check runs in full under --changed
+exit 1
+ok
+
+## a built-in check with autofix on aletha/corrections is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
+exit 1
+ok
+
+## a built-in check with autofix on aletha/skills is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
+exit 1
+ok
+
+## a built-in check with autofix on aletha/codeowners is refused
+$ aletha gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
+exit 1
+ok
+
+## --phase static runs only the static check
+$ aletha gate run --config phases.json --phase static   (cwd: temp copy)
+✔ reads
+
+gate: GREEN
+exit 0
+ok
+
+## --phase exec runs the exec check and the one without a phase
+$ aletha gate run --config phases.json --phase exec   (cwd: temp copy)
+✔ executes
+✔ undeclared
+
+gate: GREEN
+exit 0
+ok
+
+## without --phase every check runs
+$ aletha gate run --config phases.json   (cwd: temp copy)
+✔ reads
+✔ executes
+✔ undeclared
+
+gate: GREEN
+exit 0
+ok
+
+## --phase with --only intersects, in file order
+$ aletha gate run --config phases.json --phase exec --only reads,undeclared   (cwd: temp copy)
+✔ undeclared
+
+gate: GREEN
+exit 0
+ok
+
+## --phase with --only selecting nothing is refused
+$ aletha gate run --config phases.json --phase static --only executes,undeclared   (cwd: temp copy)
+--phase static with --only selects no check (executes is exec, undeclared is exec)
+exit 1
+ok
+
+## an unknown phase is refused
+$ aletha gate run --config phases.json --phase later   (cwd: temp copy)
+unknown phase "later"; valid: static, exec
+exit 1
+ok
+
+## a phase on a built-in and an unknown phase value are refused at their key paths
+$ aletha gate run --config phase-invalid.json   (cwd: temp copy)
+gate config invalid: phase-invalid.json
+  checks.0.phase: not allowed with use; a built-in is static
+  checks.1.phase: must be one of static, exec
+exit 1
+ok
+
+## a built-in is static: --phase exec on builtins.json selects nothing and is refused
+$ aletha gate run --config builtins.json --phase exec   (cwd: temp copy)
+--phase exec selects no check (feature-map is static)
+exit 1
+ok
+
+## --changed outside a git work tree is refused
+$ aletha gate run --changed --config changed.json   (cwd: temp copy)
+gate: --changed needs a git work tree; the working directory is not in one
+exit 1
+ok
+
+## --changed hands only the changed .md files, quoted, to docs and skips code
+$ aletha gate run --changed --config changed.json   (cwd: temp copy)
+✖ docs
+– code (no changed files)
+
+✖ docs
+README.md
+it's a note.md
+
+gate: RED (docs)
+exit 1
+ok
+
+## --durations with --changed: a skipped check shows (0.0 s)
+$ aletha gate run --changed --config changed.json --durations   (cwd: temp copy)
+✖ docs (0.1 s)
+– code (no changed files) (0.0 s)
+
+✖ docs
+README.md
+it's a note.md
+
+gate: RED (docs)
+exit 1
+ok
+
+## --changed with a base that does not resolve is refused, not run in full
+$ aletha gate run --changed --config changed.json --base refs/remotes/origin/nope   (cwd: temp copy)
+gate: base refs/remotes/origin/nope does not resolve to a commit; run git fetch or pass --base <ref>
+exit 1
+ok
+
+## gate run --edited: a clean file passes the row with edit
+$ aletha gate run --edited src/clean.txt --only no-todo --config gate.json   (cwd: temp copy)
+✔ no-todo
+
+gate: GREEN
+exit 0
+ok
+
+## gate run --edited: files that fail the row, sorted; README.md outside its globs, a path outside the tree and a directory dropped
+$ aletha gate run --edited src/todo.txt src/-dash todo.txt README.md ../green.json src --config gate.json   (cwd: temp copy)
+✖ no-todo
+✖ count
+
+✖ no-todo
+src/-dash todo.txt: a TODO
+src/todo.txt: a TODO
+fix: resolve the TODO or file it as a ticket
+
+✖ count
+3 file(s)
+
+gate: RED (no-todo, count)
+exit 1
+ok
+
+## gate run --edited: a row whose globs match no edited file is skipped
+$ aletha gate run --edited README.md --only no-todo --config gate.json   (cwd: temp copy)
+– no-todo (no edited files)
+
+gate: GREEN
+exit 0
+ok
+
+## gate run --edited with no selected row that has edit is refused
+$ aletha gate run --edited src/todo.txt --only full --config gate.json   (cwd: temp copy)
+gate: --edited: no selected check has an edit command (full)
+exit 1
+ok
+
+## gate run --edited with --changed is refused
+$ aletha gate run --edited README.md --changed --config gate.json   (cwd: temp copy)
+gate: --edited and --changed exclude each other; --edited runs the edit command of each row over the edited files
+exit 1
+ok
+
+## --root: checks run in the judged tree, with the caller's config and both variables
+$ aletha gate run --config judge.json --root root-tree   (cwd: temp copy)
+✔ judged-tree
+✔ variables
+✔ changed
+
+gate: GREEN
+exit 0
+ok
+
+## without --root the same checks run in the caller's directory
+$ aletha gate run --config judge.json --only judged-tree,variables   (cwd: temp copy)
+✖ judged-tree
+✖ variables
+
+✖ judged-tree
+(no output)
+
+✖ variables
+(no output)
+
+gate: RED (judged-tree, variables)
+exit 1
+ok
+
+## inherited ALETHA_GATE_ROOT and ALETHA_GATE_JUDGE are overridden
+$ ALETHA_GATE_ROOT=/nowhere ALETHA_GATE_JUDGE=/nowhere aletha gate run --config judge.json --root root-tree   (cwd: temp copy)
+✔ judged-tree
+✔ variables
+✔ changed
+
+gate: GREEN
+exit 0
+ok
+
+## --only and --phase select from the caller's config, as without --root
+$ aletha gate run --config judge.json --root root-tree --phase exec --only judged-tree   (cwd: temp copy)
+✔ judged-tree
+
+gate: GREEN
+exit 0
+ok
+
+## --durations with --root, --phase and --only
+$ aletha gate run --config judge.json --root root-tree --phase exec --only judged-tree --durations   (cwd: temp copy)
+✔ judged-tree (0.0 s)
+
+gate: GREEN
+exit 0
+ok
+
+## the judged tree's own .aletha/gate.json is never read
+$ aletha gate run --root root-tree   (cwd: temp copy)
+gate: no config at .aletha/gate.json; create it or pass --config
+exit 1
+ok
+
+## --root no-such-tree is refused before any check runs
+$ aletha gate run --config judge.json --root no-such-tree   (cwd: temp copy)
+gate: --root no-such-tree is not a directory
+exit 1
+ok
+
+## --root judge.json is refused before any check runs
+$ aletha gate run --config judge.json --root judge.json   (cwd: temp copy)
+gate: --root judge.json is not a directory
+exit 1
+ok
+
+## --changed with a root that is no git work tree is refused, naming --root
+$ aletha gate run --config judge.json --root root-tree --changed   (cwd: temp copy)
+gate: --changed needs a git work tree; --root root-tree is not in one
+exit 1
+ok
+
+## --changed lists the judged tree's changed files while the caller sits elsewhere
+$ aletha gate run --config judge.json --root root-tree --changed   (cwd: temp copy)
+✔ judged-tree
+✔ variables
+✖ changed
+
+✖ changed
+judged-tree.txt
+
+gate: RED (changed)
+exit 1
+ok
+
+## aletha/map-lint lints the judged tree's maps
+$ aletha gate run --config builtins.json --root maps-tree   (cwd: temp copy)
+✔ feature-map
+
+gate: GREEN
+exit 0
+ok
+
+## aletha/map-drift measures the judged tree's history: a covered file changed alone
+$ aletha gate run --config drift.json --root maps-tree   (cwd: temp copy)
+✖ map-drift
+
+✖ map-drift
+.agents/skills/verify-demo/features/greet.md: covered files changed since refs/remotes/origin/main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+fix: update each named map file, drive the feature again (verify-aletha skill), set last_verified; commit the map with the change
+
+gate: RED (map-drift)
+exit 1
+ok
+
+## aletha/map-lint is red on a placeholder in the judged tree's map
+$ aletha gate run --config builtins.json --root maps-tree   (cwd: temp copy)
+✖ feature-map
+
+✖ feature-map
+.agents/skills/verify-demo/features/greet.md:27 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+fix: repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-aletha/features/README.md
+
+gate: RED (feature-map)
+exit 1
+ok
+
+## map lint alone: green
+$ aletha map lint   (cwd: temp copy)
+map lint ok: 1 file(s)
+exit 0
+ok
+
+## aletha/map-lint is green where map lint is
+$ aletha gate run --config builtins.json   (cwd: temp copy)
+✔ feature-map
+
+gate: GREEN
+exit 0
+ok
+
+## map lint alone: a placeholder
+$ aletha map lint   (cwd: temp copy)
+.agents/skills/verify-demo/features/greet.md:27 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+## aletha/map-lint is red where map lint is, with its output and Stage 0's fix
+$ aletha gate run --config builtins.json   (cwd: temp copy)
+✖ feature-map
+
+✖ feature-map
+.agents/skills/verify-demo/features/greet.md:27 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+fix: repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-aletha/features/README.md
+
+gate: RED (feature-map)
+exit 1
+ok
+
+## map drift alone: green
+$ aletha map drift --base refs/remotes/origin/main   (cwd: temp copy)
+map drift ok: 1 map file(s), 0 changed file(s) since refs/remotes/origin/main
+exit 0
+ok
+
+## aletha/map-drift is green where map drift is
+$ aletha gate run --config drift.json   (cwd: temp copy)
+✔ map-drift
+
+gate: GREEN
+exit 0
+ok
+
+## --changed runs a built-in in full, never skipped
+$ aletha gate run --config drift.json --changed   (cwd: temp copy)
+✔ map-drift
+
+gate: GREEN
+exit 0
+ok
+
+## map drift alone: covered file without its map
+$ aletha map drift --base refs/remotes/origin/main   (cwd: temp copy)
+.agents/skills/verify-demo/features/greet.md: covered files changed since refs/remotes/origin/main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+exit 1
+ok
+
+## aletha/map-drift is red where map drift is, base refs/remotes/origin/main
+$ aletha gate run --config drift.json   (cwd: temp copy)
+✖ map-drift
+
+✖ map-drift
+.agents/skills/verify-demo/features/greet.md: covered files changed since refs/remotes/origin/main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+fix: update each named map file, drive the feature again (verify-aletha skill), set last_verified; commit the map with the change
+
+gate: RED (map-drift)
+exit 1
+ok
+
+## correct check --file .aletha/corrections.jsonl alone: green
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+corrections ok: 26 line(s)
+exit 0
+ok
+
+## skills lint alone: green
+$ aletha skills lint   (cwd: temp copy)
+skills ok: 5 skill(s)
+exit 0
+ok
+
+## gate codeowners --check .github/CODEOWNERS alone: green
+$ aletha gate codeowners --check .github/CODEOWNERS   (cwd: temp copy)
+codeowners ok: .github/CODEOWNERS
+exit 0
+ok
+
+## aletha/corrections, aletha/skills, aletha/codeowners green on this repo's files
+$ aletha gate run --config builtins-self-host.json   (cwd: temp copy)
+✔ corrections
+✔ skills
+✔ codeowners
+
+gate: GREEN
+exit 0
+ok
+
+## correct check --file .aletha/corrections.jsonl alone: broken
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+.aletha/corrections.jsonl:27: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+exit 1
+ok
+
+## skills lint alone: broken
+$ aletha skills lint   (cwd: temp copy)
+.agents/skills/bad-skill/SKILL.md: `name` "other-name" must equal the folder name "bad-skill"
+skills lint: 1 finding(s) in 6 skill(s)
+exit 1
+ok
+
+## gate codeowners --check .github/CODEOWNERS alone: broken
+$ aletha gate codeowners --check .github/CODEOWNERS   (cwd: temp copy)
+codeowners: .github/CODEOWNERS differs from the rendering of .aletha/policy.json at line 46
+  expected: ""
+  found:    "/extra @someone"
+  fix: aletha gate codeowners --policy .aletha/policy.json > .github/CODEOWNERS
+exit 1
+ok
+
+## all three red: each the command's lines once, then the built-in's fix
+$ aletha gate run --config builtins-self-host.json   (cwd: temp copy)
+✖ corrections
+✖ skills
+✖ codeowners
+
+✖ corrections
+.aletha/corrections.jsonl:27: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+fix: line format: see the `correct` skill
+
+✖ skills
+.agents/skills/bad-skill/SKILL.md: `name` "other-name" must equal the folder name "bad-skill"
+fix: correct the SKILL.md frontmatter
+
+✖ codeowners
+codeowners: .github/CODEOWNERS differs from the rendering of .aletha/policy.json at line 46
+  expected: ""
+  found:    "/extra @someone"
+fix: aletha gate codeowners --policy .aletha/policy.json > .github/CODEOWNERS
+
+gate: RED (corrections, skills, codeowners)
+exit 1
+ok
+
+## --root judged: the judged tree's clean files decide, not the caller's broken ones
+$ aletha gate run --config builtins-self-host.json --root judged   (cwd: temp copy)
+✔ corrections
+✔ skills
+✔ codeowners
+
+gate: GREEN
+exit 0
+ok
+
+## --root judged: all three red once the judged tree is broken
+$ aletha gate run --config builtins-self-host.json --root judged   (cwd: temp copy)
+✖ corrections
+✖ skills
+✖ codeowners
+
+✖ corrections
+.aletha/corrections.jsonl:27: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+fix: line format: see the `correct` skill
+
+✖ skills
+.agents/skills/bad-skill/SKILL.md: `name` "other-name" must equal the folder name "bad-skill"
+fix: correct the SKILL.md frontmatter
+
+✖ codeowners
+codeowners: .github/CODEOWNERS differs from the rendering of .aletha/policy.json at line 46
+  expected: ""
+  found:    "/extra @someone"
+fix: aletha gate codeowners --policy .aletha/policy.json > .github/CODEOWNERS
+
+gate: RED (corrections, skills, codeowners)
+exit 1
+ok
+
+## without --fix the autofix does not run
+$ aletha gate run --config fix.json   (cwd: temp copy)
+✖ marker
+
+✖ marker
+(no output)
+fix: aletha gate run --fix
+
+gate: RED (marker)
+exit 1
+ok
+
+fixed.txt is absent: ok
+
+## --fix with --root is refused before anything runs
+$ aletha gate run --config fix.json --fix --root .   (cwd: temp copy)
+gate: --fix writes the tree it judges; run it without --root
+exit 1
+ok
+
+fixed.txt is absent: ok
+
+## --fix runs the autofix before its check, which turns green
+$ aletha gate run --config fix.json --fix   (cwd: temp copy)
+✔ marker
+
+gate: GREEN
+exit 0
+ok
+
+fixed.txt exists: ok
+
+## --fix with no autofix among the checks says so on stderr; the report is unchanged
+$ aletha gate run --config green.json --fix   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+gate: --fix: no selected check has an autofix command; nothing was repaired
+exit 0
+ok
+
+## autofix on a built-in check is refused at its key path
+$ aletha gate run --config autofix-use.json   (cwd: temp copy)
+gate config invalid: autofix-use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
+exit 1
+ok
+
+## an autofix still running when the 1-second budget ends is killed; no check runs
+$ aletha gate run --config hang.json --fix   (cwd: temp copy)
+✖ hangs
+
+✖ hangs
+not run: its autofix timed out after the gate's budget of 1 s
+fix: make the autofix faster or raise "budgetSeconds" (or pass --budget <s>)
+
+gate: RED (hangs)
+exit 1
+ok
+
+## a config with groups, without --results: the report as ever
+$ aletha gate run --config groups.json   (cwd: temp copy)
+✔ format
+✔ lint
+✔ ratchet
+✖ proofs
+
+✖ proofs
+P1: stale
+fix: run the proofs again
+
+gate: RED (proofs)
+exit 1
+ok
+
+## without --results no file is written
+result.json: no such file
+ok
+
+## --results on a red gate: the same report and exit code
+$ aletha gate run --config groups.json --results result.json   (cwd: temp copy)
+✔ format
+✔ lint
+✔ ratchet
+✖ proofs
+
+✖ proofs
+P1: stale
+fix: run the proofs again
+
+gate: RED (proofs)
+exit 1
+ok
+
+## one green, one red and one empty group; no commit outside git
+result.json:
+{
+  "head": "none",
+  "config": "groups.json",
+  "green": false,
+  "checks": [
+    "format: pass, no group",
+    "lint: pass, guardrails",
+    "ratchet: pass, guardrails",
+    "proofs: fail, evidence"
+  ],
+  "groups": [
+    "aletha/guardrails: success; checks [lint, ratchet]; missing []",
+    "aletha/evidence: failure; checks [proofs]; missing []",
+    "aletha/feature-map: neutral; checks []; missing []"
+  ]
+}
+ok
+
+## --results with --only: the gate is green
+$ aletha gate run --config groups.json --only lint --results result.json   (cwd: temp copy)
+✔ lint
+
+gate: GREEN
+exit 0
+ok
+
+## a check the run did not select makes its group red
+result.json:
+{
+  "head": "none",
+  "config": "groups.json",
+  "green": true,
+  "checks": [
+    "lint: pass, guardrails"
+  ],
+  "groups": [
+    "aletha/guardrails: failure; checks [lint, ratchet]; missing [ratchet]",
+    "aletha/evidence: failure; checks [proofs]; missing [proofs]",
+    "aletha/feature-map: neutral; checks []; missing []"
+  ]
+}
+ok
+
+## an unknown group and a group on an exec check are refused at their key paths
+$ aletha gate run --config group-invalid.json --results result.json   (cwd: temp copy)
+gate config invalid: group-invalid.json
+  checks.0.group: must be one of guardrails, evidence, feature-map
+  checks.1.group: only on a static check; the job that publishes the groups never runs the judged tree's code
+exit 1
+ok
+
+## a refused run leaves no results file, also not the older one
+result.json: no such file
+ok
+
+## --results into a directory that does not exist is refused before a check runs
+$ aletha gate run --config groups.json --results out/result.json   (cwd: temp copy)
+gate: --results out/result.json: its directory does not exist
+exit 1
+ok
+
+## --results on the red report of red.json: the same report and exit code
+$ aletha gate run --config red.json --results result.json   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## --results in a git repository
+$ aletha gate run --config green.json --results result.json   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+exit 0
+ok
+
+## the file names the commit that was judged; no group has a check
+result.json:
+{
+  "head": "HEAD",
+  "config": "green.json",
+  "green": true,
+  "checks": [
+    "always-green: pass, no group"
+  ],
+  "groups": [
+    "aletha/guardrails: neutral; checks []; missing []",
+    "aletha/evidence: neutral; checks []; missing []",
+    "aletha/feature-map: neutral; checks []; missing []"
+  ]
+}
+ok
+
+## --record pre-push on a red run in a ticket branch: the report as ever
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## --record pre-push on a green run
+$ aletha gate run --config green.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+exit 0
+ok
+
+## the red run is a line of the judged tree's rounds.jsonl; the green one is none
+$ cat record/.aletha/evidence/7/rounds.jsonl
+{"schema":1,"at":"2026-12-09T18:02:56.792Z","source":"pre-push","red":["always-red"]}
+
+ok
+
+## --record takes only pre-push
+$ aletha gate run --config red.json --root record --record later   (cwd: temp copy)
+gate: unknown --record "later"; valid: pre-push
+exit 1
+ok
+
+## --record with --fix is refused: such a run is no push
+$ aletha gate run --config ../red.json --record pre-push --fix   (cwd: temp copy)
+gate: --record and --fix exclude each other; such a run is no push
+exit 1
+ok
+
+## --record with --edited is refused: such a run is no push
+$ aletha gate run --config ../red.json --record pre-push --edited ../red.json   (cwd: temp copy)
+gate: --record and --edited exclude each other; such a run is no push
+exit 1
+ok
+
+## a red run on main records nothing
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## a red run on a detached HEAD records nothing
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## an invalid policy: nothing recorded, one stderr line, the report and exit code stay
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+gate: rounds not recorded: .aletha/policy.json cannot be used: schema: Invalid input: expected 1; branchPrefix: Invalid input: expected string, received undefined; wip: Invalid input: expected object, received undefined; protectedPaths: Invalid input: expected array, received undefined; autoMerge: Invalid input: expected object, received undefined
+exit 1
+ok
+
+## a bundle that cannot be written: nothing recorded, one stderr line
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+gate: rounds not recorded: EEXIST: file already exists, mkdir '/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-1C8q1Q/record/.aletha/evidence/8'
+exit 1
+ok
+
+## the refused and unrecorded runs added nothing
+$ cat record/.aletha/evidence/7/rounds.jsonl
+{"schema":1,"at":"2026-12-09T18:02:56.792Z","source":"pre-push","red":["always-red"]}
+
+ok
+
+## without a policy nothing is recorded; the report and exit code stay
+$ aletha gate run --config red.json --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+gate: rounds not recorded: .aletha/policy.json is missing
+exit 1
+ok
+
+## with a policy outside a git work tree: git fails, nothing is recorded
+$ aletha gate run --config red.json --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+gate: rounds not recorded: `git symbolic-ref HEAD` failed: fatal: not a git repository (or any of the parent directories): .git
+exit 1
+ok
+
+## local mode: from a subfolder the local folder's row runs in the work tree's top level
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-m2tEfd/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-BtbV1x/app/src/greet)
+✖ where
+
+✖ where
+cwd=/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-BtbV1x/app judge=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-m2tEfd/home/app-08eb8294 root=/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-BtbV1x/app
+
+gate: RED (where)
+exit 1
+ok
+
+## local mode: corrections, skills and feature-map are green on the local folder's files
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-m2tEfd/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-BtbV1x/app/src)
+✔ corrections
+✔ skills
+✔ feature-map
+
+gate: GREEN
+exit 0
+ok
+
+## local mode: a refused line in the local folder's queue turns corrections red
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-m2tEfd/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-BtbV1x/app)
+✖ corrections
+✔ skills
+✔ feature-map
+
+✖ corrections
+/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-m2tEfd/home/app-08eb8294/.aletha/corrections.jsonl:1: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+fix: line format: see the `correct` skill
+
+gate: RED (corrections)
+exit 1
+ok
+
+git status --porcelain of the work tree: empty: ok
+
+drive gate-run: ok
+## valid feature map of a verify skill is accepted, README.md skipped
+$ aletha map lint   (cwd: temp copy)
+map lint ok: 1 file(s)
+exit 0
+ok
+
+## missing section is named with the file
+$ aletha map lint .   (cwd: temp copy)
+no-gotchas.md:21 missing section "## Gotchas"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+## placeholder is named with its line
+$ aletha map lint .   (cwd: temp copy)
+todo.md:13 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+## invalid status is named by its key
+$ aletha map lint .   (cwd: temp copy)
+bad-status.md:5 status: Invalid option: expected one of "verified"|"draft"|"stale"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+drive map-lint: ok
+## covered file changed without its map drifts: map and path named
+$ aletha map drift --base main   (cwd: temp copy)
+.agents/skills/verify-demo/features/greet.md: covered files changed since main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+exit 1
+ok
+
+## covered file changed together with its map is accepted
+$ aletha map drift --base main   (cwd: temp copy)
+map drift ok: 1 map file(s), 2 changed file(s) since main
+exit 0
+ok
+
+## change outside every covers is accepted
+$ aletha map drift --base main   (cwd: temp copy)
+map drift ok: 1 map file(s), 1 changed file(s) since main
+exit 0
+ok
+
+drive map-drift: ok
