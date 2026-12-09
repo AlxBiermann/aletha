@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 924,
-  "reviewer": "omp fresh session (omp -p --no-session), six rounds",
-  "changedHash": "cd66bab64fe0f85b3cb56702722a602bd5d0a8f0ed1b8e52b4ce808b1ddba0e6",
+  "reviewer": "omp fresh session (omp -p --no-session), seven rounds",
+  "changedHash": "43be78769f61b9fde6c5a9b2815dc0636baf5e2959fe651c754cae376c2528e6",
   "verdict": "approve",
   "findings": [
     {
@@ -45,6 +45,13 @@
       "file": ".aletha/evidence/924/summary.md",
       "line": 21,
       "summary": "The relative-ALETHA_HOME sentence in summary.md and gate-runner.md reads as unconditional, but localOf skips the lookup with --config or --root; add 'without --root and --config' in both places.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/924/summary.md",
+      "line": 31,
+      "summary": "The new Risks bullet says the two out-of-Scope files are why this PR waits for you, but .aletha/baseline.json is not protected, so only tools/lib/bundle-callers.test.mjs (protected tools/**) causes the human merge; reword so the wait is attributed to the test file alone.",
       "resolution": "fixed"
     }
   ]

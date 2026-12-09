@@ -28,8 +28,8 @@ none
 
 ## Risks and deviations
 
-- Two files outside the ticket's Scope changed, which is why this PR waits for you:
-  `tools/lib/bundle-callers.test.mjs` (protected, `tools/**`) pins the gate's built-in command
+- Two files outside the ticket's Scope changed; the first is protected (`tools/**`), which is why
+  this PR waits for you: `tools/lib/bundle-callers.test.mjs` pins the gate's built-in command
   lines so that none of them runs `aletha verify`; the `map-lint`, `corrections` and `skills`
   rows now take the local folder, so their pins and the table's hash are updated (none of them
   runs `verify`). `.aletha/baseline.json` loses the entry of `packages/cli/src/gate/run.ts` for
