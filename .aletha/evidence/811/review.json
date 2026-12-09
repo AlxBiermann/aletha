@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 811,
+  "reviewer": "omp task Review811",
+  "changedHash": "840ad2091447e6f52ba9e22fb5ca4df359360e2d31fe21b6298110c051cd2378",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/rules/suppressions.ts",
+      "line": 28,
+      "summary": "`aletha rules` on Go scans `vendor/` (neither `excludedGlobs()` nor the Go rules exclude it), so every comment in vendored third-party code becomes a `go/no-comments` finding and a `go mod vendor` after a dependency bump fails the ratchet; exclude `vendor/` for the Go rules (e.g. `ignores: [\"**/vendor/**\"]` in each `rules/go/*.yml`), add a fixture file under `vendor/` asserting zero findings, and list it in the stack-packs row.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/ast-grep/rules/go/no-comments.yml",
+      "line": 16,
+      "summary": "Only the `// Code generated … DO NOT EDIT.` marker line is allowed: every other comment in a generated file (protoc-gen-go, mockgen, sqlc) is still reported, so regenerating raises the ratchet, and a hand-written marker anywhere mid-file is allowed, against Go's rule that it comes before the first non-comment text; exempt comments in a file whose leading comment matches the marker (e.g. `not: { inside: { kind: source_file, has: { kind: comment, regex: <marker> } } }`), or list generated files under \"Out of reach\" in stack-packs.md.",
+      "resolution": "wontfix: comments in generated files stay reported (a marker-based exemption would let any file opt out by claiming to be generated), documented in stack-packs.md; the marker itself is now allowed only as a leading top-level comment"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/ast-grep/rules/go/no-comments.yml",
+      "line": 13,
+      "summary": "The allowlist regexes accept free prose (probed: `//go:this is just prose`, `//line whatever prose I like`, `//export everything later please` all pass); anchor them to the directive shapes, e.g. `^//go:[a-z0-9_]+(\\s|$)`, `^//line \\S+:\\d+(:\\d+)?$`, `^//export [A-Za-z_][A-Za-z0-9_]*$`, and add an invalid rule-test case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/ast-grep/rules/go/no-flake-workarounds.yml",
+      "line": 20,
+      "summary": "`testing-type` requires the literal package name `testing`, so a test with `import tst \"testing\"` and `t *tst.T` skips unreported (probed); either resolve the import alias the way `utils/go/time-sleep.yml` does, or add it to the \"Out of reach\" column of the Go row in docs/architecture/stack-packs.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/rules/ast-grep/utils/go/time-sleep.yml",
+      "line": 13,
+      "summary": "A local variable named `time` that shadows the stdlib import (`time := clock{}; time.Sleep(1)` in a file that imports \"time\") is reported (probed), although stack-packs.md lists \"a `Sleep` method of another value\" as allowed; qualify that Allowed entry to name the shadowing case, or accept the false positive explicitly.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/ast-grep/rules/go/no-comments.yml",
+      "line": 9,
+      "summary": "`ignores: [\"vendor/**\"]` skips only a root-level vendor/, so a Go module in a subfolder (backend/go.mod with backend/vendor/) still has every vendored comment, Sleep and Skip reported (probed); `ignores: [\"**/vendor/**\"]` skips both root and nested vendor/ but not `backend/pkg/vendorish/` (probed), so use it in all three Go rules and fix the docs wording \"relative to the scanned root, where `go mod vendor` writes\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/rules/ast-grep/rules/go/no-comments.yml",
+      "line": 14,
+      "summary": "The directive list lacks `nointerface`, which the Go 1.27.5 compiler reads (`pragmaFlag` in cmd/compile/internal/noder/lex.go), so `//go:nointerface` is reported (probed); add it.",
+      "resolution": "fixed"
+    }
+  ]
+}
