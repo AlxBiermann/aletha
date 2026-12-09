@@ -24,7 +24,8 @@ status: verified
   `changeHash` (64 lowercase hex characters) is the **change key** of the branch, byte for byte
   the one Stage 0's
   `changeKey` (`tools/lib/change-key.mjs`, #263) computes on the same checkout (#192): every file
-  the branch changes against its merge base with `refs/remotes/origin/main` (committed or not,
+  the branch changes against its merge base with the policy's `base` (#923; under the gate the
+  judge's policy's), else `refs/remotes/origin/main` (committed or not,
   untracked included, `.aletha/evidence/` and `.delos/receipts/` excluded, `isKeyed`, #869; Stage 0
   excludes `.delos/receipts/` only from #871 on, and the rest of `.delos/` counts), a text file by
   its hunks with 3 lines of
@@ -148,9 +149,16 @@ status: verified
   policy (each problem, with the hint `aletha policy check`; also for `rerun --check`), outside a
   git repository (git's message, also for `rerun --check`), malformed arguments (with the usage),
   an invalid bundle (every problem at once: key path, duplicate id, transcript path, stray file in
-  the bundle folder, missing transcript), and no `refs/remotes/origin/main` for `run`, `rerun` and
-  `rerun --check` (the change key needs the merge base; git's message and
-  `fetch it: git fetch origin main`; refused before any proof runs, nothing written).
+  the bundle folder, missing transcript; #915: any entry directly under `.aletha/evidence/` but a
+  ticket folder `<N>/`, and under `.delos/receipts/` any entry but a regular file `<N>.json` or
+  `<N>.bundle.json`, each as
+  `<path>: unexpected file|directory|entry; <root> holds only …. Fix: remove it: rm [-r] <path>`,
+  also before the first run), and a base ref that cannot be found for `run`, `rerun`,
+  `rerun --check` and `check` (the change key needs the merge base; git's message and, for
+  `refs/remotes/origin/main` without a `base` in the policy, `fetch it: git fetch origin main`, for
+  another ref under `refs/remotes/<remote>/<branch>` `git fetch <remote> <branch>`, for any other
+  ref `create it, or name another ref as base in .aletha/policy.json`; `run` and `rerun` refuse
+  before any proof runs, nothing written).
 
 ## How to get to it (user POV)
 
@@ -188,6 +196,11 @@ reports every run stale, naming the branch's own change, `rerun` rewrites every 
 ticket branch before any run (`evidence.json is missing`), red naming the record, `P3` and its
 capture after the failed output assertion, `evidence ok: 3 run(s) of #1` once every run passes,
 red with a `stale` line per run after the change to `src/app.js`, green again after `rerun`. Then
+(#915) it writes the receipt pair `.delos/receipts/1.json` and `1.bundle.json`: `evidence check`
+stays `evidence ok: 3 run(s) of #1`; with `.aletha/evidence/evil.mjs` and
+`.delos/receipts/evil.mjs` added it exits 1 naming each with its fix
+(`Fix: remove it: rm .aletha/evidence/evil.mjs`, `Fix: remove it: rm .delos/receipts/evil.mjs`),
+and once both are removed it is `evidence ok: 3 run(s) of #1` again. Then
 P4's proof waits on a FIFO that opens only after a whole `run P5` ended (by event, not by sleep):
 both pass, `evidence.json` lists P1 to P5, `.aletha/.cache/evidence/1/` is empty, and Stage 0
 accepts the bundle. In the second copy, `run`
@@ -211,8 +224,9 @@ it. A second proof, `node media/demo.mjs --auto-numbered`, prints `screenshot-1.
 `evidence artifacts P2` is refused and `evidence.json` stays byte-identical; so are
 `evidence artifacts P4` for a proof that prints `./.Aletha/Evidence/1/home.png` (refused for the
 evidence folder, whatever the case, before the file is looked for) and `evidence artifacts P5`
-for a proof that writes `.aletha/evidence/media/home.png`, links `media/ev` to that folder and
-prints `media/ev/home.png` (refused for its real path). With no run listing
+for a proof that writes `.aletha/evidence/2/home.png` (another ticket's folder, so the root and
+the bundle of issue 1 stay valid), links `media/ev` to that folder and prints `media/ev/home.png`
+(refused for its real path). With no run listing
 artifacts, `evidence page` prints `page: none (no run registered artifacts)`. Then P3, whose claim
 holds `<b>the</b>`, prints the media again and registers them; `evidence page` prints the page's
 path, and the page holds one `<video`, one `<img`, one `download=`, both chapter titles in order,
@@ -265,7 +279,10 @@ refused naming P3 and the path, and the page is gone.
   and the product in another, and compares lines, exit codes, which files of the record folder
   each writes (a file counts as written when its bytes or its mtime changed), and the bytes of
   `evidence.json` and of every transcript whose proof prints the same on each run; `--check` there
-  is Stage 0's own. A change to the rule (`rewrite.test.ts`) gets its case there.
+  is Stage 0's own. A change to the rule (`rewrite.test.ts`) gets its case there. Its repos turn
+  off git's automatic maintenance (`maintenance.auto false`, `gc.auto 0`): the detached
+  `git maintenance run --auto` after a commit removes `.git/objects/maintenance.lock` while a copy
+  of the repo may be reading it (#911).
 - A temp repo for `run` and `rerun` needs `refs/remotes/origin/main` (`git update-ref`), or they
   are refused. That both writers compute the same `changeHash` is pinned by the cases in
   `packages/cli/src/evidence/change-key.test.ts` (Stage 0's module imported by URL: changed line,

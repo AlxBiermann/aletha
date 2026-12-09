@@ -1,10 +1,35 @@
 // Driver of features/verify-new.md: `aletha verify new <app>` scaffolding a skill into a copy of the
 // fixture app, and `aletha verify lint|list|doctor` on the skeleton. Contract: ../SKILL.md.
-import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { DriveFailure, FIXTURES, copyFixture, expectExact, expectRun } from "../scripts/drive.mjs";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
+import { isAbsolute, join } from "node:path";
+import {
+  BIN,
+  DriveFailure,
+  ENV,
+  FIXTURES,
+  copyFixture,
+  expectExact,
+  expectRun,
+  git,
+  makeTempDir,
+} from "../scripts/drive.mjs";
+
+/** A valid policy, copied into the local folder that the local-mode case makes by hand. */
+const POLICY = "policy/valid/.aletha/policy.json";
 
 export const fixtures = [
+  POLICY,
   "verify-skill/app/index.html",
   "verify-skill/verify-ok/features/counter.md",
   "verify-skill/verify-ok/drivers/counter.mjs",
@@ -79,6 +104,121 @@ function driveRefusals(root) {
   });
 }
 
+/**
+ * Runs `aletha <args>` in `cwd` with `ALETHA_HOME=home`, prints it, asserts its whole output:
+ * equal to `out`, or matched by it when it is a RegExp.
+ */
+function expectWithHome({ label, args, cwd, home, exit, out: expected }) {
+  const env = { ...ENV, ALETHA_HOME: home };
+  const result = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8", env });
+  if (result.error) throw result.error;
+  const code = result.status ?? 1;
+  const out = result.stdout + result.stderr;
+  console.log(`## ${label}`);
+  // A temp home is shown as <home>, so the transcript holds no absolute temp path.
+  const masked = (text) => (isAbsolute(home) ? text.replaceAll(home, "<home>") : text);
+  console.log(
+    `$ ${masked(`ALETHA_HOME=${home}`)} aletha ${args.join(" ")}   (cwd: temp repository)`,
+  );
+  process.stdout.write(masked(out));
+  console.log(`exit ${code}`);
+  const matches = expected instanceof RegExp ? expected.test(out) : out === expected;
+  if (code !== exit || !matches) {
+    throw new DriveFailure(
+      `${label}: expected exit ${exit} and output ${expected instanceof RegExp ? String(expected) : JSON.stringify(expected)}, got exit ${code} and ${JSON.stringify(out)}`,
+    );
+  }
+  console.log("ok\n");
+}
+
+/** Fails the drive unless the repository's `git status --porcelain` is empty. */
+function expectClean(tree) {
+  const result = spawnSync("git", ["status", "--porcelain"], {
+    cwd: tree,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (result.status !== 0 || result.stdout !== "") {
+    throw new DriveFailure(
+      `git status --porcelain is not empty in the repository: ${result.stdout}`,
+    );
+  }
+  console.log("git status --porcelain: empty\n");
+}
+
+/**
+ * Local mode: a temp git repository of the fixture app without Aletha files, and its local folder
+ * under a temp `ALETHA_HOME` made by hand (a policy). `verify new` writes the skeleton there,
+ * named by its absolute path; the repository stays clean; `verify install` lands next to it.
+ * A relative `ALETHA_HOME` is refused.
+ */
+function driveLocalFolder() {
+  const tree = join(makeTempDir(), "app");
+  cpSync(join(FIXTURES, "verify-skill/app"), tree, { recursive: true });
+  git(["init", "-q", "-b", "main"], tree);
+  git(["add", "-A"], tree);
+  git(["commit", "-q", "-m", "base"], tree);
+  const home = join(makeTempDir(), "home");
+  const key = createHash("sha256")
+    .update(realpathSync(join(tree, ".git")))
+    .digest("hex");
+  const folder = join(home, `app-${key.slice(0, 8)}`);
+  mkdirSync(join(folder, ".aletha"), { recursive: true });
+  copyFileSync(join(FIXTURES, POLICY), join(folder, ".aletha/policy.json"));
+  const skill = join(folder, SKILL);
+  expectWithHome({
+    label: "local mode: the skeleton goes into the local folder, named by its absolute path",
+    args: ["verify", "new", "demo"],
+    cwd: tree,
+    home,
+    exit: 0,
+    out: `created: ${skill} (3 files)\n`,
+  });
+  expectSkeleton(folder);
+  expectClean(tree);
+  expectWithHome({
+    label: "local mode: a second scaffold names the local folder's skill in its refusal",
+    args: ["verify", "new", "demo"],
+    cwd: tree,
+    home,
+    exit: 1,
+    out: `verify new: ${skill} already exists; nothing written (remove the folder or pick another name)\n`,
+  });
+  expectWithHome({
+    label:
+      "local mode: verify list finds the skeleton in the local folder and refuses its findings",
+    args: ["verify", "list"],
+    cwd: tree,
+    home,
+    exit: 1,
+    out: `verify list: verify-demo has 8 lint finding(s); see aletha verify lint ${skill}\n`,
+  });
+  const generator = join(folder, ".agents/skills/create-verification-skill");
+  expectWithHome({
+    label: "local mode: verify install puts the generator next to it, named by its absolute path",
+    args: ["verify", "install"],
+    cwd: tree,
+    home,
+    exit: 0,
+    out: new RegExp(
+      `^installed: ${generator.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\([1-9][0-9]* files\\)\\n$`,
+    ),
+  });
+  if (!existsSync(join(generator, "SKILL.md"))) {
+    throw new DriveFailure(`verify install wrote no ${generator}/SKILL.md`);
+  }
+  expectClean(tree);
+  expectWithHome({
+    label: "local mode: a relative ALETHA_HOME is refused",
+    args: ["verify", "new", "other"],
+    cwd: tree,
+    home: "relative/home",
+    exit: 1,
+    out: 'verify new: ALETHA_HOME must be an absolute path, got "relative/home"\n',
+  });
+  expectClean(tree);
+}
+
 export default function drive() {
   const root = copyFixture("verify-skill/app");
   expectExact({
@@ -115,6 +255,7 @@ export default function drive() {
   });
   driveRefusals(root);
   driveFilledIn(root);
+  driveLocalFolder();
 }
 
 /** The skeleton filled in: a valid draft whose maps `verify list` prints, and its app.mjs run. */

@@ -10,6 +10,7 @@ import {
 import { dirname, join, relative, sep } from "node:path";
 import { SKILL_NAME_MAX, VERIFY_SKILL_NAME } from "@aletha/core";
 import { Command } from "commander";
+import { writeRoot } from "./write-root.ts";
 
 /** Where a repo keeps its skills, as `aletha verify` reads it. */
 const SKILLS_DIR = ".agents/skills";
@@ -55,8 +56,11 @@ function readTemplate(dir: string, app: string): Map<string, string> | null {
   );
 }
 
-/** Checks the name, the root, the target and the template; nothing is written before all four hold. */
-function plan(app: string, root: string, templateDir: string): Planned {
+/**
+ * Checks the name, the root, the target and the template; nothing is written before all four
+ * hold. `shown` names the skill folder in the refusal of an existing one.
+ */
+function plan(app: string, root: string, shown: string, templateDir: string): Planned {
   const name = `verify-${app}`;
   if (!VERIFY_SKILL_NAME.test(name) || name.length > SKILL_NAME_MAX) {
     const longest = String(SKILL_NAME_MAX - "verify-".length);
@@ -72,7 +76,7 @@ function plan(app: string, root: string, templateDir: string): Planned {
   if (lstatSync(join(root, SKILLS_DIR, name), { throwIfNoEntry: false }) !== undefined) {
     return {
       ok: false,
-      refusal: `${SKILLS_DIR}/${name} already exists; nothing written (remove the folder or pick another name)`,
+      refusal: `${shown} already exists; nothing written (remove the folder or pick another name)`,
     };
   }
   const files = readTemplate(templateDir, app);
@@ -105,17 +109,27 @@ function write(skill: string, files: ReadonlyMap<string, string>): void {
   }
 }
 
-/** Writes the skeleton `<root>/.agents/skills/verify-<app>/`; returns the exit code. */
+/**
+ * Writes the skeleton `<root>/.agents/skills/verify-<app>/`; without `--root`, into the local
+ * folder when that is the state root of the work tree around the working directory, shown by its
+ * absolute path. Returns the exit code.
+ */
 function scaffold(app: string, options: NewOptions, templateDir: string): number {
-  const shown = `${SKILLS_DIR}/verify-${app}`;
-  const root = options.root ?? ".";
+  const skill = `${SKILLS_DIR}/verify-${app}`;
+  let shown = skill;
   try {
-    const planned = plan(app, root, templateDir);
+    const where = writeRoot(options.root);
+    if (!where.ok) {
+      console.error(`verify new: ${where.refusal}`);
+      return 1;
+    }
+    shown = where.shown(skill);
+    const planned = plan(app, where.root, shown, templateDir);
     if (!planned.ok) {
       console.error(`verify new: ${planned.refusal}`);
       return 1;
     }
-    write(join(root, shown), planned.files);
+    write(join(where.root, skill), planned.files);
     console.log(`created: ${shown} (${String(planned.files.size)} files)`);
     return 0;
   } catch (error) {
@@ -137,7 +151,10 @@ export function newCommand(templateDir: string = TEMPLATE): Command {
       "write the skeleton of a verify-<app> skill to <root>/.agents/skills/verify-<app>: a draft to fill in",
     )
     .argument("<app>", "the app's name in kebab-case, for example web; the skill is verify-<app>")
-    .option("--root <dir>", "the app's repository root (default: the working directory)")
+    .option(
+      "--root <dir>",
+      "the app's repository root (default: the working directory, or the local folder in local mode)",
+    )
     .action((app: string, options: NewOptions) => {
       process.exitCode = scaffold(app, options, templateDir);
     });

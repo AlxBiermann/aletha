@@ -23,7 +23,10 @@
   Each run records `changeHash` and the review record `changedHash`, both a key of the branch's
   own change (`changeKey` in `tools/lib/change-key.mjs`, #263), and the `evidence` and `review`
   checks compare only that. The **change key** covers every file the branch changes against its
-  merge base with origin/main (committed or not, untracked included, evidence folder excluded):
+  merge base with origin/main, in the product with the policy's `base` when it names one (#923;
+  under the gate the judge's policy's, as for the branch prefix; a ref that cannot be found is
+  refused naming it, with `git fetch` only for a ref under `refs/remotes/`) (committed or not,
+  untracked included, evidence folder excluded):
   a text file by the hunks of a blob-to-blob `git diff` of the merge base's version against the
   current one (the working-tree side written to the object database first, so it is what is on
   disk, whatever the index says) with 3 lines of context (`CONTEXT_LINES`), each hunk header
@@ -74,6 +77,14 @@
   own source state over the same two prefixes (AlxBiermann/delos#114); the rest of `.delos/`, its
   keys among it, still counts. Stage 0 leaves out `.delos/receipts/` only from #871 on; until
   then the two keys differ on a branch that touches it, and none in this repository does.
+  Because no key covers them, both roots hold only what their writers put there (#915): directly
+  under `.aletha/evidence/` only ticket folders `<N>/` (real directories), under
+  `.delos/receipts/` only regular files `<N>.json` and `<N>.bundle.json`. Every product reader of
+  a bundle (`readBundle`, so `evidence run`, `rerun`, `check`, `summary`) refuses any other entry,
+  a dotfile such as `.DS_Store`, a symlink or a directory with a receipt name included, one line
+  each ending in `. Fix: remove it: rm <path>` (`unkeyedRootIssues` in
+  `packages/core/src/evidence.ts`): a file there could otherwise change after review and proofs
+  without staling them. Stage 0 (`tools/lib/evidence-bundle.mjs`) follows in #955.
   **The product's key (#192):** `aletha evidence run` and `rerun` write the
   change key as `changeHash`, byte for byte the string Stage 0's `changeKey` computes on the same
   checkout (outside `.delos/receipts/`): the hashing is pure in `packages/core/src/change-key.ts`
@@ -166,7 +177,7 @@
   there would sit next to the transcripts they are judged by. Its fix names
   `.aletha/.cache/drive/`, where `aletha drive web` writes by default. A path that only reaches
   the folder through `..` is refused for its `..` segment, which is checked first. A path that
-  reaches it through a symlinked directory (`media/ev` → `../.aletha/evidence/media`, or a link to
+  reaches it through a symlinked directory (`media/ev` → `../.aletha/evidence/2`, or a link to
   `.aletha`) is refused once the file is found: the file system half (`fileState` in
   `packages/cli/src/evidence/artifacts.ts`) reports a regular file whose real path, relative to the
   repository's, lies in the folder as the state `evidence`, which `fileRefusal` and

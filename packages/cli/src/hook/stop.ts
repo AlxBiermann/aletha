@@ -44,7 +44,11 @@ export interface StopHookOptions {
   readonly env?: NodeJS.ProcessEnv;
   /** Gate config, relative to the work tree's top level. Default: `.aletha/gate.json`. */
   readonly config?: string;
-  /** The ref `gate run --changed` measures from. Default: `runGate`'s. */
+  /**
+   * The ref `gate run --changed` measures from. Default: `runGate`'s, the policy's `base` (the work
+   * tree is the judge), else `refs/remotes/origin/main`; left to `runGate`, so an
+   * `aletha/map-drift` row's own `base` stays ahead of the policy's.
+   */
   readonly base?: string;
 }
 

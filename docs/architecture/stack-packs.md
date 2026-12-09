@@ -29,8 +29,8 @@ and PHP (#687) are G-6.
 - **Decision (owner, #675).** Aletha's own rules for a language other than JavaScript are
   [ast-grep](https://ast-grep.github.io/) rules: MIT licensed, one binary, rules in YAML, and no
   Python runtime in a repository that has none.
-- **Layout (#808).** The rules sit next to the module that will run them (`aletha rules`, the
-  next ticket): `packages/cli/src/rules/ast-grep/sgconfig.yml` holds `ruleDirs: [rules]` and
+- **Layout (#808).** The rules sit next to the module that runs them (`aletha rules`,
+  `packages/cli/src/rules/run.ts`): `packages/cli/src/rules/ast-grep/sgconfig.yml` holds `ruleDirs: [rules]` and
   `utilDirs: [utils]` and nothing else; ast-grep resolves both relative to the config file, so
   `ast-grep scan -c <that file> --format sarif .` works from any working directory. Each rule is
   `packages/cli/src/rules/ast-grep/rules/<language>/<rule>.yml`, each shared utility rule
@@ -67,6 +67,52 @@ and PHP (#687) are G-6.
   `parseSarifResults`; `runs[0].tool.driver.name` is `ast-grep`, so a finding's rule reads
   `ast-grep/<id>`; every result has `ruleId`, a `uri` that is the path as given (relative for
   `.`) and `region.startLine`; a clean scan writes `"results": []`; there are no `invocations`.
+- **Command (#809).** `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]` runs
+  `<ast-grep> scan -c <rules dir>/sgconfig.yml --format sarif <file options> .` with the root
+  (default `.`) as working directory, so the log's URIs are relative to it, as `--sarif` expects.
+  `<rules dir>` is `join(import.meta.dirname, "ast-grep")` of `run.ts`:
+  `packages/cli/src/rules/ast-grep/` in the sources, `ast-grep/` next to `aletha.mjs` in the npm
+  package; the bundle in `tools/vendor/` carries none, and the command refuses there. The log is
+  written to `--out` only after `parseSarifResults` read it; a non-zero exit of ast-grep, or a
+  stdout the reader refuses, is exit 1 with nothing written. Then
+  `aletha ratchet check|update --sarif <file>` judges it.
+- **Files: no ignore file is read.** ast-grep would skip what the root's `.gitignore`, `.ignore`,
+  `.git/info/exclude`, a parent's or the global ignore file lists, and hidden folders; none of
+  these is protected, so one line would hide a tracked file from the ratchet (measured: each hid a
+  tracked `.py`). The file options are `--no-ignore` `vcs`, `dot`, `exclude`, `global`, `parent`
+  and `hidden`, then one `--globs '!<folder>'` per folder of `ANY_DEPTH_FOLDERS` (environments,
+  caches, `node_modules`, at any depth) and one `--globs '!/<folder>'` per folder of
+  `ROOT_ONLY_FOLDERS` (build output and `.aletha`, at the root), the lists the ruff preset skips
+  (`packages/core/src/lint-preset-rows.ts`), as its `respect-gitignore = false` does for ruff.
+- **Suppressions are counted.** ast-grep drops a finding on the line of, or the line after, an
+  `ast-grep-ignore` comment, and a bare one also hides its own `no-comments` finding; a bare
+  `# ast-grep-ignore` at the top of a file followed by a blank line hides every finding in the
+  file. `ast-grep scan` has no flag to turn that off. After the scan Aletha reads the same files
+  (the rules' languages' extensions, `packages/cli/src/rules/suppressions.ts`, the same folders
+  skipped) and adds a run with one result per `ast-grep-ignore`, rule `ast-grep/suppression`,
+  before `parseSarifResults` reads the log: a suppression is a new count, as `nolintlint` and
+  `--ignore-noqa` make it for the other linters, so even the file-wide one, which hides several
+  findings for one count, fails `ratchet check`. A string holding the text counts too.
+- **Pin (#809, decided in #682).** `AST_GREP_VERSION = "0.51.3"` in `run.ts`, the workspace's
+  `@ast-grep/cli` devDependency; `run.test.ts` holds the two equal. Without `--ast-grep` the
+  command runs `npx` from `PATH`:
+  `npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <file options> .`,
+  the form `aletha init` pins the CLI with on a root without `package.json` (#777); it needs Node
+  24 and, on the first run, the network. `--ast-grep <path>` runs that executable instead (the
+  tests and the driver pass the workspace's `node_modules/.bin/ast-grep`).
+- **What the scanned repository can and cannot pick.** The config goes by its absolute path, so a
+  `sgconfig.yml` in the root is never read. Without `--prefix`, `npx` would run an
+  `@ast-grep/cli@0.51.3` from the working directory's `node_modules` (measured: a planted bin ran)
+  and read its `.npmrc`, so `--prefix` points npx at the rules folder, which holds neither. The
+  child gets no `npm_config_*` variable (any case), which npm and pnpm fill from the repository's
+  config for a script they run. `--ast-grep` is made absolute against the working directory before
+  the root becomes the child's; no shell takes part. Remaining: `npx` is looked up on `PATH`, and
+  the `#!/usr/bin/env node` of `npx` and of ast-grep's launcher looks `node` up there too, so under
+  `npm run` (or any `PATH` with `<repo>/node_modules/.bin` first) a repository-planted `npx` or
+  `node` runs, the exposure every other tool Aletha starts from `PATH` has. Running the `npx` next
+  to `process.execPath` needs the bundle guard of `pnpm promote` to admit that use (#953). Outside
+  Aletha, the user's own npm config (`~/.npmrc`, the global one) picks the registry and proxy for
+  the download.
 - **Rejected: Semgrep CE.** LGPL-2.1, and it needs a Python runtime.
 
 ### Rules per language
@@ -80,6 +126,10 @@ relies on it.
 | Python   | `python/no-imperative-timers`         | `time.sleep(…)`, `asyncio.sleep(…)`, `trio.sleep(…)` and `anyio.sleep(…)`, also through `import time as t`, `from time import sleep [as s]`, `from time import *`, at any depth                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `asyncio.sleep(0)`, `trio.sleep(0)` and `anyio.sleep(0)` with the literal `0` (the event loop's yield)                                                                                                                                                                                                      | the function passed on or stored (`wait = time.sleep`), `getattr(time, "sleep")`, `__import__`, `importlib`, `threading.Timer`, `loop.call_later`                                                                                                                    |
 | Python   | `python/no-flake-workarounds/skipped` | `pytest.mark.skip` anywhere (decorator, `pytestmark`, `pytest.param(marks=…)`); `pytest.mark.xfail` without `strict=True` or with `run=False` (pytest's default `strict=False` passes a failing and a passing run alike); `pytest.mark.skipif(True, …)` and `condition=True`; `unittest.skip`; `unittest.skipIf(True, …)`; `unittest.skipUnless(False, …)`; `pytest.skip(…)`, `pytest.xfail(…)`, `<x>.skipTest(…)` and `raise unittest.SkipTest` unless inside an `if` whose condition is not the literal `True` (in the same function); also through `import pytest as pt`, `from pytest import mark [as m]`, `from pytest import skip, xfail`, `from unittest import skip, skipIf, skipUnless, SkipTest [as …]` | `skipif(<condition>)`, `skipIf(<condition>)`, `skipUnless(<condition>)` with a condition that is not that literal; `pytest.importorskip`; `pytest.mark.xfail(strict=True)` (the test runs and fails if it passes, as the ESLint rule allows `test.fails`)                                                   | a condition that is always true but not the literal (`skipif(1)`, `skipif("True")`), a skip through a helper or a variable, `pytest.skip.Exception`; config: `xfail_strict = true` (which would make a bare `xfail` strict), `--deselect`, `-k` and `collect_ignore` |
 | Python   | `python/no-flake-workarounds/retried` | `@flaky`, `@flaky(…)`, `@flaky.flaky` (package `flaky`, also as `from flaky import flaky as retry`); `pytest.mark.flaky` anywhere (pytest-rerunfailures)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | a local function named `flaky` that is not imported from `flaky`                                                                                                                                                                                                                                            | `--reruns` in `pytest.ini` or `tox.ini` (no INI grammar in ast-grep; `pyproject.toml` and `setup.cfg` are protected paths of `aletha init`), other retry plugins (`pytest-retry`)                                                                                    |
+| Java     | `java/no-comments`                    | every `//` and `/* */` comment, Javadoc included as the ESLint rule reports JSDoc, `//noinspection` and `// @formatter:off` included (an exception is a config change)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | annotations such as `@SuppressWarnings` (code, not comments); `//` and `/*` inside a string or text block                                                                                                                                                                                                   | files not ending in `.java`: ast-grep 0.51.3 maps Java to that extension only                                                                                                                                                                                        |
+| Java     | `java/no-imperative-timers`           | `Thread.sleep(…)` and `java.lang.Thread.sleep(…)`; `TimeUnit.<UNIT>.sleep(…)`, also qualified as `java.util.concurrent.TimeUnit`; `<UNIT>.sleep(…)` after `import static java.util.concurrent.TimeUnit.<UNIT>` or `.*`; `sleep(…)` after `import static java.lang.Thread.sleep` or `.*`, at any depth                                                                                                                                                                                                                                                                                                                                                                                                             | Awaitility's `await().atMost(…)`, `future.get(timeout, unit)`, `latch.await(timeout, unit)`; other `TimeUnit` methods (`SECONDS.toMillis(1)`); `sleep(…)` in a class, interface, enum or record that declares its own `sleep` method                                                                        | a `TimeUnit` in a variable (`unit.sleep(1)`), `<thread instance>.sleep(…)` (`t.sleep(1)`, `currentThread().sleep(…)`), `sleep(…)` in a subclass of `Thread`, Guava's `sleepUninterruptibly`, `LockSupport.parkNanos`, `Object.wait(timeout)`                         |
+| Java     | `java/no-flake-workarounds/skipped`   | `@Disabled` (JUnit 5) and `@Ignore` (JUnit 4), with or without a reason, on a method or a class, also fully qualified; any annotation with that simple name, whichever package it comes from                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | the conditional annotations (`@DisabledOnOs`, `@DisabledIf…`, `@EnabledIf…`, `@EnabledOnJre`), as the ESLint rule allows `skipIf(<condition>)`; `Assumptions.assumeTrue(<condition>)`                                                                                                                       | an annotation of one's own meta-annotated with `@Disabled`; `assumeTrue(false)`; TestNG's `@Test(enabled = false)`; config: Surefire `<excludes>`, `junit.jupiter.conditions.deactivate`                                                                             |
+| Java     | `java/no-flake-workarounds/retried`   | `@RetryingTest` (JUnit Pioneer) and `@RepeatedIfExceptionsTest` (rerunner-jupiter), also fully qualified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `@RepeatedTest` (every repetition must pass, so it surfaces a flaky test instead of hiding it)                                                                                                                                                                                                              | Surefire's `rerunFailingTestsCount` and Gradle's test-retry plugin (`pom.xml`, `build.gradle(.kts)`: protected paths of `aletha init`); TestNG's `retryAnalyzer`; an own retry extension                                                                             |
 
 ## Packaging
 

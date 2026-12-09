@@ -19,11 +19,16 @@ const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BUNDLE = ".aletha/evidence/1/evidence.json";
 
 // Inherited GIT_* variables (a calling hook's GIT_DIR) would point git at this repo, and inside
-// GitHub Actions GITHUB_HEAD_REF names this ticket's branch, not the temp repo's.
+// GitHub Actions GITHUB_HEAD_REF names this ticket's branch, not the temp repo's. An inherited
+// ALETHA_* variable (a proof run's marker, the gate's judge) would make `check` pass unread.
 const ENV = {
   ...Object.fromEntries(
     Object.entries(process.env).filter(
-      ([key]) => !key.startsWith("GIT_") && key !== "GITHUB_HEAD_REF" && key !== "GITHUB_ACTIONS",
+      ([key]) =>
+        !key.startsWith("GIT_") &&
+        !key.startsWith("ALETHA_") &&
+        key !== "GITHUB_HEAD_REF" &&
+        key !== "GITHUB_ACTIONS",
     ),
   ),
   GIT_AUTHOR_NAME: "aletha-test",
@@ -353,6 +358,41 @@ describe("aletha evidence run", () => {
     expect(error).toContain("  .aletha/evidence/1/usage.jsonl: unexpected entry; ");
     expect(error).not.toContain("EISDIR");
   });
+
+  it("refuses a stray entry at the evidence root in run, rerun --check and check", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    writeFileSync(join(repo, ".aletha/evidence/evil.mjs"), "export default 1;\n");
+    writeFileSync(join(repo, ".aletha/evidence/.DS_Store"), "");
+    mkdirSync(join(repo, ".aletha/evidence/media"));
+    for (const args of [["run", "P2", "claim", "--", "true"], ["rerun", "--check"], ["check"]]) {
+      const { code, out } = evidence(repo, args);
+      expect(code, args.join(" ")).toBe(1);
+      expect(out).toContain(
+        [
+          `evidence ${args[0] ?? ""}: the evidence bundle is invalid:`,
+          "  .aletha/evidence/.DS_Store: unexpected file; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm .aletha/evidence/.DS_Store",
+          "  .aletha/evidence/evil.mjs: unexpected file; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm .aletha/evidence/evil.mjs",
+          "  .aletha/evidence/media: unexpected directory; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm -r .aletha/evidence/media",
+        ].join("\n"),
+      );
+    }
+    rmSync(join(repo, ".aletha/evidence/evil.mjs"));
+    rmSync(join(repo, ".aletha/evidence/.DS_Store"));
+    rmSync(join(repo, ".aletha/evidence/media"), { recursive: true });
+    expect(runs(repo).map((r) => r.id)).toEqual(["P1"]);
+    expect(evidence(repo, ["check"]).code).toBe(0);
+  });
+
+  it("refuses a stray entry at the evidence root even before the first run", () => {
+    const repo = tempRepo();
+    mkdirSync(join(repo, ".aletha/evidence"));
+    writeFileSync(join(repo, ".aletha/evidence/evil.mjs"), "export default 1;\n");
+    const { code, out } = evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    expect(code).toBe(1);
+    expect(out).toContain("  .aletha/evidence/evil.mjs: unexpected file; ");
+    expect(existsSync(join(repo, BUNDLE))).toBe(false);
+  });
 });
 
 describe("aletha evidence rerun", () => {
@@ -504,6 +544,108 @@ describe("aletha evidence summary", () => {
     for (const id of ["P1", "P2", "P10"]) {
       expect(out).toContain(`<details><summary><code>${id}</code> transcript</summary>`);
     }
+  });
+});
+
+/** This repo's policy with `branchPrefix` `agent/` and `base` set, or without `base` when null. */
+function policyWithBase(base: string | null): string {
+  const policy = JSON.parse(policyWith("agent/")) as Record<string, unknown>;
+  if (base === null) delete policy.base;
+  else policy.base = base;
+  return `${JSON.stringify(policy, null, 2)}\n`;
+}
+
+/**
+ * A throwaway repo without a remote: one committed source file and a policy whose `base` is
+ * `base` (none when null) on `trunk`, then `agent/1-probe` checked out with one more commit.
+ */
+function trunkRepo(base: string | null): string {
+  const dir = mkdtempSync(join(tmpdir(), "aletha-evidence-trunk-"));
+  repos.push(dir);
+  mkdirSync(join(dir, "src"));
+  writeFileSync(join(dir, "src/app.js"), "export const answer = 42;\n");
+  mkdirSync(join(dir, ".aletha"));
+  writeFileSync(join(dir, ".aletha/policy.json"), policyWithBase(base));
+  git(dir, "init", "-q", "-b", "trunk");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "base");
+  git(dir, "switch", "-q", "-c", "agent/1-probe");
+  writeFileSync(join(dir, "src/app.js"), "export const answer = 43;\n");
+  git(dir, "commit", "-qam", "branch");
+  return dir;
+}
+
+describe("policy base", () => {
+  it("records a proof against refs/heads/trunk without a remote and judges it current", () => {
+    const repo = trunkRepo("refs/heads/trunk");
+    const run = evidence(repo, ["run", "P1", "true succeeds", "--", "true"]);
+    expect(run).toEqual({ code: 0, out: "✔ P1 exit 0 → .aletha/evidence/1/P1.txt\n" });
+    expect(evidence(repo, ["check"])).toEqual({ code: 0, out: "evidence ok: 1 run(s) of #1\n" });
+    const rerun = evidence(repo, ["rerun", "--check"]);
+    expect(rerun).toEqual({
+      code: 0,
+      out: "✔ P1 exit 0 → .aletha/evidence/1/P1.txt\nevidence: 1 proofs pass, 0 fail\n",
+    });
+    // The branch moves on: the run recorded against trunk's merge base is stale now.
+    writeFileSync(join(repo, "src/app.js"), "export const answer = 44;\n");
+    const stale = evidence(repo, ["check"]);
+    expect(stale.code).toBe(1);
+    expect(stale.out).toContain("P1");
+  });
+
+  it("measures evidence check under the gate against the judge's base, not the tree's", () => {
+    const repo = trunkRepo("refs/heads/trunk");
+    expect(evidence(repo, ["run", "P1", "claim", "--", "true"]).code).toBe(0);
+    // trunk moves to `judged`: the tree's own base is gone, the judge names the new one.
+    git(repo, "branch", "-m", "trunk", "judged");
+    const judge = mkdtempSync(join(tmpdir(), "aletha-evidence-judge-"));
+    repos.push(judge);
+    mkdirSync(join(judge, ".aletha"));
+    writeFileSync(join(judge, ".aletha/policy.json"), policyWithBase("refs/heads/judged"));
+    const own = evidence(repo, ["check"]);
+    expect(own.code).toBe(1);
+    expect(own.out).toContain("merge base with refs/heads/trunk, which cannot be found");
+    expect(evidence(repo, ["check"], { ...ENV, ALETHA_GATE_JUDGE: judge })).toEqual({
+      code: 0,
+      out: "evidence ok: 1 run(s) of #1\n",
+    });
+  });
+});
+
+describe("base ref cannot be found", () => {
+  it("names refs/remotes/origin/main and its fetch without a base in the policy", () => {
+    const repo = trunkRepo("refs/heads/trunk");
+    expect(evidence(repo, ["run", "P1", "claim", "--", "true"]).code).toBe(0);
+    writeFileSync(join(repo, ".aletha/policy.json"), policyWithBase(null));
+    for (const args of [["run", "P2", "claim", "--", "true"], ["rerun", "--check"], ["check"]]) {
+      const { code, out } = evidence(repo, args);
+      expect(code, args.join(" ")).toBe(1);
+      expect(out, args.join(" ")).toMatch(
+        /^evidence (run|rerun|check): changeHash is keyed to the branch's change against its merge base with refs\/remotes\/origin\/main, which cannot be found: .*; fetch it: git fetch origin main\n$/,
+      );
+    }
+  });
+
+  it("names the policy's base and the policy when that ref does not exist", () => {
+    const repo = trunkRepo("refs/heads/release");
+    const before = readFileSync(join(repo, "src/app.js"), "utf8");
+    const { code, out } = evidence(repo, ["run", "P1", "claim", "--", "touch src/ran"]);
+    expect(code).toBe(1);
+    expect(out).toMatch(
+      /^evidence run: changeHash is keyed to the branch's change against its merge base with refs\/heads\/release, which cannot be found: .*; create it, or name another ref as base in \.aletha\/policy\.json\n$/,
+    );
+    expect(existsSync(join(repo, "src/ran"))).toBe(false);
+    expect(existsSync(join(repo, BUNDLE))).toBe(false);
+    expect(readFileSync(join(repo, "src/app.js"), "utf8")).toBe(before);
+  });
+
+  it("names git fetch with the remote and branch of another remote-tracking base", () => {
+    const repo = trunkRepo("refs/remotes/upstream/develop");
+    const { code, out } = evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    expect(code).toBe(1);
+    expect(out).toMatch(
+      /merge base with refs\/remotes\/upstream\/develop, .*; fetch it: git fetch upstream develop\n$/,
+    );
   });
 });
 

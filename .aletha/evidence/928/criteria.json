@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 928,
+  "hash": "d3c12b19c24cef468ebbe996032fbe321abebbb16b0295b04415a9cb41cb37c0",
+  "criteria": "- [ ] **P1** The default output folder is under the local folder and the printed path starts with `.aletha/.cache/drive/`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify -t \"local folder\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The feature is driven, the local case included: `node .agents/skills/verify-aletha/scripts/drive.mjs drive-web` exits 0 and its output matches `^drive drive-web: ok$`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

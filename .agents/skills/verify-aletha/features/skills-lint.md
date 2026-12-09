@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/skill*"
   - "packages/cli/src/skills/**"
   - "fixtures/skills/**"
-last_verified: 2026-12-03
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -22,6 +22,12 @@ status: verified
   `gate run --root` the judged folder's skills are linted, also when it is a plain folder inside
   another repository. A `--root` that is no folder is refused
   (`cannot read --root <dir>: no such folder`). Without `--root` nothing changes.
+- Local mode (#927): without a directory and without `--root`, in a work tree whose state root is
+  its local folder (`docs/architecture/local-mode.md`), the local folder's `.agents/skills` is
+  linted, from anywhere in the work tree. Paths are printed absolute, and a skill or link that
+  leads out of the local folder is refused as one out of the repository. A relative
+  `ALETHA_HOME` there is refused with its line. A directory argument, `--root`, and a work tree
+  that holds `.aletha/policy.json` behave as before.
 - Rules, in the words of Stage 0's former check, which the gate row keeps since #599 as the
   built-in `aletha/skills`: a folder holds `SKILL.md`; its
   frontmatter has a `name` that is lowercase kebab-case, at most 64 characters and equal to the

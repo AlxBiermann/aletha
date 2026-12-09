@@ -174,6 +174,17 @@ status: verified
   a change to the protected `.importlinter`. Contracts in `pyproject.toml`
   (`[tool.importlinter]`) or `setup.cfg` are not seen by names and get no row. `init` leaves
   `.importlinter` as it was.
+- A Go root (`go.mod` or `go.work`) with `.golangci.yml`, `.golangci.yaml`, `.golangci.toml` or
+  `.golangci.json` at the root gets a `depguard` row (#824), phase `exec` (the config can load
+  `goplugin` custom linters), right after
+  `go-test`: the module's packages as the golangci-lint step lists them, then
+  `go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages`,
+  with the depguard rules of the repository's own config. Its `fix` names the pinned install
+  (``install golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>` (pinned in `go.mod` and `go.sum`)``),
+  that a crossing import is fixed at the import, that a config without depguard rules gets
+  depguard's default rule `Main` (the standard library alone) until the boundaries are declared
+  under `linters.settings.depguard.rules`, and that a changed rule is a change to the protected
+  config. A golangci-lint config without Go gets no row. `init` leaves the config as it was.
 - A folder with no manifest at all is refused with the detection's line, which names every
   manifest init sets up:
   `init: no manifest init knows at the root: init reads package.json, pom.xml, …; run it in the folder that holds one`.
@@ -283,7 +294,7 @@ starting with the golangci-lint step above, judging `.aletha/.cache/ratchet-gola
 admitting only on `.aletha/ratchet go.mod go.sum`, without `edit`, and its fix and the baseline
 next step naming the `go get -tool` install. The drive installs no Go;
 `packages/cli/src/init/lint-presets.test.ts` judges logs golangci-lint wrote
-(`fixtures/sarif/golangci-lint/`). Between the mixed Python root and the Go roots, four roots
+(`fixtures/sarif/golangci-lint/`). Between the mixed Python root and the Go roots, six roots
 with the harness codex: a uv root with `.mypy.ini` (rows `pytest=uv run pytest`,
 `mypy=uv run --no-sync mypy --no-incremental .`, `ratchet (static)`), a pip root with
 `requirements.txt`, `mypy.ini` and `.importlinter` (`pytest=python -m pytest`,
@@ -292,10 +303,14 @@ with the harness codex: a uv root with `.mypy.ini` (rows `pytest=uv run pytest`,
 `ratchet (static)`), a Poetry
 root with `.importlinter` (`pytest=poetry run pytest`,
 `import-linter=poetry run lint-imports --config .importlinter --no-cache`, `ratchet (static)`),
-each `mypy` and `import-linter` row without `phase` and its fix naming the install, and a uv root
+each `mypy` and `import-linter` row without `phase` and its fix naming the install, a uv root
 whose `pyproject.toml` holds only `[tool.mypy]` and `[tool.importlinter]` (`pytest=uv run pytest`,
-`ratchet (static)`, no `mypy`, no `import-linter`). The drive installs neither mypy nor
-import-linter.
+`ratchet (static)`, no `mypy`, no `import-linter`), a Go root with `go.mod` and `.golangci.yml`
+(`go-test=go test ./...`,
+`depguard=packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --enable-only depguard --issues-exit-code 1 $packages`,
+`ratchet (static)`), its `depguard` row without `phase` and its fix naming the `go get -tool`
+install, and a uv root with `.golangci.yml` (`pytest=uv run pytest`, `ratchet (static)`, no
+`depguard`). The drive installs neither mypy, import-linter nor Go.
 
 ## Gotchas
 

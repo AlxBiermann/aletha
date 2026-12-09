@@ -229,7 +229,7 @@ describe("evidence page: refusals write no page and remove an earlier one", () =
 
   it("refuses a stored path inside the evidence folder", () => {
     const repo = tempRepo();
-    const path = put(repo, ".aletha/evidence/media/home.png", PNG);
+    const path = put(repo, ".aletha/evidence/2/home.png", PNG);
     seed(repo, { P1: [{ kind: "screenshot", path }] });
     expect(expectRefusal(repo)).toBe(
       `evidence page: P1 screenshot ${path} resolves inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder, then register it again (aletha evidence artifacts <P-id>)\n`,

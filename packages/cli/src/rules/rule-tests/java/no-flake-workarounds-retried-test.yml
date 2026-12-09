@@ -1,0 +1,45 @@
+id: java/no-flake-workarounds/retried
+valid:
+  - |
+    class ATest {
+      @RepeatedTest(3)
+      void everyRepetitionMustPass() {}
+    }
+  - |
+    class ATest {
+      @Test
+      @Timeout(5)
+      void bounded() {}
+    }
+  - |
+    class A {
+      void retryingTest() { new RetryingTest(); }
+    }
+invalid:
+  - |
+    import org.junitpioneer.jupiter.RetryingTest;
+    class ATest {
+      @RetryingTest(3)
+      void flaky() {}
+    }
+  - |
+    class ATest {
+      @RetryingTest(maxAttempts = 5, minSuccess = 2)
+      void flaky() {}
+    }
+  - |
+    class ATest {
+      @org.junitpioneer.jupiter.RetryingTest(3)
+      void flaky() {}
+    }
+  - |
+    import io.github.artsok.RepeatedIfExceptionsTest;
+    class ATest {
+      @RepeatedIfExceptionsTest(repeats = 3)
+      void flaky() {}
+    }
+  - |
+    class ATest {
+      @io.github.artsok.RepeatedIfExceptionsTest
+      void flaky() {}
+    }

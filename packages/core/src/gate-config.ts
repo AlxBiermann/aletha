@@ -15,8 +15,9 @@ export const DEFAULT_BUDGET_SECONDS = 120;
 const FILES_PLACEHOLDER = "{files}";
 
 /**
- * The ref `--changed` measures from and `aletha/map-drift` compares with when neither `--base`
- * nor the check's `base` names one; a full ref, so no tag shadows it (Stage 0's `BASE_REF`).
+ * The ref `--changed` measures from and `aletha/map-drift` compares with when neither `--base`,
+ * the check's `base` nor the judge's policy (`base`) names one; a full ref, so no tag shadows it
+ * (Stage 0's `BASE_REF`).
  */
 export const DEFAULT_BASE = "refs/remotes/origin/main";
 
@@ -399,6 +400,11 @@ export interface PlanContext {
   readonly cli?: readonly string[] | undefined;
   /** The run's `--base`, which overrides an `aletha/map-drift` check's `base`. */
   readonly base?: string | undefined;
+  /**
+   * The judge's policy `base`, the drift base when neither `base` nor the check's names one;
+   * absent: `DEFAULT_BASE`.
+   */
+  readonly defaultBase?: string | undefined;
 }
 
 /** A word as one `/bin/sh` word: single-quoted, a `'` inside written `'\''`. */
@@ -414,14 +420,14 @@ function shellQuoteFile(file: string): string {
 /**
  * The plan of a built-in: the running CLI (`cli`) with the built-in's arguments, shell-quoted; it
  * runs in full whatever changed. The drift base is `base` (`--base`), else the check's, else
- * `DEFAULT_BASE`.
+ * `defaultBase` (the judge's policy), else `DEFAULT_BASE`.
  */
-function planBuiltin(check: BuiltinCheck, { cli, base }: PlanContext): CheckPlan {
+function planBuiltin(check: BuiltinCheck, { cli, base, defaultBase }: PlanContext): CheckPlan {
   if (cli === undefined || cli.length === 0) {
     throw new TypeError(`planCheck: built-in check ${check.id} needs context.cli`);
   }
   const builtin: Builtin = BUILTINS[check.use];
-  const args = builtin.args(check, base ?? check.base ?? DEFAULT_BASE);
+  const args = builtin.args(check, base ?? check.base ?? defaultBase ?? DEFAULT_BASE);
   const name = `aletha ${args.slice(0, 2).join(" ")}`;
   const missing = `${name} exited 0 without its result line (${builtin.resultLine.source})`;
   return {
