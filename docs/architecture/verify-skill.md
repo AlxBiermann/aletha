@@ -384,7 +384,11 @@ folder is claimed with one `mkdir`, so an existing folder, file or link of that 
 (`… already exists; nothing written (…)`, exit 1) and left as it is, and a copy that fails removes
 the folder again. The template is read next to the module's source (`import.meta.dirname`); a
 build without it, such as the bundle under `tools/vendor/`, refuses naming the missing folder
-(#30 ships templates in a build). `installGenerator(root)` is the function `aletha init` (#24)
+(#30 ships templates in a build). The files it writes are the template's and, as
+`references/<id>.md`, the reference of each verifier package the CLI bundles
+(`cli/src/verify-skill/verifiers.ts`, #879), refused all or nothing when `verifierReferences`
+reports a problem; `generatorTemplate()` lists the same files for `aletha init` and
+`aletha update`. `installGenerator(root)` is the function `aletha init` (#24)
 calls. The installed skill is an ordinary skill of the user's repository: `aletha skills lint`
 checks it, and `aletha verify lint` does not, since it is no `verify-<app>` skill.
 
