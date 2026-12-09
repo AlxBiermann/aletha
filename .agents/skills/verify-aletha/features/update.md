@@ -2,7 +2,7 @@
 covers:
   - "packages/cli/src/init/update/**"
   - "packages/cli/src/init/setup/render.ts"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -36,7 +36,12 @@ status: verified
   `update: .aletha/installed.json: ` and the issue, exit 1.
 - The paths, in `init`'s report order: each file of the generator skill's template, each wired
   harness's hook file, `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`
-  (with `package.json`), `.github/workflows/aletha.yml` (with CI `github-actions`), `AGENTS.md`.
+  (with `package.json`), each detected build tool's lint preset config (`.aletha/ratchet/ruff.toml`
+  on a uv, Poetry or pip root without rival lockfiles, #802), `.github/workflows/aletha.yml` (with
+  CI `github-actions`), `AGENTS.md`. On a Python root the rendered `.aletha/gate.json` holds the
+  `ratchet` row with the ruff step and `AGENTS.md` names its `update` and `admit` commands, so on a
+  root `init` set up before #802 both are behind and `.aletha/ratchet/ruff.toml` is
+  `will be created`.
   One line each: `current`, `will be replaced`, `changed locally`, `deleted locally` or
   `will be created`, a colon and the path. A templated file's state is core's `fileState` with the
   SHA-256 of the file and of the rendering; a hook file is `current` when `init`'s merge leaves it,
@@ -44,7 +49,7 @@ status: verified
 - A symlink at `AGENTS.md`, and anything below the generator skill's folder while that is a real
   folder (a folder at `SKILL.md`'s path, a symlinked `references`), which `init` keeps, is
   `changed locally` and not behind. A symlink or folder where `init` refuses one (a hook file,
-  the policy, the gate config, the ratchet config, the workflow, a folder at `AGENTS.md`, a
+  the policy, the gate config, the ratchet configs, the workflow, a folder at `AGENTS.md`, a
   symlink in place of the skill's folder or above it) refuses the run with `update: ` and the
   path's problem, as does a hook file `init` cannot merge.
 - Each `verify-*` skill folder gets a `not updated:` line: it was written by the

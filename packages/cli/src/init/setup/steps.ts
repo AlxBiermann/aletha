@@ -1,10 +1,11 @@
 import { STOP_HOOK_HARNESSES, hasEditHook, ratchetCommands, stopHookPath } from "@aletha/core";
+import type { LintPreset } from "@aletha/core";
 import { agentsSection, agentsTextInput } from "./agents-text.ts";
 import { inspect, subfolders } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
 import { CLAUDE_SKILLS_PATH, GENERATOR_PATH, wiresEditHook } from "./plan.ts";
 import type { Action, Note } from "./plan.ts";
-import { AGENTS_PATH, PLUGIN } from "./render.ts";
+import { AGENTS_PATH, PLUGIN, lintPresets } from "./render.ts";
 
 export const SKILLS = ".agents/skills";
 const BASELINE = ".aletha/baseline.json";
@@ -28,19 +29,29 @@ function quote(word: string): string {
   return `'${word.replaceAll("'", "'\\''")}'`;
 }
 
+/** What the user installs for the ratchet: ESLint and the plugin with `package.json`, each preset's linter. */
+function linterInstalls({ javascript }: InitInputs, presets: readonly LintPreset[]): string[] {
+  if (javascript === null) return presets.map(({ install }) => install);
+  const packages = ["eslint", PLUGIN, ...(javascript.typescript ? ["typescript-eslint"] : [])];
+  return [`${packages.join(", ")} as dev dependencies`, ...presets.map(({ install }) => install)];
+}
+
 /**
- * Baseline mode needs ESLint and the plugin, which `init` does not install, and the first baseline.
- * A root without `package.json` has no ratchet, so no such step.
+ * Baseline mode needs the ratchet's linters, which `init` does not install (`linterInstalls`),
+ * and the first baseline. A root without `package.json` and without a lint preset has no
+ * ratchet, so no such step.
  */
 function baselineStep({ root, inputs }: StepsInput): Step[] {
   const { cli, javascript } = inputs;
-  if (javascript === null || inspect(root, BASELINE).kind !== "absent") return [];
-  const { eslint, typescript } = javascript;
-  const packages = ["eslint", PLUGIN, ...(typescript ? ["typescript-eslint"] : [])];
+  const presets = lintPresets(inputs);
+  const none = javascript === null && presets.length === 0;
+  if (none || inspect(root, BASELINE).kind !== "absent") return [];
+  const eslint = javascript === null ? {} : { eslint: javascript.eslint };
+  const sarifSteps = presets.map(({ step }) => step);
   return [
     [
-      `Install ${packages.join(", ")} as dev dependencies (init changes no manifest), then create the baseline and commit ${BASELINE}:`,
-      ratchetCommands({ cli, eslint }).init,
+      `Install ${linterInstalls(inputs, presets).join(" and ")} (init changes no manifest), then create the baseline and commit ${BASELINE}:`,
+      ratchetCommands({ cli, ...eslint, sarifSteps }).init,
     ],
   ];
 }
@@ -110,7 +121,7 @@ function noteSteps({ inputs, notes }: StepsInput): Step[] {
     steps.push([
       `${AGENTS_PATH} is yours and was not touched. Add this to it:`,
       "",
-      ...agentsSection(agentsTextInput(inputs)),
+      ...agentsSection(agentsTextInput({ ...inputs, presets: lintPresets(inputs) })),
       "",
     ]);
   }
@@ -135,9 +146,10 @@ function commitStep({ actions }: StepsInput): Step[] {
   ];
 }
 
+/** The gate step; `ratchet` is red too where init planned it: with `package.json` or a lint preset. */
 function gateStep({ inputs }: StepsInput): Step {
   const red =
-    inputs.javascript === null
+    inputs.javascript === null && lintPresets(inputs).length === 0
       ? "Until the verify skill exists, feature-map and map-drift are red"
       : "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red";
   return [`Run the gate. ${red}, each with its fix:`, `${inputs.cli} gate run`];

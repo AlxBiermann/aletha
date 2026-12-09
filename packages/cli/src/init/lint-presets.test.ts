@@ -1,0 +1,77 @@
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { LINT_PRESET_ROWS } from "@aletha/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../testing/index.ts";
+
+/**
+ * The logs ruff 0.17.6 wrote with the preset's config for `probe.py` (`base.sarif`) and for
+ * `probe-grown.py` in its place (`grown.sarif`), run in `PROBE` as the step runs it:
+ * `ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif
+ * --output-file <log> --exit-zero .`, then laid out by Prettier (the JSON is unchanged). Ruff
+ * writes absolute `file:` URIs, so each test moves them from `PROBE` to its own folder, where the
+ * ratchet reads them as repository paths.
+ */
+const FIXTURES = resolve(import.meta.dirname, "../../../../fixtures/sarif/ruff");
+const PROBE = "file:///private/tmp/aletha-ruff-probe/";
+const BASELINE = "baseline.json";
+
+const temps: string[] = [];
+afterEach(() => {
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A fresh folder holding `probe.py` and each log, its URIs moved below the folder. */
+function workspace(): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-ruff-preset-")));
+  temps.push(dir);
+  copyFileSync(join(FIXTURES, "probe.py"), join(dir, "probe.py"));
+  for (const log of ["base.sarif", "grown.sarif"]) {
+    const text = readFileSync(join(FIXTURES, log), "utf8");
+    expect(text).toContain(PROBE);
+    writeFileSync(join(dir, log), text.replaceAll(PROBE, `${pathToFileURL(dir).href}/`));
+  }
+  return dir;
+}
+
+function ratchet(cwd: string, ...args: string[]) {
+  const result = runCli(["ratchet", ...args, "--baseline", BASELINE], { cwd });
+  return { code: result.status, out: result.stdout + result.stderr };
+}
+
+describe("the ruff preset in the ratchet", () => {
+  it("judges the log ruff writes for the preset: four rules counted, one more finding red", () => {
+    expect(readFileSync(join(FIXTURES, "ruff.toml"), "utf8")).toBe(
+      LINT_PRESET_ROWS.uv?.config.text,
+    );
+    const dir = workspace();
+    expect(ratchet(dir, "update", "--init", "--sarif", "base.sarif").code).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, BASELINE), "utf8"))).toMatchObject({
+      counts: {
+        "probe.py": {
+          "ruff/complex-structure": 1,
+          "ruff/too-many-arguments": 1,
+          "ruff/too-many-nested-blocks": 1,
+          "ruff/too-many-statements": 1,
+        },
+      },
+    });
+    expect(ratchet(dir, "check", "--sarif", "base.sarif").code).toBe(0);
+    // probe-grown.py adds a function with five parameters under `# noqa: PLR0913`.
+    const grown = ratchet(dir, "check", "--sarif", "grown.sarif");
+    expect(grown.code).toBe(1);
+    expect(grown.out).toContain("probe.py: ruff/too-many-arguments 2 > 1 allowed\n");
+    expect(grown.out).toContain(
+      "  probe.py:106:5 Too many arguments in function definition (5 > 4)\n",
+    );
+  });
+});

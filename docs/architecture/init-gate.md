@@ -6,16 +6,16 @@ PRD J1 step 5: the guardrail presets start in baseline mode. New code must satis
 
 The planners take plain values, not the detection result, so they do not depend on the detection module. The wiring joins the two:
 
-| Planner input | From the detection (`init-detect.ts`)                                                                                                                                                                            |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts`     | `{ names, run }`: the keys of `scripts` in the root `package.json` and `PACKAGE_MANAGERS[packageManager.value].run`, for example `pnpm run`; optional: without it (a root without `package.json`) no script rows |
-| `cli`         | `<exec> aletha` with `PACKAGE_MANAGERS[…].exec`, for example `pnpm exec aletha`; without `package.json` the running CLI's npm release, `npx --yes aletha@<version>`; `--cli` wins on every root                  |
-| `eslint`      | `<exec> eslint`; optional: without it the plan has no ESLint in its `ratchet` row, and without a `static` SARIF step either no `ratchet` row                                                                     |
-| `buildChecks` | the `check` of each detected build tool not marked `rival`, by name                                                                                                                                              |
-| `sarifSteps`  | none yet: the CLI passes no steps until the first stack's lint preset (Python, #683) adds its table and the wiring ([SARIF steps](#sarif-steps))                                                                 |
-| `presets`     | `presetsForStack(stack.value)`                                                                                                                                                                                   |
-| `typescript`  | `typescript.value`; `false` without `package.json`                                                                                                                                                               |
-| `plugin`      | `eslint-plugin-aletha`                                                                                                                                                                                           |
+| Planner input | From the detection (`init-detect.ts`)                                                                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `scripts`     | `{ names, run }`: the keys of `scripts` in the root `package.json` and `PACKAGE_MANAGERS[packageManager.value].run`, for example `pnpm run`; optional: without it (a root without `package.json`) no script rows               |
+| `cli`         | `<exec> aletha` with `PACKAGE_MANAGERS[…].exec`, for example `pnpm exec aletha`; without `package.json` the running CLI's npm release, `npx --yes aletha@<version>`; `--cli` wins on every root                                |
+| `eslint`      | `<exec> eslint`; optional: without it the plan has no ESLint in its `ratchet` row, and without a `static` SARIF step either no `ratchet` row                                                                                   |
+| `buildChecks` | the `check` of each detected build tool not marked `rival`, by name                                                                                                                                                            |
+| `sarifSteps`  | the `step` of each detected build tool's lint preset (`LINT_PRESET_ROWS`) not marked `rival`, in the detection's order ([Lint presets of the build tools](#lint-presets-of-the-build-tools)); none for a tool without a preset |
+| `presets`     | `presetsForStack(stack.value)`                                                                                                                                                                                                 |
+| `typescript`  | `typescript.value`; `false` without `package.json`                                                                                                                                                                             |
+| `plugin`      | `eslint-plugin-aletha`                                                                                                                                                                                                         |
 
 `scripts.run`, `cli`, `eslint` and `plugin` are each one line and not blank; anything else is refused with an `InitGateError` that names the key. Each of `buildChecks` is `{ id, run }`: an `id` or `run` that is blank or more than one line is refused as `buildChecks.<index>.id` or `.run`, an `id` that is not kebab-case (the rule `parseGateConfig` holds every id to, `CHECK_ID`) as `buildChecks.<index>.id: expected a kebab-case id (a-z, 0-9, -)`, and an `id` that repeats a script row's, a built-in's, `ratchet`, `ratchet-exec` or an earlier build row's as `buildChecks.<index>.id: "<id>" repeats the id of another row`. The refusals of `sarifSteps` are in [SARIF steps](#sarif-steps). `presetsForStack` maps `vite-react` and `next` to `react`, `electron` to `electron`, and every other stack to no preset on top of `node`. `ratchetEslintConfig` refuses a preset other than `react` and `electron` by name.
 
@@ -61,11 +61,47 @@ Refused, with one `InitGateError` line per problem keyed `sarifSteps.<index>.<ke
 
 The built-ins' default `fix` texts are written for this repository (they name the `verify-aletha` skill and the `correct` skill). An adopter has neither, so `corrections`, `feature-map` and `map-drift` carry their own `fix`: `corrections` names the missing file and `<cli> correct add`, `feature-map` and `map-drift` say that a repository without a `verify-<app>` skill runs the `create-verification-skill` skill in its harness, and `map-drift` names `<cli> verify drive <feature> --record`. The default of `skills` fits any repository and stays.
 
+## Lint presets of the build tools
+
+`LINT_PRESET_ROWS` in `packages/core/src/lint-preset-rows.ts` (exported from `@aletha/core`) holds one row per build tool of `BUILD_TOOLS` that has a lint preset, typed `Partial<Record<BuildToolName, LintPreset>>`, so a tool without a row gets no step. A row is `{ step, config, install }`: the [SARIF step](#sarif-steps), the linter config `init` writes (`path` under `.aletha/ratchet/`, `text`), and how the repository adds the linter as a development dependency, which the baseline next step names (`init` installs nothing). A later stack's preset adds its row here, and its test case to `packages/core/src/lint-preset-rows.test.ts` and `packages/cli/src/init/lint-presets.test.ts`.
+
+The wiring (`packages/cli/src/init/setup/render.ts`, `lintPresets`) takes the rows of the detected build tools not marked `rival`: their steps go into `sarifSteps`, their configs are rendered after `eslint.config.ratchet.mjs` (also on a root without `package.json`), kept when they exist and recorded in `.aletha/installed.json` like the ESLint config, which `aletha update` compares the same way. The baseline next step names the linter's install before the command that creates the baseline, and the `AGENTS.md` text names the `update` and `admit` commands with every step and the paths whose change admits a new rule.
+
+| Build tool | Config                      | `run` (each then `check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file {reports}ruff.sarif --exit-zero .`) | Admission                            | Install                             | Phase    |
+| ---------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ | ----------------------------------- | -------- |
+| `uv`       | `.aletha/ratchet/ruff.toml` | `uv run --no-sync ruff`                                                                                                                          | `pyproject.toml`, `uv.lock`          | `uv add --dev ruff`                 | `static` |
+| `poetry`   | `.aletha/ratchet/ruff.toml` | `poetry run ruff`                                                                                                                                | `pyproject.toml`, `poetry.lock`      | `poetry add --group dev ruff`       | `static` |
+| `pip`      | `.aletha/ratchet/ruff.toml` | `python -I -m ruff`                                                                                                                              | `pyproject.toml`, `requirements.txt` | a line `ruff` in `requirements.txt` | `static` |
+
+Each threshold of [ratchet.md](ratchet.md) and the rule that holds it:
+
+| Threshold                   | ruff                                                                                                                         |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `complexity` 10             | `C901` (`complex-structure`), `lint.mccabe.max-complexity = 10`                                                              |
+| `max-params` 4              | `PLR0913` (`too-many-arguments`), `lint.pylint.max-args = 4`; `self` and `cls` do not count                                  |
+| `max-depth` 3               | `PLR1702` (`too-many-nested-blocks`), `lint.pylint.max-nested-blocks = 3`; a preview rule                                    |
+| `max-lines-per-function` 60 | gap: ruff counts statements, not lines; `PLR0915` (`too-many-statements`), `lint.pylint.max-statements = 60`, is the nearest |
+| `max-lines` 400             | gap: ruff has no rule for a file's length                                                                                    |
+
+What the ruff row relies on, checked with ruff 0.17.6 (<https://docs.astral.sh/ruff/configuration/>):
+
+- The config selects the four rules by code and nothing else. `PLR1702` needs `preview = true`; `explicit-preview-rules = true` keeps preview from turning on any other rule.
+- `--config <file>` replaces every config ruff would discover (a `[tool.ruff]` in `pyproject.toml`, a `ruff.toml` in a subfolder, their `exclude` and `ignore`), and resolves the file's relative paths from the working directory, the root. Ruff's default excludes (`.venv`, `node_modules`, `build`, `dist`, …) and `.gitignore` still apply.
+- `--ignore-noqa`: a `# noqa: …`, `# ruff: noqa` or `# ruff: ignore[…]` comment hides no finding, as `noInlineConfig` does for ESLint.
+- `--exit-zero`: findings exit 0, the ratchet judges them; a config ruff cannot read and a ruff that is not installed (`uv run --no-sync` and `poetry run` find no `ruff`, `python -m ruff` finds no module) exit non-zero and end the row red. The command never builds or installs the project: `--no-sync` keeps `uv run` from syncing it, and `-I` keeps `python` from importing from the root.
+- The SARIF log passes `parseSarifResults`; ruff 0.16 and later write the rule's name as `ruleId`, so the counts read `ruff/complex-structure`, `ruff/too-many-arguments`, `ruff/too-many-nested-blocks` and `ruff/too-many-statements` (ruff 0.15 and earlier wrote the code, `ruff/C901` and so on). A Python file ruff cannot parse counts as `ruff/invalid-syntax`. `fixtures/sarif/ruff/` holds the logs ruff 0.17.6 wrote for `probe.py` and `probe-grown.py` with the config, and `packages/cli/src/init/lint-presets.test.ts` judges them.
+
+Limits:
+
+- An upgrade of ruff across 0.16 renames the four rule ids: the new names read as new rules, which `admit` takes in on the change that moves the lockfile (an admission path); the old names stay known as cleared.
+- Ruff's messages say what is too large (`Too many arguments in function definition (5 > 4)`), not the fix, unlike the plugin's messages.
+- How ruff reaches the PR workflow's static judge, which runs the `ratchet` row in an environment the install made, is a ticket of its own under #683.
+
 ## Red rows right after `init`
 
 Three rows are red on purpose until the adopter has done what only they can do (PRD J1 step 4: Aletha shows what is missing). Each row's `fix` says what that is:
 
-- `ratchet`: ESLint and the plugin are not installed, and there is no `.aletha/baseline.json` yet. The `fix` names the install and holds the command that creates the baseline.
+- `ratchet`: its linters are not installed (ESLint and the plugin; a lint preset's linter such as ruff), and there is no `.aletha/baseline.json` yet. The `fix` names the install and holds the command that creates the baseline.
 - `feature-map` and `map-drift`: there is no `verify-<app>` skill, so no map file. Both built-ins are green only with at least one map.
 
 ## Baseline mode, step by step

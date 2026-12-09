@@ -1,0 +1,14 @@
+# Written by aletha init: the ratchet's thresholds for ruff. max-statements stands for 60 lines
+# per function (ruff counts statements); ruff has no rule for the 400 lines per file.
+[lint]
+select = ["C901", "PLR0913", "PLR0915", "PLR1702"]
+preview = true
+explicit-preview-rules = true
+
+[lint.mccabe]
+max-complexity = 10
+
+[lint.pylint]
+max-args = 4
+max-nested-blocks = 3
+max-statements = 60
