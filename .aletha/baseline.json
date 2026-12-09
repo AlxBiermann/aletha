@@ -1,27 +1,179 @@
 {
   "schema": 2,
   "counts": {
+    "packages/cli/src/correct/correct.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/cli/src/correct/propose-copy.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/correct/propose-paths.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/correct/propose-run.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
     "packages/cli/src/evidence/args.ts": {
       "complexity": 1
+    },
+    "packages/cli/src/evidence/artifacts.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/cli/src/evidence/page.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/evidence/repo.ts": {
+      "aletha/no-swallowed-catch": 1
     },
     "packages/cli/src/gate/protected-paths.ts": {
       "complexity": 1
     },
+    "packages/cli/src/gate/publish.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/gate/run-edited.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/cli/src/gate/run-result.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/gate/run.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/github/client.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/cli/src/hook/codecs.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/hook/edit.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/hook/index.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/hook/start.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/cli/src/hook/state.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/cli/src/hook/stop.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/cli/src/init/detect.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/init/setup/files.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/metrics/jobs.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
     "packages/cli/src/ratchet/ratchet.ts": {
+      "aletha/no-swallowed-catch": 1,
       "complexity": 1
+    },
+    "packages/cli/src/receipt/crypto.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/skills/lint.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/usage/sessions.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/usage/subagents.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/verify-skill/cleanup.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/cli/src/verify-skill/install.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/verify-skill/record.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/cli/src/verify-skill/target.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/cli/src/verify/attach-wait.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/verify/media-state.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/verify/page.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/verify/perf.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/verify/playwright.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/verify/session-start.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/verify/session.ts": {
+      "aletha/no-swallowed-catch": 1
     },
     "packages/core/src/baseline.ts": {
       "complexity": 1
     },
     "packages/core/src/correction-collect.ts": {
+      "aletha/no-swallowed-catch": 1,
       "complexity": 1,
       "max-depth": 1
+    },
+    "packages/core/src/delos-receipt.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/core/src/electron-boundaries.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/core/src/evidence-rounds.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/core/src/evidence.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/core/src/feature-map-scalar.ts": {
+      "aletha/no-swallowed-catch": 1
     },
     "packages/core/src/feature-map.ts": {
       "complexity": 1
     },
+    "packages/core/src/github-snapshot-api.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/core/src/init-hooks.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/core/src/metrics.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
     "packages/core/src/policy-paths.ts": {
       "complexity": 1
+    },
+    "packages/core/src/sarif.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/core/src/session-start.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/core/src/session-usage.ts": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "packages/core/src/verify-skill-record.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "packages/core/src/verify-skill-run-processes.ts": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "tools/ci/metrics-fetch.mjs": {
+      "aletha/no-swallowed-catch": 1
     },
     "tools/gate/checks/agents-md.mjs": {
       "complexity": 1
@@ -33,6 +185,30 @@
       "complexity": 1,
       "max-depth": 1,
       "max-lines": 1
+    },
+    "tools/hooks/edit.mjs": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "tools/hooks/start.mjs": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "tools/hooks/stop.mjs": {
+      "aletha/no-swallowed-catch": 3
+    },
+    "tools/identity/agent-session.mjs": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "tools/identity/app-token.mjs": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "tools/identity/container.mjs": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "tools/identity/doctor.mjs": {
+      "aletha/no-swallowed-catch": 5
+    },
+    "tools/identity/session-check.mjs": {
+      "aletha/no-swallowed-catch": 1
     },
     "tools/identity/token-file.test.mjs": {
       "aletha/no-imperative-timers": 1
@@ -46,14 +222,33 @@
     "tools/lib/sh.mjs": {
       "complexity": 1
     },
+    "tools/promote.mjs": {
+      "aletha/no-swallowed-catch": 1
+    },
     "tools/review.mjs": {
       "complexity": 2
     },
     "tools/ticket/body.mjs": {
       "complexity": 2
     },
+    "tools/ticket/checks.mjs": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "tools/ticket/commands/ship-merge.mjs": {
+      "aletha/no-swallowed-catch": 1
+    },
+    "tools/ticket/commands/ship.mjs": {
+      "aletha/no-swallowed-catch": 1
+    },
     "tools/ticket/github.mjs": {
+      "aletha/no-swallowed-catch": 1,
       "max-depth": 1
+    },
+    "tools/ticket/keep-current.mjs": {
+      "aletha/no-swallowed-catch": 2
+    },
+    "tools/ticket/tracker/github-project.mjs": {
+      "aletha/no-swallowed-catch": 1
     }
   },
   "values": {
