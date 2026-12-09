@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 823,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The table gives a Go root the golangci-lint step with its command, phase and admission paths",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t 'gives go the golangci-lint step'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/823/P1.txt",
+      "sourceHash": "fa7f0d1c81391607130a36df81e90db603c68b1842d94cd313513a4f99dd2002",
+      "changeHash": "7292005a6cbdaab9a8d6ebd2703b1c3b0efe3da4893c1f136db9c81dd702f8c4"
+    },
+    {
+      "id": "P2",
+      "claim": "The config maps all five thresholds, lifts the issue caps and keeps the standard linters",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t 'writes a golangci-lint config with the thresholds'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/823/P2.txt",
+      "sourceHash": "fa7f0d1c81391607130a36df81e90db603c68b1842d94cd313513a4f99dd2002",
+      "changeHash": "7292005a6cbdaab9a8d6ebd2703b1c3b0efe3da4893c1f136db9c81dd702f8c4"
+    },
+    {
+      "id": "P3",
+      "claim": "The committed log golangci-lint wrote is read per linter, and one more finding in a second log is red",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t 'judges the log golangci-lint writes for the preset'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/823/P3.txt",
+      "sourceHash": "fa7f0d1c81391607130a36df81e90db603c68b1842d94cd313513a4f99dd2002",
+      "changeHash": "7292005a6cbdaab9a8d6ebd2703b1c3b0efe3da4893c1f136db9c81dd702f8c4"
+    },
+    {
+      "id": "P4",
+      "claim": "init on a Go root writes .aletha/ratchet/.golangci.yml and the ratchet row with the step",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'writes the golangci-lint preset on a go root'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/823/P4.txt",
+      "sourceHash": "fa7f0d1c81391607130a36df81e90db603c68b1842d94cd313513a4f99dd2002",
+      "changeHash": "7292005a6cbdaab9a8d6ebd2703b1c3b0efe3da4893c1f136db9c81dd702f8c4"
+    },
+    {
+      "id": "P5",
+      "claim": "The init feature drives a Go root",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/823/P5.txt",
+      "sourceHash": "fa7f0d1c81391607130a36df81e90db603c68b1842d94cd313513a4f99dd2002",
+      "changeHash": "7292005a6cbdaab9a8d6ebd2703b1c3b0efe3da4893c1f136db9c81dd702f8c4"
+    }
+  ]
+}
