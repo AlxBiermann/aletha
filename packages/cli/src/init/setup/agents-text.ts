@@ -1,11 +1,18 @@
 import { RATCHET_ESLINT_CONFIG_PATH, ratchetCommands } from "@aletha/core";
+import type { LintPreset } from "@aletha/core";
 
-/** The ratchet's command lines the text names (`ratchetCommands(…)`). */
+/** The ratchet's command lines the text names (`ratchetCommands(…)`), and what admits a rule. */
 interface RatchetText {
   /** The command that lowers the baseline (`update`). */
   readonly update: string;
   /** The command that admits a new rule's existing counts (`admit`). */
   readonly admit: string;
+  /** What is upgraded to bring a new rule: the plugin, the presets' linters. */
+  readonly upgraded: string;
+  /** The configs a rule is turned on in. */
+  readonly configs: string;
+  /** The lines naming the paths whose change lets the gate accept admitted counts. */
+  readonly accepted: readonly string[];
 }
 
 /** The command lines the `AGENTS.md` text names. */
@@ -16,15 +23,65 @@ export interface AgentsTextInput {
   readonly ratchet: RatchetText | null;
 }
 
-/** The text's command lines for the CLI and, on a root with `package.json`, its ESLint. */
+const ESLINT_CONFIG = `\`${RATCHET_ESLINT_CONFIG_PATH}\``;
+const PROTECTED = "these are protected paths, so the code owner merges that change.";
+
+/** `items` as `a, b or c`. */
+function orList(items: readonly string[]): string {
+  return items.length < 2
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} or ${items.at(-1) ?? ""}`;
+}
+
+/** What admits a new rule: ESLint's paths (with `eslint`), then each preset's linter, config and paths. */
+function admissionText(eslint: boolean, presets: readonly LintPreset[]) {
+  if (presets.length === 0) {
+    return {
+      upgraded: "eslint-plugin-aletha",
+      configs: ESLINT_CONFIG,
+      accepted: [
+        "  The gate accepts them only in a change to that config, the root `package.json` or its pnpm,",
+        `  npm, Yarn or Bun lockfile; ${PROTECTED}`,
+      ],
+    };
+  }
+  const once = (items: readonly string[]) => [...new Set(items)];
+  const quoted = (paths: readonly string[]) => once(paths).map((path) => `\`${path}\``);
+  const npm = eslint
+    ? [ESLINT_CONFIG, "the root `package.json` or its pnpm, npm, Yarn or Bun lockfile"]
+    : [];
+  const paths = quoted(presets.flatMap(({ step }) => step.admission));
+  return {
+    upgraded: orList([
+      ...(eslint ? ["eslint-plugin-aletha"] : []),
+      ...once(presets.map(({ step }) => step.id)),
+    ]),
+    configs: orList([
+      ...(eslint ? [ESLINT_CONFIG] : []),
+      ...quoted(presets.map(({ config }) => config.path)),
+    ]),
+    accepted: [
+      `  The gate accepts them only in a change to ${orList([...npm, "a file under `.aletha/ratchet/`", ...paths])};`,
+      `  ${PROTECTED}`,
+    ],
+  };
+}
+
+/**
+ * The text's command lines for the CLI and the ratchet: ESLint on a root with `package.json`, and
+ * the lint presets of its build tools.
+ */
 export function agentsTextInput(input: {
   readonly cli: string;
   readonly javascript: { readonly eslint: string } | null;
+  readonly presets: readonly LintPreset[];
 }): AgentsTextInput {
-  const { cli, javascript } = input;
-  if (javascript === null) return { cli, ratchet: null };
-  const { update, admit } = ratchetCommands({ cli, eslint: javascript.eslint });
-  return { cli, ratchet: { update, admit } };
+  const { cli, javascript, presets } = input;
+  if (javascript === null && presets.length === 0) return { cli, ratchet: null };
+  const eslint = javascript === null ? {} : { eslint: javascript.eslint };
+  const sarifSteps = presets.map(({ step }) => step);
+  const { update, admit } = ratchetCommands({ cli, ...eslint, sarifSteps });
+  return { cli, ratchet: { update, admit, ...admissionText(javascript !== null, presets) } };
 }
 
 /**
@@ -36,11 +93,10 @@ function baselineRule(ratchet: RatchetText | null): string[] {
   return [
     "- The baseline `.aletha/baseline.json` only shrinks. After a violation was removed, lower it:",
     `  \`${ratchet.update}\``,
-    `- After upgrading eslint-plugin-aletha or turning a rule on in \`${RATCHET_ESLINT_CONFIG_PATH}\`,`,
+    `- After upgrading ${ratchet.upgraded} or turning a rule on in ${ratchet.configs},`,
     "  admit the new rule's existing violations and commit the baseline in the same change:",
     `  \`${ratchet.admit}\``,
-    "  The gate accepts them only in a change to that config, the root `package.json` or its pnpm,",
-    "  npm, Yarn or Bun lockfile; these are protected paths, so the code owner merges that change.",
+    ...ratchet.accepted,
   ];
 }
 
