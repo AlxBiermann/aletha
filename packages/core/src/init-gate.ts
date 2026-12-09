@@ -49,7 +49,17 @@ const RATCHET_CONFIG_FOLDER = ".aletha/ratchet";
 
 const JS_EXTENSIONS = ["js", "mjs", "cjs", "jsx"];
 const TS_EXTENSIONS = ["ts", "mts", "cts", "tsx"];
-const IGNORED = ["node_modules", "dist", "build", "out", ".next", ".angular", "coverage"];
+const IGNORED = [
+  "node_modules",
+  "dist",
+  "build",
+  "out",
+  ".next",
+  ".angular",
+  ".nuxt",
+  ".output",
+  "coverage",
+];
 
 /** The package scripts that become a check when the repository has them, in the gate's order. */
 const SCRIPT_CHECKS = ["lint", "typecheck", "test"] as const;
