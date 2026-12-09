@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 919,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The section exists, is indexed and names the state root",
+      "command": "sh -c 'grep -q \"architecture/local-mode.md\" docs/architecture.md && grep -c \"state root\" docs/architecture/local-mode.md'",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/919/P1.txt",
+      "sourceHash": "9668b59efff8bc4d3176fb55efd2967d4a3c42c7b0b46c7fdd478e189b35154e",
+      "changeHash": "7a93b15b1a9f4422a588e36fe8d4375d62e14e62ee100a871e99184b44461ba2"
+    },
+    {
+      "id": "P2",
+      "claim": "Every command of the flow is named",
+      "command": "sh -c 'for c in \"init --local\" \"local path\" \"task new\" \"task next\" \"task start\" \"task done\" \"task block\" \"task pr\" \"review check\"; do grep -q \"aletha $c\" docs/architecture/local-mode.md || { echo \"missing: $c\"; exit 1; }; done; echo \"all named\"'",
+      "expectExit": 0,
+      "expectOutput": "^all named$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/919/P2.txt",
+      "sourceHash": "9668b59efff8bc4d3176fb55efd2967d4a3c42c7b0b46c7fdd478e189b35154e",
+      "changeHash": "7a93b15b1a9f4422a588e36fe8d4375d62e14e62ee100a871e99184b44461ba2"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/919/P3.txt",
+      "sourceHash": "9668b59efff8bc4d3176fb55efd2967d4a3c42c7b0b46c7fdd478e189b35154e",
+      "changeHash": "7a93b15b1a9f4422a588e36fe8d4375d62e14e62ee100a871e99184b44461ba2"
+    }
+  ]
+}
