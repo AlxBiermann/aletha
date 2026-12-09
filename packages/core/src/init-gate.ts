@@ -60,6 +60,8 @@ export const RATCHET_IGNORED_FOLDERS: readonly string[] = [
   "out",
   ".next",
   ".angular",
+  ".nuxt",
+  ".output",
   "coverage",
 ];
 

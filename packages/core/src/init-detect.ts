@@ -144,6 +144,8 @@ const STACKS = [
   { stack: "electron", dependencies: ["electron"] },
   { stack: "next", dependencies: ["next"] },
   { stack: "angular", dependencies: ["@angular/core"] },
+  { stack: "nuxt", dependencies: ["nuxt"] },
+  { stack: "vue", dependencies: ["vue"] },
   { stack: "vite-react", dependencies: ["vite", "react"] },
 ] as const;
 export type RepoStack = (typeof STACKS)[number]["stack"] | "node";

@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "issue": 825,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The rule reports each watcher that only writes refs, also a Nuxt auto-import",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-derived-watch.test.ts -t 'no-derived-watch invalid'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/825/P1.txt",
+      "sourceHash": "0756af9d5c5d923d980b155a251091d69bc888e7f730c5eb75e7b28618f7211c",
+      "changeHash": "0360a20d3ec416dc90c5194fa2658168c5bc19a3754286b9d62326425f74bc17"
+    },
+    {
+      "id": "P2",
+      "claim": "The rule leaves watchers with outside work and look-alikes alone",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-derived-watch.test.ts -t 'no-derived-watch valid'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/825/P2.txt",
+      "sourceHash": "0756af9d5c5d923d980b155a251091d69bc888e7f730c5eb75e7b28618f7211c",
+      "changeHash": "0360a20d3ec416dc90c5194fa2658168c5bc19a3754286b9d62326425f74bc17"
+    },
+    {
+      "id": "P3",
+      "claim": "The preset registers the plugin and its rule keeps the message contract",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/plugin.test.ts -t 'vue preset'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/825/P3.txt",
+      "sourceHash": "0756af9d5c5d923d980b155a251091d69bc888e7f730c5eb75e7b28618f7211c",
+      "changeHash": "0360a20d3ec416dc90c5194fa2658168c5bc19a3754286b9d62326425f74bc17"
+    },
+    {
+      "id": "P4",
+      "claim": "A consumer config with the preset rejects the fixture and names computed",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/vue-preset.config.mjs fixtures/eslint-plugin/vue/watchers.js",
+      "expectExit": 1,
+      "expectOutput": "\\. Fix: derive it with .computed\\(\\(\\) => …\\).*aletha/no-derived-watch",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/825/P4.txt",
+      "sourceHash": "0756af9d5c5d923d980b155a251091d69bc888e7f730c5eb75e7b28618f7211c",
+      "changeHash": "0360a20d3ec416dc90c5194fa2658168c5bc19a3754286b9d62326425f74bc17"
+    },
+    {
+      "id": "P5",
+      "claim": "The clean fixture passes",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/vue-preset.config.mjs fixtures/eslint-plugin/vue/clean.js",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/825/P5.txt",
+      "sourceHash": "0756af9d5c5d923d980b155a251091d69bc888e7f730c5eb75e7b28618f7211c",
+      "changeHash": "0360a20d3ec416dc90c5194fa2658168c5bc19a3754286b9d62326425f74bc17"
+    },
+    {
+      "id": "P6",
+      "claim": "The eslint-vue-preset feature drives green",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs eslint-vue-preset",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/825/P6.txt",
+      "sourceHash": "0756af9d5c5d923d980b155a251091d69bc888e7f730c5eb75e7b28618f7211c",
+      "changeHash": "0360a20d3ec416dc90c5194fa2658168c5bc19a3754286b9d62326425f74bc17"
+    },
+    {
+      "id": "P7",
+      "claim": "The eslint-node-preset feature drives green",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs eslint-node-preset",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/825/P7.txt",
+      "sourceHash": "0756af9d5c5d923d980b155a251091d69bc888e7f730c5eb75e7b28618f7211c",
+      "changeHash": "0360a20d3ec416dc90c5194fa2658168c5bc19a3754286b9d62326425f74bc17"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/825/P8.txt",
+      "sourceHash": "0756af9d5c5d923d980b155a251091d69bc888e7f730c5eb75e7b28618f7211c",
+      "changeHash": "0360a20d3ec416dc90c5194fa2658168c5bc19a3754286b9d62326425f74bc17"
+    }
+  ]
+}

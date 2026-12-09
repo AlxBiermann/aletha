@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 862,
+  "hash": "4caadb8a45140d0b9975c2050dbff418ad66d6bc5b3f64bf97f6bf897b44653c",
+  "criteria": "- [ ] **P1** The reference holds at least three seeded recipes, each citing a commit: `grep -cE '^- \\*\\*Shown in:\\*\\* [0-9a-f]{8,} \\(#[0-9]+\\)$' .agents/skills/work-ticket/references/refactoring.md` exits 0 and its output matches `^([3-9]|[1-9][0-9]+)$`.\n- [ ] **P2** Every recipe has a smell and a recipe line: `sh -c 'f=.agents/skills/work-ticket/references/refactoring.md; s=$(grep -c \"^## \" $f); test \"$(grep -c \"^- \\*\\*Smell:\\*\\* \" $f)\" = \"$s\" && test \"$(grep -c \"^- \\*\\*Recipe:\\*\\* \" $f)\" = \"$s\" && echo \"recipes $s\"'` exits 0 and its output matches `^recipes ([3-9]|[1-9][0-9]+)$`.\n- [ ] **P3** Every cited commit is on `main`: `sh -c 'grep -oE \"^- \\*\\*Shown in:\\*\\* [0-9a-f]{8,}\" .agents/skills/work-ticket/references/refactoring.md | grep -oE \"[0-9a-f]{8,}$\" | while read c; do git merge-base --is-ancestor \"$c\" origin/main || exit 1; done && echo cited-on-main'` exits 0 and its output matches `^cited-on-main$`.\n- [ ] **P4** The chore playbook links it: `grep -n 'refactoring\\.md' .agents/skills/work-ticket/references/chore.md` exits 0 and its output matches `refactoring\\.md`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

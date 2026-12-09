@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 822,
+  "hash": "7af80aa1b8d5b86c5a86ebcd891d87f50a84cc44a8cd2320a90753e925ab5d5e",
+  "criteria": "- [ ] **P1** `nuxt` is stack `nuxt`, `vue` without `nuxt` is `vue`, also next to `vite`, and Electron still wins: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-detect.test.ts -t \"nuxt|vue\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The CLI names the Nuxt stack: `node packages/cli/src/bin.ts init detect --root fixtures/init/detect/nuxt` exits 0 and its output matches `^stack: nuxt \\(dependency nuxt\\)$`.\n- [ ] **P3** The CLI names the Vue stack: `node packages/cli/src/bin.ts init detect --root fixtures/init/detect/vue` exits 0 and its output matches `^stack: vue \\(dependency vue\\)$`.\n- [ ] **P4** The fallback names the new rows: `node packages/cli/src/bin.ts init detect --root fixtures/init/detect/mixed` exits 0 and its output matches `^stack: node \\(no dependency electron, next, @angular/core, nuxt, vue, or vite with react\\)$`.\n- [ ] **P5** The ratchet config and the edit filter skip `.nuxt/` and `.output/`: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"\\.nuxt\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P6** `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect` exits 0 and its output matches `stack: nuxt \\(dependency nuxt\\)`.\n- [ ] **P7** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

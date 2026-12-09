@@ -22,7 +22,7 @@ const REPORT = ".aletha/.cache/ratchet-eslint.json";
 const LINT = `mkdir -p .aletha/.cache && rm -f ${REPORT} && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file ${REPORT} . || [ "$?" -eq 1 ]; }`;
 const EDIT_REPORT = `mkdir -p .aletha/.cache && r=$(mktemp .aletha/.cache/ratchet-eslint-edit.XXXXXX) && trap 'rm -f "$r"' EXIT`;
 const IGNORED =
-  "node_modules/*|*/node_modules/*|dist/*|*/dist/*|build/*|*/build/*|out/*|*/out/*|.next/*|*/.next/*|.angular/*|*/.angular/*|coverage/*|*/coverage/*|.aletha/*";
+  "node_modules/*|*/node_modules/*|dist/*|*/dist/*|build/*|*/build/*|out/*|*/out/*|.next/*|*/.next/*|.angular/*|*/.angular/*|.nuxt/*|*/.nuxt/*|.output/*|*/.output/*|coverage/*|*/coverage/*|.aletha/*";
 /** The paths whose change admits a new rule: the ratchet config, the manifest, every lockfile. */
 const ADMISSION = [
   "eslint.config.ratchet.mjs",
@@ -201,6 +201,13 @@ describe("initialGateConfig", () => {
     expect(edit).toContain("|.angular/*|*/.angular/*|");
     const config = ratchetEslintConfig({ presets: [], typescript: false, plugin: "p" });
     expect(config).toContain('      "**/.angular/**",\n');
+  });
+
+  it("skips Nuxt's generated folders .nuxt/ and .output/ in the ratchet config and the ratchet edit filter", () => {
+    const edit = initialGateConfig(PLAN).checks.find((check) => check.id === "ratchet")?.edit ?? "";
+    expect(edit).toContain("|.nuxt/*|*/.nuxt/*|.output/*|*/.output/*|");
+    const config = ratchetEslintConfig({ presets: [], typescript: false, plugin: "p" });
+    expect(config).toContain('      "**/.nuxt/**",\n      "**/.output/**",\n');
   });
 });
 
@@ -509,6 +516,8 @@ describe("ratchetEslintConfig", () => {
         '      "**/out/**",',
         '      "**/.next/**",',
         '      "**/.angular/**",',
+        '      "**/.nuxt/**",',
+        '      "**/.output/**",',
         '      "**/coverage/**",',
         '      ".aletha/**",',
         "    ],",
