@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Verifier } from "@aletha/core";
 import { runCli } from "../testing/index.ts";
 import { generatorTemplate, installGenerator } from "./install.ts";
@@ -242,5 +242,34 @@ describe("verifier references", () => {
     expect(generatorTemplate().map(({ path }) => path)).toEqual(
       [...filesOf(TEMPLATE), ...VERIFIERS.map(({ id }) => `references/${id}.md`)].sort(),
     );
+  });
+});
+
+describe("aletha verify install with bundled verifiers it refuses", () => {
+  afterEach(() => {
+    vi.doUnmock("./verifiers.ts");
+    vi.resetModules();
+    vi.restoreAllMocks();
+    process.exitCode = undefined;
+  });
+
+  it("prints one prefixed line per problem, before the root is checked, and writes nothing", async () => {
+    const invalid: Verifier = { id: "vue", reference: "no title\n" };
+    vi.doMock("./verifiers.ts", () => ({
+      VERIFIERS: [invalid, verifier("solid"), verifier("solid")],
+    }));
+    // A fresh install.ts, loaded after the mock: the static import above holds the real list.
+    vi.resetModules();
+    const { installCommand } = await import("./install.ts");
+    const errors: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line: string) => errors.push(line));
+    const parent = tempDir();
+    await installCommand().parseAsync(["--root", join(parent, "nope")], { from: "user" });
+    expect(process.exitCode).toBe(1);
+    expect(errors).toEqual([
+      "verify install: verifier vue: reference: the first line is not a title `# <title>`; nothing written",
+      "verify install: verifier solid is listed twice; nothing written",
+    ]);
+    expect(readdirSync(parent)).toEqual([]);
   });
 });
