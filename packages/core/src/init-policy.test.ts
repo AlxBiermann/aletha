@@ -219,6 +219,17 @@ describe("initialPolicy", () => {
     );
   });
 
+  it("protects the Delos keys the receipt check trusts and leaves the receipts and config to the agent", () => {
+    const keys = [".delos/keys/local/alex.pub", ".delos/keys/delos-eu/bundles.pub"];
+    expect(protectedFiles(keys, policy.protectedPaths).map(({ file }) => file)).toEqual(keys);
+    const free = [
+      ".delos/receipts/12.json",
+      ".delos/receipts/12.bundle.json",
+      ".delos/config.json",
+    ];
+    expect(protectedFiles(free, policy.protectedPaths)).toEqual([]);
+  });
+
   it("leaves source and test-runner config of those languages to the agent", () => {
     const free = [
       "src/main/java/App.java",
