@@ -78,7 +78,7 @@ status: verified
   The script rows run package scripts, which take no file list, and get no `edit`.
 - Nothing that exists is overwritten. A hook file is merged (`updated`, the hooks that are there
   stay) or `kept` when it already holds the entry. A policy and a gate config the product's own
-  reader accepts are kept byte for byte, as are the ratchet config, the corrections file, the
+  reader accepts are kept byte for byte (a local-tracker policy without `board` too, #921), as are the ratchet config, the corrections file, the
   workflow, the generator's folder and the link. `.gitignore` gets the line appended unless a line
   ignores the cache folder. An `AGENTS.md` is never touched: unless it already names the gate's
   command, the text to add is printed as a next step. A `.claude/skills` folder of the
