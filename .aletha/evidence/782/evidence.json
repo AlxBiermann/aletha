@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 782,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The bundles are the build of the sources",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "tools/vendor/aletha\\.mjs is up to date[\\s\\S]*tools/vendor/eslint-plugin\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/782/P1.txt",
+      "sourceHash": "5f648311ace067f01bc81e4b2aae2d7bc39e245f88bdb281ee9d31659f19e783",
+      "changeHash": "3d4c60d7e79622448ef18ea649ccee30900c9ac0ef4dea94f22360898400de88"
+    },
+    {
+      "id": "P2",
+      "claim": "A tightened threshold of a known rule enters the baseline through update and the check is green",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'sed -i.bak \"s/\\\"max-params\\\": \\[\\\"error\\\", 4\\]/\\\"max-params\\\": [\\\"error\\\", 3]/\" eslint.config.ratchet.js && rm eslint.config.ratchet.js.bak && node tools/gate/checks/ratchet.mjs update && pnpm gate --only ratchet'",
+      "expectExit": 0,
+      "expectOutput": "^✔ ratchet$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/782/P2.txt",
+      "sourceHash": "5f648311ace067f01bc81e4b2aae2d7bc39e245f88bdb281ee9d31659f19e783",
+      "changeHash": "3d4c60d7e79622448ef18ea649ccee30900c9ac0ef4dea94f22360898400de88"
+    },
+    {
+      "id": "P3",
+      "claim": "The same config change does not admit a violation the merge base's config also reports (a new 5-parameter function)",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'sed -i.bak \"s/\\\"max-params\\\": \\[\\\"error\\\", 4\\]/\\\"max-params\\\": [\\\"error\\\", 3]/\" eslint.config.ratchet.js && rm eslint.config.ratchet.js.bak && printf \"export function probe(a, b, c, d, e) {\\n  return [a, b, c, d, e];\\n}\\n\" > packages/core/src/probe.ts && node tools/gate/checks/ratchet.mjs update'",
+      "expectExit": 1,
+      "expectOutput": "^packages/core/src/probe\\.ts: max-params 1 > 0 allowed$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/782/P3.txt",
+      "sourceHash": "5f648311ace067f01bc81e4b2aae2d7bc39e245f88bdb281ee9d31659f19e783",
+      "changeHash": "3d4c60d7e79622448ef18ea649ccee30900c9ac0ef4dea94f22360898400de88"
+    },
+    {
+      "id": "P4",
+      "claim": "The second run uses the merge base's config and leaves no scratch file",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/ratchet.test.mjs -t 'admit: a changed threshold'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/782/P4.txt",
+      "sourceHash": "5f648311ace067f01bc81e4b2aae2d7bc39e245f88bdb281ee9d31659f19e783",
+      "changeHash": "3d4c60d7e79622448ef18ea649ccee30900c9ac0ef4dea94f22360898400de88"
+    },
+    {
+      "id": "P5",
+      "claim": "Without a config change nothing is admitted",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/ratchet.test.mjs -t 'admit: without a config change a baseline raised for a new rule is red'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/782/P5.txt",
+      "sourceHash": "5f648311ace067f01bc81e4b2aae2d7bc39e245f88bdb281ee9d31659f19e783",
+      "changeHash": "3d4c60d7e79622448ef18ea649ccee30900c9ac0ef4dea94f22360898400de88"
+    },
+    {
+      "id": "P6",
+      "claim": "The pinned bundle call follows the new judge",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs -t 'callers of the vendored CLI'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/782/P6.txt",
+      "sourceHash": "5f648311ace067f01bc81e4b2aae2d7bc39e245f88bdb281ee9d31659f19e783",
+      "changeHash": "3d4c60d7e79622448ef18ea649ccee30900c9ac0ef4dea94f22360898400de88"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/782/P7.txt",
+      "sourceHash": "5f648311ace067f01bc81e4b2aae2d7bc39e245f88bdb281ee9d31659f19e783",
+      "changeHash": "3d4c60d7e79622448ef18ea649ccee30900c9ac0ef4dea94f22360898400de88"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+packages/core/src/probe.ts: max-params 1 > 0 allowed
+  packages/core/src/probe.ts:1:8 Function 'probe' has too many parameters (5). Maximum allowed is 3.
+ratchet update refused: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+ratchet update: nothing written to .aletha/baseline.json

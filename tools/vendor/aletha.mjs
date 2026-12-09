@@ -8384,7 +8384,7 @@ const ZodLiteral = /*@__PURE__*/ $constructor("ZodLiteral", (inst, def) => {
 		return def.values[0];
 	} });
 });
-function literal(value, params) {
+function literal$1(value, params) {
 	return new ZodLiteral({
 		type: "literal",
 		values: Array.isArray(value) ? value : [value],
@@ -8730,7 +8730,7 @@ var RatchetInputError = class extends Error {
 * A repo-relative POSIX path in canonical form: not empty, no leading `/`, and no empty, `.` or
 * `..` segment (so no trailing `/` and no `//`).
 */
-function isRepoPath(path) {
+function isRepoPath$1(path) {
 	if (path === "" || path.startsWith("/")) return false;
 	return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
@@ -8754,10 +8754,10 @@ function refuseProto(input, ctx) {
 }
 /** File → rule → `entry`, with canonical file keys, non-empty rule ids and no empty file. */
 function perFileAndRule(entry) {
-	return unknown().superRefine(refuseProto).pipe(record$2(string().refine(isRepoPath, REPO_PATH_MESSAGE), record$2(string().min(1, RULE_ID_MESSAGE), entry).refine((rules) => Object.keys(rules).length > 0, "expected at least one rule; omit the file")));
+	return unknown().superRefine(refuseProto).pipe(record$2(string().refine(isRepoPath$1, REPO_PATH_MESSAGE), record$2(string().min(1, RULE_ID_MESSAGE), entry).refine((rules) => Object.keys(rules).length > 0, "expected at least one rule; omit the file")));
 }
 const baselineSchema = strictObject({
-	schema: union([literal(1), literal(2)]),
+	schema: union([literal$1(1), literal$1(2)]),
 	counts: perFileAndRule(number().int().positive("expected a positive integer; zero counts are omitted")),
 	values: perFileAndRule(array(number().int().positive("expected a positive integer")).min(1, "expected at least one value; omit the rule")).optional(),
 	cleared: array(string().min(1, RULE_ID_MESSAGE)).min(1, "expected at least one rule id; omit the key").optional()
@@ -9144,7 +9144,7 @@ const runSchema$2 = looseObject({
 	results: array(resultSchema, { error: (issue) => issue.input === void 0 || issue.input === null ? "missing: a run without results did not determine them; let the tool write its results (an empty list when it found nothing)" : "expected an array of results" })
 });
 const logSchema = looseObject({
-	version: literal("2.1.0", { error: "expected SARIF version 2.1.0" }),
+	version: literal$1("2.1.0", { error: "expected SARIF version 2.1.0" }),
 	runs: array(runSchema$2).min(1, "expected at least one run")
 });
 /** A URI that starts with a scheme; group 1 is the scheme. */
@@ -9572,13 +9572,16 @@ const CRITERIA_FILE = "criteria.json";
 const SUMMARY_FILE = "summary.md";
 /** The usage file of a bundle folder (#635): one line per agent session's token totals. */
 const USAGE_FILE = "usage.jsonl";
+/** The rounds file of a bundle folder (#612): one line per gated stop and red pre-push run. */
+const ROUNDS_FILE = "rounds.jsonl";
 /** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
 const FOLDER_FILES = [
 	BUNDLE_FILE,
 	REVIEW_FILE$1,
 	CRITERIA_FILE,
 	SUMMARY_FILE,
-	USAGE_FILE
+	USAGE_FILE,
+	ROUNDS_FILE
 ];
 const PROOF_ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
@@ -9599,6 +9602,10 @@ function evidenceTranscriptPath(issue, id, root = EVIDENCE_ROOT) {
 /** Repo-relative POSIX path of an issue's `usage.jsonl` under `root`. */
 function evidenceUsagePath(issue, root = EVIDENCE_ROOT) {
 	return `${evidenceDir(issue, root)}${USAGE_FILE}`;
+}
+/** Repo-relative POSIX path of an issue's `rounds.jsonl` under `root`. */
+function evidenceRoundsPath(issue, root = EVIDENCE_ROOT) {
+	return `${evidenceDir(issue, root)}${ROUNDS_FILE}`;
 }
 /** Whether `id` is a proof id (`P1`, `P12`). */
 function isProofId(id) {
@@ -9665,7 +9672,7 @@ const runSchema$1 = strictObject({
 	artifacts: array(artifactSchema).optional()
 });
 const bundleSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	issue: int().positive(),
 	runs: array(runSchema$1).min(1, "must list at least one run; capture proofs with `evidence run`")
 });
@@ -9722,8 +9729,9 @@ function allowedEntry({ name, isFile }, ids) {
 }
 /**
 * Problems with the bundle folder `dir`, given its entries and the proof ids of its runs: it holds
-* only `evidence.json`, `review.json`, `criteria.json`, `summary.md`, `usage.jsonl` and the
-* `P<n>.txt` transcripts of the runs, and every run's transcript.
+* only `evidence.json`, `review.json`, `criteria.json`, `summary.md`, `usage.jsonl`,
+* `rounds.jsonl` (Stage 0 does not admit it before #870) and the `P<n>.txt` transcripts of the
+* runs, each a regular file, and every run's transcript.
 */
 function folderIssues(entries, ids, dir) {
 	const present = /* @__PURE__ */ new Set();
@@ -10616,7 +10624,7 @@ function skipIssues(ids, skip) {
 * out (`stop`, `stop-guard.ts`; ignored by `gate run`).
 */
 const gateConfigSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	budgetSeconds: number().int("must be a whole number of seconds").positive("must be at least 1").optional(),
 	checks: array(checkSchema$1).min(1, "must list at least one check"),
 	stop: stopConfigSchema.optional()
@@ -10733,6 +10741,286 @@ function planCheck(check, context = {}) {
 	if (check.changed === void 0) return { command: check.run };
 	return { command: withFiles(check.changed, files) ?? check.run };
 }
+// packages/core/src/policy.ts
+/** A path glob: the Stage 0 matcher (`tools/lib/glob.mjs`) treats these characters literally. */
+const globPattern = string().min(1).regex(/^[^{}[\]!]*$/, "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported");
+/** The tracker adapters of the ticket tools (#127); an absent `tracker` means the first one. */
+const TRACKER_ADAPTERS = ["github-labels", "github-project"];
+/** PRD "Override": an override expires after 14 days at the latest. */
+const MAX_OVERRIDE_DAYS = 14;
+const DAY_MS$1 = 864e5;
+const isoDate = date$1();
+/**
+* One dated override of a rule (`overrides` in `.aletha/policy.json`): what it overrides, who
+* granted it, when, until when, why, and where the procedure that replaces the rule is written.
+*/
+const overrideEntry = object({
+	rule: string().min(1),
+	grantedBy: string().min(1),
+	grantedAt: isoDate,
+	until: isoDate,
+	reason: string().min(1),
+	see: string().min(1)
+}).superRefine((entry, ctx) => {
+	if (![entry.grantedAt, entry.until].every((date) => isoDate.safeParse(date).success)) return;
+	const days = (Date.parse(entry.until) - Date.parse(entry.grantedAt)) / DAY_MS$1;
+	if (days <= 0) ctx.addIssue({
+		code: "custom",
+		path: ["until"],
+		message: "must be after grantedAt"
+	});
+	else if (days > MAX_OVERRIDE_DAYS) {
+		const message = `must be at most ${String(MAX_OVERRIDE_DAYS)} days after grantedAt`;
+		ctx.addIssue({
+			code: "custom",
+			path: ["until"],
+			message
+		});
+	}
+});
+/** `autoMerge.override`: who switched auto-merge on before the level that unlocks it, and why. */
+const autoMergeOverride = object({
+	grantedBy: string().min(1),
+	grantedAt: date$1(),
+	reason: string().min(1)
+});
+/** Schema of `.aletha/policy.json`, schema version 1. */
+const policySchema = object({
+	schema: literal$1(1),
+	board: object({
+		owner: string().min(1).optional(),
+		number: number().int().positive().optional(),
+		repo: string().regex(/^[^/\s]+\/[^/\s]+$/, "expected <owner>/<repo>")
+	}),
+	branchPrefix: string().min(1),
+	wip: object({ maxInProgress: number().int().positive() }),
+	protectedPaths: array(globPattern).min(1, "must list at least one pattern"),
+	codeOwner: string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/, "expected a GitHub login (1 to 39 letters, digits or inner single hyphens)").optional(),
+	agentPaths: array(globPattern).min(1, "must list at least one pattern").optional(),
+	identity: object({ agent: _enum(["shared", "app"]) }).optional(),
+	tracker: object({ adapter: _enum(TRACKER_ADAPTERS) }).optional(),
+	autoMerge: object({
+		enabled: boolean(),
+		mode: _enum(["native", "poll"]),
+		method: _enum([
+			"merge",
+			"squash",
+			"rebase"
+		]),
+		override: autoMergeOverride.optional()
+	}),
+	overrides: array(overrideEntry).optional(),
+	usage: _enum(["commit", "local"]).optional()
+}).superRefine((policy, ctx) => {
+	if (policy.codeOwner !== void 0 && policy.agentPaths === void 0) ctx.addIssue({
+		code: "custom",
+		path: ["agentPaths"],
+		message: "required with codeOwner"
+	});
+	if (policy.agentPaths !== void 0 && policy.codeOwner === void 0) ctx.addIssue({
+		code: "custom",
+		path: ["codeOwner"],
+		message: "required with agentPaths"
+	});
+	if (policy.tracker?.adapter === "github-project") for (const key of ["owner", "number"]) {
+		if (policy.board[key] !== void 0) continue;
+		ctx.addIssue({
+			code: "custom",
+			path: ["board", key],
+			message: "required with tracker.adapter \"github-project\""
+		});
+	}
+}).superRefine((policy, ctx) => {
+	if (!policy.autoMerge.enabled || policy.autoMerge.override !== void 0) return;
+	for (const issue of autoMergeOverride.safeParse(void 0).error?.issues ?? []) ctx.addIssue({
+		code: "custom",
+		path: ["autoMerge", "override"],
+		message: issue.message
+	});
+});
+/** Invalid policy; `issues` holds one `<dotted.key.path>: <message>` line per problem. */
+var PolicyError = class extends Error {
+	issues;
+	constructor(issues) {
+		super(issues.join("\n"));
+		this.name = "PolicyError";
+		this.issues = issues;
+	}
+};
+/** Validates parsed JSON against the policy schema; throws a `PolicyError` naming each key path. */
+function parsePolicy(input) {
+	const result = policySchema.safeParse(input);
+	if (result.success) return result.data;
+	throw new PolicyError(result.error.issues.map((issue) => `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`));
+}
+// packages/core/src/init-policy.ts
+/**
+* What a new repository protects from its first day: the files that steer the gate and the agent.
+* The list names every harness, every package manager and every build tool, whatever was detected,
+* so adding a harness, switching the manager or adding a part in another language later needs no
+* policy change. Per ecosystem: manifests, lockfiles, lint and compiler config; test-runner and
+* formatter config stay off it.
+*/
+const INITIAL_PROTECTED_PATHS = [
+	".github/**",
+	".githooks/**",
+	".claude/**",
+	".cursor/**",
+	".codex/**",
+	".omp/**",
+	".aletha/policy.json",
+	".aletha/gate.json",
+	".aletha/ratchet/**",
+	"**/eslint.config.*",
+	"**/tsconfig*.json",
+	"**/package.json",
+	"**/angular.json",
+	"**/pnpm-lock.yaml",
+	"**/pnpm-workspace.yaml",
+	"**/.pnpmfile.*",
+	"**/package-lock.json",
+	"**/npm-shrinkwrap.json",
+	"**/yarn.lock",
+	"**/.yarnrc.yml",
+	"**/bun.lock",
+	"**/bun.lockb",
+	"**/.npmrc",
+	"**/pom.xml",
+	"**/mvnw",
+	"**/mvnw.cmd",
+	"**/.mvn/**",
+	"**/build.gradle",
+	"**/build.gradle.kts",
+	"**/settings.gradle",
+	"**/settings.gradle.kts",
+	"**/gradle.properties",
+	"**/gradlew",
+	"**/gradlew.bat",
+	"**/gradle.lockfile",
+	"**/settings-gradle.lockfile",
+	"**/gradle/wrapper/**",
+	"**/gradle/*.versions.toml",
+	"**/gradle/verification-*",
+	"**/gradle/*.gradle",
+	"**/gradle/*.gradle.kts",
+	"**/gradle/init.d/**",
+	"**/Cargo.toml",
+	"**/Cargo.lock",
+	"**/rust-toolchain",
+	"**/rust-toolchain.toml",
+	"**/.cargo/**",
+	"**/clippy.toml",
+	"**/.clippy.toml",
+	"**/deny.toml",
+	"**/pyproject.toml",
+	"**/setup.py",
+	"**/setup.cfg",
+	"**/requirements*.txt",
+	"**/requirements*.in",
+	"**/requirements/*.txt",
+	"**/requirements/*.in",
+	"**/uv.lock",
+	"**/poetry.lock",
+	"**/uv.toml",
+	"**/poetry.toml",
+	"**/pdm.lock",
+	"**/Pipfile",
+	"**/Pipfile.lock",
+	"**/ruff.toml",
+	"**/.ruff.toml",
+	"**/.flake8",
+	"**/.pylintrc",
+	"**/pylintrc",
+	"**/mypy.ini",
+	"**/.mypy.ini",
+	"**/pyrightconfig.json",
+	"**/.importlinter",
+	"**/composer.json",
+	"**/composer.lock",
+	"**/phpstan*.neon*",
+	"**/psalm*.xml*",
+	"**/*phpcs.xml*",
+	"**/deptrac*.yaml",
+	"**/go.mod",
+	"**/go.sum",
+	"**/go.work",
+	"**/go.work.sum",
+	"**/.golangci.*",
+	"**/.java-version",
+	"**/.sdkmanrc",
+	"**/.tool-versions",
+	"**/.python-version",
+	"**/.php-version",
+	"**/.go-version",
+	"**/AGENTS.md",
+	"**/CLAUDE.md",
+	".agents/skills/*/SKILL.md",
+	"**/CODEOWNERS"
+];
+/**
+* Plans the first `.aletha/policy.json` of a repository that starts with Aletha: auto-merge off
+* (so no override), one ticket in progress, `INITIAL_PROTECTED_PATHS`. Code owner, agent paths,
+* identity, tracker and overrides are decisions the repository takes later and are left out. The
+* result went through `parsePolicy`: a `repo` that is not `<owner>/<repo>` throws its
+* `PolicyError` (`board.repo: …`).
+*/
+function initialPolicy({ repo }) {
+	return parsePolicy({
+		schema: 1,
+		board: { repo },
+		branchPrefix: "agent/",
+		wip: { maxInProgress: 1 },
+		protectedPaths: [...INITIAL_PROTECTED_PATHS],
+		autoMerge: {
+			enabled: false,
+			mode: "native",
+			method: "squash"
+		}
+	});
+}
+// packages/core/src/init-sarif-step.ts
+/**
+* The SARIF steps of the ratchet `aletha init` plans (`init-gate.ts`): the shape a stack pack's
+* linter takes, the command that runs one into its report folder, and the checks of its phase and
+* admission paths. See docs/architecture/init-gate.md, "SARIF steps".
+*/
+/** What a SARIF step's `run` writes its logs into; the planner puts the step's own folder there. */
+const REPORTS = "{reports}";
+const SARIF_PHASES = ["static", "exec"];
+/** The folder a SARIF step's logs go to, deleted and created anew before each run of the step. */
+function reportsFolder(id) {
+	return `.aletha/.cache/ratchet-${id}`;
+}
+/**
+* `step`'s `run` with its folder (`reportsFolder`) for `{reports}`, in a subshell, so a `cd`, `||`
+* or `;` in it stays its own. The old folder goes first, so an earlier run's logs are never read;
+* a non-zero exit ends the command red.
+*/
+function stepIntoReports({ id, run }) {
+	const folder = reportsFolder(id);
+	return `rm -rf ${folder} && mkdir -p ${folder} && ( ${run.trim().replaceAll(REPORTS, `${folder}/`)} )`;
+}
+/** Whether git reads `path` as a file below the root: no empty, `.` or `..` segment, no leading `-`. */
+function isRepoPath(path) {
+	const segments = path.split("/");
+	return !path.startsWith("-") && segments.every((s) => /^[\w.@+-]+$/.test(s) && !/^\.\.?$/.test(s));
+}
+/**
+* The issues of the admission paths at `key`: one git would not read as a file below the root, or
+* one the policy `init` writes does not protect, so a change to it would admit without a human.
+*/
+function admissionIssues(key, admission) {
+	const paths = admission.filter(isRepoPath);
+	const guarded = new Set(protectedFiles(paths, INITIAL_PROTECTED_PATHS).map(({ file }) => file));
+	return admission.flatMap((path) => {
+		if (!isRepoPath(path)) return [`${key}: ${JSON.stringify(path)} is not a path below the repository root (letters, digits, . _ - + @ between slashes; no . or .. segment, no leading / or -)`];
+		return guarded.has(path) ? [] : [`${key}: ${JSON.stringify(path)} is not protected by the policy init writes: add a pattern for it to INITIAL_PROTECTED_PATHS`];
+	});
+}
+/** The issues of the `phase` and `admission` of the step at `key`. */
+function phaseAndAdmissionIssues({ phase, admission }, key) {
+	return [...SARIF_PHASES.includes(phase) ? [] : [`${key}.phase: expected static or exec, not ${JSON.stringify(phase)}`], ...admissionIssues(`${key}.admission`, admission)];
+}
 // packages/core/src/init-gate.ts
 /**
 * The first gate of a repository that starts with Aletha (`aletha init`, PRD J1 step 5): what its
@@ -10764,6 +11052,11 @@ const ADMISSION_PATHS = [
 	"bun.lock",
 	"bun.lockb"
 ];
+/**
+* The folder every stack's linter config for the ratchet lives in: an admission path whenever a
+* SARIF step is given, protected by the policy `init` writes (`INITIAL_PROTECTED_PATHS`).
+*/
+const RATCHET_CONFIG_FOLDER = ".aletha/ratchet";
 const JS_EXTENSIONS = [
 	"js",
 	"mjs",
@@ -10776,13 +11069,20 @@ const TS_EXTENSIONS = [
 	"cts",
 	"tsx"
 ];
-const IGNORED = [
+/**
+* Dependency and build-output folders the ratchet never judges, at any depth (with `.aletha` at
+* the root): the ESLint config, the edit filter and the lint presets' configs ignore them alike.
+*/
+const RATCHET_IGNORED_FOLDERS = [
 	"node_modules",
 	"dist",
 	"build",
 	"out",
 	".next",
 	".angular",
+	".nuxt",
+	".output",
+	".vinxi",
 	"coverage"
 ];
 /** The package scripts that become a check when the repository has them, in the gate's order. */
@@ -10850,26 +11150,84 @@ function lintIntoReport(eslint) {
 	return `mkdir -p .aletha/.cache && rm -f ${ESLINT_REPORT} && ${eslintInto(eslint, ESLINT_REPORT, ".")}`;
 }
 /**
-* The commands of baseline mode for a repository whose CLI and ESLint run as `cli` and `eslint`:
-* the `ratchet` row of the gate, the command that creates the first baseline (what `init` prints
-* as the next step), the one that lowers it, and the one that admits a new rule's counts. Each
-* runs in the repository root under `sh`. The row admits a rule its base does not know only on a
-* branch that changes one of `ADMISSION_PATHS`.
-* Throws an `InitGateError` for a blank or multi-line `cli` or `eslint`.
+* ESLint (when given) and `steps`, then their reports: `--eslint-json` and one `--sarif` glob per
+* step. A step that wrote no log leaves its glob as it is, which the ratchet refuses as a missing
+* file: a step cannot fail open.
 */
-function ratchetCommands({ cli, eslint }) {
+function ratchetInput(eslint, steps) {
+	const lint = eslint === void 0 ? [] : [lintIntoReport(eslint)];
+	const json = eslint === void 0 ? [] : [`--eslint-json ${ESLINT_REPORT}`];
+	const sarif = steps.map(({ id }) => `${reportsFolder(id)}/*.sarif`);
+	return {
+		run: [...lint, ...steps.map(stepIntoReports)].join(" && "),
+		reports: [...json, ...sarif.length === 0 ? [] : [`--sarif ${sarif.join(" ")}`]].join(" ")
+	};
+}
+/**
+* With ESLint `ADMISSION_PATHS`, then with any step `.aletha/ratchet` and each step's paths, each
+* once: a root without ESLint admits nothing on its npm files.
+*/
+function admissionPaths(eslint, steps) {
+	const npm = eslint ? ADMISSION_PATHS : [];
+	if (steps.length === 0) return npm;
+	const paths = steps.flatMap(({ admission }) => admission);
+	return [.../* @__PURE__ */ new Set([
+		...npm,
+		RATCHET_CONFIG_FOLDER,
+		...paths
+	])];
+}
+/** The issue of a step's `id` at `key`: blank, multi-line, not kebab-case, or one of `ids`. */
+function stepIdIssues(key, id, ids) {
+	const line = lineIssues({ [key]: id });
+	if (line.length > 0) return line;
+	if (!CHECK_ID.test(id)) return [`${key}: ${CHECK_ID_MESSAGE}`];
+	return ids.has(id) ? [`${key}: ${JSON.stringify(id)} repeats the id of another step`] : [];
+}
+/** The issue of a step's `run` at `key`: blank, multi-line, or without `{reports}`. */
+function stepRunIssues(key, run) {
+	const line = lineIssues({ [key]: run });
+	if (line.length > 0) return line;
+	return run.includes("{reports}") ? [] : [`${key}: must write its SARIF logs into ${REPORTS}`];
+}
+/** The issues of the step at `key`, whose `id` must not be among `ids`. */
+function stepIssues(step, key, ids) {
+	return [
+		...stepIdIssues(`${key}.id`, step.id, ids),
+		...stepRunIssues(`${key}.run`, step.run),
+		...phaseAndAdmissionIssues(step, key)
+	];
+}
+/** `sarifSteps` once each line of `lines` and every step is one the planner can run; refuses others. */
+function checkedSteps({ cli, eslint, sarifSteps = [] }) {
 	refuse$6(lineIssues({
 		cli,
-		eslint
+		...eslint === void 0 ? {} : { eslint }
 	}));
-	const lint = lintIntoReport(eslint.trim());
-	const ratchet = `${cli.trim()} ratchet`;
-	const admission = `--admit-new-rules-if-changed ${ADMISSION_PATHS.join(" ")}`;
+	const ids = /* @__PURE__ */ new Set();
+	const issues = sarifSteps.flatMap((step, index) => {
+		const found = stepIssues(step, `sarifSteps.${String(index)}`, ids);
+		ids.add(step.id);
+		return found;
+	});
+	refuse$6(eslint === void 0 && sarifSteps.length === 0 ? ["sarifSteps: without eslint, give at least one step"] : issues);
+	return sarifSteps;
+}
+function ratchetCommands(lines) {
+	const steps = checkedSteps(lines);
+	const eslint = lines.eslint?.trim();
+	const ratchet = `${lines.cli.trim()} ratchet`;
+	const admission = `--admit-new-rules-if-changed ${admissionPaths(eslint !== void 0, steps).join(" ")}`;
+	const check = ({ run, reports }) => `${run} && ${ratchet} check ${reports} --base ${DEFAULT_BASE} ${admission}`;
+	const statics = steps.filter(({ phase }) => phase === "static");
+	const execs = steps.filter(({ phase }) => phase === "exec");
+	const all = ratchetInput(eslint, steps);
 	return {
-		check: `${lint} && ${ratchet} check --eslint-json ${ESLINT_REPORT} --base ${DEFAULT_BASE} ${admission}`,
-		init: `${lint} && ${ratchet} update --init --eslint-json ${ESLINT_REPORT}`,
-		update: `${lint} && ${ratchet} update --eslint-json ${ESLINT_REPORT}`,
-		admit: `${lint} && ${ratchet} update --eslint-json ${ESLINT_REPORT} --admit-new-rules`
+		...eslint === void 0 && statics.length === 0 ? {} : { check: check(ratchetInput(eslint, statics)) },
+		...execs.length === 0 ? {} : { checkExec: check(ratchetInput(void 0, execs)) },
+		init: `${all.run} && ${ratchet} update --init ${all.reports}`,
+		update: `${all.run} && ${ratchet} update ${all.reports}`,
+		admit: `${all.run} && ${ratchet} update ${all.reports} --admit-new-rules`
 	};
 }
 /**
@@ -10883,8 +11241,8 @@ function ratchetCommands({ cli, eslint }) {
 * refuses. The filter matters: `ratchet check --files` refuses a listed file ESLint did not
 * report, so a file the config does not judge would turn the row red.
 */
-function ratchetEdit({ cli, eslint }, typescript) {
-	const ignored = [...IGNORED.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]), ".aletha/*"];
+function ratchetEdit(cli, eslint, typescript) {
+	const ignored = [...RATCHET_IGNORED_FOLDERS.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]), ".aletha/*"];
 	const sources = sourceExtensions(typescript).map((extension) => `*.${extension}`);
 	return `${`set -- && for f in {files}; do [ -f "$f" ] || continue; case "$f" in ${ignored.join("|")}) ;; ${sources.join("|")}) set -- "$@" "$f" ;; esac; done`} && if [ "$#" -gt 0 ]; then mkdir -p .aletha/.cache && r=\$(mktemp .aletha/.cache/ratchet-eslint-edit.XXXXXX) && trap 'rm -f "\$r"' EXIT && ${eslintInto(`${eslint.trim()} --no-warn-ignored`, "\"$r\"", "\"$@\"")} && ${`${cli.trim()} ratchet check --files "$@" --eslint-json "$r"`}; fi`;
 }
@@ -10913,16 +11271,52 @@ function builtinChecks(cli) {
 		}
 	];
 }
-/** The `ratchet` row (`static`), the only row with an `edit` command (`ratchetEdit`). */
-function ratchetCheck(lines, typescript) {
-	const commands = ratchetCommands(lines);
-	return {
+/** How the tools of `steps` that name an `install` are added, as ` (<id> with <install>)`; or "". */
+function installHint(steps) {
+	const named = steps.flatMap(({ id, install }) => install === void 0 ? [] : [`${id} with ${install}`]);
+	return named.length === 0 ? "" : ` (${named.join("; ")})`;
+}
+/**
+* The `fix` of a ratchet row over ESLint (when `eslint`) and `steps`: what to repair when a tool
+* did not run, with each step's `install`, and the three baseline commands of `commands`.
+*/
+function ratchetFix(eslint, steps, commands) {
+	const ids = steps.map(({ id }) => id).join(", ");
+	const failed = [...eslint ? [`ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports`] : [], ...steps.length === 0 ? [] : [`a SARIF step (${ids}) failed or wrote no log into its .aletha/.cache/ratchet-<id>/, which the ratchet names as a missing file: run it alone, install its tool${installHint(steps)} and repair its config`]];
+	const upgraded = [...eslint ? [`upgrading eslint-plugin-aletha or turning a rule on in ${RATCHET_ESLINT_CONFIG_PATH}`] : [], ...steps.length === 0 ? [] : [`upgrading the tool of a SARIF step (${ids}) or turning a rule on in its config`]];
+	return [
+		...failed,
+		`no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json`,
+		"a count above the baseline: each finding's message names its fix, apply it at the cause",
+		`after a violation was removed, lower the baseline with \`${commands.update}\``,
+		`after ${upgraded.join(" or ")}, admit the new rule's existing violations with \`${commands.admit}\` and commit .aletha/baseline.json in the same change`
+	].join("; ");
+}
+/**
+* The ratchet's rows, each left out without its input: `ratchet-exec` (phase `exec`) over the
+* `exec` steps, then `ratchet` (`static`) over ESLint and the `static` steps. Only `ratchet` with
+* ESLint has an `edit` command (`ratchetEdit`, ESLint's alone): `ratchet check --files` refuses
+* `--sarif`.
+*/
+function ratchetRows(input) {
+	const { cli, eslint, typescript, sarifSteps = [] } = input;
+	if (eslint === void 0 && sarifSteps.length === 0) return [];
+	const commands = ratchetCommands(input);
+	const { check, checkExec } = commands;
+	const ofPhase = (phase) => sarifSteps.filter((step) => step.phase === phase);
+	const edit = eslint === void 0 ? {} : { edit: ratchetEdit(cli, eslint, typescript) };
+	const fix = ratchetFix(eslint !== void 0, ofPhase("static"), commands);
+	return [...checkExec === void 0 ? [] : [{
+		id: "ratchet-exec",
+		run: checkExec,
+		fix: ratchetFix(false, ofPhase("exec"), commands)
+	}], ...check === void 0 ? [] : [{
 		id: "ratchet",
-		run: commands.check,
-		edit: ratchetEdit(lines, typescript),
+		run: check,
+		...edit,
 		phase: "static",
-		fix: `ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports; no baseline yet: create it with \`${commands.init}\` and commit .aletha/baseline.json; a count above the baseline: each finding's message names its fix, apply it at the cause; after a violation was removed, lower the baseline with \`${commands.update}\`; after upgrading eslint-plugin-aletha or turning a rule on in ${RATCHET_ESLINT_CONFIG_PATH}, admit the new rule's existing violations with \`${commands.admit}\` and commit .aletha/baseline.json in the same change`
-	};
+		fix
+	}]];
 }
 /** The issue of a one-line build row `id`: not kebab-case as the gate requires, or in `ids`. */
 function idIssues(key, id, ids) {
@@ -10947,15 +11341,16 @@ function buildCheckIssues(buildChecks, taken) {
 /**
 * The first `.aletha/gate.json` of a repository: one row per script among `lint`, `typecheck` and
 * `test` it has (`scripts`), then the build tools' rows as given (both phase `exec`: they run its
-* code), the `ratchet` row (`static`) when `eslint` is given, then the built-ins `skills`,
-* `corrections`, `feature-map` and `map-drift`. Only the `ratchet` row has an `edit` command: a
-* package script and a build tool take no file list, and a built-in has none. No `budgetSeconds`
-* and no `stop`: the product's defaults apply. Throws an `InitGateError` for a blank or multi-line
-* `scripts.run`, `cli` or `eslint`, and for a build row whose `id` or `run` is blank or more than
-* one line, or whose `id` is not kebab-case or repeats another row's.
+* code), the ratchet's rows (`ratchetRows`: `ratchet-exec` with an `exec` step, `ratchet` with
+* `eslint` or a `static` step), then the built-ins `skills`, `corrections`, `feature-map` and
+* `map-drift`. Only the `ratchet` row with ESLint has an `edit` command: a package script and a
+* build tool take no file list, and a built-in has none. No `budgetSeconds` and no `stop`: the
+* product's defaults apply. Throws an `InitGateError` for a blank or multi-line `scripts.run`,
+* `cli` or `eslint`, for a SARIF step `ratchetCommands` refuses, and for a build row whose `id` or
+* `run` is blank or more than one line, or whose `id` is not kebab-case or repeats another row's.
 */
 function initialGateConfig(input) {
-	const { scripts, cli, eslint, typescript, buildChecks = [] } = input;
+	const { scripts, cli, eslint, buildChecks = [] } = input;
 	refuse$6(lineIssues({
 		...scripts === void 0 ? {} : { "scripts.run": scripts.run },
 		cli,
@@ -10965,10 +11360,7 @@ function initialGateConfig(input) {
 		id: script,
 		run: `${scripts.run.trim()} ${script}`
 	}));
-	const tail = [...eslint === void 0 ? [] : [ratchetCheck({
-		cli,
-		eslint
-	}, typescript)], ...builtinChecks(cli.trim())];
+	const tail = [...ratchetRows(input), ...builtinChecks(cli.trim())];
 	refuse$6(buildCheckIssues(buildChecks, [...scriptChecks, ...tail].map(({ id }) => id)));
 	const buildRows = buildChecks.map((check) => ({
 		id: check.id.trim(),
@@ -11012,7 +11404,7 @@ function ratchetEslintConfig({ presets, typescript, plugin }) {
 	refuse$6(lineIssues({ plugin }));
 	const stack = stackPresets(presets);
 	const extensions = sourceExtensions(typescript).join(",");
-	const ignores = [...IGNORED.map((dir) => `**/${dir}/**`), ".aletha/**"];
+	const ignores = [...RATCHET_IGNORED_FOLDERS.map((dir) => `**/${dir}/**`), ".aletha/**"];
 	return [
 		...typescript ? ["import tseslint from \"typescript-eslint\";"] : [],
 		`import aletha from ${JSON.stringify(plugin.trim())};`,
@@ -11048,6 +11440,64 @@ function ratchetEslintConfig({ presets, typescript, plugin }) {
 		""
 	].join("\n");
 }
+// packages/core/src/lint-preset-rows.ts
+/**
+* Ruff's config: only the threshold rules, each with the ratchet's limit. `PLR1702` is a preview
+* rule; `explicit-preview-rules` keeps `preview` from enabling any rule not selected by its code.
+* `respect-gitignore = false`: a `.gitignore` or `.ignore` line, which no policy protects, cannot
+* hide a tracked file; ruff's default `exclude` (virtualenvs, caches, `dist`, …) still applies,
+* and `extend-exclude` skips the folders the ESLint ratchet skips, such as the `build/lib` an
+* in-tree `pip install .` leaves, so a local baseline holds no count CI never sees.
+*/
+const RUFF_CONFIG = {
+	path: ".aletha/ratchet/ruff.toml",
+	text: [
+		"# Written by aletha init: the ratchet's thresholds for ruff. max-statements stands for 60 lines",
+		"# per function (ruff counts statements); ruff has no rule for the 400 lines per file.",
+		"respect-gitignore = false",
+		`extend-exclude = [${[...RATCHET_IGNORED_FOLDERS, ".aletha"].map((folder) => JSON.stringify(folder)).join(", ")}]`,
+		"",
+		"[lint]",
+		"select = [\"C901\", \"PLR0913\", \"PLR0915\", \"PLR1702\"]",
+		"preview = true",
+		"explicit-preview-rules = true",
+		"",
+		"[lint.mccabe]",
+		"max-complexity = 10",
+		"",
+		"[lint.pylint]",
+		"max-args = 4",
+		"max-nested-blocks = 3",
+		"max-statements = 60",
+		""
+	].join("\n")
+};
+/**
+* Ruff run by `command` from the repository's environment, which nothing here builds or installs:
+* `--config` replaces every config ruff would discover, `--ignore-noqa` makes no suppression
+* comment hide a finding, and `--exit-zero` passes findings on with exit 0, while a crash or a
+* config ruff cannot read still exits non-zero. The version `install` pins shows in
+* `pyproject.toml` or in the tool's file of `admission`, so an upgrade changes an admission path.
+*/
+function ruff(command, admission, install) {
+	return {
+		step: {
+			id: "ruff",
+			run: `${command} check ${`--config ${RUFF_CONFIG.path} --ignore-noqa --output-format sarif`} --output-file ${REPORTS}ruff.sarif --exit-zero .`,
+			phase: "static",
+			admission: ["pyproject.toml", admission],
+			install
+		},
+		config: RUFF_CONFIG
+	};
+}
+const LINT_PRESET_ROWS = {
+	uv: ruff("uv run --no-sync ruff", "uv.lock", "`uv add --dev ruff`"),
+	poetry: ruff("poetry run ruff", "poetry.lock", "`poetry add --group dev ruff`"),
+	pip: ruff("python -I -m ruff", "requirements.txt", "a pinned line `ruff==<version>` in requirements.txt, then `python -I -m pip install -r requirements.txt`")
+};
+/** The config path of every preset, each once: the files `init` records as rendered. */
+const LINT_CONFIG_PATHS = [...new Set(Object.values(LINT_PRESET_ROWS).map(({ config }) => config.path))];
 // packages/core/src/correction-proposal.ts
 /**
 * Where proposal files live by convention, one per class: `.aletha/proposals/<class>.json`. The
@@ -11088,7 +11538,7 @@ function uniqueList(item, what) {
 	});
 }
 const proposalSchema = strictObject({
-	schema: literal(1, { error: "must be 1" }),
+	schema: literal$1(1, { error: "must be 1" }),
 	class: string({ error: CLASS_MESSAGE }).regex(CLASS_PATTERN, CLASS_MESSAGE).refine((value) => !isReservedClass(value), "is a queue state (unclassified, dismissed), not the class of a mistake"),
 	level: _enum(PROPOSAL_LEVELS, { error: `must be one of ${PROPOSAL_LEVELS.join(", ")} (no doc: prose cannot fail at a commit)` }),
 	sources: uniqueList(nonBlank$1, "the source").min(1, "must name at least one queue entry source"),
@@ -11198,242 +11648,6 @@ function squashCloseProblem(pullRequest, source, roots = EVIDENCE_ROOTS) {
 	const closes = `Closes #${String(ticket)}`;
 	if (pullRequest.message.split("\n").some((line) => line.trim() === closes)) return null;
 	return `failsAt.pullRequest.number: ${pullRequest.merge}, the squash merge of #${String(pullRequest.number)}, does not close #${String(ticket)}, the ticket of failsAt.source (no line "${closes}")`;
-}
-// packages/core/src/policy.ts
-/** A path glob: the Stage 0 matcher (`tools/lib/glob.mjs`) treats these characters literally. */
-const globPattern = string().min(1).regex(/^[^{}[\]!]*$/, "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported");
-/** The tracker adapters of the ticket tools (#127); an absent `tracker` means the first one. */
-const TRACKER_ADAPTERS = ["github-labels", "github-project"];
-/** PRD "Override": an override expires after 14 days at the latest. */
-const MAX_OVERRIDE_DAYS = 14;
-const DAY_MS$1 = 864e5;
-const isoDate = date$1();
-/**
-* One dated override of a rule (`overrides` in `.aletha/policy.json`): what it overrides, who
-* granted it, when, until when, why, and where the procedure that replaces the rule is written.
-*/
-const overrideEntry = object({
-	rule: string().min(1),
-	grantedBy: string().min(1),
-	grantedAt: isoDate,
-	until: isoDate,
-	reason: string().min(1),
-	see: string().min(1)
-}).superRefine((entry, ctx) => {
-	if (![entry.grantedAt, entry.until].every((date) => isoDate.safeParse(date).success)) return;
-	const days = (Date.parse(entry.until) - Date.parse(entry.grantedAt)) / DAY_MS$1;
-	if (days <= 0) ctx.addIssue({
-		code: "custom",
-		path: ["until"],
-		message: "must be after grantedAt"
-	});
-	else if (days > MAX_OVERRIDE_DAYS) {
-		const message = `must be at most ${String(MAX_OVERRIDE_DAYS)} days after grantedAt`;
-		ctx.addIssue({
-			code: "custom",
-			path: ["until"],
-			message
-		});
-	}
-});
-/** `autoMerge.override`: who switched auto-merge on before the level that unlocks it, and why. */
-const autoMergeOverride = object({
-	grantedBy: string().min(1),
-	grantedAt: date$1(),
-	reason: string().min(1)
-});
-/** Schema of `.aletha/policy.json`, schema version 1. */
-const policySchema = object({
-	schema: literal(1),
-	board: object({
-		owner: string().min(1).optional(),
-		number: number().int().positive().optional(),
-		repo: string().regex(/^[^/\s]+\/[^/\s]+$/, "expected <owner>/<repo>")
-	}),
-	branchPrefix: string().min(1),
-	wip: object({ maxInProgress: number().int().positive() }),
-	protectedPaths: array(globPattern).min(1, "must list at least one pattern"),
-	codeOwner: string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/, "expected a GitHub login (1 to 39 letters, digits or inner single hyphens)").optional(),
-	agentPaths: array(globPattern).min(1, "must list at least one pattern").optional(),
-	identity: object({ agent: _enum(["shared", "app"]) }).optional(),
-	tracker: object({ adapter: _enum(TRACKER_ADAPTERS) }).optional(),
-	autoMerge: object({
-		enabled: boolean(),
-		mode: _enum(["native", "poll"]),
-		method: _enum([
-			"merge",
-			"squash",
-			"rebase"
-		]),
-		override: autoMergeOverride.optional()
-	}),
-	overrides: array(overrideEntry).optional(),
-	usage: _enum(["commit", "local"]).optional()
-}).superRefine((policy, ctx) => {
-	if (policy.codeOwner !== void 0 && policy.agentPaths === void 0) ctx.addIssue({
-		code: "custom",
-		path: ["agentPaths"],
-		message: "required with codeOwner"
-	});
-	if (policy.agentPaths !== void 0 && policy.codeOwner === void 0) ctx.addIssue({
-		code: "custom",
-		path: ["codeOwner"],
-		message: "required with agentPaths"
-	});
-	if (policy.tracker?.adapter === "github-project") for (const key of ["owner", "number"]) {
-		if (policy.board[key] !== void 0) continue;
-		ctx.addIssue({
-			code: "custom",
-			path: ["board", key],
-			message: "required with tracker.adapter \"github-project\""
-		});
-	}
-}).superRefine((policy, ctx) => {
-	if (!policy.autoMerge.enabled || policy.autoMerge.override !== void 0) return;
-	for (const issue of autoMergeOverride.safeParse(void 0).error?.issues ?? []) ctx.addIssue({
-		code: "custom",
-		path: ["autoMerge", "override"],
-		message: issue.message
-	});
-});
-/** Invalid policy; `issues` holds one `<dotted.key.path>: <message>` line per problem. */
-var PolicyError = class extends Error {
-	issues;
-	constructor(issues) {
-		super(issues.join("\n"));
-		this.name = "PolicyError";
-		this.issues = issues;
-	}
-};
-/** Validates parsed JSON against the policy schema; throws a `PolicyError` naming each key path. */
-function parsePolicy(input) {
-	const result = policySchema.safeParse(input);
-	if (result.success) return result.data;
-	throw new PolicyError(result.error.issues.map((issue) => `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`));
-}
-// packages/core/src/init-policy.ts
-/**
-* What a new repository protects from its first day: the files that steer the gate and the agent.
-* The list names every harness, every package manager and every build tool, whatever was detected,
-* so adding a harness, switching the manager or adding a part in another language later needs no
-* policy change. Per ecosystem: manifests, lockfiles, lint and compiler config; test-runner and
-* formatter config stay off it.
-*/
-const INITIAL_PROTECTED_PATHS = [
-	".github/**",
-	".githooks/**",
-	".claude/**",
-	".cursor/**",
-	".codex/**",
-	".omp/**",
-	".aletha/policy.json",
-	".aletha/gate.json",
-	"**/eslint.config.*",
-	"**/tsconfig*.json",
-	"**/package.json",
-	"**/angular.json",
-	"**/pnpm-lock.yaml",
-	"**/pnpm-workspace.yaml",
-	"**/.pnpmfile.*",
-	"**/package-lock.json",
-	"**/npm-shrinkwrap.json",
-	"**/yarn.lock",
-	"**/.yarnrc.yml",
-	"**/bun.lock",
-	"**/bun.lockb",
-	"**/.npmrc",
-	"**/pom.xml",
-	"**/mvnw",
-	"**/mvnw.cmd",
-	"**/.mvn/**",
-	"**/build.gradle",
-	"**/build.gradle.kts",
-	"**/settings.gradle",
-	"**/settings.gradle.kts",
-	"**/gradle.properties",
-	"**/gradlew",
-	"**/gradlew.bat",
-	"**/gradle.lockfile",
-	"**/settings-gradle.lockfile",
-	"**/gradle/wrapper/**",
-	"**/gradle/*.versions.toml",
-	"**/gradle/verification-*",
-	"**/gradle/*.gradle",
-	"**/gradle/*.gradle.kts",
-	"**/gradle/init.d/**",
-	"**/Cargo.toml",
-	"**/Cargo.lock",
-	"**/rust-toolchain",
-	"**/rust-toolchain.toml",
-	"**/.cargo/**",
-	"**/clippy.toml",
-	"**/.clippy.toml",
-	"**/deny.toml",
-	"**/pyproject.toml",
-	"**/setup.py",
-	"**/setup.cfg",
-	"**/requirements*.txt",
-	"**/requirements*.in",
-	"**/requirements/*.txt",
-	"**/requirements/*.in",
-	"**/uv.lock",
-	"**/poetry.lock",
-	"**/uv.toml",
-	"**/poetry.toml",
-	"**/pdm.lock",
-	"**/Pipfile",
-	"**/Pipfile.lock",
-	"**/ruff.toml",
-	"**/.ruff.toml",
-	"**/.flake8",
-	"**/.pylintrc",
-	"**/pylintrc",
-	"**/mypy.ini",
-	"**/.mypy.ini",
-	"**/pyrightconfig.json",
-	"**/.importlinter",
-	"**/composer.json",
-	"**/composer.lock",
-	"**/phpstan*.neon*",
-	"**/psalm*.xml*",
-	"**/*phpcs.xml*",
-	"**/deptrac*.yaml",
-	"**/go.mod",
-	"**/go.sum",
-	"**/go.work",
-	"**/go.work.sum",
-	"**/.golangci.*",
-	"**/.java-version",
-	"**/.sdkmanrc",
-	"**/.tool-versions",
-	"**/.python-version",
-	"**/.php-version",
-	"**/.go-version",
-	"**/AGENTS.md",
-	"**/CLAUDE.md",
-	".agents/skills/*/SKILL.md",
-	"**/CODEOWNERS"
-];
-/**
-* Plans the first `.aletha/policy.json` of a repository that starts with Aletha: auto-merge off
-* (so no override), one ticket in progress, `INITIAL_PROTECTED_PATHS`. Code owner, agent paths,
-* identity, tracker and overrides are decisions the repository takes later and are left out. The
-* result went through `parsePolicy`: a `repo` that is not `<owner>/<repo>` throws its
-* `PolicyError` (`board.repo: …`).
-*/
-function initialPolicy({ repo }) {
-	return parsePolicy({
-		schema: 1,
-		board: { repo },
-		branchPrefix: "agent/",
-		wip: { maxInProgress: 1 },
-		protectedPaths: [...INITIAL_PROTECTED_PATHS],
-		autoMerge: {
-			enabled: false,
-			mode: "native",
-			method: "squash"
-		}
-	});
 }
 // packages/core/src/init-hooks-omp.ts
 /** The edit hook's constants in the omp module: its command line, timeout and tools. */
@@ -12013,7 +12227,7 @@ const relativePath = string().superRefine((path, context) => {
 });
 const harnesses = array(_enum(STOP_HOOK_HARNESSES, `expected one of ${STOP_HOOK_HARNESSES.join(", ")}`)).refine((names) => new Set(names).size === names.length, "a harness is named twice");
 const manifestSchema$1 = strictObject({
-	version: literal(1, "expected 1"),
+	version: literal$1(1, "expected 1"),
 	inputs: strictObject({
 		cli: string().refine(isCliLine, "expected the one line that runs aletha: not blank, no control character"),
 		harnesses,
@@ -12206,8 +12420,8 @@ const findingSchema = strictObject({
 /** The schema of the record of `issue`: its `issue` key must name it. */
 function recordSchema(issue) {
 	return strictObject({
-		schema: literal(1, { error: "must be 1" }),
-		issue: literal(issue, { error: `must be ${String(issue)}, the issue of its folder` }),
+		schema: literal$1(1, { error: "must be 1" }),
+		issue: literal$1(issue, { error: `must be ${String(issue)}, the issue of its folder` }),
 		reviewer: nonBlank("must name the harness and agent that reviewed"),
 		changedHash: string({ error: "must be 64 lowercase hex characters" }).regex(/^[0-9a-f]{64}$/, "must be 64 lowercase hex characters"),
 		verdict: _enum(["approve", "changes-requested"], { error: "must be \"approve\" or \"changes-requested\"" }),
@@ -12592,7 +12806,7 @@ function increasing(key) {
 	return (items) => items.every((item, i) => i === 0 || key(items[i - 1]) < key(item));
 }
 const snapshotSchema$1 = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	repo: string().regex(REPO_NAME, "must be <owner>/<name>"),
 	since: string().refine(isIsoDate, "must be a YYYY-MM-DD date"),
 	fetchedAt: timestamp,
@@ -12765,7 +12979,7 @@ const pullSchema$1 = strictObject({
 	path: ["state"]
 });
 const snapshotSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	repo: string().regex(REPO_NAME, "must be <owner>/<name>"),
 	since: string().refine(isIsoDate, "must be a YYYY-MM-DD date"),
 	fetchedAt: timestamp,
@@ -13395,7 +13609,7 @@ const modelUsageSchema = strictObject({
 	cost: number().nonnegative().nullable()
 });
 const usageLineSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	session: string().min(1),
 	harness: _enum(USAGE_HARNESSES),
 	/** When the totals were read: an ISO 8601 date-time in UTC. */
@@ -15177,9 +15391,9 @@ function checkSections(sections, lastLine, contract) {
 * with the right hashes passes.
 */
 const verifyRunRecordSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	feature: string().min(1),
-	verdict: literal("ok", { error: "must be \"ok\": only a passing run is recorded" }),
+	verdict: literal$1("ok", { error: "must be \"ok\": only a passing run is recorded" }),
 	date: date$1(),
 	aletha: string().min(1),
 	files: record$2(string(), string().regex(/^[0-9a-f]{64}$/, { error: "must be a sha256 in lowercase hex" }))
@@ -15455,7 +15669,7 @@ const chaptersSchema = array(strictObject({
 });
 /** Schema of a chapter file, schema version 1. */
 const videoChaptersSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	video: string().regex(VIDEO_FILE, "expected a file name <name>.webm"),
 	chapters: chaptersSchema
 });
@@ -15523,7 +15737,7 @@ const sessionSchema = strictObject({
 	cwd: string().regex(/^\//)
 });
 const verifyProcessRecordSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	/** Real path of the skill folder the run ran. */
 	skill: string().min(1),
 	/** The CLI process that runs the run; its PID is also the owner marker's content. */
@@ -15754,23 +15968,23 @@ const verifyExpectSchema = strictObject({
 /** A `ctx` call the child forwards to the runner. */
 const verifyCallSchema = discriminatedUnion("kind", [
 	strictObject({
-		kind: literal("aletha"),
+		kind: literal$1("aletha"),
 		args: array(string()),
 		expect: verifyExpectSchema.optional()
 	}),
 	strictObject({
-		kind: literal("run"),
+		kind: literal$1("run"),
 		command: string().min(1),
 		args: array(string()),
 		expect: verifyExpectSchema.optional()
 	}),
 	strictObject({
-		kind: literal("fail"),
+		kind: literal$1("fail"),
 		message: string()
 	}),
-	strictObject({ kind: literal("tempDir") }),
+	strictObject({ kind: literal$1("tempDir") }),
 	strictObject({
-		kind: literal("start"),
+		kind: literal$1("start"),
 		command: string().min(1),
 		args: array(string()),
 		/** Relative to the app's root; default the root. */
@@ -15786,23 +16000,23 @@ const verifyCallSchema = discriminatedUnion("kind", [
 		timeout: number().positive().max(86400).optional()
 	}),
 	strictObject({
-		kind: literal("stop"),
+		kind: literal$1("stop"),
 		id: number().int()
 	})
 ]);
 /** A message from the child process to the runner. A `call` is parsed apart (`parseVerifyCall`). */
 const verifyChildMessageSchema = discriminatedUnion("type", [
 	strictObject({
-		type: literal("output"),
+		type: literal$1("output"),
 		stream: _enum(["stdout", "stderr"]),
 		text: string()
 	}),
 	strictObject({
-		type: literal("begin"),
+		type: literal$1("begin"),
 		step: string()
 	}),
 	strictObject({
-		type: literal("end"),
+		type: literal$1("end"),
 		step: string(),
 		/** Null when the step resolved; the error's message otherwise. */
 		error: string().nullable(),
@@ -15810,15 +16024,15 @@ const verifyChildMessageSchema = discriminatedUnion("type", [
 		recorded: boolean()
 	}),
 	strictObject({
-		type: literal("launched"),
+		type: literal$1("launched"),
 		url: string()
 	}),
 	strictObject({
-		type: literal("call"),
+		type: literal$1("call"),
 		id: number().int(),
 		call: unknown()
 	}),
-	strictObject({ type: literal("done") })
+	strictObject({ type: literal$1("done") })
 ]);
 /** Which `ctx` function a call kind is, for messages. */
 const CALL_NAMES = {
@@ -16732,7 +16946,7 @@ function checkCriterionIds(levels, context) {
 	});
 }
 const tableSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	windowDays: number().int().min(1).max(3660),
 	minSample: number().int().min(1),
 	levels: array(levelSchema).min(1),
@@ -17121,6 +17335,92 @@ function levelText(evaluation, row) {
 		...emptyColumn ? ["empty columns: `aletha metrics summary` with the same options says why"] : [],
 		...signalLimitLines(criteria)
 	].join("\n");
+}
+// packages/core/src/evidence-rounds.ts
+const checkId = string().regex(CHECK_ID, CHECK_ID_MESSAGE);
+const roundsLineSchema = discriminatedUnion("source", [strictObject({
+	schema: literal$1(1),
+	/** When the stop was gated: an ISO 8601 date-time in UTC. */
+	at: datetime(),
+	source: literal$1("stop"),
+	/** The harness's session id; null when the stop input named none. */
+	session: string().min(1).nullable(),
+	verdict: _enum([
+		"green",
+		"red",
+		"handoff"
+	]),
+	/** The checks that were red; none on a red stop whose gate config was refused. */
+	red: array(checkId)
+}).refine((line) => line.verdict !== "green" || line.red.length === 0, {
+	path: ["red"],
+	message: "a green stop has no red checks"
+}), strictObject({
+	schema: literal$1(1),
+	/** When the red gate run before a push ended: an ISO 8601 date-time in UTC. */
+	at: datetime(),
+	source: literal$1("pre-push"),
+	red: array(checkId).min(1, "a red run before a push names its red checks")
+})]);
+/**
+* Invalid rounds file or line; `issues` holds one problem each: `line <n>: <key>: <message>` from
+* `parseRoundsFile`, `<key>: <message>` from `roundsLine`.
+*/
+var RoundsFileError = class extends Error {
+	issues;
+	constructor(issues) {
+		super(issues.join("\n"));
+		this.name = "RoundsFileError";
+		this.issues = issues;
+	}
+};
+/** `line` as the text of one rounds-file line, validated; throws `RoundsFileError` when invalid. */
+function roundsLine(line) {
+	const result = roundsLineSchema.safeParse(line);
+	if (!result.success) throw new RoundsFileError(issueLines$1(result.error.issues));
+	return `${JSON.stringify(result.data)}\n`;
+}
+/** The problems of one raw line at `where`, or its parsed line. */
+function parsedLine(raw, where) {
+	let value;
+	try {
+		value = JSON.parse(raw);
+	} catch {
+		return [`${where}: not JSON`];
+	}
+	const result = roundsLineSchema.safeParse(value);
+	if (result.success) return result.data;
+	return issueLines$1(result.error.issues).map((issue) => `${where}: ${issue}`);
+}
+/**
+* Every line of a rounds file, in file order. The file is only ever appended to, so writers that
+* append at the same time never lose a line. Throws `RoundsFileError` naming each bad line by
+* number: a line that is no JSON or does not match the line schema.
+*/
+function parseRoundsFile(text) {
+	const lines = [];
+	const issues = [];
+	text.split("\n").forEach((raw, index) => {
+		if (raw.trim() === "") return;
+		const parsed = parsedLine(raw, `line ${String(index + 1)}`);
+		if (Array.isArray(parsed)) issues.push(...parsed);
+		else lines.push(parsed);
+	});
+	if (issues.length > 0) throw new RoundsFileError(issues);
+	return lines;
+}
+/**
+* Problems of the `rounds.jsonl` text of `issue`'s bundle under `root`, each starting with its
+* path: every line `parseRoundsFile` refuses. None for a valid file.
+*/
+function roundsFileIssues(issue, text, root = EVIDENCE_ROOT) {
+	try {
+		parseRoundsFile(text);
+		return [];
+	} catch (error) {
+		if (!(error instanceof RoundsFileError)) throw error;
+		return error.issues.map((problem) => `${evidenceRoundsPath(issue, root)}: ${problem}`);
+	}
 }
 // packages/core/src/evidence-artifacts.ts
 /** The largest file a run may register: 25 MiB (a 7-second drive video is about 100 KB). */
@@ -18101,20 +18401,20 @@ const group = gateGroupSchema;
 const checkSchema = discriminatedUnion("status", [
 	strictObject({
 		id,
-		status: literal("pass"),
+		status: literal$1("pass"),
 		seconds,
 		group: group.optional()
 	}),
 	strictObject({
 		id,
-		status: literal("skip"),
+		status: literal$1("skip"),
 		seconds,
 		group: group.optional(),
 		reason: string()
 	}),
 	strictObject({
 		id,
-		status: literal("fail"),
+		status: literal$1("fail"),
 		seconds,
 		group: group.optional(),
 		lines: array(string())
@@ -18223,7 +18523,7 @@ function checkIssues(checks, groups) {
 * conclusion is the one its checks imply (`groupConclusion`).
 */
 const gateResultSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	head: string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/, "expected a full commit id").nullable(),
 	config: strictObject({
 		path: string().min(1, "must not be empty"),
@@ -18484,6 +18784,18 @@ const STACKS = [
 	{
 		stack: "angular",
 		dependencies: ["@angular/core"]
+	},
+	{
+		stack: "nuxt",
+		dependencies: ["nuxt"]
+	},
+	{
+		stack: "vue",
+		dependencies: ["vue"]
+	},
+	{
+		stack: "solid",
+		dependencies: ["solid-js"]
 	},
 	{
 		stack: "vite-react",
@@ -21842,15 +22154,31 @@ function replaceFile$1(root, issue, path, text) {
 function invalid(issues) {
 	return new EvidenceFailure(`the evidence bundle is invalid:\n${issues.map((i) => `  ${i}`).join("\n")}\nfix or remove the named entries, then capture again`);
 }
-/** Problems of the bundle's `usage.jsonl` (#635) at `root`; none when it is absent or valid. */
+/** The text of the repo-relative `path` under `root`; null when it is no regular file. */
+function regularFileText$1(root, path) {
+	const file = join(root, path);
+	return existsSync(file) && statSync(file).isFile() ? readFileSync(file, "utf8") : null;
+}
+/**
+* Problems of the bundle's `usage.jsonl` (#635) at `root`; none when it is absent, valid or no
+* regular file (the folder rules name such an entry).
+*/
 function usageIssues(root, issue) {
-	const file = join(root, evidenceUsagePath(issue));
-	return existsSync(file) ? usageFileIssues(issue, readFileSync(file, "utf8")) : [];
+	const text = regularFileText$1(root, evidenceUsagePath(issue));
+	return text === null ? [] : usageFileIssues(issue, text);
+}
+/**
+* Problems of the bundle's `rounds.jsonl` (#612) at `root`; none when it is absent, valid or no
+* regular file (the folder rules name such an entry).
+*/
+function roundsIssues(root, issue) {
+	const text = regularFileText$1(root, evidenceRoundsPath(issue));
+	return text === null ? [] : roundsFileIssues(issue, text);
 }
 /**
 * Reads the bundle of `issue` from the repo at `root`, parsed once against the `core` schema and
-* folder rules, its `usage.jsonl` too. Null when `evidence.json` does not exist; an
-* `EvidenceFailure` naming every problem when it is invalid.
+* folder rules, its `usage.jsonl` and `rounds.jsonl` too. Null when `evidence.json` does not
+* exist; an `EvidenceFailure` naming every problem when it is invalid.
 */
 function readBundle(root, issue) {
 	const file = join(root, evidenceBundlePath(issue));
@@ -21874,7 +22202,11 @@ function readBundle(root, issue) {
 		if (!(error instanceof EvidenceError)) throw error;
 		issues = error.issues;
 	}
-	const all = [...issues, ...usageIssues(root, issue)];
+	const all = [
+		...issues,
+		...usageIssues(root, issue),
+		...roundsIssues(root, issue)
+	];
 	if (bundle === null || all.length > 0) throw invalid(all);
 	return bundle;
 }
@@ -23811,9 +24143,11 @@ function outOfBudgetOf(results) {
 * checks the budget cut off when nothing else is red.
 */
 function resultOf(results, durations, fixes) {
+	const red = results.filter((result) => result.status === "fail").map(({ id }) => id);
 	return {
 		report: renderReport(results, durations),
-		green: results.every((result) => result.status !== "fail"),
+		green: red.length === 0,
+		red,
 		...fixes === void 0 ? {} : { fixes: fixes.ran },
 		...outOfBudgetOf(results)
 	};
@@ -24365,6 +24699,20 @@ async function editHook(options, runner = runGate) {
 * here rather than by a pathspec, which `GIT_LITERAL_PATHSPECS` and its kin would change.
 */
 const OWN_CACHE = Buffer.from(".aletha/.cache/");
+/** `text` with every regex metacharacter escaped, to match it literally. */
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+* The files the stop hook appends to in a ticket's bundle (`evidenceUsagePath`,
+* `evidenceRoundsPath` of `@aletha/core`) never count either: a judged stop of another session
+* writes them, and so would make every session that started before it look changed (#865). Built
+* from core's names, so it follows where the hook writes.
+*/
+const HOOK_RECORD = new RegExp(`^${literal(EVIDENCE_ROOT)}[1-9][0-9]*/(?:${literal(USAGE_FILE)}|${literal(ROUNDS_FILE)})$`);
+/** Whether `path` is left out of the fingerprint: under the own cache, or a hook record. */
+function leftOut(path) {
+	if (path.subarray(0, OWN_CACHE.length).equals(OWN_CACHE)) return true;
+	return HOOK_RECORD.test(path.toString("latin1"));
+}
 /** sha256 of `text` (UTF-8) as 64 lowercase hex characters. */
 function sha256$1(text) {
 	return createHash("sha256").update(text).digest("hex");
@@ -24422,9 +24770,9 @@ function afterFields(record, fields) {
 }
 /**
 * The entries of `git status --porcelain=v2 -z`, a rename's original path included, with the
-* paths under Aletha's own cache dropped: an entry whose every path is there is left out, while a
-* rename into or out of the cache keeps its record and its other path (a tracked file deleted by
-* moving it into the cache still counts).
+* paths `leftOut` names dropped: an entry whose every path is one is left out, while a rename into
+* or out of the cache or a hook record keeps its record and its other path (a tracked file
+* deleted by moving it into the cache still counts).
 */
 function statusEntries(status) {
 	const parts = records(status);
@@ -24438,7 +24786,7 @@ function statusEntries(status) {
 			index += 1;
 			lines.push(parts[index] ?? Buffer.alloc(0));
 		}
-		const paths = [afterFields(record, fields), ...lines.slice(1)].filter((path) => !path.subarray(0, OWN_CACHE.length).equals(OWN_CACHE));
+		const paths = [afterFields(record, fields), ...lines.slice(1)].filter((path) => !leftOut(path));
 		if (paths.length > 0) entries.push({
 			records: lines,
 			paths
@@ -24481,8 +24829,9 @@ function add(hash, ...parts) {
 * The fingerprint of the work tree whose top level is `root`, as 64 hex characters: sha256 over
 * the branch (`git symbolic-ref HEAD`, `detached` without one), HEAD's oid (`unborn` before the
 * first commit), and, for every entry `git status --porcelain=v2 -z --untracked-files=all` lists,
-* its records and what the work tree holds at each path it names. Aletha's own cache is left
-* out. Throws when git fails or a listed file cannot be read.
+* its records and what the work tree holds at each path it names. Aletha's own cache and the stop
+* hook's records in a ticket's bundle are left out. Throws when git fails or a listed file cannot
+* be read.
 */
 function workTreeFingerprint(root, env = process.env) {
 	const clean = gitEnv(env);
@@ -24641,6 +24990,43 @@ function startHook(options) {
 		stdout: "",
 		stderr: why === null ? "" : `hook start: ${why}; nothing recorded\n`
 	};
+}
+// packages/cli/src/hook/rounds.ts
+/**
+* The stop's verdict in the rounds file: `green` for a green gate, `handoff` for the block the
+* loop guard marks as the hand-over round, `red` for every other red stop (the release after the
+* hand-over round and one because the guard's state could not be saved included).
+*/
+function roundVerdict(options) {
+	if (options.red === null) return "green";
+	return options.verdict.block && options.decision.next?.handoff === true ? "handoff" : "red";
+}
+function message$1(error) {
+	if (error instanceof RoundsFileError) return error.issues.join("; ");
+	return error instanceof Error ? error.message : String(error);
+}
+/**
+* Appends the stop's line to `.aletha/evidence/<N>/rounds.jsonl` under `root`, whatever the
+* policy's `usage`. One append per stop: sessions that stop at the same time keep their lines.
+* Returns the stderr note: "" when it recorded, else one line.
+*/
+function recordRound(options) {
+	try {
+		const file = join(options.root, evidenceRoundsPath(options.issue));
+		const line = roundsLine({
+			schema: 1,
+			at: (/* @__PURE__ */ new Date()).toISOString(),
+			source: "stop",
+			session: options.session ?? null,
+			verdict: roundVerdict(options),
+			red: [...options.red ?? []]
+		});
+		mkdirSync(dirname(file), { recursive: true });
+		appendFileSync(file, line);
+		return "";
+	} catch (error) {
+		return `hook stop: rounds not recorded: ${message$1(error)}\n`;
+	}
 }
 // packages/cli/src/hook/state.ts
 /** The loop guard's state of the work tree at `root`; unreadable or invalid state counts as none. */
@@ -24872,14 +25258,16 @@ async function gateOutcome(root, issue, options, runner) {
 		return {
 			kind: "red",
 			report: gate.report,
-			steps
+			steps,
+			red: gate.red
 		};
 	} catch (error) {
 		if (!(error instanceof GateRefusal)) throw error;
 		return {
 			kind: "red",
 			report: error.message,
-			steps
+			steps,
+			red: []
 		};
 	}
 }
@@ -24902,9 +25290,10 @@ function untouched(root, session, env) {
 /**
 * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker
 * (`gateOutcome`) unless the stop's session `session` left the work tree untouched; any other
-* branch passes. `ticket`: the checked-out ticket and where its token usage goes (`recordUsage`),
-* null off a ticket branch and for an untouched session, which did not work on the ticket. The
-* fingerprint is taken before anything is recorded: the usage file is in the work tree.
+* branch passes. `ticket`: the checked-out ticket, where its token usage goes (`recordUsage`) and
+* whose rounds file a judged stop adds to (`recordRound`), null off a ticket branch and for an
+* untouched session, which did not work on the ticket. The fingerprint is taken before anything
+* is recorded: the usage and rounds files are in the work tree.
 */
 async function judge(root, options, runner, session) {
 	const env = options.env ?? process.env;
@@ -24940,17 +25329,19 @@ function failed(error) {
 	if (error instanceof HookFailure) return {
 		kind: "red",
 		report: error.message,
-		steps: failureSteps(error.next)
+		steps: failureSteps(error.next),
+		red: []
 	};
 	return {
 		kind: "red",
 		report: `hook stop: internal error: ${error instanceof Error ? error.message : String(error)}`,
-		steps: failureSteps(ERROR_NEXT)
+		steps: failureSteps(ERROR_NEXT),
+		red: []
 	};
 }
 /**
 * The work tree (the cwd when there is none, for the state file), the outcome of the stop of
-* session `session`, and the ticket whose usage it records (null after a failure).
+* session `session`, and the ticket whose usage and round it records (null after a failure).
 */
 async function locate(options, runner, session) {
 	let root = options.cwd ?? process.cwd();
@@ -25038,9 +25429,10 @@ function unguardedNote(outcome) {
 * budget cut off before any check that finished was red is no verdict on the change: the stop is
 * allowed with a note naming the checks that did not finish, and the guard's state stays as it was
 * (no round counted, none cleared). On a ticket branch the session's token usage is appended to
-* the ticket's usage file too (`recordUsage`, #635), whatever the verdict. Never rejects: any
-* failure becomes a red report that the loop guard releases after its hand-over round, like a red
-* gate.
+* the ticket's usage file too (`recordUsage`, #635), whatever the verdict, and a stop the gate
+* judged green or red adds its line to the ticket's rounds file after the guard's state is saved
+* (`recordRound`, #865). Never rejects: any failure becomes a red report that the loop guard
+* releases after its hand-over round, like a red gate.
 */
 async function stopHook(options, runner = runGate) {
 	const codec = CODECS$1[options.harness];
@@ -25070,9 +25462,17 @@ async function stopHook(options, runner = runGate) {
 		hash
 	}, readStopState(root), rounds);
 	const { verdict, stderr } = verdictOf(outcome, decision, saveStopState(root, decision.next), stop);
+	const round = ticket === null ? "" : recordRound({
+		root,
+		issue: ticket.issue,
+		session: stop.session,
+		red: red ? outcome.red : null,
+		decision,
+		verdict
+	});
 	return {
 		stdout: codec.render(verdict),
-		stderr: `${usage}${stderr}`
+		stderr: `${usage}${stderr}${round}`
 	};
 }
 // packages/cli/src/hook/index.ts
@@ -27736,22 +28136,56 @@ function manifestText(request) {
 	}) };
 }
 // packages/cli/src/init/setup/agents-text.ts
-/** The text's command lines for the CLI and, on a root with `package.json`, its ESLint. */
+const ESLINT_CONFIG = `\`${RATCHET_ESLINT_CONFIG_PATH}\``;
+const PROTECTED = "these are protected paths, so the code owner merges that change.";
+/** `items` as `a, b or c`. */
+function orList(items) {
+	return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items.at(-1) ?? ""}`;
+}
+/** What admits a new rule: ESLint's paths (with `eslint`), then each preset's linter, config and paths. */
+function admissionText(eslint, presets) {
+	if (presets.length === 0) return {
+		upgraded: "eslint-plugin-aletha",
+		configs: ESLINT_CONFIG,
+		accepted: ["  The gate accepts them only in a change to that config, the root `package.json` or its pnpm,", `  npm, Yarn or Bun lockfile; ${PROTECTED}`]
+	};
+	const once = (items) => [...new Set(items)];
+	const quoted = (paths) => once(paths).map((path) => `\`${path}\``);
+	const npm = eslint ? [ESLINT_CONFIG, "the root `package.json` or its pnpm, npm, Yarn or Bun lockfile"] : [];
+	const paths = quoted(presets.flatMap(({ step }) => step.admission));
+	return {
+		upgraded: orList([...eslint ? ["eslint-plugin-aletha"] : [], ...once(presets.map(({ step }) => step.id))]),
+		configs: orList([...eslint ? [ESLINT_CONFIG] : [], ...quoted(presets.map(({ config }) => config.path))]),
+		accepted: [`  The gate accepts them only in a change to ${orList([
+			...npm,
+			"a file under `.aletha/ratchet/`",
+			...paths
+		])};`, `  ${PROTECTED}`]
+	};
+}
+/**
+* The text's command lines for the CLI and the ratchet: ESLint on a root with `package.json`, and
+* the lint presets of its build tools.
+*/
 function agentsTextInput(input) {
-	const { cli, javascript } = input;
-	if (javascript === null) return {
+	const { cli, javascript, presets } = input;
+	if (javascript === null && presets.length === 0) return {
 		cli,
 		ratchet: null
 	};
+	const eslint = javascript === null ? {} : { eslint: javascript.eslint };
+	const sarifSteps = presets.map(({ step }) => step);
 	const { update, admit } = ratchetCommands({
 		cli,
-		eslint: javascript.eslint
+		...eslint,
+		sarifSteps
 	});
 	return {
 		cli,
 		ratchet: {
 			update,
-			admit
+			admit,
+			...admissionText(javascript !== null, presets)
 		}
 	};
 }
@@ -27764,11 +28198,10 @@ function baselineRule(ratchet) {
 	return [
 		"- The baseline `.aletha/baseline.json` only shrinks. After a violation was removed, lower it:",
 		`  \`${ratchet.update}\``,
-		`- After upgrading eslint-plugin-aletha or turning a rule on in \`${RATCHET_ESLINT_CONFIG_PATH}\`,`,
+		`- After upgrading ${ratchet.upgraded} or turning a rule on in ${ratchet.configs},`,
 		"  admit the new rule's existing violations and commit the baseline in the same change:",
 		`  \`${ratchet.admit}\``,
-		"  The gate accepts them only in a change to that config, the root `package.json` or its pnpm,",
-		"  npm, Yarn or Bun lockfile; these are protected paths, so the code owner merges that change."
+		...ratchet.accepted
 	];
 }
 /**
@@ -27832,16 +28265,29 @@ function policyRendering({ repo }) {
 	};
 }
 /**
-* What `initialGateConfig` is given: each detected build tool's row, and on a root with
-* `package.json` the script rows and the ratchet. A tool whose lockfile has a rival gets no row:
-* which one stays is a next step (`rivalsStep`).
+* The lint presets (`LINT_PRESET_ROWS`) of the detected build tools whose lockfile has no rival,
+* in the detection's order: a tool that gets no gate row gets no linter either.
 */
-function gateInput({ cli, javascript, detection }) {
+function lintPresets({ detection }) {
+	return detection.buildTools.flatMap(({ value, rival }) => {
+		const preset = rival ? void 0 : LINT_PRESET_ROWS[value];
+		return preset === void 0 ? [] : [preset];
+	});
+}
+/**
+* What `initialGateConfig` is given: each detected build tool's row and its preset's SARIF step,
+* and on a root with `package.json` the script rows and ESLint. A tool whose lockfile has a rival
+* gets neither: which one stays is a next step (`rivalsStep`).
+*/
+function gateInput(inputs) {
+	const { cli, javascript, detection } = inputs;
 	const buildChecks = detection.buildTools.flatMap(({ check, rival }) => rival ? [] : [check]);
+	const sarifSteps = lintPresets(inputs).map(({ step }) => step);
 	if (javascript === null) return {
 		cli,
 		typescript: false,
-		buildChecks
+		buildChecks,
+		sarifSteps
 	};
 	const { scripts, eslint, typescript } = javascript;
 	return {
@@ -27849,7 +28295,8 @@ function gateInput({ cli, javascript, detection }) {
 		scripts,
 		eslint,
 		typescript,
-		buildChecks
+		buildChecks,
+		sarifSteps
 	};
 }
 function gateConfigRendering(inputs) {
@@ -27858,9 +28305,17 @@ function gateConfigRendering(inputs) {
 		render: () => json(initialGateConfig(gateInput(inputs)))
 	};
 }
-/** The ratchet's ESLint config, only for a root with `package.json`. */
-function ratchetRendering({ javascript }) {
-	if (javascript === null) return [];
+/**
+* The ratchet's linter configs: the ESLint config on a root with `package.json`, then the config
+* of each lint preset (`lintPresets`), each path once.
+*/
+function ratchetRendering(inputs) {
+	const { javascript } = inputs;
+	const presets = [...new Map(lintPresets(inputs).map(({ config }) => [config.path, config.text]))].map(([path, text]) => ({
+		path,
+		render: () => text
+	}));
+	if (javascript === null) return presets;
 	const render = () => ratchetEslintConfig({
 		presets: presetsForStack(javascript.stack),
 		typescript: javascript.typescript,
@@ -27869,7 +28324,7 @@ function ratchetRendering({ javascript }) {
 	return [{
 		path: RATCHET_ESLINT_CONFIG_PATH,
 		render
-	}];
+	}, ...presets];
 }
 /**
 * The workflow only for a repository on GitHub Actions; any other gets it from `gate workflow`.
@@ -27894,9 +28349,13 @@ function workflowRendering(inputs) {
 	}];
 }
 function agentsRendering(inputs) {
+	const text = {
+		...inputs,
+		presets: lintPresets(inputs)
+	};
 	return {
 		path: AGENTS_PATH,
-		render: () => agentsMd(agentsTextInput(inputs))
+		render: () => agentsMd(agentsTextInput(text))
 	};
 }
 /**
@@ -28117,6 +28576,7 @@ const TEMPLATED = /* @__PURE__ */ new Set([
 	POLICY_PATH,
 	GATE_CONFIG_PATH,
 	RATCHET_ESLINT_CONFIG_PATH,
+	...LINT_CONFIG_PATHS,
 	WORKFLOW_PATH,
 	AGENTS_PATH
 ]);
@@ -28180,21 +28640,31 @@ const VERIFY_SKILL = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
 function quote(word) {
 	return `'${word.replaceAll("'", "'\\''")}'`;
 }
+/** What the user installs for the ratchet: ESLint and the plugin with `package.json`, each preset's linter. */
+function linterInstalls({ javascript }, presets) {
+	const linters = presets.map(({ step }) => `${step.id} with ${step.install}`);
+	if (javascript === null) return linters;
+	return [`${[
+		"eslint",
+		PLUGIN,
+		...javascript.typescript ? ["typescript-eslint"] : []
+	].join(", ")} as dev dependencies`, ...linters];
+}
 /**
-* Baseline mode needs ESLint and the plugin, which `init` does not install, and the first baseline.
-* A root without `package.json` has no ratchet, so no such step.
+* Baseline mode needs the ratchet's linters, which `init` does not install (`linterInstalls`),
+* and the first baseline. A root without `package.json` and without a lint preset has no
+* ratchet, so no such step.
 */
 function baselineStep({ root, inputs }) {
 	const { cli, javascript } = inputs;
-	if (javascript === null || inspect(root, BASELINE$1).kind !== "absent") return [];
-	const { eslint, typescript } = javascript;
-	return [[`Install ${[
-		"eslint",
-		PLUGIN,
-		...typescript ? ["typescript-eslint"] : []
-	].join(", ")} as dev dependencies (init changes no manifest), then create the baseline and commit ${BASELINE$1}:`, ratchetCommands({
+	const presets = lintPresets(inputs);
+	if (javascript === null && presets.length === 0 || inspect(root, BASELINE$1).kind !== "absent") return [];
+	const eslint = javascript === null ? {} : { eslint: javascript.eslint };
+	const sarifSteps = presets.map(({ step }) => step);
+	return [[`Install ${linterInstalls(inputs, presets).join(" and ")} (init changes no manifest), then create the baseline and commit ${BASELINE$1}:`, ratchetCommands({
 		cli,
-		eslint
+		...eslint,
+		sarifSteps
 	}).init]];
 }
 /** The `verify-<app>` skill is the generator skill's to write; the CLI checks what it wrote. */
@@ -28236,7 +28706,10 @@ function noteSteps({ inputs, notes }) {
 	if (notes.includes("agents-kept")) steps.push([
 		`${AGENTS_PATH} is yours and was not touched. Add this to it:`,
 		"",
-		...agentsSection(agentsTextInput(inputs)),
+		...agentsSection(agentsTextInput({
+			...inputs,
+			presets: lintPresets(inputs)
+		})),
 		""
 	]);
 	if (notes.includes("claude-skills-kept")) {
@@ -28250,8 +28723,9 @@ function commitStep({ actions }) {
 	if (written.length === 0) return [];
 	return [["Commit what init wrote:", `git add ${written.map((action) => action.path).join(" ")} && git commit -m "chore: set up aletha"`]];
 }
+/** The gate step; `ratchet` is red too where init planned it: with `package.json` or a lint preset. */
 function gateStep({ inputs }) {
-	return [`Run the gate. ${inputs.javascript === null ? "Until the verify skill exists, feature-map and map-drift are red" : "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red"}, each with its fix:`, `${inputs.cli} gate run`];
+	return [`Run the gate. ${inputs.javascript === null && lintPresets(inputs).length === 0 ? "Until the verify skill exists, feature-map and map-drift are red" : "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red"}, each with its fix:`, `${inputs.cli} gate run`];
 }
 /**
 * One line per wired harness, after the paths: which hooks its file holds. A harness without an
@@ -30031,7 +30505,7 @@ function toRepoPath(filePath, root) {
 	if (sep === "/" && DRIVE_PATH.test(filePath)) return null;
 	const rel = relative(root, resolve(root, filePath));
 	const posix = sep === "/" ? rel : rel.split(sep).join("/");
-	return isAbsolute(rel) || !isRepoPath(posix) ? null : posix;
+	return isAbsolute(rel) || !isRepoPath$1(posix) ? null : posix;
 }
 /** `path` parsed by `parse`, or a refusal under `header` with the parser's issues indented. */
 function readReport(path, header, parse) {

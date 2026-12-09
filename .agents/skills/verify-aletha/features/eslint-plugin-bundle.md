@@ -2,7 +2,7 @@
 covers:
   - "tools/vendor/eslint-plugin.mjs"
   - "fixtures/eslint-plugin-bundle/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -17,8 +17,8 @@ status: verified
   imports `eslint` only with `import type`, and its `package.json` is inlined).
 - The bundle is an ESLint 10 flat-config plugin that loads from plain `.mjs` on Node >= 24 without
   type stripping and without the workspace: default export with `meta` (`name`, `version`),
-  `rules` and `configs` with the presets `node`, `react`, `electron` and `test`, each of which
-  registers the bundle itself as `aletha`.
+  `rules` and `configs` with the presets `node`, `react`, `electron`, `angular`, `vue` and `test`,
+  each of which registers the bundle itself as `aletha`.
 - It reports exactly what the source plugin reports: same exit code and, per message, the same
   position, severity, rule id, message id and text, on every fixture of every preset
   (`fixtures/eslint-plugin/<preset>/`), each linted with that preset's config.
@@ -47,14 +47,17 @@ From the repo root,
 prints the same four `aletha/no-imperative-timers` errors as the source config of
 `eslint-node-preset` and exits 1;
 `pnpm exec eslint --config fixtures/eslint-plugin-bundle/react-preset.config.mjs fixtures/eslint-plugin/react/effects.tsx`,
-`pnpm exec eslint --config fixtures/eslint-plugin-bundle/electron-preset.config.mjs fixtures/eslint-plugin/electron/main.ts`
+`pnpm exec eslint --config fixtures/eslint-plugin-bundle/electron-preset.config.mjs fixtures/eslint-plugin/electron/main.ts`,
+`pnpm exec eslint --config fixtures/eslint-plugin-bundle/angular-preset.config.mjs fixtures/eslint-plugin/angular/subscriptions.ts`,
+`pnpm exec eslint --config fixtures/eslint-plugin-bundle/vue-preset.config.mjs fixtures/eslint-plugin/vue/watchers.js`
 and
 `pnpm exec eslint --config fixtures/eslint-plugin-bundle/test-preset.config.mjs fixtures/eslint-plugin/test/workarounds.ts`
-do the same for `aletha/no-use-effect`, `aletha/no-unsafe-web-preferences` and
+do the same for `aletha/no-use-effect`, `aletha/no-unsafe-web-preferences`,
+`aletha/no-unmanaged-subscribe` (four errors), `aletha/no-derived-watch` (four errors) and
 `aletha/no-flake-workarounds` (the last one: five errors, plus one `aletha/no-imperative-timers`).
 In this repo the gate check `ratchet` loads the bundle through `ALETHA_ESLINT_PLUGIN` (#171) and
 applies the `node` preset's rules to source files and only the `test` preset's rules to vitest's
-test files (#380); `react` and `electron` are proven on fixtures only.
+test files (#380); `react`, `electron`, `angular` and `vue` are proven on fixtures only.
 
 ## Driving it with the CLI harness
 
