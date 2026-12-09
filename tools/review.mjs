@@ -48,12 +48,20 @@ export function reviewRequired(files) {
 
 /**
  * The keys the records of `issue` under `root` hold: each proof run's `changeHash` and the review
- * record's `changedHash`, where present. Unreadable records hold none. Both are `changeKey` values
- * (`tools/lib/change-key.mjs`), so the review and the evidence go stale on the same changes.
+ * record's `changedHash`, where present; an unreadable review record holds none. Both are
+ * `changeKey` values (`tools/lib/change-key.mjs`), so the review and the evidence go stale on the
+ * same changes. A bundle `readBundle` reports errors for (a stray at an unkeyed root among them,
+ * #955) throws, naming them: dropping its runs' keys would let `mergeKeepsKey` hold on the review
+ * alone.
  */
 export function recordedKeys(root, issue) {
-  const runs = readBundle(root, issue).bundle?.runs;
-  const keys = Array.isArray(runs) ? runs.map((r) => r?.changeHash) : [];
+  const { bundle, errors } = readBundle(root, issue);
+  if (errors.length > 0) {
+    throw new Error(
+      `the evidence bundle of #${issue} is invalid:\n${errors.map((e) => `  ${e}`).join("\n")}\nfix or remove the named entries, then run again`,
+    );
+  }
+  const keys = bundle === null ? [] : bundle.runs.map((r) => r.changeHash);
   keys.push(readReview(root, issue).review?.changedHash);
   return keys.filter((key) => typeof key === "string");
 }

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -134,10 +134,10 @@ const stage0 = (await import(
 )) as { readBundle: (root: string, issue: number) => { errors: string[] } };
 
 describe("Stage 0 parity at the unkeyed roots", () => {
-  /** The lines the product refuses the tree with, each without its indent. */
-  function productLines(): string[] {
+  /** The lines the product refuses the tree with when reading `issue`, each without its indent. */
+  function productLines(issue = 1): string[] {
     try {
-      readBundle(root, 1);
+      readBundle(root, issue);
       return [];
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -147,6 +147,38 @@ describe("Stage 0 parity at the unkeyed roots", () => {
         .map((line) => line.slice(2));
     }
   }
+
+  /** Strays at both roots, one line each. */
+  function writeStrays(): void {
+    write(".aletha/evidence/notes.md", "x\n");
+    write(".delos/receipts/evil.mjs", "export default 1;\n");
+  }
+
+  it("stray: both readers name nothing when both roots are absent", () => {
+    expect(productLines()).toEqual([]);
+    expect(stage0.readBundle(root, 1).errors).toEqual([]);
+  });
+
+  it("stray: both readers name the strays alone next to a valid bundle", () => {
+    cpSync(
+      resolve(import.meta.dirname, "../../../../fixtures/evidence/cases/valid/minimal"),
+      join(root, ".aletha/evidence/7"),
+      { recursive: true },
+    );
+    writeStrays();
+    const lines = productLines(7);
+    expect(lines).toHaveLength(2);
+    expect(stage0.readBundle(root, 7).errors).toEqual(lines);
+  });
+
+  it("stray: both readers name the strays before the bundle's own error", () => {
+    write(".aletha/evidence/1/evidence.json", "{");
+    writeStrays();
+    const lines = productLines();
+    expect(lines).toHaveLength(3);
+    expect(lines[2]).toMatch(/^\.aletha\/evidence\/1\/evidence\.json: invalid JSON/);
+    expect(stage0.readBundle(root, 1).errors).toEqual(lines);
+  });
 
   it("stray: both readers name every stray at either root with the same lines", () => {
     write(".aletha/evidence/.DS_Store", "");

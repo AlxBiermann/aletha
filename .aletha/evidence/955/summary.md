@@ -2,9 +2,10 @@
 
 #915 made the product (`aletha evidence …`) refuse any stray entry at the two folders no key
 covers, `.aletha/evidence/` and `.delos/receipts/`. This brings the same rule to Stage 0's reader
-`tools/lib/evidence-bundle.mjs`, which `node tools/evidence.mjs` and the gate's `evidence` check
-use. A stray file, dotfile, directory or symlink there now turns the `evidence` check red in this
-repo too, with the same line the product prints, ending in the `rm` command that removes it.
+`tools/lib/evidence-bundle.mjs`: `node tools/evidence.mjs run`, `rerun`, `rerun --check` and
+`summary`, and `node tools/ticket.mjs coverage`, now refuse a stray file, dotfile, directory or
+symlink there with the same line the product prints, ending in the `rm` command that removes it.
+The gate's `evidence` row runs the vendored CLI, which gets the rule with its next promote.
 
 ## Changes
 
@@ -15,20 +16,27 @@ repo too, with the same line the product prints, ending in the `rm` command that
   `evidence.json` yet.
 - Both folders are listed with `lstat`, so a symlink is never followed; a path that needs quoting
   gets a shell-quoted `rm`.
-- `packages/cli/src/evidence/unkeyed-roots.test.ts` runs both readers on the same trees and
-  requires the same lines, so the two cannot drift apart.
+- `recordedKeys` (`tools/review.mjs`), the keys `ship` checks a merge of `main` against, now stops
+  with the bundle's errors instead of silently dropping every run's key when the bundle is invalid.
+- `packages/cli/src/evidence/unkeyed-roots.test.ts` runs both readers on the same trees (both
+  roots absent, strays alone, strays next to a valid or an invalid bundle, roots that are no
+  directory) and requires the same lines, so the two cannot drift apart.
 
 ## After merge
 
-none
+- The gate's `evidence` row (`tools/vendor/aletha.mjs`) refuses strays only after the vendored CLI
+  is promoted again (`pnpm promote`, in its own PR); until then it does not.
 
 ## Risks and deviations
 
-- Scope addition: `packages/cli/src/evidence/unkeyed-roots.test.ts` holds the parity test, because
-  `tools/` never imports `packages/` (the same arrangement as `change-key.test.ts`).
-- An untracked stray left in a working tree (a Finder `.DS_Store` in `.aletha/evidence/`) now turns
-  the gate's `evidence` check red until it is removed with the printed command. No checkout on this
-  machine and nothing on `main` holds one today.
+- Scope additions: `packages/cli/src/evidence/unkeyed-roots.test.ts` holds the parity test,
+  because `tools/` never imports `packages/` (the same arrangement as `change-key.test.ts`);
+  `.agents/skills/verify-aletha/features/evidence.md` covers that test; `tools/review.mjs` and
+  `tools/review.test.mjs` for the review's finding that `recordedKeys` dropped the runs' keys on an
+  invalid bundle.
+- An untracked stray left in a working tree (a Finder `.DS_Store` in `.aletha/evidence/`) now
+  blocks `node tools/evidence.mjs` and `ship` until it is removed with the printed command. No
+  checkout on this machine and nothing on `main` holds one today.
 
 ## Untested until merge
 
