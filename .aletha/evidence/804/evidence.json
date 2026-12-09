@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/804/P1.txt",
-      "sourceHash": "aeba75f4d4320082594f451c38d2ed4e38a098457b5d1d25aadea1d694026303",
-      "changeHash": "1f792fa0e0d8c779e2e843ee872ae0d933c339729ae746499f874506d85752bd"
+      "sourceHash": "056f2d6cf450657facf640f855a88bee243728d2b488536bfedf133ecf357b9c",
+      "changeHash": "8e98e19121e7c27bd43fecec322ccbd7382b4d4b1a91a0a8c13d6695af2bcabf"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/804/P2.txt",
-      "sourceHash": "aeba75f4d4320082594f451c38d2ed4e38a098457b5d1d25aadea1d694026303",
-      "changeHash": "1f792fa0e0d8c779e2e843ee872ae0d933c339729ae746499f874506d85752bd"
+      "sourceHash": "056f2d6cf450657facf640f855a88bee243728d2b488536bfedf133ecf357b9c",
+      "changeHash": "8e98e19121e7c27bd43fecec322ccbd7382b4d4b1a91a0a8c13d6695af2bcabf"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/804/P3.txt",
-      "sourceHash": "aeba75f4d4320082594f451c38d2ed4e38a098457b5d1d25aadea1d694026303",
-      "changeHash": "1f792fa0e0d8c779e2e843ee872ae0d933c339729ae746499f874506d85752bd"
+      "sourceHash": "056f2d6cf450657facf640f855a88bee243728d2b488536bfedf133ecf357b9c",
+      "changeHash": "8e98e19121e7c27bd43fecec322ccbd7382b4d4b1a91a0a8c13d6695af2bcabf"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "mypy=uv run --no-sync mypy --no-incremental \\.[\\s\\S]*mypy=python -I -m mypy --no-incremental \\.[\\s\\S]*drive init: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/804/P4.txt",
-      "sourceHash": "aeba75f4d4320082594f451c38d2ed4e38a098457b5d1d25aadea1d694026303",
-      "changeHash": "1f792fa0e0d8c779e2e843ee872ae0d933c339729ae746499f874506d85752bd"
+      "sourceHash": "056f2d6cf450657facf640f855a88bee243728d2b488536bfedf133ecf357b9c",
+      "changeHash": "8e98e19121e7c27bd43fecec322ccbd7382b4d4b1a91a0a8c13d6695af2bcabf"
     }
   ]
 }
