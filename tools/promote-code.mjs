@@ -23,10 +23,12 @@ const FORMS = [
 /**
  * The lines a bundle may hold with one of the forms, each by the module the source map attributes
  * it to and its exact text, trimmed: the CLI starting its own entry (`process.execPath` with
- * `process.argv[1]`) for `gate run` built-ins and `verify`; zod's JIT, which compiles code it builds
- * from the bundle's own schemas; commander's launcher of executable subcommands, which runs only
- * for a subcommand declared as one, and the CLI declares none. A dependency's module is named from
- * `node_modules/` on, without the store folder (`moduleOf`).
+ * `process.argv[1]`) for `gate run` built-ins and `verify`; `aletha rules` naming the `npx` next to
+ * the running Node, which it starts (another program, not code in the bundle's process); zod's
+ * JIT, which compiles code it builds from the bundle's own schemas; commander's launcher of
+ * executable subcommands, which runs only for a subcommand declared as one, and the CLI declares
+ * none. A dependency's module is named from `node_modules/` on, without the store folder
+ * (`moduleOf`).
  */
 export const ADMITTED_CODE = Object.freeze([
   Object.freeze({
@@ -40,6 +42,10 @@ export const ADMITTED_CODE = Object.freeze([
   Object.freeze({
     source: "packages/cli/src/verify-skill/run-command.ts",
     line: "node: process.execPath,",
+  }),
+  Object.freeze({
+    source: "packages/cli/src/rules/run.ts",
+    line: 'const NPX = join(dirname(process.execPath), "npx");',
   }),
   Object.freeze({ source: "node_modules/zod/v4/core/util.js", line: 'new Function("");' }),
   Object.freeze({ source: "node_modules/zod/v4/core/doc.js", line: "const F = Function;" }),

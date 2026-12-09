@@ -1,0 +1,150 @@
+id: php/no-comments
+valid:
+  - |
+    <?php
+    $url = "http://example.com # not a comment"; $s = '// nor this';
+  - |
+    #!/usr/bin/env php
+    <?php
+    echo 1;
+  - |
+    <?php
+    /** @var list<int> $ids */
+    $ids = load();
+  - |
+    <?php
+    final class Box
+    {
+        /**
+         * @param array{id: int, name: string} $row
+         *
+         * @return list<string>
+         */
+        public function names(array $row): array { return []; }
+    }
+  - |
+    <?php
+    /**
+     * @template T of object
+     * @extends Collection<int, T>
+     * @implements \IteratorAggregate<int, T>
+     * @phpstan-type Row array{id: int}
+     * @psalm-param non-empty-list<T> $items
+     * @phpstan-assert-if-true Row $value
+     */
+    final class Typed extends Collection {}
+  - |
+    <?php
+    /**
+     * @property-read int $id
+     * @method static self make(int $id, string ...$names)
+     * @phpstan-import-type Row from Other as R
+     */
+    final class Model {}
+  - |
+    <?php
+    /** @return ($x is int ? string : bool) */
+    function pick(mixed $x): string|bool { return true; }
+  - |
+    <?php
+    /** @var array<string, callable(int): void> $handlers */
+    $handlers = [];
+  - |
+    <?php
+    /** @param int | string $x */
+    function f($x): void {}
+  - |
+    <?php
+    #[Attribute]
+    #[\PHPUnit\Framework\Attributes\DataProvider('cases')]
+    final class Marker {}
+invalid:
+  - |
+    <?php
+    // a comment that drifts
+    $x = 1;
+  - |
+    <?php
+    $x = 1; # hash comment
+  - |
+    <?php
+    /* block */
+    $x = 1;
+  - |
+    <?php
+    /** Does things. */
+    function f(): void {}
+  - |
+    <?php
+    /**
+     * Loads the ids.
+     *
+     * @return list<int>
+     */
+    function ids(): array { return []; }
+  - |
+    <?php
+    /**
+     * @return list<int>
+     * the ids, sorted
+     */
+    function ids(): array { return []; }
+  - |
+    <?php
+    /** @phpstan-ignore-next-line */
+    $x = 1;
+  - |
+    <?php
+    /** @phpstan-ignore argument.type */
+    f($x);
+  - |
+    <?php
+    /** @psalm-suppress MixedAssignment */
+    $x = f();
+  - |
+    <?php
+    /** @variable int $x */
+    $x = 1;
+  - |
+    <?php
+    /** @dataProvider cases */
+    function test_a(): void {}
+  - |
+    <?php
+    /** @var int this counter is incremented whenever a job runs */
+    $x = 1;
+  - |
+    <?php
+    /** @param int $x The number of retries, because the API flakes */
+    function f(int $x): void {}
+  - |
+    <?php
+    /** @var int @deprecated */
+    $x = 1;
+  - |
+    <?php
+    /** @var int $x @phpstan-ignore-next-line */
+    $x = f();
+  - |
+    <?php
+    /** @return int @psalm-suppress MixedAssignment */
+    function f() { return g(); }
+  - |
+    <?php
+    /** @property-read int $id @method static self make() */
+    final class Model {}
+  - |
+    <?php
+    /** @var */
+    $x = 1;
+  - |
+    <?php
+    /** */
+    $x = 1;
+  - |
+    <?php
+    $x = 1; // phpcs:ignore
+  - |
+    <?php
+    echo 1;
+    #!/usr/bin/env php

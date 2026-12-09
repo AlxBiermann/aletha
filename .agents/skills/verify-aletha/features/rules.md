@@ -10,7 +10,7 @@ status: verified
 ## Sub-features
 
 - `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]` runs Aletha's own rules for
-  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`, Python, Java and Rust so far) over the root
+  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`: Python, Java, Rust and PHP) over the root
   with `ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <ignore and glob options> .`, the
   root (default: the working directory) as the scan's working directory, so the log's paths are
   relative to it. On exit 0 with a log `parseSarifResults` reads it writes the log to `--out`
@@ -43,15 +43,17 @@ status: verified
   skipped) adds one result per `ast-grep-ignore` as rule `ast-grep/suppression`, message
   `` `ast-grep-ignore` hides findings from the ratchet. Fix: remove the suppression and fix the finding ``.
   A suppressed timer is still a new count.
-- Pin: without `--ast-grep` it runs `npx` from `PATH`:
+- Pin: without `--ast-grep` it runs the `npx` next to the running Node
+  (`dirname(process.execPath)`), never one from `PATH`:
   `npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan …`, the version of
   the workspace's `@ast-grep/cli`. `--prefix` keeps npx from running an `@ast-grep/cli` out of the
-  scanned repository's `node_modules` and from reading its `.npmrc`.
-- The child gets no `npm_config_*` variables (any case). What it still depends on: `PATH`, so
-  under `npm run` (or any `PATH` with `<repo>/node_modules/.bin` first) a repository-planted `npx`
-  or `node` runs, as for every tool Aletha starts from `PATH` (#953 runs the `npx` next to the
-  running Node); and the user's `~/.npmrc` and global npm config (registry, proxy) for the
-  download.
+  scanned repository's `node_modules` and from reading its `.npmrc`. No `npx` there: exit 1,
+  `rules: cannot run <node folder>/npx: … ENOENT. Fix: install npm next to the Node in <node folder>, or pass --ast-grep <path> to an ast-grep executable`,
+  and the `npx` on `PATH` does not run. Windows (`npx.cmd`) is not handled.
+- The child gets no `npm_config_*` variables (any case), and its `PATH` starts with the running
+  Node's folder, so the `#!/usr/bin/env node` of `npx` and of ast-grep's launcher finds that Node,
+  not a repository-planted one under `npm run`. What it still depends on: the user's `~/.npmrc`
+  and global npm config (registry, proxy) for the download.
 - The rules come only from Aletha's package: the config is passed by its absolute path, so a
   `sgconfig.yml` in the root is not read; `--ast-grep` is made absolute against the working
   directory, not the root; nothing runs through a shell.
@@ -60,6 +62,12 @@ status: verified
   reads (`rules: ast-grep wrote no SARIF the ratchet reads:` and the reader's lines); `--root` is
   no folder; the build carries no `ast-grep/sgconfig.yml` next to the module, as the bundle in
   `tools/vendor/` (`rules: no rules at <dir>: this build of aletha does not carry them; …`).
+- PHP (#816): `ast-grep/php/no-comments` (every comment except a `#!` line before `<?php` and a
+  docblock of PHPStan type tags only), `ast-grep/php/no-imperative-timers` (`sleep`, `usleep`,
+  `time_nanosleep`, `time_sleep_until`) and `ast-grep/php/no-flake-workarounds`
+  (`markTestSkipped` and `markTestIncomplete` on `$this`, `self`, `static` or `parent` outside an
+  `if`), over `.php` files; suppressions in `.php` files are counted as well. What each rule
+  reports and misses: `docs/architecture/stack-packs.md`, "Rules per language".
 
 ## How to get to it (user POV)
 
@@ -97,13 +105,19 @@ gives `timers.rs: ast-grep/rust/no-imperative-timers 6 > 5 allowed`, and one wit
 `thread::sleep(…); // ast-grep-ignore` gives 12 findings and
 `timers.rs: ast-grep/suppression 1 > 0 allowed`.
 
+The same on two copies of `fixtures/rules/php/`:
+12 findings in 3 files, the baseline counts `ast-grep/php/no-imperative-timers` in `timers.php`;
+`sleep(1);` appended gives `timers.php: ast-grep/php/no-imperative-timers 6 > 5 allowed`, and
+`sleep(1); // ast-grep-ignore` gives 13 findings and `timers.php: ast-grep/suppression 1 > 0 allowed`.
+
 On a third copy of the Python fixture, `--ast-grep` pointing at a script that exits 2 gives exit 1,
 its stderr, and no `--out` file.
 
 ## Gotchas
 
 - The default `npx` line needs the network on the first run and Node 24; the driver and the tests
-  never take it. The tests check the line with a fake `npx` first on `PATH`.
+  never take it. The test runs the CLI with a preload that points `process.execPath` at a folder
+  holding a fake `npx`, with a second fake `npx` first on `PATH` that must not run.
 - Without `--prefix`, `npx --package=@ast-grep/cli@0.51.3` runs a matching package from the
   working directory's `node_modules`, a file the scanned repository could plant.
 - A bare `# ast-grep-ignore` also hides the `python/no-comments` finding of its own line, so the

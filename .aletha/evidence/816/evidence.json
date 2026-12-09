@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 816,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every PHP pattern passes its valid and rejects its invalid case, the type-tag docblock among the valid and a prose docblock among the invalid",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t 'passes and rejects each pattern'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/816/P1.txt",
+      "sourceHash": "519de8f7ff2dba16ed8f81a9b291d138f56152acd047aff382e8bb6dbb690d9e",
+      "changeHash": "aa14dd6b1fdedd2582e0db185b1e02cab460a6b9c6550b46c3bb7fea9861aceb"
+    },
+    {
+      "id": "P2",
+      "claim": "The SARIF log of the PHP fixture passes parseSarifResults with exactly the ids ast-grep/php/no-comments, ast-grep/php/no-imperative-timers and ast-grep/php/no-flake-workarounds",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t 'writes SARIF the ratchet reads'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/816/P2.txt",
+      "sourceHash": "519de8f7ff2dba16ed8f81a9b291d138f56152acd047aff382e8bb6dbb690d9e",
+      "changeHash": "aa14dd6b1fdedd2582e0db185b1e02cab460a6b9c6550b46c3bb7fea9861aceb"
+    },
+    {
+      "id": "P3",
+      "claim": "Every PHP message names its fix",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t 'every rule message names its fix'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/816/P3.txt",
+      "sourceHash": "519de8f7ff2dba16ed8f81a9b291d138f56152acd047aff382e8bb6dbb690d9e",
+      "changeHash": "aa14dd6b1fdedd2582e0db185b1e02cab460a6b9c6550b46c3bb7fea9861aceb"
+    },
+    {
+      "id": "P4",
+      "claim": "aletha rules on the PHP fixture is judged by the ratchet",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs rules",
+      "expectExit": 0,
+      "expectOutput": "rules: 12 finding\\(s\\) in 3 file\\(s\\)[\\s\\S]*timers\\.php: ast-grep/php/no-imperative-timers 6 > 5 allowed[\\s\\S]*drive rules: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/816/P4.txt",
+      "sourceHash": "519de8f7ff2dba16ed8f81a9b291d138f56152acd047aff382e8bb6dbb690d9e",
+      "changeHash": "aa14dd6b1fdedd2582e0db185b1e02cab460a6b9c6550b46c3bb7fea9861aceb"
+    },
+    {
+      "id": "P5",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/816/P5.txt",
+      "sourceHash": "519de8f7ff2dba16ed8f81a9b291d138f56152acd047aff382e8bb6dbb690d9e",
+      "changeHash": "aa14dd6b1fdedd2582e0db185b1e02cab460a6b9c6550b46c3bb7fea9861aceb"
+    }
+  ]
+}
