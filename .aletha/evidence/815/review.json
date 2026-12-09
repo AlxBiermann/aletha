@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 815,
+  "reviewer": "omp task Review815",
+  "changedHash": "fdc4529afbedf0984800a5f7006c65b6115bfe5c82d267934ed0697ab895f811",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/ast-grep/rules/java/no-imperative-timers.yml",
+      "line": 47,
+      "summary": "shadowed-sleep only looks inside `class_body`, so a call to an interface's own default `sleep(String)` or an enum's own `sleep` method under `import static java.lang.Thread.sleep` is falsely reported (measured: Iface.java lines 4 and 6); match `any: [class_body, interface_body, enum_body]` and add a valid case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/rules/rules.test.ts",
+      "line": 109,
+      "summary": "The pass count comes from `ids(RULE_TESTS).length`, so P1 run alone (`-t \"passes and rejects each pattern\"`) still passes if every Java rule-test file is deleted; only the separate \"has a rule test for every rule\" test catches that. Fix by asserting the expected rule-test ids inside this test as well, or by hard-coding the count.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/stack-packs.md",
+      "line": 130,
+      "summary": "The out-of-reach list names `Thread.currentThread().sleep(…)` but not the same miss on any Thread variable (`t.sleep(1)`, measured unreported); write it as `<thread instance>.sleep(…)`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/815/summary.md",
+      "line": null,
+      "summary": "Risks says `suppressions.ts` \"was not in the ticket's Scope\", but the ticket's Scope now lists it; drop or reword that deviation.",
+      "resolution": "fixed"
+    }
+  ]
+}
