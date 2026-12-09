@@ -26,6 +26,22 @@
   (`node base/tools/gate/launch.mjs --phase static --root pr`): the launcher starts the bundle
   with its own checkout, `base/`, as working directory and passes `--root` on as an absolute path
   ([One command](one-command.md)).
+- **The local folder as judge (#924).** In local mode ([local-mode.md](local-mode.md)) the gate
+  config is in the repository's local folder, not in its work tree. `aletha gate run` without
+  `--root` and without `--config`, started anywhere in a git work tree whose state root is its
+  local folder (`stateRoot`), runs as the `--root` split: the local folder is the judge (its
+  `.aletha/gate.json`, its policy's `base` for `--changed` and `aletha/map-drift`), the work
+  tree's top level is the judged tree (every check's working directory, the repository
+  `--changed` lists), and the checks get `ALETHA_GATE_JUDGE` (local folder) and `ALETHA_GATE_ROOT`
+  (work tree). `--edited` paths and `--results` still resolve against the caller's working
+  directory. `--fix` is allowed, since the judged tree is the caller's own; its refusal stays for
+  an explicit `--root`. The built-ins `aletha/corrections` (`--file <local folder>/.aletha/corrections.jsonl`),
+  `aletha/skills` (`skills lint` without `--root`, whose local-mode default is the local folder's
+  skills, #927) and `aletha/map-lint` (`map lint --root <local folder>`) read the local folder's
+  files and name them by absolute path; `aletha map drift` refuses local mode, so a map-drift row
+  is red with that reason. With `--root` or `--config`, in a work tree that holds
+  `.aletha/policy.json`, and outside git, nothing changes: the built-ins' command lines and the
+  report are as before. A relative `ALETHA_HOME` is refused before anything runs.
 - **The base `--changed` measures from.** Without `--base`, `aletha gate run --changed` measures
   from `base` of the judge's `.aletha/policy.json` when that file is there and names one, else
   `refs/remotes/origin/main` (`DEFAULT_BASE`); the built-in `aletha/map-drift` takes the same
