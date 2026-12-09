@@ -145,6 +145,24 @@ describe("aletha evidence in the local folder", () => {
     expect(status(tree)).toBe(" M src/app.js\n");
   });
 
+  it("local folder: a stale lock and an unknown run are refused, naming the files there", () => {
+    const { tree, folder, env } = localRepo();
+    const lock = join(folder, ".aletha/.cache/evidence/1/lock");
+    put(folder, ".aletha/.cache/evidence/1/lock", "not a pid\n");
+    const locked = evidence(tree, ["run", "P1", "true succeeds", "--", "true"], env);
+    expect(locked.code).toBe(1);
+    expect(locked.out).toContain(`${lock} names no pid`);
+    expect(locked.out).toContain(`rm ${lock}`);
+    rmSync(lock);
+    expect(evidence(tree, ["run", "P1", "true succeeds", "--", "true"], env).code).toBe(0);
+    const unknown = evidence(tree, ["artifacts", "P2"], env);
+    expect(unknown.code).toBe(1);
+    expect(unknown.out).toContain(`no run P2 in ${join(folder, DIR, "evidence.json")}`);
+    const none = evidence(tree, ["artifacts", "P1"], env);
+    expect(none.code).toBe(1);
+    expect(none.out).toContain(`P1's transcript ${join(folder, DIR, "P1.txt")} names no artifact`);
+  });
+
   it("local folder: without a bundle, summary names the record there", () => {
     const { tree, folder, env } = localRepo();
     expect(evidence(tree, ["summary"], env)).toEqual({

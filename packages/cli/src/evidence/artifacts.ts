@@ -15,7 +15,7 @@ import {
 } from "@aletha/core";
 import type { ArtifactFileState, EvidenceArtifact, EvidenceRun } from "@aletha/core";
 import { readTranscript, writeBundle } from "./bundle.ts";
-import { EvidenceFailure } from "./repo.ts";
+import { EvidenceFailure, shownPath } from "./repo.ts";
 
 // `aletha evidence artifacts <P-id>`: the file system half. The rules and refusal texts are
 // `core/src/evidence-artifacts.ts`; this reads the transcript, the files and the chapter files,
@@ -28,6 +28,8 @@ import { EvidenceFailure } from "./repo.ts";
 export interface ArtifactRoots {
   readonly tree: string;
   readonly state: string;
+  /** The local folder when it is the state root, so messages name its files (`shownPath`). */
+  readonly shownIn?: string | undefined;
 }
 
 /** The folder that holds the stored `path`: the state root for `.aletha/…`, else the work tree. */
@@ -92,10 +94,14 @@ export function registerArtifacts(
   runs: readonly EvidenceRun[],
 ): string[] {
   const run = runs.find((r) => r.id === id);
-  if (run === undefined) throw new EvidenceFailure(noRunRefusal(id, evidenceBundlePath(issue)));
+  if (run === undefined) {
+    const bundle = shownPath(evidenceBundlePath(issue), roots.shownIn);
+    throw new EvidenceFailure(noRunRefusal(id, bundle));
+  }
   const transcript = readTranscript(roots.state, run.transcript) ?? "";
   const printed = printedArtifacts(transcript, stripVTControlCharacters);
-  const planned = plannedArtifacts(id, run.transcript, printed, runs);
+  const shownTranscript = shownPath(run.transcript, roots.shownIn);
+  const planned = plannedArtifacts(id, shownTranscript, printed, runs);
   if ("refusal" in planned) throw new EvidenceFailure(planned.refusal);
   const lines = planned.artifacts.map((a) => checkedLine(roots, id, a));
   writeBundle(roots.state, issue, upsertRun(runs, { ...run, artifacts: planned.artifacts }));

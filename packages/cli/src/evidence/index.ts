@@ -241,7 +241,7 @@ function registerEvidenceArtifacts(id: string | undefined): number {
     );
   }
   const repo = ticketRepo();
-  const roots = { tree: repo.root, state: repo.state };
+  const roots = { tree: repo.root, state: repo.state, shownIn: repo.shownIn };
   const lines = locked(repo, () => registerArtifacts(roots, repo.issue, id, storedRuns(repo)));
   for (const line of lines) console.log(line);
   return 0;

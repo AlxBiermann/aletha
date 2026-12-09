@@ -66,7 +66,7 @@ export function checkBundle(cwd: string, env: NodeJS.ProcessEnv): number {
     const shown = shownPath(record, shownIn);
     return verdict(
       1,
-      problems.map((line) => shown + line.slice(record.length)),
+      problems.map((line) => (line.startsWith(record) ? shown + line.slice(record.length) : line)),
     );
   }
   return verdict(0, [`evidence ok: ${String(bundle.runs.length)} run(s) of #${String(issue)}`]);

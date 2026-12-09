@@ -154,11 +154,14 @@ status: verified
   the work tree's top). A stored artifact path under `.aletha/` is looked up in the state root,
   any other in the work tree. Messages name a file in the local folder by its absolute path: the
   run lines (`→ <local folder>/.aletha/evidence/<N>/P1.txt`), the missing record, `check`'s
-  problem lines, a missing transcript, `page: <local folder>/.aletha/.cache/evidence/<N>/…`, the
-  lock, and an invalid bundle as `the evidence bundle in <local folder> is invalid:`. Under a
+  problem lines, a missing transcript, `artifacts`' refusals for an unknown run and a transcript
+  without artifact lines, `page: <local folder>/.aletha/.cache/evidence/<N>/…`, the lock, and an
+  invalid bundle as `the evidence bundle in <local folder> is invalid:`. Under a
   local gate (`ALETHA_GATE_JUDGE` the local folder, the check run in the work tree) `check`
   judges the local folder's bundle; a relative `ALETHA_HOME` in a work tree without its own
-  policy is refused (`ALETHA_HOME must be an absolute path, got "<value>"`).
+  policy is refused (`ALETHA_HOME must be an absolute path, got "<value>"`), on and off a ticket
+  branch and under the gate too (`evidence check` and `receipt check` then exit 1 instead of
+  passing with their reason): the state root cannot be named.
 - Refusals, each with exit 1: off a `<branchPrefix><N>-…` branch (with the hint
   `node tools/ticket.mjs start <N>`; `rerun --check` exits 0 there instead), a missing or invalid
   policy (each problem, with the hint `aletha policy check`; also for `rerun --check`), outside a

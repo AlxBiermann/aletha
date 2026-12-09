@@ -386,7 +386,7 @@ describe("evidence check in the local folder", () => {
     });
   });
 
-  it("local folder: an invalid bundle and a missing transcript name the local folder", () => {
+  it("local folder: an invalid bundle names the local folder", () => {
     const { tree, folder, env } = localRepo();
     expect(evidence(tree, ["run", "P1", "true succeeds", "--", "true"], env).code).toBe(0);
     writeFileSync(join(folder, DIR, "notes.txt"), "stray\n");
