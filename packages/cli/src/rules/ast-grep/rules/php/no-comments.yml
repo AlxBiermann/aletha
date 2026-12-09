@@ -1,0 +1,26 @@
+id: php/no-comments
+language: php
+severity: warning
+message: >-
+  Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted
+  function, a type, or a test that pins the behaviour); write a type PHP cannot say in a docblock
+  of PHPStan type tags only (`/** @var list<int> $ids */`); turn an annotation into its attribute
+  (`#[DataProvider('cases')]`, `#[RequiresPhpExtension('intl')]`); put a tool setting in the
+  tool's config (`phpstan.neon`, `phpcs.xml`); record the reason for a decision in the commit
+  message or the architecture doc.
+utils:
+  shebang:
+    all:
+      - regex: "^#!"
+      - nthChild: 1
+      - inside: { kind: program }
+  type-tag-docblock:
+    all:
+      - regex: "@"
+      - regex: '^/\*\*(?:[ \t\r]*(?:\n[ \t]*\*?)?[ \t]*(?:@(?:(?:phpstan|psalm)-(?:type|import-type|assert(?:-if-true|-if-false)?|self-out|this-out)|(?:(?:phpstan|psalm)-)?(?:var|param(?:-out)?|return|template(?:-covariant|-contravariant)?|extends|implements|use|property(?:-read|-write)?|method))(?:[ \t][^\n]*)?)?)*[ \t\r]*\*/$'
+rule:
+  kind: comment
+  not:
+    any:
+      - matches: shebang
+      - matches: type-tag-docblock

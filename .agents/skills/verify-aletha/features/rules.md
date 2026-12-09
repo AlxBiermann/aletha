@@ -10,7 +10,7 @@ status: verified
 ## Sub-features
 
 - `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]` runs Aletha's own rules for
-  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`, Python so far) over the root
+  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`: Python and PHP) over the root
   with `ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <ignore and glob options> .`, the
   root (default: the working directory) as the scan's working directory, so the log's paths are
   relative to it. On exit 0 with a log `parseSarifResults` reads it writes the log to `--out`
@@ -45,6 +45,12 @@ status: verified
   reads (`rules: ast-grep wrote no SARIF the ratchet reads:` and the reader's lines); `--root` is
   no folder; the build carries no `ast-grep/sgconfig.yml` next to the module, as the bundle in
   `tools/vendor/` (`rules: no rules at <dir>: this build of aletha does not carry them; …`).
+- PHP (#816): `ast-grep/php/no-comments` (every comment except a `#!` line before `<?php` and a
+  docblock of PHPStan type tags only), `ast-grep/php/no-imperative-timers` (`sleep`, `usleep`,
+  `time_nanosleep`, `time_sleep_until`) and `ast-grep/php/no-flake-workarounds`
+  (`markTestSkipped` and `markTestIncomplete` on `$this`, `self`, `static` or `parent` outside an
+  `if`), over `.php` files; suppressions in `.php` files are counted as well. What each rule
+  reports and misses: `docs/architecture/stack-packs.md`, "Rules per language".
 
 ## How to get to it (user POV)
 
@@ -69,7 +75,12 @@ copy, after `time.sleep(1)` is appended to `timers.py`, `rules` again and
 `timers.py: ast-grep/python/no-imperative-timers 6 > 5 allowed`; `--ast-grep` pointing at a script
 that exits 2 gives exit 1, its stderr, and no `--out` file. In the second, after
 `time.sleep(1)  # ast-grep-ignore` is appended, `rules` reports 19 findings and `ratchet check`
-exits 1 with `timers.py: ast-grep/suppression 1 > 0 allowed`.
+exits 1 with `timers.py: ast-grep/suppression 1 > 0 allowed`. On a copy of `fixtures/rules/php/`,
+`rules` prints `rules: 12 finding(s) in 3 file(s): rules.sarif`, the baseline counts
+`ast-grep/php/no-imperative-timers` in `timers.php`; after `sleep(1);` is appended,
+`ratchet check` exits 1 with `timers.php: ast-grep/php/no-imperative-timers 6 > 5 allowed`; after
+`usleep(1); // ast-grep-ignore` is appended too, `rules` reports 14 findings and `ratchet check`
+names `timers.php: ast-grep/suppression 1 > 0 allowed` as well.
 
 ## Gotchas
 

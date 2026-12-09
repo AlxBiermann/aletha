@@ -1,0 +1,60 @@
+id: php/no-imperative-timers
+valid:
+  - |
+    <?php
+    $clock->sleep(1);
+  - |
+    <?php
+    Clock::sleep(1);
+  - |
+    <?php
+    \App\Time\sleep(1);
+  - |
+    <?php
+    function nap(int $s): void {}
+    nap(1);
+  - |
+    <?php
+    use function App\Time\usleep as pause;
+    pause(1);
+  - |
+    <?php
+    $read = [$stream]; $none = null;
+    stream_select($read, $none, $none, 5);
+  - |
+    <?php
+    $sleeper = 'sleep';
+invalid:
+  - |
+    <?php
+    sleep(1);
+  - |
+    <?php
+    usleep(500);
+  - |
+    <?php
+    time_nanosleep(0, 500);
+  - |
+    <?php
+    time_sleep_until(microtime(true) + 1);
+  - |
+    <?php
+    \sleep(1);
+  - |
+    <?php
+    SLEEP(1);
+  - |
+    <?php
+    namespace App;
+    function wait(): void { \usleep(10); }
+  - |
+    <?php
+    $wait = fn () => sleep(1);
+  - |
+    <?php
+    use function sleep as nap;
+    nap(1);
+  - |
+    <?php
+    use function \usleep as pause;
+    function f(): void { pause(1); }

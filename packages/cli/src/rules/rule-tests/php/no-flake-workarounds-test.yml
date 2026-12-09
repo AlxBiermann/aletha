@@ -1,0 +1,101 @@
+id: php/no-flake-workarounds
+valid:
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void {
+            if (PHP_OS_FAMILY === 'Windows') {
+                $this->markTestSkipped('posix only');
+            }
+        }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void {
+            if (!extension_loaded('intl')) {
+                self::markTestSkipped('needs intl');
+            }
+        }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void {
+            if ($a) {
+            } elseif (PHP_VERSION_ID < 80300) {
+                static::markTestIncomplete('needs 8.3');
+            } else {
+                $this->markTestSkipped('not a');
+            }
+        }
+    }
+  - |
+    <?php
+    use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
+    use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+    final class T extends TestCase {
+        #[RequiresOperatingSystemFamily('Linux')]
+        #[RequiresPhpExtension('intl')]
+        public function test_a(): void {}
+    }
+  - |
+    <?php
+    $runner->markTestSkipped('not a test case');
+    Other::markTestSkipped('nor this');
+invalid:
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void { $this->markTestSkipped('later'); }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void { $this->markTestIncomplete(); }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void { self::markTestSkipped('later'); }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void { static::markTestIncomplete('later'); }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        protected function setUp(): void { parent::markTestSkipped('all of them'); }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void { $this->MarkTestSkipped('later'); }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void {
+            if (true) {
+                $this->markTestSkipped('later');
+            }
+        }
+    }
+  - |
+    <?php
+    if (PHP_OS_FAMILY === 'Windows') {
+        final class T extends TestCase {
+            public function test_a(): void { $this->markTestSkipped('later'); }
+        }
+    }
+  - |
+    <?php
+    final class T extends TestCase {
+        public function test_a(): void {
+            if ($a) {
+                $skip = function (): void { $this->markTestSkipped('later'); };
+            }
+        }
+    }
