@@ -13,13 +13,18 @@
 // runs base-branch code, does not approve); and `tools/setup/github.mjs`, through which only the
 // owner changes that ruleset and the repository settings, and which alone checks the bypass list.
 import fs from "node:fs";
+import {
+  GH_VALUE_FLAGS,
+  REAL_BRACE,
+  curlVerdict,
+  ghVerdict,
+  scanArgs,
+  wgetVerdict,
+} from "./command-guard-gh.mjs";
 import { HOOKS_PATH, gitSubcommandIndex, gitVerdict, isLongOption } from "./command-guard-git.mjs";
 import { forgetMasks, masked, parse } from "./command-guard-parse.mjs";
 import {
   commandStart,
-  ghRule,
-  isApiMerge,
-  requestRule,
   skipOptions,
   wrappedCommands,
   xargsReplaces,
@@ -44,7 +49,6 @@ const WRAPPERS = new Map([
 const ENV_VALUE_FLAGS = ["-u", "--unset", "-P", "-C", "--chdir", "-a", "--argv0"];
 const DECLARATIONS = new Set(["export", "declare", "typeset", "local", "readonly"]);
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
-const DYNAMIC_WORD = /[$`]/;
 const MAX_DEPTH = 5;
 const ALLOW = Object.freeze({ allowed: true, reason: null });
 
@@ -74,42 +78,6 @@ function basename(word) {
   return word.slice(word.lastIndexOf("/") + 1);
 }
 
-// Splits argv into positional words and `[name, value]` options. `valueFlags` names the options
-// that take a separate value; `--name=value` and attached short values (`-Ro/r`, `-sd@body`) are
-// split as well. Options outside `valueFlags` get the value `null`.
-function scanArgs(args, valueFlags) {
-  const positional = [];
-  const options = [];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--") {
-      positional.push(...args.slice(i + 1));
-      break;
-    }
-    if (arg.startsWith("--")) {
-      const eq = arg.indexOf("=");
-      if (eq !== -1) options.push([arg.slice(0, eq), arg.slice(eq + 1)]);
-      else options.push([arg, valueFlags.has(arg) ? (args[++i] ?? "") : null]);
-    } else if (arg.length > 1 && arg.startsWith("-")) {
-      for (let j = 1; j < arg.length; j++) {
-        const name = `-${arg[j]}`;
-        if (valueFlags.has(name)) {
-          options.push([name, j + 1 < arg.length ? arg.slice(j + 1) : (args[++i] ?? "")]);
-          break;
-        }
-        options.push([name, null]);
-      }
-    } else {
-      positional.push(arg);
-    }
-  }
-  return { positional, options };
-}
-
-function optionValues(options, names) {
-  return options.filter(([name]) => names.has(name)).map(([, value]) => value);
-}
-
 // Strips env assignments, shell reserved words and wrapper commands (`env`, `sudo`, `nice`, …),
 // and `timeout`, `xargs` and the package runners (`timeout -s KILL 5`, `xargs -tn 1`, `npx`, …).
 function resolveProgram(argv) {
@@ -125,127 +93,6 @@ function resolveProgram(argv) {
     else if (WRAPPERS.has(name)) i = skipOptions(argv, i + 1, WRAPPERS.get(name));
     else return { assignments, program: name, args: argv.slice(i + 1) };
   }
-}
-
-// gh options that take a separate value, so their value is not read as a subcommand or endpoint.
-const GH_VALUE_FLAGS = new Set([
-  "-R",
-  "--repo",
-  "-h",
-  "--hostname",
-  "-X",
-  "--method",
-  "-H",
-  "--header",
-  "-f",
-  "--raw-field",
-  "-F",
-  "--field",
-  "--input",
-  "-q",
-  "--jq",
-  "-t",
-  "--template",
-  "-p",
-  "--preview",
-  "--cache",
-  "--json",
-]);
-const GH_FIELD_FLAGS = new Set(["-f", "--raw-field", "-F", "--field"]);
-// `gh auth` subcommands that reveal or change the login gh and git act as (#126).
-const AUTH_DENIED = new Map([
-  ["token", "token"],
-  ...["login", "logout", "switch", "setup-git", "refresh"].map((command) => [command, "authLogin"]),
-]);
-
-function isExpanded(word) {
-  return DYNAMIC_WORD.test(word) || REAL_BRACE.test(word);
-}
-
-// After `auth`, or a group the shell expands, any word naming a denied subcommand: auth's own
-// value options (`-u`, `-s`, `-r`, `--git-protocol`) are not in GH_VALUE_FLAGS, so a subcommand
-// may follow their value (`gh auth -u X switch`). After `auth`, also any word the shell expands.
-function checkGhAuth(group, words) {
-  if (group !== "auth" && !isExpanded(group)) return null;
-  for (const word of words) {
-    if (AUTH_DENIED.has(word)) return deny(AUTH_DENIED.get(word));
-    if (group === "auth" && isExpanded(word)) return deny("authLogin");
-  }
-  return null;
-}
-
-// The index of gh's group as cobra finds it: before the group, an option without `=` (other than
-// --help, --version or a bundle of short flags) takes the next word, `--` included, so in
-// `gh --force x --hostname=github.com auth setup-git` the group is `auth`. -1 when there is none.
-function cobraGroupIndex(args) {
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (!arg.startsWith("-")) return i;
-    const bare = !arg.includes("=") && arg !== "--help" && arg !== "--version";
-    if (bare && (arg.startsWith("--") || arg.length === 2)) i++;
-  }
-  return -1;
-}
-
-// The `auth` verdict under both readings of the words before the group and the subcommand:
-// GH_VALUE_FLAGS (every later word), and cobra's (only the subcommand word it finds).
-function authVerdict(args, positional) {
-  const verdict = checkGhAuth(positional[0] ?? "", positional.slice(1));
-  if (verdict !== null) return verdict;
-  const index = cobraGroupIndex(args);
-  if (index === -1 || args[index] !== "auth") return null;
-  const rest = args.slice(index + 1);
-  const sub = cobraGroupIndex(rest);
-  return sub === -1 ? null : checkGhAuth("auth", [rest[sub]]);
-}
-
-function checkGh(args) {
-  const { positional, options } = scanArgs(args, GH_VALUE_FLAGS);
-  const [group = "", command = ""] = positional;
-  const denied = ghRule(positional, options);
-  if (denied !== undefined) return deny(denied);
-  if (group === "pr" && DYNAMIC_WORD.test(command)) return deny("merge");
-  const auth = authVerdict(args, positional);
-  if (auth !== null) return auth;
-  if (group !== "api") return ALLOW;
-  const request = [...positional.slice(1), ...optionValues(options, GH_FIELD_FLAGS)];
-  return request.some(isApiMerge) ? deny("merge") : ALLOW;
-}
-
-// curl and wget options that carry the URL or request body (inspected), and the other options that
-// take a separate value (headers, method, output, …; not inspected).
-const CURL_REQUEST_FLAGS = new Set([
-  "-d",
-  "--data",
-  "--data-ascii",
-  "--data-binary",
-  "--data-raw",
-  "--data-urlencode",
-  "--json",
-  "--url",
-]);
-const CURL_VALUE_FLAGS = new Set([
-  ...CURL_REQUEST_FLAGS,
-  ...["-H", "--header", "-X", "--request", "-o", "--output", "-u", "--user", "-A", "--user-agent"],
-  ...["-e", "--referer", "-b", "--cookie", "-c", "--cookie-jar", "-w", "--write-out"],
-]);
-const WGET_REQUEST_FLAGS = new Set(["--post-data", "--body-data"]);
-const WGET_VALUE_FLAGS = new Set([
-  ...WGET_REQUEST_FLAGS,
-  ...["--method", "--header", "-O", "--output-document", "-o", "--output-file"],
-  ...["-U", "--user-agent", "--user", "--password"],
-]);
-
-// Denies an API merge, or a read of comments, in the URL or request body of a curl or wget call.
-function checkHttp(args, valueFlags, requestFlags) {
-  const { positional, options } = scanArgs(args, valueFlags);
-  const denied = requestRule([...positional, ...optionValues(options, requestFlags)]);
-  return denied === undefined ? ALLOW : deny(denied);
-}
-
-function checkGit(args) {
-  const reason = gitVerdict(args);
-  return reason === null ? ALLOW : deny(reason);
 }
 
 // Variables that select the login gh acts as, or the gh the session's wrapper runs (#126); the
@@ -264,6 +111,14 @@ function assignmentDenied({ assignments, program, args }) {
     : null;
 }
 
+// The rules for one program's words, each returning the key of `REASONS` or null.
+const PROGRAM_VERDICTS = new Map([
+  ["gh", ghVerdict],
+  ["git", gitVerdict],
+  ["curl", curlVerdict],
+  ["wget", wgetVerdict],
+]);
+
 function checkArgv(argv, depth) {
   const resolved = resolveProgram(argv);
   const { program, args } = resolved;
@@ -274,11 +129,9 @@ function checkArgv(argv, depth) {
     return flag !== -1 && flag + 1 < args.length ? inspect(args[flag + 1], depth + 1) : ALLOW;
   }
   if (program === "eval") return inspect(args.join(" "), depth + 1);
-  if (program === "gh") return checkGh(args);
-  if (program === "git") return checkGit(args);
-  if (program === "curl") return checkHttp(args, CURL_VALUE_FLAGS, CURL_REQUEST_FLAGS);
-  if (program === "wget") return checkHttp(args, WGET_VALUE_FLAGS, WGET_REQUEST_FLAGS);
-  return ALLOW;
+  const verdict = PROGRAM_VERDICTS.get(program);
+  const key = verdict === undefined ? null : verdict(args);
+  return key === null ? ALLOW : deny(key);
 }
 
 // The App token helper `tools/identity/app-token.mjs` (#123): its `git-credential` reply and the
@@ -293,7 +146,6 @@ const CONFIG_ASSIGNMENT = "ALETHA_APP_CONFIG=";
 const SCRIPT_RUNNERS = new Set(["node", "bun", "deno"]);
 // What the shell may still expand in a word: a variable or substitution, a glob, a real brace
 // (`{a,b}`, `{1..3}`; not `{`, `{}` or a brace group), a closed bracket class, a leading `~`.
-const REAL_BRACE = /\{[^{}]*(,|\.\.)[^{}]*\}/;
 const RUN_TIME_WORD = new RegExp(`[$\`*?]|${REAL_BRACE.source}|\\[[^\\]]+\\]|^~`);
 // Subcommands of the helper that hand out the token.
 const TOKEN_SUBCOMMAND = /git-credential|\bexec\b/;

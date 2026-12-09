@@ -87,3 +87,16 @@ more section below, with `- **Shown in:** #<ticket>`.
   verdict functions. Move the lot into `tools/hooks/command-guard-git.mjs`, returning a reason key
   that the old file turns into its message.
 - **Shown in:** #867
+
+## Give each kind of argument word its own reader that returns what it adds
+
+- **Smell:** `complexity` 13 and `max-depth` 4 in a generic option splitter (`scanArgs`): one loop
+  over the words with an `if … else if` per kind of word, a nested loop over a short-option cluster
+  whose `break` and `args[++i]` decide which words the outer loop skips.
+- **Recipe:** write one reader per kind of word (`--`, a long option, a short-option cluster, a
+  positional), each returning the same record `{ positional, options, skip }`: the words it adds
+  and how many following words it took as a value (`--` takes the rest); the cluster walk is the
+  cluster reader. A dispatcher picks the reader in the order of the old arms, and the loop only
+  appends the record and adds `skip`. Moved with its callers into `tools/hooks/command-guard-gh.mjs`,
+  whose verdict functions return a reason key the guard turns into its message.
+- **Shown in:** #872
