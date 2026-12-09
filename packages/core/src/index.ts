@@ -142,6 +142,7 @@ export {
   evidenceBundlePath,
   evidenceDir,
   evidenceRunProblems,
+  evidenceRoundsPath,
   evidenceTranscriptPath,
   evidenceUsagePath,
   USAGE_FILE,
@@ -154,6 +155,13 @@ export {
   upsertRun,
 } from "./evidence.ts";
 export type { EvidenceBundle, EvidenceRun } from "./evidence.ts";
+export {
+  RoundsFileError,
+  parseRoundsFile,
+  roundsFileIssues,
+  roundsLine,
+} from "./evidence-rounds.ts";
+export type { RoundsLine } from "./evidence-rounds.ts";
 export * from "./repo-signals.ts";
 export {
   chapterFileRefusal,

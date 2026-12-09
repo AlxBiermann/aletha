@@ -18,7 +18,7 @@ import { renderEvidenceSummary } from "./evidence-summary.ts";
 const HASH = "a".repeat(64);
 const FILE = ".aletha/evidence/7/evidence.json";
 const STRAY =
-  "a bundle folder holds only evidence.json, review.json, criteria.json, summary.md, usage.jsonl and the P<n>.txt transcripts";
+  "a bundle folder holds only evidence.json, review.json, criteria.json, summary.md, usage.jsonl, rounds.jsonl and the P<n>.txt transcripts";
 const plain = (text: string) => text;
 const file = (name: string) => ({ name, isFile: true });
 

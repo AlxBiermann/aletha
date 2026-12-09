@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 863,
+  "reviewer": "omp task Review863",
+  "changedHash": "49f06574390ecc110b3760c17fb642b6ba815b00f195c452c12aadc679c43784",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/bundle.ts",
+      "line": 35,
+      "summary": "When `rounds.jsonl` is a directory, `roundsIssues` calls `readFileSync` and `readBundle` crashes with a raw `EISDIR` instead of a refusal naming the entry (reproduced; `usageIssues` at line 29 has the same flaw); read the file only when it is a regular file and let `folderIssues` report the rest.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/evidence-rounds.test.ts",
+      "line": 61,
+      "summary": "Several constraints have no rejecting test: `at` that is not a UTC ISO date-time (a bare date or an offset), a verdict outside green/red/handoff, a stop with no `session` or a non-string one, and `schema` other than 1; add one rejecting line each to the numbered-file case (checklist 8).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/evidence/cases/README.md",
+      "line": null,
+      "summary": "The branch creates a known disagreement (the product admits `rounds.jsonl`, Stage 0 refuses it until #870) but does not pin it the way this README describes; add a `valid/` case with a `rounds.jsonl` and a Skipped entry `wrong in Stage 0 (#870)` so the #870 fix has to remove it (outside the ticket's scope, and #641 skipped this for usage.jsonl too).",
+      "resolution": "ticket:#870"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence.ts",
+      "line": 7,
+      "summary": "The module header (lines 4-10) and the `folderIssues` doc (line 242) still list the folder files without `rounds.jsonl`, and the header still names unknown keys as the only difference from Stage 0; add `rounds.jsonl` and say Stage 0 does not admit it before #870.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence-rounds.ts",
+      "line": 30,
+      "summary": "A stop may record `red: []` for a refused gate config, but a pre-push line must name at least one check, so #866 will print \"rounds not recorded\" for a red pre-push run whose config was refused; either accept an empty list as the stop does, or say in break-rate.md that such runs are not recorded.",
+      "resolution": "fixed"
+    }
+  ]
+}
