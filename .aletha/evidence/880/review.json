@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 880,
+  "reviewer": "omp task Review880",
+  "changedHash": "d0bbe8e774a549cd1c7097df1199d8c0b13de2450c83de56b13eba22ca2be347",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "docs/architecture/reference-fixtures.md",
+      "line": 80,
+      "summary": "Still says the generator's Next.js knowledge is \"the template's `references/next.md`\", but after #880 that file comes from `@aletha/verify-next`; reword it to name the verifier package (this file is outside the ticket's scope list, so it can be a follow-up).",
+      "resolution": "ticket:#882"
+    },
+    {
+      "severity": "nit",
+      "file": ".dependency-cruiser.cjs",
+      "line": 69,
+      "summary": "`verifier-pure` leaves verifier tests (`packages/verify-*/src/**/*.test.ts`) unconstrained, unlike core's `core-tests-only-vitest`; the ticket allows this (\"tests excepted\"), but a later ticket could add a matching tests-only-vitest rule for verifier packages.",
+      "resolution": "wontfix: the ticket excepts tests on purpose; a verifier package's test imports only the contract from @aletha/core and vitest, and a stray import there cannot reach the bundled CLI"
+    }
+  ]
+}
