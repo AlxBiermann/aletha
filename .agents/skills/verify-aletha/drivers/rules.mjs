@@ -3,12 +3,49 @@ import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import { DriveFailure, ROOT, expectRun, makeTempDir, withFixtures } from "../scripts/drive.mjs";
 
-export const fixtures = ["rules/python", "rules/rust"];
+export const fixtures = ["rules/python", "rules/java", "rules/rust"];
 
 /** The workspace's pinned ast-grep: nothing is downloaded. */
 const AST_GREP = join(ROOT, "node_modules/.bin/ast-grep");
-const TIMERS = "ast-grep/python/no-imperative-timers";
-const RUST_TIMERS = "ast-grep/rust/no-imperative-timers";
+
+/**
+ * Per language: its fixture, the findings and files of its log, the file with the timers, the code
+ * appended there to add one timer, and the same code hidden by `ast-grep-ignore`.
+ */
+const LANGUAGES = [
+  {
+    name: "Python",
+    fixture: "rules/python",
+    findings: 18,
+    files: 4,
+    file: "timers.py",
+    rule: "ast-grep/python/no-imperative-timers",
+    timer: "time.sleep(1)\n",
+    hidden: "time.sleep(1)  # ast-grep-ignore\n",
+  },
+  {
+    name: "Java",
+    fixture: "rules/java",
+    findings: 14,
+    files: 4,
+    file: "Timers.java",
+    rule: "ast-grep/java/no-imperative-timers",
+    timer:
+      "class More {\n  void more() throws InterruptedException {\n    Thread.sleep(1);\n  }\n}\n",
+    hidden:
+      "class Hidden {\n  void hidden() throws InterruptedException {\n    Thread.sleep(1); // ast-grep-ignore\n  }\n}\n",
+  },
+  {
+    name: "Rust",
+    fixture: "rules/rust",
+    findings: 11,
+    files: 3,
+    file: "timers.rs",
+    rule: "ast-grep/rust/no-imperative-timers",
+    timer: "fn more() {\n    thread::sleep(Duration::from_millis(10));\n}\n",
+    hidden: "fn hidden() {\n    thread::sleep(Duration::from_millis(10)); // ast-grep-ignore\n}\n",
+  },
+];
 
 /** Fails the drive unless the baseline in `dir` counts `rule` in `file`; prints the check. */
 function expectBaselined(dir, file, rule) {
@@ -20,14 +57,16 @@ function expectBaselined(dir, file, rule) {
 
 const RULES = ["rules", "--out", "rules.sarif", "--ast-grep", AST_GREP];
 
-/** `rules` and `ratchet update --init` on the fixture copy `dir`, whose log has `summary`. */
-function baseline(dir, language = "Python", summary = "18 finding(s) in 4 file(s)") {
+/** `rules` and `ratchet update --init` on the fixture copy `dir` of `language`. */
+function baseline(dir, language) {
   expectRun({
-    label: `rules writes the log of the ${language} fixture`,
+    label: `rules writes the log of the ${language.name} fixture`,
     args: RULES,
     cwd: dir,
     exit: 0,
-    includes: [`rules: ${summary}: rules.sarif\n`],
+    includes: [
+      `rules: ${String(language.findings)} finding(s) in ${String(language.files)} file(s): rules.sarif\n`,
+    ],
   });
   expectRun({
     label: "ratchet update --init takes the log as its baseline",
@@ -39,39 +78,47 @@ function baseline(dir, language = "Python", summary = "18 finding(s) in 4 file(s
 }
 
 /** A grown violation in the repository fails the ratchet on the next log. */
-function driveRatchet(dir) {
-  baseline(dir);
-  expectBaselined(dir, "timers.py", TIMERS);
-  appendFileSync(join(dir, "timers.py"), "time.sleep(1)\n");
-  console.log("## a second time.sleep(1) appended to timers.py\nok\n");
+function driveRatchet(dir, language) {
+  baseline(dir, language);
+  expectBaselined(dir, language.file, language.rule);
+  appendFileSync(join(dir, language.file), language.timer);
+  console.log(`## a timer appended to ${language.file}:\n${language.timer}ok\n`);
   expectRun({ label: "rules again", args: RULES, cwd: dir, exit: 0, includes: ["rules.sarif"] });
   expectRun({
     label: "ratchet check refuses the new timer, naming its file and rule",
     args: ["ratchet", "check", "--sarif", "rules.sarif"],
     cwd: dir,
     exit: 1,
-    includes: [`timers.py: ${TIMERS} 6 > 5 allowed`, "ratchet check failed: 1 count(s)"],
+    includes: [
+      `${language.file}: ${language.rule} 6 > 5 allowed`,
+      "ratchet check failed: 1 count(s)",
+    ],
   });
 }
 
-/** A timer hidden by `# ast-grep-ignore` still fails the ratchet: the comment is counted. */
-function driveSuppression(dir) {
-  baseline(dir);
-  appendFileSync(join(dir, "timers.py"), "time.sleep(1)  # ast-grep-ignore\n");
-  console.log("## time.sleep(1)  # ast-grep-ignore appended to timers.py\nok\n");
+/** A timer hidden by `ast-grep-ignore` still fails the ratchet: the comment is counted. */
+function driveSuppression(dir, language) {
+  baseline(dir, language);
+  appendFileSync(join(dir, language.file), language.hidden);
+  console.log(`## a hidden timer appended to ${language.file}:\n${language.hidden}ok\n`);
   expectRun({
     label: "rules again counts the suppression, not the hidden timer",
     args: RULES,
     cwd: dir,
     exit: 0,
-    includes: ["rules: 19 finding(s) in 4 file(s): rules.sarif\n"],
+    includes: [
+      `rules: ${String(language.findings + 1)} finding(s) in ${String(language.files)} file(s): rules.sarif\n`,
+    ],
   });
   expectRun({
     label: "ratchet check refuses the suppression, naming its file and rule",
     args: ["ratchet", "check", "--sarif", "rules.sarif"],
     cwd: dir,
     exit: 1,
-    includes: ["timers.py: ast-grep/suppression 1 > 0 allowed", "ratchet check failed: 1 count(s)"],
+    includes: [
+      `${language.file}: ast-grep/suppression 1 > 0 allowed`,
+      "ratchet check failed: 1 count(s)",
+    ],
   });
 }
 
@@ -92,55 +139,12 @@ function driveFailure(dir) {
   console.log("## no failed.sarif\nok\n");
 }
 
-/** The Rust fixture: a grown timer, then a suppressed one, each fail the ratchet. */
-function driveRust(dir) {
-  baseline(dir, "Rust", "11 finding(s) in 3 file(s)");
-  expectBaselined(dir, "timers.rs", RUST_TIMERS);
-  appendFileSync(
-    join(dir, "timers.rs"),
-    "\nfn more() {\n    thread::sleep(Duration::from_millis(10));\n}\n",
-  );
-  console.log("## a sixth thread::sleep appended to timers.rs\nok\n");
-  expectRun({
-    label: "rules again",
-    args: RULES,
-    cwd: dir,
-    exit: 0,
-    includes: ["rules: 12 finding(s)"],
-  });
-  expectRun({
-    label: "ratchet check refuses the new Rust timer, naming its file and rule",
-    args: ["ratchet", "check", "--sarif", "rules.sarif"],
-    cwd: dir,
-    exit: 1,
-    includes: [`timers.rs: ${RUST_TIMERS} 6 > 5 allowed`, "ratchet check failed: 1 count(s)"],
-  });
-  appendFileSync(
-    join(dir, "timers.rs"),
-    "\nfn hidden() {\n    thread::sleep(Duration::from_millis(10)); // ast-grep-ignore\n}\n",
-  );
-  console.log("## a timer hidden by // ast-grep-ignore appended to timers.rs\nok\n");
-  expectRun({
-    label: "rules again counts the Rust suppression, not the hidden timer or its comment",
-    args: RULES,
-    cwd: dir,
-    exit: 0,
-    includes: ["rules: 13 finding(s) in 3 file(s): rules.sarif\n"],
-  });
-  expectRun({
-    label: "ratchet check refuses the Rust suppression too",
-    args: ["ratchet", "check", "--sarif", "rules.sarif"],
-    cwd: dir,
-    exit: 1,
-    includes: ["timers.rs: ast-grep/suppression 1 > 0 allowed", "ratchet check failed: 2 count(s)"],
-  });
-}
-
 export default function drive() {
-  withFixtures(["rules/python", "rules/python", "rules/rust"], (dir, other, rust) => {
-    driveRatchet(dir);
-    driveFailure(dir);
-    driveSuppression(other);
-    driveRust(rust);
-  });
+  for (const language of LANGUAGES) {
+    withFixtures([language.fixture, language.fixture], (dir, other) => {
+      driveRatchet(dir, language);
+      driveSuppression(other, language);
+    });
+  }
+  withFixtures(["rules/python"], driveFailure);
 }

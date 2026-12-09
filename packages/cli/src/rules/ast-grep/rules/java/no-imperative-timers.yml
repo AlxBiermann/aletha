@@ -1,0 +1,69 @@
+id: java/no-imperative-timers
+language: java
+severity: warning
+message: >-
+  `$CALL` waits for a guessed duration. Fix: wait on the latch, future or condition that signals
+  completion (`CountDownLatch.await`, `CompletableFuture.join`, Awaitility's `await().until(…)`);
+  for a deadline, pass a timeout to the call that waits (`latch.await(timeout, unit)`,
+  `future.get(timeout, unit)`, `await().atMost(…)`).
+utils:
+  unit-name:
+    regex: "^(NANOSECONDS|MICROSECONDS|MILLISECONDS|SECONDS|MINUTES|HOURS|DAYS)$"
+  time-unit-constant:
+    kind: field_access
+    all:
+      - has: { field: object, regex: "^(java\\.util\\.concurrent\\.)?TimeUnit$" }
+      - has: { field: field, kind: identifier, matches: unit-name }
+  statically-imported-unit:
+    kind: identifier
+    pattern: $UNIT
+    matches: unit-name
+    inside:
+      kind: program
+      stopBy: end
+      has:
+        kind: import_declaration
+        regex: "^import\\s+static\\s"
+        any:
+          - regex: "^import\\s+static\\s+java\\.util\\.concurrent\\.TimeUnit\\s*\\.\\s*\\*\\s*;"
+          - has:
+              kind: scoped_identifier
+              all:
+                - has: { field: scope, regex: "^java\\.util\\.concurrent\\.TimeUnit$" }
+                - has: { field: name, pattern: $UNIT }
+  statically-imported-sleep:
+    kind: method_invocation
+    not:
+      has: { field: object, regex: "." }
+    inside:
+      kind: program
+      stopBy: end
+      has:
+        kind: import_declaration
+        regex: "^import\\s+static\\s+java\\.lang\\.Thread\\s*\\.\\s*(sleep|\\*)\\s*;"
+  shadowed-sleep:
+    kind: method_invocation
+    inside:
+      any:
+        - kind: class_body
+        - kind: interface_body
+        - kind: enum_body_declarations
+      stopBy: end
+      has:
+        kind: method_declaration
+        has: { field: name, regex: "^sleep$" }
+rule:
+  kind: method_invocation
+  pattern: $CALL
+  has: { field: name, regex: "^sleep$" }
+  any:
+    - has: { field: object, regex: "^(java\\.lang\\.)?Thread$" }
+    - has:
+        field: object
+        any:
+          - matches: time-unit-constant
+          - matches: statically-imported-unit
+    - all:
+        - matches: statically-imported-sleep
+        - not:
+            matches: shadowed-sleep
