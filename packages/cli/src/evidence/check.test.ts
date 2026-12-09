@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   appendFileSync,
   cpSync,
@@ -6,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -320,6 +322,88 @@ function run(id: string, overrides: Partial<EvidenceRun> = {}): EvidenceRun {
     ...overrides,
   };
 }
+
+/**
+ * Local mode: a work tree without Aletha files and without a remote, on `agent/1-probe` from
+ * `trunk`, and its local folder under a temp `ALETHA_HOME`, made by hand: a policy with
+ * `base: refs/heads/trunk`. `env` sets that home.
+ */
+function localRepo(): { tree: string; folder: string; env: NodeJS.ProcessEnv } {
+  const tree = join(tempDir(), "app");
+  mkdirSync(join(tree, "src"), { recursive: true });
+  writeFileSync(join(tree, "src/app.js"), "export const answer = 42;\n");
+  git(tree, "init", "-q", "-b", "trunk");
+  git(tree, "add", "-A");
+  git(tree, "commit", "-q", "-m", "base");
+  git(tree, "switch", "-q", "-c", "agent/1-probe");
+  const home = join(tempDir(), "home");
+  const key = createHash("sha256")
+    .update(realpathSync(join(tree, ".git")))
+    .digest("hex");
+  const folder = join(home, `app-${key.slice(0, 8)}`);
+  mkdirSync(join(folder, ".aletha"), { recursive: true });
+  const policy = JSON.parse(policyWith("agent/")) as object;
+  writeFileSync(
+    join(folder, ".aletha/policy.json"),
+    JSON.stringify({ ...policy, base: "refs/heads/trunk" }),
+  );
+  return { tree, folder, env: { ...ENV, ALETHA_HOME: home } };
+}
+
+describe("evidence check in the local folder", () => {
+  it("local folder: is red on a missing bundle and on a stale run, naming the record there", () => {
+    const { tree, folder, env } = localRepo();
+    const record = join(folder, BUNDLE);
+    expect(check(tree, env)).toEqual({
+      code: 1,
+      out: `${record} is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>\n`,
+    });
+    expect(evidence(tree, ["run", "P1", "says hello", "--", "echo hello"], env)).toEqual({
+      code: 0,
+      out: `✔ P1 exit 0 → ${join(folder, DIR, "P1.txt")}\n`,
+    });
+    expect(check(tree, env)).toEqual({ code: 0, out: "evidence ok: 1 run(s) of #1\n" });
+    expect(git(tree, "status", "--porcelain", "--untracked-files=all")).toBe("");
+    appendFileSync(join(tree, "src/app.js"), "export const more = 1;\n");
+    expect(check(tree, env)).toEqual({
+      code: 1,
+      out: `${record}: P1: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); ${RERUN}\n`,
+    });
+  });
+
+  it("local folder: under the gate the local judge's bundle is judged from the work tree", () => {
+    const { tree, folder, env } = localRepo();
+    expect(evidence(tree, ["run", "P1", "true succeeds", "--", "true"], env).code).toBe(0);
+    const gate = { ...env, ALETHA_GATE_JUDGE: folder, ALETHA_GATE_ROOT: tree };
+    expect(check(join(tree, "src"), gate)).toEqual({
+      code: 0,
+      out: "evidence ok: 1 run(s) of #1\n",
+    });
+    git(tree, "switch", "-q", "trunk");
+    expect(check(tree, gate)).toEqual({
+      code: 0,
+      out: 'evidence ok: branch "trunk" is not agent/<N>-…\n',
+    });
+  });
+
+  it("local folder: an invalid bundle and a missing transcript name the local folder", () => {
+    const { tree, folder, env } = localRepo();
+    expect(evidence(tree, ["run", "P1", "true succeeds", "--", "true"], env).code).toBe(0);
+    writeFileSync(join(folder, DIR, "notes.txt"), "stray\n");
+    const stray = check(tree, env);
+    expect(stray.code).toBe(1);
+    expect(stray.out).toContain(`the evidence bundle in ${folder} is invalid:\n`);
+    expect(stray.out).toContain(`${DIR}notes.txt`);
+  });
+
+  it("local folder: a relative ALETHA_HOME is refused, naming the variable", () => {
+    const { tree } = localRepo();
+    expect(check(tree, { ...ENV, ALETHA_HOME: "relative/home" })).toEqual({
+      code: 1,
+      out: 'evidence check: ALETHA_HOME must be an absolute path, got "relative/home"\n',
+    });
+  });
+});
 
 describe("evidence check: the verdict per run", () => {
   const names = readdirSync(CASES).sort((a, b) => a.localeCompare(b));

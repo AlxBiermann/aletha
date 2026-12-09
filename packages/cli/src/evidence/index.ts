@@ -21,7 +21,7 @@ import { checkBundle } from "./check.ts";
 import { executeProof } from "./proof.ts";
 import { branchChangeKey, mergeBase } from "./change-key.ts";
 import { rewriteReason } from "./rewrite.ts";
-import { EvidenceFailure, shortHead, sourceHash, ticketBranch } from "./repo.ts";
+import { EvidenceFailure, shortHead, shownPath, sourceHash, ticketBranch } from "./repo.ts";
 
 // What `receipt check` shares with `evidence check`: the branch and judge rule, the change key.
 export { EVIDENCE_RUN_ENV } from "./proof.ts";
@@ -45,41 +45,56 @@ function noBranch(pattern: string): string {
 const TAIL_LINES = 40;
 
 /**
- * The issue of the current branch, the repo root and the policy's base, or an `EvidenceFailure`
- * off a ticket branch.
+ * A ticket's checkout: its issue, the work tree (`root`, what proofs run in and the change key
+ * measures), the state root (`state`, holding bundle, lock and page; the local folder in local
+ * mode, then also `shownIn`) and the policy's base.
  */
-function ticketRepo(): { issue: number; root: string; base: string } {
-  const { issue, root, pattern, base } = ticketBranch(process.cwd(), process.env);
-  if (issue === null) throw new EvidenceFailure(noBranch(pattern));
-  return { issue, root, base };
+interface TicketRepo {
+  readonly issue: number;
+  readonly root: string;
+  readonly state: string;
+  readonly shownIn: string | undefined;
+  readonly base: string;
 }
 
-/** The runs of the bundle of `issue`, read while the caller holds its lock; none is a refusal. */
-function storedRuns(root: string, issue: number): EvidenceBundle["runs"] {
-  const bundle = readBundle(root, issue);
+/** The ticket checkout of the working directory, or an `EvidenceFailure` off a ticket branch. */
+function ticketRepo(): TicketRepo {
+  const { issue, root, state, shownIn, pattern, base } = ticketBranch(process.cwd(), process.env);
+  if (issue === null) throw new EvidenceFailure(noBranch(pattern));
+  return { issue, root, state, shownIn, base };
+}
+
+/** The runs of the bundle of `repo`, read while the caller holds its lock; none is a refusal. */
+function storedRuns(repo: TicketRepo): EvidenceBundle["runs"] {
+  const bundle = readBundle(repo.state, repo.issue, repo.shownIn);
   if (bundle === null) {
     throw new EvidenceFailure(
-      `no evidence in ${evidenceBundlePath(issue)}; capture it: aletha evidence run P1 "<claim>" -- <command>`,
+      `no evidence in ${shownPath(evidenceBundlePath(repo.issue), repo.shownIn)}; capture it: aletha evidence run P1 "<claim>" -- <command>`,
     );
   }
   return bundle.runs;
 }
 
+/** `action` under the lock of the bundle of `repo` (#542). */
+function locked<T>(repo: TicketRepo, action: () => T): T {
+  return withEvidenceLock(repo.state, repo.issue, action, { shownIn: repo.shownIn });
+}
+
 /** `storedRuns` under the bundle's lock, so no writer's half-done write is read (#542). */
-function loadRuns(root: string, issue: number): EvidenceBundle["runs"] {
-  return withEvidenceLock(root, issue, () => storedRuns(root, issue));
+function loadRuns(repo: TicketRepo): EvidenceBundle["runs"] {
+  return locked(repo, () => storedRuns(repo));
 }
 
 /**
- * Prints the result line of a run, with `note` after the transcript path (and the tail of its
- * output when it failed); true if it passed.
+ * Prints the result line of a run, with `note` after the transcript path (`shownPath` with
+ * `shownIn`) and the tail of its output when it failed; true if it passed.
  */
-function report(run: EvidenceRun, output: string, note = ""): boolean {
+function report(run: EvidenceRun, output: string, shownIn: string | undefined, note = ""): boolean {
   const failure = runFailure(run, output, stripVTControlCharacters);
   const exit = `exit ${String(run.exitCode)}`;
   const pass =
     run.expectOutput === undefined ? exit : `${exit}, output matches /${run.expectOutput}/`;
-  const line = `${failure === null ? "✔" : "✖"} ${run.id} ${failure ?? pass} → ${run.transcript}`;
+  const line = `${failure === null ? "✔" : "✖"} ${run.id} ${failure ?? pass} → ${shownPath(run.transcript, shownIn)}`;
   console.log(note === "" ? line : `${line} (${note})`);
   if (failure === null) return true;
   const lines = output.split("\n");
@@ -90,8 +105,9 @@ function report(run: EvidenceRun, output: string, note = ""): boolean {
 
 function runEvidence(argv: readonly string[]): number {
   const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
-  const { issue, root, base } = ticketRepo();
-  withEvidenceLock(root, issue, () => readBundle(root, issue)); // refuses an invalid bundle
+  const repo = ticketRepo();
+  const { issue, root, state, shownIn, base } = repo;
+  locked(repo, () => readBundle(state, issue, shownIn)); // refuses an invalid bundle
   mergeBase(root, base); // refuses without the base ref before the proof runs
   const { exitCode, output } = executeProof(root, command);
   const entry: EvidenceRun = {
@@ -105,8 +121,8 @@ function runEvidence(argv: readonly string[]): number {
     sourceHash: sourceHash(root),
     changeHash: branchChangeKey(root, base),
   };
-  commitRuns(root, issue, [{ run: entry, output }]);
-  return report(entry, output) ? 0 : 1;
+  commitRuns(state, issue, [{ run: entry, output }], { shownIn });
+  return report(entry, output, shownIn) ? 0 : 1;
 }
 
 /**
@@ -115,7 +131,8 @@ function runEvidence(argv: readonly string[]): number {
  * `evidence: <n> proofs pass, <m> fail` follows the runs, as Stage 0's last line (#61); the stale
  * summary comes after it, so a stale record never ends on the count CI accepts.
  */
-function checkEvidence(root: string, base: string, stored: readonly EvidenceRun[]): number {
+function checkEvidence(repo: TicketRepo, stored: readonly EvidenceRun[]): number {
+  const { root, base, shownIn } = repo;
   const current = branchChangeKey(root, base);
   let stale = 0;
   for (const r of stored) {
@@ -127,7 +144,7 @@ function checkEvidence(root: string, base: string, stored: readonly EvidenceRun[
   let failed = 0;
   for (const r of stored) {
     const { exitCode, output } = executeProof(root, r.command);
-    if (!report({ ...r, exitCode }, output)) failed++;
+    if (!report({ ...r, exitCode }, output, shownIn)) failed++;
   }
   if (failed > 0) {
     console.log(
@@ -148,21 +165,21 @@ function checkEvidence(root: string, base: string, stored: readonly EvidenceRun[
  * the reason.
  */
 function rerunOne(
-  root: string,
-  base: string,
+  repo: TicketRepo,
   stored: EvidenceRun,
   refresh: boolean,
 ): { run: EvidenceRun; rewritten: boolean; passed: boolean; output: string } {
+  const { root, state, shownIn, base } = repo;
   const { exitCode, output } = executeProof(root, stored.command);
   const current = branchChangeKey(root, base);
-  const storedTranscript = readFileSync(join(root, stored.transcript), "utf8");
+  const storedTranscript = readFileSync(join(state, stored.transcript), "utf8");
   const reason = rewriteReason({ stored, storedTranscript, exitCode, output, current, refresh });
   if (reason === null) {
-    const passed = report(stored, output, "transcript kept");
+    const passed = report(stored, output, shownIn, "transcript kept");
     return { run: stored, rewritten: false, passed, output };
   }
   const run = { ...stored, exitCode, sourceHash: sourceHash(root), changeHash: current };
-  const passed = report(run, output, `transcript rewritten: ${reason}`);
+  const passed = report(run, output, shownIn, `transcript rewritten: ${reason}`);
   return { run, rewritten: true, passed, output };
 }
 
@@ -170,8 +187,8 @@ function rerunOne(
  * Writes the runs `rerun` rewrote, by id, into the bundle as re-read under the lock (#542); a run
  * another `run` replaced while the proofs ran keeps that newer run, and the rewrite is dropped.
  */
-function commitRewritten(root: string, issue: number, written: readonly WrittenRun[]): void {
-  for (const id of commitRuns(root, issue, written)) {
+function commitRewritten(repo: TicketRepo, written: readonly WrittenRun[]): void {
+  for (const id of commitRuns(repo.state, repo.issue, written, { shownIn: repo.shownIn })) {
     console.log(
       `${id}: rewrite dropped; a run of ${id} was captured while rerun ran, and it stays`,
     );
@@ -188,23 +205,24 @@ function rerunEvidence(check: boolean, refresh: boolean): number {
   if (check && refresh) {
     throw new UsageError("--refresh rewrites transcripts and --check writes nothing; pass one");
   }
-  const { issue, root, pattern, base } = ticketBranch(process.cwd(), process.env);
+  const { issue, root, state, shownIn, pattern, base } = ticketBranch(process.cwd(), process.env);
   if (issue === null) {
     if (!check) throw new EvidenceFailure(noBranch(pattern));
     console.log(`evidence: not on a ticket branch (${pattern}), nothing to re-run`);
     return 0;
   }
-  const stored = loadRuns(root, issue);
+  const repo: TicketRepo = { issue, root, state, shownIn, base };
+  const stored = loadRuns(repo);
   mergeBase(root, base); // refuses without the base ref before any proof runs
-  if (check) return checkEvidence(root, base, stored);
+  if (check) return checkEvidence(repo, stored);
   let failed = 0;
   const written: WrittenRun[] = [];
   stored.forEach((r) => {
-    const result = rerunOne(root, base, r, refresh);
+    const result = rerunOne(repo, r, refresh);
     if (!result.passed) failed++;
     if (result.rewritten) written.push({ run: result.run, output: result.output, replaces: r });
   });
-  if (written.length > 0) commitRewritten(root, issue, written);
+  if (written.length > 0) commitRewritten(repo, written);
   if (failed > 0) {
     console.log(
       `evidence: ${String(failed)} run(s) no longer match their expected exit code or output`,
@@ -221,21 +239,20 @@ function registerEvidenceArtifacts(id: string | undefined): number {
       `proof id must look like P1, got ${id === undefined ? "none" : `"${id}"`}`,
     );
   }
-  const { issue, root } = ticketRepo();
-  const lines = withEvidenceLock(root, issue, () =>
-    registerArtifacts(root, issue, id, storedRuns(root, issue)),
-  );
+  const repo = ticketRepo();
+  const roots = { tree: repo.root, state: repo.state };
+  const lines = locked(repo, () => registerArtifacts(roots, repo.issue, id, storedRuns(repo)));
   for (const line of lines) console.log(line);
   return 0;
 }
 
 function summarizeEvidence(): number {
-  const { issue, root } = ticketRepo();
-  const runs = loadRuns(root, issue);
+  const repo = ticketRepo();
+  const runs = loadRuns(repo);
   process.stdout.write(
     renderEvidenceSummary(
       runs,
-      (r) => readTranscript(root, r.transcript),
+      (r) => readTranscript(repo.state, r.transcript),
       stripVTControlCharacters,
     ),
   );
@@ -244,9 +261,11 @@ function summarizeEvidence(): number {
 
 /** Writes the page of the registered media; a page left by an earlier build goes first. */
 function buildEvidencePage(): number {
-  const { issue, root } = ticketRepo();
-  removePage(root, issue);
-  console.log(writePage(root, issue, loadRuns(root, issue), shortHead(root)));
+  const repo = ticketRepo();
+  const { issue, root, state, shownIn } = repo;
+  removePage(state, issue);
+  const roots = { tree: root, state };
+  console.log(writePage(roots, issue, loadRuns(repo), shortHead(root), shownIn));
   return 0;
 }
 
@@ -275,7 +294,7 @@ function exitCodeOf(name: string, action: () => number): number {
 export function evidenceCommand(): Command {
   const evidence = new Command("evidence")
     .description(
-      "capture and re-run proof runs in .aletha/evidence/<N>/ of a ticket branch (<N> after policy.branchPrefix)",
+      "capture and re-run proof runs in .aletha/evidence/<N>/ of a ticket branch (<N> after policy.branchPrefix), under the state root: the work tree, or its local folder in local mode",
     )
     .enablePositionalOptions();
   evidence
