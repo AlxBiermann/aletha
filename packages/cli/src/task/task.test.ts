@@ -268,15 +268,15 @@ describe("aletha task store", () => {
     const repo = localRepo();
     fileTwo(repo);
     for (const [status, by] of [
-      ["In progress", "aletha task start and done"],
-      ["Done", "aletha task done"],
+      ["In progress", "is In progress; its status changes only by aletha task start and done"],
+      ["Done", "is Done; its status is not set by hand"],
     ] as const) {
       const started = { ...record(repo, 2), status, branch: "work/2-export" };
       writeFileSync(join(repo.tasks, "2.json"), JSON.stringify(started));
       for (const target of ["Backlog", "Ready"]) {
         expect(task(repo, "set", "2", "--status", target)).toMatchObject({
           status: 1,
-          stderr: `task: #2 is ${status}; its status changes only by ${by}\n`,
+          stderr: `task: #2 ${by}\n`,
         });
       }
       expect(record(repo, 2)).toEqual(started);

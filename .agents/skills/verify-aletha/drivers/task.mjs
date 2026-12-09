@@ -1,6 +1,7 @@
 // Driver of features/task.md: `aletha task new|list|show|set`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -229,9 +230,13 @@ function driveRefusals({ run, tree, tasks, folder, home }) {
       "not a task file (<N>.md or <N>.json)",
     ],
   ];
+  // Every command reads the whole folder, so each refuses a broken store the same way.
+  const file = join(makeTempDir(), "new.md");
+  writeFileSync(file, "# Another\n");
+  const commands = [["list"], ["show", "1"], ["set", "1", "--size", "L"], ["new", file]];
   for (const [name, text, what, problem] of broken) {
     writeFileSync(join(tasks, name), text);
-    for (const args of [["list"], ["show", "1"]]) {
+    for (const args of commands) {
       run({
         label: `${what} is refused (${args[0]})`,
         args,
@@ -241,6 +246,17 @@ function driveRefusals({ run, tree, tasks, folder, home }) {
     }
     rmSync(join(tasks, name));
   }
+  chmodSync(join(tasks, "1.md"), 0o000);
+  for (const args of commands) {
+    run({
+      label: `a task file that cannot be read is refused (${args[0]})`,
+      args,
+      exit: 1,
+      includes: [`task: ${join(tasks, "1.md")}: cannot be read: EACCES`],
+    });
+  }
+  chmodSync(join(tasks, "1.md"), 0o644);
+  expectFiles(tasks, ["1.json", "1.md", "2.json", "2.md"]);
   const record1 = readFileSync(join(tasks, "1.json"), "utf8");
   writeFileSync(join(tasks, "1.json"), record1.replace('"Backlog"', '"Blocked"'));
   run({

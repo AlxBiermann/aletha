@@ -58,8 +58,9 @@ a Ready task without proof criteria refused and no file written; a complete Read
 folder) and `set` of priority and size; `set --status Ready` of the unsliced requirement refused
 by the lint; `Done` and `In progress` refused; a status change of a started task refused;
 `list --status Backlog` showing `(waits for you)` and `set --status Ready` answering it; a body
-without its record, a record without its body and a stray file refused by `list` and `show`; a
-record that does not parse; an unreadable policy; with
+without its record, a record without its body, a stray file and a task file that cannot be read
+(mode 000) refused by each of `list`, `show`, `set` and `new`; a record that does not parse; an
+unreadable policy; with
 `fixtures/policy/valid/.aletha/policy.json` in the work tree, the "tracker is github-labels"
 line; a folder outside git. `git status --porcelain` of the repository stays empty.
 

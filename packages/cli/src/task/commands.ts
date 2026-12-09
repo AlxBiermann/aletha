@@ -175,9 +175,11 @@ export function runShow(n: string): number {
 function withStatus(task: Task, value: string): TaskRecord {
   const { record } = task;
   const id = `#${String(record.id)}`;
-  if (record.status === "In progress" || record.status === "Done") {
-    const by = record.status === "Done" ? "aletha task done" : "aletha task start and done";
-    throw new TaskFailure([`task: ${id} is ${record.status}; its status changes only by ${by}`]);
+  if (record.status === "Done")
+    throw new TaskFailure([`task: ${id} is Done; its status is not set by hand`]);
+  if (record.status === "In progress") {
+    const line = `task: ${id} is In progress; its status changes only by aletha task start and done`;
+    throw new TaskFailure([line]);
   }
   const status = settableStatus(value);
   if (status !== "Ready") return { ...record, status };
