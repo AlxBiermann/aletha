@@ -1,0 +1,139 @@
+## text: one line per change, tokens and rounds where a passing bundle has their files; reverts resolved by SHA, by PR and by subject; totals
+$ aletha metrics changes   (cwd: temp copy)
+2026-11-02T09:00:00Z 653fedd #1 change evidence=yes media=no reverted_by=- tokens=9565 red_rounds=2 test_red=2
+2026-11-03T09:00:00Z b7c678c #2 change evidence=invalid media=no reverted_by=-
+2026-11-04T09:00:00Z 15b9ab7 #3 change evidence=no media=no reverted_by=c2dd1c7
+2026-11-05T09:00:00Z 9b81703 #4 change evidence=yes media=yes reverted_by=-
+2026-11-06T09:00:00Z c2dd1c7 - revert evidence=no media=no reverted_by=-
+2026-11-07T09:00:00Z 356f262 #6 revert evidence=no media=no reverted_by=2ca503a
+2026-11-08T09:00:00Z 2ca503a #7 revert evidence=invalid media=no reverted_by=-
+2026-11-09T09:00:00Z 8d260db - revert evidence=no media=no reverted_by=-
+4 changes, 2 with evidence, 1 with media evidence, 1 reverted, 1 unresolved reverts
+tokens: 1 of 4 changes, 9565 tokens, 0.2110 USD
+rounds: 1 of 4 changes, 2 red stop rounds, 2 red test runs, 1 hand-overs
+not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API)
+exit 0
+ok
+
+## csv: the contract header, full SHAs, tokens_by_model and cost_usd from the usage file, round counts from the rounds file, the unmeasured columns empty
+$ aletha metrics changes --format csv   (cwd: temp copy)
+merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd,stop_red_rounds,test_red_runs,handoff
+2026-11-02T09:00:00Z,653fedd823438129ff8f8e0813625539a945137b,1,change,yes,1,no,,,,,,,,9565,opus=9400;haiku=15;sonnet=150,0.2110,2,2,1
+2026-11-03T09:00:00Z,b7c678cfc6923adf75b97225a01a6f7d4bc6b6d4,2,change,invalid,,no,,,,,,,,,,,,,
+2026-11-04T09:00:00Z,15b9ab75acbfc118af71245de27bd4caac03ba96,3,change,no,,no,c2dd1c71b2f8ea5a5a98e880884411ef4ca8d314,,,,,,,,,,,,
+2026-11-05T09:00:00Z,9b817035230d9a073c422bc6f34409d2494f226b,4,change,yes,4,yes,,,,,,,,,,,,,
+2026-11-06T09:00:00Z,c2dd1c71b2f8ea5a5a98e880884411ef4ca8d314,,revert,no,,no,,,,,,,,,,,,,
+2026-11-07T09:00:00Z,356f262615f0884307e26a9537795d66087b65e8,6,revert,no,,no,2ca503a1390b414cfb08e29b5678ba1cf1da2565,,,,,,,,,,,,
+2026-11-08T09:00:00Z,2ca503a1390b414cfb08e29b5678ba1cf1da2565,7,revert,invalid,,no,,,,,,,,,,,,,
+2026-11-09T09:00:00Z,8d260db76143da7206e89d7cb41e1ac13fdea126,,revert,no,,no,,,,,,,,,,,,,
+exit 0
+ok
+
+## --ref reads the history up to the merge commit
+$ aletha metrics changes --ref 9b817035230d9a073c422bc6f34409d2494f226b   (cwd: temp copy)
+2026-11-02T09:00:00Z 653fedd #1 change evidence=yes media=no reverted_by=- tokens=9565 red_rounds=2 test_red=2
+2026-11-03T09:00:00Z b7c678c #2 change evidence=invalid media=no reverted_by=-
+2026-11-04T09:00:00Z 15b9ab7 #3 change evidence=no media=no reverted_by=-
+2026-11-05T09:00:00Z 9b81703 #4 change evidence=yes media=yes reverted_by=-
+4 changes, 2 with evidence, 1 with media evidence, 0 reverted, 0 unresolved reverts
+tokens: 1 of 4 changes, 9565 tokens, 0.2110 USD
+rounds: 1 of 4 changes, 2 red stop rounds, 2 red test runs, 1 hand-overs
+not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API)
+exit 0
+ok
+
+## a shallow clone is refused
+$ aletha metrics changes   (cwd: temp copy)
+metrics changes: this repository is a shallow clone; its history is cut off, so every count would be wrong
+fix: run `git fetch --unshallow`, then try again
+exit 1
+ok
+
+## an unknown ref is refused
+$ aletha metrics changes --ref no-such-ref   (cwd: temp copy)
+metrics changes: unknown ref "no-such-ref"; name a branch, tag or commit of this repository
+exit 1
+ok
+
+## text --github: ci_runs, ci_flaky_runs, lead_time_hours and ci_minutes per change; - without a snapshot PR, a first commit or job data; the lead-time and CI-minutes totals
+$ aletha metrics changes --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z; not compared: no GitHub origin remote
+2026-11-02T09:00:00Z 653fedd #1 change evidence=yes media=no reverted_by=- tokens=9565 red_rounds=2 test_red=2 ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5 ci_minutes=14.5
+2026-11-03T09:00:00Z b7c678c #2 change evidence=invalid media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.0 ci_minutes=13.1
+2026-11-04T09:00:00Z 15b9ab7 #3 change evidence=no media=no reverted_by=c2dd1c7 ci_runs=1 ci_flaky_runs=0 lead_time_hours=25.3 ci_minutes=-
+2026-11-05T09:00:00Z 9b81703 #4 change evidence=yes media=yes reverted_by=- ci_runs=1 ci_flaky_runs=0 lead_time_hours=- ci_minutes=4.5
+2026-11-06T09:00:00Z c2dd1c7 - revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-
+2026-11-07T09:00:00Z 356f262 #6 revert evidence=no media=no reverted_by=2ca503a ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-
+2026-11-08T09:00:00Z 2ca503a #7 revert evidence=invalid media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-
+2026-11-09T09:00:00Z 8d260db - revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-
+4 changes, 2 with evidence, 1 with media evidence, 1 reverted, 1 unresolved reverts
+tokens: 1 of 4 changes, 9565 tokens, 0.2110 USD
+rounds: 1 of 4 changes, 2 red stop rounds, 2 red test runs, 1 hand-overs
+lead time: 3 of 4 changes; 0 without a snapshot PR, 1 without a first commit, 0 skipped (started after the merge)
+ci minutes: 3 of 4 changes; 0 without their runs in the snapshot, 1 with a run without job data
+exit 0
+ok
+
+## csv --github: the same numbers in ci_runs, ci_flaky_runs, ci_minutes and started_at, opened_at, lead_time_hours; origin matches (any case)
+$ aletha metrics changes --github snapshot.json --format csv   (cwd: temp copy)
+merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd,stop_red_rounds,test_red_runs,handoff
+2026-11-02T09:00:00Z,653fedd823438129ff8f8e0813625539a945137b,1,change,yes,1,no,,2026-11-01T11:30:00Z,2026-11-01T12:00:00Z,21.5,2,1,14.5,9565,opus=9400;haiku=15;sonnet=150,0.2110,2,2,1
+2026-11-03T09:00:00Z,b7c678cfc6923adf75b97225a01a6f7d4bc6b6d4,2,change,invalid,,no,,2026-11-02T12:00:00Z,2026-11-02T12:00:00Z,21.0,2,1,13.1,,,,,,
+2026-11-04T09:00:00Z,15b9ab75acbfc118af71245de27bd4caac03ba96,3,change,no,,no,c2dd1c71b2f8ea5a5a98e880884411ef4ca8d314,2026-11-03T07:45:00Z,2026-11-03T08:00:00Z,25.3,1,0,,,,,,,
+2026-11-05T09:00:00Z,9b817035230d9a073c422bc6f34409d2494f226b,4,change,yes,4,yes,,,2026-11-02T20:00:00Z,,1,0,4.5,,,,,,
+2026-11-06T09:00:00Z,c2dd1c71b2f8ea5a5a98e880884411ef4ca8d314,,revert,no,,no,,,,,,,,,,,,,
+2026-11-07T09:00:00Z,356f262615f0884307e26a9537795d66087b65e8,6,revert,no,,no,2ca503a1390b414cfb08e29b5678ba1cf1da2565,,,,,,,,,,,,
+2026-11-08T09:00:00Z,2ca503a1390b414cfb08e29b5678ba1cf1da2565,7,revert,invalid,,no,,,,,,,,,,,,,
+2026-11-09T09:00:00Z,8d260db76143da7206e89d7cb41e1ac13fdea126,,revert,no,,no,,,,,,,,,,,,,
+exit 0
+ok
+
+## text --github with a matching origin: the snapshot line without a note
+$ aletha metrics changes --github snapshot.json --ref 653fedd823438129ff8f8e0813625539a945137b   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z
+2026-11-02T09:00:00Z 653fedd #1 change evidence=yes media=no reverted_by=- tokens=9565 red_rounds=2 test_red=2 ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5 ci_minutes=14.5
+1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts
+tokens: 1 of 1 changes, 9565 tokens, 0.2110 USD
+rounds: 1 of 1 changes, 2 red stop rounds, 2 red test runs, 1 hand-overs
+lead time: 1 of 1 changes; 0 without a snapshot PR, 0 without a first commit, 0 skipped (started after the merge)
+ci minutes: 1 of 1 changes; 0 without their runs in the snapshot, 0 with a run without job data
+exit 0
+ok
+
+## a snapshot without job data (written before fetch recorded jobs): ci_minutes empty, and why
+$ aletha metrics changes --github no-jobs.json --ref 653fedd823438129ff8f8e0813625539a945137b   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z
+2026-11-02T09:00:00Z 653fedd #1 change evidence=yes media=no reverted_by=- tokens=9565 red_rounds=2 test_red=2 ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5 ci_minutes=-
+1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts
+tokens: 1 of 1 changes, 9565 tokens, 0.2110 USD
+rounds: 1 of 1 changes, 2 red stop rounds, 2 red test runs, 1 hand-overs
+lead time: 1 of 1 changes; 0 without a snapshot PR, 0 without a first commit, 0 skipped (started after the merge)
+not measured: ci_minutes (the snapshot holds no job data; write it again with `aletha metrics fetch`)
+exit 0
+ok
+
+## an invalid snapshot is refused with its key path; nothing computed
+$ aletha metrics changes --github invalid-attempts.json   (cwd: temp copy)
+metrics changes: --github invalid-attempts.json is not a valid snapshot; nothing computed:
+runs.0.attempts: must hold attempts 1 to n, in order
+fix: write it again with `aletha metrics fetch --since <YYYY-MM-DD> --out invalid-attempts.json`
+exit 1
+ok
+
+## a snapshot whose firstCommitAt is not a timestamp is refused with its key path
+$ aletha metrics changes --github invalid-first-commit.json   (cwd: temp copy)
+metrics changes: --github invalid-first-commit.json is not a valid snapshot; nothing computed:
+pulls.0.firstCommitAt: Invalid ISO datetime
+fix: write it again with `aletha metrics fetch --since <YYYY-MM-DD> --out invalid-first-commit.json`
+exit 1
+ok
+
+## a snapshot whose job completedAt is not a timestamp is refused with its key path
+$ aletha metrics changes --github invalid-job.json   (cwd: temp copy)
+metrics changes: --github invalid-job.json is not a valid snapshot; nothing computed:
+runs.0.attempts.0.jobs.0.completedAt: Invalid ISO datetime
+fix: write it again with `aletha metrics fetch --since <YYYY-MM-DD> --out invalid-job.json`
+exit 1
+ok
+
+drive metrics-changes: ok
