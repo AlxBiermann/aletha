@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 833,
+  "hash": "92b5400881c28a0762048095de9f5664d698f79ca2ed2be81c6a390e70a05755",
+  "criteria": "- [ ] **P1** `solid-js` is stack `solid`, also next to `vite`, and Electron still wins: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-detect.test.ts -t \"solid\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The CLI names the stack: `node packages/cli/src/bin.ts init detect --root fixtures/init/detect/solid` exits 0 and its output matches `^stack: solid \\(dependency solid-js\\)$`.\n- [ ] **P3** The fallback names the new row: `node packages/cli/src/bin.ts init detect --root fixtures/init/detect/mixed` exits 0 and its output matches `^stack: node \\(no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react\\)$`.\n- [ ] **P4** The ratchet config and the edit filter skip `.vinxi/` and `.output/`: `pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t \"\\.vinxi\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect` exits 0 and its output matches `stack: solid \\(dependency solid-js\\)`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
