@@ -36,10 +36,12 @@ export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
 export {
   DELOS_FILE_CAPS,
+  ISOLATIONS,
   canonicalJson,
   checkReceipt,
   delosBundleSchema,
   delosReceiptSchema,
+  printable,
   receiptReport,
 } from "./delos-receipt.ts";
 export type {
@@ -160,6 +162,7 @@ export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries
 export * from "./level.ts";
 export * from "./level-table.ts";
 export {
+  DELOS_RECEIPTS_ROOT,
   EVIDENCE_ROOT,
   EVIDENCE_ROOTS,
   EvidenceError,

@@ -162,6 +162,18 @@ status: verified
   the pinned install (``install mypy with `uv add --dev mypy` (pinned in `uv.lock`), then `uv sync` ``;
   Poetry `poetry add --group dev mypy`; pip a line `mypy==<version>` in `requirements.txt`). A
   `[tool.mypy]` table in `pyproject.toml` or `setup.cfg` is not seen by names and gets no row.
+- A Python root (uv, Poetry, pip; rivals excepted) with `.importlinter` at the root gets an
+  `import-linter` row (#807), phase `exec`, after its build tool's row and the `mypy` row:
+  `uv run --no-sync lint-imports --config .importlinter --no-cache`
+  (`poetry run lint-imports --config .importlinter --no-cache`,
+  `python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" --config .importlinter --no-cache`),
+  its `fix` naming the pinned install
+  (``install import-linter with `uv add --dev import-linter` (pinned in `uv.lock`), then `uv sync` ``;
+  Poetry `poetry add --group dev import-linter`; pip a line `import-linter==<version>` in
+  `requirements.txt`) and that a broken contract is fixed at the import, a changed contract being
+  a change to the protected `.importlinter`. Contracts in `pyproject.toml`
+  (`[tool.importlinter]`) or `setup.cfg` are not seen by names and get no row. `init` leaves
+  `.importlinter` as it was.
 - A folder with no manifest at all is refused with the detection's line, which names every
   manifest init sets up:
   `init: no manifest init knows at the root: init reads package.json, pom.xml, …; run it in the folder that holds one`.
@@ -271,14 +283,19 @@ starting with the golangci-lint step above, judging `.aletha/.cache/ratchet-gola
 admitting only on `.aletha/ratchet go.mod go.sum`, without `edit`, and its fix and the baseline
 next step naming the `go get -tool` install. The drive installs no Go;
 `packages/cli/src/init/lint-presets.test.ts` judges logs golangci-lint wrote
-(`fixtures/sarif/golangci-lint/`). Between the mixed Python root and the Go roots, three roots
+(`fixtures/sarif/golangci-lint/`). Between the mixed Python root and the Go roots, four roots
 with the harness codex: a uv root with `.mypy.ini` (rows `pytest=uv run pytest`,
 `mypy=uv run --no-sync mypy --no-incremental .`, `ratchet (static)`), a pip root with
-`requirements.txt` and `mypy.ini` (`pytest=python -m pytest`,
-`mypy=python -I -m mypy --no-incremental .`, `ratchet (static)`), each `mypy` row without
-`phase` and its fix naming the install, and a uv root whose `pyproject.toml` holds only
-`[tool.mypy]` (`pytest=uv run pytest`, `ratchet (static)`, no `mypy`). The drive installs no
-mypy.
+`requirements.txt`, `mypy.ini` and `.importlinter` (`pytest=python -m pytest`,
+`mypy=python -I -m mypy --no-incremental .`,
+`import-linter=python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" --config .importlinter --no-cache`,
+`ratchet (static)`), a Poetry
+root with `.importlinter` (`pytest=poetry run pytest`,
+`import-linter=poetry run lint-imports --config .importlinter --no-cache`, `ratchet (static)`),
+each `mypy` and `import-linter` row without `phase` and its fix naming the install, and a uv root
+whose `pyproject.toml` holds only `[tool.mypy]` and `[tool.importlinter]` (`pytest=uv run pytest`,
+`ratchet (static)`, no `mypy`, no `import-linter`). The drive installs neither mypy nor
+import-linter.
 
 ## Gotchas
 

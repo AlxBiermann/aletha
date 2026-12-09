@@ -1,0 +1,6 @@
+{
+  "repository": "AlxBiermann/delos",
+  "path": "fixtures/receipt",
+  "commit": "b6b159671138c0d5a08aa38bc6bd4b658c06662b",
+  "note": "Every other file here is a byte-for-byte copy of that path at that commit; update them together, never by hand."
+}
