@@ -912,7 +912,7 @@ ok
 
 ## the red run is a line of the judged tree's rounds.jsonl; the green one is none
 $ cat record/.aletha/evidence/7/rounds.jsonl
-{"schema":1,"at":"2026-12-09T09:26:06.208Z","source":"pre-push","red":["always-red"]}
+{"schema":1,"at":"2026-12-09T09:29:25.687Z","source":"pre-push","red":["always-red"]}
 
 ok
 
@@ -984,13 +984,13 @@ red on purpose
 fix: make it green
 
 gate: RED (always-red)
-gate: rounds not recorded: EEXIST: file already exists, mkdir '/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-S7NBuZ/record/.aletha/evidence/8'
+gate: rounds not recorded: EEXIST: file already exists, mkdir '/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-9ISFBG/record/.aletha/evidence/8'
 exit 1
 ok
 
 ## the refused and unrecorded runs added nothing
 $ cat record/.aletha/evidence/7/rounds.jsonl
-{"schema":1,"at":"2026-12-09T09:26:06.208Z","source":"pre-push","red":["always-red"]}
+{"schema":1,"at":"2026-12-09T09:29:25.687Z","source":"pre-push","red":["always-red"]}
 
 ok
 
