@@ -233,8 +233,9 @@ const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /**
  * Local mode: a repository without Aletha files and its local folder under a temp `ALETHA_HOME`,
  * built by hand where `aletha local path` names it. `add`, `check` and `report` use the local
- * folder's queue and name it by its absolute path; `collect` without `--file` is refused naming
- * `--file`; the work tree's `git status --porcelain` stays empty throughout.
+ * folder's queue and name it by its absolute path; `collect` and `propose` without `--file` are
+ * refused naming `--file` and write nothing; a relative `ALETHA_HOME` is refused by name; the
+ * work tree's `git status --porcelain` stays empty throughout.
  */
 function driveLocalFolder() {
   const tree = join(makeTempDir(), "app");

@@ -179,14 +179,25 @@ describe("aletha correct in a local folder", () => {
     expect(readdirSync(join(folder, ".aletha"))).toEqual(["policy.json"]);
   });
 
-  it("local folder: a relative ALETHA_HOME is refused by name", SLOW, () => {
-    const { tree, env } = localRepo();
-    expect(aletha(tree, { ...env, ALETHA_HOME: "relative/home" }, "report")).toEqual({
-      code: 1,
-      stdout: "",
-      stderr: 'correct: ALETHA_HOME must be an absolute path, got "relative/home"\n',
-    });
-  });
+  it(
+    "local folder: a relative ALETHA_HOME is refused by name, with the command's prefix",
+    SLOW,
+    () => {
+      const { tree, env } = localRepo();
+      const relative = { ...env, ALETHA_HOME: "relative/home" };
+      const refusal = 'ALETHA_HOME must be an absolute path, got "relative/home"\n';
+      expect(aletha(tree, relative, "report")).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `correct: ${refusal}`,
+      });
+      expect(aletha(tree, relative, "collect", "--since", "2020-01-01")).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `correct collect: ${refusal}`,
+      });
+    },
+  );
 });
 
 describe("aletha correct collect and propose are not part of local mode", () => {
