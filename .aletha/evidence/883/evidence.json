@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 883,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Schema 1 rows hold exactly the 19 columns before #645, the default is schema 2 with all 21, and a column added without a schema fails the guard test",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-summary.test.ts -t schema",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/883/P1.txt",
+      "sourceHash": "53c79d31b6bd83d9b0fba701fdbfe4d205cd93281e0ac827189c27507e9b4ceb",
+      "changeHash": "f90ea606533c7f5da64e47ca75d53f8158563047756f956b148cba51f88b2b78"
+    },
+    {
+      "id": "P2",
+      "claim": "--schema 1 writes schema 1 rows; --schema 3, --schema x and --schema 1 --format csv are refused with exit 1 before git is read",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/summary.test.ts -t schema",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/883/P2.txt",
+      "sourceHash": "53c79d31b6bd83d9b0fba701fdbfe4d205cd93281e0ac827189c27507e9b4ceb",
+      "changeHash": "f90ea606533c7f5da64e47ca75d53f8158563047756f956b148cba51f88b2b78"
+    },
+    {
+      "id": "P3",
+      "claim": "The verify driver shows a schema 1 document and the refusal of an unsupported schema",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs metrics-summary",
+      "expectExit": 0,
+      "expectOutput": "--schema 3[\\s\\S]*drive metrics-summary: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/883/P3.txt",
+      "sourceHash": "53c79d31b6bd83d9b0fba701fdbfe4d205cd93281e0ac827189c27507e9b4ceb",
+      "changeHash": "f90ea606533c7f5da64e47ca75d53f8158563047756f956b148cba51f88b2b78"
+    }
+  ]
+}
