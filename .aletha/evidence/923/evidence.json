@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 923,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "With base refs/heads/trunk and no remote a proof is recorded and judged current",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence -t 'policy base'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/923/P1.txt",
+      "sourceHash": "a6c6c1aa05228622199204fc9389a4ba2b0668467348cf295fbcb44a0c0b4997",
+      "changeHash": "a8324a446f11ba91aec4ce6ae01259e53af323a0dd688c36c5134be05707a64f"
+    },
+    {
+      "id": "P2",
+      "claim": "Without base and origin/main the refusal names refs/remotes/origin/main; a missing base is named",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence -t 'base ref cannot be found'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/923/P2.txt",
+      "sourceHash": "a6c6c1aa05228622199204fc9389a4ba2b0668467348cf295fbcb44a0c0b4997",
+      "changeHash": "a8324a446f11ba91aec4ce6ae01259e53af323a0dd688c36c5134be05707a64f"
+    },
+    {
+      "id": "P3",
+      "claim": "The stop hook and gate run --changed list files against the policy base; an unreadable policy stops --changed",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook packages/cli/src/gate -t 'policy base'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/923/P3.txt",
+      "sourceHash": "a6c6c1aa05228622199204fc9389a4ba2b0668467348cf295fbcb44a0c0b4997",
+      "changeHash": "a8324a446f11ba91aec4ce6ae01259e53af323a0dd688c36c5134be05707a64f"
+    },
+    {
+      "id": "P4",
+      "claim": "The features whose maps cover the changed files are driven",
+      "command": "for f in evidence hook-stop hook-edit gate-run; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-run: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/923/P4.txt",
+      "sourceHash": "a6c6c1aa05228622199204fc9389a4ba2b0668467348cf295fbcb44a0c0b4997",
+      "changeHash": "a8324a446f11ba91aec4ce6ae01259e53af323a0dd688c36c5134be05707a64f"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/923/P5.txt",
+      "sourceHash": "a6c6c1aa05228622199204fc9389a4ba2b0668467348cf295fbcb44a0c0b4997",
+      "changeHash": "a8324a446f11ba91aec4ce6ae01259e53af323a0dd688c36c5134be05707a64f"
+    }
+  ]
+}

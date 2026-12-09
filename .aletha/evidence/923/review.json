@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 923,
+  "reviewer": "omp fresh session (omp -p --no-session), three rounds (the third after a merge of main)",
+  "changedHash": "a8324a446f11ba91aec4ce6ae01259e53af323a0dd688c36c5134be05707a64f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/hook/stop.ts",
+      "line": 245,
+      "summary": "The stop hook passes the policy's `base` as the run's `--base` (`options.base ?? policy.base`), which `planBuiltin` puts in front of an `aletha/map-drift` row's own `base`. With a policy `base`, the stop hook then judges such a row against a different ref than `gate run --changed` does (ticket order: --base, then the row's base, then the policy's). Fix: stop passing `policy.base` and let `runGate` read the judge's policy itself (judge = the top level here); update the `hook stop: policy base` test, which now asserts the base the runner receives instead of the files listed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/change-key.ts",
+      "line": 257,
+      "summary": "`branchChangeKey(root, ref = DEFAULT_BASE)` keeps a silent default that only `receipt/check.ts` still relies on, so a future caller can skip the policy's base by accident; make `ref` required and have `receipt/check.ts` pass `DEFAULT_BASE` explicitly.",
+      "resolution": "wontfix: packages/cli/src/receipt is outside the ticket's Scope; the default keeps receipt check unchanged, noted under Risks in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/change-key.ts",
+      "line": 253,
+      "summary": "The re-worded doc comment line runs well past the 100-column width of the comments around it; wrap it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/923/summary.md",
+      "line": 22,
+      "summary": "The gate's `proof-rules` check fails because the third Risks item quotes the refusal \"run git fetch or pass --base <ref>\", and the summary linter reads `<ref>` as an unfilled placeholder; reword it to something like \"pass another ref with --base\" so `proof-rules` passes (the missing review.json is the author's to record from this verdict; per my instructions I changed nothing in the work tree).",
+      "resolution": "fixed"
+    }
+  ]
+}
