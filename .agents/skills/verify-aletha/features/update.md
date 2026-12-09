@@ -20,7 +20,8 @@ status: verified
   the detection and the inputs are `init`'s, printed as `update: ` and the problem, exit 1.
   Without a repository from a flag, the manifest or the remote, the policy renders with the
   `board.repo` of the policy that is there (`init` keeps a policy without knowing the
-  repository); without one there `pass --repo` refuses. A policy file `init` would refuse (not
+  repository); without one there, or with a local-tracker policy that has no `board` (#921),
+  `pass --repo` refuses. A policy file `init` would refuse (not
   JSON, `{"version": 1}`) is refused with `init`'s lines whether the repository is known or not;
   a symlink there with the entry's problem.
 - A pinned release moves forward (#779): without `--cli`, a recorded `inputs.cli` that is exactly
