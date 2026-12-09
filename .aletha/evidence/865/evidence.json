@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/865/P1.txt",
-      "sourceHash": "d9b55205f61c9595a3b586b91ac7378b5662d6a59b4bd17fb7bf7521f0419b6b",
-      "changeHash": "4529e0bc41161bd6304b7eabbce9990fdf3adc37ad0398e6ae109e4ed2e7ab9d"
+      "sourceHash": "3c174795a88e6c7eae173feab503cdf72cdbefe0a456e719baf43bbf6ecdc3f5",
+      "changeHash": "b27072f79bf229095f907a221911112e9aaaa75370a91c5467903e4753c97d02"
     },
     {
       "id": "P2",
@@ -21,19 +21,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/865/P2.txt",
-      "sourceHash": "d9b55205f61c9595a3b586b91ac7378b5662d6a59b4bd17fb7bf7521f0419b6b",
-      "changeHash": "4529e0bc41161bd6304b7eabbce9990fdf3adc37ad0398e6ae109e4ed2e7ab9d"
+      "sourceHash": "3c174795a88e6c7eae173feab503cdf72cdbefe0a456e719baf43bbf6ecdc3f5",
+      "changeHash": "b27072f79bf229095f907a221911112e9aaaa75370a91c5467903e4753c97d02"
     },
     {
       "id": "P3",
       "claim": "runGate names the failed checks in file order and none on green",
-      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-result.test.ts -t red",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-result.test.ts -t 'runGate red checks'",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/865/P3.txt",
-      "sourceHash": "d9b55205f61c9595a3b586b91ac7378b5662d6a59b4bd17fb7bf7521f0419b6b",
-      "changeHash": "4529e0bc41161bd6304b7eabbce9990fdf3adc37ad0398e6ae109e4ed2e7ab9d"
+      "sourceHash": "3c174795a88e6c7eae173feab503cdf72cdbefe0a456e719baf43bbf6ecdc3f5",
+      "changeHash": "b27072f79bf229095f907a221911112e9aaaa75370a91c5467903e4753c97d02"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "rounds\\.jsonl[\\s\\S]*drive hook-stop: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/865/P4.txt",
-      "sourceHash": "d9b55205f61c9595a3b586b91ac7378b5662d6a59b4bd17fb7bf7521f0419b6b",
-      "changeHash": "4529e0bc41161bd6304b7eabbce9990fdf3adc37ad0398e6ae109e4ed2e7ab9d"
+      "sourceHash": "3c174795a88e6c7eae173feab503cdf72cdbefe0a456e719baf43bbf6ecdc3f5",
+      "changeHash": "b27072f79bf229095f907a221911112e9aaaa75370a91c5467903e4753c97d02"
     }
   ]
 }
