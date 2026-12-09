@@ -1,0 +1,91 @@
+id: rust/no-comments
+valid:
+  - |
+    fn f() -> u8 {
+        let text = "// neither is this";
+        1
+    }
+  - |
+    fn f() {
+        // SAFETY: the pointer comes from a live Box.
+        unsafe { g(p) };
+    }
+  - |
+    fn f() -> u8 {
+        // SAFETY: g has no preconditions.
+        unsafe { g() }
+    }
+  - |
+    fn f() {
+        // SAFETY: the buffer holds `len` initialised bytes,
+        // and nothing else borrows it.
+        let s = unsafe { slice::from_raw_parts(p, len) };
+    }
+  - |
+    // SAFETY: reads no mutable state.
+    static S: u8 = unsafe { g() };
+  - |
+    // SAFETY: the handle is only used from one thread at a time.
+    unsafe impl Send for Handle {}
+  - |
+    #[allow(clippy::needless_return)]
+    fn f() -> u8 {
+        return 1;
+    }
+invalid:
+  - |
+    // a comment
+    fn f() {}
+  - |
+    fn f() {
+        let x = 1; // trailing
+    }
+  - |
+    /// An item doc comment.
+    fn f() {}
+  - |
+    //! A crate doc comment.
+    fn f() {}
+  - |
+    /** A block doc comment. */
+    fn f() {}
+  - |
+    /*! An inner block doc comment. */
+    fn f() {}
+  - |
+    /* a block comment */
+    fn f() {}
+  - |
+    fn f() {
+        // SAFETY: nothing unsafe follows.
+        let x = 1;
+    }
+  - |
+    fn f() {
+        // the pointer is valid
+        unsafe { g(p) };
+    }
+  - |
+    fn f() {
+        /* SAFETY: a block comment is not what this rule reads. */
+        unsafe { g(p) };
+    }
+  - |
+    fn f() {
+        /// SAFETY: a doc comment documents the next item.
+        unsafe { g(p) };
+    }
+  - |
+    fn f() {
+        // Safety: clippy reads `SAFETY:` in capitals.
+        unsafe { g(p) };
+    }
+  - |
+    fn f() {
+        // SAFETY: the comment of the block below.
+        let x = 1;
+        unsafe { g(p) };
+    }
+  - |
+    // SAFETY: a safe impl needs no justification.
+    impl Send for Handle {}
