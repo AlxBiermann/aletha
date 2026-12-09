@@ -37,7 +37,7 @@ exit 1
 ok
 
 ## rules with an ast-grep that exits 2 writes nothing
-$ aletha rules --out failed.sarif --ast-grep /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-gnB26Z/ast-grep   (cwd: temp copy)
+$ aletha rules --out failed.sarif --ast-grep /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-XGl1VD/ast-grep   (cwd: temp copy)
 rules: ast-grep exited 2
 ast-grep broke
 exit 1
