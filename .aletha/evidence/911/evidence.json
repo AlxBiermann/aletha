@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 911,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "20 runs of rerun-cases.test.ts pass while git's detached auto maintenance holds .git/objects/maintenance.lock 0 to 90 ms after each command returned (git 2.56)",
+      "command": "d=$(mktemp -d)\ntrap 'rm -rf \"$d\"' EXIT\nmkdir \"$d/bin\"\n# A git first on PATH: every commit and merge starts `git maintenance run --auto --detach`, whose\n# detached process (git 2.56) runs a background task due every time and first a pre-auto-gc hook\n# that sleeps 0 to 90 ms (bash's RANDOM; the \\$ keeps git's /bin/sh from expanding it), then skips\n# the work: the lock .git/objects/maintenance.lock outlives the command, as on a busy runner.\ncat > \"$d/bin/git\" <<WRAP\n#!/bin/sh\nexec \"$(command -v git)\" -c maintenance.gc.enabled=false -c maintenance.commit-graph.enabled=true -c maintenance.commit-graph.auto=-1 -c hook.held.event=pre-auto-gc -c 'hook.held.command=bash -c \"sleep 0.0\\\\\\$((RANDOM % 10))\"; exit 1' \"\\$@\"\nWRAP\nchmod +x \"$d/bin/git\"\ngrep -F 'sleep 0.0\\$((RANDOM % 10))' \"$d/bin/git\" > /dev/null || { cat \"$d/bin/git\"; echo \"shim not as intended\"; exit 1; }\nfor i in $(seq 1 20); do\n  PATH=\"$d/bin:$PATH\" pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/rerun-cases.test.ts > \"$d/run.log\" 2>&1 || { cat \"$d/run.log\"; echo \"run $i failed\"; exit 1; }\ndone\ngrep -E \"Tests +[0-9]+ passed\" \"$d/run.log\"\necho \"20 of 20 runs green\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed[\\s\\S]*20 of 20 runs green",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/911/P1.txt",
+      "sourceHash": "ffba6ca0baf3a22932d32b25b6de4e3e6b56a21b78079179787ef318db4a04b8",
+      "changeHash": "6e4b511cfe7406593101692bd2ce855a02b25a92588346247537ddfffd39294d"
+    },
+    {
+      "id": "P2",
+      "claim": "rerun-cases.test.ts passes by path",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/rerun-cases.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/911/P2.txt",
+      "sourceHash": "ffba6ca0baf3a22932d32b25b6de4e3e6b56a21b78079179787ef318db4a04b8",
+      "changeHash": "6e4b511cfe7406593101692bd2ce855a02b25a92588346247537ddfffd39294d"
+    },
+    {
+      "id": "P3",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/911/P3.txt",
+      "sourceHash": "ffba6ca0baf3a22932d32b25b6de4e3e6b56a21b78079179787ef318db4a04b8",
+      "changeHash": "6e4b511cfe7406593101692bd2ce855a02b25a92588346247537ddfffd39294d"
+    }
+  ]
+}

@@ -265,7 +265,10 @@ refused naming P3 and the path, and the page is gone.
   and the product in another, and compares lines, exit codes, which files of the record folder
   each writes (a file counts as written when its bytes or its mtime changed), and the bytes of
   `evidence.json` and of every transcript whose proof prints the same on each run; `--check` there
-  is Stage 0's own. A change to the rule (`rewrite.test.ts`) gets its case there.
+  is Stage 0's own. A change to the rule (`rewrite.test.ts`) gets its case there. Its repos turn
+  off git's automatic maintenance (`maintenance.auto false`, `gc.auto 0`): the detached
+  `git maintenance run --auto` after a commit removes `.git/objects/maintenance.lock` while a copy
+  of the repo may be reading it (#911).
 - A temp repo for `run` and `rerun` needs `refs/remotes/origin/main` (`git update-ref`), or they
   are refused. That both writers compute the same `changeHash` is pinned by the cases in
   `packages/cli/src/evidence/change-key.test.ts` (Stage 0's module imported by URL: changed line,
