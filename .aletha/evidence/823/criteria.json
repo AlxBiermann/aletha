@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 823,
+  "hash": "8a86976e5bebf82e2cdbc0febe0936475c8dab31a5385f39f3fe53dce6f7908a",
+  "criteria": "- [ ] **P1** The table gives a Go root the golangci-lint step with its command, phase and admission paths: `pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"gives go the golangci-lint step\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The config maps all five thresholds, lifts the issue caps and keeps the standard linters: `pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"writes a golangci-lint config with the thresholds\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The committed log golangci-lint wrote is read per linter, and one more finding in a second log is red against a baseline of the first: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t \"judges the log golangci-lint writes for the preset\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `init` on a Go root writes `.aletha/ratchet/.golangci.yml` and the `ratchet` row with the step: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"writes the golangci-lint preset on a go root\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `node .agents/skills/verify-aletha/scripts/drive.mjs init` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
