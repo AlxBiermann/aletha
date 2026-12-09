@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "board": {
+    "repo": "example/app"
+  },
+  "branchPrefix": "agent/",
+  "wip": {
+    "maxInProgress": 1
+  },
+  "protectedPaths": ["tools/**", ".github/**"],
+  "tracker": {
+    "adapter": "local"
+  },
+  "autoMerge": {
+    "enabled": false,
+    "mode": "native",
+    "method": "squash"
+  }
+}

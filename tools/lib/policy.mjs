@@ -92,17 +92,34 @@ function identityModel(policy) {
   }
 }
 
-/** The tracker adapters (#127); an absent `tracker` means the first one. */
-const TRACKER_ADAPTERS = ["github-labels", "github-project"];
+/**
+ * The tracker adapters (#127); an absent `tracker` means the first one. `local` is the product's
+ * own task store (local mode, `docs/architecture/local-mode.md`); the ticket tools refuse it.
+ */
+const TRACKER_ADAPTERS = ["github-labels", "github-project", "local"];
+
+/** `board`, when present: `repo` always, `owner` and `number` (the Project) when present. */
+const BOARD = {
+  repo: leaf(
+    "<owner>/<repo>",
+    (value) => typeof value === "string" && /^[^/\s]+\/[^/\s]+$/.test(value),
+  ),
+};
 
 /**
- * The optional tracker (#127): `tracker.adapter` is one of `TRACKER_ADAPTERS`. `board.owner` and
- * `board.number` (the Project) are checked when present and required with `github-project`.
+ * The optional tracker (#127): `tracker.adapter` is one of `TRACKER_ADAPTERS`. `board` is required
+ * unless the tracker is `local`; `board.owner` and `board.number` (the Project) are checked when
+ * present and required with `github-project`.
  */
 function trackerModel(policy) {
   if (Object.hasOwn(policy, "tracker")) {
     checkShape(policy.tracker, { adapter: oneOf(...TRACKER_ADAPTERS) }, "tracker");
   }
+  if (!Object.hasOwn(policy, "board")) {
+    if (policy.tracker?.adapter === "local") return;
+    fail("board", 'is missing (required unless tracker.adapter is "local")');
+  }
+  checkShape(policy.board, BOARD, "board");
   const project = policy.tracker?.adapter === "github-project";
   for (const [key, check] of [
     ["owner", nonEmptyString],
@@ -112,6 +129,19 @@ function trackerModel(policy) {
     else if (project)
       fail(`board.${key}`, 'is missing (required with tracker.adapter "github-project")');
   }
+}
+
+/**
+ * The optional `base`: the ref a task branch starts from and is measured against (local mode), a
+ * full ref name without whitespace, `..`, `~`, `^`, `:`, `?`, `*`, `[` or a backslash.
+ */
+const fullRef = leaf(
+  "a full ref name (refs/…) without whitespace, .., ~, ^, :, ?, *, [ or \\",
+  (value) => typeof value === "string" && /^refs\/(?!.*\.\.)[^\s~^:?*[\\]+$/.test(value),
+);
+
+function baseModel(policy) {
+  if (Object.hasOwn(policy, "base")) fullRef(policy.base, "base");
 }
 
 /**
@@ -155,12 +185,7 @@ function overridesModel(policy) {
 /** Expected shape of `.aletha/policy.json`: nested objects of key → check. */
 const SHAPE = {
   schema: oneOf(1),
-  board: {
-    repo: leaf(
-      "<owner>/<repo>",
-      (value) => typeof value === "string" && /^[^/\s]+\/[^/\s]+$/.test(value),
-    ),
-  },
+  // `board` is required unless the tracker is `local` (`trackerModel`).
   branchPrefix: nonEmptyString,
   wip: {
     maxInProgress: positiveInteger,
@@ -213,6 +238,7 @@ export function validatePolicy(policy) {
   codeOwnerModel(policy);
   identityModel(policy);
   trackerModel(policy);
+  baseModel(policy);
   overridesModel(policy);
   usageModel(policy);
   return policy;

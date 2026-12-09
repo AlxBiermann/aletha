@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 815,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every Java pattern passes its valid and rejects its invalid case",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t 'passes and rejects each pattern'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/815/P1.txt",
+      "sourceHash": "221f758534c0a05ac171db5a9ffc757d8a6a64f9c2b45b2f3dbecf467ebb52de",
+      "changeHash": "fdc4529afbedf0984800a5f7006c65b6115bfe5c82d267934ed0697ab895f811"
+    },
+    {
+      "id": "P2",
+      "claim": "The SARIF log of the Java fixture passes parseSarifResults with exactly the four java rule ids",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t 'writes SARIF the ratchet reads'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/815/P2.txt",
+      "sourceHash": "221f758534c0a05ac171db5a9ffc757d8a6a64f9c2b45b2f3dbecf467ebb52de",
+      "changeHash": "fdc4529afbedf0984800a5f7006c65b6115bfe5c82d267934ed0697ab895f811"
+    },
+    {
+      "id": "P3",
+      "claim": "Every Java message names its fix",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t 'every rule message names its fix'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/815/P3.txt",
+      "sourceHash": "221f758534c0a05ac171db5a9ffc757d8a6a64f9c2b45b2f3dbecf467ebb52de",
+      "changeHash": "fdc4529afbedf0984800a5f7006c65b6115bfe5c82d267934ed0697ab895f811"
+    },
+    {
+      "id": "P4",
+      "claim": "aletha rules on the Java fixture is judged by the ratchet",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs rules",
+      "expectExit": 0,
+      "expectOutput": "Timers.java: ast-grep/java/no-imperative-timers 6 > 5 allowed[\\s\\S]*drive rules: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/815/P4.txt",
+      "sourceHash": "221f758534c0a05ac171db5a9ffc757d8a6a64f9c2b45b2f3dbecf467ebb52de",
+      "changeHash": "fdc4529afbedf0984800a5f7006c65b6115bfe5c82d267934ed0697ab895f811"
+    },
+    {
+      "id": "P5",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/815/P5.txt",
+      "sourceHash": "221f758534c0a05ac171db5a9ffc757d8a6a64f9c2b45b2f3dbecf467ebb52de",
+      "changeHash": "fdc4529afbedf0984800a5f7006c65b6115bfe5c82d267934ed0697ab895f811"
+    }
+  ]
+}

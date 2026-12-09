@@ -23,7 +23,10 @@ status: verified
 - Refused as `local: <problem>`, exit 1: the folder is not in a git work tree; `ALETHA_HOME` is set
   and not an absolute path.
 - Writes nothing and creates no folder. The module's `stateRoot` (the work tree with a policy, else
-  the local folder with one, else the work tree) is what later commands of local mode read.
+  the local folder with one, else the work tree) is what later commands of local mode read; its
+  `index.ts` exports `stateRoot`, `workTreeTop`, `LocalError` and `LocalOptions` for them. The
+  first reader is `aletha drive web`'s default output folder (`verify/paths.ts`, map `drive-web`);
+  `aletha verify` and `aletha skills lint` read it too (#927).
 
 ## How to get to it (user POV)
 

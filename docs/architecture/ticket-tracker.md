@@ -3,8 +3,11 @@
 The ticket tools (`tools/ticket.mjs`: `new`, `next`, `start`, `ship`, `block`, `migrate-labels`)
 keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
 `.aletha/policy.json` names (#127, owner decision D1 on #29). Both validators accept exactly
-`github-labels` (also when the key is absent) and `github-project`, and require `board.owner` and
-`board.number` only for `github-project`.
+`github-labels` (also when the key is absent), `github-project` and `local`, require `board.owner`
+and `board.number` only for `github-project`, and require `board` unless the tracker is `local`.
+`local` is the product's task store (local mode, [local-mode.md](local-mode.md)): `trackerFor`
+and the context of every ticket command refuse it before anything reads `board`, since
+`tools/ticket.mjs` keeps tickets on GitHub.
 
 - **Interface.** `trackerFor(policy)` in `tools/ticket/tracker/index.mjs` returns the adapter;
   its registry there is the only code that knows the adapters, and nothing outside that folder

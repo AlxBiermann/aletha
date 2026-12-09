@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 911,
+  "hash": "bf045cd42d77d5afd11c945cdaf0ecd2967e571c1cf311c35f3f959803016a78",
+  "criteria": "- [ ] **P1** The reproduction that failed before the fix passes: a command that runs `rerun-cases.test.ts` under the condition that reproduced the race (recorded in summary.md, at least 20 repetitions, its temp files removed on exit) exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The file passes by path: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/rerun-cases.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": [
+    {
+      "at": "2026-12-09",
+      "hash": "b84c5b4816a215a185cfed13e485483ac5eb556b4919f9262372a774bbee7bac",
+      "reason": "P1 names the forced-window reproduction (PATH shim, escaped RANDOM so bash expands it), 20 runs, temp removed on exit"
+    }
+  ]
+}

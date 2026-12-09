@@ -2,6 +2,7 @@ import { readdirSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { VerifyRecordsLint, VerifySkillLint } from "@aletha/core";
 import type { Command } from "commander";
+import { localSkillsRoot } from "../skills/index.ts";
 import { loadVerifySkill } from "./lint.ts";
 
 /** Where a repo keeps its skills; `--skill` defaults to the only `verify-*` folder there. */
@@ -31,7 +32,7 @@ export function targetOptions(command: Command): Command {
   return command
     .option(
       "--skill <dir>",
-      `the skill folder (default: the only ${SKILLS_DIR}/verify-*/ folder of the root)`,
+      `the skill folder (default: the only ${SKILLS_DIR}/verify-*/ folder of the root, or of the local folder in local mode)`,
     )
     .option("--root <dir>", "the app's repository root (default: the working directory)");
 }
@@ -53,9 +54,11 @@ function realRoot(root: string | undefined): Resolved<string> {
   }
 }
 
-/** The only `verify-*` folder (or symlink to one) in the root's skills folder, as the user sees it. */
-function defaultSkill(root: string, typedRoot: string | undefined): Resolved<string> {
-  const where = typedRoot === undefined ? SKILLS_DIR : `${shown(typedRoot)}/${SKILLS_DIR}`;
+/**
+ * The only `verify-*` folder (or symlink to one) in the skills folder of `root`, as the user sees
+ * it: below `where`, the skills folder as messages name it.
+ */
+function defaultSkill(root: string, where: string): Resolved<string> {
   let names: string[] = [];
   try {
     names = readdirSync(join(root, SKILLS_DIR))
@@ -81,18 +84,31 @@ function defaultSkill(root: string, typedRoot: string | undefined): Resolved<str
 }
 
 /**
- * The skill folder an `aletha verify` subcommand works on as the user named it (`--skill`, or the
- * root's only verify skill), and the real path of the root; nothing read yet.
+ * The skill the user named with `--skill`, else the only verify skill of the root (`--root`), else
+ * of the state root of the work tree around the working directory: the local folder in local
+ * mode (by its absolute path), the working directory otherwise.
+ */
+function namedSkill(options: TargetOptions, root: string): Resolved<string> {
+  if (options.skill !== undefined) return { ok: true, value: options.skill };
+  if (options.root !== undefined) {
+    return defaultSkill(root, `${shown(options.root)}/${SKILLS_DIR}`);
+  }
+  const local = localSkillsRoot(".");
+  if (!local.ok) return { ok: false, refusal: local.refusal };
+  if (local.folder === null) return defaultSkill(root, SKILLS_DIR);
+  return defaultSkill(local.folder, join(local.folder, SKILLS_DIR));
+}
+
+/**
+ * The skill folder an `aletha verify` subcommand works on as the user named it (`namedSkill`),
+ * and the real path of the root, where the app runs; nothing read yet.
  */
 export function locateSkill(
   options: TargetOptions,
 ): Resolved<{ readonly skillDir: string; readonly root: string }> {
   const root = realRoot(options.root);
   if (!root.ok) return root;
-  const found: Resolved<string> =
-    options.skill === undefined
-      ? defaultSkill(root.value, options.root)
-      : { ok: true, value: options.skill };
+  const found = namedSkill(options, root.value);
   if (!found.ok) return found;
   return { ok: true, value: { skillDir: found.value, root: root.value } };
 }

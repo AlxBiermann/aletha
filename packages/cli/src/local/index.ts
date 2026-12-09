@@ -4,6 +4,9 @@ import { Command } from "commander";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 import { LocalError, localFolder, stateRoot, workTreeTop } from "./folder.ts";
 
+export { LocalError, stateRoot, workTreeTop } from "./folder.ts";
+export type { LocalOptions } from "./folder.ts";
+
 /**
  * What `aletha local path` prints for the work tree around `dir`: the local folder (exit 0), or
  * why the repository has none in use (exit 1). Writes nothing.

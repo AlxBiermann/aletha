@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 878,
+  "reviewer": "omp task Review878",
+  "changedHash": "aac60b372a4751dd7ddca19963f79c76e159e9684670b705235dcc5a6848f560",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-aletha/drivers/delos-receipt.mjs",
+      "line": 222,
+      "summary": "No case reaches the `signature`, `repo`, `issue` or `verdict` rules: in a with-copy run where `delos-receipt.ts` skipped the signature check (`if (false)` at line 317) and the verdict, issue and repo rules, `drive.mjs delos-receipt` still ended `drive delos-receipt: ok`, even though the map (line 31) says signatures are checked with node:crypto. Add cases that assert the exact line for a bundle signed by the wrong key under `local:drive` (receipt hash recomputed → `signature`), a signed bundle with `proofs: \"fail\"` (→ `verdict`), and a signed bundle for another repo or issue (→ `repo`/`issue`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-aletha/features/delos-receipt.md",
+      "line": 88,
+      "summary": "The map makes claims that are neither driven nor listed as not driven: `receipt ok: inside an evidence run`, the `ALETHA_GATE_JUDGE` prefix, the `receipt check: <reason>` refusal, the size caps and directory → `-invalid`, `bundle-missing`/`bundle-invalid`, `receipt-mismatch`, `key-invalid`, P-256, and `\\u{…}` escaping. The Gotchas list only the CI repo binding as not driven. Drive these claims, or add a 'Not driven' bullet that names each one and the test that covers it (e.g. `packages/cli/src/receipt/check.test.ts`, `cases.test.ts`), as `drive-electron.md` does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/delos-receipt/source.json",
+      "line": 5,
+      "summary": "The note says every other file in `fixtures/delos-receipt/` is a byte-for-byte copy of Delos that must never be edited by hand; it is now false for `repo/`, and a re-sync that replaces the folder would delete the drive's fixture. Change the note to except `repo/` (Aletha's own drive fixture). It is a one-line scope stretch the ticket's chosen fixture location forces; the alternative is a follow-up ticket.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/delos-receipt.mjs",
+      "line": 97,
+      "summary": "`gitAt([\"rev-parse\", \"HEAD\"], repo, \"2026-12-01T21:14:03Z\")` passes a commit date to a read-only command only to get stdout back; add a comment saying why, or read HEAD without a meaningless date.",
+      "resolution": "fixed"
+    }
+  ]
+}
