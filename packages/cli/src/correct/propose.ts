@@ -48,10 +48,11 @@ function readProposal(file: string): CorrectionProposal {
 /** The end of the refusal outside a git repository. */
 const CITED_REPO = "run it in the repository whose history the proposal cites";
 
-/** The queue entries: `--file` relative to the working directory, else the repo's queue. */
+/** The queue entries: `--file` relative to the working directory, else the repo's queue; not in local mode. */
 function queueEntries(file: string | undefined, root: string): Correction[] {
   const reader = { command: "correct propose", consequence: "check not run" };
-  return readQueue(queueAt(file, root), reader).entries;
+  const notLocal = { command: "correct propose", reads: "a cited commit" };
+  return readQueue(queueAt(file, root, notLocal), reader).entries;
 }
 
 /** Why `sha` cannot be the failing commit: not a commit here, HEAD itself, or not before HEAD. */

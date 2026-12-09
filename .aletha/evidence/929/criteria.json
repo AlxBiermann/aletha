@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 929,
+  "hash": "7d3174f200c043b1decd1c7f7c6e9cfdec9d9caf684f50f22da2b517174deac5",
+  "criteria": "- [ ] **P1** `correct add` appends to the local folder's queue and leaves the work tree clean; `check` and `report` read it: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct -t \"local folder\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `correct collect` without `--file` is refused in local mode: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct -t \"not part of local mode\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The features whose maps cover the changed files are driven: `for f in correct correct-propose correct-fetch; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done` exits 0 and its output matches `^drive correct-fetch: ok$`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

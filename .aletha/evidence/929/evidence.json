@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 929,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "correct add appends to the local folder's queue and leaves the work tree clean; check and report read it",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct -t 'local folder'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/929/P1.txt",
+      "sourceHash": "ae98ea6bafc81785f2c33b725d61136a7732a959b4d9793d10bc2e76b61ac19e",
+      "changeHash": "35b9125baca1f7207e7457f03d3bb2c436393cb33522708dbf02ee85b161a543"
+    },
+    {
+      "id": "P2",
+      "claim": "correct collect without --file is refused in local mode",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct -t 'not part of local mode'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/929/P2.txt",
+      "sourceHash": "ae98ea6bafc81785f2c33b725d61136a7732a959b4d9793d10bc2e76b61ac19e",
+      "changeHash": "35b9125baca1f7207e7457f03d3bb2c436393cb33522708dbf02ee85b161a543"
+    },
+    {
+      "id": "P3",
+      "claim": "the features whose maps cover the changed files are driven",
+      "command": "for f in correct correct-propose correct-fetch; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive correct-fetch: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/929/P3.txt",
+      "sourceHash": "ae98ea6bafc81785f2c33b725d61136a7732a959b4d9793d10bc2e76b61ac19e",
+      "changeHash": "35b9125baca1f7207e7457f03d3bb2c436393cb33522708dbf02ee85b161a543"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/929/P4.txt",
+      "sourceHash": "ae98ea6bafc81785f2c33b725d61136a7732a959b4d9793d10bc2e76b61ac19e",
+      "changeHash": "35b9125baca1f7207e7457f03d3bb2c436393cb33522708dbf02ee85b161a543"
+    }
+  ]
+}

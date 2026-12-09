@@ -167,6 +167,8 @@ const ENV: NodeJS.ProcessEnv = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_CEILING_DIRECTORIES: dirname(realpathSync(tmpdir())),
+  // Absolute and without local folders: the caller's ALETHA_HOME never decides the queue.
+  ALETHA_HOME: join(tmpdir(), "aletha-correct-no-home"),
 };
 
 /** A temp git repo with the queue `content` (`null`: none). */
