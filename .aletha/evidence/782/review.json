@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 782,
+  "reviewer": "omp task Review782",
+  "changedHash": "3728dfbc12d3cbcd8a6c66431bdb520c7ed0240d470b9b3f5ccb59328fbb4e37",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "docs/architecture/ratchet.md",
+      "line": 98,
+      "summary": "The docs say 'a violation the code adds is reported by both runs and stays red', and the ratchet.mjs header (line 19), the feature map and summary.md say 'nothing the code adds', but code the branch adds that breaks only the changed config is admitted. I ran with-copy --git: max-params tightened 4→3 plus a new packages/core/src/probe.ts with 4 params; `update` printed 'admitted by the config change: packages/core/src/probe.ts: max-params 0 → 1' and `pnpm gate --only ratchet` was GREEN. A rule the base had off likewise admits counts in the branch's new code. P3 only covers a violation of both configs (5 params). Fix: correct the claims to 'only violations the merge base's config also reports stay red'. Bring back the removed Limits sentence (a config change admits violations of the changed rule that arrive with it). Either recommend config-only PRs or have `admission` refuse while the branch also changes linted files under packages/ or tools/. Add a test for the 4-param case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/782/summary.md",
+      "line": null,
+      "summary": "The summary tells the owner the change admits 'exactly what the config change adds, nothing the code adds', which the probe above disproves and the proofs don't show (checklist 17). Fix: say that code on the same branch that breaks only the changed threshold or a newly enabled rule is admitted too, so the owner can review the baseline.json diff with that in mind.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/ratchet.mjs",
+      "line": 158,
+      "summary": "The scratch `.aletha/.cache/ratchet-base-<uuid>.js` is removed only by `finally`, so a SIGINT or SIGTERM during the synchronous second ESLint run leaves it behind. It is gitignored and not linted, so this is harmless, but either say so in the comment or remove stale `ratchet-base-*.js` files before writing a new one.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/782/summary.md",
+      "line": null,
+      "summary": "This promote does all of #892 (both bundles, the angular and vue bundle configs, the `PRESETS` entries; the drive reports '17 fixture(s), messages identical; every rule reports at least once'). Name #892 as superseded so it gets closed and isn't worked twice.",
+      "resolution": "fixed"
+    }
+  ]
+}
