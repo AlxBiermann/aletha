@@ -43,6 +43,53 @@ const BLOCK_HEADER = /^[|>](?:[1-9][+-]?|[+-][1-9]?)?/;
 const INDICATOR = /^[-?:,[\]{}#&*!|>'"%@`]/;
 const PRINTABLE_ASCII = /^[\x20-\x7E]*$/;
 
+const NON_ASCII =
+  "a tab, control or non-ASCII character outside a comment; use ASCII, or move the text into a block scalar (|)";
+const AMBIGUOUS =
+  "a NUL, U+FFFD, lone CR, U+0085, U+2028, U+2029 or BOM; YAML parsers disagree on it, remove it";
+const SHALLOW_BLOCK_LINE =
+  "a block scalar line indented less than its first line; indent it like the first line, or outdent a comment to the key's column";
+const CONTINUED_SCALAR =
+  "a line indented under a scalar value continues that value; move the value into a block scalar (|)";
+
+/** `{ token }` for a match of the value kind's pattern, else `{ error }`. Pure. */
+function tokenOr(match, error) {
+  return match ? { token: match[0] } : { error };
+}
+
+/** One reader per value kind, keyed by the value's first character. Each returns `tokenOr`'s shape. */
+const VALUE_KINDS = new Map([
+  ["|", (text) => tokenOr(BLOCK_HEADER.exec(text), null)],
+  [">", (text) => tokenOr(BLOCK_HEADER.exec(text), null)],
+  [
+    "'",
+    (text) =>
+      tokenOr(
+        SINGLE_QUOTED.exec(text),
+        `a single-quoted scalar that does not close; ${CLOSE_QUOTE}`,
+      ),
+  ],
+  [
+    '"',
+    (text) =>
+      tokenOr(
+        DOUBLE_QUOTED.exec(text),
+        /^"[^"]*\\/.test(text)
+          ? "a backslash escape in a double-quoted scalar; use single quotes or a block scalar (|)"
+          : `a double-quoted scalar that does not close; ${CLOSE_QUOTE}`,
+      ),
+  ],
+  [
+    "[",
+    (text) =>
+      tokenOr(
+        FLOW_SEQUENCE.exec(text),
+        'a flow sequence other than one line of plain words or quoted scalars; write one "- item" line each',
+      ),
+  ],
+  ["{", () => ({ error: "a flow mapping; write it as a block mapping" })],
+]);
+
 /**
  * Parses a value (the text after `key:` or `- `, leading spaces included): `{ value, comment,
  * block }` with `value` null when empty, or `{ error }` naming what to rewrite. Pure.
@@ -52,45 +99,31 @@ function parseValue(rest) {
   if (text === "" || text.startsWith("#")) {
     return { value: null, comment: commentText(text), block: false };
   }
-  let token;
-  if (text.startsWith("'")) {
-    token = SINGLE_QUOTED.exec(text)?.[0];
-    if (!token) return { error: `a single-quoted scalar that does not close; ${CLOSE_QUOTE}` };
-  } else if (text.startsWith('"')) {
-    token = DOUBLE_QUOTED.exec(text)?.[0];
-    if (!token) {
-      return {
-        error: /^"[^"]*\\/.test(text)
-          ? "a backslash escape in a double-quoted scalar; use single quotes or a block scalar (|)"
-          : `a double-quoted scalar that does not close; ${CLOSE_QUOTE}`,
-      };
-    }
-  } else if (text.startsWith("[")) {
-    token = FLOW_SEQUENCE.exec(text)?.[0];
-    if (!token) {
-      return {
-        error:
-          'a flow sequence other than one line of plain words or quoted scalars; write one "- item" line each',
-      };
-    }
-  } else if (text.startsWith("{")) {
-    return { error: "a flow mapping; write it as a block mapping" };
-  } else if (/^[|>]/.test(text)) {
-    token = BLOCK_HEADER.exec(text)[0];
-  } else if (INDICATOR.test(text)) {
+  const read = VALUE_KINDS.get(text[0]);
+  if (read) return tokenValue(text, read(text));
+  if (INDICATOR.test(text)) {
     return { error: `a value that starts with the YAML indicator "${text[0]}"; ${REWRITE}` };
-  } else {
-    const end = text.indexOf(" #");
-    const value = (end === -1 ? text : text.slice(0, end)).replace(/ +$/, "");
-    if (/: /.test(value) || value.endsWith(":")) {
-      return { error: `a plain value that contains ": " or ends in ":"; ${REWRITE}` };
-    }
-    return { value, comment: commentText(text.slice(value.length)), block: false };
   }
+  return plainValue(text);
+}
+
+/** A value read as one token (block scalar header, quoted scalar, flow sequence). Pure. */
+function tokenValue(text, { token, error }) {
+  if (!token) return { error };
   const after = text.slice(token.length);
   if (/^ *:/.test(after)) return { error: "a quoted key; write the key unquoted" };
   if (!COMMENT.test(after)) return { error: `text after the value; ${REWRITE}` };
   return { value: token, comment: commentText(after), block: /^[|>]/.test(token) };
+}
+
+/** A plain scalar up to an optional ` #` comment. Pure. */
+function plainValue(text) {
+  const end = text.indexOf(" #");
+  const value = (end === -1 ? text : text.slice(0, end)).replace(/ +$/, "");
+  if (/: /.test(value) || value.endsWith(":")) {
+    return { error: `a plain value that contains ": " or ends in ":"; ${REWRITE}` };
+  }
+  return { value, comment: commentText(text.slice(value.length)), block: false };
 }
 
 function commentText(text) {
@@ -102,15 +135,18 @@ function commentText(text) {
 export function usesProblem(rest) {
   const parsed = parseValue(` ${rest}`);
   if (parsed.error) return parsed.error;
-  const quoted = /^(["'])(.*)\1$/.exec(parsed.value ?? "");
-  const ref = quoted ? quoted[2] : (parsed.value ?? "");
-  if (ref.startsWith("./")) return null;
-  if (DOCKER_DIGEST.test(ref)) return null;
+  const ref = unquoted(parsed.value ?? "");
+  if (ref.startsWith("./") || DOCKER_DIGEST.test(ref)) return null;
   const [first, ...more] = ref.split(" ");
   if (more.length > 0) return `${first} is followed by "${more.join(" ")}", not a comment; ${FIX}`;
   if (!PINNED.test(ref)) return `${ref || "(empty)"} is not pinned to a commit SHA; ${FIX}`;
   if (parsed.comment === null) return `${ref} has no trailing "# <tag>" comment; ${FIX}`;
   return null;
+}
+
+/** The value without one pair of enclosing quotes. Pure. */
+function unquoted(value) {
+  return /^(["'])(.*)\1$/.exec(value)?.[2] ?? value;
 }
 
 /**
@@ -121,27 +157,40 @@ export function usesProblem(rest) {
  */
 function readLine(line) {
   const [, indent, dashes, rest] = LINE.exec(line);
-  const commentAt = rest.search(/(?:^| )#/);
-  const code = commentAt === -1 ? rest : rest.slice(0, commentAt);
-  if (!PRINTABLE_ASCII.test(indent + dashes + code)) {
-    return {
-      problem:
-        "a tab, control or non-ASCII character outside a comment; use ASCII, or move the text into a block scalar (|)",
-    };
-  }
+  const key = KEY.exec(rest);
+  const form = lineForm(indent, dashes, rest, key);
+  if (form) return form;
+  const parent = key ? indent.length + dashes.length : indent.length + dashes.trimEnd().length - 1;
+  return valueCheck(key, parseValue(key ? key[2] : rest), parent);
+}
+
+/**
+ * The line grammar before the value: `{ problem }` for a line that holds no value (blank, comment,
+ * document marker, bare `-`) or breaks the grammar, null for a key or sequence entry. Pure.
+ */
+function lineForm(indent, dashes, rest, key) {
+  if (!PRINTABLE_ASCII.test(indent + dashes + codeOf(rest))) return { problem: NON_ASCII };
   if (rest === "" || rest.startsWith("#")) return { problem: null };
   const marker = indent === "" ? /^(?:---|\.\.\.|-)(?: +#.*)?$/ : /^-(?: +#.*)?$/;
   if (dashes === "" && marker.test(rest)) return { problem: null };
-  const key = KEY.exec(rest);
-  if (!key && dashes === "") {
-    return {
-      problem: /^(?:'(?:[^']|'')*'|"[^"\\]*") *:/.test(rest)
-        ? "a quoted key; write the key unquoted"
-        : 'a line that is neither "key: value" nor "- value"; write it in one of those forms',
-    };
-  }
-  const parent = key ? indent.length + dashes.length : indent.length + dashes.trimEnd().length - 1;
-  const parsed = parseValue(key ? key[2] : rest);
+  if (!key && dashes === "") return { problem: unkeyedProblem(rest) };
+  return null;
+}
+
+/** The text before a comment (` #`, or `#` at the start). Pure. */
+function codeOf(rest) {
+  const commentAt = rest.search(/(?:^| )#/);
+  return commentAt === -1 ? rest : rest.slice(0, commentAt);
+}
+
+function unkeyedProblem(rest) {
+  return /^(?:'(?:[^']|'')*'|"[^"\\]*") *:/.test(rest)
+    ? "a quoted key; write the key unquoted"
+    : 'a line that is neither "key: value" nor "- value"; write it in one of those forms';
+}
+
+/** The value check of a key or sequence entry: `readLine`'s shape. Pure. */
+function valueCheck(key, parsed, parent) {
   const opens = parsed.block ? "block" : parsed.value ? "scalar" : null;
   if (key && key[1].toLowerCase() === "uses") {
     if (key[1] !== "uses") return { problem: `a "${key[1]}" key; write it as uses` };
@@ -151,51 +200,62 @@ function readLine(line) {
   return { problem: null, opens, parent };
 }
 
+// The state between lines: `block` is the open block scalar `{ parent, content }` (content:
+// indentation of its first line), `scalar` the column of the node whose scalar value the next
+// deeper line would continue. Each handler takes `{ text, indent }` and the state and returns
+// `{ state, problem }`; the first entry whose predicate holds handles the line.
+const NO_VALUE = { block: null, scalar: null };
+const LINE_STATES = [
+  [({ text }) => AMBIGUOUS_CHARS.test(text), () => ({ state: NO_VALUE, problem: AMBIGUOUS })],
+  [
+    ({ text, indent }, { block }) => block !== null && (/^ *$/.test(text) || indent > block.parent),
+    blockScalarLine,
+  ],
+  // A blank or comment line does not end the value: a deeper line after it still continues it.
+  [({ text }, { scalar }) => scalar !== null && /^ *(?:#|$)/.test(text), keepState],
+  [({ indent }, { scalar }) => scalar !== null && indent > scalar, continuedScalarLine],
+  [() => true, structureLine],
+];
+
+function keepState(line, state) {
+  return { state, problem: null };
+}
+
+function blockScalarLine({ text, indent }, state) {
+  if (/^ *$/.test(text)) return { state, problem: null };
+  const content = state.block.content ?? indent;
+  return {
+    state: { ...state, block: { ...state.block, content } },
+    problem: indent < content ? SHALLOW_BLOCK_LINE : null,
+  };
+}
+
+function continuedScalarLine(line, state) {
+  return { state, problem: CONTINUED_SCALAR };
+}
+
+function structureLine({ text }) {
+  const { problem, opens, parent } = readLine(text);
+  return {
+    state: {
+      block: opens === "block" ? { parent, content: null } : null,
+      scalar: opens === "scalar" ? parent : null,
+    },
+    problem,
+  };
+}
+
 /** Problems in one workflow or action file's text, as `<path>:<line>: <problem>`. Pure. */
 export function workflowProblems(path, text) {
   const problems = [];
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  // The open block scalar `{ parent, content }` (content: indentation of its first line), or the
-  // column of the node whose scalar value the next deeper line would continue.
-  let block = null;
-  let scalar = null;
+  let state = NO_VALUE;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const where = `${path}:${i + 1}`;
-    if (AMBIGUOUS_CHARS.test(line)) {
-      problems.push(
-        `${where}: a NUL, U+FFFD, lone CR, U+0085, U+2028, U+2029 or BOM; YAML parsers disagree on it, remove it`,
-      );
-      block = null;
-      scalar = null;
-      continue;
-    }
-    const indent = /^ */.exec(line)[0].length;
-    if (block !== null) {
-      if (/^ *$/.test(line)) continue;
-      if (indent > block.parent) {
-        block.content ??= indent;
-        if (indent < block.content) {
-          problems.push(
-            `${where}: a block scalar line indented less than its first line; indent it like the first line, or outdent a comment to the key's column`,
-          );
-        }
-        continue;
-      }
-      block = null;
-    }
-    // A blank or comment line does not end the value: a deeper line after it still continues it.
-    if (scalar !== null && /^ *(?:#|$)/.test(line)) continue;
-    if (scalar !== null && indent > scalar) {
-      problems.push(
-        `${where}: a line indented under a scalar value continues that value; move the value into a block scalar (|)`,
-      );
-      continue;
-    }
-    const { problem, opens, parent } = readLine(line);
-    if (problem) problems.push(`${where}: ${problem}`);
-    block = opens === "block" ? { parent, content: null } : null;
-    scalar = opens === "scalar" ? parent : null;
+    const line = { text: lines[i], indent: /^ */.exec(lines[i])[0].length };
+    const [, handle] = LINE_STATES.find(([applies]) => applies(line, state));
+    const step = handle(line, state);
+    if (step.problem) problems.push(`${path}:${i + 1}: ${step.problem}`);
+    state = step.state;
   }
   return problems;
 }
