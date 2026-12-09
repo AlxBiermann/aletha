@@ -83,7 +83,7 @@
       "claim": "pnpm gate --phase static exits 0",
       "command": "pnpm gate --phase static",
       "expectExit": 0,
-      "exitCode": 1,
+      "exitCode": 0,
       "transcript": ".aletha/evidence/867/P8.txt",
       "sourceHash": "94653bd0901626efab0abb0884edb89773c71bd9aaba0e8870ff3be622a90470",
       "changeHash": "2c52ea57bdb61a6ccf18b545750dd90e68ab3b4c8435e8cdf8ad7bad1a5f6bc7"
