@@ -8384,7 +8384,7 @@ const ZodLiteral = /*@__PURE__*/ $constructor("ZodLiteral", (inst, def) => {
 		return def.values[0];
 	} });
 });
-function literal(value, params) {
+function literal$1(value, params) {
 	return new ZodLiteral({
 		type: "literal",
 		values: Array.isArray(value) ? value : [value],
@@ -8757,7 +8757,7 @@ function perFileAndRule(entry) {
 	return unknown().superRefine(refuseProto).pipe(record$2(string().refine(isRepoPath$1, REPO_PATH_MESSAGE), record$2(string().min(1, RULE_ID_MESSAGE), entry).refine((rules) => Object.keys(rules).length > 0, "expected at least one rule; omit the file")));
 }
 const baselineSchema = strictObject({
-	schema: union([literal(1), literal(2)]),
+	schema: union([literal$1(1), literal$1(2)]),
 	counts: perFileAndRule(number().int().positive("expected a positive integer; zero counts are omitted")),
 	values: perFileAndRule(array(number().int().positive("expected a positive integer")).min(1, "expected at least one value; omit the rule")).optional(),
 	cleared: array(string().min(1, RULE_ID_MESSAGE)).min(1, "expected at least one rule id; omit the key").optional()
@@ -9144,7 +9144,7 @@ const runSchema$2 = looseObject({
 	results: array(resultSchema, { error: (issue) => issue.input === void 0 || issue.input === null ? "missing: a run without results did not determine them; let the tool write its results (an empty list when it found nothing)" : "expected an array of results" })
 });
 const logSchema = looseObject({
-	version: literal("2.1.0", { error: "expected SARIF version 2.1.0" }),
+	version: literal$1("2.1.0", { error: "expected SARIF version 2.1.0" }),
 	runs: array(runSchema$2).min(1, "expected at least one run")
 });
 /** A URI that starts with a scheme; group 1 is the scheme. */
@@ -9672,7 +9672,7 @@ const runSchema$1 = strictObject({
 	artifacts: array(artifactSchema).optional()
 });
 const bundleSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	issue: int().positive(),
 	runs: array(runSchema$1).min(1, "must list at least one run; capture proofs with `evidence run`")
 });
@@ -10624,7 +10624,7 @@ function skipIssues(ids, skip) {
 * out (`stop`, `stop-guard.ts`; ignored by `gate run`).
 */
 const gateConfigSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	budgetSeconds: number().int("must be a whole number of seconds").positive("must be at least 1").optional(),
 	checks: array(checkSchema$1).min(1, "must list at least one check"),
 	stop: stopConfigSchema.optional()
@@ -10786,7 +10786,7 @@ const autoMergeOverride = object({
 });
 /** Schema of `.aletha/policy.json`, schema version 1. */
 const policySchema = object({
-	schema: literal(1),
+	schema: literal$1(1),
 	board: object({
 		owner: string().min(1).optional(),
 		number: number().int().positive().optional(),
@@ -11069,7 +11069,11 @@ const TS_EXTENSIONS = [
 	"cts",
 	"tsx"
 ];
-const IGNORED = [
+/**
+* Dependency and build-output folders the ratchet never judges, at any depth (with `.aletha` at
+* the root): the ESLint config, the edit filter and the lint presets' configs ignore them alike.
+*/
+const RATCHET_IGNORED_FOLDERS = [
 	"node_modules",
 	"dist",
 	"build",
@@ -11159,12 +11163,16 @@ function ratchetInput(eslint, steps) {
 		reports: [...json, ...sarif.length === 0 ? [] : [`--sarif ${sarif.join(" ")}`]].join(" ")
 	};
 }
-/** `ADMISSION_PATHS`, then with any step `.aletha/ratchet` and each step's paths: each once. */
-function admissionPaths(steps) {
-	if (steps.length === 0) return ADMISSION_PATHS;
+/**
+* With ESLint `ADMISSION_PATHS`, then with any step `.aletha/ratchet` and each step's paths, each
+* once: a root without ESLint admits nothing on its npm files.
+*/
+function admissionPaths(eslint, steps) {
+	const npm = eslint ? ADMISSION_PATHS : [];
+	if (steps.length === 0) return npm;
 	const paths = steps.flatMap(({ admission }) => admission);
 	return [.../* @__PURE__ */ new Set([
-		...ADMISSION_PATHS,
+		...npm,
 		RATCHET_CONFIG_FOLDER,
 		...paths
 	])];
@@ -11209,7 +11217,7 @@ function ratchetCommands(lines) {
 	const steps = checkedSteps(lines);
 	const eslint = lines.eslint?.trim();
 	const ratchet = `${lines.cli.trim()} ratchet`;
-	const admission = `--admit-new-rules-if-changed ${admissionPaths(steps).join(" ")}`;
+	const admission = `--admit-new-rules-if-changed ${admissionPaths(eslint !== void 0, steps).join(" ")}`;
 	const check = ({ run, reports }) => `${run} && ${ratchet} check ${reports} --base ${DEFAULT_BASE} ${admission}`;
 	const statics = steps.filter(({ phase }) => phase === "static");
 	const execs = steps.filter(({ phase }) => phase === "exec");
@@ -11234,7 +11242,7 @@ function ratchetCommands(lines) {
 * report, so a file the config does not judge would turn the row red.
 */
 function ratchetEdit(cli, eslint, typescript) {
-	const ignored = [...IGNORED.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]), ".aletha/*"];
+	const ignored = [...RATCHET_IGNORED_FOLDERS.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]), ".aletha/*"];
 	const sources = sourceExtensions(typescript).map((extension) => `*.${extension}`);
 	return `${`set -- && for f in {files}; do [ -f "$f" ] || continue; case "$f" in ${ignored.join("|")}) ;; ${sources.join("|")}) set -- "$@" "$f" ;; esac; done`} && if [ "$#" -gt 0 ]; then mkdir -p .aletha/.cache && r=\$(mktemp .aletha/.cache/ratchet-eslint-edit.XXXXXX) && trap 'rm -f "\$r"' EXIT && ${eslintInto(`${eslint.trim()} --no-warn-ignored`, "\"$r\"", "\"$@\"")} && ${`${cli.trim()} ratchet check --files "$@" --eslint-json "$r"`}; fi`;
 }
@@ -11263,13 +11271,18 @@ function builtinChecks(cli) {
 		}
 	];
 }
+/** How the tools of `steps` that name an `install` are added, as ` (<id> with <install>)`; or "". */
+function installHint(steps) {
+	const named = steps.flatMap(({ id, install }) => install === void 0 ? [] : [`${id} with ${install}`]);
+	return named.length === 0 ? "" : ` (${named.join("; ")})`;
+}
 /**
 * The `fix` of a ratchet row over ESLint (when `eslint`) and `steps`: what to repair when a tool
-* did not run, and the three baseline commands of `commands`.
+* did not run, with each step's `install`, and the three baseline commands of `commands`.
 */
 function ratchetFix(eslint, steps, commands) {
 	const ids = steps.map(({ id }) => id).join(", ");
-	const failed = [...eslint ? [`ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports`] : [], ...steps.length === 0 ? [] : [`a SARIF step (${ids}) failed or wrote no log into its .aletha/.cache/ratchet-<id>/, which the ratchet names as a missing file: run it alone, install its tool and repair its config`]];
+	const failed = [...eslint ? [`ESLint did not run or left no report: install eslint and every package ${RATCHET_ESLINT_CONFIG_PATH} imports`] : [], ...steps.length === 0 ? [] : [`a SARIF step (${ids}) failed or wrote no log into its .aletha/.cache/ratchet-<id>/, which the ratchet names as a missing file: run it alone, install its tool${installHint(steps)} and repair its config`]];
 	const upgraded = [...eslint ? [`upgrading eslint-plugin-aletha or turning a rule on in ${RATCHET_ESLINT_CONFIG_PATH}`] : [], ...steps.length === 0 ? [] : [`upgrading the tool of a SARIF step (${ids}) or turning a rule on in its config`]];
 	return [
 		...failed,
@@ -11391,7 +11404,7 @@ function ratchetEslintConfig({ presets, typescript, plugin }) {
 	refuse$6(lineIssues({ plugin }));
 	const stack = stackPresets(presets);
 	const extensions = sourceExtensions(typescript).join(",");
-	const ignores = [...IGNORED.map((dir) => `**/${dir}/**`), ".aletha/**"];
+	const ignores = [...RATCHET_IGNORED_FOLDERS.map((dir) => `**/${dir}/**`), ".aletha/**"];
 	return [
 		...typescript ? ["import tseslint from \"typescript-eslint\";"] : [],
 		`import aletha from ${JSON.stringify(plugin.trim())};`,
@@ -11427,6 +11440,64 @@ function ratchetEslintConfig({ presets, typescript, plugin }) {
 		""
 	].join("\n");
 }
+// packages/core/src/lint-preset-rows.ts
+/**
+* Ruff's config: only the threshold rules, each with the ratchet's limit. `PLR1702` is a preview
+* rule; `explicit-preview-rules` keeps `preview` from enabling any rule not selected by its code.
+* `respect-gitignore = false`: a `.gitignore` or `.ignore` line, which no policy protects, cannot
+* hide a tracked file; ruff's default `exclude` (virtualenvs, caches, `dist`, …) still applies,
+* and `extend-exclude` skips the folders the ESLint ratchet skips, such as the `build/lib` an
+* in-tree `pip install .` leaves, so a local baseline holds no count CI never sees.
+*/
+const RUFF_CONFIG = {
+	path: ".aletha/ratchet/ruff.toml",
+	text: [
+		"# Written by aletha init: the ratchet's thresholds for ruff. max-statements stands for 60 lines",
+		"# per function (ruff counts statements); ruff has no rule for the 400 lines per file.",
+		"respect-gitignore = false",
+		`extend-exclude = [${[...RATCHET_IGNORED_FOLDERS, ".aletha"].map((folder) => JSON.stringify(folder)).join(", ")}]`,
+		"",
+		"[lint]",
+		"select = [\"C901\", \"PLR0913\", \"PLR0915\", \"PLR1702\"]",
+		"preview = true",
+		"explicit-preview-rules = true",
+		"",
+		"[lint.mccabe]",
+		"max-complexity = 10",
+		"",
+		"[lint.pylint]",
+		"max-args = 4",
+		"max-nested-blocks = 3",
+		"max-statements = 60",
+		""
+	].join("\n")
+};
+/**
+* Ruff run by `command` from the repository's environment, which nothing here builds or installs:
+* `--config` replaces every config ruff would discover, `--ignore-noqa` makes no suppression
+* comment hide a finding, and `--exit-zero` passes findings on with exit 0, while a crash or a
+* config ruff cannot read still exits non-zero. The version `install` pins shows in
+* `pyproject.toml` or in the tool's file of `admission`, so an upgrade changes an admission path.
+*/
+function ruff(command, admission, install) {
+	return {
+		step: {
+			id: "ruff",
+			run: `${command} check ${`--config ${RUFF_CONFIG.path} --ignore-noqa --output-format sarif`} --output-file ${REPORTS}ruff.sarif --exit-zero .`,
+			phase: "static",
+			admission: ["pyproject.toml", admission],
+			install
+		},
+		config: RUFF_CONFIG
+	};
+}
+const LINT_PRESET_ROWS = {
+	uv: ruff("uv run --no-sync ruff", "uv.lock", "`uv add --dev ruff`"),
+	poetry: ruff("poetry run ruff", "poetry.lock", "`poetry add --group dev ruff`"),
+	pip: ruff("python -I -m ruff", "requirements.txt", "a pinned line `ruff==<version>` in requirements.txt, then `python -I -m pip install -r requirements.txt`")
+};
+/** The config path of every preset, each once: the files `init` records as rendered. */
+const LINT_CONFIG_PATHS = [...new Set(Object.values(LINT_PRESET_ROWS).map(({ config }) => config.path))];
 // packages/core/src/correction-proposal.ts
 /**
 * Where proposal files live by convention, one per class: `.aletha/proposals/<class>.json`. The
@@ -11467,7 +11538,7 @@ function uniqueList(item, what) {
 	});
 }
 const proposalSchema = strictObject({
-	schema: literal(1, { error: "must be 1" }),
+	schema: literal$1(1, { error: "must be 1" }),
 	class: string({ error: CLASS_MESSAGE }).regex(CLASS_PATTERN, CLASS_MESSAGE).refine((value) => !isReservedClass(value), "is a queue state (unclassified, dismissed), not the class of a mistake"),
 	level: _enum(PROPOSAL_LEVELS, { error: `must be one of ${PROPOSAL_LEVELS.join(", ")} (no doc: prose cannot fail at a commit)` }),
 	sources: uniqueList(nonBlank$1, "the source").min(1, "must name at least one queue entry source"),
@@ -12156,7 +12227,7 @@ const relativePath = string().superRefine((path, context) => {
 });
 const harnesses = array(_enum(STOP_HOOK_HARNESSES, `expected one of ${STOP_HOOK_HARNESSES.join(", ")}`)).refine((names) => new Set(names).size === names.length, "a harness is named twice");
 const manifestSchema$1 = strictObject({
-	version: literal(1, "expected 1"),
+	version: literal$1(1, "expected 1"),
 	inputs: strictObject({
 		cli: string().refine(isCliLine, "expected the one line that runs aletha: not blank, no control character"),
 		harnesses,
@@ -12349,8 +12420,8 @@ const findingSchema = strictObject({
 /** The schema of the record of `issue`: its `issue` key must name it. */
 function recordSchema(issue) {
 	return strictObject({
-		schema: literal(1, { error: "must be 1" }),
-		issue: literal(issue, { error: `must be ${String(issue)}, the issue of its folder` }),
+		schema: literal$1(1, { error: "must be 1" }),
+		issue: literal$1(issue, { error: `must be ${String(issue)}, the issue of its folder` }),
 		reviewer: nonBlank("must name the harness and agent that reviewed"),
 		changedHash: string({ error: "must be 64 lowercase hex characters" }).regex(/^[0-9a-f]{64}$/, "must be 64 lowercase hex characters"),
 		verdict: _enum(["approve", "changes-requested"], { error: "must be \"approve\" or \"changes-requested\"" }),
@@ -12735,7 +12806,7 @@ function increasing(key) {
 	return (items) => items.every((item, i) => i === 0 || key(items[i - 1]) < key(item));
 }
 const snapshotSchema$1 = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	repo: string().regex(REPO_NAME, "must be <owner>/<name>"),
 	since: string().refine(isIsoDate, "must be a YYYY-MM-DD date"),
 	fetchedAt: timestamp,
@@ -12908,7 +12979,7 @@ const pullSchema$1 = strictObject({
 	path: ["state"]
 });
 const snapshotSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	repo: string().regex(REPO_NAME, "must be <owner>/<name>"),
 	since: string().refine(isIsoDate, "must be a YYYY-MM-DD date"),
 	fetchedAt: timestamp,
@@ -13538,7 +13609,7 @@ const modelUsageSchema = strictObject({
 	cost: number().nonnegative().nullable()
 });
 const usageLineSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	session: string().min(1),
 	harness: _enum(USAGE_HARNESSES),
 	/** When the totals were read: an ISO 8601 date-time in UTC. */
@@ -15320,9 +15391,9 @@ function checkSections(sections, lastLine, contract) {
 * with the right hashes passes.
 */
 const verifyRunRecordSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	feature: string().min(1),
-	verdict: literal("ok", { error: "must be \"ok\": only a passing run is recorded" }),
+	verdict: literal$1("ok", { error: "must be \"ok\": only a passing run is recorded" }),
 	date: date$1(),
 	aletha: string().min(1),
 	files: record$2(string(), string().regex(/^[0-9a-f]{64}$/, { error: "must be a sha256 in lowercase hex" }))
@@ -15598,7 +15669,7 @@ const chaptersSchema = array(strictObject({
 });
 /** Schema of a chapter file, schema version 1. */
 const videoChaptersSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	video: string().regex(VIDEO_FILE, "expected a file name <name>.webm"),
 	chapters: chaptersSchema
 });
@@ -15666,7 +15737,7 @@ const sessionSchema = strictObject({
 	cwd: string().regex(/^\//)
 });
 const verifyProcessRecordSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	/** Real path of the skill folder the run ran. */
 	skill: string().min(1),
 	/** The CLI process that runs the run; its PID is also the owner marker's content. */
@@ -15897,23 +15968,23 @@ const verifyExpectSchema = strictObject({
 /** A `ctx` call the child forwards to the runner. */
 const verifyCallSchema = discriminatedUnion("kind", [
 	strictObject({
-		kind: literal("aletha"),
+		kind: literal$1("aletha"),
 		args: array(string()),
 		expect: verifyExpectSchema.optional()
 	}),
 	strictObject({
-		kind: literal("run"),
+		kind: literal$1("run"),
 		command: string().min(1),
 		args: array(string()),
 		expect: verifyExpectSchema.optional()
 	}),
 	strictObject({
-		kind: literal("fail"),
+		kind: literal$1("fail"),
 		message: string()
 	}),
-	strictObject({ kind: literal("tempDir") }),
+	strictObject({ kind: literal$1("tempDir") }),
 	strictObject({
-		kind: literal("start"),
+		kind: literal$1("start"),
 		command: string().min(1),
 		args: array(string()),
 		/** Relative to the app's root; default the root. */
@@ -15929,23 +16000,23 @@ const verifyCallSchema = discriminatedUnion("kind", [
 		timeout: number().positive().max(86400).optional()
 	}),
 	strictObject({
-		kind: literal("stop"),
+		kind: literal$1("stop"),
 		id: number().int()
 	})
 ]);
 /** A message from the child process to the runner. A `call` is parsed apart (`parseVerifyCall`). */
 const verifyChildMessageSchema = discriminatedUnion("type", [
 	strictObject({
-		type: literal("output"),
+		type: literal$1("output"),
 		stream: _enum(["stdout", "stderr"]),
 		text: string()
 	}),
 	strictObject({
-		type: literal("begin"),
+		type: literal$1("begin"),
 		step: string()
 	}),
 	strictObject({
-		type: literal("end"),
+		type: literal$1("end"),
 		step: string(),
 		/** Null when the step resolved; the error's message otherwise. */
 		error: string().nullable(),
@@ -15953,15 +16024,15 @@ const verifyChildMessageSchema = discriminatedUnion("type", [
 		recorded: boolean()
 	}),
 	strictObject({
-		type: literal("launched"),
+		type: literal$1("launched"),
 		url: string()
 	}),
 	strictObject({
-		type: literal("call"),
+		type: literal$1("call"),
 		id: number().int(),
 		call: unknown()
 	}),
-	strictObject({ type: literal("done") })
+	strictObject({ type: literal$1("done") })
 ]);
 /** Which `ctx` function a call kind is, for messages. */
 const CALL_NAMES = {
@@ -16875,7 +16946,7 @@ function checkCriterionIds(levels, context) {
 	});
 }
 const tableSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	windowDays: number().int().min(1).max(3660),
 	minSample: number().int().min(1),
 	levels: array(levelSchema).min(1),
@@ -17268,10 +17339,10 @@ function levelText(evaluation, row) {
 // packages/core/src/evidence-rounds.ts
 const checkId = string().regex(CHECK_ID, CHECK_ID_MESSAGE);
 const roundsLineSchema = discriminatedUnion("source", [strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	/** When the stop was gated: an ISO 8601 date-time in UTC. */
 	at: datetime(),
-	source: literal("stop"),
+	source: literal$1("stop"),
 	/** The harness's session id; null when the stop input named none. */
 	session: string().min(1).nullable(),
 	verdict: _enum([
@@ -17285,10 +17356,10 @@ const roundsLineSchema = discriminatedUnion("source", [strictObject({
 	path: ["red"],
 	message: "a green stop has no red checks"
 }), strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	/** When the red gate run before a push ended: an ISO 8601 date-time in UTC. */
 	at: datetime(),
-	source: literal("pre-push"),
+	source: literal$1("pre-push"),
 	red: array(checkId).min(1, "a red run before a push names its red checks")
 })]);
 /**
@@ -17303,6 +17374,12 @@ var RoundsFileError = class extends Error {
 		this.issues = issues;
 	}
 };
+/** `line` as the text of one rounds-file line, validated; throws `RoundsFileError` when invalid. */
+function roundsLine(line) {
+	const result = roundsLineSchema.safeParse(line);
+	if (!result.success) throw new RoundsFileError(issueLines$1(result.error.issues));
+	return `${JSON.stringify(result.data)}\n`;
+}
 /** The problems of one raw line at `where`, or its parsed line. */
 function parsedLine(raw, where) {
 	let value;
@@ -18324,20 +18401,20 @@ const group = gateGroupSchema;
 const checkSchema = discriminatedUnion("status", [
 	strictObject({
 		id,
-		status: literal("pass"),
+		status: literal$1("pass"),
 		seconds,
 		group: group.optional()
 	}),
 	strictObject({
 		id,
-		status: literal("skip"),
+		status: literal$1("skip"),
 		seconds,
 		group: group.optional(),
 		reason: string()
 	}),
 	strictObject({
 		id,
-		status: literal("fail"),
+		status: literal$1("fail"),
 		seconds,
 		group: group.optional(),
 		lines: array(string())
@@ -18446,7 +18523,7 @@ function checkIssues(checks, groups) {
 * conclusion is the one its checks imply (`groupConclusion`).
 */
 const gateResultSchema = strictObject({
-	schema: literal(1),
+	schema: literal$1(1),
 	head: string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/, "expected a full commit id").nullable(),
 	config: strictObject({
 		path: string().min(1, "must not be empty"),
@@ -24066,9 +24143,11 @@ function outOfBudgetOf(results) {
 * checks the budget cut off when nothing else is red.
 */
 function resultOf(results, durations, fixes) {
+	const red = results.filter((result) => result.status === "fail").map(({ id }) => id);
 	return {
 		report: renderReport(results, durations),
-		green: results.every((result) => result.status !== "fail"),
+		green: red.length === 0,
+		red,
 		...fixes === void 0 ? {} : { fixes: fixes.ran },
 		...outOfBudgetOf(results)
 	};
@@ -24620,6 +24699,20 @@ async function editHook(options, runner = runGate) {
 * here rather than by a pathspec, which `GIT_LITERAL_PATHSPECS` and its kin would change.
 */
 const OWN_CACHE = Buffer.from(".aletha/.cache/");
+/** `text` with every regex metacharacter escaped, to match it literally. */
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+* The files the stop hook appends to in a ticket's bundle (`evidenceUsagePath`,
+* `evidenceRoundsPath` of `@aletha/core`) never count either: a judged stop of another session
+* writes them, and so would make every session that started before it look changed (#865). Built
+* from core's names, so it follows where the hook writes.
+*/
+const HOOK_RECORD = new RegExp(`^${literal(EVIDENCE_ROOT)}[1-9][0-9]*/(?:${literal(USAGE_FILE)}|${literal(ROUNDS_FILE)})$`);
+/** Whether `path` is left out of the fingerprint: under the own cache, or a hook record. */
+function leftOut(path) {
+	if (path.subarray(0, OWN_CACHE.length).equals(OWN_CACHE)) return true;
+	return HOOK_RECORD.test(path.toString("latin1"));
+}
 /** sha256 of `text` (UTF-8) as 64 lowercase hex characters. */
 function sha256$1(text) {
 	return createHash("sha256").update(text).digest("hex");
@@ -24677,9 +24770,9 @@ function afterFields(record, fields) {
 }
 /**
 * The entries of `git status --porcelain=v2 -z`, a rename's original path included, with the
-* paths under Aletha's own cache dropped: an entry whose every path is there is left out, while a
-* rename into or out of the cache keeps its record and its other path (a tracked file deleted by
-* moving it into the cache still counts).
+* paths `leftOut` names dropped: an entry whose every path is one is left out, while a rename into
+* or out of the cache or a hook record keeps its record and its other path (a tracked file
+* deleted by moving it into the cache still counts).
 */
 function statusEntries(status) {
 	const parts = records(status);
@@ -24693,7 +24786,7 @@ function statusEntries(status) {
 			index += 1;
 			lines.push(parts[index] ?? Buffer.alloc(0));
 		}
-		const paths = [afterFields(record, fields), ...lines.slice(1)].filter((path) => !path.subarray(0, OWN_CACHE.length).equals(OWN_CACHE));
+		const paths = [afterFields(record, fields), ...lines.slice(1)].filter((path) => !leftOut(path));
 		if (paths.length > 0) entries.push({
 			records: lines,
 			paths
@@ -24736,8 +24829,9 @@ function add(hash, ...parts) {
 * The fingerprint of the work tree whose top level is `root`, as 64 hex characters: sha256 over
 * the branch (`git symbolic-ref HEAD`, `detached` without one), HEAD's oid (`unborn` before the
 * first commit), and, for every entry `git status --porcelain=v2 -z --untracked-files=all` lists,
-* its records and what the work tree holds at each path it names. Aletha's own cache is left
-* out. Throws when git fails or a listed file cannot be read.
+* its records and what the work tree holds at each path it names. Aletha's own cache and the stop
+* hook's records in a ticket's bundle are left out. Throws when git fails or a listed file cannot
+* be read.
 */
 function workTreeFingerprint(root, env = process.env) {
 	const clean = gitEnv(env);
@@ -24896,6 +24990,43 @@ function startHook(options) {
 		stdout: "",
 		stderr: why === null ? "" : `hook start: ${why}; nothing recorded\n`
 	};
+}
+// packages/cli/src/hook/rounds.ts
+/**
+* The stop's verdict in the rounds file: `green` for a green gate, `handoff` for the block the
+* loop guard marks as the hand-over round, `red` for every other red stop (the release after the
+* hand-over round and one because the guard's state could not be saved included).
+*/
+function roundVerdict(options) {
+	if (options.red === null) return "green";
+	return options.verdict.block && options.decision.next?.handoff === true ? "handoff" : "red";
+}
+function message$1(error) {
+	if (error instanceof RoundsFileError) return error.issues.join("; ");
+	return error instanceof Error ? error.message : String(error);
+}
+/**
+* Appends the stop's line to `.aletha/evidence/<N>/rounds.jsonl` under `root`, whatever the
+* policy's `usage`. One append per stop: sessions that stop at the same time keep their lines.
+* Returns the stderr note: "" when it recorded, else one line.
+*/
+function recordRound(options) {
+	try {
+		const file = join(options.root, evidenceRoundsPath(options.issue));
+		const line = roundsLine({
+			schema: 1,
+			at: (/* @__PURE__ */ new Date()).toISOString(),
+			source: "stop",
+			session: options.session ?? null,
+			verdict: roundVerdict(options),
+			red: [...options.red ?? []]
+		});
+		mkdirSync(dirname(file), { recursive: true });
+		appendFileSync(file, line);
+		return "";
+	} catch (error) {
+		return `hook stop: rounds not recorded: ${message$1(error)}\n`;
+	}
 }
 // packages/cli/src/hook/state.ts
 /** The loop guard's state of the work tree at `root`; unreadable or invalid state counts as none. */
@@ -25127,14 +25258,16 @@ async function gateOutcome(root, issue, options, runner) {
 		return {
 			kind: "red",
 			report: gate.report,
-			steps
+			steps,
+			red: gate.red
 		};
 	} catch (error) {
 		if (!(error instanceof GateRefusal)) throw error;
 		return {
 			kind: "red",
 			report: error.message,
-			steps
+			steps,
+			red: []
 		};
 	}
 }
@@ -25157,9 +25290,10 @@ function untouched(root, session, env) {
 /**
 * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker
 * (`gateOutcome`) unless the stop's session `session` left the work tree untouched; any other
-* branch passes. `ticket`: the checked-out ticket and where its token usage goes (`recordUsage`),
-* null off a ticket branch and for an untouched session, which did not work on the ticket. The
-* fingerprint is taken before anything is recorded: the usage file is in the work tree.
+* branch passes. `ticket`: the checked-out ticket, where its token usage goes (`recordUsage`) and
+* whose rounds file a judged stop adds to (`recordRound`), null off a ticket branch and for an
+* untouched session, which did not work on the ticket. The fingerprint is taken before anything
+* is recorded: the usage and rounds files are in the work tree.
 */
 async function judge(root, options, runner, session) {
 	const env = options.env ?? process.env;
@@ -25195,17 +25329,19 @@ function failed(error) {
 	if (error instanceof HookFailure) return {
 		kind: "red",
 		report: error.message,
-		steps: failureSteps(error.next)
+		steps: failureSteps(error.next),
+		red: []
 	};
 	return {
 		kind: "red",
 		report: `hook stop: internal error: ${error instanceof Error ? error.message : String(error)}`,
-		steps: failureSteps(ERROR_NEXT)
+		steps: failureSteps(ERROR_NEXT),
+		red: []
 	};
 }
 /**
 * The work tree (the cwd when there is none, for the state file), the outcome of the stop of
-* session `session`, and the ticket whose usage it records (null after a failure).
+* session `session`, and the ticket whose usage and round it records (null after a failure).
 */
 async function locate(options, runner, session) {
 	let root = options.cwd ?? process.cwd();
@@ -25293,9 +25429,10 @@ function unguardedNote(outcome) {
 * budget cut off before any check that finished was red is no verdict on the change: the stop is
 * allowed with a note naming the checks that did not finish, and the guard's state stays as it was
 * (no round counted, none cleared). On a ticket branch the session's token usage is appended to
-* the ticket's usage file too (`recordUsage`, #635), whatever the verdict. Never rejects: any
-* failure becomes a red report that the loop guard releases after its hand-over round, like a red
-* gate.
+* the ticket's usage file too (`recordUsage`, #635), whatever the verdict, and a stop the gate
+* judged green or red adds its line to the ticket's rounds file after the guard's state is saved
+* (`recordRound`, #865). Never rejects: any failure becomes a red report that the loop guard
+* releases after its hand-over round, like a red gate.
 */
 async function stopHook(options, runner = runGate) {
 	const codec = CODECS$1[options.harness];
@@ -25325,9 +25462,17 @@ async function stopHook(options, runner = runGate) {
 		hash
 	}, readStopState(root), rounds);
 	const { verdict, stderr } = verdictOf(outcome, decision, saveStopState(root, decision.next), stop);
+	const round = ticket === null ? "" : recordRound({
+		root,
+		issue: ticket.issue,
+		session: stop.session,
+		red: red ? outcome.red : null,
+		decision,
+		verdict
+	});
 	return {
 		stdout: codec.render(verdict),
-		stderr: `${usage}${stderr}`
+		stderr: `${usage}${stderr}${round}`
 	};
 }
 // packages/cli/src/hook/index.ts
@@ -27991,22 +28136,56 @@ function manifestText(request) {
 	}) };
 }
 // packages/cli/src/init/setup/agents-text.ts
-/** The text's command lines for the CLI and, on a root with `package.json`, its ESLint. */
+const ESLINT_CONFIG = `\`${RATCHET_ESLINT_CONFIG_PATH}\``;
+const PROTECTED = "these are protected paths, so the code owner merges that change.";
+/** `items` as `a, b or c`. */
+function orList(items) {
+	return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items.at(-1) ?? ""}`;
+}
+/** What admits a new rule: ESLint's paths (with `eslint`), then each preset's linter, config and paths. */
+function admissionText(eslint, presets) {
+	if (presets.length === 0) return {
+		upgraded: "eslint-plugin-aletha",
+		configs: ESLINT_CONFIG,
+		accepted: ["  The gate accepts them only in a change to that config, the root `package.json` or its pnpm,", `  npm, Yarn or Bun lockfile; ${PROTECTED}`]
+	};
+	const once = (items) => [...new Set(items)];
+	const quoted = (paths) => once(paths).map((path) => `\`${path}\``);
+	const npm = eslint ? [ESLINT_CONFIG, "the root `package.json` or its pnpm, npm, Yarn or Bun lockfile"] : [];
+	const paths = quoted(presets.flatMap(({ step }) => step.admission));
+	return {
+		upgraded: orList([...eslint ? ["eslint-plugin-aletha"] : [], ...once(presets.map(({ step }) => step.id))]),
+		configs: orList([...eslint ? [ESLINT_CONFIG] : [], ...quoted(presets.map(({ config }) => config.path))]),
+		accepted: [`  The gate accepts them only in a change to ${orList([
+			...npm,
+			"a file under `.aletha/ratchet/`",
+			...paths
+		])};`, `  ${PROTECTED}`]
+	};
+}
+/**
+* The text's command lines for the CLI and the ratchet: ESLint on a root with `package.json`, and
+* the lint presets of its build tools.
+*/
 function agentsTextInput(input) {
-	const { cli, javascript } = input;
-	if (javascript === null) return {
+	const { cli, javascript, presets } = input;
+	if (javascript === null && presets.length === 0) return {
 		cli,
 		ratchet: null
 	};
+	const eslint = javascript === null ? {} : { eslint: javascript.eslint };
+	const sarifSteps = presets.map(({ step }) => step);
 	const { update, admit } = ratchetCommands({
 		cli,
-		eslint: javascript.eslint
+		...eslint,
+		sarifSteps
 	});
 	return {
 		cli,
 		ratchet: {
 			update,
-			admit
+			admit,
+			...admissionText(javascript !== null, presets)
 		}
 	};
 }
@@ -28019,11 +28198,10 @@ function baselineRule(ratchet) {
 	return [
 		"- The baseline `.aletha/baseline.json` only shrinks. After a violation was removed, lower it:",
 		`  \`${ratchet.update}\``,
-		`- After upgrading eslint-plugin-aletha or turning a rule on in \`${RATCHET_ESLINT_CONFIG_PATH}\`,`,
+		`- After upgrading ${ratchet.upgraded} or turning a rule on in ${ratchet.configs},`,
 		"  admit the new rule's existing violations and commit the baseline in the same change:",
 		`  \`${ratchet.admit}\``,
-		"  The gate accepts them only in a change to that config, the root `package.json` or its pnpm,",
-		"  npm, Yarn or Bun lockfile; these are protected paths, so the code owner merges that change."
+		...ratchet.accepted
 	];
 }
 /**
@@ -28087,16 +28265,29 @@ function policyRendering({ repo }) {
 	};
 }
 /**
-* What `initialGateConfig` is given: each detected build tool's row, and on a root with
-* `package.json` the script rows and the ratchet. A tool whose lockfile has a rival gets no row:
-* which one stays is a next step (`rivalsStep`).
+* The lint presets (`LINT_PRESET_ROWS`) of the detected build tools whose lockfile has no rival,
+* in the detection's order: a tool that gets no gate row gets no linter either.
 */
-function gateInput({ cli, javascript, detection }) {
+function lintPresets({ detection }) {
+	return detection.buildTools.flatMap(({ value, rival }) => {
+		const preset = rival ? void 0 : LINT_PRESET_ROWS[value];
+		return preset === void 0 ? [] : [preset];
+	});
+}
+/**
+* What `initialGateConfig` is given: each detected build tool's row and its preset's SARIF step,
+* and on a root with `package.json` the script rows and ESLint. A tool whose lockfile has a rival
+* gets neither: which one stays is a next step (`rivalsStep`).
+*/
+function gateInput(inputs) {
+	const { cli, javascript, detection } = inputs;
 	const buildChecks = detection.buildTools.flatMap(({ check, rival }) => rival ? [] : [check]);
+	const sarifSteps = lintPresets(inputs).map(({ step }) => step);
 	if (javascript === null) return {
 		cli,
 		typescript: false,
-		buildChecks
+		buildChecks,
+		sarifSteps
 	};
 	const { scripts, eslint, typescript } = javascript;
 	return {
@@ -28104,7 +28295,8 @@ function gateInput({ cli, javascript, detection }) {
 		scripts,
 		eslint,
 		typescript,
-		buildChecks
+		buildChecks,
+		sarifSteps
 	};
 }
 function gateConfigRendering(inputs) {
@@ -28113,9 +28305,17 @@ function gateConfigRendering(inputs) {
 		render: () => json(initialGateConfig(gateInput(inputs)))
 	};
 }
-/** The ratchet's ESLint config, only for a root with `package.json`. */
-function ratchetRendering({ javascript }) {
-	if (javascript === null) return [];
+/**
+* The ratchet's linter configs: the ESLint config on a root with `package.json`, then the config
+* of each lint preset (`lintPresets`), each path once.
+*/
+function ratchetRendering(inputs) {
+	const { javascript } = inputs;
+	const presets = [...new Map(lintPresets(inputs).map(({ config }) => [config.path, config.text]))].map(([path, text]) => ({
+		path,
+		render: () => text
+	}));
+	if (javascript === null) return presets;
 	const render = () => ratchetEslintConfig({
 		presets: presetsForStack(javascript.stack),
 		typescript: javascript.typescript,
@@ -28124,7 +28324,7 @@ function ratchetRendering({ javascript }) {
 	return [{
 		path: RATCHET_ESLINT_CONFIG_PATH,
 		render
-	}];
+	}, ...presets];
 }
 /**
 * The workflow only for a repository on GitHub Actions; any other gets it from `gate workflow`.
@@ -28149,9 +28349,13 @@ function workflowRendering(inputs) {
 	}];
 }
 function agentsRendering(inputs) {
+	const text = {
+		...inputs,
+		presets: lintPresets(inputs)
+	};
 	return {
 		path: AGENTS_PATH,
-		render: () => agentsMd(agentsTextInput(inputs))
+		render: () => agentsMd(agentsTextInput(text))
 	};
 }
 /**
@@ -28372,6 +28576,7 @@ const TEMPLATED = /* @__PURE__ */ new Set([
 	POLICY_PATH,
 	GATE_CONFIG_PATH,
 	RATCHET_ESLINT_CONFIG_PATH,
+	...LINT_CONFIG_PATHS,
 	WORKFLOW_PATH,
 	AGENTS_PATH
 ]);
@@ -28435,21 +28640,31 @@ const VERIFY_SKILL = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
 function quote(word) {
 	return `'${word.replaceAll("'", "'\\''")}'`;
 }
+/** What the user installs for the ratchet: ESLint and the plugin with `package.json`, each preset's linter. */
+function linterInstalls({ javascript }, presets) {
+	const linters = presets.map(({ step }) => `${step.id} with ${step.install}`);
+	if (javascript === null) return linters;
+	return [`${[
+		"eslint",
+		PLUGIN,
+		...javascript.typescript ? ["typescript-eslint"] : []
+	].join(", ")} as dev dependencies`, ...linters];
+}
 /**
-* Baseline mode needs ESLint and the plugin, which `init` does not install, and the first baseline.
-* A root without `package.json` has no ratchet, so no such step.
+* Baseline mode needs the ratchet's linters, which `init` does not install (`linterInstalls`),
+* and the first baseline. A root without `package.json` and without a lint preset has no
+* ratchet, so no such step.
 */
 function baselineStep({ root, inputs }) {
 	const { cli, javascript } = inputs;
-	if (javascript === null || inspect(root, BASELINE$1).kind !== "absent") return [];
-	const { eslint, typescript } = javascript;
-	return [[`Install ${[
-		"eslint",
-		PLUGIN,
-		...typescript ? ["typescript-eslint"] : []
-	].join(", ")} as dev dependencies (init changes no manifest), then create the baseline and commit ${BASELINE$1}:`, ratchetCommands({
+	const presets = lintPresets(inputs);
+	if (javascript === null && presets.length === 0 || inspect(root, BASELINE$1).kind !== "absent") return [];
+	const eslint = javascript === null ? {} : { eslint: javascript.eslint };
+	const sarifSteps = presets.map(({ step }) => step);
+	return [[`Install ${linterInstalls(inputs, presets).join(" and ")} (init changes no manifest), then create the baseline and commit ${BASELINE$1}:`, ratchetCommands({
 		cli,
-		eslint
+		...eslint,
+		sarifSteps
 	}).init]];
 }
 /** The `verify-<app>` skill is the generator skill's to write; the CLI checks what it wrote. */
@@ -28491,7 +28706,10 @@ function noteSteps({ inputs, notes }) {
 	if (notes.includes("agents-kept")) steps.push([
 		`${AGENTS_PATH} is yours and was not touched. Add this to it:`,
 		"",
-		...agentsSection(agentsTextInput(inputs)),
+		...agentsSection(agentsTextInput({
+			...inputs,
+			presets: lintPresets(inputs)
+		})),
 		""
 	]);
 	if (notes.includes("claude-skills-kept")) {
@@ -28505,8 +28723,9 @@ function commitStep({ actions }) {
 	if (written.length === 0) return [];
 	return [["Commit what init wrote:", `git add ${written.map((action) => action.path).join(" ")} && git commit -m "chore: set up aletha"`]];
 }
+/** The gate step; `ratchet` is red too where init planned it: with `package.json` or a lint preset. */
 function gateStep({ inputs }) {
-	return [`Run the gate. ${inputs.javascript === null ? "Until the verify skill exists, feature-map and map-drift are red" : "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red"}, each with its fix:`, `${inputs.cli} gate run`];
+	return [`Run the gate. ${inputs.javascript === null && lintPresets(inputs).length === 0 ? "Until the verify skill exists, feature-map and map-drift are red" : "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red"}, each with its fix:`, `${inputs.cli} gate run`];
 }
 /**
 * One line per wired harness, after the paths: which hooks its file holds. A harness without an
