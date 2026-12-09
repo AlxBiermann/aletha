@@ -14,6 +14,7 @@ import { EVIDENCE_ROOT } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "../testing/index.ts";
 import { readChanges } from "./changes.ts";
+import { readBundleAt } from "./git.ts";
 
 const HEADER =
   "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens,tokens_by_model,cost_usd,stop_red_rounds,test_red_runs,handoff";
@@ -269,6 +270,27 @@ describe("aletha metrics changes", () => {
       "1,1,0",
       "2,1,1",
     ]);
+  });
+
+  it("reads no usage or rounds file above 16 MiB, and one of exactly 16 MiB", () => {
+    const dir = tempRepo();
+    const limit = 16 * 1024 * 1024;
+    commit(dir, "root", "2026-10-31T23:00:00Z");
+    const over = commit(dir, "feat: a (#1)", "2026-11-01T09:00:00Z", {
+      ...bundle(1),
+      ".aletha/evidence/1/usage.jsonl": "u".repeat(limit + 1),
+      ".aletha/evidence/1/rounds.jsonl": "r".repeat(limit + 1),
+    });
+    const exact = commit(dir, "feat: b (#2)", "2026-11-02T09:00:00Z", {
+      ...bundle(2),
+      ".aletha/evidence/2/usage.jsonl": "u".repeat(limit),
+      ".aletha/evidence/2/rounds.jsonl": "r".repeat(limit),
+    });
+    const tooLarge = readBundleAt(over, ".aletha/evidence/1/", dir);
+    expect([tooLarge?.usage?.(), tooLarge?.rounds?.()]).toEqual([null, null]);
+    const atLimit = readBundleAt(exact, ".aletha/evidence/2/", dir);
+    expect([atLimit?.usage?.()?.length, atLimit?.rounds?.()?.length]).toEqual([limit, limit]);
+    expect(metrics(dir, ["--format", "csv"]).stdout.split("\n")[1]).toMatch(/,1,no,(,){12}$/);
   });
 
   it("reads a merge-commit history along the first parent, with the PR's whole diff", () => {

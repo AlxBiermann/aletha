@@ -1,5 +1,5 @@
 // Driver of features/metrics-changes.md: `aletha metrics changes`. Contract: ../SKILL.md.
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   FIXTURES,
@@ -26,6 +26,7 @@ export const fixtures = [
   "metrics/usage/usage.jsonl",
   "metrics/rounds/rounds.jsonl",
   "metrics/rounds/invalid.jsonl",
+  "metrics/rounds/green.jsonl",
 ];
 
 const NOT_MEASURED =
@@ -196,6 +197,63 @@ export default function drive() {
     out: 'metrics changes: unknown ref "no-such-ref"; name a branch, tag or commit of this repository\n',
   });
   driveGithub(repo, { a, b, c, d, e, f, g, h });
+  driveRounds();
+}
+
+/**
+ * A history of its own for two rules of the round columns: a rounds file of green stops only
+ * (fixtures/metrics/rounds/green.jsonl) counts 0, not empty; a later commit that modifies the same
+ * bundle counts its rounds file again, the earlier lines included.
+ */
+function driveRounds() {
+  const repo = makeTempDir();
+  initRepo(repo, [OWNER_MARKER]);
+  commitAt(repo, "chore: root", "2026-11-01T09:00:00Z", { "README.md": "widgets\n" });
+  addBundle(repo, 4);
+  addRounds(repo, 4, "green.jsonl");
+  const a = commitAt(repo, "feat: d (#4)", "2026-11-02T09:00:00Z", {});
+  addBundle(repo, 1);
+  addRounds(repo, 1, "rounds.jsonl");
+  const b = commitAt(repo, "feat: a (#1)", "2026-11-03T09:00:00Z", {});
+  const record = join(repo, ".aletha/evidence/1/evidence.json");
+  writeFileSync(record, readFileSync(record, "utf8").replaceAll("1".repeat(64), "2".repeat(64)));
+  appendFileSync(
+    join(repo, ".aletha/evidence/1/rounds.jsonl"),
+    '{"schema":1,"at":"2026-11-04T08:00:00Z","source":"stop","session":"s5","verdict":"red","red":["test"]}\n',
+  );
+  const c = commitAt(repo, "fix: a again (#5)", "2026-11-04T09:00:00Z", {});
+  const s = (sha) => sha.slice(0, 7);
+  const empty = ",".repeat(10);
+  expectExact({
+    label:
+      "rounds: green stops only count 0, not empty; a second commit to bundle 1 counts its whole rounds file again",
+    args: ["metrics", "changes", "--format", "csv"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      HEADER,
+      `2026-11-02T09:00:00Z,${a},4,change,yes,4,yes${empty},0,0,0`,
+      `2026-11-03T09:00:00Z,${b},1,change,yes,1,no${empty},2,2,1`,
+      `2026-11-04T09:00:00Z,${c},5,change,yes,1,no${empty},3,3,1`,
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "rounds text: red_rounds=0 test_red=0 for green stops only, and the sums of all three",
+    args: ["metrics", "changes"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      `2026-11-02T09:00:00Z ${s(a)} #4 change evidence=yes media=yes reverted_by=- red_rounds=0 test_red=0`,
+      `2026-11-03T09:00:00Z ${s(b)} #1 change evidence=yes media=no reverted_by=- red_rounds=2 test_red=2`,
+      `2026-11-04T09:00:00Z ${s(c)} #5 change evidence=yes media=no reverted_by=- red_rounds=3 test_red=3`,
+      "3 changes, 3 with evidence, 1 with media evidence, 0 reverted, 0 unresolved reverts",
+      "tokens: 0 of 3 changes (none has a valid usage file in a passing bundle)",
+      "rounds: 3 of 3 changes, 5 red stop rounds, 5 red test runs, 2 hand-overs",
+      NOT_MEASURED,
+      "",
+    ].join("\n"),
+  });
 }
 
 /**

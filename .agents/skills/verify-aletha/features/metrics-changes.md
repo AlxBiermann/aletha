@@ -153,7 +153,12 @@ the line `ci minutes: 3 of 4 changes; …`), the whole CSV with an `origin` of `
 line), and the refusals of `fixtures/metrics/github/invalid-attempts.json` naming
 `runs.0.attempts`, of `fixtures/metrics/github/invalid-first-commit.json` naming
 `pulls.0.firstCommitAt` and of `fixtures/metrics/github/invalid-job.json` naming
-`runs.0.attempts.0.jobs.0.completedAt`.
+`runs.0.attempts.0.jobs.0.completedAt`. Last, in a second temp repo: `feat: d (#4)` with bundle 4
+and `fixtures/metrics/rounds/green.jsonl` (green stops only), `feat: a (#1)` with bundle 1 and
+`rounds.jsonl`, and `fix: a again (#5)`, which modifies bundle 1's record and appends a red stop
+with `test`. It asserts the whole CSV (`0,0,0` for #4, `2,2,1` for #1, `3,3,1` for #5: the
+earlier lines count again) and the whole text
+(`rounds: 3 of 3 changes, 5 red stop rounds, 5 red test runs, 2 hand-overs`).
 
 ## Gotchas
 
