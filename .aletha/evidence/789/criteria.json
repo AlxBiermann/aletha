@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 789,
+  "hash": "717b5592f2838c20b3f23673a6e9447608b6e8f43e27316564e08e87fbb9ea2e",
+  "criteria": "- [ ] **P1** The judge approves a pull request whose ticket the owner or the App wrote and withholds approval for a stranger's or an unknown author's: `pnpm exec vitest run --config vitest.config.ts tools/ci/ticket-author.test.mjs -t \"ticket author\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}
