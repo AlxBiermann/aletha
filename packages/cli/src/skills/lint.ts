@@ -10,6 +10,7 @@ import {
 import type { Dirent, Stats } from "node:fs";
 import { isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { MISSING_SKILL_FILE, SKILL_FILE, formatSkillFinding, lintSkill } from "@aletha/core";
+import { localSkillsRoot } from "./state-root.ts";
 
 /** Where a repository keeps its skills (Agent Skills); `.claude/skills` links here in this repo. */
 export const SKILLS_DIR = ".agents/skills";
@@ -138,9 +139,12 @@ function refuse(summary: string): SkillsLintResult {
   return { code: 1, summary: `skills lint: ${summary}`, findings: [] };
 }
 
-/** Lints the skill folders of the real directory `dir` inside the real repository `root`. */
-function lintDir(root: string, dir: string): SkillsLintResult {
-  const fromRoot = relative(root, dir).split(sep).join("/");
+/**
+ * Lints the skill folders of the real directory `dir` inside the real repository `root`, showing
+ * paths relative to `root`, or absolute when `absolute` is set.
+ */
+function lintDir(root: string, dir: string, absolute: boolean): SkillsLintResult {
+  const fromRoot = absolute ? dir : relative(root, dir).split(sep).join("/");
   const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
     a.name < b.name ? -1 : Number(a.name > b.name),
   );
@@ -158,27 +162,42 @@ function lintDir(root: string, dir: string): SkillsLintResult {
   return { code: 1, summary, findings };
 }
 
+/** The refusal of `typed` for the link `dangling` on its path, shown as `lintSkills` shows paths. */
+function danglingRefusal(
+  root: string,
+  typed: string,
+  dangling: string,
+  absolute: boolean,
+): SkillsLintResult {
+  const link =
+    !absolute && isInside(root, dangling)
+      ? relative(root, dangling).split(sep).join("/")
+      : dangling;
+  return refuse(
+    `cannot read ${typed}: symlink ${link} to ${readlinkSync(dangling)} does not resolve`,
+  );
+}
+
 /**
  * Lints every skill folder of `dir` (resolved against `cwd`; default: `root`'s `.agents/skills`).
  * Paths are shown relative to `root` after resolving symlinks, so a linked skills directory
- * reports its folders where they live. A directory out of `root`, or a link that does not
- * resolve, is refused, never read; only a missing default directory passes, as in Stage 0.
+ * reports its folders where they live; `absolute` shows them as absolute paths instead (the local
+ * folder, which is no folder the user works in). A directory out of `root`, or a link that does
+ * not resolve, is refused, never read; only a missing default directory passes, as in Stage 0.
  */
-export function lintSkills(root: string, dir: string | undefined, cwd: string): SkillsLintResult {
+export function lintSkills(
+  root: string,
+  dir: string | undefined,
+  cwd: string,
+  absolute = false,
+): SkillsLintResult {
   const target = dir === undefined ? join(root, SKILLS_DIR) : resolve(cwd, dir);
-  const typed = dir ?? SKILLS_DIR;
+  const typed = dir ?? (absolute ? target : SKILLS_DIR);
   const dangling = danglingLink(target);
-  if (dangling !== null) {
-    const link = isInside(root, dangling)
-      ? relative(root, dangling).split(sep).join("/")
-      : dangling;
-    return refuse(
-      `cannot read ${typed}: symlink ${link} to ${readlinkSync(dangling)} does not resolve`,
-    );
-  }
+  if (dangling !== null) return danglingRefusal(root, typed, dangling, absolute);
   if (lstatOrNull(target) === null) {
     if (dir !== undefined) return refuse(`cannot read ${typed}: no such folder`);
-    return { code: 0, summary: `skills ok: no ${SKILLS_DIR} directory`, findings: [] };
+    return { code: 0, summary: `skills ok: no ${typed} directory`, findings: [] };
   }
   const real = realpathSync(target);
   const realRoot = realpathSync(root);
@@ -186,19 +205,26 @@ export function lintSkills(root: string, dir: string | undefined, cwd: string): 
     return refuse(`${typed} leads out of the repository; lint the skills where they live`);
   }
   if (!lstatSync(real).isDirectory()) return refuse(`cannot read ${typed}: not a folder`);
-  return lintDir(realRoot, real);
+  return lintDir(realRoot, real, absolute);
 }
 
 /**
  * `aletha skills lint [dir] [--root <root>]` run in `cwd`: lints with `root` (resolved against
  * `cwd`) as the repository, which a gate's built-in names as the judged tree (#559); without it,
- * the git work tree around `cwd` (`repositoryRoot`). A `root` that is no folder is refused.
+ * the git work tree around `cwd` (`repositoryRoot`). Without both, in a work tree whose state root
+ * is its local folder, the local folder's skills, shown by absolute paths. A `root` that is no
+ * folder is refused.
  */
 export function lintSkillsIn(
   cwd: string,
   dir: string | undefined,
   root: string | undefined,
 ): SkillsLintResult {
+  if (root === undefined && dir === undefined) {
+    const local = localSkillsRoot(cwd);
+    if (!local.ok) return refuse(local.refusal);
+    if (local.folder !== null) return lintSkills(local.folder, undefined, cwd, true);
+  }
   if (root === undefined) return lintSkills(repositoryRoot(cwd), dir, cwd);
   const real = realOrNull(resolve(cwd, root));
   if (real === null || !statSync(real).isDirectory()) {

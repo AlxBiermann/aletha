@@ -1,0 +1,57 @@
+id: java/no-comments
+valid:
+  - |
+    class A {
+      String s = "// not a comment";
+      String t = "/* nor this */";
+    }
+  - |
+    @SuppressWarnings("unchecked")
+    class A {
+      @Override
+      public String toString() { return "a"; }
+    }
+  - |
+    class A {
+      String text = """
+          // a text block holds no comment
+          """;
+    }
+invalid:
+  - |
+    // a comment
+    class A {}
+  - |
+    class A {
+      int x = 1; // trailing
+    }
+  - |
+    /* a block comment */
+    class A {}
+  - |
+    /**
+     * Javadoc is a comment too.
+     */
+    class A {}
+  - |
+    class A {
+      /** @return one */
+      int one() { return 1; }
+    }
+  - |
+    class A {
+      //noinspection unused
+      private int unused;
+    }
+  - |
+    class A {
+      // @formatter:off
+      int[] grid = {1, 0,
+                    0, 1};
+    }
+  - |
+    class A {
+      void f() {
+        int x = /* inline */ 1;
+      }
+    }

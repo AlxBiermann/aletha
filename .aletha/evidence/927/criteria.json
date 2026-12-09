@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 927,
+  "hash": "1045dc6bd6667a1f8b4bdfe7e7860f41c9e1892e65e5a869f6e25cc548546cab",
+  "criteria": "- [ ] **P1** `verify new` and `verify install` write into the local folder and leave the work tree clean: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill -t \"local folder\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `skills lint` lints the local folder's skills and refuses a misnamed one there: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/skills -t \"local folder\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The features whose maps cover the changed files are driven: `for f in verify-install verify-new verify-lint verify-drive skills-lint; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done` exits 0 and its output matches `^drive skills-lint: ok$`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

@@ -8,6 +8,7 @@ import { ANY_DEPTH_FOLDERS, ROOT_ONLY_FOLDERS } from "@aletha/core";
  */
 export const LANGUAGE_EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
   go: [".go"],
+  java: [".java"],
   python: [".py", ".py3", ".pyi", ".bzl"],
 };
 

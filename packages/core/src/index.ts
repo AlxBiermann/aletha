@@ -182,9 +182,10 @@ export {
   parseEvidenceBundle,
   runFailure,
   serializeEvidenceBundle,
+  unkeyedRootIssues,
   upsertRun,
 } from "./evidence.ts";
-export type { EvidenceBundle, EvidenceRun } from "./evidence.ts";
+export type { EvidenceBundle, EvidenceRun, FolderEntry } from "./evidence.ts";
 export {
   RoundsFileError,
   parseRoundsFile,

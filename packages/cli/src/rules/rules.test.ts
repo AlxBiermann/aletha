@@ -10,26 +10,54 @@ const AST_GREP = join(ROOT, "node_modules/.bin/ast-grep");
 const RULES = join(import.meta.dirname, "ast-grep");
 const RULE_TESTS = join(import.meta.dirname, "rule-tests");
 const CONFIG = join(RULES, "sgconfig.yml");
-const FIXTURES = join(ROOT, "fixtures/rules");
 
-/** Per language under `fixtures/rules/`: the rule ids each file reports, and the paths with none. */
-const EXPECTED: Record<string, { found: Record<string, string[]>; allowed: string[] }> = {
-  python: {
-    found: {
-      "comments.py": Array<string>(3).fill("ast-grep/python/no-comments"),
-      "timers.py": Array<string>(5).fill("ast-grep/python/no-imperative-timers"),
-      "test_skipped.py": Array<string>(8).fill("ast-grep/python/no-flake-workarounds/skipped"),
-      "test_retried.py": Array<string>(2).fill("ast-grep/python/no-flake-workarounds/retried"),
-    },
-    allowed: ["allowed.py"],
-  },
+/** What the fixture `fixtures/rules/<language>/` holds, keyed by its language. */
+interface Fixture {
+  /** The rule ids the scan reports, per file, in the log's order. */
+  readonly found: Record<string, string[]>;
+  /** The file with every allowed form: the scan reports nothing there. */
+  readonly allowed: string;
+  /** Folders the rules skip, such as Go's `vendor/`: the scan reports nothing there either. */
+  readonly skipped?: readonly string[];
+  /** A file with comments, the lines of those of `kind`, and that node kind. */
+  readonly comments: { file: string; lines: number[]; kind: string };
+}
+
+/** `count` times the rule `ast-grep/<language>/<rule>`. */
+function reported(language: string, rule: string, count: number): string[] {
+  return Array<string>(count).fill(`ast-grep/${language}/${rule}`);
+}
+
+const FIXTURES: Record<string, Fixture> = {
   go: {
     found: {
-      "comments.go": Array<string>(3).fill("ast-grep/go/no-comments"),
-      "timers.go": Array<string>(3).fill("ast-grep/go/no-imperative-timers"),
-      "skip_test.go": Array<string>(6).fill("ast-grep/go/no-flake-workarounds"),
+      "comments.go": reported("go", "no-comments", 3),
+      "timers.go": reported("go", "no-imperative-timers", 3),
+      "skip_test.go": reported("go", "no-flake-workarounds", 6),
     },
-    allowed: ["allowed.go", "vendor", "module"],
+    allowed: "allowed.go",
+    skipped: ["vendor", "module"],
+    comments: { file: "comments.go", lines: [1, 5, 8], kind: "comment" },
+  },
+  java: {
+    found: {
+      "RetriedTest.java": reported("java", "no-flake-workarounds/retried", 2),
+      "SkippedTest.java": reported("java", "no-flake-workarounds/skipped", 3),
+      "Comments.java": reported("java", "no-comments", 4),
+      "Timers.java": reported("java", "no-imperative-timers", 5),
+    },
+    allowed: "Allowed.java",
+    comments: { file: "Comments.java", lines: [5, 8], kind: "line_comment" },
+  },
+  python: {
+    found: {
+      "comments.py": reported("python", "no-comments", 3),
+      "timers.py": reported("python", "no-imperative-timers", 5),
+      "test_skipped.py": reported("python", "no-flake-workarounds/skipped", 8),
+      "test_retried.py": reported("python", "no-flake-workarounds/retried", 2),
+    },
+    allowed: "allowed.py",
+    comments: { file: "comments.py", lines: [1, 2, 3], kind: "comment" },
   },
 };
 
@@ -60,7 +88,8 @@ function astGrep(
 
 /** The SARIF log of `ast-grep scan` over `path` in the fixture of `language`, as the ratchet reads it. */
 function scan(config: string, language: string, path = "."): SarifFileResult[] {
-  const run = astGrep(["scan", "-c", config, "--format", "sarif", path], join(FIXTURES, language));
+  const fixture = join(ROOT, "fixtures/rules", language);
+  const run = astGrep(["scan", "-c", config, "--format", "sarif", path], fixture);
   expect(run.status).toBe(0);
   return parseSarifResults(JSON.parse(run.stdout));
 }
@@ -86,12 +115,28 @@ function contractFindings(results: SarifFileResult[]): string[] {
   return [...byRule].flatMap(([id, messages]) => messageFindings(id, messages));
 }
 
+/** Every rule id, sorted: each has a rule file and a rule test. */
+const RULE_IDS = [
+  "go/no-comments",
+  "go/no-flake-workarounds",
+  "go/no-imperative-timers",
+  "java/no-comments",
+  "java/no-flake-workarounds/retried",
+  "java/no-flake-workarounds/skipped",
+  "java/no-imperative-timers",
+  "python/no-comments",
+  "python/no-flake-workarounds/retried",
+  "python/no-flake-workarounds/skipped",
+  "python/no-imperative-timers",
+];
+
 describe("ast-grep rules", () => {
   it("passes and rejects each pattern", () => {
+    expect(ids(RULE_TESTS)).toEqual(RULE_IDS);
     const run = astGrep(["test", "-c", CONFIG, "-t", RULE_TESTS, "--skip-snapshot-tests"]);
-    expect(run.output).toMatch(
-      new RegExp(`test result: ok\\. ${String(ids(RULE_TESTS).length)} passed; 0 failed;`),
-    );
+    for (const id of RULE_IDS) expect(run.output).toContain(`PASS ${id} `);
+    const count = String(RULE_IDS.length);
+    expect(run.output).toMatch(new RegExp(`test result: ok\\. ${count} passed; 0 failed;`));
     expect(run.status).toBe(0);
   });
 
@@ -106,42 +151,36 @@ describe("ast-grep rules", () => {
   });
 
   it("has a rule test for every rule", () => {
-    const ruleIds = ids(join(RULES, "rules"));
-    expect(ruleIds).toEqual([
-      "go/no-comments",
-      "go/no-flake-workarounds",
-      "go/no-imperative-timers",
-      "python/no-comments",
-      "python/no-flake-workarounds/retried",
-      "python/no-flake-workarounds/skipped",
-      "python/no-imperative-timers",
-    ]);
-    expect(ids(RULE_TESTS)).toEqual(ruleIds);
+    expect(ids(join(RULES, "rules"))).toEqual(RULE_IDS);
+    expect(ids(RULE_TESTS)).toEqual(RULE_IDS);
   });
+});
 
-  it.each(Object.entries(EXPECTED))("writes SARIF the ratchet reads: %s", (language, expected) => {
+describe.each(Object.entries(FIXTURES))("ast-grep rules on the %s fixture", (language, fixture) => {
+  it("writes SARIF the ratchet reads", () => {
     const found = Object.fromEntries(
       scan(CONFIG, language).map(({ filePath, messages }) => [
         filePath,
         messages.map((m) => m.ruleId),
       ]),
     );
-    expect(found).toEqual(expected.found);
-    for (const path of expected.allowed) expect(scan(CONFIG, language, path)).toEqual([]);
+    expect(found).toEqual(fixture.found);
+    expect(scan(CONFIG, language, fixture.allowed)).toEqual([]);
+    for (const path of fixture.skipped ?? []) expect(scan(CONFIG, language, path)).toEqual([]);
   });
 
   it("every rule message names its fix", () => {
-    const languages = Object.keys(EXPECTED);
-    expect(languages.flatMap((language) => contractFindings(scan(CONFIG, language)))).toEqual([]);
+    expect(contractFindings(scan(CONFIG, language))).toEqual([]);
     const { config, rules } = copyOfRules();
+    const { file, lines, kind } = fixture.comments;
     writeFileSync(
-      join(rules, "rules/python/fixless.yml"),
-      "id: python/fixless\nlanguage: python\nseverity: warning\nmessage: Comments drift.\nrule:\n  kind: comment\n",
+      join(rules, `rules/${language}/fixless.yml`),
+      `id: ${language}/fixless\nlanguage: ${language}\nseverity: warning\nmessage: Comments drift.\nrule:\n  kind: ${kind}\n`,
     );
-    expect(contractFindings(scan(config, "python", "comments.py"))).toEqual(
-      [1, 2, 3].map(
+    expect(contractFindings(scan(config, language, file))).toEqual(
+      lines.map(
         (line) =>
-          `rule ast-grep/python/fixless: message comments.py:${String(line)} has no ". Fix: <the fix>" part`,
+          `rule ast-grep/${language}/fixless: message ${file}:${String(line)} has no ". Fix: <the fix>" part`,
       ),
     );
   });

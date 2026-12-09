@@ -1,0 +1,36 @@
+id: java/no-flake-workarounds/skipped
+language: java
+severity: warning
+message: >-
+  `@$NAME` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that
+  cannot run on a platform states the condition with a conditional annotation (`@DisabledOnOs`,
+  `@EnabledIfSystemProperty`, `@DisabledIf("<method>")`) or `Assumptions.assumeTrue(<condition>)`;
+  a test that is wrong is deleted, with the reason in the commit message.
+rule:
+  any:
+    - kind: marker_annotation
+    - kind: annotation
+  has:
+    field: name
+    pattern: $NAME
+    any:
+      - regex: "^(org\\.junit\\.jupiter\\.api\\.)?Disabled$"
+      - regex: "^(org\\.junit\\.)?Ignore$"
+---
+id: java/no-flake-workarounds/retried
+language: java
+severity: warning
+message: >-
+  `@$NAME` runs a failing test again until it passes. Fix: find what differs between a passing and
+  a failing run (shared state, order, time, a port) and remove it; then replace `@$NAME` with
+  `@Test`.
+rule:
+  any:
+    - kind: marker_annotation
+    - kind: annotation
+  has:
+    field: name
+    pattern: $NAME
+    any:
+      - regex: "^(org\\.junitpioneer\\.jupiter\\.)?RetryingTest$"
+      - regex: "^(io\\.github\\.artsok\\.)?RepeatedIfExceptionsTest$"
