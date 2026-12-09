@@ -1,0 +1,7 @@
+  `workflowProblems` and `parseValue` in `tools/gate/checks/actions-pinned.mjs`.
+- **Recipe:** hold the carried variables in one state object (`{ block, scalar }`) that every
+  handler takes and returns with its finding (`{ state, problem }`), copied, never mutated; list
+  `[predicate, handler]` pairs in the order of the old arms (`LINE_STATES`), the last one always
+  true, so the loop body is `find`, call, push, assign. For the parser, key one reader per value
+--
+- **Shown in:** #874 (`tools/gate/checks/actions-pinned.mjs`)

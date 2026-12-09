@@ -23,10 +23,6 @@
     "packages/core/src/policy-paths.ts": {
       "complexity": 1
     },
-    "tools/gate/checks/actions-pinned.mjs": {
-      "complexity": 4,
-      "max-depth": 1
-    },
     "tools/gate/checks/agents-md.mjs": {
       "complexity": 1
     },
@@ -82,10 +78,6 @@
     },
     "packages/core/src/policy-paths.ts": {
       "complexity": [11]
-    },
-    "tools/gate/checks/actions-pinned.mjs": {
-      "complexity": [21, 19, 15, 11],
-      "max-depth": [4]
     },
     "tools/gate/checks/agents-md.mjs": {
       "complexity": [17]

@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "issue": 874,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The check's tests pass unchanged, rejecting cases included",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/actions-pinned.test.mjs -t actions-pinned",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/874/P1.txt",
+      "sourceHash": "cfd4b5e02994e3ece688d4b4a8ccbab7c0e4149288cfaded071bca1ee3a70507",
+      "changeHash": "2300f10732cce0ef4c58baef1582829eccbc1078771d26934180aeaead855683"
+    },
+    {
+      "id": "P2",
+      "claim": "An unpinned action in a new workflow is still refused with file, line and fix",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"on: push\\njobs:\\n  a:\\n    runs-on: ubuntu-latest\\n    steps:\\n      - uses: actions/checkout@v4\\n\" > .github/workflows/probe.yml && node tools/gate/checks/actions-pinned.mjs --root .'",
+      "expectExit": 1,
+      "expectOutput": "^\\.github/workflows/probe\\.yml:6: actions/checkout@v4 is not pinned to a commit SHA; pin <owner>/<repo>@<40-hex commit sha> # <tag>$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/874/P2.txt",
+      "sourceHash": "cfd4b5e02994e3ece688d4b4a8ccbab7c0e4149288cfaded071bca1ee3a70507",
+      "changeHash": "2300f10732cce0ef4c58baef1582829eccbc1078771d26934180aeaead855683"
+    },
+    {
+      "id": "P3",
+      "claim": "This repo's workflows still pass",
+      "command": "node tools/gate/checks/actions-pinned.mjs --root .",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/874/P3.txt",
+      "sourceHash": "cfd4b5e02994e3ece688d4b4a8ccbab7c0e4149288cfaded071bca1ee3a70507",
+      "changeHash": "2300f10732cce0ef4c58baef1582829eccbc1078771d26934180aeaead855683"
+    },
+    {
+      "id": "P4",
+      "claim": "The test file is unchanged",
+      "command": "git diff --exit-code origin/main -- tools/gate/checks/actions-pinned.test.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/874/P4.txt",
+      "sourceHash": "cfd4b5e02994e3ece688d4b4a8ccbab7c0e4149288cfaded071bca1ee3a70507",
+      "changeHash": "2300f10732cce0ef4c58baef1582829eccbc1078771d26934180aeaead855683"
+    },
+    {
+      "id": "P5",
+      "claim": "The file is not in the baseline",
+      "command": "jq -e '.counts[\"tools/gate/checks/actions-pinned.mjs\"] == null and .values[\"tools/gate/checks/actions-pinned.mjs\"] == null' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/874/P5.txt",
+      "sourceHash": "cfd4b5e02994e3ece688d4b4a8ccbab7c0e4149288cfaded071bca1ee3a70507",
+      "changeHash": "2300f10732cce0ef4c58baef1582829eccbc1078771d26934180aeaead855683"
+    },
+    {
+      "id": "P6",
+      "claim": "The recipe this change used is recorded next to the file it names",
+      "command": "grep -A4 'actions-pinned\\.mjs' .agents/skills/work-ticket/references/refactoring.md",
+      "expectExit": 0,
+      "expectOutput": "\\*\\*Shown in:\\*\\* #[0-9]+",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/874/P6.txt",
+      "sourceHash": "cfd4b5e02994e3ece688d4b4a8ccbab7c0e4149288cfaded071bca1ee3a70507",
+      "changeHash": "2300f10732cce0ef4c58baef1582829eccbc1078771d26934180aeaead855683"
+    },
+    {
+      "id": "P7",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/874/P7.txt",
+      "sourceHash": "cfd4b5e02994e3ece688d4b4a8ccbab7c0e4149288cfaded071bca1ee3a70507",
+      "changeHash": "2300f10732cce0ef4c58baef1582829eccbc1078771d26934180aeaead855683"
+    }
+  ]
+}
