@@ -309,15 +309,20 @@ describe("aletha task store", () => {
     },
   );
 
-  it("store: a task file that cannot be read is named, not a crash", SLOW, () => {
-    const repo = localRepo();
-    fileTwo(repo);
-    chmodSync(join(repo.tasks, "1.md"), 0o000);
-    const result = task(repo, "list");
-    chmodSync(join(repo.tasks, "1.md"), 0o644);
-    expect(result).toMatchObject({ status: 1, stdout: "" });
-    expect(result.stderr).toMatch(/^task: .*\/1\.md: cannot be read: EACCES/);
-  });
+  // Root ignores file modes, so the file would stay readable there.
+  it.skipIf(process.getuid?.() === 0)(
+    "store: a task file that cannot be read is named, not a crash",
+    SLOW,
+    () => {
+      const repo = localRepo();
+      fileTwo(repo);
+      chmodSync(join(repo.tasks, "1.md"), 0o000);
+      const result = task(repo, "list");
+      chmodSync(join(repo.tasks, "1.md"), 0o644);
+      expect(result).toMatchObject({ status: 1, stdout: "" });
+      expect(result.stderr).toMatch(/^task: .*\/1\.md: cannot be read: EACCES/);
+    },
+  );
 
   it(
     "store: every command refuses a stray entry, a record that does not parse and a half-written task",

@@ -246,16 +246,21 @@ function driveRefusals({ run, tree, tasks, folder, home }) {
     }
     rmSync(join(tasks, name));
   }
-  chmodSync(join(tasks, "1.md"), 0o000);
-  for (const args of commands) {
-    run({
-      label: `a task file that cannot be read is refused (${args[0]})`,
-      args,
-      exit: 1,
-      includes: [`task: ${join(tasks, "1.md")}: cannot be read: EACCES`],
-    });
+  // Root ignores file modes, so as root the file stays readable and the case says nothing.
+  if (process.getuid?.() === 0)
+    console.log("## a task file that cannot be read: skipped as root\n");
+  else {
+    chmodSync(join(tasks, "1.md"), 0o000);
+    for (const args of commands) {
+      run({
+        label: `a task file that cannot be read is refused (${args[0]})`,
+        args,
+        exit: 1,
+        includes: [`task: ${join(tasks, "1.md")}: cannot be read: EACCES`],
+      });
+    }
+    chmodSync(join(tasks, "1.md"), 0o644);
   }
-  chmodSync(join(tasks, "1.md"), 0o644);
   expectFiles(tasks, ["1.json", "1.md", "2.json", "2.md"]);
   const record1 = readFileSync(join(tasks, "1.json"), "utf8");
   writeFileSync(join(tasks, "1.json"), record1.replace('"Backlog"', '"Blocked"'));
