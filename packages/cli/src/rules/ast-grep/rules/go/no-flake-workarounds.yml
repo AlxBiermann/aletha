@@ -1,0 +1,48 @@
+id: go/no-flake-workarounds
+language: go
+severity: warning
+message: >-
+  `$CALL` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that
+  cannot run on a platform states the condition with `if <condition> { t.Skip(…) }`; a test that is
+  wrong is deleted, with the reason in the commit message.
+utils:
+  function:
+    any:
+      - kind: function_declaration
+      - kind: method_declaration
+      - kind: func_literal
+  testing-type:
+    any:
+      - kind: pointer_type
+        has:
+          kind: qualified_type
+          all:
+            - has: { field: package, regex: "^testing$" }
+            - has: { field: name, regex: "^[TBF]$" }
+      - kind: qualified_type
+        all:
+          - has: { field: package, regex: "^testing$" }
+          - has: { field: name, regex: "^TB$" }
+  test-function:
+    matches: function
+    has:
+      field: parameters
+      has:
+        kind: parameter_declaration
+        has: { field: type, matches: testing-type }
+rule:
+  kind: call_expression
+  has:
+    field: function
+    kind: selector_expression
+    pattern: $CALL
+    has: { field: field, regex: "^(Skip|Skipf|SkipNow)$" }
+  inside:
+    stopBy: end
+    matches: test-function
+  not:
+    inside:
+      stopBy: { matches: function }
+      kind: if_statement
+      not:
+        has: { field: condition, kind: "true" }

@@ -1,0 +1,16 @@
+id: go/no-comments
+language: go
+severity: warning
+message: >-
+  Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted
+  function, a type, or a test that pins the behaviour); put a tool setting in the tool's config
+  (`.golangci.yml`, `go.mod`); record the reason for a decision in the commit message or the
+  architecture doc.
+rule:
+  kind: comment
+  not:
+    any:
+      - regex: "^//go:[a-z]"
+      - regex: "^//line "
+      - regex: "^//export [A-Za-z_]"
+      - regex: "^// Code generated .* DO NOT EDIT\\.$"

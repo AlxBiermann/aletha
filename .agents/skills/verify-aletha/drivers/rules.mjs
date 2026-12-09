@@ -3,11 +3,12 @@ import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import { DriveFailure, ROOT, expectRun, makeTempDir, withFixtures } from "../scripts/drive.mjs";
 
-export const fixtures = ["rules/python"];
+export const fixtures = ["rules/python", "rules/go"];
 
 /** The workspace's pinned ast-grep: nothing is downloaded. */
 const AST_GREP = join(ROOT, "node_modules/.bin/ast-grep");
 const TIMERS = "ast-grep/python/no-imperative-timers";
+const GO_TIMERS = "ast-grep/go/no-imperative-timers";
 
 /** Fails the drive unless the baseline in `dir` counts `rule` in `file`; prints the check. */
 function expectBaselined(dir, file, rule) {
@@ -19,14 +20,14 @@ function expectBaselined(dir, file, rule) {
 
 const RULES = ["rules", "--out", "rules.sarif", "--ast-grep", AST_GREP];
 
-/** `rules` and `ratchet update --init` on the fixture copy `dir`. */
-function baseline(dir) {
+/** `rules` and `ratchet update --init` on the fixture copy `dir`; `summary` is the count line's. */
+function baseline(dir, language = "Python", summary = "18 finding(s) in 4 file(s)") {
   expectRun({
-    label: "rules writes the log of the Python fixture",
+    label: `rules writes the log of the ${language} fixture`,
     args: RULES,
     cwd: dir,
     exit: 0,
-    includes: ["rules: 18 finding(s) in 4 file(s): rules.sarif\n"],
+    includes: [`rules: ${summary}: rules.sarif\n`],
   });
   expectRun({
     label: "ratchet update --init takes the log as its baseline",
@@ -91,10 +92,46 @@ function driveFailure(dir) {
   console.log("## no failed.sarif\nok\n");
 }
 
+/** Go: a new `time.Sleep` fails the ratchet, and so does one hidden by `// ast-grep-ignore`. */
+function driveGo(dir) {
+  baseline(dir, "Go", "12 finding(s) in 3 file(s)");
+  expectBaselined(dir, "timers.go", GO_TIMERS);
+  appendFileSync(join(dir, "timers.go"), "\nfunc waitMore() { time.Sleep(time.Second) }\n");
+  console.log("## func waitMore() { time.Sleep(time.Second) } appended to timers.go\nok\n");
+  expectRun({ label: "rules again", args: RULES, cwd: dir, exit: 0, includes: ["rules: 13 "] });
+  expectRun({
+    label: "ratchet check refuses the new Go timer, naming its file and rule",
+    args: ["ratchet", "check", "--sarif", "rules.sarif"],
+    cwd: dir,
+    exit: 1,
+    includes: [`timers.go: ${GO_TIMERS} 4 > 3 allowed`],
+  });
+  appendFileSync(
+    join(dir, "timers.go"),
+    "\nfunc waitHidden() { time.Sleep(1) } // ast-grep-ignore\n",
+  );
+  console.log("## a time.Sleep with // ast-grep-ignore appended to timers.go\nok\n");
+  expectRun({
+    label: "rules again counts the Go suppression, not the hidden timer",
+    args: RULES,
+    cwd: dir,
+    exit: 0,
+    includes: ["rules: 14 finding(s) in 3 file(s): rules.sarif\n"],
+  });
+  expectRun({
+    label: "ratchet check refuses the Go suppression, naming its file and rule",
+    args: ["ratchet", "check", "--sarif", "rules.sarif"],
+    cwd: dir,
+    exit: 1,
+    includes: ["timers.go: ast-grep/suppression 1 > 0 allowed", "ratchet check failed: 2 count(s)"],
+  });
+}
+
 export default function drive() {
-  withFixtures(["rules/python", "rules/python"], (dir, other) => {
+  withFixtures(["rules/python", "rules/python", "rules/go"], (dir, other, go) => {
     driveRatchet(dir);
     driveFailure(dir);
     driveSuppression(other);
+    driveGo(go);
   });
 }

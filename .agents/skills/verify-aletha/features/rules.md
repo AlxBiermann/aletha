@@ -10,7 +10,7 @@ status: verified
 ## Sub-features
 
 - `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]` runs Aletha's own rules for
-  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`, Python so far) over the root
+  languages other than JavaScript (`packages/cli/src/rules/ast-grep/`, Python and Go) over the root
   with `ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <ignore and glob options> .`, the
   root (default: the working directory) as the scan's working directory, so the log's paths are
   relative to it. On exit 0 with a log `parseSarifResults` reads it writes the log to `--out`
@@ -45,6 +45,13 @@ status: verified
   reads (`rules: ast-grep wrote no SARIF the ratchet reads:` and the reader's lines); `--root` is
   no folder; the build carries no `ast-grep/sgconfig.yml` next to the module, as the bundle in
   `tools/vendor/` (`rules: no rules at <dir>: this build of aletha does not carry them; …`).
+- Go (`rules/go/`, files `.go`): `ast-grep/go/no-comments` (every comment, `//nolint` included,
+  except `//go:<name>`, `//line `, cgo's `//export <name>` and `// Code generated … DO NOT EDIT.`),
+  `ast-grep/go/no-imperative-timers` (`time.Sleep`, also through `import t "time"` and
+  `import . "time"`; `select` with `time.After` and `context.WithTimeout` pass) and
+  `ast-grep/go/no-flake-workarounds` (`Skip`, `Skipf`, `SkipNow` in a function with a
+  `*testing.T|B|F` or `testing.TB` parameter, unless inside an `if` whose condition is not `true`).
+  The Go fixture `fixtures/rules/go/` gives `rules: 12 finding(s) in 3 file(s)`.
 
 ## How to get to it (user POV)
 
@@ -71,6 +78,13 @@ that exits 2 gives exit 1, its stderr, and no `--out` file. In the second, after
 `time.sleep(1)  # ast-grep-ignore` is appended, `rules` reports 19 findings and `ratchet check`
 exits 1 with `timers.py: ast-grep/suppression 1 > 0 allowed`.
 
+On a temp copy of `fixtures/rules/go/`: `rules` prints `rules: 12 finding(s) in 3 file(s)`, the
+baseline counts `ast-grep/go/no-imperative-timers` in `timers.go`; after
+`func waitMore() { time.Sleep(time.Second) }` is appended, `ratchet check` exits 1 with
+`timers.go: ast-grep/go/no-imperative-timers 4 > 3 allowed`; after a `time.Sleep(1)` with a
+trailing `// ast-grep-ignore` is appended, `rules` reports 14 findings and `ratchet check` exits 1
+with `timers.go: ast-grep/suppression 1 > 0 allowed` as well.
+
 ## Gotchas
 
 - The default `npx` line needs the network on the first run and Node 24; the driver and the tests
@@ -83,3 +97,6 @@ exits 1 with `timers.py: ast-grep/suppression 1 > 0 allowed`.
   `ratchet check` names it as a new rule next to the count.
 - `--out` is relative to the working directory, `--root` names only the scanned folder: from the
   repository root both read the same.
+- Go: the plain pattern `time.Sleep($$$)` matches nothing in ast-grep 0.51.3 (a Go snippet parses
+  as no call without a function around it), so the Go rules match node kinds (`call_expression`,
+  `selector_expression`) instead of code patterns.

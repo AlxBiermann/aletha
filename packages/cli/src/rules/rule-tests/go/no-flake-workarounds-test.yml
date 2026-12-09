@@ -1,0 +1,112 @@
+id: go/no-flake-workarounds
+valid:
+  - |
+    package a
+
+    import (
+    	"runtime"
+    	"testing"
+    )
+
+    func TestA(t *testing.T) {
+    	if runtime.GOOS == "windows" {
+    		t.Skip("posix only")
+    	}
+    }
+  - |
+    package a
+
+    import "testing"
+
+    func TestA(t *testing.T) {
+    	if testing.Short() {
+    		t.SkipNow()
+    	} else {
+    		t.Log("long")
+    	}
+    }
+  - |
+    package a
+
+    import "bufio"
+
+    func f(r *bufio.Reader) { r.Skip(1) }
+  - |
+    package a
+
+    import "testing"
+
+    func helper(tb testing.TB, ok bool) {
+    	if !ok {
+    		tb.Skipf("needs %s", "x")
+    	}
+    }
+invalid:
+  - |
+    package a
+
+    import "testing"
+
+    func TestA(t *testing.T) { t.Skip("later") }
+  - |
+    package a
+
+    import "testing"
+
+    func TestA(t *testing.T) { t.Skipf("later %d", 1) }
+  - |
+    package a
+
+    import "testing"
+
+    func BenchmarkA(b *testing.B) { b.SkipNow() }
+  - |
+    package a
+
+    import "testing"
+
+    func FuzzA(f *testing.F) { f.Skip() }
+  - |
+    package a
+
+    import "testing"
+
+    func helper(tb testing.TB) { tb.Skip() }
+  - |
+    package a
+
+    import "testing"
+
+    func TestA(t *testing.T) {
+    	if true {
+    		t.Skip("later")
+    	}
+    }
+  - |
+    package a
+
+    import "testing"
+
+    func TestA(t *testing.T) {
+    	t.Run("sub", func(t *testing.T) {
+    		t.Skip("later")
+    	})
+    }
+  - |
+    package a
+
+    import "testing"
+
+    func TestA(t *testing.T) {
+    	if ok {
+    		t.Run("sub", func(t *testing.T) {
+    			t.Skip("later")
+    		})
+    	}
+    }
+  - |
+    package a
+
+    import "testing"
+
+    func (s *suite) TestA(x int, t *testing.T) { t.Skip() }
