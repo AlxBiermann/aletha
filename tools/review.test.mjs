@@ -477,6 +477,14 @@ describe("branch change key", () => {
     expect(recordedKeys(root, 7)).toEqual([current]);
   });
 
+  it("recordedKeys throws on a stray at an unkeyed root instead of dropping the runs' keys", () => {
+    recordReview(HASH);
+    write(".aletha/evidence/.DS_Store", "");
+    expect(() => recordedKeys(root, 7)).toThrow(
+      "the evidence bundle of #7 is invalid: .aletha/evidence/.DS_Store: unexpected file; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm .aletha/evidence/.DS_Store\n",
+    );
+  });
+
   it("keeps a change-key record current after main changes another part of a shared file", () => {
     edit("a.mjs", 20, "export const v20 = 'branch';");
     commit("branch");

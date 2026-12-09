@@ -275,6 +275,19 @@ describe("qualifies: approved and armed by the code owner", () => {
     expect(behindVerdict(w, "agent/12-probe", head).reason).toBe("behind main: would update");
   });
 
+  it("BEHIND, the review holds its key but the bundle at its head is no JSON: its agent re-ships (real git)", () => {
+    const w = world();
+    w.branch("agent/12-probe", { "a.txt": lineOne("ONE") });
+    const key = w.keyOf("agent/12-probe");
+    const head = w.branch("agent/12-probe", {
+      "a.txt": lineOne("ONE"),
+      ".aletha/evidence/12/evidence.json": "{",
+      ".aletha/evidence/12/review.json": JSON.stringify({ changedHash: key }),
+    });
+    w.moveMain("a.txt", lineAt(9, "TEN"));
+    expect(behindVerdict(w, "agent/12-probe", head).action).toBe("agent");
+  });
+
   it("BEHIND, but a record at its head holds another key: its agent re-ships (real git)", () => {
     const w = world();
     const head = w.branch("agent/12-probe", {

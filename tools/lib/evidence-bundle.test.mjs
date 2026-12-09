@@ -5,10 +5,11 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   bundleDir,
@@ -220,6 +221,79 @@ describe("evidence bundle folder", () => {
     expect(readBundle(root, 7).errors).toEqual([
       `${bundleDir(7)}notes.md: unexpected file; a bundle folder holds only evidence.json, review.json, criteria.json, summary.md, usage.jsonl and the P<n>.txt transcripts of its runs`,
     ]);
+  });
+});
+
+describe("unkeyed roots", () => {
+  const EVIDENCE = ".aletha/evidence/ holds only the ticket folders <N>/, each a directory";
+  const RECEIPTS =
+    ".delos/receipts/ holds only the Delos receipts <N>.json and <N>.bundle.json, each a regular file";
+  let root;
+
+  /** A temp repo with `files` (repo-relative path to content) and `links` (path to target). */
+  function tree(files, links = {}) {
+    root = mkdtempSync(join(tmpdir(), "aletha-unkeyed-"));
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), content);
+    }
+    for (const [path, target] of Object.entries(links)) symlinkSync(target, join(root, path));
+  }
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it("unkeyed root: accepts ticket folders and the receipt pairs Delos writes", () => {
+    tree({
+      [bundlePath(7)]: JSON.stringify(bundle()),
+      [transcriptPath(7, "P1")]: "ok\n",
+      ".aletha/evidence/12/summary.md": "## Summary\n",
+      ".delos/receipts/1.json": "{}\n",
+      ".delos/receipts/1.bundle.json": "{}\n",
+    });
+    expect(readBundle(root, 7)).toEqual({ bundle: bundle(), errors: [] });
+  });
+
+  it("unkeyed root: refuses every stray entry by name before the bundle's own errors", () => {
+    tree(
+      {
+        [bundlePath(7)]: JSON.stringify(bundle()),
+        ".aletha/evidence/.DS_Store": "",
+        ".aletha/evidence/media/a.png": "png",
+        ".aletha/evidence/it's.md": "x",
+        ".delos/receipts/1.json/x": "{}\n",
+        ".delos/receipts/evil.mjs": "export default 1;\n",
+      },
+      { ".aletha/evidence/08": "7", ".delos/receipts/2.json": "1.json" },
+    );
+    expect(readBundle(root, 7)).toEqual({
+      bundle: null,
+      errors: [
+        `.aletha/evidence/.DS_Store: unexpected file; ${EVIDENCE}. Fix: remove it: rm .aletha/evidence/.DS_Store`,
+        `.aletha/evidence/08: unexpected entry; ${EVIDENCE}. Fix: remove it: rm .aletha/evidence/08`,
+        `.aletha/evidence/it's.md: unexpected file; ${EVIDENCE}. Fix: remove it: rm '.aletha/evidence/it'\\''s.md'`,
+        `.aletha/evidence/media: unexpected directory; ${EVIDENCE}. Fix: remove it: rm -r .aletha/evidence/media`,
+        `.delos/receipts/1.json: unexpected directory; ${RECEIPTS}. Fix: remove it: rm -r .delos/receipts/1.json`,
+        `.delos/receipts/2.json: unexpected entry; ${RECEIPTS}. Fix: remove it: rm .delos/receipts/2.json`,
+        `.delos/receipts/evil.mjs: unexpected file; ${RECEIPTS}. Fix: remove it: rm .delos/receipts/evil.mjs`,
+        `${bundlePath(7)}: P1: transcript ${transcriptPath(7, "P1")} is missing`,
+      ],
+    });
+  });
+
+  it("unkeyed root: refuses a stray and a root that is no directory without a bundle", () => {
+    tree(
+      { ".aletha/evidence/notes.md": "x", "elsewhere/1.json": "{}\n", ".delos/.keep": "" },
+      {
+        ".delos/receipts": "../elsewhere",
+      },
+    );
+    expect(readBundle(root, 7)).toEqual({
+      bundle: null,
+      errors: [
+        `.aletha/evidence/notes.md: unexpected file; ${EVIDENCE}. Fix: remove it: rm .aletha/evidence/notes.md`,
+        `.delos/receipts: no directory; ${RECEIPTS}. Fix: remove it: rm .delos/receipts`,
+      ],
+    });
   });
 });
 
