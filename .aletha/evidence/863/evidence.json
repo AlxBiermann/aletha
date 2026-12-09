@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 863,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Stop and pre-push lines round-trip; a line off the schema (unknown key, green stop with red checks, pre-push line without red checks, no JSON) is refused with its line number",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/evidence-rounds.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/863/P1.txt",
+      "sourceHash": "4afbe6f4c8998ae0c3239d9eb06dc1fdc3505e7de8b589aaa90c3f5cc1cdb664",
+      "changeHash": "49f06574390ecc110b3760c17fb642b6ba815b00f195c452c12aadc679c43784"
+    },
+    {
+      "id": "P2",
+      "claim": "readBundle accepts a bundle folder with a valid rounds.jsonl and refuses one with a broken rounds.jsonl",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/evidence.test.ts -t rounds",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/863/P2.txt",
+      "sourceHash": "4afbe6f4c8998ae0c3239d9eb06dc1fdc3505e7de8b589aaa90c3f5cc1cdb664",
+      "changeHash": "49f06574390ecc110b3760c17fb642b6ba815b00f195c452c12aadc679c43784"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/863/P3.txt",
+      "sourceHash": "4afbe6f4c8998ae0c3239d9eb06dc1fdc3505e7de8b589aaa90c3f5cc1cdb664",
+      "changeHash": "49f06574390ecc110b3760c17fb642b6ba815b00f195c452c12aadc679c43784"
+    }
+  ]
+}
