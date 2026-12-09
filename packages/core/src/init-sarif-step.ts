@@ -17,13 +17,16 @@ const SARIF_PHASES = ["static", "exec"] as const;
  * whatever it found, and non-zero when it did not (no pipe that drops the tool's exit); `phase` is
  * `static` when the tool runs no code of the repository, `exec` when it compiles or loads it;
  * `admission` lists the files whose change on a branch admits the tool's new rules (its config,
- * the file pinning its version), each protected by `INITIAL_PROTECTED_PATHS`.
+ * the file pinning its version), each protected by `INITIAL_PROTECTED_PATHS`; `install`, when
+ * given, says how the repository adds the tool, after "`<id>` with" (`\`uv add --dev ruff\``),
+ * and the ratchet row's `fix` names it.
  */
 export interface SarifStep {
   readonly id: string;
   readonly run: string;
   readonly phase: (typeof SARIF_PHASES)[number];
   readonly admission: readonly string[];
+  readonly install?: string;
 }
 
 /** The folder a SARIF step's logs go to, deleted and created anew before each run of the step. */

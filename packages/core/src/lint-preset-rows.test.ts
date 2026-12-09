@@ -18,26 +18,32 @@ describe("LINT_PRESET_ROWS", () => {
         run: `uv run --no-sync ruff ${RUFF_ARGS}`,
         phase: "static",
         admission: ["pyproject.toml", "uv.lock"],
+        install: "`uv add --dev ruff`",
       },
       poetry: {
         id: "ruff",
         run: `poetry run ruff ${RUFF_ARGS}`,
         phase: "static",
         admission: ["pyproject.toml", "poetry.lock"],
+        install: "`poetry add --group dev ruff`",
       },
       pip: {
         id: "ruff",
         run: `python -I -m ruff ${RUFF_ARGS}`,
         phase: "static",
         admission: ["pyproject.toml", "requirements.txt"],
+        // pip resolves the newest ruff on every install unless requirements.txt pins it
+        install:
+          "a pinned line `ruff==<version>` in requirements.txt, then `python -I -m pip install -r requirements.txt`",
       },
     });
-    // The planner takes each step and admits new rules on a change to its paths, all protected.
-    const admits = Object.values(steps).map((step) => {
+    // The planner takes each step and, without ESLint, admits new rules on a change to its paths
+    // alone, all protected.
+    const rows = Object.values(steps).map((step) => {
       const { check } = ratchetCommands({ cli: "npx aletha", sarifSteps: step ? [step] : [] });
-      return check?.slice(check.indexOf(".aletha/ratchet "));
+      return check?.split(" --admit-new-rules-if-changed ")[1];
     });
-    expect(admits).toEqual([
+    expect(rows).toEqual([
       ".aletha/ratchet pyproject.toml uv.lock",
       ".aletha/ratchet pyproject.toml poetry.lock",
       ".aletha/ratchet pyproject.toml requirements.txt",
@@ -56,6 +62,9 @@ describe("LINT_PRESET_ROWS", () => {
     expect(LINT_CONFIG_PATHS).toEqual([".aletha/ratchet/ruff.toml"]);
     const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
     expect(settings).toEqual([
+      // an unprotected .gitignore or .ignore line must not hide a tracked file
+      "respect-gitignore = false",
+      "",
       "[lint]",
       // complexity, max-params, max-lines-per-function (as statements), max-depth: nothing else
       'select = ["C901", "PLR0913", "PLR0915", "PLR1702"]',

@@ -31,9 +31,10 @@ function quote(word: string): string {
 
 /** What the user installs for the ratchet: ESLint and the plugin with `package.json`, each preset's linter. */
 function linterInstalls({ javascript }: InitInputs, presets: readonly LintPreset[]): string[] {
-  if (javascript === null) return presets.map(({ install }) => install);
+  const linters = presets.map(({ step }) => `${step.id} with ${step.install}`);
+  if (javascript === null) return linters;
   const packages = ["eslint", PLUGIN, ...(javascript.typescript ? ["typescript-eslint"] : [])];
-  return [`${packages.join(", ")} as dev dependencies`, ...presets.map(({ install }) => install)];
+  return [`${packages.join(", ")} as dev dependencies`, ...linters];
 }
 
 /**

@@ -219,11 +219,15 @@ function ratchetInput(eslint: string | undefined, steps: readonly SarifStep[]): 
   };
 }
 
-/** `ADMISSION_PATHS`, then with any step `.aletha/ratchet` and each step's paths: each once. */
-function admissionPaths(steps: readonly SarifStep[]): readonly string[] {
-  if (steps.length === 0) return ADMISSION_PATHS;
+/**
+ * With ESLint `ADMISSION_PATHS`, then with any step `.aletha/ratchet` and each step's paths, each
+ * once: a root without ESLint admits nothing on its npm files.
+ */
+function admissionPaths(eslint: boolean, steps: readonly SarifStep[]): readonly string[] {
+  const npm = eslint ? ADMISSION_PATHS : [];
+  if (steps.length === 0) return npm;
   const paths = steps.flatMap(({ admission }) => admission);
-  return [...new Set([...ADMISSION_PATHS, RATCHET_CONFIG_FOLDER, ...paths])];
+  return [...new Set([...npm, RATCHET_CONFIG_FOLDER, ...paths])];
 }
 
 /** The issue of a step's `id` at `key`: blank, multi-line, not kebab-case, or one of `ids`. */
@@ -283,7 +287,8 @@ export function ratchetCommands(lines: RatchetCommandLines): RatchetCommands {
   const steps = checkedSteps(lines);
   const eslint = lines.eslint?.trim();
   const ratchet = `${lines.cli.trim()} ratchet`;
-  const admission = `--admit-new-rules-if-changed ${admissionPaths(steps).join(" ")}`;
+  const admitted = admissionPaths(eslint !== undefined, steps);
+  const admission = `--admit-new-rules-if-changed ${admitted.join(" ")}`;
   const check = ({ run, reports }: RatchetInput) =>
     `${run} && ${ratchet} check ${reports} --base ${DEFAULT_BASE} ${admission}`;
   const statics = steps.filter(({ phase }) => phase === "static");
@@ -346,9 +351,17 @@ function builtinChecks(cli: string): InitialGateCheck[] {
   ];
 }
 
+/** How the tools of `steps` that name an `install` are added, as ` (<id> with <install>)`; or "". */
+function installHint(steps: readonly SarifStep[]): string {
+  const named = steps.flatMap(({ id, install }) =>
+    install === undefined ? [] : [`${id} with ${install}`],
+  );
+  return named.length === 0 ? "" : ` (${named.join("; ")})`;
+}
+
 /**
  * The `fix` of a ratchet row over ESLint (when `eslint`) and `steps`: what to repair when a tool
- * did not run, and the three baseline commands of `commands`.
+ * did not run, with each step's `install`, and the three baseline commands of `commands`.
  */
 function ratchetFix(
   eslint: boolean,
@@ -365,7 +378,7 @@ function ratchetFix(
     ...(steps.length === 0
       ? []
       : [
-          `a SARIF step (${ids}) failed or wrote no log into its .aletha/.cache/ratchet-<id>/, which the ratchet names as a missing file: run it alone, install its tool and repair its config`,
+          `a SARIF step (${ids}) failed or wrote no log into its .aletha/.cache/ratchet-<id>/, which the ratchet names as a missing file: run it alone, install its tool${installHint(steps)} and repair its config`,
         ]),
   ];
   const upgraded = [

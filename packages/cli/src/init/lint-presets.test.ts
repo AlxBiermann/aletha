@@ -15,11 +15,13 @@ import { runCli } from "../testing/index.ts";
 
 /**
  * The logs ruff 0.17.6 wrote with the preset's config for `probe.py` (`base.sarif`) and for
- * `probe-grown.py` in its place (`grown.sarif`), run in `PROBE` as the step runs it:
+ * `probe-grown.py` in its place (`grown.sarif`), run in `PROBE`, a git repository whose
+ * `.gitignore` and `.ignore` each held the line `probe.py`, as the step runs it:
  * `ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif
- * --output-file <log> --exit-zero .`, then laid out by Prettier (the JSON is unchanged). Ruff
- * writes absolute `file:` URIs, so each test moves them from `PROBE` to its own folder, where the
- * ratchet reads them as repository paths.
+ * --output-file <log> --exit-zero .`, then laid out by Prettier (the JSON is unchanged). That the
+ * logs hold the findings shows `respect-gitignore = false` at work: ruff left the ignored file in.
+ * Ruff writes absolute `file:` URIs, so each test moves them from `PROBE` to its own folder, where
+ * the ratchet reads them as repository paths.
  */
 const FIXTURES = resolve(import.meta.dirname, "../../../../fixtures/sarif/ruff");
 const PROBE = "file:///private/tmp/aletha-ruff-probe/";
@@ -49,7 +51,7 @@ function ratchet(cwd: string, ...args: string[]) {
 }
 
 describe("the ruff preset in the ratchet", () => {
-  it("judges the log ruff writes for the preset: four rules counted, one more finding red", () => {
+  it("judges the log ruff writes for the preset: four rules counted in a file .gitignore and .ignore list, one more finding red", () => {
     expect(readFileSync(join(FIXTURES, "ruff.toml"), "utf8")).toBe(
       LINT_PRESET_ROWS.uv?.config.text,
     );

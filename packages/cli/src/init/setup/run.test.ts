@@ -860,6 +860,7 @@ describe("aletha init on a root with a lint preset", () => {
     const row = runRows(dir).find((check) => check.id === "ratchet");
     expect(row).toMatchObject({ id: "ratchet", run: commands.check, phase: "static" });
     expect(row?.edit).toBeUndefined();
+    expect(row?.fix).toContain("install its tool (ruff with `uv add --dev ruff`) and repair");
     expect(row?.run).toContain(
       "( uv run --no-sync ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file .aletha/.cache/ratchet-ruff/ruff.sarif --exit-zero . )",
     );
@@ -869,7 +870,7 @@ describe("aletha init on a root with a lint preset", () => {
     const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
     expect(protectedFiles([".aletha/ratchet/ruff.toml"], policy.protectedPaths)).toHaveLength(1);
     expect(steps(result.out)).toContain(
-      `1. Install ruff as a dev dependency (\`uv add --dev ruff\`) (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n   ${commands.init}\n`,
+      `1. Install ruff with \`uv add --dev ruff\` (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n   ${commands.init}\n`,
     );
     expect(steps(result.out)).toContain(
       "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red",
@@ -908,7 +909,7 @@ describe("aletha init on a root with a lint preset", () => {
     );
     expect(ratchets[0]?.edit).toContain("ratchet check --files");
     expect(steps(result.out)).toContain(
-      "1. Install eslint, eslint-plugin-aletha as dev dependencies and ruff as a dev dependency (`uv add --dev ruff`) (init changes no manifest)",
+      "1. Install eslint, eslint-plugin-aletha as dev dependencies and ruff with `uv add --dev ruff` (init changes no manifest)",
     );
     expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.update}\``);
   });
