@@ -542,7 +542,7 @@ describe("the rendered workflow with every toolchain row", () => {
     }
   });
 
-  it("hands no toolchain step a token: setup-php gets an empty github-token and COMPOSER_PROJECT_DIR as its only env", () => {
+  it("hands no toolchain step a token: setup-php gets an empty github-token and COMPOSER_PROJECT_DIR as its only env, the gate step where uv and Poetry installed", () => {
     for (const text of TOOLED) {
       const steps = job(text, "judge").steps;
       const php = steps.filter((step) => step.uses?.startsWith("shivammathur/setup-php@"));
@@ -551,7 +551,16 @@ describe("the rendered workflow with every toolchain row", () => {
       // `~/.composer/auth.json` for every later step; an empty input keeps the token out.
       expect(php[0]?.with).toEqual({ coverage: "none", "github-token": "" });
       expect(php[0]?.env).toEqual({ COMPOSER_PROJECT_DIR: "pr" });
-      for (const step of steps.filter((each) => !php.includes(each))) {
+      // The gate step learns where the uv and Poetry installs put their environments, no more.
+      const gate = steps.filter((step) => step.name === "Gate, static phase");
+      expect(gate).toHaveLength(1);
+      expect(gate[0]?.env).toEqual({
+        UV_PROJECT_ENVIRONMENT: "${{ runner.temp }}/aletha-uv-venv",
+        POETRY_VIRTUALENVS_CREATE: "true",
+        POETRY_VIRTUALENVS_IN_PROJECT: "false",
+        POETRY_VIRTUALENVS_PATH: "${{ runner.temp }}/aletha-poetry-venvs",
+      });
+      for (const step of steps.filter((each) => !php.includes(each) && !gate.includes(each))) {
         expect(step.env).toBeUndefined();
         expect(Object.keys(step.with ?? {})).not.toContain("token");
         expect(Object.keys(step.with ?? {})).not.toContain("github-token");

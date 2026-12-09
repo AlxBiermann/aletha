@@ -143,6 +143,15 @@ const SETUP_UV =
 const UV_SYNC =
   "      - name: Install pr/ (uv)\n        working-directory: pr\n" +
   '        run: UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/aletha-uv-venv" uv sync --locked --no-install-workspace --no-build\n';
+// The gate step gets the same values as the install: a static row's `uv run --no-sync` or
+// `poetry run` in `pr/` reaches the environment there (without them uv makes an empty `pr/.venv`).
+// Roots without uv or Poetry get no `env:` on the gate step.
+const UV_GATE_ENV =
+  "        env:\n          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/aletha-uv-venv\n";
+const POETRY_GATE_ENV =
+  "        env:\n          POETRY_VIRTUALENVS_CREATE: true\n" +
+  "          POETRY_VIRTUALENVS_IN_PROJECT: false\n" +
+  "          POETRY_VIRTUALENVS_PATH: ${{ runner.temp }}/aletha-poetry-venvs\n";
 
 // Python in `judge`, from `pr/.python-version` only (else 3.x: setup-python would fall back to the
 // runner's system Python), then Poetry's binary-only install into an environment outside `pr/`
@@ -175,35 +184,53 @@ function drivePython(dir) {
   writeFileSync(join(planted, ".venv", "pyvenv.cfg"), "home = /usr/bin\n");
   writeFileSync(join(planted, ".venv", "bin", "python"), "#!/bin/sh\n");
   const cases = [
-    [copyFixture("gate-workflow/uv"), "a uv root syncs uv.lock", SETUP_UV, UV_SYNC],
-    [planted, "a uv root with a committed .venv sets up uv outside pr/", SETUP_UV, UV_SYNC],
+    [
+      copyFixture("gate-workflow/uv"),
+      "a uv root syncs uv.lock and points the gate step at that environment",
+      SETUP_UV,
+      UV_SYNC,
+      UV_GATE_ENV,
+    ],
+    [
+      planted,
+      "a uv root with a committed .venv sets up uv outside pr/",
+      SETUP_UV,
+      UV_SYNC,
+      UV_GATE_ENV,
+    ],
     [
       poetry,
-      "a Poetry root takes .python-version and installs binaries only",
+      "a Poetry root takes .python-version, installs binaries only and points the gate step at that environment",
       setupPython("python-version-file: pr/.python-version"),
       POETRY_INSTALL,
+      POETRY_GATE_ENV,
     ],
     [
       copyFixture("gate-workflow/pip"),
       "a pip root takes .python-version and installs requirements.txt binaries only",
       setupPython("python-version-file: pr/.python-version"),
       PIP_INSTALL,
+      "",
     ],
     [
       bare,
       "a pyproject.toml alone takes 3.x and installs nothing",
       setupPython("python-version: 3.x"),
       "",
+      "",
     ],
   ];
-  for (const [root, what, setup, install] of cases) {
+  for (const [root, what, setup, install, gateEnv] of cases) {
     const args = ["gate", "workflow", "--cli", CLI, "--install", INSTALL, "--root", root];
     expectRun({
       label: `--root: ${what}, after its setup step`,
       args,
       cwd: dir,
       exit: 0,
-      includes: [setup, `${INSTALL_PR}${install}      - name: Gate, static phase\n`],
+      includes: [
+        setup,
+        `${INSTALL_PR}${install}      - name: Gate, static phase\n        working-directory: base\n${gateEnv}${GATE}`,
+      ],
     });
     jobsApart(args, dir);
   }

@@ -163,6 +163,25 @@ describe("renderGateWorkflow with build tools", () => {
     return lines.slice(lines.indexOf("          node-version: 24"), lines.indexOf(GATE) + 1);
   };
   const ALL = ["maven", "gradle", "cargo", "uv", "poetry", "pip", "composer", "go"];
+  const GATE_RUN = `        run: ${CLI} ${GATE_ARGS}`;
+  /** The gate step's lines, from its name to its `run:`. */
+  const gateStep = (text: string): string[] => {
+    const lines = text.split("\n");
+    const at = lines.indexOf(GATE);
+    return lines.slice(at, lines.indexOf(GATE_RUN, at) + 1);
+  };
+  const gateWith = (env: string[]) => [
+    GATE,
+    "        working-directory: base",
+    ...(env.length === 0 ? [] : ["        env:", ...env]),
+    GATE_RUN,
+  ];
+  const UV_GATE_ENV = ["          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/aletha-uv-venv"];
+  const POETRY_GATE_ENV = [
+    "          POETRY_VIRTUALENVS_CREATE: true",
+    "          POETRY_VIRTUALENVS_IN_PROJECT: false",
+    "          POETRY_VIRTUALENVS_PATH: ${{ runner.temp }}/aletha-poetry-venvs",
+  ];
 
   it("go row: sets up Go after Node 24 and installs nothing in pr/, with or without go.sum", () => {
     // `go mod download` would add missing go.sum lines: the gate would judge a tree the PR lacks.
@@ -466,6 +485,67 @@ describe("renderGateWorkflow with build tools", () => {
       ...PIP_INSTALL,
       GATE,
     ]);
+  });
+
+  // A static row runs `uv run --no-sync <tool>` in `pr/`: without the install's
+  // `UV_PROJECT_ENVIRONMENT` uv would make an empty `pr/.venv` and find no tool.
+  it("gate step: points uv at the environment its install made", () => {
+    for (const buildTools of [["uv"], ["cargo", "uv", "go"]]) {
+      for (const install of [INSTALL, undefined]) {
+        const options = { cli: CLI, install, buildTools, rootEntries: ["uv.lock", "Cargo.lock"] };
+        const text = renderGateWorkflow(options);
+        expect(gateStep(text)).toEqual(gateWith(UV_GATE_ENV));
+        // The same directory the install wrote, `$RUNNER_TEMP` in the shell.
+        expect(runLines(text)).toContain(
+          'UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/aletha-uv-venv" uv sync --locked --no-install-workspace --no-build',
+        );
+      }
+    }
+  });
+
+  // `poetry run` in `pr/` looks for the environment where the settings say, whatever a
+  // `poetry.toml` there says: the three values the install used.
+  it("gate step: points poetry at the environment its install made", () => {
+    const rootEntries = ["pyproject.toml", "poetry.lock", "uv.lock", "requirements.txt"];
+    const cases: [string[], string[]][] = [
+      [["poetry"], POETRY_GATE_ENV],
+      [["poetry", "pip"], POETRY_GATE_ENV],
+      // Both, in table order: uv's first.
+      [
+        ["poetry", "uv"],
+        [...UV_GATE_ENV, ...POETRY_GATE_ENV],
+      ],
+    ];
+    for (const [buildTools, env] of cases) {
+      const text = renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools, rootEntries });
+      expect(gateStep(text)).toEqual(gateWith(env));
+      const poetry = runLines(text).filter((line) => line.includes(" poetry install "));
+      expect(poetry).toHaveLength(1);
+      expect(poetry[0]).toContain(
+        ' POETRY_VIRTUALENVS_CREATE=true POETRY_VIRTUALENVS_IN_PROJECT=false POETRY_VIRTUALENVS_PATH="$RUNNER_TEMP/aletha-poetry-venvs" ',
+      );
+    }
+  });
+
+  it("gate step: no env without uv or poetry, and never a token", () => {
+    const others = ALL.filter((tool) => tool !== "uv" && tool !== "poetry");
+    const rootEntries = ["go.mod", "Cargo.lock", "requirements.txt", "composer.lock"];
+    for (const buildTools of [[], ...others.map((tool) => [tool]), others]) {
+      for (const install of [INSTALL, undefined]) {
+        const text = renderGateWorkflow({ cli: CLI, install, buildTools, rootEntries });
+        expect(gateStep(text)).toEqual(gateWith([]));
+      }
+    }
+    // Every row at once: the gate step names only where the installs put their environments,
+    // under the runner's temp directory, never a token, a secret or a value of the pull request.
+    const text = renderGateWorkflow({ cli: CLI, install: INSTALL, buildTools: ALL, rootEntries });
+    const env = gateStep(text).slice(3, -1);
+    expect(env).toEqual([...UV_GATE_ENV, ...POETRY_GATE_ENV]);
+    for (const line of env) {
+      expect(line).toMatch(/^ {10}[A-Z_]+: (?:true|false|\$\{\{ runner\.temp \}\}\/[a-z-]+)$/);
+    }
+    expect(text.split("github.token")).toHaveLength(2);
+    expect(text).not.toContain("secrets");
   });
 
   it("renders the publish job byte for byte the same: publish without toolchain", () => {

@@ -47,12 +47,15 @@ and PHP (#687) are G-6.
 
 A framework preset has these parts:
 
-- a stack row in `STACKS` (`packages/core/src/init-detect.ts:143-147`; the first match wins, so a
-  framework row goes before the rows it would otherwise fall into);
+- a stack row in `STACKS` (`packages/core/src/init-detect.ts`; the first match wins, so a
+  framework row goes before the rows it would otherwise fall into; the `node` fallback's fact is
+  built from the rows, so the row is all detection needs; Angular's row is #798);
 - the framework's files (templates, `.vue` and other component files) in the ratchet config
   (`ratchetEslintConfig`, `SOURCE_FILES`) and in the filter of the ratchet row's edit command
   (`ratchetEdit`), both in `packages/core/src/init-gate.ts`;
-- its generated folders in `IGNORED` (`packages/core/src/init-gate.ts:21`);
+- its generated folders in `IGNORED` (`packages/core/src/init-gate.ts`; Angular's `.angular`,
+  #798) and the build config its CLI reads in `INITIAL_PROTECTED_PATHS`
+  (`packages/core/src/init-policy.ts`; Angular's `angular.json`, #798);
 - a preset whose rule names the fix for derived state held in an effect or watcher;
 - a reference fixture in the shape of [reference-fixtures.md](reference-fixtures.md).
 

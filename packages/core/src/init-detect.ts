@@ -143,9 +143,14 @@ const MANIFESTS = [
 const STACKS = [
   { stack: "electron", dependencies: ["electron"] },
   { stack: "next", dependencies: ["next"] },
+  { stack: "angular", dependencies: ["@angular/core"] },
   { stack: "vite-react", dependencies: ["vite", "react"] },
 ] as const;
 export type RepoStack = (typeof STACKS)[number]["stack"] | "node";
+
+/** The fallback's fact, naming every row: `no dependency electron, …, or vite with react`. */
+const STACK_ROWS = STACKS.map((row) => row.dependencies.join(" with "));
+const NO_STACK = `no dependency ${STACK_ROWS.slice(0, -1).join(", ")}, or ${STACK_ROWS.at(-1) ?? ""}`;
 
 /** The harnesses by name, as `aletha hook stop --harness` names them, and the root entries of each. */
 const HARNESSES = [
@@ -324,7 +329,7 @@ function managerOfLockfiles(entries: ReadonlySet<string>): ManagerVerdict {
 function stackOf(dependencies: ReadonlySet<string>): Detected<RepoStack> {
   const found = STACKS.find((row) => row.dependencies.every((name) => dependencies.has(name)));
   if (found === undefined) {
-    return { value: "node", fact: "no dependency electron, next, or vite with react" };
+    return { value: "node", fact: NO_STACK };
   }
   const [first] = found.dependencies;
   return {

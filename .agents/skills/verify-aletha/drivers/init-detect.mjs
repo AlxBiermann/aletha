@@ -30,9 +30,10 @@ const CARGO = "init/detect/cargo";
 const MIXED = "init/detect/mixed";
 const TWO_PYTHON_LOCKS = "init/detect/two-python-locks";
 const NO_MANIFEST = "init/detect/no-manifest";
+const ANGULAR = "init/detect/angular";
 /** What an install or a build leaves in a reference fixture; detection does not need it. */
 const UNTRACKED = ["node_modules", "dist", ".next"];
-const NODE = "stack: node (no dependency electron, next, or vite with react)";
+const NODE = "stack: node (no dependency electron, next, @angular/core, or vite with react)";
 const BARE = ["typescript: no", "build tools: none", "harness: none", "ci: none"];
 const NO_JAVASCRIPT = [
   "stack: none (no package.json)",
@@ -65,6 +66,7 @@ export const fixtures = [
   `${TWO_PYTHON_LOCKS}/uv.lock`,
   `${TWO_PYTHON_LOCKS}/poetry.lock`,
   `${NO_MANIFEST}/README.md`,
+  `${ANGULAR}/package.json`,
 ];
 
 const text = (lines) => `${lines.join("\n")}\n`;
@@ -288,6 +290,44 @@ function driveRefusedRoots(noManifest) {
   });
 }
 
+function driveAngular(dir) {
+  const angular = text([
+    "stack: angular (dependency @angular/core)",
+    "package manager: npm (no packageManager field, no lockfile)",
+    ...BARE,
+  ]);
+  expectExact({
+    label: "a dependency @angular/core is the stack angular",
+    args: ["init", "detect"],
+    cwd: dir,
+    exit: 0,
+    out: angular,
+  });
+  const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  const web = { ...manifest.dependencies, vite: "8.3.8", react: "19.3.1" };
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ ...manifest, dependencies: web }));
+  expectExact({
+    label: "with vite and react added the row angular, checked first, still wins",
+    args: ["init", "detect"],
+    cwd: dir,
+    exit: 0,
+    out: angular,
+  });
+  const desktop = { ...web, electron: "45.4.1" };
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ ...manifest, dependencies: desktop }));
+  expectExact({
+    label: "with electron added the row electron, checked before angular, wins",
+    args: ["init", "detect"],
+    cwd: dir,
+    exit: 0,
+    out: text([
+      "stack: electron (dependency electron)",
+      "package manager: npm (no packageManager field, no lockfile)",
+      ...BARE,
+    ]),
+  });
+}
+
 /** `init --help` names, in its `--cli` line, the line this checkout pins on a root without package.json. */
 function driveHelp() {
   const { version } = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8"));
@@ -306,9 +346,10 @@ function driveHelp() {
 export default function drive() {
   driveReference();
   driveHelp();
-  withFixtures([HARNESSES, TWO_LOCKFILES], (harnesses, twoLockfiles) => {
+  withFixtures([HARNESSES, TWO_LOCKFILES, ANGULAR], (harnesses, twoLockfiles, angular) => {
     driveHarnesses(harnesses);
     driveTwoLockfiles(twoLockfiles);
+    driveAngular(angular);
   });
   withFixtures(
     [CARGO, MIXED, TWO_PYTHON_LOCKS, NO_MANIFEST],
