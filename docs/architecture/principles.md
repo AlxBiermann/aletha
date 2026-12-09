@@ -19,7 +19,9 @@
    token (see [One command and the CI jobs](one-command.md)).
 5. **Three packages in the MVP**, more only with a second consumer: `@aletha/core` (pure, depends
    only on `zod`), `@aletha/cli` (IO and commands, one folder `src/<module>/` per module),
-   `@aletha/eslint-plugin` (presets). All are `private: true`. Development runs directly from the
+   `@aletha/eslint-plugin` (presets). After the MVP, one package per framework verifier,
+   `@aletha/verify-<stack>` (#273). All are `private: true`; `core` and the verifier packages
+   reach users inlined in the `aletha` bundle. Development runs directly from the
    `.ts` sources through Node type stripping (`erasableSyntaxOnly`, `.ts` import paths); there is no
    build step.
 6. **Separate agent identity.** Agents act as the GitHub App `trellis-ai-workflow-agent[bot]`

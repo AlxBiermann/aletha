@@ -42,10 +42,12 @@ and PHP (#687) are G-6.
 
 - **Inside `aletha`, no package per stack (owner, #675).** Detection, protected paths and gate
   rows stay in the `aletha` package.
-- **A framework's ESLint preset** goes where #273 decides for framework packages; until then it
-  lives in `@aletha/eslint-plugin` next to `react` and `electron`
-  ([eslint-plugin.md](eslint-plugin.md)).
-- **The verifier part of a stack** (V-1's knowledge in a `verify-<app>` skill) is a #273 package.
+- **A framework's ESLint preset** stays in `@aletha/eslint-plugin` next to `react` and `electron`
+  ([eslint-plugin.md](eslint-plugin.md)), not in a verifier package (#273). That package is
+  published as `eslint-plugin-aletha` and loaded by the repo's own ESLint, while a verifier package
+  `@aletha/verify-<stack>` is inlined in the CLI bundle, which ESLint never loads.
+- **The verifier part of a stack** (the framework reference V-1's generator needs) is a package
+  `@aletha/verify-<stack>`: [Verifier packages](verify-skill.md#verifier-packages-273).
 
 ## Framework presets (G-7)
 
