@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 811,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every Go pattern passes its valid and rejects its invalid case (ast-grep test over all rule tests)",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"passes and rejects each pattern\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/811/P1.txt",
+      "sourceHash": "75a86f29c06b27491b97646092136e18a2b60f0934dbb77f1707e49d44cedf13",
+      "changeHash": "4a1288feb551a45098254db71c0ab3ce27b66a77277df7dce75950d2fdce1c4f"
+    },
+    {
+      "id": "P2",
+      "claim": "The Go fixture's SARIF log passes parseSarifResults with exactly the three Go ids",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"writes SARIF the ratchet reads\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/811/P2.txt",
+      "sourceHash": "75a86f29c06b27491b97646092136e18a2b60f0934dbb77f1707e49d44cedf13",
+      "changeHash": "4a1288feb551a45098254db71c0ab3ce27b66a77277df7dce75950d2fdce1c4f"
+    },
+    {
+      "id": "P3",
+      "claim": "Every Go message names its fix",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"every rule message names its fix\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/811/P3.txt",
+      "sourceHash": "75a86f29c06b27491b97646092136e18a2b60f0934dbb77f1707e49d44cedf13",
+      "changeHash": "4a1288feb551a45098254db71c0ab3ce27b66a77277df7dce75950d2fdce1c4f"
+    },
+    {
+      "id": "P4",
+      "claim": "aletha rules on the Go fixture is judged by the ratchet",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs rules",
+      "expectExit": 0,
+      "expectOutput": "timers\\.go: ast-grep/go/no-imperative-timers 4 > 3 allowed[\\s\\S]*drive rules: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/811/P4.txt",
+      "sourceHash": "75a86f29c06b27491b97646092136e18a2b60f0934dbb77f1707e49d44cedf13",
+      "changeHash": "4a1288feb551a45098254db71c0ab3ce27b66a77277df7dce75950d2fdce1c4f"
+    }
+  ]
+}
