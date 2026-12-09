@@ -23,6 +23,7 @@ export const INITIAL_PROTECTED_PATHS: readonly string[] = [
   "**/eslint.config.*",
   "**/tsconfig*.json",
   "**/package.json",
+  "**/angular.json",
   // Lockfiles and package-manager config of pnpm, npm, Yarn and Bun.
   "**/pnpm-lock.yaml",
   "**/pnpm-workspace.yaml",
