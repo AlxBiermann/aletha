@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 928,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The default drive output folder is under the local folder and the printed path starts with .aletha/.cache/drive/",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify -t 'local folder'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/928/P1.txt",
+      "sourceHash": "f4708f8b6603425bd06920a3f7eab53d2d3de0ad416771ffaac93763a1c01384",
+      "changeHash": "f775fb2de676ee029f23b1a4ab0a912c2e13587c73bb2968fe40bbec89f9ce3a"
+    },
+    {
+      "id": "P2",
+      "claim": "The drive-web feature is driven, the local-folder case included",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs drive-web",
+      "expectExit": 0,
+      "expectOutput": "^drive drive-web: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/928/P2.txt",
+      "sourceHash": "f4708f8b6603425bd06920a3f7eab53d2d3de0ad416771ffaac93763a1c01384",
+      "changeHash": "f775fb2de676ee029f23b1a4ab0a912c2e13587c73bb2968fe40bbec89f9ce3a"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/928/P3.txt",
+      "sourceHash": "f4708f8b6603425bd06920a3f7eab53d2d3de0ad416771ffaac93763a1c01384",
+      "changeHash": "f775fb2de676ee029f23b1a4ab0a912c2e13587c73bb2968fe40bbec89f9ce3a"
+    }
+  ]
+}
