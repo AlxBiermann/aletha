@@ -912,7 +912,7 @@ ok
 
 ## the red run is a line of the judged tree's rounds.jsonl; the green one is none
 $ cat record/.aletha/evidence/7/rounds.jsonl
-{"schema":1,"at":"2026-12-09T17:24:37.604Z","source":"pre-push","red":["always-red"]}
+{"schema":1,"at":"2026-12-09T17:29:41.275Z","source":"pre-push","red":["always-red"]}
 
 ok
 
@@ -984,13 +984,13 @@ red on purpose
 fix: make it green
 
 gate: RED (always-red)
-gate: rounds not recorded: EEXIST: file already exists, mkdir '/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-0Xwzki/record/.aletha/evidence/8'
+gate: rounds not recorded: EEXIST: file already exists, mkdir '/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-DDvQOi/record/.aletha/evidence/8'
 exit 1
 ok
 
 ## the refused and unrecorded runs added nothing
 $ cat record/.aletha/evidence/7/rounds.jsonl
-{"schema":1,"at":"2026-12-09T17:24:37.604Z","source":"pre-push","red":["always-red"]}
+{"schema":1,"at":"2026-12-09T17:29:41.275Z","source":"pre-push","red":["always-red"]}
 
 ok
 
@@ -1023,18 +1023,18 @@ exit 1
 ok
 
 ## local mode: from a subfolder the local folder's row runs in the work tree's top level
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3XjE1I/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-em6TM8/app/src/greet)
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-CaFKIu/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-kSyEGV/app/src/greet)
 ✖ where
 
 ✖ where
-cwd=/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-em6TM8/app judge=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3XjE1I/home/app-4a59fc6b root=/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-em6TM8/app
+cwd=/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-kSyEGV/app judge=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-CaFKIu/home/app-867f221c root=/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-kSyEGV/app
 
 gate: RED (where)
 exit 1
 ok
 
 ## local mode: corrections, skills and feature-map are green on the local folder's files
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3XjE1I/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-em6TM8/app/src)
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-CaFKIu/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-kSyEGV/app/src)
 ✔ corrections
 ✔ skills
 ✔ feature-map
@@ -1044,13 +1044,13 @@ exit 0
 ok
 
 ## local mode: a refused line in the local folder's queue turns corrections red
-$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3XjE1I/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-em6TM8/app)
+$ ALETHA_HOME=/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-CaFKIu/home aletha gate run  (cwd: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-kSyEGV/app)
 ✖ corrections
 ✔ skills
 ✔ feature-map
 
 ✖ corrections
-/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-3XjE1I/home/app-4a59fc6b/.aletha/corrections.jsonl:1: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-CaFKIu/home/app-867f221c/.aletha/corrections.jsonl:1: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
 fix: line format: see the `correct` skill
 
 gate: RED (corrections)
