@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 798,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "@angular/core is stack angular, also next to vite and react, and Electron still wins",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-detect.test.ts -t angular",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/798/P1.txt",
+      "sourceHash": "8c6a1cd480164e7bd307e111a9084ca07806e900b778369b9a40e864756f2fb0",
+      "changeHash": "3bc9915e53ea728a073b46ec8ce05a9616c45f3e06c9f96b631c16b45549b056"
+    },
+    {
+      "id": "P2",
+      "claim": "The fallback names every row",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/mixed",
+      "expectExit": 0,
+      "expectOutput": "^stack: node \\(no dependency electron, next, @angular/core, or vite with react\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/798/P2.txt",
+      "sourceHash": "8c6a1cd480164e7bd307e111a9084ca07806e900b778369b9a40e864756f2fb0",
+      "changeHash": "3bc9915e53ea728a073b46ec8ce05a9616c45f3e06c9f96b631c16b45549b056"
+    },
+    {
+      "id": "P3",
+      "claim": "The CLI names the stack and its fact",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/angular",
+      "expectExit": 0,
+      "expectOutput": "^stack: angular \\(dependency @angular/core\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/798/P3.txt",
+      "sourceHash": "8c6a1cd480164e7bd307e111a9084ca07806e900b778369b9a40e864756f2fb0",
+      "changeHash": "3bc9915e53ea728a073b46ec8ce05a9616c45f3e06c9f96b631c16b45549b056"
+    },
+    {
+      "id": "P4",
+      "claim": "The ratchet config and the edit filter skip .angular/",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t '\\.angular'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/798/P4.txt",
+      "sourceHash": "8c6a1cd480164e7bd307e111a9084ca07806e900b778369b9a40e864756f2fb0",
+      "changeHash": "3bc9915e53ea728a073b46ec8ce05a9616c45f3e06c9f96b631c16b45549b056"
+    },
+    {
+      "id": "P5",
+      "claim": "The first policy protects angular.json at the root and in a workspace package and leaves src/app/app.component.ts to the agent",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-policy.test.ts -t angular.json",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/798/P5.txt",
+      "sourceHash": "8c6a1cd480164e7bd307e111a9084ca07806e900b778369b9a40e864756f2fb0",
+      "changeHash": "3bc9915e53ea728a073b46ec8ce05a9616c45f3e06c9f96b631c16b45549b056"
+    },
+    {
+      "id": "P6",
+      "claim": "The init-detect driver asserts the angular case",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "expectOutput": "stack: angular \\(dependency @angular/core\\)",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/798/P6.txt",
+      "sourceHash": "8c6a1cd480164e7bd307e111a9084ca07806e900b778369b9a40e864756f2fb0",
+      "changeHash": "3bc9915e53ea728a073b46ec8ce05a9616c45f3e06c9f96b631c16b45549b056"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/798/P7.txt",
+      "sourceHash": "8c6a1cd480164e7bd307e111a9084ca07806e900b778369b9a40e864756f2fb0",
+      "changeHash": "3bc9915e53ea728a073b46ec8ce05a9616c45f3e06c9f96b631c16b45549b056"
+    }
+  ]
+}

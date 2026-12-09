@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 742,
+  "reviewer": "omp task Review742",
+  "changedHash": "8a44027c39e25fb9a75ad1cf4c70b6a085ffafb466c2cbcfa8073f6d96986fd5",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".github/workflows/protected-paths.yml",
+      "line": 139,
+      "summary": "Only `ship` checks who wrote the ticket. CI never does: the Approve step still has github-actions[bot] approve a stranger's PR that stays inside `agentPaths`, and with an unowned file set that approval is the only review the ruleset requires. So anything holding write access that skips `ship` can merge it without the owner, for example the App calling the merge API, which the command guard (advisory only) is all that stops. Fix in a follow-up ticket, since workflows are protected: have the judge read the PR's `Closes #N` issue and withhold or dismiss its approval when that author is not `codeOwner` or the App's `<slug>[bot]` with the bot flag.",
+      "resolution": "ticket:#789"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/protected-paths.md",
+      "line": 80,
+      "summary": "The new 'Ticket author' bullet does not say where the rule runs. The 'Where the rule runs' paragraph lists CI's protected-paths job and `ship` for paths, so a reader can assume both enforce the author rule too. Fix: state that the author rule runs only in `ship`, and that CI still approves such a PR when it touches no protected file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/plan.mjs",
+      "line": 157,
+      "summary": "`author = null` means 'not checked', so the default lets a PR through (checklist 7). Today `openShipPr` is the only caller that builds `inputs`, and every later `shipPlan` call (settlePlan, refuseAfterPr) spreads those same inputs, but a new caller that leaves `author` out would skip the check without any error. Fix: make `author` required on the non-refused path, throwing on undefined; `refusedPlan` returns before `humanReason`, so the refused-only test calls in checks.test.mjs need no change.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/plan.test.mjs",
+      "line": 28,
+      "summary": "The test builds `author` with its own private copy of `ticketAuthor`, not the real one in ship-merge.mjs:158, so a change to how `ship` builds `author` (for example using `overlapAuthors` wrongly) would pass the tests (checklist 9). Fix: export a pure `ticketAuthor({ n, issue, facts, codeOwner, whoami })` and use it in both `ship` and the test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/summary.mjs",
+      "line": 351,
+      "summary": "The disclosed deviation: when there are protected hits, `mergeTodo` returns the code-owner text and the PR body never says the ticket came from a stranger. The owner then reviews the file list without knowing that the request text itself is untrusted, and that note appears only in `ship`'s terminal output. Fix: when `plan.reason` starts with the author line, add it as its own to-do (or append it to the code-owner to-do).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/plan.mjs",
+      "line": 200,
+      "summary": "With no hits, `humanCancelReason` puts the author reason after 'a human merges: ', so the cancel line reads 'a human merges: #N was written by @x, not by the code owner: a human merges'. Fix: drop the repeated phrase from one of the two.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/commands/ship-merge.mjs",
+      "line": 159,
+      "summary": "Under the shared identity, `ticketAuthor` calls `ambientLogin` (`gh api user`) on every ship, and `shipOverlapTodo` can make the same call again (checklist 15). Fix: read the ambient login once per ship and pass it to both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/summary.mjs",
+      "line": 375,
+      "summary": "`hitsTodos` and `humanCancelReason` find the author by matching text in `plan.reason` (the `authorLine` regex plus the fixed ending). It is safe today because hit lines end in '← pattern', but it ties two modules to one string format; have `shipPlan` return a structured `plan.author` (or the reason lines as an array) and read that.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/plan.mjs",
+      "line": 163,
+      "summary": "The guard catches only `author === undefined`. A null author reaches `authorReason` and fails with a bare TypeError (`author.trusted`) instead of the clear 'author is required' error; use `author == null`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/plan.test.mjs",
+      "line": 21,
+      "summary": "The pure-plan test now imports the command module `ship-merge.mjs` and everything it loads, just to get the pure `ticketAuthor`; move `ticketAuthor` to `github.mjs` next to `trustedAuthor`, or to `summary.mjs`, and import it from there in both places.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 742,
+  "hash": "43e9816a8902fb4c492b957a337f8e8859be457ce9569e5189f50f2be924befd",
+  "criteria": "- [ ] **P1** Rejecting: a ticket a stranger wrote takes the human path with the author named, also when its PR touches only `agentPaths`: `pnpm exec vitest run --config vitest.config.ts tools/ticket/plan.test.mjs -t \"ticket author\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A ticket the owner or the App wrote with no protected hits still arms auto-merge on the expected ruleset: `pnpm exec vitest run --config vitest.config.ts tools/ticket/plan.test.mjs -t \"the expected ruleset arms auto-merge\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

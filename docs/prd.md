@@ -10,7 +10,7 @@ Viele Teams starten Agenten parallel, bevor deren Arbeit prüfbar ist. Die Folge
 
 Aletha verpackt diese Reihenfolge als Produkt. Dazu gehören ein Verifikations-Skill mit Feature Map, Guardrail-Presets, ein Korrektur-Loop und Gates in Harness und CI. Eine Factory für autonome Läufe wird stufenweise freigeschaltet. Ein Cockpit zeigt Stufe, Kennzahlen und Belege.
 
-**Zielgruppe:** Produktteams mit 3 bis 50 Entwicklerinnen und Entwicklern, die Claude Code, Cursor oder Codex schon nutzen. Den Anfang machen TypeScript/React-Web- und Electron-Apps.
+**Zielgruppe:** Produktteams mit 3 bis 50 Entwicklerinnen und Entwicklern, die Claude Code, Cursor oder Codex schon nutzen. Den Anfang machen TypeScript/React-Web- und Electron-Apps. Angular, Vue/Nuxt und SolidJS folgen in der Beta, Python, Go, Java/Spring, Rust und PHP mit GA.
 
 **Kernwette:** Knapp ist nicht die Rechenzeit der Agenten, sondern Vertrauen. Wer Vertrauen messbar macht, kann Automatisierung sicher freischalten.
 
@@ -85,7 +85,7 @@ Der Agent liest Skills und Regeln aus dem Repo, und die Gates prüfen jeden PR. 
 | Modul | Lieferform | Inhalt |
 | --- | --- | --- |
 | Verify | Open Source: CLI und Skills | Ein Repo-Interview erzeugt den Verifikations-Skill. Treiber sind Playwright CLI sowie Chrome DevTools und CDP. Dazu kommen Feature Map mit Schema und Beleg-Bundle |
-| Guardrails | Open Source: Lint-Pakete und Konfigurationen | Presets für React, Electron und Node mit Ursachen-Meldungen, Baseline-Ratchet und dependency-cruiser-Regeln |
+| Guardrails | Open Source: Lint-Pakete und Konfigurationen | Presets für React, Electron und Node mit Ursachen-Meldungen, ab Beta für Angular, Vue/Nuxt und SolidJS, ab GA Stack-Packs für Python, Go, Java/Spring, Rust und PHP. Dazu Baseline-Ratchet über ESLint und SARIF und dependency-cruiser-Regeln |
 | Loop | Open Source und Cockpit | Korrektur-Queue, `aletha correct`, Durchsetzungstabelle in AGENTS.md, Reflexion am Ende langer Sessions |
 | Gates | Open-Source-Hooks und GitHub App | Stop-Gate je Harness, Required Checks, geschützte Pfade, PR-Vorlage mit Belegpflicht |
 | Cockpit | SaaS oder Self-Hosting | Stufen und Gate-Status, Kennzahlen, Artefakt-Review, Stichproben nach dem Merge |
@@ -150,6 +150,8 @@ Das MVP braucht 15 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Ko
 | G-3 | Bereinigungsaufträge: Der Altbestand geht in Paketen an Agenten | P1 · Beta | Die Baseline sinkt jede Woche messbar |
 | G-4 | Presets für Python (ruff, import-linter) und Go (golangci-lint, depguard) | P2 · GA | Je ein Referenz-Repo mit aktivem Preset |
 | G-5 | Regel für flaky Tests: kein Überspringen, keine Sleeps, kein Wiederholen bis grün | P0 · MVP | Das Preset meldet Skip, Retry und Sleep in Tests und nennt die Ursachen-Lösung. Wer einen Test löscht, notiert den Grund |
+| G-6 | Stack-Packs für Java/Spring (PMD, SpotBugs, ArchUnit), Rust (clippy, cargo-deny) und PHP (PHPStan, PHP_CodeSniffer, deptrac): Erkennung durch `aletha init`, geschützte Pfade, Toolchain im PR-Workflow, Lint-Preset im Ratchet und Alethas eigene Regeln je Sprache | P2 · GA | Je Sprache ein Referenz-Repo mit aktivem Preset. Der Ratchet liest die Befunde des Presets als SARIF |
+| G-7 | Presets für Angular, Vue/Nuxt und SolidJS als Erweiterung von G-1: kein abgeleiteter Zustand in Effekten oder Watchern, Templates und Komponenten-Dateien im Ratchet | P2 · Beta | Je Framework ein Referenz-Fixture mit aktivem Preset. Jede Regel liefert eine Meldung mit der Ursachen-Lösung |
 | L-1 | Erfassung von Korrekturen aus Review-Kommentaren, Reverts, Workaround-Kommentaren und manuellen Einträgen | P0 · MVP | Jeder Eintrag in der Queue verlinkt seine Quelle |
 | L-2 | Klassenbildung ab zwei Vorkommen und Vorschlag der höchsten wirksamen Ebene | P0 · MVP | Der Vorschlag enthält den Check und den Nachweis an einem früheren Fehler |
 | L-3 | Die Durchsetzungstabelle in AGENTS.md wird automatisch gepflegt | P1 · Beta | Regeln ohne Durchsetzung sind markiert und liegen in der Queue |

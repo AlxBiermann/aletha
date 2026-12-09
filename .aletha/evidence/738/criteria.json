@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 738,
+  "hash": "2f23070c53625ee3597a9b238abf860f492879d758524e99cfcabc1b027d81c0",
+  "criteria": "- [ ] **P1** A related issue the owner or the App wrote is printed with its title as today: `pnpm exec vitest run --config vitest.config.ts tools/ticket/body.test.mjs -t \"an open reference\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Rejecting: a related issue a stranger wrote, or one without an author, is printed with number, kind, state and status, no title, and the author named: `pnpm exec vitest run --config vitest.config.ts tools/ticket/body.test.mjs -t \"withholds the title\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

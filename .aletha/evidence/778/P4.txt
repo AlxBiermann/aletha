@@ -1,0 +1,2 @@
+**Zielgruppe:** Produktteams mit 3 bis 50 Entwicklerinnen und Entwicklern, die Claude Code, Cursor oder Codex schon nutzen. Den Anfang machen TypeScript/React-Web- und Electron-Apps. Angular, Vue/Nuxt und SolidJS folgen in der Beta, Python, Go, Java/Spring, Rust und PHP mit GA.
+| Guardrails | Open Source: Lint-Pakete und Konfigurationen | Presets für React, Electron und Node mit Ursachen-Meldungen, ab Beta für Angular, Vue/Nuxt und SolidJS, ab GA Stack-Packs für Python, Go, Java/Spring, Rust und PHP. Dazu Baseline-Ratchet über ESLint und SARIF und dependency-cruiser-Regeln |

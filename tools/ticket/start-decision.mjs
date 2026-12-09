@@ -76,6 +76,14 @@ export function authorText(issue) {
   return login === null ? "an unknown author" : `@${login}`;
 }
 
+/**
+ * `relatedStatusLines`'s `stranger` for `start`: null for a related issue one of `authors`
+ * (`overlapAuthors`) wrote (`trustedAuthor`), else its `authorText`, whose title is withheld.
+ */
+export function relatedStranger(authors) {
+  return (ref) => (trustedAuthor(ref, authors) ? null : authorText(ref));
+}
+
 // The repository is public (#673): anyone can open an issue and rewrite its Goal and Scope later,
 // so only the code owner's and the acting identity's tickets start; CI's main-red ones too.
 function strangerIssue({ n, issue, authors, codeOwner, shared }) {

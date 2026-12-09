@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { bypassActors, rulesetIds } from "../lib/ruleset.mjs";
 import { run } from "../lib/sh.mjs";
 import { mergePrBody, prNeedsEdit } from "./body.mjs";
+import { overlapAuthors } from "./summary.mjs";
 
 const ISSUE_FIELDS = "number,title,body,state,url,labels,author,createdAt";
 /** Open issues `openIssueBodies` reads at most; it refuses rather than read a truncated list. */
@@ -288,7 +289,10 @@ export function blockerLookup(repo) {
   };
 }
 
-/** Fetched state of each `## Related` reference; a failed lookup is reported, never refused. */
+/**
+ * Fetched state of each `## Related` reference, with its `author` as `gh` JSON names it; a failed
+ * lookup is reported, never refused.
+ */
 export function fetchRelated(board, refs) {
   return refs.map((ref) => {
     try {
@@ -299,7 +303,7 @@ export function fetchRelated(board, refs) {
         "-R",
         board.repo,
         "--json",
-        "title,state,closedByPullRequestsReferences",
+        "title,author,state,closedByPullRequestsReferences",
       ]);
       let mergedPrUrl = null;
       if (issue.state === "CLOSED") {
@@ -311,7 +315,8 @@ export function fetchRelated(board, refs) {
         }
       }
       const status = board.item(ref.number)?.status ?? null;
-      return { ...ref, title: issue.title, state: issue.state, status, mergedPrUrl };
+      const { title, author, state } = issue;
+      return { ...ref, title, author, state, status, mergedPrUrl };
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       return { ...ref, error: tail(error.message, 1) };
@@ -339,6 +344,16 @@ export function authorLogin(issue) {
 export function trustedAuthor(issue, logins) {
   const login = authorLogin(issue)?.toLowerCase();
   return login !== undefined && logins.some((trusted) => trusted.toLowerCase() === login);
+}
+
+/**
+ * The author of ticket `n` (`issue` as `gh issue view --json author` reads it) as `shipPlan`
+ * takes it: trusted when it is `codeOwner` or the identity `ship` acts as (`trustedAuthor` over
+ * `overlapAuthors` of `facts` and `whoami`, the set `next` and `start` trust, #735). Pure.
+ */
+export function ticketAuthor({ n, issue, facts, codeOwner, whoami }) {
+  const trusted = trustedAuthor(issue, overlapAuthors(facts, codeOwner, whoami));
+  return { number: n, login: authorLogin(issue), trusted };
 }
 
 /**

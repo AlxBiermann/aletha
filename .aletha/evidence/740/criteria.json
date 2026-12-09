@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 740,
+  "hash": "d3761b06c378cad2da5c1f3ad2654936a1900383a33758bddccde587132c42bb",
+  "criteria": "- [ ] **P1** Rejecting: each denied form above, also behind `sh -c`, `xargs` and `npx`, is denied with the reason naming `ticket.mjs answers`: `pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs -t \"comments\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The allowed forms above pass, `gh issue comment` and `gh pr comment` included: `pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs -t \"comment-free\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The hook itself denies it: `echo '{\"tool_input\":{\"command\":\"gh issue view 5 --comments\"}}' | node tools/hooks/command-guard.mjs` exits 0 and its output matches `\"permissionDecision\":\"deny\"[\\s\\S]*ticket\\.mjs answers`.\n- [ ] **P4** `grep -q \"ticket.mjs answers\" AGENTS.md` exits 0.\n- [ ] **P5** `grep -q \"ticket.mjs answers\" docs/architecture/harness-guard.md` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}

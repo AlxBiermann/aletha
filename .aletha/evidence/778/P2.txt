@@ -1,0 +1,1 @@
+| G-7 | Presets für Angular, Vue/Nuxt und SolidJS als Erweiterung von G-1: kein abgeleiteter Zustand in Effekten oder Watchern, Templates und Komponenten-Dateien im Ratchet | P2 · Beta | Je Framework ein Referenz-Fixture mit aktivem Preset. Jede Regel liefert eine Meldung mit der Ursachen-Lösung |

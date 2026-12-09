@@ -36,7 +36,7 @@ const ADMISSION_PATHS = [
 
 const JS_EXTENSIONS = ["js", "mjs", "cjs", "jsx"];
 const TS_EXTENSIONS = ["ts", "mts", "cts", "tsx"];
-const IGNORED = ["node_modules", "dist", "build", "out", ".next", "coverage"];
+const IGNORED = ["node_modules", "dist", "build", "out", ".next", ".angular", "coverage"];
 
 /** The package scripts that become a check when the repository has them, in the gate's order. */
 const SCRIPT_CHECKS = ["lint", "typecheck", "test"] as const;

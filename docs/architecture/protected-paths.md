@@ -65,7 +65,8 @@
     `scripts/drive.mjs` loads by name (contract in the skill's `SKILL.md`, "Drive"). Only that:
     a nested file, another extension, another skill's `drivers/` and a case variant stay with the
     owner, and so does the runner with its shared helpers (`**/scripts/**`). So a ticket that adds a
-    CLI command (driver, feature map, fixtures, code under `packages/`) merges without a human.
+    CLI command (driver, feature map, fixtures, code under `packages/`) merges without a human,
+    provided a trusted author wrote it (see "Ticket author").
     A driver is PR code like a test file under `packages/` and adds no new exposure: the judging
     `gate` job (static phase) reads `.agents/**` only as data (`format`, `lint`, `skills`,
     `feature-map`, `map-drift`) and never executes `drive.mjs` or a driver; drivers run only in
@@ -76,6 +77,20 @@
     runner owns what proofs match on: name and file checks before import, the contract check, the
     `ok` line only after `drive()` resolved, the exit code, and the removal of temp dirs.
     `.agents/**` stays outside the ratchet's files.
+  - **Ticket author (#742).** Paths are not the only reason: `ship` sends the PR of a ticket
+    whose author is not trusted to a human whatever it touches, ending with
+    `awaiting human merge`. Trusted is the set `next` and `start` use since #735 (`trustedAuthor`
+    over `overlapAuthors`: `codeOwner` and the identity `ship` acts as, the App's `<slug>[bot]`
+    with the bot flag, or the ambient login under the shared identity). Without it an agent
+    steered by a stranger's ticket text could change `packages/` (the published product) with only
+    the second agent's review in between, which reads the same text. `shipPlan` puts
+    `#<N> was written by @<login>, not by the code owner: a human merges` first among its reasons,
+    before the protected hits, and the PR's to-dos name it (in the merge to-do without hits, as its
+    own to-do before the files with them). This backs up #735 for a ticket started before it or by
+    hand; a ticket the owner or the App wrote ships as before. The rule runs only in `ship`, which
+    then leaves auto-merge off: CI's `protected-paths` check still passes such a PR when it touches
+    no protected file, so anything else that enables auto-merge on it merges it unreviewed until
+    #789 makes the check withhold approval for a stranger's ticket.
   - **Where the rule runs.** CI's `protected-paths` job (base branch's Stage 0 and policy, so a PR
     that changes the lists is judged by the old ones), `ship` (`shipProtectedHits`: the union of
     `origin/main`'s and the branch's `protectedPaths` first, then `(outside agentPaths)` for a file

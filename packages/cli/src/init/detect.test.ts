@@ -64,7 +64,7 @@ describe("initDetect on the init fixtures", () => {
     expect(initDetect(join(FIXTURES, "init/detect/harnesses"))).toEqual({
       code: 0,
       lines: [
-        "stack: node (no dependency electron, next, or vite with react)",
+        "stack: node (no dependency electron, next, @angular/core, or vite with react)",
         "package manager: npm (package-lock.json)",
         "typescript: no",
         "build tools: none",
@@ -99,7 +99,7 @@ describe("initDetect on the init fixtures", () => {
 
   it("shows the JavaScript values and the build tools of a root with both", () => {
     expect(initDetect(join(FIXTURES, "init/detect/mixed")).lines).toEqual([
-      "stack: node (no dependency electron, next, or vite with react)",
+      "stack: node (no dependency electron, next, @angular/core, or vite with react)",
       "package manager: npm (package-lock.json)",
       "typescript: no",
       "build tools: maven (pom.xml)",

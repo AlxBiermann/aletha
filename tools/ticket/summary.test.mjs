@@ -303,6 +303,8 @@ describe("parseSummary", () => {
 });
 
 const native = { enabled: true, mode: "native", method: "squash" };
+/** `shipPlan`'s `author` for a ticket the code owner wrote (trusted: no reason on its own). */
+const OWNED = { number: 1, login: "AlxBiermann", trusted: true };
 const shared = { kind: "shared", reason: 'identity.agent is "shared" in .aletha/policy.json' };
 const BOT = "trellis-ai-workflow-agent[bot]";
 const hits = ["a", "b", "c", "d", "e"].map((name) => ({
@@ -326,6 +328,7 @@ function todos(input) {
 describe("owner todos", () => {
   it("auto-merge: nothing to do", () => {
     const plan = shipPlan({
+      author: OWNED,
       hits: [],
       autoMerge: native,
       protectedCheck: "success",
@@ -337,13 +340,20 @@ describe("owner todos", () => {
     // Before the plan is settled (protected-paths check pending) ship says the same.
     expect(
       todos({
-        plan: shipPlan({ hits: [], autoMerge: native, protectedCheck: null, armed: false }),
+        plan: shipPlan({
+          author: OWNED,
+          hits: [],
+          autoMerge: native,
+          protectedCheck: null,
+          armed: false,
+        }),
       }),
     ).toEqual([MERGE_TODOS.auto]);
   });
 
   it("code-owner approval of a PR the App's bot opened (app)", () => {
     const plan = shipPlan({
+      author: OWNED,
       hits: hits.slice(0, 1),
       autoMerge: native,
       protectedCheck: null,
@@ -370,7 +380,13 @@ describe("owner todos", () => {
   });
 
   it("admin bypass for a PR the code owner's account opened (shared), with five files", () => {
-    const plan = shipPlan({ hits, autoMerge: native, protectedCheck: null, armed: false });
+    const plan = shipPlan({
+      author: OWNED,
+      hits,
+      autoMerge: native,
+      protectedCheck: null,
+      armed: false,
+    });
     expect(todos({ plan, hits })).toEqual([
       'Merge with "Merge without waiting for requirements to be met (bypass rules)": your own account opened this PR, so you cannot approve it. Check that gate, gate-exec and workflow-lint are green first; the bypass does not enforce them.',
       UPDATE_BRANCH_TODO,
@@ -382,8 +398,20 @@ describe("owner todos", () => {
     expect(todos({ plan, hits, codeOwner: undefined })[0]).toBe(MERGE_TODOS.approve);
   });
 
+  it("a stranger's ticket with protected hits: the author's line before the files", () => {
+    const author = { number: 9, login: "eve", trusted: false };
+    const plan = shipPlan({ author, hits, autoMerge: native, protectedCheck: null, armed: false });
+    expect(todos({ plan, hits })).toEqual([
+      MERGE_TODOS.bypass,
+      UPDATE_BRANCH_TODO,
+      "#9 was written by @eve, not by the code owner: a human merges.",
+      '5 files need a human: `tools/a.mjs` ← `tools/**`, `tools/b.mjs` ← `tools/**`, `tools/c.mjs` ← `tools/**` and 2 more under "Protected paths".',
+    ]);
+  });
+
   it("compares the opener with the code owner's login without case", () => {
     const plan = shipPlan({
+      author: OWNED,
       hits: hits.slice(0, 1),
       autoMerge: native,
       protectedCheck: null,
@@ -396,7 +424,14 @@ describe("owner todos", () => {
 
   it("ruleset differs or is unreadable, auto-merge disabled, protected-paths failed: merge by hand", () => {
     const settled = (fields) =>
-      shipPlan({ hits: [], autoMerge: native, protectedCheck: "success", armed: false, ...fields });
+      shipPlan({
+        author: OWNED,
+        hits: [],
+        autoMerge: native,
+        protectedCheck: "success",
+        armed: false,
+        ...fields,
+      });
     const differs = {
       problems: ["pull_request.required_approving_review_count: live 0, expected 1"],
       error: null,
@@ -419,7 +454,13 @@ describe("owner todos", () => {
   });
 
   it("criteria changed, open review findings, and two After merge steps verbatim and in order", () => {
-    const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: null, armed: false });
+    const plan = shipPlan({
+      author: OWNED,
+      hits: [],
+      autoMerge: native,
+      protectedCheck: null,
+      armed: false,
+    });
     const review = {
       verdict: "approve",
       findings: [
@@ -454,7 +495,13 @@ describe("owner todos", () => {
   });
 
   it("names the changed files outside Scope in one to-do, after the overlap one", () => {
-    const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: null, armed: false });
+    const plan = shipPlan({
+      author: OWNED,
+      hits: [],
+      autoMerge: native,
+      protectedCheck: null,
+      armed: false,
+    });
     const outsideScope = ["README.md", "tools/x.mjs"];
     expect(todos({ plan, overlap: "Started while …", outsideScope })).toEqual([
       MERGE_TODOS.auto,
@@ -550,7 +597,13 @@ describe("overlap todo", () => {
   });
 
   it("lands after the criteria change and before the review in the owner's to-dos", () => {
-    const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: null, armed: false });
+    const plan = shipPlan({
+      author: OWNED,
+      hits: [],
+      autoMerge: native,
+      protectedCheck: null,
+      armed: false,
+    });
     const overlap = overlapTodo([started("#20 `a` ∩ `a`", "why")], authors);
     const review = { verdict: "approve", findings: [{ severity: "minor" }] };
     expect(todos({ plan, criteriaChanges: 1, overlap, review })).toEqual([
@@ -634,7 +687,13 @@ describe("PR body order", () => {
     };
     return shipPrBody(
       parts,
-      shipPlan({ hits: hitsOf, autoMerge: native, protectedCheck: null, armed: false }),
+      shipPlan({
+        author: OWNED,
+        hits: hitsOf,
+        autoMerge: native,
+        protectedCheck: null,
+        armed: false,
+      }),
     );
   }
 
