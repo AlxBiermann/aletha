@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 734,
+  "reviewer": "omp task Review734",
+  "changedHash": "c60329686ce256663597bca09492e8d06fadd3148eb32cf5bd3493d4909e448e",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".omp/hooks/pre/aletha.ts",
+      "line": 125,
+      "summary": "omp extensions run in-process and `session_start` fires for every subagent too, but `session_stop` never does. So each subagent spawn blocks omp's shared event loop with a synchronous ~0.2 s launcher run (up to 25–30 s on a large untracked tree) and writes a record nothing ever reads; return early when `ctx.agent?.kind === \"sub\"`. Keep the main-session spawn synchronous, as it is now, so the record exists before the first tool runs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "AGENTS.md",
+      "line": 76,
+      "summary": "\"until round 3 says to hand over\" no longer says whose round it is; write \"until the stop hook's round 3 says to hand over\" (or similar) so the rule names its enforcer, even if the cell gets wider.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/734/summary.md",
+      "line": 30,
+      "summary": "`git diff -w` on AGENTS.md shows two changes: the reworded row, and the header separator line, which gained dashes; so 'whitespace only' is not exact. Say 'realigned (padding and the separator row only)'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/734/summary.md",
+      "line": 17,
+      "summary": "The summary still says the bundle brings only `hook start`, the untouched-session stop rule and #733, and never mentions `tools/vendor/eslint-plugin.mjs`. docs/architecture/promote.md:38-40 requires a promote PR's summary to name every source change since the last promote and its ticket. Fix: list `aletha.mjs` gaining #759, #762, #763, #771, #774, #775, #787 and #788 (`ratchet update|check --base --admit-from`), and `eslint-plugin.mjs` gaining #772's `no-swallowed-catch` in the `node` preset (still off in `eslint.config.ratchet.js`), plus the `eslint-plugin-bundle` map's `last_verified` bump.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/734/summary.md",
+      "line": 26,
+      "summary": "This promote does all of #768's work (`eslint-plugin.mjs` matches the build, the `node` preset has the rule at `error`, the drive has passed, the rule is still off in the ratchet), so after merge #768's PR would have an empty diff. Fix: say under 'Risks and deviations' or 'After merge' that #768 is done by this PR and should be closed as superseded (or narrowed to its remaining proofs), with the exact `ticket.mjs`/`gh` step.",
+      "resolution": "fixed"
+    }
+  ]
+}

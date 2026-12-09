@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 734,
+  "hash": "876653cfdad2f198bfb0eb8c338c8caf60f0b680297af2d681c43728ddc13f8a",
+  "criteria": "- [ ] **P1** The launcher passes stdin to the bundle, prints nothing on stdout, and reports a missing bundle or a failing run on stderr with exit 0; the omp extension's start handlers spawn it and ignore a failure: `pnpm exec vitest run --config vitest.config.ts tools/hooks/start.test.mjs tools/hooks/omp-extension.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `hook start` is an allowed bundle subcommand and `start.mjs` its pinned caller: `pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs tools/gate/checks/agents-md-hooks.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The bundle is current: `pnpm promote --check` exits 0.\n- [ ] **P4** `pnpm gate --phase static` exits 0 (`gate:agents-md` resolves `hook:start` to the wired entries of both harnesses).",
+  "frozenAt": "2026-12-08",
+  "changes": []
+}
