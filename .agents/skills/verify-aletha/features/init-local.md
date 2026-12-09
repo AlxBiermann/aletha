@@ -10,7 +10,7 @@ status: verified
 
 ## Sub-features
 
-- `aletha init --local [--root DIR] [--base REF] [--cli COMMAND-LINE]` sets a repository up in its
+- `aletha init --local [--root DIR] [--base REF] [--cli COMMAND-LINE] [--harness NAMES]` sets a repository up in its
   local folder (`ALETHA_HOME` or `~/.aletha`, then `<name>-<8 hex>`, the folder `aletha local path`
   names; `docs/architecture/local-mode.md`) and leaves the work tree and `.git/config` byte for
   byte as they were (PRD H-4, J5).
@@ -36,15 +36,28 @@ status: verified
   fetched.
 - Refused after the detection lines, one `init:` line each, then `init: nothing was written`,
   exit 1, with nothing created, `ALETHA_HOME` included: a work tree that holds
-  `.aletha/policy.json` (it keeps its Aletha files in its work tree); `--repo` or `--harness`; a
+  `.aletha/policy.json` (it keeps its Aletha files in its work tree); `--repo`; a `--harness` name
+  outside `STOP_HOOK_HARNESSES`; a user-level path that cannot be written (below); a
   `--cli` `isCliLine` refuses; a `--root` that is not the top folder of a git work tree, or not in
   one; a relative `ALETHA_HOME`; an `ALETHA_HOME` that puts the local folder inside the work tree; a `--base` that is no full ref name; a detached `HEAD` without
   `origin/HEAD` (naming `--base`). What the detection refuses is refused before, without
   detection lines. `--base` without `--local` is refused.
-- The next steps: for each harness of `STOP_HOOK_HARNESSES` the command lines to add to its
-  user-level hooks by hand, `hook stop --harness NAME --local`, and `hook edit --harness NAME --local`
-  for Claude Code and omp; the generator skill at its absolute path in the local folder, then
-  `verify lint` on the local folder's `verify-` skill with `--require-verified`; `gate run`.
+- User level (#931): for each harness `--harness` names (comma-separated; default: those whose
+  user-level folder exists: `CLAUDE_CONFIG_DIR` or `~/.claude`, `~/.cursor`, `CODEX_HOME` or
+  `~/.codex`, `PI_CODING_AGENT_DIR` or `~/.omp/agent`), its user-level hooks file (core's
+  `planUserHook`: `hook stop --harness NAME --local`, and `hook edit --harness NAME --local` for
+  Claude Code and omp; Cursor's behind `cd "$CURSOR_PROJECT_DIR" &&`) and the pointer skill
+  folder `aletha-local` in its user-level skills folder, reported by absolute path after the
+  local folder's paths, then one `hooks:` line per wired harness. Planned with the local folder's
+  paths: a hooks file that is no JSON object, a symlink on the way, a file where the skill's
+  folder is needed or a relative folder variable of a harness being wired is refused, naming the
+  absolute path, and nothing is written anywhere. A second repository reports the user-level files
+  as `kept`; a run with another `--cli` reports them `updated`.
+- The next steps: for each harness not wired, the command lines to add to its user-level hooks by
+  hand; for each wired Claude Code, Cursor or Codex, the sandbox setting that lets it write
+  `ALETHA_HOME`; for a wired Codex, trusting the hook in `/hooks`; the generator skill at its
+  absolute path in the local folder, then `verify lint` on the local folder's `verify-` skill with
+  `--require-verified`; `gate run`.
 
 ## How to get to it (user POV)
 
@@ -55,7 +68,9 @@ The user sees the detection, the local folder, four `created:` lines and what to
 
 ## Driving it with the CLI harness
 
-Run `node .agents/skills/verify-aletha/scripts/drive.mjs init-local`. For each reference fixture
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs init-local`. Every run gets a temp `HOME`
+and none of `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `PI_CODING_AGENT_DIR`, so no real user-level file is
+read or written. For each reference fixture
 (`vite-react`, `next`, `electron`) it makes a temp git repository of the fixture without
 `node_modules`, `dist` and `.next` (one commit on `main`, no remote) and a temp `ALETHA_HOME`, and
 asserts: before the run `local path` names no local folder (exit 1, naming the folder);
@@ -65,8 +80,16 @@ steps; `git status --porcelain` stays empty and `.git/config` unchanged; the pol
 tracker on `refs/heads/main` without `board`; `local path` now prints the folder (exit 0); `gate run --only
 skills,corrections` is green in the work tree; `gate run --only feature-map` is red with the row's
 fix naming the `create-verification-skill` skill; a second run reports four `kept:` lines and
-`init: 0 created, 0 updated, 4 kept`, the repository still untouched. The refusals, the three base
-cases and the kept files are pinned in `packages/cli/src/init/local/local.test.ts`.
+`init: 0 created, 0 updated, 4 kept`, the repository still untouched. Then the user level:
+`init --local --harness claude,cursor,codex,omp` under one temp home prints the eight `created:`
+user-level paths, the four `hooks:` lines, `init: 12 created, 0 updated, 0 kept`, the sandbox step
+and the Codex trust step, leaves the repository untouched, and each written file runs
+`hook stop --harness NAME --local` and no `hook start`; a second repository reports the eight
+`kept:` paths and `init: 4 created, 0 updated, 8 kept`; `skills lint` passes the pointer skill.
+The refusals, the three base cases and the kept files are pinned in
+`packages/cli/src/init/local/local.test.ts`; the user-level merge, the all-or-nothing refusals
+and each written stop command run through the shell (blocked on a red task branch of a repository
+with a local folder, silent in one without) in `user.test.ts`.
 
 ## Gotchas
 

@@ -115,7 +115,9 @@ manifest.
 
 - `packages/cli/src/init/index.ts` also registers `aletha update` and `aletha update --check`
   (feature map `update`), which read the detection fresh through `readRepoFacts` and
-  `detectRepo` on every run.
+  `detectRepo` on every run, and the `--local` options of `init` (feature map `init-local`),
+  whose default harnesses come from the user-level folders, not from this detection's `harness:`
+  line.
 - The reference fixtures carry a `pnpm-workspace.yaml` and no workspace packages; detection reads
   neither that file nor a `workspaces` key, so a real monorepo root with its framework in a
   workspace package prints `stack: node`.

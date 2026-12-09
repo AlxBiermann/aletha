@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, join, sep } from "node:path";
 import { detectRepo, detectionLines } from "@aletha/core";
 import { LocalError, localFolder, workTreeTop } from "../../local/index.ts";
@@ -12,9 +13,12 @@ import { POLICY_PATH } from "../setup/render.ts";
 import type { InitResult } from "../setup/run.ts";
 import { resolveBase } from "./base.ts";
 import { planLocal } from "./plan.ts";
+import type { LocalPlan } from "./plan.ts";
 import { localNextSteps } from "./steps.ts";
+import { applyUser, planUser, sandboxLines, userHarnesses } from "./user.ts";
+import type { UserPlan, UserSide } from "./user.ts";
 
-/** The options of `aletha init --local`; `repo` and `harness` are refused with it. */
+/** The options of `aletha init --local`; `repo` is refused with it. */
 export interface LocalInitOptions extends InitOptions {
   readonly base?: string;
 }
@@ -53,18 +57,10 @@ function insideProblem(top: string, folder: string): string | null {
 }
 
 /** The problems of options that `init --local` does not take. */
-function optionProblems({ repo, harness }: LocalInitOptions): string[] {
+function optionProblems({ repo }: LocalInitOptions): string[] {
+  if (repo === undefined) return [];
   return [
-    ...(repo === undefined
-      ? []
-      : [
-          "--repo: init --local names no GitHub repository: the local policy has no board; leave --repo out",
-        ]),
-    ...(harness === undefined
-      ? []
-      : [
-          "--harness: init --local writes no hook file: it prints the hook commands for your harness's user-level hooks; leave --harness out",
-        ]),
+    "--repo: init --local names no GitHub repository: the local policy has no board; leave --repo out",
   ];
 }
 
@@ -123,7 +119,13 @@ function detect(
   };
   return {
     out: detectionLines(detected.detection),
-    resolved: resolveInputs({ cli: options.cli ?? GLOBAL_CLI }, source),
+    resolved: resolveInputs(
+      {
+        cli: options.cli ?? GLOBAL_CLI,
+        ...(options.harness === undefined ? {} : { harness: options.harness }),
+      },
+      source,
+    ),
   };
 }
 
@@ -153,11 +155,28 @@ function count(actions: readonly Action[], change: Action["change"]): string {
 }
 
 /**
+ * Writes the local folder's plan, then the user-level one, and reports each path: relative to
+ * the local folder there, absolute outside it. Stops at the first write that fails.
+ */
+function write(folder: string, plan: LocalPlan, user: UserPlan) {
+  mkdirSync(folder, { recursive: true });
+  const local = applyPlan(folder, plan.actions);
+  const lines = local.done.map((action) => `${action.change}: ${action.path}`);
+  const outside = local.failure === null ? applyUser(user.items) : { done: [], failure: null };
+  lines.push(...outside.done.map((item) => `${item.action.change}: ${item.shown}`));
+  const done = [...local.done, ...outside.done.map((item) => item.action)];
+  const failure = local.failure === null ? outside.failure : `${folder}/${local.failure}`;
+  return { lines, done, failure, total: plan.actions.length + user.items.length };
+}
+
+/**
  * `aletha init --local`: sets the repository at `options.root` up in its local folder (`<home>/
  * <key>`, `localFolder`) and changes nothing in its work tree or `.git`. It detects as `init`
  * does, refuses before anything is written, plans every path in the local folder with `init`'s
- * rules, then creates the folder (and `ALETHA_HOME`) when missing and writes. `local` carries the
- * environment and the home folder, so no test touches the real one.
+ * rules and, for each harness `--harness` names (default: those whose user-level folder exists),
+ * its user-level hooks file and the pointer skill `aletha-local` (`user.ts`). One problem anywhere
+ * and nothing is written. Then it creates the folder (and `ALETHA_HOME`) when missing and writes.
+ * `local` carries the environment and the home folder, so no test touches the real ones.
  */
 export function runInitLocal(options: LocalInitOptions, local: LocalOptions = {}): InitResult {
   const root = options.root ?? ".";
@@ -165,23 +184,32 @@ export function runInitLocal(options: LocalInitOptions, local: LocalOptions = {}
   if ("code" in started) return started;
   const { out, inputs, target: where } = started;
   const { folder, base } = where;
+  const side: UserSide = { env: local.env ?? process.env, home: local.home ?? homedir() };
+  const harnesses = userHarnesses(options.harness === undefined ? null : inputs.harnesses, side);
   const plan = planLocal(folder, inputs, base);
-  if (plan.problems.length > 0) {
-    const err = plan.problems.map((problem) => `init: ${folder}/${problem}`);
+  const user = planUser(harnesses, inputs.cli, side);
+  if (plan.problems.length > 0 || user.problems.length > 0) {
+    const err = [
+      ...plan.problems.map((problem) => `init: ${folder}/${problem}`),
+      ...user.problems.map((problem) => `init: ${problem}`),
+    ];
     return { code: 1, out, err: [...err, NOTHING_WRITTEN] };
   }
   out.push(`local folder: ${folder}`);
-  mkdirSync(folder, { recursive: true });
-  const { done, failure } = applyPlan(folder, plan.actions);
-  out.push(...done.map((action) => `${action.change}: ${action.path}`));
+  const { lines, done, failure, total } = write(folder, plan, user);
+  out.push(...lines);
   if (failure !== null) {
-    const stopped = `init: stopped after ${String(done.length)} of ${String(plan.actions.length)} paths; the paths reported above stay as written: run again after the fix`;
-    return { code: 1, out, err: [`init: ${folder}/${failure}`, stopped] };
+    const stopped = `init: stopped after ${String(done.length)} of ${String(total)} paths; the paths reported above stay as written: run again after the fix`;
+    return { code: 1, out, err: [`init: ${failure}`, stopped] };
   }
   out.push(
+    ...user.lines,
     `init: ${count(done, "created")}, ${count(done, "updated")}, ${count(done, "kept")}`,
     "next:",
-    ...localNextSteps(inputs.cli, folder),
+    ...localNextSteps(inputs.cli, folder, {
+      wired: harnesses,
+      sandbox: sandboxLines(harnesses, dirname(folder), side),
+    }),
   );
   return { code: 0, out, err: [] };
 }
