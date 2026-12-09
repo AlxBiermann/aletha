@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 833,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "solid-js is stack solid, also next to vite, and Electron still wins",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-detect.test.ts -t solid",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/833/P1.txt",
+      "sourceHash": "7d989a000138e8a9685432d32df520e242b6f8a63411e49df4f16d05d472dc26",
+      "changeHash": "1b959ce26449ad92b3113bf3650af6078c663f7629e3bd1d2f353ebd5c962fc6"
+    },
+    {
+      "id": "P2",
+      "claim": "The CLI names the stack",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/solid",
+      "expectExit": 0,
+      "expectOutput": "^stack: solid \\(dependency solid-js\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/833/P2.txt",
+      "sourceHash": "7d989a000138e8a9685432d32df520e242b6f8a63411e49df4f16d05d472dc26",
+      "changeHash": "1b959ce26449ad92b3113bf3650af6078c663f7629e3bd1d2f353ebd5c962fc6"
+    },
+    {
+      "id": "P3",
+      "claim": "The fallback names the new row",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/mixed",
+      "expectExit": 0,
+      "expectOutput": "^stack: node \\(no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/833/P3.txt",
+      "sourceHash": "7d989a000138e8a9685432d32df520e242b6f8a63411e49df4f16d05d472dc26",
+      "changeHash": "1b959ce26449ad92b3113bf3650af6078c663f7629e3bd1d2f353ebd5c962fc6"
+    },
+    {
+      "id": "P4",
+      "claim": "The ratchet config and the edit filter skip .vinxi/ and .output/",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t '\\.vinxi'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/833/P4.txt",
+      "sourceHash": "7d989a000138e8a9685432d32df520e242b6f8a63411e49df4f16d05d472dc26",
+      "changeHash": "1b959ce26449ad92b3113bf3650af6078c663f7629e3bd1d2f353ebd5c962fc6"
+    },
+    {
+      "id": "P5",
+      "claim": "The init-detect driver asserts the solid case",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "expectOutput": "stack: solid \\(dependency solid-js\\)",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/833/P5.txt",
+      "sourceHash": "7d989a000138e8a9685432d32df520e242b6f8a63411e49df4f16d05d472dc26",
+      "changeHash": "1b959ce26449ad92b3113bf3650af6078c663f7629e3bd1d2f353ebd5c962fc6"
+    }
+  ]
+}

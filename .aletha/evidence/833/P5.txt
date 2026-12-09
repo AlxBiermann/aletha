@@ -1,0 +1,274 @@
+## the reference fixture vite-react is recognised, read as a plain folder
+$ aletha init detect   (cwd: temp copy)
+stack: vite-react (dependencies vite and react)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## the reference fixture next is recognised, read as a plain folder
+$ aletha init detect   (cwd: temp copy)
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## the reference fixture electron is recognised, read as a plain folder
+$ aletha init detect   (cwd: temp copy)
+stack: electron (dependency electron)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## init --help: the --cli option
+$ aletha init --help
+--cli <command line> how the repository runs the aletha CLI, written into every file that calls it (default: the package manager's, such as `pnpm exec aletha`; on a root without package.json `npx --yes aletha@0.1.0`) -h, --help display help for command Commands: detect [options] name the repository's stack, package manager, TypeScript, harnesses and CI, each with the fact it rests on; writes nothing 
+ok: the --cli help names on a root without package.json `npx --yes aletha@0.1.0`)
+
+## four harnesses, a workflow file and npm by its lockfile are found
+$ aletha init detect --root .   (cwd: temp copy)
+stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
+package manager: npm (package-lock.json)
+typescript: no
+build tools: none
+harness: claude, codex, cursor, omp (.claude, .codex, .cursor, .omp)
+ci: github-actions (.github/workflows/ci.yml)
+exit 0
+ok
+
+## a workflow file name with a line break is refused, escaped, and forges no line
+$ aletha init detect   (cwd: temp copy)
+init detect: .github/workflows: the file name "a\u{a}harness: forged.yml" holds a control or format character or a line break: rename the file
+exit 1
+ok
+
+## lockfiles of two managers without the packageManager field are refused
+$ aletha init detect   (cwd: temp copy)
+init detect: package-lock.json (npm) and yarn.lock (yarn) are lockfiles of 2 package managers: delete the stale ones, or name the manager in the packageManager field of package.json
+exit 1
+ok
+
+## the fix the refusal names is accepted: the field decides over the lockfiles
+$ aletha init detect   (cwd: temp copy)
+stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
+package manager: yarn (packageManager yarn@4.12.0)
+typescript: yes (dependency typescript)
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## a packageManager value of an unknown manager is refused
+$ aletha init detect   (cwd: temp copy)
+init detect: package.json: packageManager "deno@2.5.0" names a package manager init does not know: set it to one of pnpm, npm, yarn, bun, followed by @ and its version
+exit 1
+ok
+
+## a packageManager value with a line break and an escape sequence is refused, unprinted
+$ aletha init detect   (cwd: temp copy)
+init detect: package.json: packageManager: expected a name and version such as pnpm@11.25.0, in printable characters without spaces, or no such key
+exit 1
+ok
+
+## a dependency @angular/core is the stack angular
+$ aletha init detect   (cwd: temp copy)
+stack: angular (dependency @angular/core)
+package manager: npm (no packageManager field, no lockfile)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## with vite and react added the row angular, checked first, still wins
+$ aletha init detect   (cwd: temp copy)
+stack: angular (dependency @angular/core)
+package manager: npm (no packageManager field, no lockfile)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## with electron added the row electron, checked before angular, wins
+$ aletha init detect   (cwd: temp copy)
+stack: electron (dependency electron)
+package manager: npm (no packageManager field, no lockfile)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## a dependency nuxt, next to vue, is the stack nuxt
+$ aletha init detect   (cwd: temp copy)
+stack: nuxt (dependency nuxt)
+package manager: npm (no packageManager field, no lockfile)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## a dependency vue without nuxt is the stack vue
+$ aletha init detect   (cwd: temp copy)
+stack: vue (dependency vue)
+package manager: npm (no packageManager field, no lockfile)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## with vite added, a Vite app with Vue, the stack is still vue
+$ aletha init detect   (cwd: temp copy)
+stack: vue (dependency vue)
+package manager: npm (no packageManager field, no lockfile)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## with electron added the row electron, checked before vue, wins
+$ aletha init detect   (cwd: temp copy)
+stack: electron (dependency electron)
+package manager: npm (no packageManager field, no lockfile)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## a dependency solid-js, next to @solidjs/start, is the stack solid
+$ aletha init detect   (cwd: temp copy)
+stack: solid (dependency solid-js)
+package manager: npm (no packageManager field, no lockfile)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## with vite added, a Vite app with Solid, the stack is still solid
+$ aletha init detect   (cwd: temp copy)
+stack: solid (dependency solid-js)
+package manager: npm (no packageManager field, no lockfile)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## with electron added the row electron, checked before solid, wins
+$ aletha init detect   (cwd: temp copy)
+stack: electron (dependency electron)
+package manager: npm (no packageManager field, no lockfile)
+typescript: no
+build tools: none
+harness: none
+ci: none
+exit 0
+ok
+
+## a Cargo root without package.json is detected, no JavaScript value guessed
+$ aletha init detect   (cwd: temp copy)
+stack: none (no package.json)
+package manager: none (no package.json)
+typescript: no
+build tools: cargo (Cargo.toml)
+harness: none
+ci: none
+exit 0
+ok
+
+## several build tools are listed by name, their facts in the same order
+$ aletha init detect   (cwd: temp copy)
+stack: none (no package.json)
+package manager: none (no package.json)
+typescript: no
+build tools: cargo, go, gradle (Cargo.toml, go.mod, build.gradle.kts)
+harness: none
+ci: none
+exit 0
+ok
+
+## a root with package.json and pom.xml shows its JavaScript values and maven
+$ aletha init detect   (cwd: temp copy)
+stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
+package manager: npm (package-lock.json)
+typescript: no
+build tools: maven (pom.xml)
+harness: none
+ci: none
+exit 0
+ok
+
+## with package.json, uv.lock and poetry.lock are both listed, not refused
+$ aletha init detect   (cwd: temp copy)
+stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
+package manager: npm (package-lock.json)
+typescript: no
+build tools: maven, poetry, uv (pom.xml, poetry.lock, uv.lock)
+harness: none
+ci: none
+exit 0
+ok
+
+## uv.lock with poetry.lock is refused, naming both files
+$ aletha init detect   (cwd: temp copy)
+init detect: uv.lock (uv) and poetry.lock (poetry) are lockfiles of 2 package managers next to pyproject.toml: delete the stale one
+exit 1
+ok
+
+## the fix the refusal names is accepted: uv by its lockfile
+$ aletha init detect   (cwd: temp copy)
+stack: none (no package.json)
+package manager: none (no package.json)
+typescript: no
+build tools: uv (uv.lock)
+harness: none
+ci: none
+exit 0
+ok
+
+## a folder with no manifest init knows is refused, naming the manifests
+$ aletha init detect   (cwd: temp copy)
+init detect: no manifest init knows at the root: init reads package.json, pom.xml, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, Cargo.toml, pyproject.toml, requirements.txt, composer.json, go.mod and go.work; run it in the folder that holds one
+exit 1
+ok
+
+## a --root that is no folder is refused
+$ aletha init detect --root missing   (cwd: temp copy)
+init detect: missing is no folder: name the repository's root folder with --root
+exit 1
+ok
+
+## a package.json that is a symlink is refused, not read
+$ aletha init detect   (cwd: temp copy)
+init detect: package.json is a symlink: init reads the manifest only from a regular file; put the file itself at the root
+exit 1
+ok
+
+drive init-detect: ok
