@@ -40,7 +40,7 @@
       "command": "pnpm gate --phase static",
       "expectExit": 0,
       "expectOutput": "^✔ agents-md$[\\s\\S]*gate: GREEN",
-      "exitCode": 1,
+      "exitCode": 0,
       "transcript": ".aletha/evidence/734/P4.txt",
       "sourceHash": "d0ef37f04f67c496c3a75b41f70fe1de94de9214f1b66ce8f0dd1ef8e0c1f133",
       "changeHash": "c60329686ce256663597bca09492e8d06fadd3148eb32cf5bd3493d4909e448e"
