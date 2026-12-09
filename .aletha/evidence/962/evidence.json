@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 962,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "32 runs of the slow-to-start test (4 rounds of 8 at once, next to one yes > /dev/null per CPU) all exit 0",
+      "command": "d=$(mktemp -d)\nburners=()\nfor i in $(seq \"$(getconf _NPROCESSORS_ONLN)\"); do yes > /dev/null & burners+=($!); disown; done\ntrap 'kill \"${burners[@]}\"; rm -rf \"$d\"' EXIT\ngreen=0\nfor round in 1 2 3 4; do\n  runs=()\n  for copy in 1 2 3 4 5 6 7 8; do\n    pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run.test.ts -t \"slow to start\" > \"$d/$round-$copy.log\" 2>&1 &\n    runs+=($!)\n  done\n  for run in \"${runs[@]}\"; do wait \"$run\" && green=$((green + 1)); done\ndone\ngrep -h 'Tests ' \"$d\"/*.log | sort | uniq -c\necho \"$green of 32 runs green\"\n[ \"$green\" -eq 32 ]",
+      "expectExit": 0,
+      "expectOutput": "Tests +1 passed[\\s\\S]*32 of 32 runs green",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/962/P1.txt",
+      "sourceHash": "1d07272a9ca3691d5c2101b764f9295401a0af21e8a51e7cfbc178339051ff2b",
+      "changeHash": "01a617091dd25b2ac40ca22c597fbe288e51dd746a3087dd1e7d99a817983f9a"
+    }
+  ]
+}

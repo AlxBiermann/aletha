@@ -1,0 +1,2 @@
+  32       Tests  1 passed | 22 skipped (23)
+32 of 32 runs green
