@@ -223,3 +223,14 @@
   `.md` file (`--no-warn-ignored`, about 0.5 s), and the ratchet script returns before it starts
   ESLint. The omp extension resolves `path` and `paths` against the session's working directory
   before it hands them on, since the bundle runs in the checkout's top level.
+
+- **`--local` (#926, [local-mode.md](local-mode.md#hooks)).** `aletha hook stop` and
+  `aletha hook edit` take `--local` for a hook in a harness's user-level files, which runs in every
+  session on the machine. With it the hook gates only a repository whose state root is its local
+  folder: outside a git work tree, in a work tree that holds `.aletha/policy.json` (this repo:
+  its project-level hooks above gate it) and in a repository without a local folder it answers
+  with the harness's allow (stop) or empty answer (edit) and writes nothing, stderr included.
+  Otherwise the policy, the gate config, the stop state, the blocked marker (the default next
+  step names its path there), the usage and the rounds file are the local folder's, and the gate
+  judges the work tree as `gate run` does in local mode. `--local` excludes `--config`. This repo
+  keeps its Aletha files in its work tree, so its hooks never pass `--local`.
