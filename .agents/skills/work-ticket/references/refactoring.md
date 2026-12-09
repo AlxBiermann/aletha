@@ -1,0 +1,60 @@
+# Refactoring recipes
+
+Read this when a ticket lowers `.aletha/baseline.json`, the counts `gate:ratchet` allows per file
+and rule. The thresholds live in `eslint.config.ratchet.js`: `complexity` 10, `max-depth` 3,
+`max-params` 4, `max-lines-per-function` 60, `max-lines` 400 (blank lines and comments not
+counted). Behaviour stays unchanged: the file's existing test passes without an edit (new cases may
+be added, none changed), then `node tools/gate/checks/ratchet.mjs update` lowers the baseline and
+the diff of `.aletha/baseline.json` shows the counts that went. Append the recipe you used as one
+more section below, with `- **Shown in:** #<ticket>`.
+
+## Extract a module along a seam
+
+- **Smell:** `max-lines` on a file holding two jobs, e.g. `tools/hooks/command-guard.mjs` at 670
+  lines: the shell parser and the rules that judge its output, joined only by `parse(cmd)`'s
+  return value.
+- **Recipe:** find the narrowest interface between the jobs (one function in, plain data out);
+  move that job with its constants into `<file>-<job>.mjs` next to it, with a header comment naming
+  the file it was split off from; import only the exported entry points back; keep the existing
+  test file pointed at the old module, so the test proves the move.
+
+## Turn closures over shared locals into a state object and a handler table
+
+- **Smell:** `complexity` 33 and `max-lines-per-function` 124 in one function: a character loop
+  with a long `if … else if` chain and nested closures (`endWord`, `captureParen`, …) that mutate
+  the function's `let` variables.
+- **Recipe:** move the `let` variables into one state object `s` (`{ cmd, i, word, segment, … }`);
+  lift each closure and each branch body to a top-level function taking `s`; replace the chain with
+  an ordered array of `[predicate, handler]` pairs, where the loop runs the first handler whose
+  predicate matches and the old `else` becomes the fallback. Every function stays under 10 and 60
+  lines, and the order of the array keeps the order of the old branches.
+- **Shown in:** 4cc3d20a (#551)
+
+## Replace branches by a rule table
+
+- **Smell:** `complexity` 11 from `else if (name === "x" && …)` arms that differ only in data
+  (which words, which value flags, which reason), e.g. `resolveProgram` with an arm per package
+  runner.
+- **Recipe:** put the varying data into a `Map` keyed by the word (`RUNNERS`, `GH_DENIED`) and
+  write one pure function that looks the word up and applies the entry (`commandStart`,
+  `ghRule`); the caller keeps one arm that calls it. A new case is then a table row, not a branch.
+- **Shown in:** abbf471c (#541)
+
+## Parse options through a table of value parsers
+
+- **Smell:** `complexity` 16 in an argument parser: a `for` loop with one `if` arm per flag, each
+  with its own validation, inside the function that also reads the positional arguments.
+- **Recipe:** move the flag loop into its own function (`parseRunFlags`); hold one parser per flag
+  in an object keyed by the flag (`RUN_FLAGS`), each throwing the usage error that names it; the
+  loop checks `Object.hasOwn`, calls the parser and collects values in a `Map`. The caller
+  destructures the result.
+- **Shown in:** 2034a2d5 (#533)
+
+## Split a mode out with an early return
+
+- **Smell:** `complexity` or `max-depth` from a flag tested inside a loop body
+  (`if (check) { …; return r; }` within `runs.map`), so every iteration carries both modes.
+- **Recipe:** give the mode its own function (`rerunCheck`) and call it before the loop with
+  `if (check) return rerunCheck(stored);`; a message both modes print becomes a small shared
+  function (`noLongerMatchLine`) so the text stays identical.
+- **Shown in:** 2034a2d5 (#533)

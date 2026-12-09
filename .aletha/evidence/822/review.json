@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 822,
+  "reviewer": "omp task Review822",
+  "changedHash": "1a6f6b86e79a510b3b1a07c86b9eeb37fce0620261d6b9e180a0e0dcc4375343",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/init-detect.mjs",
+      "line": 333,
+      "summary": "The new `npmOnly(stack)` helper builds the same output that `driveAngular` still writes out inline twice; make `driveAngular` use `npmOnly` so the driver has one way to build that output.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/site/cli.html",
+      "line": 487,
+      "summary": "The example `init detect` output still shows the old fallback, without even `@angular/core`; refresh it with the next promote, as the summary says.",
+      "resolution": "ticket:#891"
+    }
+  ]
+}

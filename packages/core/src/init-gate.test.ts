@@ -14,6 +14,7 @@ import {
   ratchetCommands,
   ratchetEslintConfig,
 } from "./index.ts";
+import type { SarifStep } from "./index.ts";
 
 const PNPM = { cli: "pnpm exec aletha", eslint: "pnpm exec eslint" };
 const PLAN = { ...PNPM, typescript: false };
@@ -21,7 +22,7 @@ const REPORT = ".aletha/.cache/ratchet-eslint.json";
 const LINT = `mkdir -p .aletha/.cache && rm -f ${REPORT} && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file ${REPORT} . || [ "$?" -eq 1 ]; }`;
 const EDIT_REPORT = `mkdir -p .aletha/.cache && r=$(mktemp .aletha/.cache/ratchet-eslint-edit.XXXXXX) && trap 'rm -f "$r"' EXIT`;
 const IGNORED =
-  "node_modules/*|*/node_modules/*|dist/*|*/dist/*|build/*|*/build/*|out/*|*/out/*|.next/*|*/.next/*|.angular/*|*/.angular/*|coverage/*|*/coverage/*|.aletha/*";
+  "node_modules/*|*/node_modules/*|dist/*|*/dist/*|build/*|*/build/*|out/*|*/out/*|.next/*|*/.next/*|.angular/*|*/.angular/*|.nuxt/*|*/.nuxt/*|.output/*|*/.output/*|.vinxi/*|*/.vinxi/*|coverage/*|*/coverage/*|.aletha/*";
 /** The paths whose change admits a new rule: the ratchet config, the manifest, every lockfile. */
 const ADMISSION = [
   "eslint.config.ratchet.mjs",
@@ -33,6 +34,38 @@ const ADMISSION = [
   "bun.lock",
   "bun.lockb",
 ];
+const RUFF: SarifStep = {
+  id: "ruff",
+  run: 'uv run ruff check --output-format sarif --output-file {reports}ruff.sarif . || [ "$?" -eq 1 ]',
+  phase: "static",
+  admission: ["pyproject.toml", "uv.lock", ".aletha/ratchet/ruff.toml"],
+};
+/** clippy's JSON goes to a file first, so a failed `cargo clippy` ends the step red. */
+const CLIPPY: SarifStep = {
+  id: "clippy",
+  run: "cargo clippy --message-format=json > {reports}clippy.json && clippy-sarif < {reports}clippy.json > {reports}clippy.sarif",
+  phase: "exec",
+  admission: ["Cargo.toml", "Cargo.lock", "clippy.toml"],
+};
+const MYPY: SarifStep = {
+  id: "mypy",
+  run: " mypy --output sarif > {reports}mypy.sarif ",
+  phase: "static",
+  admission: ["mypy.ini", "uv.lock"],
+};
+const NOT_BELOW =
+  "is not a path below the repository root (letters, digits, . _ - + @ between slashes; no . or .. segment, no leading / or -)";
+
+/** A step's part of a ratchet command: its folder anew, then its run in a subshell. */
+function stepRun({ id, run }: SarifStep): string {
+  const folder = `.aletha/.cache/ratchet-${id}`;
+  return `rm -rf ${folder} && mkdir -p ${folder} && ( ${run.trim().replaceAll("{reports}", `${folder}/`)} )`;
+}
+
+/** The paths after `--admit-new-rules-if-changed` in a row's command. */
+function admittedOn(command: string): readonly string[] {
+  return command.split(" --admit-new-rules-if-changed ")[1]?.split(" ") ?? [];
+}
 
 function issuesOf(plan: () => unknown): readonly string[] {
   try {
@@ -169,6 +202,20 @@ describe("initialGateConfig", () => {
     const config = ratchetEslintConfig({ presets: [], typescript: false, plugin: "p" });
     expect(config).toContain('      "**/.angular/**",\n');
   });
+
+  it("skips Nuxt's generated folders .nuxt/ and .output/ in the ratchet config and the ratchet edit filter", () => {
+    const edit = initialGateConfig(PLAN).checks.find((check) => check.id === "ratchet")?.edit ?? "";
+    expect(edit).toContain("|.nuxt/*|*/.nuxt/*|.output/*|*/.output/*|");
+    const config = ratchetEslintConfig({ presets: [], typescript: false, plugin: "p" });
+    expect(config).toContain('      "**/.nuxt/**",\n      "**/.output/**",\n');
+  });
+
+  it("skips SolidStart's generated folders .vinxi/ and .output/ in the ratchet config and the ratchet edit filter", () => {
+    const edit = initialGateConfig(PLAN).checks.find((check) => check.id === "ratchet")?.edit ?? "";
+    expect(edit).toContain("|.output/*|*/.output/*|.vinxi/*|*/.vinxi/*|");
+    const config = ratchetEslintConfig({ presets: [], typescript: false, plugin: "p" });
+    expect(config).toContain('      "**/.output/**",\n      "**/.vinxi/**",\n');
+  });
 });
 
 describe("initialGateConfig: build checks", () => {
@@ -193,6 +240,130 @@ describe("initialGateConfig: build checks", () => {
     expect(planned.checks.slice(2, 4)).toEqual([
       { id: "maven-verify", run: "./mvnw -B verify" },
       { id: "go-test", run: "go test ./..." },
+    ]);
+  });
+});
+
+describe("initialGateConfig: SARIF steps", () => {
+  it("plans SARIF steps into the ratchet rows by phase", () => {
+    const sarifSteps = [RUFF, CLIPPY, MYPY];
+    const planned = initialGateConfig({ ...PLAN, sarifSteps });
+    const parsed = parseGateConfig(JSON.parse(JSON.stringify(planned)));
+    expect(parsed.checks.slice(0, 2).map((check) => `${check.id}:${checkPhase(check)}`)).toEqual([
+      "ratchet-exec:exec",
+      "ratchet:static",
+    ]);
+    const sarif = (...ids: string[]) =>
+      `--sarif ${ids.map((id) => `.aletha/.cache/ratchet-${id}/*.sarif`).join(" ")}`;
+    const paths = [".aletha/ratchet", "pyproject.toml", "uv.lock", ".aletha/ratchet/ruff.toml"];
+    const admitted = [
+      ...ADMISSION,
+      ...paths,
+      "Cargo.toml",
+      "Cargo.lock",
+      "clippy.toml",
+      "mypy.ini",
+    ];
+    const admission = `--admit-new-rules-if-changed ${admitted.join(" ")}`;
+    const base = "--base refs/remotes/origin/main";
+    const cli = "pnpm exec aletha ratchet";
+    const [exec, ratchet] = planned.checks;
+    expect(exec).toEqual({
+      id: "ratchet-exec",
+      run: `${stepRun(CLIPPY)} && ${cli} check ${sarif("clippy")} ${base} ${admission}`,
+      fix: exec?.fix,
+    });
+    expect(ratchet).toEqual({
+      id: "ratchet",
+      run: `${LINT} && ${stepRun(RUFF)} && ${stepRun(MYPY)} && ${cli} check --eslint-json ${REPORT} ${sarif("ruff", "mypy")} ${base} ${admission}`,
+      edit: initialGateConfig(PLAN).checks[0]?.edit,
+      phase: "static",
+      fix: ratchet?.fix,
+    });
+
+    const all = `${LINT} && ${stepRun(RUFF)} && ${stepRun(CLIPPY)} && ${stepRun(MYPY)}`;
+    const reports = `--eslint-json ${REPORT} ${sarif("ruff", "clippy", "mypy")}`;
+    const commands = ratchetCommands({ ...PNPM, sarifSteps });
+    expect(commands).toEqual({
+      check: ratchet?.run,
+      checkExec: exec?.run,
+      init: `${all} && ${cli} update --init ${reports}`,
+      update: `${all} && ${cli} update ${reports}`,
+      admit: `${all} && ${cli} update ${reports} --admit-new-rules`,
+    });
+    for (const [row, ids] of [
+      [exec, "(clippy)"],
+      [ratchet, "(ruff, mypy)"],
+    ] as const) {
+      expect(row?.fix).toContain(`a SARIF step ${ids} failed or wrote no log`);
+      expect(row?.fix).toContain(`upgrading the tool of a SARIF step ${ids} or turning a rule on`);
+      for (const command of [commands.init, commands.update, commands.admit]) {
+        expect(row?.fix).toContain(`\`${command}\``);
+      }
+    }
+    expect(exec?.fix).not.toContain("ESLint");
+    expect(ratchet?.fix).toContain("ESLint did not run or left no report");
+  });
+
+  it("plans only the row of the steps' phase without eslint, and no row without input", () => {
+    const bare = { cli: "npx aletha", typescript: false };
+    const execOnly = initialGateConfig({ ...bare, sarifSteps: [CLIPPY] });
+    expect(execOnly.checks.map(({ id }) => id).slice(0, 2)).toEqual(["ratchet-exec", "skills"]);
+    const [ratchet] = initialGateConfig({ ...bare, sarifSteps: [RUFF] }).checks;
+    expect(ratchet).toMatchObject({ id: "ratchet", phase: "static" });
+    expect(ratchet?.edit).toBeUndefined();
+    expect(ratchet?.run).not.toMatch(/eslint --config|--eslint-json/);
+    expect(ratchet?.fix).not.toContain("ESLint");
+    expect(ratchetCommands({ cli: "npx aletha", sarifSteps: [RUFF] }).init).toBe(
+      `${stepRun(RUFF)} && npx aletha ratchet update --init --sarif .aletha/.cache/ratchet-ruff/*.sarif`,
+    );
+    expect(issuesOf(() => ratchetCommands({ cli: "npx aletha" }))).toEqual([
+      "sarifSteps: without eslint, give at least one step",
+    ]);
+  });
+
+  it("refuses SARIF steps it cannot plan, naming each key", () => {
+    const steps: unknown = [
+      { id: "ruff", run: "ruff check --output-format sarif .", phase: "static", admission: [] },
+      { id: "Ruff_2", run: " ", phase: "lint", admission: ["/etc/ruff.toml", ""] },
+      { id: "ruff", run: "a > {reports}a\nb", phase: "exec", admission: ["../x", "a/./b", "-x"] },
+      { id: "", run: "a > {reports}a.sarif", phase: "static", admission: ["ok/ruff.toml", "a b"] },
+    ];
+    const sarifSteps = steps as SarifStep[];
+    const notBelow = (index: number, path: string) =>
+      `sarifSteps.${String(index)}.admission: ${JSON.stringify(path)} ${NOT_BELOW}`;
+    expect(issuesOf(() => initialGateConfig({ ...PLAN, sarifSteps }))).toEqual([
+      "sarifSteps.0.run: must write its SARIF logs into {reports}",
+      "sarifSteps.1.id: expected a kebab-case id (a-z, 0-9, -)",
+      "sarifSteps.1.run: must not be blank",
+      'sarifSteps.1.phase: expected static or exec, not "lint"',
+      notBelow(1, "/etc/ruff.toml"),
+      notBelow(1, ""),
+      'sarifSteps.2.id: "ruff" repeats the id of another step',
+      "sarifSteps.2.run: must be one line",
+      notBelow(2, "../x"),
+      notBelow(2, "a/./b"),
+      notBelow(2, "-x"),
+      "sarifSteps.3.id: must not be blank",
+      notBelow(3, "a b"),
+    ]);
+  });
+
+  it("refuses an admission path the policy init writes does not protect", () => {
+    const sarifSteps = [{ ...RUFF, admission: ["ruff.toml", "src/app.py", "ruff.toml.bak"] }];
+    const unprotected = (path: string) =>
+      `sarifSteps.0.admission: "${path}" is not protected by the policy init writes: add a pattern for it to INITIAL_PROTECTED_PATHS`;
+    expect(issuesOf(() => ratchetCommands({ ...PNPM, sarifSteps }))).toEqual([
+      unprotected("src/app.py"),
+      unprotected("ruff.toml.bak"),
+    ]);
+  });
+
+  it("refuses a build row named like the exec ratchet row", () => {
+    const buildChecks = [{ id: "ratchet-exec", run: "cargo test" }];
+    const plan = () => initialGateConfig({ ...PLAN, sarifSteps: [CLIPPY], buildChecks });
+    expect(issuesOf(plan)).toEqual([
+      'buildChecks.0.id: "ratchet-exec" repeats the id of another row',
     ]);
   });
 });
@@ -288,10 +459,22 @@ describe("ratchetCommands", () => {
       admit: `${LINT} && pnpm exec aletha ratchet update --eslint-json ${REPORT} --admit-new-rules`,
     });
     expect(RATCHET_ESLINT_CONFIG_PATH).toBe("eslint.config.ratchet.mjs");
-    const guarded = protectedFiles(ADMISSION, INITIAL_PROTECTED_PATHS).map(({ file }) => file);
-    expect(guarded).toEqual(ADMISSION);
     const lockfiles = Object.values(PACKAGE_MANAGERS).flatMap(({ lockfiles: names }) => names);
     expect(ADMISSION.slice(2)).toEqual(lockfiles);
+  });
+
+  it("protects every path the ratchet admits on, the SARIF steps' included", () => {
+    const commands = ratchetCommands({ ...PNPM, sarifSteps: [RUFF, CLIPPY, MYPY] });
+    const rows = [ratchetCommands(PNPM).check, commands.check, commands.checkExec ?? ""];
+    const admitted = new Set(rows.flatMap(admittedOn));
+    expect([...admitted]).toEqual(
+      expect.arrayContaining([...ADMISSION, ".aletha/ratchet", "clippy.toml"]),
+    );
+    const files = [...admitted].map((path) =>
+      path === ".aletha/ratchet" ? ".aletha/ratchet/ruff.toml" : path,
+    );
+    const guarded = protectedFiles(files, INITIAL_PROTECTED_PATHS).map(({ file }) => file);
+    expect(guarded).toEqual(files);
   });
 
   it("refuses a blank or multi-line command line", () => {
@@ -312,6 +495,7 @@ describe("presetsForStack", () => {
 
   it("has no preset for a stack it does not know, also one named like an object key", () => {
     expect(presetsForStack("vue")).toEqual([]);
+    expect(presetsForStack("solid")).toEqual([]);
     expect(presetsForStack("constructor")).toEqual([]);
   });
 });
@@ -340,6 +524,9 @@ describe("ratchetEslintConfig", () => {
         '      "**/out/**",',
         '      "**/.next/**",',
         '      "**/.angular/**",',
+        '      "**/.nuxt/**",',
+        '      "**/.output/**",',
+        '      "**/.vinxi/**",',
         '      "**/coverage/**",',
         '      ".aletha/**",',
         "    ],",

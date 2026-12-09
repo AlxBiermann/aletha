@@ -20,6 +20,7 @@ import {
   ratchetCommands,
   ratchetEslintConfig,
 } from "@aletha/core";
+import type { SarifStep } from "@aletha/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { runGate } from "../gate/index.ts";
 
@@ -82,17 +83,23 @@ function git(dir: string, ...args: string[]): void {
 }
 
 /**
- * Writes into `dir` what `init` plans and what its wiring adds: the gate config for `scripts`,
- * the ratchet's ESLint config for `stack` with TypeScript on, an empty correction queue and the
- * ignore line for the ESLint report. `typescript-eslint` resolves through a link to this
- * checkout's install; no package manager runs there.
+ * Writes into `dir` what `init` plans and what its wiring adds: the gate config for `scripts` and
+ * `sarifSteps`, the ratchet's ESLint config for `stack` with TypeScript on, an empty correction
+ * queue and the ignore line for the ESLint report. `typescript-eslint` resolves through a link to
+ * this checkout's install; no package manager runs there.
  */
-function writePlan(dir: string, stack: string, scripts: readonly string[]): void {
+function writePlan(
+  dir: string,
+  stack: string,
+  scripts: readonly string[],
+  sarifSteps: readonly SarifStep[] = [],
+): void {
   mkdirSync(join(dir, ".aletha"), { recursive: true });
   const config = initialGateConfig({
     ...LINES,
     scripts: { names: scripts, run: LINES.run },
     typescript: true,
+    sarifSteps,
   });
   writeFileSync(join(dir, GATE_CONFIG_PATH), `${JSON.stringify(config, null, 2)}\n`);
   const eslintConfig = { presets: presetsForStack(stack), typescript: true, plugin: PLUGIN };
@@ -111,13 +118,13 @@ function commitAsMain(dir: string): void {
 }
 
 /**
- * A git repository as it stands after `init` in a React app: what `writePlan` writes and two
- * components with effects, committed.
+ * A git repository as it stands after `init` in a React app: what `writePlan` writes for
+ * `sarifSteps` and two components with effects, committed.
  */
-function plannedRepo(name: string): string {
+function plannedRepo(name: string, sarifSteps: readonly SarifStep[] = []): string {
   const dir = join(SCRATCH, name);
   mkdirSync(join(dir, "src"), { recursive: true });
-  writePlan(dir, "vite-react", []);
+  writePlan(dir, "vite-react", [], sarifSteps);
   for (const file of ["effects.jsx", "effects.tsx"]) {
     cpSync(join(REACT_FIXTURES, file), join(dir, "src", file));
   }
@@ -154,9 +161,9 @@ function gate(dir: string, only?: readonly string[], config: string = GATE_CONFI
   });
 }
 
-/** The `fix` the plan gives the row `id`. */
-function plannedFix(id: string): string {
-  const plan = initialGateConfig({ ...LINES, typescript: true });
+/** The `fix` the plan with `sarifSteps` gives the row `id`. */
+function plannedFix(id: string, sarifSteps: readonly SarifStep[] = []): string {
+  const plan = initialGateConfig({ ...LINES, typescript: true, sarifSteps });
   const row = plan.checks.find((check) => check.id === id);
   return row?.fix ?? "";
 }
@@ -190,7 +197,40 @@ function ruleOffRepo(name: string): string {
   return dir;
 }
 
-const GREEN_RATCHET = { report: "✔ ratchet\n\ngate: GREEN", green: true };
+const GREEN_RATCHET = { report: "✔ ratchet\n\ngate: GREEN", green: true, red: [] };
+
+/**
+ * A linter that writes SARIF, run with `node` in phase `exec`: one result of `probe/P1` per line
+ * of `findings.txt`, each naming the file on it, into `probe.sarif` in the folder it is given. The
+ * script lies in `.aletha/ratchet/`, a path the policy `init` writes protects.
+ */
+const PROBE_PATH = ".aletha/ratchet/probe.mjs";
+const PROBE: SarifStep = {
+  id: "probe",
+  run: `${NODE} ${PROBE_PATH} {reports}`,
+  phase: "exec",
+  admission: [PROBE_PATH],
+};
+const PROBE_SCRIPT = `import { readFileSync, writeFileSync } from "node:fs";
+const results = readFileSync("findings.txt", "utf8").split("\\n").filter(Boolean).map((uri) => ({
+  ruleId: "P1",
+  message: { text: "found it" },
+  locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: 1 } } }],
+}));
+const log = { version: "2.1.0", runs: [{ tool: { driver: { name: "probe" } }, results }] };
+writeFileSync(process.argv[2] + "probe.sarif", JSON.stringify(log));
+`;
+const PROBE_COMMANDS = ratchetCommands({ ...LINES, sarifSteps: [PROBE] });
+
+/** A planned repository with the `PROBE` step, one finding, and a baseline of both tools. */
+function probeRepo(name: string): string {
+  const dir = plannedRepo(name, [PROBE]);
+  mkdirSync(join(dir, ".aletha/ratchet"), { recursive: true });
+  writeFileSync(join(dir, PROBE_PATH), PROBE_SCRIPT);
+  writeFileSync(join(dir, "findings.txt"), "src/effects.jsx\n");
+  expect(sh(dir, PROBE_COMMANDS.init)).toMatchObject({ code: 0 });
+  return dir;
+}
 
 describe("the planned gate and ratchet config, run by the real tools", SPAWNS, () => {
   it("holds a React app's existing effects in a baseline that only shrinks", async () => {
@@ -211,6 +251,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(await gate(dir, ["ratchet"])).toEqual({
       report: "✔ ratchet\n\ngate: GREEN",
       green: true,
+      red: [],
     });
 
     appendFileSync(
@@ -232,6 +273,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(await gate(dir, ["ratchet"])).toEqual({
       report: "✔ ratchet\n\ngate: GREEN",
       green: true,
+      red: [],
     });
 
     writeFileSync(jsx, original);
@@ -284,6 +326,7 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     expect(await gate(dir, ["corrections"])).toEqual({
       report: "✔ corrections\n\ngate: GREEN",
       green: true,
+      red: [],
     });
     const map = await gate(dir, ["feature-map"]);
     expect(map.green).toBe(false);
@@ -349,5 +392,30 @@ describe("the planned gate and ratchet config, run by the real tools", SPAWNS, (
     writeFileSync(join(dir, "package.json"), '{ "private": true }\n');
     commitAll(dir, "the manifest of the upgrade");
     expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
+  });
+
+  it("judges a SARIF step's log in its own row, green at the baseline and red on a new result", async () => {
+    const dir = probeRepo("sarif-step");
+    const allowed = JSON.stringify(JSON.parse(readFileSync(join(dir, BASELINE), "utf8")));
+    expect(allowed).toContain('"probe/P1":1');
+    expect(allowed).toContain('"aletha/no-use-effect":5');
+    const green = { report: "✔ ratchet-exec\n\ngate: GREEN", green: true, red: [] };
+    expect(await gate(dir, ["ratchet-exec"])).toEqual(green);
+    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
+
+    appendFileSync(join(dir, "findings.txt"), "src/effects.jsx\n");
+    const grown = await gate(dir, ["ratchet-exec"]);
+    expect(grown.green).toBe(false);
+    expect(grown.report).toContain("src/effects.jsx: probe/P1 2 > 1 allowed");
+    expect(await gate(dir, ["ratchet"])).toEqual(GREEN_RATCHET);
+  });
+
+  it("is red when a SARIF step writes no log", async () => {
+    const dir = probeRepo("sarif-none");
+    writeFileSync(join(dir, PROBE_PATH), "");
+    const none = await gate(dir, ["ratchet-exec"]);
+    expect(none.green).toBe(false);
+    expect(none.report).toContain("sarif invalid: .aletha/.cache/ratchet-probe/*.sarif");
+    expect(none.report).toContain(`fix: ${plannedFix("ratchet-exec", [PROBE])}`);
   });
 });

@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 802,
+  "reviewer": "omp task Review802",
+  "changedHash": "f4877c6df824164f321a7c8a361ec1e2ea5742b4b17421e4bf301a9d44bac9b8",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 37,
+      "summary": "Ruff skips files listed in `.gitignore` and `.ignore` even with `--config`, and neither file is protected: in a probe, adding `probe.py` to an unprotected `src/.ignore` or `src/` to `.gitignore` dropped a tracked file's 4 findings to 0 with exit 0. An agent can hide Python files and then run `ratchet update` to lower the baseline, and the gate stays green (ESLint 9's flat config has no such hole). Fix: add `respect-gitignore = false` above `[lint]` in the written `ruff.toml`; the probe brought the 4 findings back. Then add a lint-presets or run.test case for it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 81,
+      "summary": "The pip install text says to add an unpinned `ruff` line to requirements.txt, so the PR workflow installs the newest ruff on every run. A new ruff release then changes the counts and SARIF ids (codes in 0.15, rule names in 0.17.6, both probed) without any change to an admission path, so `admit` can never take the new counts in, and the claim at line 57 that a ruff upgrade shows in the admission file is false. Fix: tell the user to pin the version (`ruff==<version>`) and to install it (`python -m pip install -r requirements.txt`) before the baseline command, and say the pin is required in init-gate.md's table.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 94,
+      "summary": "The Limits list explains the ruleId flip across ruff 0.16 but does not say that only the lockfile pins the ruff version (uv and Poetry lock what `uv add --dev ruff` / `poetry add --group dev ruff` resolve; pip pins nothing). Add one line saying that the ratchet relies on a pinned ruff and naming which install pins it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/update.md",
+      "line": null,
+      "summary": "`aletha update` on a Python root that `init` set up before #802 replaces `.aletha/gate.json` with a `ratchet` row that is red at once, and it prints no next step. The row's #799 fix only says 'install its tool' and never names `uv add --dev ruff` and its siblings. Either print the preset's install and baseline command after an update that creates the preset config, or name the install in the row's fix.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/agents-text.ts",
+      "line": null,
+      "summary": "On a root without `package.json`, AGENTS.md says the gate accepts admitted counts 'only' on a change under `.aletha/ratchet/`, to `pyproject.toml` or to `uv.lock`, but the row's `--admit-new-rules-if-changed` also lists `eslint.config.ratchet.mjs`, `package.json` and the npm lockfiles (from #799's planner). All of those are protected, so there is no risk, but either drop the npm paths from the row when there is no ESLint or reword the sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 38,
+      "summary": "With `respect-gitignore = false`, ruff now lints a gitignored, untracked `build/lib/**` (in a probe, `build/lib/app/probe.py` was counted; setuptools leaves that folder after an in-tree `pip install .`). A baseline created locally then holds counts that CI never sees, and those read as below the baseline, which is red. Fix: add `extend-exclude = [\"build\", \"out\", \"coverage\", \".aletha\"]` to match the folders the ESLint ratchet config ignores (`IGNORED` in init-gate.ts), and update the line in init-gate.md that says `build` is not excluded.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/update.md",
+      "line": 48,
+      "summary": "Escaped backticks inside code spans broke the Markdown, and Prettier then dropped spaces (\"One line each:`current`\", \"`deleted locally`or`will be created`\"); the same happens at features/init.md:231 and in docs/architecture/init-gate.md:69 (\"the `ratchet`row's`fix`\"). Fix: use double-backtick spans (``` ``ruff with `uv add --dev ruff` `` ```) or reword so no span holds a backtick, then run Prettier again.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-gate.ts",
+      "line": 56,
+      "summary": "The branch is 4 commits behind origin/main, where `IGNORED` gained `.nuxt` and `.output` (`.vinxi` is not on main yet). `git merge-tree HEAD origin/main` reports a content conflict at the `RATCHET_IGNORED_FOLDERS` declaration. Fix: merge main and keep main's list, so the ESLint config, the edit filter and the ruff config all get `.nuxt` and `.output`. Then update the pinned copies of the `extend-exclude` line, which fail loudly until updated: packages/core/src/lint-preset-rows.test.ts (line ~68), `RUFF_SETTINGS` in drivers/init.mjs, fixtures/sarif/ruff/ruff.toml (which lint-presets.test.ts compares byte for byte with the rendered config), and the list in init-gate.md.",
+      "resolution": "fixed"
+    }
+  ]
+}

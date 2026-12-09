@@ -1,0 +1,14 @@
+## the preset reports every setup-time subscribe in subscriptions.ts, each with its fix
+$ eslint --config fixtures/eslint-plugin/angular-preset.config.mjs --format json fixtures/eslint-plugin/angular/subscriptions.ts
+11:28 aletha/no-unmanaged-subscribe interval(…).subscribe()
+16:5 aletha/no-unmanaged-subscribe params.subscribe()
+20:5 aletha/no-unmanaged-subscribe get(…).subscribe()
+38:26 aletha/no-unmanaged-subscribe pipe(…).subscribe()
+exit 1
+
+## the preset passes clean.ts (a service, toSignal, takeUntilDestroyed, an event handler)
+$ eslint --config fixtures/eslint-plugin/angular-preset.config.mjs --format json fixtures/eslint-plugin/angular/clean.ts
+
+exit 0
+
+drive eslint-angular-preset: ok

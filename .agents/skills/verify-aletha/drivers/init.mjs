@@ -827,6 +827,111 @@ function driveCargoWithoutCi() {
   if (existsSync(join(dir, WORKFLOW))) throw new DriveFailure("a workflow was written without CI");
 }
 
+const RUFF_CONFIG = ".aletha/ratchet/ruff.toml";
+/** The ruff step of a uv root as the `ratchet` row runs it, in its own report folder. */
+const RUFF_STEP = `rm -rf .aletha/.cache/ratchet-ruff && mkdir -p .aletha/.cache/ratchet-ruff && ( uv run --no-sync ruff check --config ${RUFF_CONFIG} --ignore-noqa --output-format sarif --output-file .aletha/.cache/ratchet-ruff/ruff.sarif --exit-zero . )`;
+const RUFF_SETTINGS = [
+  "respect-gitignore = false",
+  'extend-exclude = ["node_modules", "dist", "build", "out", ".next", ".angular", ".nuxt", ".output", ".vinxi", "coverage", ".aletha"]',
+  'select = ["C901", "PLR0913", "PLR0915", "PLR1702"]',
+  "max-complexity = 10",
+  "max-args = 4",
+  "max-nested-blocks = 3",
+  "max-statements = 60",
+];
+
+/** The `ratchet` row of the gate config in `dir`. */
+function ratchetRow(dir) {
+  const { checks } = JSON.parse(readFileSync(join(dir, ".aletha/gate.json"), "utf8"));
+  return checks.find((check) => check.id === "ratchet");
+}
+
+/**
+ * A uv root without package.json: the ruff config with the four thresholds, the `pytest` row and
+ * a `ratchet` row (no `edit`) that runs ruff into SARIF, admits only on ruff's paths and names
+ * ruff's install in its fix, the config in the installed manifest, the ruff install before the
+ * baseline command, and `AGENTS.md` naming the admission paths; a second run keeps every path.
+ */
+function drivePythonRoot() {
+  const dir = makeTempDir();
+  writeFileSync(join(dir, "pyproject.toml"), '[project]\nname = "app"\n');
+  writeFileSync(join(dir, "uv.lock"), "version = 1\n");
+  const args = ["init", "--repo", "acme/app", "--harness", "codex", "--cli", CLI];
+  const out = expect("a uv root without package.json gets the ruff preset", args, dir, {
+    exit: 0,
+    includes: [
+      "build tools: uv (uv.lock)\n",
+      `created: .aletha/corrections.jsonl\ncreated: ${RUFF_CONFIG}\ncreated: AGENTS.md\n`,
+      "init: 9 created, 0 updated, 0 kept\n",
+      "1. Install ruff with `uv add --dev ruff` (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n",
+      `   ${RUFF_STEP} && ${CLI} ratchet update --init --sarif .aletha/.cache/ratchet-ruff/*.sarif\n`,
+      "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red",
+    ],
+  });
+  const config = readFileSync(join(dir, RUFF_CONFIG), "utf8");
+  console.log(`## ${RUFF_CONFIG}\n${config}`);
+  const missing = RUFF_SETTINGS.filter((line) => !config.split("\n").includes(line));
+  if (missing.length > 0) throw new DriveFailure(`${RUFF_CONFIG} lacks ${missing.join(", ")}`);
+  expectGateRows("uv root", dir, ["pytest=uv run pytest", "ratchet (static)"]);
+  const row = ratchetRow(dir);
+  console.log(`## uv root: the ratchet row\n${masked(row.run)}`);
+  if (!row.run.startsWith(`${RUFF_STEP} && `) || "edit" in row) {
+    throw new DriveFailure(
+      "the uv root's ratchet row does not start with the ruff step or has an edit",
+    );
+  }
+  if (!row.run.includes("--sarif .aletha/.cache/ratchet-ruff/*.sarif --base")) {
+    throw new DriveFailure("the uv root's ratchet row does not judge ruff's log");
+  }
+  if (!row.run.endsWith(" --admit-new-rules-if-changed .aletha/ratchet pyproject.toml uv.lock")) {
+    throw new DriveFailure("the uv root's ratchet row admits on other paths than ruff's");
+  }
+  if (!row.fix.includes("install its tool (ruff with `uv add --dev ruff`)")) {
+    throw new DriveFailure("the uv root's ratchet row's fix does not name ruff's install");
+  }
+  console.log(
+    "ok: the row runs ruff into its folder, judges its log, admits on ruff's paths, names its install, no edit\n",
+  );
+  expectManifest("uv root", dir, {
+    inputs: { cli: CLI, harnesses: ["codex"], repo: "acme/app" },
+    templated: [POLICY, ".aletha/gate.json", RUFF_CONFIG, "AGENTS.md"],
+  });
+  const agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
+  const admission = "a change to a file under `.aletha/ratchet/`, `pyproject.toml` or `uv.lock`;";
+  if (!agents.includes(admission) || /eslint/i.test(`${out}${agents}`)) {
+    throw new DriveFailure("the uv root's AGENTS.md does not name ruff's admission paths alone");
+  }
+  console.log("ok: AGENTS.md names the admission paths, nothing names ESLint\n");
+  expect("a second run keeps every path", args, dir, {
+    exit: 0,
+    includes: ["init: 0 created, 0 updated, 9 kept\n"],
+  });
+}
+
+/** `package.json` and `uv.lock`: ESLint and ruff in the one `ratchet` row, both configs written. */
+function driveMixedPython() {
+  const dir = mixedRepo({ "pyproject.toml": '[project]\nname = "app"\n', "uv.lock": "" });
+  expect("package.json, pom.xml and uv.lock: ESLint and ruff", initArgs("mixed"), dir, {
+    exit: 0,
+    includes: [
+      "build tools: maven, uv (pom.xml, uv.lock)\n",
+      `created: eslint.config.ratchet.mjs\ncreated: ${RUFF_CONFIG}\n`,
+      "1. Install eslint, eslint-plugin-aletha as dev dependencies and ruff with `uv add --dev ruff`",
+    ],
+  });
+  expectGateRows("package.json and uv.lock", dir, [
+    "maven-verify=mvn -B verify",
+    "pytest=uv run pytest",
+    "ratchet (static)",
+  ]);
+  const row = ratchetRow(dir);
+  const eslintFirst = row.run.indexOf("eslint.config.ratchet.mjs") < row.run.indexOf(RUFF_STEP);
+  if (!eslintFirst || !row.run.includes("--eslint-json") || !row.edit) {
+    throw new DriveFailure("the ratchet row does not run ESLint, then ruff, with ESLint's edit");
+  }
+  console.log("ok: one ratchet row runs ESLint, then ruff; its edit stays ESLint's\n");
+}
+
 export default function drive() {
   for (const [name, stack] of Object.entries(REFERENCE)) driveReference(name, stack);
   driveExisting();
@@ -835,4 +940,6 @@ export default function drive() {
   driveMixedRoot();
   driveMixedWorkflow();
   driveCargoWithoutCi();
+  drivePythonRoot();
+  driveMixedPython();
 }

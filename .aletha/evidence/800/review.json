@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 800,
+  "reviewer": "omp task Review800",
+  "changedHash": "2b3bbc73898891169275e77b56cf6c4fee12bc7cfa55d578461a52dfd09c63e0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/eslint-plugin/src/rules/no-unmanaged-subscribe.ts",
+      "line": 120,
+      "summary": "`isSetup` treats an arrow-function property as setup code, so the common Angular event-handler form `onSave = () => { this.http.post(u, b).subscribe(); };` is reported as an error (I reproduced this). That goes against the #689 Decision and the Goal's own reason for exempting event handlers. Fix: don't count a `PropertyDefinition` as setup when its value is an `ArrowFunctionExpression` or `FunctionExpression`, add a valid case for it, and update the Goal's 'functions nested in them' wording in the open issue edit.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-unmanaged-subscribe.ts",
+      "line": 33,
+      "summary": "A `subscribe` in `ngDoCheck`, `ngAfterContentChecked` or `ngAfterViewChecked` runs on every change-detection pass, which leaks worse than in `ngOnInit`, yet it goes unreported and the map's 'Out of reach' list doesn't mention it. Fix: add these hooks to `SETUP_METHODS` with invalid cases, or record them as deliberately excluded in `eslint-angular-preset.md`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-unmanaged-subscribe.ts",
+      "line": 112,
+      "summary": "`isTornDown` also exempts `pipe(takeUntilDestroyed())` with no argument in `ngOnInit`, `ngOnChanges` or `ngAfter*Init`, where Angular throws NG0203 because there is no injection context (I reproduced the exemption). Fix: count the no-argument form only in the constructor and field initializers, as the message's own fix (`takeUntilDestroyed(this.destroyRef)`) implies, and add an invalid case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-unmanaged-subscribe.ts",
+      "line": 1,
+      "summary": "The header comment cites PRD G-1, but the Angular preset belongs to G-7 (docs/prd.md:154 and the ticket's PRD field). Fix: change it to `(PRD G-7)`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/eslint-angular-preset.md",
+      "line": 27,
+      "summary": "The map doesn't say that `pipe(take(1))` and `pipe(first())`, and an `EventEmitter` or form `valueChanges` the component owns, are reported on purpose (the rule has no type information, and `take(1)` on a source that never emits still leaks). Fix: add one sentence to Sub-features so consumers know this is intended.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-unmanaged-subscribe.ts",
+      "line": 121,
+      "summary": "Fields declared with `accessor x = obs.subscribe()` (`AccessorProperty`) are not counted as setup code (I reproduced this). Fix: accept `AccessorProperty` alongside `PropertyDefinition` in `isSetup`, or list it under 'Out of reach' in the map.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-unmanaged-subscribe.test.ts",
+      "line": 116,
+      "summary": "The map says `!`, `satisfies` and a template-literal key change nothing, but only `as` has a test. Fix: add one invalid case each for `this.obs!.subscribe()`, `(this.obs satisfies X).subscribe()` and ``this.obs[`subscribe`]()``.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-unmanaged-subscribe.ts",
+      "line": 160,
+      "summary": "The no-argument `takeUntilDestroyed()` exemption also applies inside callbacks nested in the constructor or a field initializer, such as `constructor() { effect(() => …pipe(takeUntilDestroyed()).subscribe()) }` or a `setTimeout` callback. Those callbacks run outside the injection context and throw NG0203 at runtime (I reproduced that all three forms go unreported). Fix: in `setupOf`, mark the code as injection only when no function boundary lies between the call and the constructor or initializer, otherwise as hook, and add an invalid case for the `effect` form.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-unmanaged-subscribe.ts",
+      "line": 156,
+      "summary": "`fieldKind` checks the field's value without first stripping TypeScript wrappers, so a handler field written `onSave = (() => { …subscribe(); }) as Handler` is still reported (reproduced). Fix: compare `unwrapped(via)` against `FUNCTIONS`.",
+      "resolution": "fixed"
+    }
+  ]
+}

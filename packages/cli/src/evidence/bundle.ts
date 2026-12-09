@@ -1,11 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   EvidenceError,
   evidenceBundlePath,
   evidenceDir,
+  evidenceRoundsPath,
   evidenceUsagePath,
   parseEvidenceBundle,
+  roundsFileIssues,
   serializeEvidenceBundle,
   upsertRun,
   usageFileIssues,
@@ -21,16 +23,34 @@ function invalid(issues: readonly string[]): EvidenceFailure {
   );
 }
 
-/** Problems of the bundle's `usage.jsonl` (#635) at `root`; none when it is absent or valid. */
+/** The text of the repo-relative `path` under `root`; null when it is no regular file. */
+function regularFileText(root: string, path: string): string | null {
+  const file = join(root, path);
+  return existsSync(file) && statSync(file).isFile() ? readFileSync(file, "utf8") : null;
+}
+
+/**
+ * Problems of the bundle's `usage.jsonl` (#635) at `root`; none when it is absent, valid or no
+ * regular file (the folder rules name such an entry).
+ */
 function usageIssues(root: string, issue: number): string[] {
-  const file = join(root, evidenceUsagePath(issue));
-  return existsSync(file) ? usageFileIssues(issue, readFileSync(file, "utf8")) : [];
+  const text = regularFileText(root, evidenceUsagePath(issue));
+  return text === null ? [] : usageFileIssues(issue, text);
+}
+
+/**
+ * Problems of the bundle's `rounds.jsonl` (#612) at `root`; none when it is absent, valid or no
+ * regular file (the folder rules name such an entry).
+ */
+function roundsIssues(root: string, issue: number): string[] {
+  const text = regularFileText(root, evidenceRoundsPath(issue));
+  return text === null ? [] : roundsFileIssues(issue, text);
 }
 
 /**
  * Reads the bundle of `issue` from the repo at `root`, parsed once against the `core` schema and
- * folder rules, its `usage.jsonl` too. Null when `evidence.json` does not exist; an
- * `EvidenceFailure` naming every problem when it is invalid.
+ * folder rules, its `usage.jsonl` and `rounds.jsonl` too. Null when `evidence.json` does not
+ * exist; an `EvidenceFailure` naming every problem when it is invalid.
  */
 export function readBundle(root: string, issue: number): EvidenceBundle | null {
   const file = join(root, evidenceBundlePath(issue));
@@ -53,7 +73,7 @@ export function readBundle(root: string, issue: number): EvidenceBundle | null {
     if (!(error instanceof EvidenceError)) throw error;
     issues = error.issues;
   }
-  const all = [...issues, ...usageIssues(root, issue)];
+  const all = [...issues, ...usageIssues(root, issue), ...roundsIssues(root, issue)];
   if (bundle === null || all.length > 0) throw invalid(all);
   return bundle;
 }
