@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 927,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "verify new and verify install write into the local folder and leave the work tree clean",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill -t \"local folder\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/927/P1.txt",
+      "sourceHash": "af1fc8b8ef904feb51d34c2ec4527f5d321e1910dbfdf600c9cf96849a661eb2",
+      "changeHash": "55a91809d1e241cb19bac0ce414522ea877287de2bdd7c7797689cb8d154004a"
+    },
+    {
+      "id": "P2",
+      "claim": "skills lint lints the local folder's skills and refuses a misnamed one there",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/skills -t \"local folder\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/927/P2.txt",
+      "sourceHash": "af1fc8b8ef904feb51d34c2ec4527f5d321e1910dbfdf600c9cf96849a661eb2",
+      "changeHash": "55a91809d1e241cb19bac0ce414522ea877287de2bdd7c7797689cb8d154004a"
+    },
+    {
+      "id": "P3",
+      "claim": "the features whose maps cover the changed files are driven, local cases included",
+      "command": "for f in verify-install verify-new verify-lint verify-drive skills-lint; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive skills-lint: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/927/P3.txt",
+      "sourceHash": "af1fc8b8ef904feb51d34c2ec4527f5d321e1910dbfdf600c9cf96849a661eb2",
+      "changeHash": "55a91809d1e241cb19bac0ce414522ea877287de2bdd7c7797689cb8d154004a"
+    },
+    {
+      "id": "P4",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/927/P4.txt",
+      "sourceHash": "af1fc8b8ef904feb51d34c2ec4527f5d321e1910dbfdf600c9cf96849a661eb2",
+      "changeHash": "55a91809d1e241cb19bac0ce414522ea877287de2bdd7c7797689cb8d154004a"
+    }
+  ]
+}
