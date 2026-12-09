@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 920,
+  "hash": "4f3669637bec999e27d0c115e1fe48baa0808365c2752e3d0b10e2f681f1c2c5",
+  "criteria": "- [ ] **P1** Both requirement rows are in the table: `grep -cE '^\\| H-[45] \\|' docs/prd.md` exits 0 and its output matches `^2$`.\n- [ ] **P2** The journey is there once: `grep -c '^### J5 ' docs/prd.md` exits 0 and its output matches `^1$`.\n- [ ] **P3** The state of implementation names the tracker: `grep -c '^| H-4, H-5 | offen |' docs/prd.md` exits 0 and its output matches `^1$`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
