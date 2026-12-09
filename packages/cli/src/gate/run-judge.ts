@@ -30,12 +30,18 @@ export interface RunSides {
   readonly sink: ResultsSink | undefined;
 }
 
+/** Why `statSync` finds no directory at a path: missing, below a file, unreadable, a link loop. */
+const NO_DIRECTORY = new Set(["ENOENT", "ENOTDIR", "EACCES", "ELOOP", "ENAMETOOLONG"]);
+
 /** True when `path` is a directory; false when it is missing, something else, or unreadable. */
 function isDirectory(path: string): boolean {
   try {
     return statSync(path).isDirectory();
-  } catch {
-    return false;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && NO_DIRECTORY.has(String(error.code))) {
+      return false;
+    }
+    throw error;
   }
 }
 
