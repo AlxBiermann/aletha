@@ -370,6 +370,24 @@ describe("runGate with results", () => {
   });
 });
 
+describe("runGate red checks", () => {
+  it("names the checks that failed, in file order", async () => {
+    const dir = fresh("red-order", [
+      { id: "zeta", phase: "static", run: RED },
+      { id: "alpha", phase: "static", run: GREEN },
+      { id: "beta", phase: "static", run: "exit 3" },
+      { id: "gamma", phase: "static", run: GREEN },
+    ]);
+    const { green, red } = await runGate("gate.json", { cwd: dir, env: ENV });
+    expect({ green, red }).toEqual({ green: false, red: ["zeta", "beta"] });
+  });
+
+  it("names none on a green run", async () => {
+    const dir = fresh("red-none", [{ id: "format", phase: "static", run: GREEN }]);
+    expect((await runGate("gate.json", { cwd: dir, env: ENV })).red).toEqual([]);
+  });
+});
+
 describe("aletha gate run --results", () => {
   it("prints the same report with the same exit code, and writes the file", () => {
     const dir = fresh("cli");

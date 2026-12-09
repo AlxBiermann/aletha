@@ -1,0 +1,2 @@
+{"schema":1,"session":"01a259e2-62a0-73ee-b376-a357cdbf21cf","harness":"omp","at":"2026-12-09T08:51:01.158Z","models":[{"model":"claude-opus-5-5","input":1182,"output":22845,"cacheRead":4542638,"cacheWrite":91208,"cost":2.0998196}]}
+{"schema":1,"session":"01a259cf-71d7-73a6-adea-158d06f30da0","harness":"omp","at":"2026-12-09T08:51:01.158Z","models":[{"model":"claude-opus-5-5","input":5076,"output":67961,"cacheRead":25931836,"cacheWrite":209568,"cost":8.242435200000005}]}
