@@ -79,28 +79,38 @@ function target(
   }
 }
 
-/** Steps 1 to 3: the detection lines, then the inputs and the target, or every problem. */
-function prepare(
+/** Step 1 and the inputs: the detection lines and what `resolveInputs` makes of them. */
+function detect(
   options: LocalInitOptions,
   root: string,
-  local: LocalOptions,
-): { readonly out: string[]; readonly inputs: InitInputs; readonly target: Target } | InitResult {
+): { readonly out: string[]; readonly resolved: ReturnType<typeof resolveInputs> } | InitResult {
   const reading = readRepoFacts(root);
   const detected = "facts" in reading ? detectRepo(reading.facts) : reading;
   if (!("facts" in reading) || !("detection" in detected)) {
     const problems = "problems" in detected ? detected.problems : [];
     return { code: 1, out: [], err: problems.map((problem) => `init: ${problem}`) };
   }
-  const out = detectionLines(detected.detection);
-  const resolved = resolveInputs(
-    { cli: options.cli ?? GLOBAL_CLI },
-    {
-      root,
-      detection: detected.detection,
-      packageJson: reading.facts.packageJson?.json,
-      entries: reading.facts.entries,
-    },
-  );
+  const source = {
+    root,
+    detection: detected.detection,
+    packageJson: reading.facts.packageJson?.json,
+    entries: reading.facts.entries,
+  };
+  return {
+    out: detectionLines(detected.detection),
+    resolved: resolveInputs({ cli: options.cli ?? GLOBAL_CLI }, source),
+  };
+}
+
+/** Steps 1 to 3: the detection lines, then the inputs and the target, or every problem. */
+function prepare(
+  options: LocalInitOptions,
+  root: string,
+  local: LocalOptions,
+): { readonly out: string[]; readonly inputs: InitInputs; readonly target: Target } | InitResult {
+  const detected = detect(options, root);
+  if ("code" in detected) return detected;
+  const { out, resolved } = detected;
   const where = target(root, options.base, local);
   const problems = [
     ...optionProblems(options),
