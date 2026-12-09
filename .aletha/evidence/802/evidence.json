@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 802,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The table gives uv, Poetry and pip the ruff step with command, phase and admission, and Cargo, Go, Maven, Gradle and Composer none",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"gives the python build tools the ruff step\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/802/P1.txt",
+      "sourceHash": "077d074c2857f29dd733457a409a64a8cc928946bd7559953e34d24646acb146",
+      "changeHash": "c0e1a67141a41e3cc0d5dc7f1dd9957b91587e9fce567fc32ba7e51645b2d3e0"
+    },
+    {
+      "id": "P2",
+      "claim": "The ruff config maps the four thresholds ruff has and nothing else",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/lint-preset-rows.test.ts -t \"writes a ruff config with the thresholds\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/802/P2.txt",
+      "sourceHash": "077d074c2857f29dd733457a409a64a8cc928946bd7559953e34d24646acb146",
+      "changeHash": "c0e1a67141a41e3cc0d5dc7f1dd9957b91587e9fce567fc32ba7e51645b2d3e0"
+    },
+    {
+      "id": "P3",
+      "claim": "The committed log ruff wrote reads as ruff/complex-structure, too-many-arguments, too-many-nested-blocks and too-many-statements counts, and one more finding in a second log is red",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/lint-presets.test.ts -t \"judges the log ruff writes for the preset\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/802/P3.txt",
+      "sourceHash": "077d074c2857f29dd733457a409a64a8cc928946bd7559953e34d24646acb146",
+      "changeHash": "c0e1a67141a41e3cc0d5dc7f1dd9957b91587e9fce567fc32ba7e51645b2d3e0"
+    },
+    {
+      "id": "P4",
+      "claim": "init on a uv root without package.json writes ruff.toml, a ratchet row with the ruff step, records the config and names the ruff install in the baseline step",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"writes the ruff preset on a python root\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/802/P4.txt",
+      "sourceHash": "077d074c2857f29dd733457a409a64a8cc928946bd7559953e34d24646acb146",
+      "changeHash": "c0e1a67141a41e3cc0d5dc7f1dd9957b91587e9fce567fc32ba7e51645b2d3e0"
+    },
+    {
+      "id": "P5",
+      "claim": "A root with package.json and uv.lock gets ESLint and ruff in one ratchet row",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t \"runs ESLint and ruff in one ratchet row\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/802/P5.txt",
+      "sourceHash": "077d074c2857f29dd733457a409a64a8cc928946bd7559953e34d24646acb146",
+      "changeHash": "c0e1a67141a41e3cc0d5dc7f1dd9957b91587e9fce567fc32ba7e51645b2d3e0"
+    },
+    {
+      "id": "P6",
+      "claim": "The init feature drives the Python root",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/802/P6.txt",
+      "sourceHash": "077d074c2857f29dd733457a409a64a8cc928946bd7559953e34d24646acb146",
+      "changeHash": "c0e1a67141a41e3cc0d5dc7f1dd9957b91587e9fce567fc32ba7e51645b2d3e0"
+    }
+  ]
+}
