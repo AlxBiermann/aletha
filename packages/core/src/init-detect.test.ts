@@ -86,11 +86,36 @@ describe("detectRepo: stack", () => {
     expect(detected(facts(peer)).stack.value).toBe("node");
   });
 
+  it("is nuxt for nuxt, also next to vue, and electron still wins", () => {
+    const nuxt = { nuxt: "4.2.1", vue: "3.5.25" };
+    expect(detected(facts({ dependencies: nuxt })).stack).toEqual({
+      value: "nuxt",
+      fact: "dependency nuxt",
+    });
+    const desktop = { ...nuxt, electron: "45.4.1" };
+    expect(detected(facts({ dependencies: desktop })).stack.value).toBe("electron");
+  });
+
+  it("is vue for vue without nuxt, also next to vite and react, and electron still wins", () => {
+    const vue = { vue: "3.5.25" };
+    expect(detected(facts({ dependencies: vue })).stack).toEqual({
+      value: "vue",
+      fact: "dependency vue",
+    });
+    const web = { dependencies: vue, devDependencies: { vite: "8.3.8" } };
+    expect(detected(facts(web)).stack.value).toBe("vue");
+    const mixed = { ...vue, vite: "8.3.8", react: "19.3.1" };
+    expect(detected(facts({ devDependencies: mixed })).stack.value).toBe("vue");
+    const desktop = { ...vue, electron: "45.4.1" };
+    expect(detected(facts({ dependencies: desktop })).stack.value).toBe("electron");
+    expect(detected(facts({ peerDependencies: vue })).stack.value).toBe("node");
+  });
+
   it("names the facts a stack rests on, also for the fallback", () => {
     const vite = { dependencies: { react: "19.3.1" }, devDependencies: { vite: "8.3.8" } };
     expect(detected(facts(vite)).stack.fact).toBe("dependencies vite and react");
     expect(detected(facts({})).stack.fact).toBe(
-      "no dependency electron, next, @angular/core, or vite with react",
+      "no dependency electron, next, @angular/core, nuxt, vue, or vite with react",
     );
   });
 });
@@ -376,7 +401,7 @@ describe("detectRepo: a monorepo root", () => {
     };
     const entries = ["packages", "pnpm-workspace.yaml", "pnpm-lock.yaml", ".claude", ".omp"];
     expect(detectionLines(detected(facts(json, entries, ["gate.yml"])))).toEqual([
-      "stack: node (no dependency electron, next, @angular/core, or vite with react)",
+      "stack: node (no dependency electron, next, @angular/core, nuxt, vue, or vite with react)",
       "package manager: pnpm (packageManager pnpm@11.25.0)",
       "typescript: yes (dependency typescript)",
       "build tools: none",

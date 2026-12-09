@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 799,
+  "reviewer": "omp task Review799",
+  "changedHash": "3a765db615cbb874380fb4a47eed02bdd720b80f2e45254ca5b99503754e77ce",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 54,
+      "summary": "'a step cannot fail open' is only true for a step that writes no log: a step whose tool crashed or analysed nothing but still wrote a valid empty log is green (the lower counts only get a hint), and `update` then lowers that tool to zero. The CLIPPY example `cargo clippy … | clippy-sarif > …` (init-gate.test.ts:45) does exactly this, because /bin/sh takes a pipeline's exit from its last command and dash has no pipefail. Fix: soften the claim, document that `run` must fail when its tool did not analyse and must not pipe away the tool's own exit, and change the CLIPPY test example so the stack tickets do not copy it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-gate.ts",
+      "line": 299,
+      "summary": "The rule that 'each admission path must be protected' is enforced only by P4's test examples (RUFF, CLIPPY, MYPY). The stack tables of #802 and later get no check, so an unprotected admission path would let an agent admit new rules unreviewed. Fix: have `checkedSteps` refuse a path that `protectedFiles(…, INITIAL_PROTECTED_PATHS)` does not cover (init-policy.ts imports only policy.ts, so there is no import cycle), or require the real table in that test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 56,
+      "summary": "The PR workflow's `aletha/judge` runs only `--phase static`, so it never runs `ratchet-exec`. A PR that adds clippy or SpotBugs findings without touching the baseline passes the required check; only the stop hook and pre-push catch it (the static row's --base check still stops a raised baseline.json). Fix: say this in the SARIF steps section so #686 and #685 plan for it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-gate.test.ts",
+      "line": 61,
+      "summary": "The test helper `stepRun` uses `replace` but the code uses `replaceAll`, so a `run` with two `{reports}` would make them disagree. Fix: use `replaceAll` in the helper.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init-gate.md",
+      "line": 51,
+      "summary": "`{reports}` expands with a trailing slash, so #821's planned `run` (`{reports}/aletha-rules.sarif`) becomes `ratchet-aletha-rules//aletha-rules.sarif`, and its driver's string match will miss it. Fix: note in #821 that it should drop its slash, or state the trailing slash plainly next to an example here.",
+      "resolution": "fixed"
+    }
+  ]
+}

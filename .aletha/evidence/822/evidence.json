@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 822,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "nuxt is stack nuxt, vue without nuxt is vue, also next to vite, and Electron still wins",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-detect.test.ts -t 'nuxt|vue'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/822/P1.txt",
+      "sourceHash": "67bbc91d747c36323c2279bdb250e639abf5baaf5d6f447ba31da4b2ae7e455a",
+      "changeHash": "1a6f6b86e79a510b3b1a07c86b9eeb37fce0620261d6b9e180a0e0dcc4375343"
+    },
+    {
+      "id": "P2",
+      "claim": "The CLI names the Nuxt stack",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/nuxt",
+      "expectExit": 0,
+      "expectOutput": "^stack: nuxt \\(dependency nuxt\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/822/P2.txt",
+      "sourceHash": "67bbc91d747c36323c2279bdb250e639abf5baaf5d6f447ba31da4b2ae7e455a",
+      "changeHash": "1a6f6b86e79a510b3b1a07c86b9eeb37fce0620261d6b9e180a0e0dcc4375343"
+    },
+    {
+      "id": "P3",
+      "claim": "The CLI names the Vue stack",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/vue",
+      "expectExit": 0,
+      "expectOutput": "^stack: vue \\(dependency vue\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/822/P3.txt",
+      "sourceHash": "67bbc91d747c36323c2279bdb250e639abf5baaf5d6f447ba31da4b2ae7e455a",
+      "changeHash": "1a6f6b86e79a510b3b1a07c86b9eeb37fce0620261d6b9e180a0e0dcc4375343"
+    },
+    {
+      "id": "P4",
+      "claim": "The fallback names the new rows",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/mixed",
+      "expectExit": 0,
+      "expectOutput": "^stack: node \\(no dependency electron, next, @angular/core, nuxt, vue, or vite with react\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/822/P4.txt",
+      "sourceHash": "67bbc91d747c36323c2279bdb250e639abf5baaf5d6f447ba31da4b2ae7e455a",
+      "changeHash": "1a6f6b86e79a510b3b1a07c86b9eeb37fce0620261d6b9e180a0e0dcc4375343"
+    },
+    {
+      "id": "P5",
+      "claim": "The ratchet config and the edit filter skip .nuxt/ and .output/",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-gate.test.ts -t '\\.nuxt'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/822/P5.txt",
+      "sourceHash": "67bbc91d747c36323c2279bdb250e639abf5baaf5d6f447ba31da4b2ae7e455a",
+      "changeHash": "1a6f6b86e79a510b3b1a07c86b9eeb37fce0620261d6b9e180a0e0dcc4375343"
+    },
+    {
+      "id": "P6",
+      "claim": "The init-detect driver asserts the nuxt and vue cases",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "expectOutput": "stack: nuxt \\(dependency nuxt\\)",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/822/P6.txt",
+      "sourceHash": "67bbc91d747c36323c2279bdb250e639abf5baaf5d6f447ba31da4b2ae7e455a",
+      "changeHash": "1a6f6b86e79a510b3b1a07c86b9eeb37fce0620261d6b9e180a0e0dcc4375343"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/822/P7.txt",
+      "sourceHash": "67bbc91d747c36323c2279bdb250e639abf5baaf5d6f447ba31da4b2ae7e455a",
+      "changeHash": "1a6f6b86e79a510b3b1a07c86b9eeb37fce0620261d6b9e180a0e0dcc4375343"
+    }
+  ]
+}
