@@ -45,6 +45,14 @@ describe("ticket author: the tickets a pull request names", () => {
     expect(numbers({})).toEqual([]);
     expect(numbers(pull({ ref: `topic/${branchPrefix}8-x` }))).toEqual([]);
   });
+
+  it("reads a body near GitHub's 65,536-character limit in linear time, emphasis runs included", () => {
+    // A quadratic pattern needs many seconds here and fails on the test timeout.
+    const run = "*".repeat(65_000);
+    expect(numbers(pull({ body: `closes${run}` }))).toEqual([]);
+    expect(numbers(pull({ body: `closes${run} #5` }))).toEqual([5]);
+    expect(numbers(pull({ body: `closes:${run}\n${run}` }))).toEqual([]);
+  });
 });
 
 describe("ticket author: the verdict", () => {

@@ -32,7 +32,7 @@ const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
  * Wider than GitHub's own reading on purpose: a number too many can only withhold.
  */
 const CLOSING =
-  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b[*_]*:?[*_]*\s+[*_]*(?:([\w.-]+\/[\w.-]+)#|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/|#)([0-9]+)\b/gi;
+  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b[*_:]*\s+[*_]*(?:([\w.-]+\/[\w.-]+)#|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/|#)([0-9]+)\b/gi;
 /** GitHub's closing references of a pull request; `first` above MAX_TICKETS, so a full page withholds. */
 const LINKED_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
