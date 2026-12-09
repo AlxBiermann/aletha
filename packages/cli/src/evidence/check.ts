@@ -1,28 +1,10 @@
-import { isAbsolute } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { evidenceBundlePath, evidenceRunProblems } from "@aletha/core";
 import type { EvidenceRun } from "@aletha/core";
 import { readBundle, readTranscript } from "./bundle.ts";
 import { branchChangeKey } from "./change-key.ts";
 import { EVIDENCE_RUN_ENV } from "./proof.ts";
-import { EvidenceFailure, ticketBranch } from "./repo.ts";
-
-/**
- * The directory `aletha gate run` judges from, set by the runner for every check over any
- * inherited value (the working directory without `--root`). Under the gate its policy says what
- * a ticket branch is, as the judging tools' policy does for Stage 0's check.
- */
-const GATE_JUDGE_ENV = "ALETHA_GATE_JUDGE";
-
-/** The judge's directory from `env`, or undefined outside the gate; a relative path is refused. */
-function judgeRoot(env: NodeJS.ProcessEnv): string | undefined {
-  const judge = env[GATE_JUDGE_ENV];
-  if (judge === undefined || judge === "") return undefined;
-  if (isAbsolute(judge)) return judge;
-  throw new EvidenceFailure(
-    `${GATE_JUDGE_ENV} must be an absolute path, got "${judge}"; aletha gate run sets it, outside the gate unset it`,
-  );
-}
+import { EvidenceFailure, judgeRoot, ticketBranch } from "./repo.ts";
 
 /** Prints `lines` and returns `code`. */
 function verdict(code: number, lines: readonly string[]): number {

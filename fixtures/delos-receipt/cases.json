@@ -1,0 +1,2379 @@
+[
+  {
+    "name": "local-run",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "current",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "push-without-sandbox",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "current",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7S0D4F6H8K0M2P4R6T8V0X",
+      "bundleSha256": "cbe52e74ef2b4fb6199e07ac45b747c7cc5e177547ec8d2ecaa1f159fd342ab9",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "z4vUZHTkO4TSHqPM2Ej7pR8ly0QqUJruv9JiB98SDx8CEaPrxdGX2ql2Fg66K/ajFXlXszFlpidI3CQOCrMoBw=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "none",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7S0D4F6H8K0M2P4R6T8V0X"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7S0D4F6H8K0M2P4R6T8V0X",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7RZY2B4D6F8H0K2M4P6R8T",
+        "backend": "none",
+        "isolation": "none",
+        "region": "local",
+        "readyMs": null
+      },
+      "verdict": {
+        "reviewer": null,
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "z4vUZHTkO4TSHqPM2Ej7pR8ly0QqUJruv9JiB98SDx8CEaPrxdGX2ql2Fg66K/ajFXlXszFlpidI3CQOCrMoBw=="
+      }
+    }
+  },
+  {
+    "name": "bundle-keys-in-other-order",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "current",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "signature": {
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg==",
+        "keyId": "local:receipt-fixture",
+        "alg": "ed25519"
+      },
+      "createdAt": "2026-12-01T21:14:03Z",
+      "files": [
+        {
+          "bytes": 1874,
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "role": "aletha-evidence",
+          "path": "evidence.json"
+        },
+        {
+          "bytes": 412,
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "role": "transcript",
+          "path": "P1.txt"
+        },
+        {
+          "bytes": 2483117,
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "role": "video",
+          "path": "media/report.webm"
+        }
+      ],
+      "verdict": {
+        "gate": "green",
+        "proofs": "pass",
+        "reviewer": "approve"
+      },
+      "run": {
+        "readyMs": 1830,
+        "region": "local",
+        "isolation": "container",
+        "backend": "docker",
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D"
+      },
+      "featureMap": {
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e",
+        "app": "delos"
+      },
+      "pr": 81,
+      "issue": 27,
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "repo": "AlxBiermann/delos",
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "schema": 1
+    }
+  },
+  {
+    "name": "isolation-at-minimum",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "container",
+    "expect": "current",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "repo-in-other-case",
+    "repo": "alxbiermann/DELOS",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "current",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "instance-run-ecdsa",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "current",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KBD3X9Q4V6X8Z0A2C4E6G8JK",
+      "bundleSha256": "a6cb12756c2ef8752e9a1a9aca02dee6a758f4a6dd5190af7f5cb70c8589463f",
+      "signature": {
+        "alg": "ecdsa-p256-sha256",
+        "keyId": "delos-eu:receipt-fixture-p256",
+        "value": "Ua+G23osdr7k3csdWf0HbEkyyULGrKQfC/iGEaVCQhtBBShhPOqQM4579TNwEoZhhsfBlfepORaRBhmZYmFCCw=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "https://delos-eu.example.com/bundles/bel_01KBD3X9Q4V6X8Z0A2C4E6G8JK"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KBD3X9Q4V6X8Z0A2C4E6G8JK",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "eu-central-1",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-04T09:12:00Z",
+      "signature": {
+        "alg": "ecdsa-p256-sha256",
+        "keyId": "delos-eu:receipt-fixture-p256",
+        "value": "Ua+G23osdr7k3csdWf0HbEkyyULGrKQfC/iGEaVCQhtBBShhPOqQM4579TNwEoZhhsfBlfepORaRBhmZYmFCCw=="
+      }
+    }
+  },
+  {
+    "name": "ecdsa-high-s",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "signature",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KBD3X9Q4V6X8Z0A2C4E6G8JK",
+      "bundleSha256": "a98cd8018bcd66dcdeb8f8f7ffb131a613e8623f27d61c4df3a9d624a23e7b3f",
+      "signature": {
+        "alg": "ecdsa-p256-sha256",
+        "keyId": "delos-eu:receipt-fixture-p256",
+        "value": "Ua+G23osdr7k3csdWf0HbEkyyULGrKQfC/iGEaVCQhu++tedwxVvzXGECsyP7XmeNh85F69uZW5is7EpmgHjRg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "https://delos-eu.example.com/bundles/bel_01KBD3X9Q4V6X8Z0A2C4E6G8JK"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KBD3X9Q4V6X8Z0A2C4E6G8JK",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "eu-central-1",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-04T09:12:00Z",
+      "signature": {
+        "alg": "ecdsa-p256-sha256",
+        "keyId": "delos-eu:receipt-fixture-p256",
+        "value": "Ua+G23osdr7k3csdWf0HbEkyyULGrKQfC/iGEaVCQhu++tedwxVvzXGECsyP7XmeNh85F69uZW5is7EpmgHjRg=="
+      }
+    }
+  },
+  {
+    "name": "ecdsa-claims-ed25519-key",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "key-invalid",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KBD3X9Q4V6X8Z0A2C4E6G8JK",
+      "bundleSha256": "ed69e7a7f469efa5dffe73b9be581b2742a177830295f3beae50d8703b7bbafa",
+      "signature": {
+        "alg": "ecdsa-p256-sha256",
+        "keyId": "local:receipt-fixture",
+        "value": "Ua+G23osdr7k3csdWf0HbEkyyULGrKQfC/iGEaVCQhtBBShhPOqQM4579TNwEoZhhsfBlfepORaRBhmZYmFCCw=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "https://delos-eu.example.com/bundles/bel_01KBD3X9Q4V6X8Z0A2C4E6G8JK"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KBD3X9Q4V6X8Z0A2C4E6G8JK",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "eu-central-1",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-04T09:12:00Z",
+      "signature": {
+        "alg": "ecdsa-p256-sha256",
+        "keyId": "local:receipt-fixture",
+        "value": "Ua+G23osdr7k3csdWf0HbEkyyULGrKQfC/iGEaVCQhtBBShhPOqQM4579TNwEoZhhsfBlfepORaRBhmZYmFCCw=="
+      }
+    }
+  },
+  {
+    "name": "no-base-ref",
+    "repo": null,
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "base-missing",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "receipt-missing",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "receipt-missing",
+    "receipt": null,
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "receipt-newer-schema",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "receipt-invalid",
+    "receipt": {
+      "schema": 2,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "receipt-unknown-field",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "receipt-invalid",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "verified": true
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "bundle-missing",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "bundle-missing",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": null
+  },
+  {
+    "name": "bundle-newer-schema",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "bundle-invalid",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 2,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "bundle-unknown-field",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "bundle-invalid",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "note": "unsigned"
+    }
+  },
+  {
+    "name": "bundle-edited-after-signing",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "bundle-hash",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "0000000000000000000000000000000000000000",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "receipt-claims-microvm",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "receipt-mismatch",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "microvm",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "receipt-other-change",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "9b8a7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b",
+    "minIsolation": "none",
+    "expect": "receipt-mismatch",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "9b8a7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "receipt-other-bundle-id",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "receipt-mismatch",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7S0D4F6H8K0M2P4R6T8V0X",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7S0D4F6H8K0M2P4R6T8V0X"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "receipt-other-key-id",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "receipt-mismatch",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "delos-eu:bundles",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "report-of-other-bundle",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "receipt-mismatch",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7S0D4F6H8K0M2P4R6T8V0X"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "key-not-pinned",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "key-missing",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "0f558ffd71e7c695cd56720b31236611a41525294eaa300bde9ec5d07ec6d885",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:unknown-host",
+        "value": "KJFgqcOUnV+96uhRE8PUUn56Hi6ztwe24olMQ8Iup/KFzNYj7yi1meCJsKSEclmcmGpJZ4A4d0EdaK2jDYeSAQ=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:unknown-host",
+        "value": "KJFgqcOUnV+96uhRE8PUUn56Hi6ztwe24olMQ8Iup/KFzNYj7yi1meCJsKSEclmcmGpJZ4A4d0EdaK2jDYeSAQ=="
+      }
+    }
+  },
+  {
+    "name": "key-not-ed25519",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "key-invalid",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "771820af3bb8693684d5b1e782dc48a64e9a78d6b941d696d8555f238a4824f3",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:not-ed25519",
+        "value": "qE1AZzoRDru82UyP40aA/GyTr/rU8S6U+SeeTynVQ0OQ0mG5NoXSAP84vyWhAUOJwVQaCDsL/raKyaLeR0IrDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:not-ed25519",
+        "value": "qE1AZzoRDru82UyP40aA/GyTr/rU8S6U+SeeTynVQ0OQ0mG5NoXSAP84vyWhAUOJwVQaCDsL/raKyaLeR0IrDg=="
+      }
+    }
+  },
+  {
+    "name": "signed-by-other-key",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "signature",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "073c37a3635c0d2e9cece056cf56d5cef2e87f9fa3bc3130ed482c977c043f24",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "c1J872DddPP8he7TEz6VENHKXXETT2VCgW9x9kiUeYxFIk1owqq/2N/SbrXPG5qwNpu68FhNRWc+sFl09UpmBA=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "c1J872DddPP8he7TEz6VENHKXXETT2VCgW9x9kiUeYxFIk1owqq/2N/SbrXPG5qwNpu68FhNRWc+sFl09UpmBA=="
+      }
+    }
+  },
+  {
+    "name": "verdict-edited-hash-recomputed",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "signature",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7V5K7M9P1R3T5W7Y9A1C3E",
+      "bundleSha256": "8abfda686eff1921f5a410c320961d82d61c0a9963889bf8751e901199f394e0",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "xtfdAVV0xGc7X8qPWRePut67vChVNiB2c6d/zh9M8DZfvCrA/1blP2Bg8evZZuFh9L727BrYaIJL+W5FtHMmAw=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7V5K7M9P1R3T5W7Y9A1C3E"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7V5K7M9P1R3T5W7Y9A1C3E",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "xtfdAVV0xGc7X8qPWRePut67vChVNiB2c6d/zh9M8DZfvCrA/1blP2Bg8evZZuFh9L727BrYaIJL+W5FtHMmAw=="
+      }
+    }
+  },
+  {
+    "name": "bundle-of-other-repo",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "repo",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7Y8P0R2T4W6Y8A0C2E4G6J",
+      "bundleSha256": "1f730eccda50841b89b47fc6dffe8d74a3ca5332a16801365b75893fedb7f1e1",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "gBQ0eVIEkJIlsCXbKjSV6o73t+Fy/OiDq4V1PjQIlQEofTLIXgx+Q/edIF2za5y3qoD3Rof2ti0wPlZsVcO+BA=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7Y8P0R2T4W6Y8A0C2E4G6J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7Y8P0R2T4W6Y8A0C2E4G6J",
+      "repo": "AlxBiermann/delos-twin",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "gBQ0eVIEkJIlsCXbKjSV6o73t+Fy/OiDq4V1PjQIlQEofTLIXgx+Q/edIF2za5y3qoD3Rof2ti0wPlZsVcO+BA=="
+      }
+    }
+  },
+  {
+    "name": "bundle-of-other-issue",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "issue",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7T3G5J7M9N1Q3S5V7W9Y1A",
+      "bundleSha256": "fed9f1e1f823c562aa1ff9717c19bc3b243dfff83d6cabae706559567a99efaa",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "8lFCtAblNdPTJ7zJO+YRx0M16Ia4tsNMzfGOBeeInz+5fG9wQTTwsTzpsJd3Jkmi/Nk33s3FF3Ncfuu1fMKlAw=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7T3G5J7M9N1Q3S5V7W9Y1A"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7T3G5J7M9N1Q3S5V7W9Y1A",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 26,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "8lFCtAblNdPTJ7zJO+YRx0M16Ia4tsNMzfGOBeeInz+5fG9wQTTwsTzpsJd3Jkmi/Nk33s3FF3Ncfuu1fMKlAw=="
+      }
+    }
+  },
+  {
+    "name": "stale",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "9b8a7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b",
+    "minIsolation": "none",
+    "expect": "stale",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "proofs-failed",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "verdict",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7V5K7M9P1R3T5W7Y9A1C3E",
+      "bundleSha256": "f9246670d1fb06eab85701314e876bf4d956b28abbe89df0070017e65c8c0c6a",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "xtfdAVV0xGc7X8qPWRePut67vChVNiB2c6d/zh9M8DZfvCrA/1blP2Bg8evZZuFh9L727BrYaIJL+W5FtHMmAw=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7V5K7M9P1R3T5W7Y9A1C3E"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7V5K7M9P1R3T5W7Y9A1C3E",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "fail",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "xtfdAVV0xGc7X8qPWRePut67vChVNiB2c6d/zh9M8DZfvCrA/1blP2Bg8evZZuFh9L727BrYaIJL+W5FtHMmAw=="
+      }
+    }
+  },
+  {
+    "name": "gate-red",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "verdict",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7X7N9Q1S3V5X7Z9B1D3F5H",
+      "bundleSha256": "e27d18033cddcb605b90c52e82fe49e83b061f24fac99064b606ec6ed9306265",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "xsZaIaAM2XrbmBZn0iLZCfVi1B+sq5WfYM0Q2nk6/JHwrLInjW/ZH+HrvoFJynrMc4+1G3yNE5sGg702LzV0AQ=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7X7N9Q1S3V5X7Z9B1D3F5H"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7X7N9Q1S3V5X7Z9B1D3F5H",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "red"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "xsZaIaAM2XrbmBZn0iLZCfVi1B+sq5WfYM0Q2nk6/JHwrLInjW/ZH+HrvoFJynrMc4+1G3yNE5sGg702LzV0AQ=="
+      }
+    }
+  },
+  {
+    "name": "gate-null",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "current",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7Y0G4T6W8Y0A2C4E6G8J0K",
+      "bundleSha256": "aeb3e9dd9e5469d3b6ed2d638c86520031c10cfc0d7c7b762e9fadd8810670f9",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:gate-null-fixture",
+        "value": "LoQYWTpPFR9+RJHZIEar0E+7NbiClXO/vbaY1Sk3y6wTd/JQVaTlRCR6tgNCZQYbHKQCU1hZjaKCEu+5QoCsAQ=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7Y0G4T6W8Y0A2C4E6G8J0K"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7Y0G4T6W8Y0A2C4E6G8J0K",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830,
+        "baseImage": "node:24-bookworm@sha256:5555555555555555555555555555555555555555555555555555555555555555"
+      },
+      "verdict": {
+        "reviewer": null,
+        "proofs": "pass",
+        "gate": null
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:gate-null-fixture",
+        "value": "LoQYWTpPFR9+RJHZIEar0E+7NbiClXO/vbaY1Sk3y6wTd/JQVaTlRCR6tgNCZQYbHKQCU1hZjaKCEu+5QoCsAQ=="
+      }
+    }
+  },
+  {
+    "name": "changes-requested",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "none",
+    "expect": "verdict",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7W6M8P0R2T4W6Y8A0C2E4G",
+      "bundleSha256": "8e08708be31bf6e74a21b01325697ebe1fbb4094713d722a85e94d0e8592641d",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "sdtUZUfQ4xs/oirImomfb279c9nvwzf3NsWR60mPfY/Ijlifd0CSlG7wtTt1kDl3gj+oLHYs0OB/avWU1/B8Cg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7W6M8P0R2T4W6Y8A0C2E4G"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7W6M8P0R2T4W6Y8A0C2E4G",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "changes-requested",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "sdtUZUfQ4xs/oirImomfb279c9nvwzf3NsWR60mPfY/Ijlifd0CSlG7wtTt1kDl3gj+oLHYs0OB/avWU1/B8Cg=="
+      }
+    }
+  },
+  {
+    "name": "isolation-below-minimum",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "gvisor",
+    "expect": "isolation",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "bundleSha256": "b5eb800d2da7274d521ee38c34931ccf3bbc2a93fd024fe53696d01861e4f7ce",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "container",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7R2M9Q4V6X8Z0A2C4E6G8J",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7R1Z3N5P7R9T1V3X5Z7B9D",
+        "backend": "docker",
+        "isolation": "container",
+        "region": "local",
+        "readyMs": 1830
+      },
+      "verdict": {
+        "reviewer": "approve",
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        },
+        {
+          "path": "media/report.webm",
+          "role": "video",
+          "sha256": "a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+          "bytes": 2483117
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "OSiGssMKO+1sL/wBLr/7ImCMINoaWa16M6U1KOVz/pFEUikhJ+oCCLSPDV55kxTYVCuVgMczmWUZL4lLePvpDg=="
+      }
+    }
+  },
+  {
+    "name": "push-below-minimum",
+    "repo": "AlxBiermann/delos",
+    "issue": 27,
+    "currentChangeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+    "minIsolation": "process",
+    "expect": "isolation",
+    "receipt": {
+      "schema": 1,
+      "bundleId": "bel_01KB7S0D4F6H8K0M2P4R6T8V0X",
+      "bundleSha256": "cbe52e74ef2b4fb6199e07ac45b747c7cc5e177547ec8d2ecaa1f159fd342ab9",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "z4vUZHTkO4TSHqPM2Ej7pR8ly0QqUJruv9JiB98SDx8CEaPrxdGX2ql2Fg66K/ajFXlXszFlpidI3CQOCrMoBw=="
+      },
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "isolation": "none",
+      "reportUrl": "http://127.0.0.1:4580/bundles/bel_01KB7S0D4F6H8K0M2P4R6T8V0X"
+    },
+    "bundle": {
+      "schema": 1,
+      "id": "bel_01KB7S0D4F6H8K0M2P4R6T8V0X",
+      "repo": "AlxBiermann/delos",
+      "commit": "3a7f19c0d2e4b6a8c1e3f5a7b9d0c2e4f6a8b0c1",
+      "changeHash": "4f1c9a0e7d2b6c5a8e3f1d0b9c7a6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f",
+      "issue": 27,
+      "pr": 81,
+      "featureMap": {
+        "app": "delos",
+        "sha256": "8d2e4f6a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
+      },
+      "run": {
+        "id": "run_01KB7RZY2B4D6F8H0K2M4P6R8T",
+        "backend": "none",
+        "isolation": "none",
+        "region": "local",
+        "readyMs": null
+      },
+      "verdict": {
+        "reviewer": null,
+        "proofs": "pass",
+        "gate": "green"
+      },
+      "files": [
+        {
+          "path": "evidence.json",
+          "role": "aletha-evidence",
+          "sha256": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+          "bytes": 1874
+        },
+        {
+          "path": "P1.txt",
+          "role": "transcript",
+          "sha256": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+          "bytes": 412
+        }
+      ],
+      "createdAt": "2026-12-01T21:14:03Z",
+      "signature": {
+        "alg": "ed25519",
+        "keyId": "local:receipt-fixture",
+        "value": "z4vUZHTkO4TSHqPM2Ej7pR8ly0QqUJruv9JiB98SDx8CEaPrxdGX2ql2Fg66K/ajFXlXszFlpidI3CQOCrMoBw=="
+      }
+    }
+  }
+]

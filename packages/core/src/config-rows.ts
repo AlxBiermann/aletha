@@ -31,6 +31,22 @@ interface ConfigRow {
  */
 const MYPY = "mypy --no-incremental .";
 
+/**
+ * import-linter's arguments: the contracts of `.importlinter`, the file that adds the row (else a
+ * `setup.cfg` with an `[importlinter]` section would win), without its cache: a committed
+ * `.import_linter_cache` whose entry matches a file's size and time hides that file's imports.
+ */
+const LINT_IMPORTS_ARGS = "--config .importlinter --no-cache";
+const LINT_IMPORTS = `lint-imports ${LINT_IMPORTS_ARGS}`;
+
+/**
+ * pip's import-linter, run by the interpreter the requirements were installed into rather than the
+ * first `lint-imports` on `PATH` (a pipx or global one, unpinned): it has no `python -m
+ * importlinter`, so `-c` calls its console script's function; `-I` keeps the root off `sys.path`
+ * until import-linter adds it itself, after its own imports.
+ */
+const PIP_LINT_IMPORTS = `python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" ${LINT_IMPORTS_ARGS}`;
+
 const CONFIG_ROWS: readonly ConfigRow[] = [
   {
     id: "mypy",
@@ -52,6 +68,27 @@ const CONFIG_ROWS: readonly ConfigRow[] = [
     },
     fix: (install) =>
       `mypy did not run or found type errors: install mypy with ${install}; then repair each error it names at its cause`,
+  },
+  {
+    id: "import-linter",
+    entries: [".importlinter"],
+    commands: {
+      uv: {
+        run: `uv run --no-sync ${LINT_IMPORTS}`,
+        install: "`uv add --dev import-linter` (pinned in `uv.lock`), then `uv sync`",
+      },
+      poetry: {
+        run: `poetry run ${LINT_IMPORTS}`,
+        install: "`poetry add --group dev import-linter` (pinned in `poetry.lock`)",
+      },
+      pip: {
+        run: PIP_LINT_IMPORTS,
+        install:
+          "a line `import-linter==<version>` in `requirements.txt`, then `python -I -m pip install -r requirements.txt`",
+      },
+    },
+    fix: (install) =>
+      `import-linter did not run or found a broken contract: install import-linter with ${install}; then fix each import it names that crosses a contract at the import; changing a contract is a change to \`.importlinter\`, a protected file, and waits for a human`,
   },
 ];
 

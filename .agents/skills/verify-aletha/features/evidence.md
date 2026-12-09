@@ -94,7 +94,10 @@ status: verified
   out of the check; a judge without a usable policy is refused naming that file, and so is a
   value that is no absolute path (`evidence check: ALETHA_GATE_JUDGE must be an absolute path, got "<value>"; aletha gate run sets it, outside the gate unset it`).
   The pure rule is `evidenceRunProblems` in `packages/core/src/evidence.ts`; the gate's built-in
-  `aletha/evidence` runs this command (feature map `gate-run`).
+  `aletha/evidence` runs this command (feature map `gate-run`). `aletha receipt check` (#875,
+  `docs/architecture/delos-receipt.md`) shares this branch and judge rule: `ticketBranch` and
+  `judgeRoot` in `packages/cli/src/evidence/repo.ts`, reached through the module's `index.ts` with
+  `EVIDENCE_RUN_ENV` and `branchChangeKey`; its lines start with `receipt ok: ` instead.
 - `evidence summary` prints the Markdown for a PR body: a table `id | claim | command | result`
   and the first 60 transcript lines per run.
 - `evidence artifacts <P-id>` reads the transcript of run `<P-id>` and stores the files its

@@ -44,9 +44,10 @@ status: verified
   `will be created`. After the update the `ratchet` row is red until ruff is installed and the
   baseline holds its counts; `update` prints no next step for that, the row's `fix` names both:
   install its tool (ruff with `uv add --dev ruff`), Poetry's and pip's install likewise, and the
-  command that creates the baseline. Likewise a root with `mypy.ini` or `.mypy.ini` and a Python
-  build tool (#804) renders `.aletha/gate.json` with the `mypy` row after the build tool's row, so
-  on a root `init` set up before it the gate config is behind.
+  command that creates the baseline. Likewise a root with `mypy.ini` or `.mypy.ini` (#804), or
+  with `.importlinter` (#807), and a Python build tool renders `.aletha/gate.json` with the `mypy`
+  or `import-linter` row after the build tool's row, so on a root `init` set up before it the gate
+  config is behind.
   One line each: `current`, `will be replaced`, `changed locally`, `deleted locally` or
   `will be created`, a colon and the path. A templated file's state is core's `fileState` with the
   SHA-256 of the file and of the rendering; a hook file is `current` when `init`'s merge leaves it,
@@ -125,11 +126,13 @@ exit 1; `update` replaces those four and `updated: .aletha/installed.json`, the 
 and `update --check` after it says `update: nothing is behind`, exit 0. Last, in a third Cargo
 copy set up with `--cli "pnpm dlx aletha@0.0.1"`, a line of another form: `update --check` names
 those four files `current` and says `update: nothing is behind`, exit 0. Then a uv root
-(`pyproject.toml`, `uv.lock`) set up with the harness codex: right after `init`, `update --check`
-names `.aletha/gate.json` `current` and nothing behind, exit 0; with `mypy.ini` added it names
-`.aletha/gate.json` `will be replaced` and behind, exit 1; `update`
-prints `replaced: .aletha/gate.json`, and the written config's first rows are
-`pytest=uv run pytest` and `mypy=uv run --no-sync mypy --no-incremental .`.
+(`pyproject.toml`, `uv.lock`) set up with the harness codex, and two configs added to it one by
+one, `mypy.ini` then `.importlinter`: before each, `update --check` names `.aletha/gate.json`
+`current` and nothing behind, exit 0; with the config added it names `.aletha/gate.json`
+`will be replaced` and behind, exit 1; `update` prints `replaced: .aletha/gate.json`, and the
+written config's first rows are `pytest=uv run pytest`,
+`mypy=uv run --no-sync mypy --no-incremental .` and, after `.importlinter`,
+`import-linter=uv run --no-sync lint-imports --config .importlinter --no-cache`.
 
 ## Gotchas
 
