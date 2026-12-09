@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { TASKS_DIR, TaskError, parseTaskFile, parseTaskRecord } from "@aletha/core";
-import type { TaskRecord } from "@aletha/core";
+import type { Policy, TaskRecord } from "@aletha/core";
 import { LocalError, stateRoot, workTreeTop } from "../local/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 
@@ -38,15 +38,28 @@ export interface Task {
   readonly file: string;
 }
 
+/** The local tracker of a work tree: where it is and the policy that names it. */
+export interface Tracker {
+  /** The top folder of the work tree. */
+  readonly top: string;
+  /** The state root: the local folder, or the work tree when it keeps its Aletha files. */
+  readonly root: string;
+  readonly policy: Policy;
+  /** `.aletha/tasks` under the state root. */
+  readonly dir: string;
+}
+
 /**
- * The task folder of the work tree around `cwd`: `.aletha/tasks` under its state root. Refused
- * outside a git work tree, when the state root's policy cannot be read, and when its tracker is
- * not `local`.
+ * The local tracker of the work tree around `cwd`: its task folder is `.aletha/tasks` under its
+ * state root. Refused outside a git work tree, when the state root's policy cannot be read, and
+ * when its tracker is not `local`.
  */
-export function tasksFolder(cwd: string): string {
+export function localTracker(cwd: string): Tracker {
+  let top: string;
   let root: string;
   try {
-    root = stateRoot(workTreeTop(cwd));
+    top = workTreeTop(cwd);
+    root = stateRoot(top);
   } catch (error) {
     if (!(error instanceof LocalError)) throw error;
     throw new TaskFailure([`task: ${error.message}`]);
@@ -62,7 +75,12 @@ export function tasksFolder(cwd: string): string {
       `task: this repository's tracker is ${tracker}; aletha task works on the local tracker`,
     ]);
   }
-  return join(root, TASKS_DIR);
+  return { top, root, policy: read.policy, dir: join(root, TASKS_DIR) };
+}
+
+/** The task folder of the work tree around `cwd` (`localTracker`). */
+export function tasksFolder(cwd: string): string {
+  return localTracker(cwd).dir;
 }
 
 const TASK_FILE = /^([1-9]\d*)\.(md|json)$/;
