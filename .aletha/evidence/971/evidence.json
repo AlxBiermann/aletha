@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 971,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "drive.mjs drive-web drives every action, the attach part included, and ends ok",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs drive-web",
+      "expectExit": 0,
+      "expectOutput": "^drive drive-web: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/971/P1.txt",
+      "sourceHash": "c7320a42c2bef6e576d9b68e78a0c700f9f51d7d8ef58f4ff652bbeb35d5a350",
+      "changeHash": "06f6984f0e8079d7e9569a2ccd50aa3b4adc786fc039cc07fb5c610845291a17"
+    }
+  ]
+}
