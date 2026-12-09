@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/809/P1.txt",
-      "sourceHash": "c3d7d1d04da731d5ac635767add1a7edb726f5144eec6129526de5af15445d89",
-      "changeHash": "9fdc476d9edc3770cf4200970e82dca039a28f0aa2104b91897ff028adc46f9f"
+      "sourceHash": "bef9ba8b36b43f4bd8c23b30183a095373fd3070623bda24e1a2b65898ba1776",
+      "changeHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/809/P2.txt",
-      "sourceHash": "c3d7d1d04da731d5ac635767add1a7edb726f5144eec6129526de5af15445d89",
-      "changeHash": "9fdc476d9edc3770cf4200970e82dca039a28f0aa2104b91897ff028adc46f9f"
+      "sourceHash": "bef9ba8b36b43f4bd8c23b30183a095373fd3070623bda24e1a2b65898ba1776",
+      "changeHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e"
     },
     {
       "id": "P3",
@@ -32,19 +32,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/809/P3.txt",
-      "sourceHash": "c3d7d1d04da731d5ac635767add1a7edb726f5144eec6129526de5af15445d89",
-      "changeHash": "9fdc476d9edc3770cf4200970e82dca039a28f0aa2104b91897ff028adc46f9f"
+      "sourceHash": "bef9ba8b36b43f4bd8c23b30183a095373fd3070623bda24e1a2b65898ba1776",
+      "changeHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e"
     },
     {
       "id": "P4",
-      "claim": "Without --ast-grep the command line is <node dir>/npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <file options> ., run in the root without npm_config_* variables and not through the npx on PATH, and AST_GREP_VERSION equals the root package.json's @ast-grep/cli",
+      "claim": "Without --ast-grep the command line is npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <file options> ., run in the root without npm_config_* variables, and AST_GREP_VERSION equals the root package.json's @ast-grep/cli",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t \"pins the workspace's ast-grep\"",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/809/P4.txt",
-      "sourceHash": "c3d7d1d04da731d5ac635767add1a7edb726f5144eec6129526de5af15445d89",
-      "changeHash": "9fdc476d9edc3770cf4200970e82dca039a28f0aa2104b91897ff028adc46f9f"
+      "sourceHash": "bef9ba8b36b43f4bd8c23b30183a095373fd3070623bda24e1a2b65898ba1776",
+      "changeHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "timers\\.py: ast-grep/python/no-imperative-timers 6 > 5 allowed[\\s\\S]*timers\\.py: ast-grep/suppression 1 > 0 allowed[\\s\\S]*drive rules: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/809/P5.txt",
-      "sourceHash": "c3d7d1d04da731d5ac635767add1a7edb726f5144eec6129526de5af15445d89",
-      "changeHash": "9fdc476d9edc3770cf4200970e82dca039a28f0aa2104b91897ff028adc46f9f"
+      "sourceHash": "bef9ba8b36b43f4bd8c23b30183a095373fd3070623bda24e1a2b65898ba1776",
+      "changeHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e"
     },
     {
       "id": "P6",
