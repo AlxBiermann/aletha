@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 821,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "On a Cargo root init plans the aletha-rules step into the ratchet row with the resolved CLI and admission on .aletha/gate.json",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'adds Aletha'\\''s own rules on a build-tool root'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/821/P1.txt",
+      "sourceHash": "31800d9f38bf68384f2d39569b5a5ad1a7f768adbabb44d0baec6a210e69bf34",
+      "changeHash": "c317ae32908b1eac4b872163965bc5924fe435a43e12869f59e2d3f10a992f93"
+    },
+    {
+      "id": "P2",
+      "claim": "A root with only package.json gets no aletha-rules step",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'adds no own-rules step on a JavaScript root'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/821/P2.txt",
+      "sourceHash": "31800d9f38bf68384f2d39569b5a5ad1a7f768adbabb44d0baec6a210e69bf34",
+      "changeHash": "c317ae32908b1eac4b872163965bc5924fe435a43e12869f59e2d3f10a992f93"
+    },
+    {
+      "id": "P3",
+      "claim": "With the real CLI, the planned row is green over a Python tree's baseline and red after a time.sleep(1) is added",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts -t 'judges Aletha'\\''s own rules in the ratchet row'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/821/P3.txt",
+      "sourceHash": "31800d9f38bf68384f2d39569b5a5ad1a7f768adbabb44d0baec6a210e69bf34",
+      "changeHash": "c317ae32908b1eac4b872163965bc5924fe435a43e12869f59e2d3f10a992f93"
+    },
+    {
+      "id": "P4",
+      "claim": "The init driver finds the step on the Cargo copy",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
+      "expectExit": 0,
+      "expectOutput": "cargo-test=cargo test --locked, ratchet=rm -rf \\.aletha/\\.cache/ratchet-aletha-rules [^\\n]* rules --out \\.aletha/\\.cache/ratchet-aletha-rules/aletha-rules\\.sarif [^\\n]*--admit-new-rules-if-changed \\.aletha/ratchet \\.aletha/gate\\.json, skills[\\s\\S]*drive init: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/821/P4.txt",
+      "sourceHash": "cdc4e0eab93892b33bd32fa98855b7b44a470f930a90842cb79c11f7821f83d8",
+      "changeHash": "cfa99e0fbc5368a739897d2b13b4f0cdab9bf802c1ad1ed78ac66bf940f6abb6"
+    }
+  ]
+}
