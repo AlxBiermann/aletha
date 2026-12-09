@@ -158,14 +158,21 @@ function installedBin() {
   return join(project, "node_modules/.bin/aletha");
 }
 
-/** The SARIF log `aletha rules` (`cli`) writes in a copy of the Python rules fixture. */
+/**
+ * The SARIF log `aletha rules` (`cli`) writes in a copy of the Python rules fixture, each run's
+ * results sorted: ast-grep scans files in parallel, so their order varies from run to run.
+ */
 function rulesLog(cli) {
   const repo = tempDir("aletha-package-rules-");
   cpSync(RULES_FIXTURE, repo, { recursive: true });
   const args = ["rules", "--out", "rules.sarif", "--ast-grep", AST_GREP];
   const result = run(cli[0], [...cli.slice(1), ...args], { cwd: repo });
   expect(result.code, result.out).toBe(0);
-  return readFileSync(join(repo, "rules.sarif"), "utf8");
+  const log = JSON.parse(readFileSync(join(repo, "rules.sarif"), "utf8"));
+  for (const sarifRun of log.runs) {
+    sarifRun.results = sarifRun.results.map((r) => JSON.stringify(r)).sort();
+  }
+  return log;
 }
 
 describe("the package's contents", () => {
@@ -255,7 +262,7 @@ describe("the installed package", () => {
     { timeout: BUILD_MS },
     () => {
       const fromPackage = rulesLog([installedBin()]);
-      expect(fromPackage).toContain('"ruleId": "python/no-comments"');
+      expect(fromPackage.runs[0].results.join("\n")).toContain('"ruleId":"python/no-comments"');
       expect(fromPackage).toEqual(rulesLog([process.execPath, SOURCES_BIN]));
     },
   );
