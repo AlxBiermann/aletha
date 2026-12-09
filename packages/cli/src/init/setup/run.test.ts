@@ -171,7 +171,7 @@ describe("aletha init on a repository without any of its files", () => {
   });
 
   it("writes files the product's own readers accept, with the detected command lines", () => {
-    expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board.repo).toBe("acme/shop");
+    expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board?.repo).toBe("acme/shop");
     const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
     expect(gate.checks.map((check) => check.id)).toEqual([
       "test",
@@ -554,7 +554,7 @@ describe("aletha init: the inputs", () => {
     git(dir, ["remote", "add", "origin", url]);
     const result = runInit({ root: dir, harness: "codex" });
     expect(result.code).toBe(0);
-    expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board.repo).toBe(expected);
+    expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board?.repo).toBe(expected);
   });
 
   it("does not take the remote of a repository that only contains the root", () => {
@@ -734,7 +734,7 @@ describe("aletha init on a root without package.json", () => {
       "feature-map",
       "map-drift",
     ]);
-    expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board.repo).toBe("o/r");
+    expect(parsePolicy(JSON.parse(read(dir, ".aletha/policy.json"))).board?.repo).toBe("o/r");
     expect(read(dir, ".claude/settings.json")).toContain(`${CLI} hook stop --harness claude`);
     expect(read(dir, ".claude/settings.json")).not.toContain("hook edit");
     const omp = read(dir, ".omp/hooks/pre/aletha.ts");

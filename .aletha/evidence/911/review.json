@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 911,
+  "reviewer": "omp task Review911",
+  "changedHash": "6e4b511cfe7406593101692bd2ce855a02b25a92588346247537ddfffd39294d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/911/evidence.json",
+      "line": null,
+      "summary": "P1's hook `bash -c \"sleep 0.0$((RANDOM % 10))\"` is expanded first by git's `/bin/sh`, which is dash on ubuntu-latest and has no RANDOM. So on CI it always runs `sleep 0.00` and does not hold the lock for the claimed 0 to 90 ms. I measured this with git 2.56.1 in ubuntu:24.04: the lock was visible for 1 tick of 5 ms in 20 of 20 commits. With the escaped form the tick counts were spread from 1 to 14. Fix: escape the dollar sign so the inner bash expands it (in the heredoc shim `\\\\\\$((RANDOM % 10))`, so the hook value reads `\\$((RANDOM % 10))`), and make the ticket P1 text match.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/911/summary.md",
+      "line": null,
+      "summary": "Two claims in the summary are stronger than the proofs show. Fix both lines or the P1 hook. (1) It says the hook 'waits 0 to 90 ms' and that on CI P1 'stretches the window'. On Linux the extra time is only the cost of starting the hook processes. (2) The before-fix reproduction is a container run that cannot be re-run, and P1 itself has no rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/rerun-cases.test.ts",
+      "line": 151,
+      "summary": "With git 2.56, `maintenance.auto false` alone stops the detached maintenance after a commit or merge, and so does `gc.auto 0` alone when `maintenance.auto` is unset (run-command.c `prepare_auto_maintenance`). Setting both is redundant but matches level/correct/metrics tests, so keep it; the comment could say either setting suffices.",
+      "resolution": "fixed"
+    }
+  ]
+}

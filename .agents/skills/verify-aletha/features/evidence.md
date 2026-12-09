@@ -236,10 +236,11 @@ refused naming P3 and the path, and the page is gone.
 - A temp repo for the CLI needs a valid `.aletha/policy.json`; without it every subcommand is
   refused, `rerun --check` included. Valid includes the code-owner keys: `codeOwner` without
   `agentPaths` (or the reverse) is refused, by Stage 0's validator too since #128, and so is an
-  `identity.agent` other than `shared` or `app` (#125) or a `tracker.adapter` other than
-  `github-labels` or `github-project` (#127), with the policy's key path in the message. A
-  fixture policy may drop `board.owner` and `board.number` unless it names `github-project`, and
-  `autoMerge.override` while its `autoMerge.enabled` is `false` (#463).
+  `identity.agent` other than `shared` or `app` (#125), a `tracker.adapter` other than
+  `github-labels`, `github-project` or `local` (#127, #921), or a `base` that is no full ref
+  name (#921), with the policy's key path in the message. A fixture policy may drop `board.owner`
+  and `board.number` unless it names `github-project`, `board` itself with `tracker.adapter`
+  `local` (#921), and `autoMerge.override` while its `autoMerge.enabled` is `false` (#463).
 - `rerun --check` also fails on stale runs, unlike `node tools/evidence.mjs rerun --check`, which
   leaves staleness to the gate row `evidence`.
 - `evidence check` has the rules of Stage 0's former gate check `evidence` that any repository
@@ -264,7 +265,10 @@ refused naming P3 and the path, and the page is gone.
   and the product in another, and compares lines, exit codes, which files of the record folder
   each writes (a file counts as written when its bytes or its mtime changed), and the bytes of
   `evidence.json` and of every transcript whose proof prints the same on each run; `--check` there
-  is Stage 0's own. A change to the rule (`rewrite.test.ts`) gets its case there.
+  is Stage 0's own. A change to the rule (`rewrite.test.ts`) gets its case there. Its repos turn
+  off git's automatic maintenance (`maintenance.auto false`, `gc.auto 0`): the detached
+  `git maintenance run --auto` after a commit removes `.git/objects/maintenance.lock` while a copy
+  of the repo may be reading it (#911).
 - A temp repo for `run` and `rerun` needs `refs/remotes/origin/main` (`git update-ref`), or they
   are refused. That both writers compute the same `changeHash` is pinned by the cases in
   `packages/cli/src/evidence/change-key.test.ts` (Stage 0's module imported by URL: changed line,

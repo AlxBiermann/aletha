@@ -9,8 +9,22 @@ const globPattern = z
     "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
   );
 
-/** The tracker adapters of the ticket tools (#127); an absent `tracker` means the first one. */
-const TRACKER_ADAPTERS = ["github-labels", "github-project"] as const;
+/**
+ * The tracker adapters (#127); an absent `tracker` means the first one. `local` is the product's
+ * own task store (local mode, `docs/architecture/local-mode.md`); the ticket tools refuse it.
+ */
+const TRACKER_ADAPTERS = ["github-labels", "github-project", "local"] as const;
+
+/**
+ * `base`: a full ref name (`refs/…`) without whitespace, `..`, `~`, `^`, `:`, `?`, `*`, `[` or a
+ * backslash, the characters git refuses in a ref name or reads as revision syntax.
+ */
+const fullRef = z
+  .string()
+  .regex(
+    /^refs\/(?!.*\.\.)[^\s~^:?*[\\]+$/,
+    "expected a full ref name (refs/…) without whitespace, .., ~, ^, :, ?, *, [ or \\",
+  );
 
 /** PRD "Override": an override expires after 14 days at the latest. */
 const MAX_OVERRIDE_DAYS = 14;
@@ -55,12 +69,18 @@ const policySchema = z
   .object({
     schema: z.literal(1),
     // `owner` and `number` name the GitHub Project; required with `tracker.adapter`
-    // "github-project" (checked below).
-    board: z.object({
-      owner: z.string().min(1).optional(),
-      number: z.number().int().positive().optional(),
-      repo: z.string().regex(/^[^/\s]+\/[^/\s]+$/, "expected <owner>/<repo>"),
-    }),
+    // "github-project" (checked below). `board` itself is required unless the tracker is
+    // "local" (checked below).
+    board: z
+      .object({
+        owner: z.string().min(1).optional(),
+        number: z.number().int().positive().optional(),
+        repo: z.string().regex(/^[^/\s]+\/[^/\s]+$/, "expected <owner>/<repo>"),
+      })
+      .optional(),
+    // The ref a task branch starts from and is measured against (local mode); absent means
+    // `refs/remotes/origin/main`.
+    base: fullRef.optional(),
     branchPrefix: z.string().min(1),
     wip: z.object({
       maxInProgress: z.number().int().positive(),
@@ -104,7 +124,14 @@ const policySchema = z
     if (policy.agentPaths !== undefined && policy.codeOwner === undefined) {
       ctx.addIssue({ code: "custom", path: ["codeOwner"], message: "required with agentPaths" });
     }
-    if (policy.tracker?.adapter === "github-project") {
+  })
+  .superRefine((policy, ctx) => {
+    if (policy.board === undefined) {
+      if (policy.tracker?.adapter !== "local") {
+        const message = 'required unless tracker.adapter is "local"';
+        ctx.addIssue({ code: "custom", path: ["board"], message });
+      }
+    } else if (policy.tracker?.adapter === "github-project") {
       for (const key of ["owner", "number"] as const) {
         if (policy.board[key] !== undefined) continue;
         const message = 'required with tracker.adapter "github-project"';
