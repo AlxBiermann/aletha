@@ -4,6 +4,7 @@ covers:
   - "packages/cli/src/hook/codecs.ts"
   - "packages/cli/src/hook/index.ts"
   - "packages/cli/src/hook/reason.ts"
+  - "packages/cli/src/hook/local*"
   - "fixtures/hook/edit/**"
 last_verified: 2026-12-09
 status: verified
@@ -42,6 +43,13 @@ status: verified
   nothing. Unreadable stdin (`stdin is no JSON; nothing run`, `stdin is no JSON object; nothing
 run`), a missing or invalid config, a refused run and any other failure say nothing to the agent
   and write one line on stderr: `aletha hook edit: <cause>`.
+- `--local` (#926, `docs/architecture/local-mode.md`): for a hook in a harness's user-level
+  files. Outside a git work tree, in a work tree that holds `.aletha/policy.json` and in a
+  repository without a local folder with a policy it says nothing, not even on stderr, before it
+  reads stdin (`localSides`, feature map `hook-stop`); a relative `ALETHA_HOME` is a cause on
+  stderr. Otherwise it reads the local folder's `.aletha/gate.json` for an `edit` row and runs
+  `gate run --edited` without a config path, so the local folder judges the edited files of the
+  work tree. `--local` with `--config` is a commander usage error.
 - The edited paths reach `gate run --edited` as given: a path outside the working directory, a
   missing file, a directory or a symlink is dropped there (feature map `gate-run`).
 
@@ -68,6 +76,14 @@ its payload's header (the report), the header `todo.txt` with `cwd` the copy's `
 (the report), and stdin that is no JSON (`{}`, the cause on stderr); then,
 with a config of one row without `edit`, omp's `write` (`{}`, no stderr); and with no config,
 Claude Code's `Edit` (empty, the gate's `no config at .aletha/gate.json` on stderr).
+
+Then local mode: a copy without its `.aletha/`, which goes with a local policy
+(`fixtures/policy/cases/valid/tracker-local-without-board.json`) to the local folder
+`aletha local path` names under a temp `ALETHA_HOME`: omp's `--local` `edit` of `src/todo.txt` gets
+the report, Claude Code's `Write` of `src/clean.txt` nothing, `--local --config` a usage error;
+outside git (stdin that is no JSON) and in a repository without a local folder `{}` with no
+stderr; the work trees stay clean. A last copy with the local policy as its tracked policy reports
+without `--local` and says `{}` with it.
 
 ## Gotchas
 
