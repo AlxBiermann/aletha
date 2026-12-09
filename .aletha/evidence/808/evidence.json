@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 808,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every Python pattern passes its valid and rejects its invalid case",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t 'passes and rejects each pattern'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/808/P1.txt",
+      "sourceHash": "0d1efbeb2b686064f3d97998012f57b4362bdacc880ba5f5e47c0f0c8a771fbb",
+      "changeHash": "b7d79a7719e2e70cf54f433ccc94e02f1114286383c49a88b4618f17a06ca9f1"
+    },
+    {
+      "id": "P2",
+      "claim": "A rule test whose valid case is reported fails",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t 'fails a rule test whose valid case is reported'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/808/P2.txt",
+      "sourceHash": "0d1efbeb2b686064f3d97998012f57b4362bdacc880ba5f5e47c0f0c8a771fbb",
+      "changeHash": "b7d79a7719e2e70cf54f433ccc94e02f1114286383c49a88b4618f17a06ca9f1"
+    },
+    {
+      "id": "P3",
+      "claim": "Every rule has a rule test",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t 'has a rule test for every rule'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/808/P3.txt",
+      "sourceHash": "0d1efbeb2b686064f3d97998012f57b4362bdacc880ba5f5e47c0f0c8a771fbb",
+      "changeHash": "b7d79a7719e2e70cf54f433ccc94e02f1114286383c49a88b4618f17a06ca9f1"
+    },
+    {
+      "id": "P4",
+      "claim": "The pinned ast-grep's SARIF log passes parseSarifResults with ids ast-grep/python/…",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t 'writes SARIF the ratchet reads'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/808/P4.txt",
+      "sourceHash": "0d1efbeb2b686064f3d97998012f57b4362bdacc880ba5f5e47c0f0c8a771fbb",
+      "changeHash": "b7d79a7719e2e70cf54f433ccc94e02f1114286383c49a88b4618f17a06ca9f1"
+    },
+    {
+      "id": "P5",
+      "claim": "Every rule message names its fix, and one without is named",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t 'every rule message names its fix'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/808/P5.txt",
+      "sourceHash": "0d1efbeb2b686064f3d97998012f57b4362bdacc880ba5f5e47c0f0c8a771fbb",
+      "changeHash": "b7d79a7719e2e70cf54f433ccc94e02f1114286383c49a88b4618f17a06ca9f1"
+    },
+    {
+      "id": "P6",
+      "claim": "The ESLint plugin still meets the moved contract",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/plugin.test.ts -t 'message contract'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/808/P6.txt",
+      "sourceHash": "0d1efbeb2b686064f3d97998012f57b4362bdacc880ba5f5e47c0f0c8a771fbb",
+      "changeHash": "b7d79a7719e2e70cf54f433ccc94e02f1114286383c49a88b4618f17a06ca9f1"
+    },
+    {
+      "id": "P7",
+      "claim": "The node preset still drives",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs eslint-node-preset",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/808/P7.txt",
+      "sourceHash": "0d1efbeb2b686064f3d97998012f57b4362bdacc880ba5f5e47c0f0c8a771fbb",
+      "changeHash": "b7d79a7719e2e70cf54f433ccc94e02f1114286383c49a88b4618f17a06ca9f1"
+    }
+  ]
+}
