@@ -1449,7 +1449,7 @@ ok
 
 ok: one ratchet row runs ESLint, then ruff; its edit stays ESLint's
 
-## a Go root gets the golangci-lint preset
+## a Go root with go.mod gets the golangci-lint preset
 $ aletha init --repo acme/app --harness codex --cli "node <BIN>"   (cwd: temp repository)
 stack: none (no package.json)
 package manager: none (no package.json)
@@ -1470,7 +1470,7 @@ hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for
 init: 9 created, 0 updated, 0 kept
 next:
 1. Install golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>` (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
-   rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 ./... ) && node <BIN> ratchet update --init --sarif .aletha/.cache/ratchet-golangci-lint/*.sarif
+   rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 $packages ) && node <BIN> ratchet update --init --sarif .aletha/.cache/ratchet-golangci-lint/*.sarif
 2. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
    node <BIN> verify lint .agents/skills/verify-<app> --require-verified
 3. No GitHub Actions workflow was found, so none was written. The required checks aletha/guardrails, aletha/evidence and aletha/feature-map need this workflow as .github/workflows/aletha.yml:
@@ -1509,15 +1509,15 @@ linters:
         - name: file-length-limit
           arguments: [{ max: 400, skipComments: true, skipBlankLines: true }]
     godox:
-      keywords: ["nolint", "revive:disable", "Code generated"]
+      keywords: ["nolint", "/nolint", "revive:disable", "Code generated", "// Code generated"]
     nolintlint:
       require-specific: true
       allow-unused: true
   exclusions:
     generated: disable
     paths:
-      - '(^|/)(node_modules|dist|build|out|\.next|\.angular|\.nuxt|\.output|\.vinxi|coverage)/'
-      - '^\.aletha/'
+      - "(^|/)node_modules/"
+      - '^(dist|build|out|\.next|\.angular|\.nuxt|\.output|\.vinxi|coverage|\.aletha)/'
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
@@ -1529,7 +1529,90 @@ ratchet (static)
 ok
 
 ## Go root: the ratchet row
-rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 ./... ) && node <BIN> ratchet check --sarif .aletha/.cache/ratchet-golangci-lint/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet go.mod go.sum
+rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 $packages ) && node <BIN> ratchet check --sarif .aletha/.cache/ratchet-golangci-lint/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet go.mod go.sum
+ok: the row runs golangci-lint, judges its log, admits on go.mod and go.sum
+
+## a Go root with go.work gets the golangci-lint preset
+$ aletha init --repo acme/app --harness codex --cli "node <BIN>"   (cwd: temp repository)
+stack: none (no package.json)
+package manager: none (no package.json)
+typescript: no
+build tools: go (go.work)
+harness: none
+ci: none
+created: .agents/skills/create-verification-skill
+created: .codex/hooks.json
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: .aletha/corrections.jsonl
+created: .aletha/ratchet/.golangci.yml
+created: AGENTS.md
+created: .gitignore
+created: .aletha/installed.json
+hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex
+init: 9 created, 0 updated, 0 kept
+next:
+1. Install golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>` (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
+   rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 $packages ) && node <BIN> ratchet update --init --sarif .aletha/.cache/ratchet-golangci-lint/*.sarif
+2. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint .agents/skills/verify-<app> --require-verified
+3. No GitHub Actions workflow was found, so none was written. The required checks aletha/guardrails, aletha/evidence and aletha/feature-map need this workflow as .github/workflows/aletha.yml:
+   node <BIN> gate workflow --cli 'node <BIN>' --root .
+4. Commit what init wrote:
+   git add .agents/skills/create-verification-skill .codex/hooks.json .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl .aletha/ratchet/.golangci.yml AGENTS.md .gitignore .aletha/installed.json && git commit -m "chore: set up aletha"
+5. Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
+   node <BIN> gate run
+exit 0
+ok
+
+## .aletha/ratchet/.golangci.yml
+# Written by aletha init: the ratchet's thresholds for golangci-lint, next to its standard
+# linters. godox and nolintlint count each //nolint, //revive:disable and generated-code
+# header: golangci-lint and revive obey them, and nothing turns that off.
+version: "2"
+run:
+  relative-path-mode: wd
+  tests: true
+linters:
+  default: standard
+  enable: [cyclop, funlen, revive, godox, nolintlint]
+  settings:
+    cyclop:
+      max-complexity: 10
+    funlen:
+      lines: 60
+      statements: -1
+      ignore-comments: true
+    revive:
+      rules:
+        - name: argument-limit
+          arguments: [4]
+        - name: max-control-nesting
+          arguments: [3]
+        - name: file-length-limit
+          arguments: [{ max: 400, skipComments: true, skipBlankLines: true }]
+    godox:
+      keywords: ["nolint", "/nolint", "revive:disable", "Code generated", "// Code generated"]
+    nolintlint:
+      require-specific: true
+      allow-unused: true
+  exclusions:
+    generated: disable
+    paths:
+      - "(^|/)node_modules/"
+      - '^(dist|build|out|\.next|\.angular|\.nuxt|\.output|\.vinxi|coverage|\.aletha)/'
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false
+
+## Go root: rows of .aletha/gate.json up to ratchet
+go-test=go test ./...
+ratchet (static)
+ok
+
+## Go root: the ratchet row
+rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( packages=$(go list -mod=readonly -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./...) && go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 $packages ) && node <BIN> ratchet check --sarif .aletha/.cache/ratchet-golangci-lint/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet go.mod go.sum
 ok: the row runs golangci-lint, judges its log, admits on go.mod and go.sum
 
 drive init: ok
