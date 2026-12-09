@@ -49,7 +49,11 @@ const RATCHET_CONFIG_FOLDER = ".aletha/ratchet";
 
 const JS_EXTENSIONS = ["js", "mjs", "cjs", "jsx"];
 const TS_EXTENSIONS = ["ts", "mts", "cts", "tsx"];
-const IGNORED = [
+/**
+ * Dependency and build-output folders the ratchet never judges, at any depth (with `.aletha` at
+ * the root): the ESLint config, the edit filter and the lint presets' configs ignore them alike.
+ */
+export const RATCHET_IGNORED_FOLDERS: readonly string[] = [
   "node_modules",
   "dist",
   "build",
@@ -230,11 +234,15 @@ function ratchetInput(eslint: string | undefined, steps: readonly SarifStep[]): 
   };
 }
 
-/** `ADMISSION_PATHS`, then with any step `.aletha/ratchet` and each step's paths: each once. */
-function admissionPaths(steps: readonly SarifStep[]): readonly string[] {
-  if (steps.length === 0) return ADMISSION_PATHS;
+/**
+ * With ESLint `ADMISSION_PATHS`, then with any step `.aletha/ratchet` and each step's paths, each
+ * once: a root without ESLint admits nothing on its npm files.
+ */
+function admissionPaths(eslint: boolean, steps: readonly SarifStep[]): readonly string[] {
+  const npm = eslint ? ADMISSION_PATHS : [];
+  if (steps.length === 0) return npm;
   const paths = steps.flatMap(({ admission }) => admission);
-  return [...new Set([...ADMISSION_PATHS, RATCHET_CONFIG_FOLDER, ...paths])];
+  return [...new Set([...npm, RATCHET_CONFIG_FOLDER, ...paths])];
 }
 
 /** The issue of a step's `id` at `key`: blank, multi-line, not kebab-case, or one of `ids`. */
@@ -294,7 +302,8 @@ export function ratchetCommands(lines: RatchetCommandLines): RatchetCommands {
   const steps = checkedSteps(lines);
   const eslint = lines.eslint?.trim();
   const ratchet = `${lines.cli.trim()} ratchet`;
-  const admission = `--admit-new-rules-if-changed ${admissionPaths(steps).join(" ")}`;
+  const admitted = admissionPaths(eslint !== undefined, steps);
+  const admission = `--admit-new-rules-if-changed ${admitted.join(" ")}`;
   const check = ({ run, reports }: RatchetInput) =>
     `${run} && ${ratchet} check ${reports} --base ${DEFAULT_BASE} ${admission}`;
   const statics = steps.filter(({ phase }) => phase === "static");
@@ -323,7 +332,10 @@ export function ratchetCommands(lines: RatchetCommandLines): RatchetCommands {
  * report, so a file the config does not judge would turn the row red.
  */
 function ratchetEdit(cli: string, eslint: string, typescript: boolean): string {
-  const ignored = [...IGNORED.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]), ".aletha/*"];
+  const ignored = [
+    ...RATCHET_IGNORED_FOLDERS.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]),
+    ".aletha/*",
+  ];
   const sources = sourceExtensions(typescript).map((extension) => `*.${extension}`);
   const select = `set -- && for f in {files}; do [ -f "$f" ] || continue; case "$f" in ${ignored.join("|")}) ;; ${sources.join("|")}) set -- "$@" "$f" ;; esac; done`;
   const report = `mkdir -p .aletha/.cache && r=$(mktemp .aletha/.cache/ratchet-eslint-edit.XXXXXX) && trap 'rm -f "$r"' EXIT`;
@@ -357,9 +369,17 @@ function builtinChecks(cli: string): InitialGateCheck[] {
   ];
 }
 
+/** How the tools of `steps` that name an `install` are added, as ` (<id> with <install>)`; or "". */
+function installHint(steps: readonly SarifStep[]): string {
+  const named = steps.flatMap(({ id, install }) =>
+    install === undefined ? [] : [`${id} with ${install}`],
+  );
+  return named.length === 0 ? "" : ` (${named.join("; ")})`;
+}
+
 /**
  * The `fix` of a ratchet row over ESLint (when `eslint`) and `steps`: what to repair when a tool
- * did not run, and the three baseline commands of `commands`.
+ * did not run, with each step's `install`, and the three baseline commands of `commands`.
  */
 function ratchetFix(
   eslint: boolean,
@@ -376,7 +396,7 @@ function ratchetFix(
     ...(steps.length === 0
       ? []
       : [
-          `a SARIF step (${ids}) failed or wrote no log into its .aletha/.cache/ratchet-<id>/, which the ratchet names as a missing file: run it alone, install its tool and repair its config`,
+          `a SARIF step (${ids}) failed or wrote no log into its .aletha/.cache/ratchet-<id>/, which the ratchet names as a missing file: run it alone, install its tool${installHint(steps)} and repair its config`,
         ]),
   ];
   const upgraded = [
@@ -523,7 +543,7 @@ export function ratchetEslintConfig({ presets, typescript, plugin }: RatchetEsli
   refuse(lineIssues({ plugin }));
   const stack = stackPresets(presets);
   const extensions = sourceExtensions(typescript).join(",");
-  const ignores = [...IGNORED.map((dir) => `**/${dir}/**`), ".aletha/**"];
+  const ignores = [...RATCHET_IGNORED_FOLDERS.map((dir) => `**/${dir}/**`), ".aletha/**"];
   return [
     ...(typescript ? ['import tseslint from "typescript-eslint";'] : []),
     `import aletha from ${JSON.stringify(plugin.trim())};`,

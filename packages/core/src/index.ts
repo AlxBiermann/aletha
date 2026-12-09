@@ -36,6 +36,7 @@ export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeo
 export { gitEnv } from "./git-env.ts";
 export * from "./init-gate.ts";
 export type { SarifStep } from "./init-sarif-step.ts";
+export * from "./lint-preset-rows.ts";
 export {
   CORRECTIONS_PATH,
   CorrectionError,
@@ -147,6 +148,7 @@ export {
   evidenceTranscriptPath,
   evidenceUsagePath,
   USAGE_FILE,
+  ROUNDS_FILE,
   isProofId,
   issueFromBranch,
   outputPatternError,
@@ -319,10 +321,13 @@ export { hotspots, hotspotsCsv, hotspotsText } from "./metrics-hotspots.ts";
 export {
   SUMMARY_COLUMNS,
   SUMMARY_DECIMALS,
+  SUMMARY_SCHEMAS,
+  SUMMARY_SCHEMA_LATEST,
   summaryCsv,
   summaryJson,
   summaryRate,
   summaryRows,
+  summarySchema,
   summarySpec,
   summaryText,
 } from "./metrics-summary.ts";

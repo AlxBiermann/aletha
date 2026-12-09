@@ -5,7 +5,7 @@ covers:
   - "packages/core/src/repo-signals*"
   - "packages/cli/src/metrics/summary.ts"
   - "fixtures/level/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -22,7 +22,8 @@ status: verified
   table's `windowDays` (30), min-sample the table's `minSample` (20).
 - Four criteria read a column of `aletha metrics summary` for the same `--ref`, `--until`,
   `--window`, `--min-sample` and `--github`: the command calls the same reader (`readSummary`)
-  for the one row of `--until` and never parses its output. Their lines:
+  for the one row of `--until` and never parses its output, so the JSON schema of
+  `metrics summary --format json --schema <n>` (#883) does not reach it. Their lines:
   `[met] first PR with evidence merged: evidence_changes 2 (needs >= 1)`,
   `[open] evidence share ≥ 90 %: evidence_share 0.0500 (needs >= 0.9)`, and
   `[not measured] flake rate < 2 %: flake_rate is empty (needs < 0.02)` while the row has no CI

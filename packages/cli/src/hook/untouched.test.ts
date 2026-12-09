@@ -74,7 +74,7 @@ function redGate() {
   const gate = { runs: 0 };
   const runner: GateRunner = () => {
     gate.runs += 1;
-    return Promise.resolve({ report: "✖ x\n\ngate: RED (x)", green: false });
+    return Promise.resolve({ report: "✖ x\n\ngate: RED (x)", green: false, red: ["x"] });
   };
   return { gate, runner };
 }
@@ -160,6 +160,28 @@ describe("hook stop: a session that changed nothing since its start", () => {
     writeFileSync(file, before);
     expectUntouched(await stop(dir, "asker"), dir, "");
   });
+
+  it.each([
+    ["usage local", "local"],
+    ["usage committed in the bundle", "commit"],
+  ])(
+    "allows it after another session's judged stop wrote its lines (%s)",
+    SLOW,
+    async (_label, usage) => {
+      const dir = repo();
+      const policyPath = join(dir, ".aletha/policy.json");
+      const policy = JSON.parse(readFileSync(policyPath, "utf8")) as Record<string, unknown>;
+      writeFileSync(policyPath, JSON.stringify({ ...policy, usage }));
+      start(dir, "asker");
+      const stdin = stdinOf("worker");
+      await stopHook({ harness: "claude", stdin, cwd: dir, env: ENV }, redGate().runner);
+      const rounds = readFileSync(join(dir, ".aletha/evidence/7/rounds.jsonl"), "utf8");
+      expect(rounds.split("\n").filter(Boolean)).toHaveLength(1);
+      expect(existsSync(join(dir, USAGE))).toBe(usage === "commit");
+      const asked = await stop(dir, "asker");
+      expect(asked).toEqual({ stdout: "", stderr: NOTE, runs: 0, state: OTHER_STATE });
+    },
+  );
 });
 
 describe("hook stop: a session that changed the work tree or cannot show it did not", () => {

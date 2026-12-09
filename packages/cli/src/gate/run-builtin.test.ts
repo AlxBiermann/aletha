@@ -214,7 +214,7 @@ describe("built-in checks through runGate", SPAWNS, () => {
     const cliEntry = relative(process.cwd(), BIN);
     expect(cliEntry.startsWith("/")).toBe(false);
     const result = await runGate("gate.json", { cwd: dir, env: ENV, cliEntry });
-    expect(result).toEqual({ report: "✔ feature-map\n\ngate: GREEN", green: true });
+    expect(result).toEqual({ report: "✔ feature-map\n\ngate: GREEN", green: true, red: [] });
   });
 
   it("refuses a built-in check when no CLI entry script is known", async () => {

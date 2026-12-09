@@ -72,7 +72,7 @@ repository.
 
 ## Daily summary
 
-`aletha metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--github <file>] [--format text|csv|json]`
+`aletha metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--github <file>] [--format text|csv|json] [--schema <n>]`
 (core: `packages/core/src/metrics-summary.ts`, pure; reader: `readSummary` from
 `packages/cli/src/metrics/index.ts`, the one function the command and `aletha level` (K-1, #23)
 call, so both see the same numbers). Defaults: ref `main`, until today in UTC, window 30, days 1,
@@ -95,14 +95,24 @@ min-sample 1, format text.
   denominator, and the lead-time percentiles to `lead_time_n`.
 - **Options**: checked before git is read, each refusal naming the option: `--until` a real date
   from 1970-01-01 on; `--window` and `--days` whole numbers from 1 to 3660; `--min-sample` a whole
-  number from 1 to 9007199254740991 (`Number.MAX_SAFE_INTEGER`); `--format` one of the three. Then
-  the refusals of `metrics changes`.
+  number from 1 to 9007199254740991 (`Number.MAX_SAFE_INTEGER`); `--format` one of the three;
+  `--schema` a schema below, written without a leading zero, with `--format json` only:
+  `--schema 3: supported 1, 2; omit --schema for the latest (2)` and
+  `--schema applies to --format json only`. Then the refusals of `metrics changes`.
 - **Formats**, all rendered from the same computed rows: `csv` under the contract header below
   (rules as above; rates with exactly four decimals); `json`
-  `{"schema": 1, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with two-space indent,
-  each row keyed by the CSV columns in their order, numbers as numbers, `null` for an empty cell;
-  `text`, a block per day with each rate and its fraction, the reason of an empty rate, and one
-  `not measured:` line per empty group.
+  `{"schema": <n>, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with two-space indent,
+  each row keyed by the columns of its schema (below) in CSV order, numbers as numbers, `null` for
+  an empty cell; `text`, a block per day with each rate and its fraction, the reason of an empty
+  rate, and one `not measured:` line per empty group.
+- **JSON schemas** (`SUMMARY_SCHEMAS`): each schema's rows hold the leading CSV columns up to the
+  one named here, with the same values in every schema. Schema 1: `date` through
+  `tokens_per_change` (19 columns). Schema 2: through `cost_per_change_usd`, adding
+  `token_changes` and `cost_per_change_usd` (all 21, #645). Without `--schema` the JSON is the
+  latest schema; a strict reader (Delos, #650) pins the one it knows with `--schema <n>`, as the
+  daily run pins `--schema 2`. Each column appended to the CSV contract gets a new schema number
+  in `SUMMARY_SCHEMAS`; a test in `metrics-summary.test.ts` fails until it has one. The CSV header
+  has no schema.
 
 CSV contract of the summary; columns are never renamed, reordered or removed, only appended:
 

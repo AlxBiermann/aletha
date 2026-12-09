@@ -319,6 +319,8 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
     'case "$*" in',
     '  "api repos/o/r/pulls/7") cat "$PR_JSON" ;;',
     '  "api repos/o/r/pulls/7 --jq .head.sha") echo "$HEAD_AFTER" ;;',
+    // GitHub links no ticket to these PRs (the Approve step's tools/ci/ticket-author.mjs, #789).
+    '  "api graphql "*) echo \'{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"pageInfo":{"hasNextPage":false},"nodes":[]}}}}}\' ;;',
     '  "api --paginate repos/o/r/pulls/7/files") [ -z "$GH_FAIL" ] || exit 1; cat "$PAGES" ;;',
     '  "api repos/o/r/issues/7/labels --jq .[].name") printf "%s\\n" $LABELS ;;',
     '  "api -X DELETE repos/o/r/issues/7/labels/protected-paths") ;;',
@@ -450,7 +452,12 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
       "concurrency:\n  group: protected-paths-${{ github.event.pull_request.number }}\n" +
         "  cancel-in-progress: false\n",
     );
-    expect(yaml).toContain("\npermissions:\n  contents: read\n  pull-requests: write\n\n");
+    expect(yaml).toContain(
+      "\npermissions:\n  contents: read\n" +
+        "  # tools/ci/ticket-author.mjs (Approve step) reads the tickets the PR names: REST issues/<N> and\n" +
+        "  # GraphQL closingIssuesReferences. Without it a private repository withholds every ticket PR.\n" +
+        "  issues: read\n  pull-requests: write\n\n",
+    );
   });
 
   it("keeps a newline in a name across pages and renames, labels the PR, exits 1", () => {

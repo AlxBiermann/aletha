@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   MetricsError,
   SUMMARY_COLUMNS,
+  SUMMARY_SCHEMAS,
+  SUMMARY_SCHEMA_LATEST,
   summaryCsv,
   summaryJson,
   summaryRate,
   summaryRows,
+  summarySchema,
   summarySpec,
   summaryText,
 } from "./index.ts";
@@ -245,7 +248,7 @@ describe("rendering", () => {
       min_sample: number;
       rows: Record<string, unknown>[];
     };
-    expect([parsed.schema, parsed.ref, parsed.min_sample]).toEqual([1, sha(9), 2]);
+    expect([parsed.schema, parsed.ref, parsed.min_sample]).toEqual([2, sha(9), 2]);
     expect(parsed.rows.map((row) => Object.keys(row))).toEqual(
       rows.map(() => [...SUMMARY_COLUMNS]),
     );
@@ -254,7 +257,7 @@ describe("rendering", () => {
       revert_rate: null,
       flake_rate: null,
     });
-    expect(summaryJson(sha(9), spec("2026-11-11", 1), rows)).toMatch(/^\{\n  "schema": 1,\n/);
+    expect(summaryJson(sha(9), spec("2026-11-11", 1), rows)).toMatch(/^\{\n  "schema": 2,\n/);
   });
 
   it("text: a block per day, rates with their fraction, why a rate or a group is empty", () => {
@@ -294,5 +297,61 @@ describe("rendering", () => {
     expect(text).toContain("  revert rate - (0 of 1: below the minimum sample of 2 changes)\n");
     expect(text).toContain("  ci_runs 4\n  ci_flaky_runs -\n  flake_rate -\n");
     expect(text).toContain("  not measured: lead time (needs a GitHub snapshot)\n");
+  });
+});
+
+describe("summary JSON schemas", () => {
+  const rows = summaryRows([change(1, "2026-11-10T01:00:00Z")], spec("2026-11-10", 1));
+  const parse = (schema?: number) =>
+    JSON.parse(summaryJson(sha(9), spec("2026-11-10", 1), rows, schema)) as {
+      schema: number;
+      rows: Record<string, unknown>[];
+    };
+
+  it("schema 1 rows hold exactly the 19 columns before token_changes, with the latest values", () => {
+    const pinned = parse(1);
+    const latest = parse();
+    expect(pinned.schema).toBe(1);
+    expect(Object.keys(pinned.rows[0] ?? {})).toEqual([
+      ...SUMMARY_COLUMNS.slice(0, SUMMARY_COLUMNS.indexOf("tokens_per_change") + 1),
+    ]);
+    expect(Object.keys(pinned.rows[0] ?? {})).toHaveLength(19);
+    for (const [column, value] of Object.entries(pinned.rows[0] ?? {})) {
+      expect(latest.rows[0]?.[column]).toBe(value);
+    }
+  });
+
+  it("the default schema is 2 with all 21 columns, token_changes and cost_per_change_usd last", () => {
+    const latest = parse();
+    expect([latest.schema, SUMMARY_SCHEMA_LATEST]).toEqual([2, 2]);
+    expect(Object.keys(latest.rows[0] ?? {})).toEqual([...SUMMARY_COLUMNS]);
+    expect(Object.keys(latest.rows[0] ?? {}).slice(-2)).toEqual([
+      "token_changes",
+      "cost_per_change_usd",
+    ]);
+    expect(parse(2)).toEqual(latest);
+  });
+
+  it("guard: every column of SUMMARY_COLUMNS is in the latest schema, each schema adds columns", () => {
+    const latest = SUMMARY_SCHEMAS.at(-1);
+    expect(
+      latest?.columns,
+      "a column appended to SUMMARY_COLUMNS needs a new schema number in SUMMARY_SCHEMAS",
+    ).toBe(SUMMARY_COLUMNS.length);
+    SUMMARY_SCHEMAS.forEach(({ schema, columns }, i) => {
+      expect(schema).toBe(i + 1);
+      expect(columns).toBeGreaterThan(SUMMARY_SCHEMAS[i - 1]?.columns ?? 0);
+    });
+  });
+
+  it("summarySchema accepts a supported schema and refuses others naming the supported ones", () => {
+    expect([summarySchema("1"), summarySchema(2)]).toEqual([1, 2]);
+    for (const value of ["3", "0", "01", "x", "1.0", "", 3]) {
+      expect(() => summarySchema(value)).toThrow(MetricsError);
+    }
+    expect(() => summarySchema("3")).toThrow(
+      "--schema 3: supported 1, 2; omit --schema for the latest (2)",
+    );
+    expect(() => summaryJson(sha(9), spec("2026-11-10", 1), rows, 3)).toThrow("--schema 3");
   });
 });

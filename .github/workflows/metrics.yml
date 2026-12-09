@@ -99,11 +99,12 @@ jobs:
           fi
           metrics=(node packages/cli/src/bin.ts metrics)
           "${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 --days 30 "${github[@]}" --format csv > "$out/summary.csv"
-          "${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 --days 30 "${github[@]}" --format json > "$out/summary.json"
+          "${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 --days 30 "${github[@]}" --format json --schema 2 > "$out/summary.json"
           "${metrics[@]}" changes --ref HEAD "${github[@]}" --format csv > "$out/changes.csv"
           "${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 "${github[@]}" > "$out/latest.txt"
       # Fail closed: a CLI that printed nothing or another table turns the run red. The headers are
-      # the CSV contracts of docs/architecture/metrics.md; summary.json must hold the 30 rows.
+      # the CSV contracts of docs/architecture/metrics.md; summary.json is pinned to schema 2, whose
+      # rows hold the first 21 summary columns, and must hold the 30 rows.
       - name: Check the CSV headers
         shell: bash
         run: |
@@ -120,8 +121,8 @@ jobs:
               code=1
             fi
           done
-          if ! node -e 'const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (s.schema !== 1 || s.rows?.length !== 30) process.exit(1);' "$out/summary.json"; then
-            echo "::error::summary.json is not a schema-1 summary with 30 rows"
+          if ! node -e 'const [file, header] = process.argv.slice(1); const s = JSON.parse(require("fs").readFileSync(file, "utf8")); const keys = header.split(",").slice(0, 21).join(","); if (s.schema !== 2 || s.rows?.length !== 30 || s.rows.some((row) => Object.keys(row).join(",") !== keys)) process.exit(1);' "$out/summary.json" "$expected_summary"; then
+            echo "::error::summary.json is not a schema-2 summary with 30 rows"
             code=1
           fi
           exit "$code"
