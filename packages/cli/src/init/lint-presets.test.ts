@@ -77,3 +77,53 @@ describe("the ruff preset in the ratchet", () => {
     );
   });
 });
+
+/**
+ * The logs golangci-lint v2.15.0 (Go 1.27.5) wrote with the preset's config for `probe.go`
+ * (`base.sarif`) and for `probe-grown.go` in its place (`grown.sarif`), in a module whose `go.mod`
+ * pinned it with `go get -tool`, as the step runs it (`LINT_PRESET_ROWS.go.step.run`, the log in
+ * place of `{reports}golangci-lint.sarif`), then laid out by Prettier (the JSON is unchanged).
+ * golangci-lint names the linter as `ruleId` and writes paths relative to the root
+ * (`relative-path-mode: wd`), also for the absolute package folders the step passes it.
+ */
+const GOLANGCI = resolve(import.meta.dirname, "../../../../fixtures/sarif/golangci-lint");
+
+describe("the golangci-lint preset in the ratchet", () => {
+  it("judges the log golangci-lint writes for the preset: one count per linter, a new //nolint red", () => {
+    expect(readFileSync(join(GOLANGCI, ".golangci.yml"), "utf8")).toBe(
+      LINT_PRESET_ROWS.go?.config.text,
+    );
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-golangci-preset-")));
+    temps.push(dir);
+    for (const file of ["probe.go", "base.sarif", "grown.sarif"]) {
+      copyFileSync(join(GOLANGCI, file), join(dir, file));
+    }
+    expect(ratchet(dir, "update", "--init", "--sarif", "base.sarif").code).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, BASELINE), "utf8"))).toHaveProperty("counts", {
+      "probe.go": {
+        // Complex and Long; funlen reports Long on the same line (uniq-by-line: false)
+        "golangci-lint/cyclop": 2,
+        "golangci-lint/funlen": 1,
+        // argument-limit, max-control-nesting and file-length-limit under one id
+        "golangci-lint/revive": 3,
+        // the //nolint:revive and //revive:disable-next-line comments
+        "golangci-lint/godox": 2,
+        "golangci-lint/errcheck": 1,
+        "golangci-lint/govet": 1,
+        "golangci-lint/ineffassign": 1,
+        "golangci-lint/staticcheck": 2,
+        "golangci-lint/unused": 1,
+      },
+    });
+    expect(ratchet(dir, "check", "--sarif", "base.sarif").code).toBe(0);
+    // probe-grown.go adds a function with five parameters under `//nolint:revive` at the end of
+    // the file, which hides its argument-limit and the file-length-limit finding: revive drops to
+    // 2, and the directive itself is the godox finding that turns the check red.
+    const grown = ratchet(dir, "check", "--sarif", "grown.sarif");
+    expect(grown.code).toBe(1);
+    expect(grown.out).toContain("probe.go: golangci-lint/godox 3 > 2 allowed\n");
+    expect(grown.out).toContain(
+      '  probe.go:612:2 Line contains nolint//nolint/revive:disable/Code generated/// Code generated: "nolint:revive"\n',
+    );
+  });
+});
