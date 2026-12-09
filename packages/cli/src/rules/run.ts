@@ -101,7 +101,8 @@ function scan(invocation: Invocation, root: string): Step<string> {
   });
   if (run.error !== undefined) {
     const line = `rules: cannot run ${invocation.file}: ${run.error.message}`;
-    if (invocation.file !== NPX) return { ok: false, lines: [line] };
+    const missing = "code" in run.error && run.error.code === "ENOENT";
+    if (invocation.file !== NPX || !missing) return { ok: false, lines: [line] };
     const fix = `Fix: install npm next to the Node in ${dirname(NPX)}, or pass --ast-grep <path> to an ast-grep executable`;
     return { ok: false, lines: [`${line}. ${fix}`] };
   }
