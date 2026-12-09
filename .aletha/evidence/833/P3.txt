@@ -1,0 +1,6 @@
+stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
+package manager: npm (package-lock.json)
+typescript: no
+build tools: maven (pom.xml)
+harness: none
+ci: none
