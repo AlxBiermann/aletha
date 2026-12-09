@@ -174,7 +174,7 @@
   there would sit next to the transcripts they are judged by. Its fix names
   `.aletha/.cache/drive/`, where `aletha drive web` writes by default. A path that only reaches
   the folder through `..` is refused for its `..` segment, which is checked first. A path that
-  reaches it through a symlinked directory (`media/ev` → `../.aletha/evidence/media`, or a link to
+  reaches it through a symlinked directory (`media/ev` → `../.aletha/evidence/2`, or a link to
   `.aletha`) is refused once the file is found: the file system half (`fileState` in
   `packages/cli/src/evidence/artifacts.ts`) reports a regular file whose real path, relative to the
   repository's, lies in the folder as the state `evidence`, which `fileRefusal` and

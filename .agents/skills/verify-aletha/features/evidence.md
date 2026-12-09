@@ -192,6 +192,11 @@ reports every run stale, naming the branch's own change, `rerun` rewrites every 
 ticket branch before any run (`evidence.json is missing`), red naming the record, `P3` and its
 capture after the failed output assertion, `evidence ok: 3 run(s) of #1` once every run passes,
 red with a `stale` line per run after the change to `src/app.js`, green again after `rerun`. Then
+(#915) it writes the receipt pair `.delos/receipts/1.json` and `1.bundle.json`: `evidence check`
+stays `evidence ok: 3 run(s) of #1`; with `.aletha/evidence/evil.mjs` and
+`.delos/receipts/evil.mjs` added it exits 1 naming each with its fix
+(`Fix: remove it: rm .aletha/evidence/evil.mjs`, `Fix: remove it: rm .delos/receipts/evil.mjs`),
+and once both are removed it is `evidence ok: 3 run(s) of #1` again. Then
 P4's proof waits on a FIFO that opens only after a whole `run P5` ended (by event, not by sleep):
 both pass, `evidence.json` lists P1 to P5, `.aletha/.cache/evidence/1/` is empty, and Stage 0
 accepts the bundle. In the second copy, `run`
@@ -215,8 +220,9 @@ it. A second proof, `node media/demo.mjs --auto-numbered`, prints `screenshot-1.
 `evidence artifacts P2` is refused and `evidence.json` stays byte-identical; so are
 `evidence artifacts P4` for a proof that prints `./.Aletha/Evidence/1/home.png` (refused for the
 evidence folder, whatever the case, before the file is looked for) and `evidence artifacts P5`
-for a proof that writes `.aletha/evidence/media/home.png`, links `media/ev` to that folder and
-prints `media/ev/home.png` (refused for its real path). With no run listing
+for a proof that writes `.aletha/evidence/2/home.png` (another ticket's folder, so the root and
+the bundle of issue 1 stay valid), links `media/ev` to that folder and prints `media/ev/home.png`
+(refused for its real path). With no run listing
 artifacts, `evidence page` prints `page: none (no run registered artifacts)`. Then P3, whose claim
 holds `<b>the</b>`, prints the media again and registers them; `evidence page` prints the page's
 path, and the page holds one `<video`, one `<img`, one `download=`, both chapter titles in order,
