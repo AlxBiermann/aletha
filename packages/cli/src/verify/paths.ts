@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { LocalError, stateRoot, workTreeTop } from "../local/index.ts";
 import type { LocalOptions } from "../local/index.ts";
@@ -17,17 +17,18 @@ function gitTop(cwd: string): string | undefined {
 }
 
 /**
- * Where the output and the printed paths are rooted: the state root of the git top level of `cwd`
- * (the nearest ancestor holding `.git`), so the repository's local folder in local mode; the top
- * level itself when it holds the policy or git takes it for no work tree; else `cwd`. Refused,
- * as a `DriveWebError`, when `ALETHA_HOME` cannot name a local folder.
+ * Where the output and the printed paths are rooted. The git top level of `cwd` (the nearest
+ * ancestor holding `.git`), else `cwd`; without `--out` (`out` undefined) its state root instead,
+ * so the repository's local folder in local mode. The top level stays when it holds the policy or
+ * when git does not take it for a work tree's top (an empty `.git`, or one git skips for an outer
+ * repository). Refused, as a `DriveWebError`, when `ALETHA_HOME` cannot name a local folder.
  */
-export function baseDir(cwd: string, options: LocalOptions = {}): string {
+export function baseDir(cwd: string, out: string | undefined, options: LocalOptions = {}): string {
   const top = gitTop(cwd);
   if (top === undefined) return cwd;
-  if (existsSync(join(top, DEFAULT_POLICY_PATH))) return top;
+  if (out !== undefined || existsSync(join(top, DEFAULT_POLICY_PATH))) return top;
   try {
-    workTreeTop(top, options);
+    if (workTreeTop(top, options) !== realpathSync(top)) return top;
   } catch (error) {
     if (error instanceof LocalError) return top;
     throw error;

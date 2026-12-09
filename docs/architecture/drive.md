@@ -26,10 +26,11 @@ Without `--out`, a session's files go to `.aletha/.cache/drive/<session>/` under
 the git top level (`stateRoot`, [local mode](local-mode.md)): the work tree itself when it holds
 `.aletha/policy.json` or has no local folder, else the repository's local folder, so local mode
 leaves no `.aletha/` folder in the work tree. Outside git it is the working directory. Every
-printed path is relative to that root, so it starts with `.aletha/.cache/drive/` in both setups
-and `aletha evidence artifacts` can register it. `--out` is resolved against the working
-directory as always. A relative `ALETHA_HOME` in a repository without its own policy is refused
-before Playwright runs.
+printed path is relative to that root, so it starts with `.aletha/.cache/drive/` in both setups;
+`aletha evidence artifacts` registers such a path from the work tree today and from the local
+folder once evidence reads the state root (#918). `--out` keeps its meaning: resolved against the
+working directory, printed relative to the git top level, the local folder not looked up. A
+relative `ALETHA_HOME` in a repository without its own policy is refused before Playwright runs.
 
 `reload` runs Playwright's `reload`, which waits for the page's `load` event: what the page keeps
 in memory starts again, what it keeps in `localStorage` stays (measured 2026-11-25 with Playwright

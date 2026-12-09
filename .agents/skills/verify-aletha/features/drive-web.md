@@ -90,13 +90,15 @@ status: verified
   property may hold one) is printed as a space.
 - `screenshot [--name <n>]` writes `<out>/<n>.png` (default `screenshot-<k>.png`, one above the
   highest existing) through an absolute `--filename`, and prints `artifact: screenshot <path>`,
-  relative to the base directory (below) in POSIX form (absolute when `--out` lies outside it), only once
+  relative to the base directory (below; with `--out` the git top level, else the working
+  directory) in POSIX form (absolute when `--out` lies outside it), only once
   the file exists; a refused or file-less screenshot removes the directories it created.
 - Options follow the action: `--session <name>` (default `aletha`) and `--name` match
   `^[a-z0-9][a-z0-9-]{0,62}$`; `--out <dir>` defaults to `.aletha/.cache/drive/<session>/` under
   the base directory: the state root (`stateRoot`) of the git top level (the nearest ancestor with
   `.git`), which is the top level itself when it holds `.aletha/policy.json`, when the repository
-  has no local folder with a policy, or when git takes that `.git` for no work tree, and the
+  has no local folder with a policy, or when git does not take that folder for a work tree's top
+  (an empty `.git`, or one git skips for an outer repository), and the
   repository's local folder (`<ALETHA_HOME or ~/.aletha>/<name>-<8 hex>`) in local mode, so no
   `.aletha/` folder appears in the work tree; outside git the working directory. A relative
   `ALETHA_HOME` in a repository without its own policy exits 1 with

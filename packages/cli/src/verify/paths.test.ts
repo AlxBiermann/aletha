@@ -51,7 +51,7 @@ describe("the drive output folder", () => {
       const folder = localFolderOf(home, ws.top);
       writePolicy(folder);
       const env = { ...GIT_ENV, ALETHA_HOME: home };
-      const base = baseDir(ws.cwd, { env });
+      const base = baseDir(ws.cwd, undefined, { env });
       expect(base).toBe(folder);
       const out = outDir(base, ws.cwd, "aletha", undefined);
       expect(out).toBe(join(folder, ".aletha/.cache/drive/aletha"));
@@ -85,26 +85,30 @@ describe("the drive output folder", () => {
     const home = tempDir();
     writePolicy(localFolderOf(home, ws.top));
     writePolicy(ws.top);
-    expect(baseDir(ws.cwd, { env: { ...GIT_ENV, ALETHA_HOME: home } })).toBe(ws.top);
+    expect(baseDir(ws.cwd, undefined, { env: { ...GIT_ENV, ALETHA_HOME: home } })).toBe(ws.top);
   });
 
   it("stays in the work tree when the repository has no local folder", SLOW, () => {
     const ws = repo();
-    expect(baseDir(ws.cwd, { env: { ...GIT_ENV, ALETHA_HOME: tempDir() } })).toBe(ws.top);
+    expect(baseDir(ws.cwd, undefined, { env: { ...GIT_ENV, ALETHA_HOME: tempDir() } })).toBe(
+      ws.top,
+    );
   });
 
   it("is under the working directory outside git, and at a .git folder git does not take", () => {
     const cwd = tempDir();
-    expect(baseDir(cwd, { env: { ...GIT_ENV, ALETHA_HOME: tempDir() } })).toBe(cwd);
+    expect(baseDir(cwd, undefined, { env: { ...GIT_ENV, ALETHA_HOME: tempDir() } })).toBe(cwd);
     const ws = workspace();
-    expect(baseDir(ws.cwd, { env: { ...GIT_ENV, ALETHA_HOME: tempDir() } })).toBe(ws.top);
+    expect(baseDir(ws.cwd, undefined, { env: { ...GIT_ENV, ALETHA_HOME: tempDir() } })).toBe(
+      ws.top,
+    );
   });
 
   it("is refused for a relative ALETHA_HOME in a repository without its own policy", SLOW, () => {
     const ws = repo();
-    expect(() => baseDir(ws.cwd, { env: { ...GIT_ENV, ALETHA_HOME: "relative/home" } })).toThrow(
-      DriveWebError,
-    );
+    expect(() =>
+      baseDir(ws.cwd, undefined, { env: { ...GIT_ENV, ALETHA_HOME: "relative/home" } }),
+    ).toThrow(DriveWebError);
     const refused = drive(ws, ["screenshot"], {
       env: { ...GIT_ENV, ALETHA_HOME: "relative/home" },
     });
@@ -114,11 +118,31 @@ describe("the drive output folder", () => {
     });
   });
 
-  it("is --out, resolved against the working directory, whatever the state root", SLOW, () => {
-    const ws = repo();
+  it(
+    "is --out as before in local mode: printed relative to the top level, no ALETHA_HOME read",
+    SLOW,
+    () => {
+      const ws = repo();
+      const home = tempDir();
+      writePolicy(localFolderOf(home, ws.top));
+      const shot = drive(ws, ["screenshot", "--out", "shots"], { env: { ALETHA_HOME: home } });
+      expect(shot).toEqual({ code: 0, out: "artifact: screenshot app/shots/screenshot-1.png\n" });
+      const relative = drive(ws, ["screenshot", "--out", "shots"], {
+        env: { ALETHA_HOME: "relative/home" },
+      });
+      expect(relative).toEqual({
+        code: 0,
+        out: "artifact: screenshot app/shots/screenshot-2.png\n",
+      });
+    },
+  );
+
+  it("stays at a .git folder git skips for an outer repository in local mode", SLOW, () => {
+    const outer = repo();
     const home = tempDir();
-    writePolicy(localFolderOf(home, ws.top));
-    const base = baseDir(ws.cwd, { env: { ...GIT_ENV, ALETHA_HOME: home } });
-    expect(outDir(base, ws.cwd, "aletha", "shots")).toBe(join(ws.cwd, "shots"));
+    writePolicy(localFolderOf(home, outer.top));
+    const inner = join(outer.cwd, "inner");
+    mkdirSync(join(inner, ".git"), { recursive: true });
+    expect(baseDir(inner, undefined, { env: { ...GIT_ENV, ALETHA_HOME: home } })).toBe(inner);
   });
 });
