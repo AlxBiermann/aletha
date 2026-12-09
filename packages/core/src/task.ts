@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { TextHash } from "./repo-signals-files.ts";
 
 // A task of the local tracker (docs/architecture/local-mode.md, "Tasks"): `.aletha/tasks/<N>.md`,
 // a title line and a body the user and the agent edit, and `.aletha/tasks/<N>.json`, the record
@@ -263,10 +264,240 @@ export class TaskError extends Error {
 export function parseTaskRecord(input: unknown, id: number): TaskRecord {
   const result = recordSchema(id).safeParse(input);
   if (result.success) return result.data;
-  throw new TaskError(
-    result.error.issues.map(
-      (issue) =>
-        `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`,
-    ),
+  throw new TaskError(issueLines(result.error));
+}
+
+/** One `<key>: <message>` line per issue of `error`. */
+function issueLines(error: z.ZodError): string[] {
+  return error.issues.map(
+    (issue) =>
+      `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`,
   );
+}
+
+/** A task as the rules below read it: its record, its title and its body. */
+export interface TaskEntry {
+  readonly record: TaskRecord;
+  readonly title: string;
+  readonly body: string;
+  /** The line of `<N>.md` the body starts at. */
+  readonly bodyStart: number;
+}
+
+/** The task numbers the `## Blocked by` section of `body` names; none without that section. */
+function taskBlockers(body: string): number[] {
+  const section = scanSections(body.replace(/\r\n?/g, "\n"), 1).find(
+    (found) => found.name === "Blocked by",
+  );
+  const text = section?.lines.map((line) => line.text).join("\n") ?? "";
+  return [...text.matchAll(/#([1-9]\d*)/g)].map((match) => Number(match[1]));
+}
+
+const label = (task: TaskEntry): string => `#${String(task.record.id)} ${task.title}`;
+
+/** Priority order: P0, P1, P2, then none; within a priority, by id. */
+function byPriority(a: TaskEntry, b: TaskEntry): number {
+  const rank = (task: TaskEntry): number => {
+    const { priority } = task.record;
+    return priority === null ? TASK_PRIORITIES.length : TASK_PRIORITIES.indexOf(priority);
+  };
+  return rank(a) - rank(b) || a.record.id - b.record.id;
+}
+
+/** The blockers of `task` that are not Done, each as `#<N> (<status>)`. */
+function openBlockers(task: TaskEntry, tasks: readonly TaskEntry[]): string[] {
+  return taskBlockers(task.body).flatMap((id) => {
+    const blocker = tasks.find((known) => known.record.id === id);
+    if (blocker?.record.status === "Done") return [];
+    return [`#${String(id)} (${blocker?.record.status ?? "no such task"})`];
+  });
+}
+
+/**
+ * What `aletha task next` prints for `tasks` and the policy's `wip.maxInProgress`: one decision
+ * (continue the lowest In progress task when the limit is reached; else start the first Ready task
+ * without `needsHuman` whose blockers are all Done; else groom the first Backlog task without
+ * `needsHuman` that no task names as `parent`; else nothing to do), then one `waiting:` line per
+ * task that waits for the human. Ready and Backlog go by priority, then id.
+ */
+export function nextTask(tasks: readonly TaskEntry[], maxInProgress: number): string[] {
+  const sorted = [...tasks].sort((a, b) => a.record.id - b.record.id);
+  const open = sorted.filter((task) => !task.record.needsHuman).sort(byPriority);
+  const inProgress = sorted.filter((task) => task.record.status === "In progress");
+  const parents = new Set(sorted.map((task) => task.record.parent));
+  const ready = open.find(
+    (task) => task.record.status === "Ready" && openBlockers(task, tasks).length === 0,
+  );
+  const backlog = open.find(
+    (task) => task.record.status === "Backlog" && !parents.has(task.record.id),
+  );
+  const [current] = inProgress;
+  let decision = "nothing to do";
+  if (current !== undefined && inProgress.length >= maxInProgress) {
+    decision = `continue: ${label(current)} (${current.record.branch ?? "no branch"})`;
+  } else if (ready !== undefined) decision = `start: ${label(ready)}`;
+  else if (backlog !== undefined) decision = `groom: ${label(backlog)}`;
+  const waiting = sorted
+    .filter((task) => task.record.needsHuman)
+    .map((task) => `waiting: ${label(task)}: ${task.record.question ?? "(no question)"}`);
+  return [decision, ...waiting];
+}
+
+/**
+ * Why `aletha task start` may not start or resume `task` of `tasks`, one line per problem: a
+ * status other than Ready or In progress, a body the lint refuses, a blocker that is not Done, or
+ * the WIP limit `maxInProgress` reached by other tasks. Empty when it may.
+ */
+export function startRefusals(
+  task: TaskEntry,
+  tasks: readonly TaskEntry[],
+  maxInProgress: number,
+): string[] {
+  const id = `#${String(task.record.id)}`;
+  const { status } = task.record;
+  if (status !== "Ready" && status !== "In progress") {
+    const why = status === "Done" ? "it is Done" : `it is ${status}; set it Ready first`;
+    return [`${id} cannot be started: ${why}`];
+  }
+  const problems = lintTaskBody(task.body, task.bodyStart).map(
+    (problem) => `${id} is not ready: ${problem}`,
+  );
+  const blockers = openBlockers(task, tasks);
+  if (blockers.length > 0) {
+    problems.push(`${id} is blocked by ${blockers.join(", ")}; each must be Done first`);
+  }
+  const others = tasks.filter(
+    (other) => other.record.status === "In progress" && other.record.id !== task.record.id,
+  );
+  if (others.length >= maxInProgress) {
+    const names = others.map((other) => `#${String(other.record.id)}`).join(", ");
+    problems.push(
+      `the WIP limit (wip.maxInProgress ${String(maxInProgress)}) is reached by ${names}; finish one first`,
+    );
+  }
+  return problems;
+}
+
+/**
+ * The branch of task `id`: `<prefix><id>-<slug>`, the slug of `title` lower case ASCII with every
+ * run of other characters as one `-`, at most 40 characters (`task` when nothing is left).
+ */
+export function taskBranch(prefix: string, id: number, title: string): string {
+  const words = title
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const slug = words.slice(0, 40).replace(/-+$/, "") || "task";
+  return `${prefix}${String(id)}-${slug}`;
+}
+
+/** Per line of `lines`, whether it may be a heading: outside fenced code and no fence marker. */
+function outsideFences(lines: readonly string[]): boolean[] {
+  let fence: string | null = null;
+  return lines.map((line) => {
+    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (marker === undefined) return fence === null;
+    if (fence === null) fence = marker;
+    // A fence closes on a marker of its character at least as long as its opening one.
+    else if (marker.startsWith(fence[0] ?? "") && marker.length >= fence.length) fence = null;
+    return false;
+  });
+}
+
+/**
+ * The content lines of the last `## <name>` section of `body` as Stage 0's `parseSections` reads
+ * them: up to the next `## ` or `# ` heading outside fenced code, fenced code kept as content.
+ */
+function rawSection(body: string, name: string): string[] {
+  const lines = body.replace(/\r\n?/g, "\n").split("\n");
+  const open = outsideFences(lines);
+  let current: string[] | null = null;
+  let found: string[] = [];
+  for (const [i, line] of lines.entries()) {
+    const h2 = open[i] === true ? /^## (?!#)(.+?)\s*$/.exec(line)?.[1] : undefined;
+    if (h2 !== undefined) {
+      current = [];
+      if (h2 === name) found = current;
+    } else if (open[i] === true && line.startsWith("# ")) current = null;
+    else current?.push(line);
+  }
+  return found;
+}
+
+/**
+ * The `## Proof criteria` section of `body` as `aletha task start` freezes and hashes it, Stage 0's
+ * normalisation (`tools/ticket/criteria.mjs`): LF line endings, HTML comments dropped, trimmed,
+ * trailing blanks removed from every line, and every ticked box unticked. Null when there is no
+ * such section or it is empty; a repeated section counts by its last.
+ */
+export function normaliseTaskCriteria(body: string): string | null {
+  const text = rawSection(body, "Proof criteria")
+    .join("\n")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .trim();
+  if (text === "") return null;
+  return text
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+$/, "").replace(/^(\s*[-*] )\[[xX]\]/, "$1[ ]"))
+    .join("\n");
+}
+
+/** `criteria.json` of a task's evidence folder: Stage 0's record (`validateCriteria`). */
+export interface FrozenCriteria {
+  schema: 1;
+  issue: number;
+  /** The sha256 of `criteria`, lowercase hex. */
+  hash: string;
+  criteria: string;
+  /** `YYYY-MM-DD`. */
+  frozenAt: string;
+  changes: { at: string; hash: string; reason: string }[];
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The record that freezes the normalised `criteria` of task `issue` on day `at`. */
+export function freezeTaskCriteria(
+  issue: number,
+  criteria: string,
+  at: string,
+  hash: TextHash,
+): FrozenCriteria {
+  return { schema: 1, issue, hash: hash(criteria), criteria, frozenAt: at, changes: [] };
+}
+
+/** The schema of `criteria.json` of task `issue`, whose `hash` must be `hash` of its text. */
+function frozenSchema(issue: number, hash: TextHash): z.ZodType<FrozenCriteria> {
+  const sha256 = z.string().regex(/^[0-9a-f]{64}$/, "must be 64 lowercase hex characters");
+  const day = z
+    .string({ error: "must be a YYYY-MM-DD date" })
+    .regex(DAY, "must be a YYYY-MM-DD date");
+  return z
+    .strictObject({
+      schema: z.literal(1, { error: "must be 1" }),
+      issue: z.literal(issue, { error: `must be ${String(issue)}` }),
+      hash: sha256,
+      criteria: z.string({ error: "must be the normalised criteria text" }).min(1),
+      frozenAt: day,
+      changes: z.array(
+        z.strictObject({
+          at: day,
+          hash: sha256,
+          reason: z.string().regex(/\S/, "must not be blank"),
+        }),
+      ),
+    })
+    .refine((record) => record.hash === hash(record.criteria), {
+      path: ["hash"],
+      message: 'is not the sha256 of "criteria"; the frozen record was edited',
+    });
+}
+
+/** Validates the parsed `criteria.json` of task `issue`; throws a `TaskError` naming each key. */
+export function parseFrozenCriteria(input: unknown, issue: number, hash: TextHash): FrozenCriteria {
+  const result = frozenSchema(issue, hash).safeParse(input);
+  if (result.success) return result.data;
+  throw new TaskError(issueLines(result.error));
 }

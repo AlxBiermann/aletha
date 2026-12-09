@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 933,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "next follows the order continue, start, groom, nothing, and skips blocked and waiting tasks",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/task.test.ts -t next",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/933/P1.txt",
+      "sourceHash": "7febb5f24ed6ee67812fe14c298c505ad38d2b4b183dd34529c487f723c2a121",
+      "changeHash": "4521153d91605f609f7d6e6e86f6a1c8bdec9bbc125c11725e35c310929921b9"
+    },
+    {
+      "id": "P2",
+      "claim": "start opens the branch from the policy's base, freezes the criteria, marks the task In progress, and a second start resumes it",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t start",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/933/P2.txt",
+      "sourceHash": "7febb5f24ed6ee67812fe14c298c505ad38d2b4b183dd34529c487f723c2a121",
+      "changeHash": "4521153d91605f609f7d6e6e86f6a1c8bdec9bbc125c11725e35c310929921b9"
+    },
+    {
+      "id": "P3",
+      "claim": "start refuses an open blocker, a full WIP limit and a dirty work tree, changing nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t 'start refuses'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/933/P3.txt",
+      "sourceHash": "7febb5f24ed6ee67812fe14c298c505ad38d2b4b183dd34529c487f723c2a121",
+      "changeHash": "4521153d91605f609f7d6e6e86f6a1c8bdec9bbc125c11725e35c310929921b9"
+    },
+    {
+      "id": "P4",
+      "claim": "a ticked box does not change the frozen hash, a reworded criterion does",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/task.test.ts -t criteria",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/933/P4.txt",
+      "sourceHash": "7febb5f24ed6ee67812fe14c298c505ad38d2b4b183dd34529c487f723c2a121",
+      "changeHash": "4521153d91605f609f7d6e6e86f6a1c8bdec9bbc125c11725e35c310929921b9"
+    },
+    {
+      "id": "P5",
+      "claim": "next and start are driven on a temp repository with a local folder",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs task",
+      "expectExit": 0,
+      "expectOutput": "^drive task: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/933/P5.txt",
+      "sourceHash": "7febb5f24ed6ee67812fe14c298c505ad38d2b4b183dd34529c487f723c2a121",
+      "changeHash": "4521153d91605f609f7d6e6e86f6a1c8bdec9bbc125c11725e35c310929921b9"
+    },
+    {
+      "id": "P6",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/933/P6.txt",
+      "sourceHash": "7febb5f24ed6ee67812fe14c298c505ad38d2b4b183dd34529c487f723c2a121",
+      "changeHash": "4521153d91605f609f7d6e6e86f6a1c8bdec9bbc125c11725e35c310929921b9"
+    }
+  ]
+}

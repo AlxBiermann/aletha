@@ -1,4 +1,4 @@
-// Driver of features/task.md: `aletha task new|list|show|set`. Contract: ../SKILL.md.
+// Driver of features/task.md: `aletha task new|list|show|set|next|start`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -226,6 +226,7 @@ export default function drive() {
   expectFiles(tasks, ["1.json", "1.md", "2.json", "2.md"]);
   expectClean(tree);
   driveRefusals({ run, tree, tasks, folder, home });
+  driveStart({ run, tree, tasks, folder, home });
 }
 
 /** Every command refuses a half-written or foreign store, another tracker, and a folder outside git. */
@@ -313,4 +314,138 @@ function driveRefusals({ run, tree, tasks, folder, home }) {
     exit: 1,
     out: `task: not in a git work tree: ${outside}\n`,
   });
+}
+
+/** Asserts that `tree` has `branch` checked out. */
+function expectHead(tree, branch) {
+  const head = spawnSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
+    cwd: tree,
+    encoding: "utf8",
+    env: ENV,
+  }).stdout.trim();
+  console.log(`HEAD: ${head}\n`);
+  if (head !== branch) throw new DriveFailure(`expected ${branch} checked out, found ${head}`);
+}
+
+/** `next` picks the work; `start` refuses, opens the branch from the base, and resumes. */
+function driveStart({ run, tree, tasks, folder, home }) {
+  const prefix = JSON.parse(readFileSync(join(FIXTURES, LOCAL_POLICY), "utf8")).branchPrefix;
+  const branch = `${prefix}2-export-the-report-as-csv`;
+  const criteria = join(folder, ".aletha/evidence/2/criteria.json");
+  run({
+    label: "next offers the Ready task, not the groomed requirement",
+    args: ["next"],
+    exit: 0,
+    out: "start: #2 Export the report as CSV\n",
+  });
+  const record2 = readFileSync(join(tasks, "2.json"), "utf8");
+  const waiting = { needsHuman: true, question: "CSV or TSV?" };
+  writeFileSync(
+    join(tasks, "2.json"),
+    JSON.stringify({ ...JSON.parse(record2), ...waiting, parent: null }),
+  );
+  run({
+    label: "next grooms the requirement nobody sliced, and lists the task waiting for the human",
+    args: ["next"],
+    exit: 0,
+    out: "groom: #1 Reports can be exported\nwaiting: #2 Export the report as CSV: CSV or TSV?\n",
+  });
+  writeFileSync(join(tasks, "2.json"), JSON.stringify({ ...JSON.parse(record2), ...waiting }));
+  run({
+    label: "next has nothing to do when the only Ready task waits for the human",
+    args: ["next"],
+    exit: 0,
+    out: "nothing to do\nwaiting: #2 Export the report as CSV: CSV or TSV?\n",
+  });
+  writeFileSync(join(tasks, "2.json"), record2);
+  run({
+    label: "start refuses an unknown task",
+    args: ["start", "9"],
+    exit: 1,
+    out: "task: there is no task #9\n",
+  });
+  const blocked = join(makeTempDir(), "blocked.md");
+  writeFileSync(
+    blocked,
+    READY.replace("Export the report", "Import the report").replace("\nnone\n", "\n#2\n"),
+  );
+  run({
+    label: "a task blocked by #2 is filed as #3",
+    args: ["new", blocked, "--status", "Ready"],
+    exit: 0,
+    out: "#3\n",
+  });
+  run({
+    label: "start refuses a task whose blocker is not Done",
+    args: ["start", "3"],
+    exit: 1,
+    out: "task: #3 is blocked by #2 (Ready); each must be Done first\n",
+  });
+  run({
+    label: "start refuses a Backlog task",
+    args: ["start", "1"],
+    exit: 1,
+    out: "task: #1 cannot be started: it is Backlog; set it Ready first\n",
+  });
+  writeFileSync(join(tree, "notes.txt"), "draft\n");
+  run({
+    label: "start refuses a dirty work tree",
+    args: ["start", "2"],
+    exit: 1,
+    out: "task: the work tree has uncommitted changes (notes.txt); commit or stash them first\n",
+  });
+  rmSync(join(tree, "notes.txt"));
+  expectHead(tree, "main");
+  if (existsSync(criteria)) throw new DriveFailure("a refused start froze the criteria");
+
+  run({
+    label: "start opens the branch from the policy's base and freezes the criteria",
+    args: ["start", "2"],
+    exit: 0,
+    includes: [`criteria frozen now: `, ` (${criteria})\nstarted: #2 on ${branch}\n`],
+  });
+  expectHead(tree, branch);
+  const frozen = readFileSync(criteria, "utf8");
+  console.log(`${criteria}:\n${frozen}`);
+  run({
+    label: "next continues the started task",
+    args: ["next"],
+    exit: 0,
+    out: `continue: #2 Export the report as CSV (${branch})\n`,
+  });
+  run({
+    label: "start refuses another task while the WIP limit is reached",
+    args: ["start", "3"],
+    exit: 1,
+    out: "task: #3 is blocked by #2 (In progress); each must be Done first\ntask: the WIP limit (wip.maxInProgress 1) is reached by #2; finish one first\n",
+  });
+  git(["switch", "-q", "main"], tree);
+  run({
+    label: "a second start resumes the task on its branch",
+    args: ["start", "2"],
+    exit: 0,
+    includes: [`resumed: #2 on ${branch}\n`],
+  });
+  expectHead(tree, branch);
+  if (readFileSync(criteria, "utf8") !== frozen) {
+    throw new DriveFailure("resuming the task changed its frozen criteria");
+  }
+
+  writeFileSync(join(tree, "src/export.js"), "export const rows = 1;\n");
+  git(["add", "-A"], tree);
+  git(["commit", "-q", "-m", "export"], tree);
+  const proof = spawnSync(
+    process.execPath,
+    [BIN, "evidence", "run", "P1", "the export works", "--", "true"],
+    { cwd: tree, encoding: "utf8", env: { ...ENV, ALETHA_HOME: home } },
+  );
+  console.log("## evidence run on the task branch");
+  process.stdout.write(proof.stdout + proof.stderr);
+  const bundle = join(folder, ".aletha/evidence/2/evidence.json");
+  if (proof.status !== 0 || !existsSync(bundle)) {
+    throw new DriveFailure(`evidence run did not record P1 in ${bundle}`);
+  }
+  console.log(`recorded: ${bundle}\nok\n`);
+  expectFiles(tasks, ["1.json", "1.md", "2.json", "2.md", "3.json", "3.md"]);
+  expectClean(tree);
 }
