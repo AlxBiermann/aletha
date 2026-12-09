@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCli } from "../testing/index.ts";
-import { LocalError, localFolder, stateRoot } from "./index.ts";
+import { LocalError, localFolder, stateRoot } from "./folder.ts";
 
 /** Tests here run git as a child process. */
 const SLOW = { timeout: 30_000 };
