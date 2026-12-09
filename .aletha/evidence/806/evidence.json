@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 806,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The workspace's ast-grep is the pinned version 0.51.3",
+      "command": "pnpm exec ast-grep --version",
+      "expectExit": 0,
+      "expectOutput": "^ast-grep 0\\.51\\.3$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/806/P1.txt",
+      "sourceHash": "45c46a27149dc42229c27aac008ad2d8b710879a05e1722fa51e13a1afb051d1",
+      "changeHash": "e0cf39d63f704c69eb181ab870ab10f0fef257a3ee3b4e1e1c3ff8a12fdcd6fc"
+    },
+    {
+      "id": "P2",
+      "claim": "The eslint-plugin package resolves @aletha/core to the core entry",
+      "command": "node --input-type=module -e \"import { createRequire } from 'node:module'; console.log(createRequire(process.cwd() + '/packages/eslint-plugin/package.json').resolve('@aletha/core'))\"",
+      "expectExit": 0,
+      "expectOutput": "packages/core/src/index\\.ts$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/806/P2.txt",
+      "sourceHash": "45c46a27149dc42229c27aac008ad2d8b710879a05e1722fa51e13a1afb051d1",
+      "changeHash": "e0cf39d63f704c69eb181ab870ab10f0fef257a3ee3b4e1e1c3ff8a12fdcd6fc"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/806/P3.txt",
+      "sourceHash": "45c46a27149dc42229c27aac008ad2d8b710879a05e1722fa51e13a1afb051d1",
+      "changeHash": "e0cf39d63f704c69eb181ab870ab10f0fef257a3ee3b4e1e1c3ff8a12fdcd6fc"
+    }
+  ]
+}

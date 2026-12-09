@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 806,
+  "reviewer": "omp task Review806",
+  "changedHash": "e0cf39d63f704c69eb181ab870ab10f0fef257a3ee3b4e1e1c3ff8a12fdcd6fc",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/806/summary.md",
+      "line": 10,
+      "summary": "The summary says the lockfile adds 'eight platform packages', but it adds nine (darwin arm64/x64, linux arm64/x64 in gnu and musl builds, win32 arm64/ia32/x64); change it to 'nine'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/806/summary.md",
+      "line": 18,
+      "summary": "The stderr warning the summary quotes is two lines in practice (the [warn] line plus 'Enable postinstall to avoid the per-invocation overhead.'); quote both lines or say 'a two-line warning'.",
+      "resolution": "fixed"
+    }
+  ]
+}
