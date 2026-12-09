@@ -18,9 +18,9 @@ for the break rate (#612). From now on each such stop appends one line to the ti
 
 none
 
-- Scope grew openly by six test files (`run.test.ts`, `run-builtin.test.ts`, `init/gate-plan.test.ts`, `hook.test.ts`, `edit.test.ts`, `untouched.test.ts`): they compare whole `runGate` results or build fake ones, and each now includes `red`. The `hook-edit` feature map covers `edit.test.ts`, so it changed with it and was driven again.
+## Risks and deviations
 
-- Scope grew openly by six test files (`run.test.ts`, `run-builtin.test.ts`, `init/gate-plan.test.ts`, `hook.test.ts`, `edit.test.ts`, `untouched.test.ts`): they compare whole `runGate` results or build fake ones, and each now includes `red`.
+- Scope grew openly by six test files (`run.test.ts`, `run-builtin.test.ts`, `init/gate-plan.test.ts`, `hook.test.ts`, `edit.test.ts`, `untouched.test.ts`): they compare whole `runGate` results or build fake ones, and each now includes `red`. The `hook-edit` feature map covers `edit.test.ts`, so it changed with it and was driven again.
 - `fixtures/hook/**` stays unchanged: the drive uses the existing `red.json` and `green.json`.
 - A judged stop now writes a file in the work tree, as the usage line already does. So a second session that started before that write is no longer "untouched" (#732) at its next stop and is gated.
 
