@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 962,
+  "reviewer": "omp task Review911",
+  "changedHash": "8f2e78bbbee259aa47a3e82d0609aff8785e2883ff73c7086459c310f4ec8d89",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/962/summary.md",
+      "line": null,
+      "summary": "P1 cannot tell the fix from the bug: I ran P1's exact load (4 rounds of 8 copies, one yes per CPU) with the pre-fix run.test.ts (taken from 4b512647^) and it passed 32/32. On Linux CI inotify has no such gap, so P1 can't fail there either. The summary calls P1 'a smaller loop that CI can run' without saying this. Fix: state that P1 passes before the fix too and has no rejecting case (as #911 did), and point to the heavier before/after reproduction as the evidence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/verify-drive.mjs",
+      "line": 157,
+      "summary": "This driver has the same race: PAUSING calls fs.watch(ctx.root) and then writes `opened`, and its `go` can be written before the watcher is live. `appears()` (line 166) has the same window, though the `closed` promise bounds it. The map now says 'never fs.watch' only for run.test.ts. Fix: name the driver in summary.md Risks as a known remaining instance (out of Scope, follow-up ticket).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/962/summary.md",
+      "line": null,
+      "summary": "The summary says `bash loop.sh 8 16 20` (128 runs) is 'the one used for both numbers', but the 2/96 before-fix count is 6 rounds of 16. Fix: name the round counts actually used (6 and 8), or say that only the rounds argument differed.",
+      "resolution": "fixed"
+    }
+  ]
+}
