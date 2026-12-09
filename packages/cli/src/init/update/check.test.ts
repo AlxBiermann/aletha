@@ -242,6 +242,21 @@ describe("aletha update --check", () => {
     expect(absent.code).toBe(1);
   });
 
+  it("refuses a local-tracker policy without board like a missing one, naming --repo", () => {
+    const dir = initialized();
+    rmSync(join(dir, MANIFEST_PATH));
+    expect(runInit({ root: dir, harness: "claude,codex,cursor,omp" }).code).toBe(0);
+    const policy = JSON.parse(read(dir, POLICY)) as Record<string, unknown>;
+    const local = { ...policy, tracker: { adapter: "local" } };
+    Reflect.deleteProperty(local, "board");
+    writeFileSync(join(dir, POLICY), JSON.stringify(local));
+    const result = check(dir);
+    expect(result.err).toEqual([
+      "update: .aletha/policy.json: the repository's name on GitHub is not known (the remote origin of this folder names none): pass --repo <owner>/<repo>",
+    ]);
+    expect(result.code).toBe(1);
+  });
+
   it("refuses a manifest that is not JSON and one with an md5 hash, writing nothing", () => {
     const dir = initialized();
     const text = read(dir, MANIFEST_PATH);

@@ -27,13 +27,29 @@ const ADAPTERS = new Map([
   [PROJECT, GithubProject],
 ]);
 
+/** The product's own task store (local mode); the ticket tools work only on GitHub. */
+const LOCAL = "local";
+
 /** The adapter name `policy` selects. */
 export function adapterName(policy) {
   return policy.tracker?.adapter ?? DEFAULT_ADAPTER;
 }
 
+/**
+ * Refuses a policy whose tracker is `local`, before anything reads its `board` (a local policy
+ * may have none): `tools/ticket.mjs` keeps tickets on GitHub.
+ */
+export function refuseLocalTracker(policy) {
+  if (adapterName(policy) !== LOCAL) return;
+  throw new Refusal(
+    `tracker.adapter "${LOCAL}" is the product's task store (aletha task); tools/ticket.mjs needs ${[...ADAPTERS.keys()].join(" or ")}`,
+    `set tracker.adapter in .aletha/policy.json to ${[...ADAPTERS.keys()].join(" or ")}, or use aletha task`,
+  );
+}
+
 /** The tracker `policy` selects (`name`: another adapter than the policy's, for the migration). */
 export function trackerFor(policy, name = adapterName(policy)) {
+  refuseLocalTracker({ tracker: { adapter: name } });
   const Adapter = ADAPTERS.get(name);
   if (Adapter === undefined) {
     throw new Refusal(
