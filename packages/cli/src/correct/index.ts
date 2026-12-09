@@ -8,7 +8,8 @@ import type { CorrectFetchOptions } from "./fetch.ts";
 import { DEFAULT_TIMEOUT, runPropose } from "./propose.ts";
 import type { ProposeOptions } from "./propose.ts";
 
-const FILE_HELP = "queue file (default: .aletha/corrections.jsonl at the git repository root)";
+const FILE_HELP =
+  "queue file (default: .aletha/corrections.jsonl under the state root: the git repository root, or the local folder in local mode)";
 const SINCE_HELP =
   "YYYY-MM-DD; commits with this committer date or later, GitHub signals with this UTC date or later";
 const GITHUB_HELP = `snapshot of \`aletha correct fetch\` (it writes ${CORRECTION_SNAPSHOT_PATH} by default); agent PRs are those on the policy's branchPrefix`;
@@ -86,7 +87,7 @@ function checkCommand(): Command {
     )
     .option(
       "--file <path>",
-      "queue file (default: .aletha/corrections.jsonl at the git repository root, outside one in the working directory)",
+      "queue file (default: .aletha/corrections.jsonl under the state root: the git repository root, or the local folder in local mode; outside a repository the working directory)",
     )
     .action((options: { file?: string }) => {
       process.exitCode = runCorrectCheck(options);

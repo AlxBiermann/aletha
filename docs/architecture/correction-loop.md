@@ -46,12 +46,27 @@ Stage 0's former `gate:corrections`: the parser of `core/src/correction.ts` with
 one `<file>:<line>: "<key>" <message>` line per problem in file order and exit 1, else
 `corrections ok: <n> line(s)` and exit 0. A missing queue is red with Stage 0's
 `<file> is missing; create it empty`, an empty one green with `0 line(s)`; it never writes. Its
-default queue is the one at the git repository root, outside a repository the one in the working
-directory: a judged tree need not be a repository, and Stage 0 needed no git either.
+default queue is the one under the state root of the git repository (below), outside a repository
+the one in the working directory: a judged tree need not be a repository, and Stage 0 needed no git
+either.
 `fixtures/corrections/cases.json` holds every refusal Stage 0's check had, the missing file
 included, and `cli/src/correct/check.test.ts` requires each of them, in Stage 0's words, from the
 command. Since #593 the `corrections` row of `.aletha/gate.json` is the built-in
 `aletha/corrections` (#390), which runs the command, and Stage 0's check is gone.
+
+**Local mode (#929).** Without `--file`, `correct add`, `check` and `report` use
+`.aletha/corrections.jsonl` under the state root (`stateRoot` of `cli/src/local`,
+[local-mode.md](local-mode.md#the-state-root)): the work tree when it holds `.aletha/policy.json`,
+exactly as before, else the repository's local folder when that holds one. There the queue is
+named by its absolute path in every message, and the work tree is never written. `--file` keeps
+its meaning (relative to the working directory). `correct collect` and `correct propose` read
+committed history or a cited commit, so they are not part of local mode: without `--file`, in a
+work tree whose state root is its local folder, each is refused with one line
+(`correct collect: not part of local mode: it reads committed history, and this repository keeps its Aletha files in <folder>; pass --file <path> for a queue of your choice`)
+before the queue or the history is read, and nothing is written. `correct fetch` touches no queue
+and is unchanged. A relative `ALETHA_HOME` is refused as
+`correct: ALETHA_HOME must be an absolute path, got "<value>"` (`correct collect: …` and
+`correct propose: …` for those two).
 
 Two classes are reserved (`UNCLASSIFIED` and `DISMISSED` in `core/src/correction.ts`):
 `unclassified` (waiting for triage) and `dismissed` (judged not a correction). `report` never
