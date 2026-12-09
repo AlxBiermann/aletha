@@ -1,0 +1,1 @@
+smoke failed: angular: @angular/build is not installed; run `pnpm --dir fixtures/reference/angular install --frozen-lockfile --ignore-scripts`

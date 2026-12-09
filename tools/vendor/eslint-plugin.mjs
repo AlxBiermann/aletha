@@ -6,7 +6,7 @@ const EXPECT_ERROR_LINE = /^\/?\s*@ts-expect-error/;
 const EXPECT_ERROR_BLOCK = /^[/*]*\s*@ts-expect-error/;
 const REFERENCE = /^\/\s*<reference\s.*?\/>/i;
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
-const messages$4 = { comment: "Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc." };
+const messages$5 = { comment: "Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc." };
 /** A comment TypeScript reads as `@ts-expect-error`, with or without a description. */
 function isExpectError(comment) {
 	if (comment.type === "Line") return EXPECT_ERROR_LINE.test(comment.value);
@@ -26,7 +26,7 @@ const noComments = {
 		type: "suggestion",
 		docs: { description: "Disallow comments, except the `@ts-expect-error` and triple-slash reference directives TypeScript reads" },
 		schema: [],
-		messages: messages$4
+		messages: messages$5
 	},
 	create(context) {
 		const { sourceCode } = context;
@@ -364,7 +364,7 @@ function rootFindings(sourceCode, root) {
 	}
 }
 // packages/eslint-plugin/src/rules/no-flake-workarounds.ts
-const messages$3 = {
+const messages$4 = {
 	skipped: "`{{call}}` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that cannot run on a platform states the condition with `skipIf(<condition>)`; a test that is wrong is deleted, with the reason in the commit message.",
 	retried: "`{{key}}` runs a failing test again until it passes. Fix: find what differs between a passing and a failing run (shared state, order, time, a port) and remove it; keep `{{key}}` at 0.",
 	slept: "`{{call}}` waits for a guessed duration. Fix: wait on the condition the test needs (a locator, a response, `expect.poll`)."
@@ -378,7 +378,7 @@ const noFlakeWorkarounds = {
 		type: "problem",
 		docs: { description: "Disallow skipping, retrying and sleeping in tests: workarounds that leave a flaky test's cause in place" },
 		schema: [],
-		messages: messages$3
+		messages: messages$4
 	},
 	create(context) {
 		const { sourceCode } = context;
@@ -442,7 +442,7 @@ const TIMER_MODULES = /* @__PURE__ */ new Set([
 ]);
 const TYPE_POSITIONS$1 = /* @__PURE__ */ new Set(["TSTypeQuery", "TSQualifiedName"]);
 const INERT_OPERATORS$1 = /* @__PURE__ */ new Set(["typeof", "delete"]);
-const messages$2 = { imperativeTimer: "`{{name}}` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits." };
+const messages$3 = { imperativeTimer: "`{{name}}` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits." };
 /** ESLint sets `parent` on every node before rules run; scope references carry plain nodes. */
 function asNode$2(node) {
 	return node;
@@ -559,7 +559,7 @@ const noImperativeTimers = {
 		type: "problem",
 		docs: { description: "Disallow timers (`setTimeout`, `setInterval`, `setImmediate`) that wait for a guessed duration" },
 		schema: [],
-		messages: messages$2
+		messages: messages$3
 	},
 	create(context) {
 		const report = ({ node, name }) => {
@@ -618,6 +618,42 @@ const noImperativeTimers = {
 			"Program:exit"() {
 				const globalScope = context.sourceCode.scopeManager.globalScope;
 				if (globalScope !== null) globalFindings(globalScope).forEach(report);
+			}
+		};
+	}
+};
+// packages/eslint-plugin/src/rules/no-swallowed-catch.ts
+const messages$2 = { swallowed: "This `catch` swallows every error, not only the one it expects. Fix: let the error pass; or catch the one expected failure (test its `code` or type and rethrow the rest) and return a result that names it." };
+const FRAMES = "FunctionDeclaration, FunctionExpression, ArrowFunctionExpression, StaticBlock, TryStatement[handler] > BlockStatement.block";
+const noSwallowedCatch = {
+	meta: {
+		type: "problem",
+		docs: { description: "Disallow a `catch` that neither throws nor reads the error it caught" },
+		schema: [],
+		messages: messages$2
+	},
+	create(context) {
+		const frames = [[]];
+		const currentFrame = () => frames[frames.length - 1] ?? [];
+		return {
+			[FRAMES]() {
+				frames.push([]);
+			},
+			[`${FRAMES}:exit`]() {
+				frames.pop();
+			},
+			CatchClause() {
+				currentFrame().push({ throws: false });
+			},
+			ThrowStatement() {
+				for (const open of currentFrame()) open.throws = true;
+			},
+			"CatchClause:exit"(node) {
+				if (currentFrame().pop()?.throws === true) return;
+				if (!context.sourceCode.getDeclaredVariables(node).some((variable) => variable.references.some((reference) => reference.isRead()))) context.report({
+					node,
+					messageId: "swallowed"
+				});
 			}
 		};
 	}
@@ -1110,7 +1146,8 @@ const node = {
 	name: "aletha/node",
 	rules: {
 		"aletha/no-comments": "error",
-		"aletha/no-imperative-timers": "error"
+		"aletha/no-imperative-timers": "error",
+		"aletha/no-swallowed-catch": "error"
 	}
 };
 const react = {
@@ -1137,6 +1174,7 @@ const plugin = {
 		"no-comments": noComments,
 		"no-flake-workarounds": noFlakeWorkarounds,
 		"no-imperative-timers": noImperativeTimers,
+		"no-swallowed-catch": noSwallowedCatch,
 		"no-unsafe-web-preferences": noUnsafeWebPreferences,
 		"no-use-effect": noUseEffect
 	},

@@ -123,6 +123,11 @@
       "reason": "edit hook of both harnesses (.claude/settings.json PostToolUse, .omp/hooks/pre/aletha.ts tool_result)"
     },
     {
+      "glob": "tools/hooks/start.mjs",
+      "kind": "script",
+      "reason": "session-start hook of both harnesses (.claude/settings.json SessionStart, .omp/hooks/pre/aletha.ts session_start and session_switch)"
+    },
+    {
       "glob": "tools/identity/agent-session.mjs",
       "kind": "script",
       "reason": "the agent launcher: node tools/identity/agent-session.mjs -- <command>"
