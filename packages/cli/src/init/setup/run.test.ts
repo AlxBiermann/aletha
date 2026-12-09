@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
+  LINT_PRESET_ROWS,
   RATCHET_ESLINT_CONFIG_PATH,
   STOP_HOOK_HARNESSES,
   detectRepo,
@@ -823,5 +824,93 @@ describe("aletha init on a root without package.json", () => {
     );
     expect(steps(result.out)).toContain(`   ${pinned} gate run`);
     expect(readInstalled(read(own, ".aletha/installed.json")).inputs.cli).toBe(pinned);
+  });
+});
+
+describe("aletha init on a root with a lint preset", () => {
+  const CLI = "npx --yes aletha@0.0.0";
+  const RUFF = LINT_PRESET_ROWS.uv;
+  const steps = (out: readonly string[]): string => out.slice(out.indexOf("next:") + 1).join("\n");
+  /** The `run` and `edit` rows of the gate config written in `dir`, as the parser reads them. */
+  const runRows = (dir: string) =>
+    parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json"))).checks.flatMap((check) =>
+      "run" in check ? [check] : [],
+    );
+
+  it("writes the ruff preset on a python root without package.json", () => {
+    if (RUFF === undefined) throw new Error("uv has no lint preset");
+    const dir = mkdtempSync(join(SCRATCH, "uv-"));
+    writeFileSync(join(dir, "pyproject.toml"), '[project]\nname = "app"\n');
+    writeFileSync(join(dir, "uv.lock"), "version = 1\n");
+    const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
+    expect(result.err).toEqual([]);
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("created: .aletha/ratchet/ruff.toml");
+    expect(read(dir, ".aletha/ratchet/ruff.toml")).toBe(RUFF.config.text);
+    const commands = ratchetCommands({ cli: CLI, sarifSteps: [RUFF.step] });
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(gate.checks.map((check) => check.id)).toEqual([
+      "pytest",
+      "ratchet",
+      "skills",
+      "corrections",
+      "feature-map",
+      "map-drift",
+    ]);
+    const row = runRows(dir).find((check) => check.id === "ratchet");
+    expect(row).toMatchObject({ id: "ratchet", run: commands.check, phase: "static" });
+    expect(row?.edit).toBeUndefined();
+    expect(row?.fix).toContain("install its tool (ruff with `uv add --dev ruff`) and repair");
+    expect(row?.run).toContain(
+      "( uv run --no-sync ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file .aletha/.cache/ratchet-ruff/ruff.sarif --exit-zero . )",
+    );
+    expect(Object.keys(readInstalled(read(dir, ".aletha/installed.json")).files)).toContain(
+      ".aletha/ratchet/ruff.toml",
+    );
+    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
+    expect(protectedFiles([".aletha/ratchet/ruff.toml"], policy.protectedPaths)).toHaveLength(1);
+    expect(steps(result.out)).toContain(
+      `1. Install ruff with \`uv add --dev ruff\` (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n   ${commands.init}\n`,
+    );
+    expect(steps(result.out)).toContain(
+      "Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red",
+    );
+    const agents = read(dir, "AGENTS.md");
+    expect(agents).toContain(`  \`${commands.admit}\``);
+    expect(agents).toContain(
+      "- After upgrading ruff or turning a rule on in `.aletha/ratchet/ruff.toml`,",
+    );
+    expect(agents).toContain(
+      "  The gate accepts them only in a change to a file under `.aletha/ratchet/`, `pyproject.toml` or `uv.lock`;",
+    );
+  });
+
+  it("runs ESLint and ruff in one ratchet row on a root with package.json and uv.lock", () => {
+    if (RUFF === undefined) throw new Error("uv has no lint preset");
+    const dir = repo({ "pyproject.toml": '[project]\nname = "app"\n', "uv.lock": "" });
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "claude" });
+    expect(result.code).toBe(0);
+    expect(report(result.out)).toEqual(
+      expect.arrayContaining([
+        `created: ${RATCHET_ESLINT_CONFIG_PATH}`,
+        "created: .aletha/ratchet/ruff.toml",
+      ]),
+    );
+    const commands = ratchetCommands({
+      cli: "npx aletha",
+      eslint: "npx eslint",
+      sarifSteps: [RUFF.step],
+    });
+    const ratchets = runRows(dir).filter(({ id }) => id.startsWith("ratchet"));
+    expect(ratchets).toHaveLength(1);
+    expect(ratchets[0]).toMatchObject({ id: "ratchet", run: commands.check, phase: "static" });
+    expect(ratchets[0]?.run).toMatch(
+      /eslint[^]* && rm -rf \.aletha\/\.cache\/ratchet-ruff [^]*--eslint-json \.aletha\/\.cache\/ratchet-eslint\.json --sarif \.aletha\/\.cache\/ratchet-ruff\/\*\.sarif /,
+    );
+    expect(ratchets[0]?.edit).toContain("ratchet check --files");
+    expect(steps(result.out)).toContain(
+      "1. Install eslint, eslint-plugin-aletha as dev dependencies and ruff with `uv add --dev ruff` (init changes no manifest)",
+    );
+    expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.update}\``);
   });
 });

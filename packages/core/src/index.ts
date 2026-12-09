@@ -36,6 +36,7 @@ export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeo
 export { gitEnv } from "./git-env.ts";
 export * from "./init-gate.ts";
 export type { SarifStep } from "./init-sarif-step.ts";
+export * from "./lint-preset-rows.ts";
 export {
   CORRECTIONS_PATH,
   CorrectionError,
