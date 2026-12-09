@@ -25,6 +25,16 @@
       "changeHash": "3c436e3f978ebc27fb1e7b7f7edafdd146b95d663978093434fee948451b1829"
     },
     {
+      "id": "P3",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/953/P3.txt",
+      "sourceHash": "2dfb48b5e48ba98f64f8a2f2fac75653a9d6e8a5b3b799d82c2c99883b3d3b57",
+      "changeHash": "3c436e3f978ebc27fb1e7b7f7edafdd146b95d663978093434fee948451b1829"
+    },
+    {
       "id": "P4",
       "claim": "The npx next to process.execPath is the only one run; with none there the command refuses with the fix and the PATH npx never runs",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t 'never runs the one on PATH'",
