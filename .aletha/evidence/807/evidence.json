@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/807/P1.txt",
-      "sourceHash": "012ff5a04df4febb8d91f7255782b953e0ae4023516d1471606692ec6c733222",
-      "changeHash": "a90200e79ce6202e36e67e47b1669c1523ebec19279d32e2e027682e4cb4f66e"
+      "sourceHash": "614eca7238626d8bf8d584b7c06d6d1dc1247bb2f05a10eeb2d214358fa9d433",
+      "changeHash": "3e7a5edd79092db4425e2a1960fa6b31d88cb9c1f4b742b7c36361d2d36fe980"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/807/P2.txt",
-      "sourceHash": "012ff5a04df4febb8d91f7255782b953e0ae4023516d1471606692ec6c733222",
-      "changeHash": "a90200e79ce6202e36e67e47b1669c1523ebec19279d32e2e027682e4cb4f66e"
+      "sourceHash": "614eca7238626d8bf8d584b7c06d6d1dc1247bb2f05a10eeb2d214358fa9d433",
+      "changeHash": "3e7a5edd79092db4425e2a1960fa6b31d88cb9c1f4b742b7c36361d2d36fe980"
     },
     {
       "id": "P3",
@@ -32,19 +32,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/807/P3.txt",
-      "sourceHash": "012ff5a04df4febb8d91f7255782b953e0ae4023516d1471606692ec6c733222",
-      "changeHash": "a90200e79ce6202e36e67e47b1669c1523ebec19279d32e2e027682e4cb4f66e"
+      "sourceHash": "614eca7238626d8bf8d584b7c06d6d1dc1247bb2f05a10eeb2d214358fa9d433",
+      "changeHash": "3e7a5edd79092db4425e2a1960fa6b31d88cb9c1f4b742b7c36361d2d36fe980"
     },
     {
       "id": "P4",
       "claim": "node .agents/skills/verify-aletha/scripts/drive.mjs init exits 0",
       "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
       "expectExit": 0,
-      "expectOutput": "import-linter=lint-imports --config \\.importlinter --no-cache[\\s\\S]*import-linter=poetry run lint-imports --config \\.importlinter --no-cache[\\s\\S]*drive init: ok",
+      "expectOutput": "import-linter=python -I -c \"import sys; from importlinter\\.cli import lint_imports_command; sys\\.exit\\(lint_imports_command\\(\\)\\)\" --config \\.importlinter --no-cache[\\s\\S]*import-linter=poetry run lint-imports --config \\.importlinter --no-cache[\\s\\S]*drive init: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/807/P4.txt",
-      "sourceHash": "012ff5a04df4febb8d91f7255782b953e0ae4023516d1471606692ec6c733222",
-      "changeHash": "a90200e79ce6202e36e67e47b1669c1523ebec19279d32e2e027682e4cb4f66e"
+      "sourceHash": "614eca7238626d8bf8d584b7c06d6d1dc1247bb2f05a10eeb2d214358fa9d433",
+      "changeHash": "3e7a5edd79092db4425e2a1960fa6b31d88cb9c1f4b742b7c36361d2d36fe980"
     }
   ]
 }

@@ -1529,7 +1529,7 @@ ok
 ## a pip root with mypy.ini and .importlinter: rows of .aletha/gate.json up to ratchet
 pytest=python -m pytest
 mypy=python -I -m mypy --no-incremental .
-import-linter=lint-imports --config .importlinter --no-cache
+import-linter=python -I -c "import sys; from importlinter.cli import lint_imports_command; sys.exit(lint_imports_command())" --config .importlinter --no-cache
 ratchet (static)
 ok
 
