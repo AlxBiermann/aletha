@@ -97,6 +97,7 @@ more section below, with `- **Shown in:** #<ticket>`.
   positional), each returning the same record `{ positional, options, skip }`: the words it adds
   and how many following words it took as a value (`--` takes the rest); the cluster walk is the
   cluster reader. A dispatcher picks the reader in the order of the old arms, and the loop only
-  appends the record and adds `skip`. Moved with its callers into `tools/hooks/command-guard-gh.mjs`,
-  whose verdict functions return a reason key the guard turns into its message.
+  appends the record and adds `skip`. Moved with its callers into
+  `tools/hooks/command-guard-gh.mjs`, whose verdict functions return a reason key the guard turns
+  into its message.
 - **Shown in:** #872

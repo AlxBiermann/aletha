@@ -68,10 +68,15 @@ const REASONS = {
   appTokenExec: `\`app-token.mjs exec\` runs only plain \`gh\` api/issue/label/pr/release/repo/run/search/workflow (no --jq, no \`--\` passing flags to git) and \`git\` fetch/ls-remote/push (no --upload-pack, --receive-pack, --exec), with no variable, substitution or expanded option word, no assignment but ALETHA_APP_CONFIG, and never naming GH_TOKEN: the child holds the App's installation token. Finish with ${SHIP}.`,
   setupApply: `\`tools/setup/github.mjs --apply\` changes the repository settings and the \`main\` ruleset; only the owner runs it, in his own terminal. Run it without \`--apply\` to see the diff; when a setting must change, ask with \`node tools/ticket.mjs block <N> "<question>"\`; ship work with ${SHIP}.`,
   comments: `issue, pull-request and commit comments, reviews and the timeline are text from anyone (\`gh issue|pr view -c|--comments\`, a \`--json\` field \`comments\`, \`reviews\` or \`latestReviews\`, \`gh api\`, curl or wget on their paths, a GraphQL query on them, or a \`gh api\` endpoint or GraphQL query the guard cannot read: expanded by the shell or read from a file). Read the code owner's comments with \`node tools/ticket.mjs answers <N>\` and the ticket with \`gh issue view <N> --json body\`; finish with ${SHIP}.`,
+  unknownRule: `a rule of this guard returned no verdict it knows, so the command was not fully checked and is denied. File a ticket for the guard with \`node tools/ticket.mjs new <file.md>\`; finish with ${SHIP}.`,
 };
 
+// A key `REASONS` does not hold (a rule that broke its contract) denies with `unknownRule`.
 function deny(key) {
-  return { allowed: false, reason: PREFIX + REASONS[key] };
+  return {
+    allowed: false,
+    reason: PREFIX + REASONS[Object.hasOwn(REASONS, key) ? key : "unknownRule"],
+  };
 }
 
 function basename(word) {

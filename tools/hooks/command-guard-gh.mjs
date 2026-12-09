@@ -1,12 +1,20 @@
 // The request rules of the command guard, split off from `command-guard.mjs` (#872): `gh` (merges,
 // settings, comment reads, aliases, `gh auth`) and the URL or request body of a `curl` or `wget`
 // call. `ghVerdict`, `curlVerdict` and `wgetVerdict` return the key of the guard's `REASONS`, or
-// null; the guard turns it into its deny message.
+// null; the guard turns it into its deny message, and a key it does not know into `unknownRule`.
 import { ghRule, isApiMerge, requestRule } from "./command-guard-rules.mjs";
 
 const DYNAMIC_WORD = /[$`]/;
 // A brace the shell expands (`{a,b}`, `{1..3}`; not `{`, `{}` or a brace group).
 export const REAL_BRACE = /\{[^{}]*(,|\.\.)[^{}]*\}/;
+
+// The verdict of a rule from `command-guard-rules.mjs`, which returns a reason key or undefined:
+// undefined allows (null), a non-empty string is passed on as the key, anything else denies with
+// `unknownRule`, so a rule that breaks its contract fails closed.
+export function ruleVerdict(value) {
+  if (value === undefined) return null;
+  return typeof value === "string" && value !== "" ? value : "unknownRule";
+}
 
 // What one argument word adds to the scan: positional words, `[name, value]` options, and how many
 // following words it took.
@@ -147,8 +155,8 @@ function authVerdict(args, positional) {
 export function ghVerdict(args) {
   const { positional, options } = scanArgs(args, GH_VALUE_FLAGS);
   const [group = "", command = ""] = positional;
-  const denied = ghRule(positional, options);
-  if (denied !== undefined) return denied;
+  const denied = ruleVerdict(ghRule(positional, options));
+  if (denied !== null) return denied;
   if (group === "pr" && DYNAMIC_WORD.test(command)) return "merge";
   const auth = authVerdict(args, positional);
   if (auth !== null) return auth;
@@ -184,7 +192,7 @@ const WGET_VALUE_FLAGS = new Set([
 // An API merge, or a read of comments, in the URL or request body of a curl or wget call.
 function checkHttp(args, valueFlags, requestFlags) {
   const { positional, options } = scanArgs(args, valueFlags);
-  return requestRule([...positional, ...optionValues(options, requestFlags)]) ?? null;
+  return ruleVerdict(requestRule([...positional, ...optionValues(options, requestFlags)]));
 }
 
 // The words after `curl`: the key of the guard's `REASONS` that denies them, or null.
