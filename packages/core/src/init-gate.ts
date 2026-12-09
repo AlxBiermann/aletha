@@ -49,7 +49,19 @@ const RATCHET_CONFIG_FOLDER = ".aletha/ratchet";
 
 const JS_EXTENSIONS = ["js", "mjs", "cjs", "jsx"];
 const TS_EXTENSIONS = ["ts", "mts", "cts", "tsx"];
-const IGNORED = ["node_modules", "dist", "build", "out", ".next", ".angular", "coverage"];
+/**
+ * Dependency and build-output folders the ratchet never judges, at any depth (with `.aletha` at
+ * the root): the ESLint config, the edit filter and the lint presets' configs ignore them alike.
+ */
+export const RATCHET_IGNORED_FOLDERS: readonly string[] = [
+  "node_modules",
+  "dist",
+  "build",
+  "out",
+  ".next",
+  ".angular",
+  "coverage",
+];
 
 /** The package scripts that become a check when the repository has them, in the gate's order. */
 const SCRIPT_CHECKS = ["lint", "typecheck", "test"] as const;
@@ -317,7 +329,10 @@ export function ratchetCommands(lines: RatchetCommandLines): RatchetCommands {
  * report, so a file the config does not judge would turn the row red.
  */
 function ratchetEdit(cli: string, eslint: string, typescript: boolean): string {
-  const ignored = [...IGNORED.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]), ".aletha/*"];
+  const ignored = [
+    ...RATCHET_IGNORED_FOLDERS.flatMap((dir) => [`${dir}/*`, `*/${dir}/*`]),
+    ".aletha/*",
+  ];
   const sources = sourceExtensions(typescript).map((extension) => `*.${extension}`);
   const select = `set -- && for f in {files}; do [ -f "$f" ] || continue; case "$f" in ${ignored.join("|")}) ;; ${sources.join("|")}) set -- "$@" "$f" ;; esac; done`;
   const report = `mkdir -p .aletha/.cache && r=$(mktemp .aletha/.cache/ratchet-eslint-edit.XXXXXX) && trap 'rm -f "$r"' EXIT`;
@@ -525,7 +540,7 @@ export function ratchetEslintConfig({ presets, typescript, plugin }: RatchetEsli
   refuse(lineIssues({ plugin }));
   const stack = stackPresets(presets);
   const extensions = sourceExtensions(typescript).join(",");
-  const ignores = [...IGNORED.map((dir) => `**/${dir}/**`), ".aletha/**"];
+  const ignores = [...RATCHET_IGNORED_FOLDERS.map((dir) => `**/${dir}/**`), ".aletha/**"];
   return [
     ...(typescript ? ['import tseslint from "typescript-eslint";'] : []),
     `import aletha from ${JSON.stringify(plugin.trim())};`,

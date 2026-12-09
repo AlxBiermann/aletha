@@ -5,6 +5,7 @@
  * without a row gets no step. See docs/architecture/init-gate.md, "Lint presets of the build tools".
  */
 import type { BuildToolName } from "./init-detect.ts";
+import { RATCHET_IGNORED_FOLDERS } from "./init-gate.ts";
 import { REPORTS } from "./init-sarif-step.ts";
 import type { SarifStep } from "./init-sarif-step.ts";
 
@@ -24,11 +25,18 @@ export interface LintPreset {
   readonly config: LintConfigFile;
 }
 
+/** The folders ruff skips on top of its default `exclude`: those the ESLint ratchet ignores. */
+const RUFF_EXCLUDED = [...RATCHET_IGNORED_FOLDERS, ".aletha"]
+  .map((folder) => JSON.stringify(folder))
+  .join(", ");
+
 /**
  * Ruff's config: only the threshold rules, each with the ratchet's limit. `PLR1702` is a preview
  * rule; `explicit-preview-rules` keeps `preview` from enabling any rule not selected by its code.
  * `respect-gitignore = false`: a `.gitignore` or `.ignore` line, which no policy protects, cannot
- * hide a tracked file; ruff's default `exclude` (virtualenvs, caches, `dist`, …) still applies.
+ * hide a tracked file; ruff's default `exclude` (virtualenvs, caches, `dist`, …) still applies,
+ * and `extend-exclude` skips the folders the ESLint ratchet skips, such as the `build/lib` an
+ * in-tree `pip install .` leaves, so a local baseline holds no count CI never sees.
  */
 const RUFF_CONFIG: LintConfigFile = {
   path: ".aletha/ratchet/ruff.toml",
@@ -36,6 +44,7 @@ const RUFF_CONFIG: LintConfigFile = {
     "# Written by aletha init: the ratchet's thresholds for ruff. max-statements stands for 60 lines",
     "# per function (ruff counts statements); ruff has no rule for the 400 lines per file.",
     "respect-gitignore = false",
+    `extend-exclude = [${RUFF_EXCLUDED}]`,
     "",
     "[lint]",
     'select = ["C901", "PLR0913", "PLR0915", "PLR1702"]',

@@ -64,6 +64,8 @@ describe("LINT_PRESET_ROWS", () => {
     expect(settings).toEqual([
       // an unprotected .gitignore or .ignore line must not hide a tracked file
       "respect-gitignore = false",
+      // what the ESLint ratchet skips, so untracked build output (build/lib) counts nowhere
+      'extend-exclude = ["node_modules", "dist", "build", "out", ".next", ".angular", "coverage", ".aletha"]',
       "",
       "[lint]",
       // complexity, max-params, max-lines-per-function (as statements), max-depth: nothing else

@@ -43,11 +43,12 @@ status: verified
   root `init` set up before #802 both are behind and `.aletha/ratchet/ruff.toml` is
   `will be created`. After the update the `ratchet` row is red until ruff is installed and the
   baseline holds its counts; `update` prints no next step for that, the row's `fix` names both:
-  `install its tool (ruff with \`uv add --dev ruff\`)`(Poetry's and pip's install likewise) and
-the command that creates the baseline.
-One line each:`current`, `will be replaced`, `changed locally`, `deleted locally`or`will be created`, a colon and the path. A templated file's state is core's `fileState`with the
-SHA-256 of the file and of the rendering; a hook file is`current`when`init`'s merge leaves it,
-`will be replaced`when the merge changes it,`will be created` when it is absent.
+  install its tool (ruff with `uv add --dev ruff`), Poetry's and pip's install likewise, and the
+  command that creates the baseline.
+  One line each: `current`, `will be replaced`, `changed locally`, `deleted locally` or
+  `will be created`, a colon and the path. A templated file's state is core's `fileState` with the
+  SHA-256 of the file and of the rendering; a hook file is `current` when `init`'s merge leaves it,
+  `will be replaced` when the merge changes it, `will be created` when it is absent.
 - A symlink at `AGENTS.md`, and anything below the generator skill's folder while that is a real
   folder (a folder at `SKILL.md`'s path, a symlinked `references`), which `init` keeps, is
   `changed locally` and not behind. A symlink or folder where `init` refuses one (a hook file,

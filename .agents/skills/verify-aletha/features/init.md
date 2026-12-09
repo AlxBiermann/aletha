@@ -113,7 +113,8 @@ status: verified
   and `map-drift` as red.
 - A Python root (uv, Poetry, pip; rivals excepted) gets ruff's lint preset (#802):
   `.aletha/ratchet/ruff.toml` sets `respect-gitignore = false` (no unprotected `.gitignore` or
-  `.ignore` line hides a tracked file) and selects only `C901`, `PLR0913`, `PLR0915` and
+  `.ignore` line hides a tracked file) and `extend-exclude` with the folders the ESLint ratchet
+  config ignores and `.aletha`, and selects only `C901`, `PLR0913`, `PLR0915` and
   `PLR1702` with `max-complexity = 10`, `max-args = 4`, `max-statements = 60` and
   `max-nested-blocks = 3` (`preview` with `explicit-preview-rules`), and the `ratchet` row (phase
   `static`, no `edit` without ESLint) runs, after ESLint when there is a `package.json`,
@@ -224,15 +225,17 @@ copy of the Cargo fixture with `Cargo.lock` and no GitHub Actions: no workflow, 
 `<cli> gate workflow --cli '<cli>' --root .`. Then a uv root (`pyproject.toml`, `uv.lock`, no
 `package.json`) with the harness codex: `build tools: uv (uv.lock)`, `created: .aletha/ratchet/ruff.toml`
 between the corrections file and `AGENTS.md`, nine `created:` lines, the config holding
-`respect-gitignore = false`, the select line and the four limits, the rows `pytest=uv run pytest` and `ratchet (static)`, the
-`ratchet` row starting with the ruff step above, judging `.aletha/.cache/ratchet-ruff/*.sarif`,
-admitting only on `.aletha/ratchet pyproject.toml uv.lock`, its fix naming
-`ruff with \`uv add --dev ruff\``, without `edit`, the manifest with the config's entry, the next
-step installing ruff with `uv add --dev ruff`before the baseline command, the gate step naming`ratchet`red, an`AGENTS.md`naming`.aletha/ratchet/`, `pyproject.toml`and`uv.lock`and no ESLint, and a
-second run with`9 kept`. Last, the mixed fixture with `pyproject.toml`and`uv.lock`: both
+`respect-gitignore = false`, the `extend-exclude` line, the select line and the four limits, the
+rows `pytest=uv run pytest` and `ratchet (static)`, the `ratchet` row starting with the ruff step
+above, judging `.aletha/.cache/ratchet-ruff/*.sarif`, admitting only on
+`.aletha/ratchet pyproject.toml uv.lock`, its fix naming ruff's install with `uv add --dev ruff`,
+without `edit`, the manifest with the config's entry, the next step installing ruff with
+`uv add --dev ruff` before the baseline command, the gate step naming `ratchet` red, an
+`AGENTS.md` naming `.aletha/ratchet/`, `pyproject.toml` and `uv.lock` and no ESLint, and a
+second run with `9 kept`. Last, the mixed fixture with `pyproject.toml` and `uv.lock`: both
 configs created, the next step installing ESLint's packages and ruff, the rows
-`maven-verify`, `pytest`, `ratchet (static)`, one `ratchet`row running ESLint, then ruff, with
-ESLint's`edit`. The drive installs no ruff; `packages/cli/src/init/lint-presets.test.ts` judges
+`maven-verify`, `pytest`, `ratchet (static)`, one `ratchet` row running ESLint, then ruff, with
+ESLint's `edit`. The drive installs no ruff; `packages/cli/src/init/lint-presets.test.ts` judges
 logs ruff wrote (`fixtures/sarif/ruff/`).
 
 ## Gotchas
