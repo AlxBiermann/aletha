@@ -47,10 +47,6 @@ none
   has no row with an `edit` command yet (the ticket asks for them); the edit hook then runs
   nothing until such a row exists.
 
-- The hook command lines of next step 1 use `hook stop|edit --local`, which #926 adds: until #926
-  is merged, the CLI refuses `--local` as an unknown option, so a hook entry added by hand from
-  these lines fails in every session. Add them only once #926 is merged.
-
 ## Untested until merge
 
-- The printed hook command lines against `hook stop|edit --local` (#926, not merged yet).
+- The printed hook command lines in a live harness's user-level hook file: `hook stop|edit --local` (#926, merged) is tested on its own, not through these lines.
