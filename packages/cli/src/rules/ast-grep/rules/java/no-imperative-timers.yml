@@ -44,7 +44,10 @@ utils:
   shadowed-sleep:
     kind: method_invocation
     inside:
-      kind: class_body
+      any:
+        - kind: class_body
+        - kind: interface_body
+        - kind: enum_body_declarations
       stopBy: end
       has:
         kind: method_declaration

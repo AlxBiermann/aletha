@@ -32,6 +32,25 @@ valid:
       void f() { sleep(1); }
     }
   - |
+    import static java.lang.Thread.sleep;
+    interface Napper {
+      default void sleep(String reason) {}
+      default void f() { sleep("tired"); }
+    }
+  - |
+    import static java.lang.Thread.sleep;
+    enum Mode {
+      ON;
+      void sleep(String reason) {}
+      void f() { sleep("tired"); }
+    }
+  - |
+    import static java.lang.Thread.sleep;
+    record Napper(String name) {
+      void sleep(String reason) {}
+      void f() { sleep(name); }
+    }
+  - |
     import static java.util.concurrent.TimeUnit.SECONDS;
     class A {
       long f() { return SECONDS.toMillis(1); }

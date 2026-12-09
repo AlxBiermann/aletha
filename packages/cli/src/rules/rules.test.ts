@@ -103,10 +103,24 @@ function contractFindings(results: SarifFileResult[]): string[] {
   return [...byRule].flatMap(([id, messages]) => messageFindings(id, messages));
 }
 
+/** Every rule id, sorted: each has a rule file and a rule test. */
+const RULE_IDS = [
+  "java/no-comments",
+  "java/no-flake-workarounds/retried",
+  "java/no-flake-workarounds/skipped",
+  "java/no-imperative-timers",
+  "python/no-comments",
+  "python/no-flake-workarounds/retried",
+  "python/no-flake-workarounds/skipped",
+  "python/no-imperative-timers",
+];
+
 describe("ast-grep rules", () => {
   it("passes and rejects each pattern", () => {
+    expect(ids(RULE_TESTS)).toEqual(RULE_IDS);
     const run = astGrep(["test", "-c", CONFIG, "-t", RULE_TESTS, "--skip-snapshot-tests"]);
-    const count = String(ids(RULE_TESTS).length);
+    for (const id of RULE_IDS) expect(run.output).toContain(`PASS ${id} `);
+    const count = String(RULE_IDS.length);
     expect(run.output).toMatch(new RegExp(`test result: ok\\. ${count} passed; 0 failed;`));
     expect(run.status).toBe(0);
   });
@@ -122,18 +136,8 @@ describe("ast-grep rules", () => {
   });
 
   it("has a rule test for every rule", () => {
-    const ruleIds = ids(join(RULES, "rules"));
-    expect(ruleIds).toEqual([
-      "java/no-comments",
-      "java/no-flake-workarounds/retried",
-      "java/no-flake-workarounds/skipped",
-      "java/no-imperative-timers",
-      "python/no-comments",
-      "python/no-flake-workarounds/retried",
-      "python/no-flake-workarounds/skipped",
-      "python/no-imperative-timers",
-    ]);
-    expect(ids(RULE_TESTS)).toEqual(ruleIds);
+    expect(ids(join(RULES, "rules"))).toEqual(RULE_IDS);
+    expect(ids(RULE_TESTS)).toEqual(RULE_IDS);
   });
 });
 
