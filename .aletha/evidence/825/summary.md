@@ -19,9 +19,12 @@ names the fix: `computed(() => …)` or a writable `computed({ get, set })`.
 - It leaves alone a callback that does anything else (a call, a storage write, a `console` call,
   a variable), an `async` callback, an empty one, and what `computed` cannot replace: an
   accumulator (`count.value = count.value + 1` and `history.value = [...history.value, v]` are
-  not reported, nor `count.value += 1` or `count.value++`), a `watch` callback that reads its old
-  value, `watch(…, { once: true })`, and a DOM write through a template ref
-  (`input.value.value = t`). A local or foreign `watch` (`node:fs`), type-only imports and
+  not reported, nor `count.value += 1` or `count.value++`), a `watch` that writes back into what
+  it watches (`watch(count, (v) => { count.value = Math.min(v, 10); })`), a `watch` callback
+  that reads its old value, `watch(…, { once: true })`, and a DOM write through a template ref
+  (`input.value.value = t`). A parameter that only reuses the ref's name
+  (`total.value = list.reduce((total, p) => total + p, 0)`) is no accumulator and stays reported.
+  A local or foreign `watch` (`node:fs`), type-only imports and
   `computed` are not reported either.
 - New fixtures `fixtures/eslint-plugin/vue/` and `vue-preset.config.mjs`, and a new feature map
   `eslint-vue-preset` with its driver. The `eslint-node-preset` map,
@@ -40,7 +43,8 @@ none
   `typescript-eslint`'s parser for `.ts`. Scope already covered `fixtures/eslint-plugin/vue/**`.
 - I edited the ticket's Goal openly after review: more Vue modules count as Vue's (`#imports`,
   `@vue/runtime-core`, `vue-demi`, `@vue/composition-api`, `watch` of `@vue/reactivity`), and
-  accumulators, old-value reads, `{ once: true }` and template-ref DOM writes are not reported.
+  accumulators, write-backs into the watched source, old-value reads, `{ once: true }` and
+  template-ref DOM writes are not reported.
   The proof criteria did not change.
 - Known false positives, kept on purpose since the rule has no type information: a local draft
   of a prop (`draft.value = v` watching `props.v`), a right side that reads state Vue does not
