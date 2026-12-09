@@ -6,9 +6,8 @@ message: >-
   function, a type, or a test that pins the behaviour); put a tool setting in the tool's config
   (`pyproject.toml`, `ruff.toml`); record the reason for a decision in the commit message or the
   architecture doc.
-rule:
-  kind: comment
-  not:
+utils:
+  tool-read-comment:
     all:
       - inside:
           kind: module
@@ -24,3 +23,17 @@ rule:
                       - nthChild: 2
                       - follows:
                           kind: comment
+rule:
+  any:
+    - kind: comment
+      not:
+        matches: tool-read-comment
+    - kind: expression_statement
+      has:
+        any:
+          - kind: string
+          - kind: concatenated_string
+      follows:
+        stopBy: end
+        not:
+          kind: comment

@@ -13,6 +13,14 @@ valid:
   - |
     """A docstring is a string, not a comment."""
     x = "# neither is this"
+  - |
+    #!/usr/bin/env python
+    """A module docstring after the shebang."""
+    class A:
+        """A class docstring."""
+        def f(self):
+            """A function docstring."""
+            return "".join(["a", "b"])
 invalid:
   - |
     x = 1
@@ -41,3 +49,15 @@ invalid:
     def f():
         # coding: utf-8
         return 1
+  - |
+    def f():
+        x = 1
+        "a string used as a comment"
+        return x
+  - |
+    x = 1
+    """An attribute docstring is a comment too."""
+  - |
+    def f():
+        return 1
+        "unreachable" "note"

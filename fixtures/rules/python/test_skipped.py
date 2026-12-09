@@ -15,6 +15,11 @@ def test_skipif_true():
     assert True
 
 
+@pytest.mark.xfail(reason="flaky on CI")
+def test_xfail_not_strict():
+    assert True
+
+
 def test_skip_call():
     pytest.skip("later")
 

@@ -4,438 +4,109 @@ severity: warning
 message: >-
   `$CALL` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that
   cannot run on a platform states the condition with `@pytest.mark.skipif(<condition>, reason=…)`
-  or `@unittest.skipIf(<condition>, …)`; a test that is wrong is deleted, with the reason in the
+  or `@unittest.skipIf(<condition>, …)`, and one that needs an optional module imports it with
+  `pytest.importorskip("<module>")`; a test that is wrong is deleted, with the reason in the
   commit message.
 utils:
-  pytest:
-    any:
-      - all:
-          - kind: identifier
-          - regex: "^pytest$"
-      - all:
-          - kind: identifier
-          - pattern: $PYTEST_ALIAS
-          - inside:
-              kind: module
-              stopBy: end
-              has:
-                stopBy: end
-                kind: aliased_import
-                all:
-                  - inside: { kind: import_statement }
-                  - has: { field: name, regex: "^pytest$" }
-                  - has: { field: alias, pattern: $PYTEST_ALIAS }
-  unittest:
-    any:
-      - all:
-          - kind: identifier
-          - regex: "^unittest$"
-      - all:
-          - kind: identifier
-          - pattern: $UNITTEST_ALIAS
-          - inside:
-              kind: module
-              stopBy: end
-              has:
-                stopBy: end
-                kind: aliased_import
-                all:
-                  - inside: { kind: import_statement }
-                  - has: { field: name, regex: "^unittest$" }
-                  - has: { field: alias, pattern: $UNITTEST_ALIAS }
   mark:
-    any:
-      - all:
-          - kind: attribute
-          - has: { field: object, matches: pytest }
-          - has: { field: attribute, regex: "^mark$" }
-      - all:
-          - kind: identifier
-          - not:
-              any:
-                - inside: { kind: import_from_statement, stopBy: end }
-                - inside: { kind: import_statement, stopBy: end }
-                - inside: { kind: attribute, field: attribute }
-                - inside: { kind: keyword_argument, field: name }
-          - any:
-              - all:
-                  - pattern: $MARK_NAME
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^pytest$" }
-                          - any:
-                              - has:
-                                  {
-                                    kind: dotted_name,
-                                    not: { nthChild: 1 },
-                                    regex: "^mark$",
-                                    pattern: $MARK_NAME,
-                                  }
-                              - has:
-                                  kind: aliased_import
-                                  all:
-                                    - has: { field: name, regex: "^mark$" }
-                                    - has: { field: alias, pattern: $MARK_NAME }
-              - all:
-                  - regex: "^mark$"
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^pytest$" }
-                          - has: { kind: wildcard_import }
-  unittest-skip:
-    any:
-      - all:
-          - kind: attribute
-          - has: { field: object, matches: unittest }
-          - has: { field: attribute, regex: "^skip$" }
-      - all:
-          - kind: identifier
-          - not:
-              any:
-                - inside: { kind: import_from_statement, stopBy: end }
-                - inside: { kind: import_statement, stopBy: end }
-                - inside: { kind: attribute, field: attribute }
-                - inside: { kind: keyword_argument, field: name }
-          - any:
-              - all:
-                  - pattern: $SKIP_NAME
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^unittest$" }
-                          - any:
-                              - has:
-                                  {
-                                    kind: dotted_name,
-                                    not: { nthChild: 1 },
-                                    regex: "^skip$",
-                                    pattern: $SKIP_NAME,
-                                  }
-                              - has:
-                                  kind: aliased_import
-                                  all:
-                                    - has: { field: name, regex: "^skip$" }
-                                    - has: { field: alias, pattern: $SKIP_NAME }
-              - all:
-                  - regex: "^skip$"
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^unittest$" }
-                          - has: { kind: wildcard_import }
-  skipif:
-    all:
-      - kind: attribute
-      - has: { field: object, matches: mark }
-      - has: { field: attribute, regex: "^skipif$" }
-  xfail:
-    all:
-      - kind: attribute
-      - has: { field: object, matches: mark }
-      - has: { field: attribute, regex: "^xfail$" }
-  unittest-skip-if:
-    any:
-      - all:
-          - kind: attribute
-          - has: { field: object, matches: unittest }
-          - has: { field: attribute, regex: "^skipIf$" }
-      - all:
-          - kind: identifier
-          - not:
-              any:
-                - inside: { kind: import_from_statement, stopBy: end }
-                - inside: { kind: import_statement, stopBy: end }
-                - inside: { kind: attribute, field: attribute }
-                - inside: { kind: keyword_argument, field: name }
-          - any:
-              - all:
-                  - pattern: $SKIP_IF_NAME
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^unittest$" }
-                          - any:
-                              - has:
-                                  {
-                                    kind: dotted_name,
-                                    not: { nthChild: 1 },
-                                    regex: "^skipIf$",
-                                    pattern: $SKIP_IF_NAME,
-                                  }
-                              - has:
-                                  kind: aliased_import
-                                  all:
-                                    - has: { field: name, regex: "^skipIf$" }
-                                    - has: { field: alias, pattern: $SKIP_IF_NAME }
-              - all:
-                  - regex: "^skipIf$"
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^unittest$" }
-                          - has: { kind: wildcard_import }
-  unittest-skip-unless:
-    any:
-      - all:
-          - kind: attribute
-          - has: { field: object, matches: unittest }
-          - has: { field: attribute, regex: "^skipUnless$" }
-      - all:
-          - kind: identifier
-          - not:
-              any:
-                - inside: { kind: import_from_statement, stopBy: end }
-                - inside: { kind: import_statement, stopBy: end }
-                - inside: { kind: attribute, field: attribute }
-                - inside: { kind: keyword_argument, field: name }
-          - any:
-              - all:
-                  - pattern: $SKIP_UNLESS_NAME
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^unittest$" }
-                          - any:
-                              - has:
-                                  {
-                                    kind: dotted_name,
-                                    not: { nthChild: 1 },
-                                    regex: "^skipUnless$",
-                                    pattern: $SKIP_UNLESS_NAME,
-                                  }
-                              - has:
-                                  kind: aliased_import
-                                  all:
-                                    - has: { field: name, regex: "^skipUnless$" }
-                                    - has: { field: alias, pattern: $SKIP_UNLESS_NAME }
-              - all:
-                  - regex: "^skipUnless$"
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^unittest$" }
-                          - has: { kind: wildcard_import }
-  skip-now:
-    any:
-      - all:
-          - kind: attribute
-          - has: { field: object, matches: pytest }
-          - has: { field: attribute, regex: "^skip$" }
-      - all:
-          - kind: identifier
-          - not:
-              any:
-                - inside: { kind: import_from_statement, stopBy: end }
-                - inside: { kind: import_statement, stopBy: end }
-                - inside: { kind: attribute, field: attribute }
-                - inside: { kind: keyword_argument, field: name }
-          - any:
-              - all:
-                  - pattern: $SKIP_NOW_NAME
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^pytest$" }
-                          - any:
-                              - has:
-                                  {
-                                    kind: dotted_name,
-                                    not: { nthChild: 1 },
-                                    regex: "^skip$",
-                                    pattern: $SKIP_NOW_NAME,
-                                  }
-                              - has:
-                                  kind: aliased_import
-                                  all:
-                                    - has: { field: name, regex: "^skip$" }
-                                    - has: { field: alias, pattern: $SKIP_NOW_NAME }
-              - all:
-                  - regex: "^skip$"
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^pytest$" }
-                          - has: { kind: wildcard_import }
-      - all:
-          - kind: attribute
-          - has: { field: attribute, regex: "^skipTest$" }
-  skip-test-error:
-    any:
-      - all:
-          - kind: attribute
-          - has: { field: object, matches: unittest }
-          - has: { field: attribute, regex: "^SkipTest$" }
-      - all:
-          - kind: identifier
-          - not:
-              any:
-                - inside: { kind: import_from_statement, stopBy: end }
-                - inside: { kind: import_statement, stopBy: end }
-                - inside: { kind: attribute, field: attribute }
-                - inside: { kind: keyword_argument, field: name }
-          - any:
-              - all:
-                  - pattern: $SKIP_ERROR_NAME
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^unittest$" }
-                          - any:
-                              - has:
-                                  {
-                                    kind: dotted_name,
-                                    not: { nthChild: 1 },
-                                    regex: "^SkipTest$",
-                                    pattern: $SKIP_ERROR_NAME,
-                                  }
-                              - has:
-                                  kind: aliased_import
-                                  all:
-                                    - has: { field: name, regex: "^SkipTest$" }
-                                    - has: { field: alias, pattern: $SKIP_ERROR_NAME }
-              - all:
-                  - regex: "^SkipTest$"
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^unittest$" }
-                          - has: { kind: wildcard_import }
-rule:
-  any:
-    - all:
-        - pattern: $CALL
-        - any:
-            - all:
-                - kind: attribute
-                - has: { field: object, matches: mark }
-                - has: { field: attribute, regex: "^skip$" }
-            - matches: unittest-skip
-    - all:
-        - kind: call
-        - has: { field: function, pattern: $CALL, matches: skipif }
+    kind: attribute
+    has: { field: object, matches: python/pytest-mark }
+  first-argument-true:
+    has:
+      field: arguments
+      any:
+        - has: { nthChild: 1, kind: "true" }
         - has:
-            field: arguments
-            any:
-              - has: { nthChild: 1, kind: "true" }
-              - has:
-                  kind: keyword_argument
-                  all:
-                    - has: { field: name, regex: "^condition$" }
-                    - has: { field: value, kind: "true" }
-    - all:
-        - kind: call
-        - has: { field: function, pattern: $CALL, matches: xfail }
+            kind: keyword_argument
+            all:
+              - has: { field: name, regex: "^condition$" }
+              - has: { field: value, kind: "true" }
+  first-argument-false:
+    has:
+      field: arguments
+      any:
+        - has: { nthChild: 1, kind: "false" }
         - has:
+            kind: keyword_argument
+            all:
+              - has: { field: name, regex: "^condition$" }
+              - has: { field: value, kind: "false" }
+  strict-and-run:
+    kind: call
+    all:
+      - has:
+          field: arguments
+          has:
+            kind: keyword_argument
+            all:
+              - has: { field: name, regex: "^strict$" }
+              - has: { field: value, kind: "true" }
+      - not:
+          has:
             field: arguments
             has:
               kind: keyword_argument
               all:
                 - has: { field: name, regex: "^run$" }
                 - has: { field: value, kind: "false" }
-    - all:
-        - kind: call
-        - has: { field: function, pattern: $CALL, matches: unittest-skip-if }
-        - has:
-            field: arguments
-            any:
-              - has: { nthChild: 1, kind: "true" }
-              - has:
-                  kind: keyword_argument
-                  all:
-                    - has: { field: name, regex: "^condition$" }
-                    - has: { field: value, kind: "true" }
-    - all:
-        - kind: call
-        - has: { field: function, pattern: $CALL, matches: unittest-skip-unless }
-        - has:
-            field: arguments
-            any:
-              - has: { nthChild: 1, kind: "false" }
-              - has:
-                  kind: keyword_argument
-                  all:
-                    - has: { field: name, regex: "^condition$" }
-                    - has: { field: value, kind: "false" }
-    - all:
+  unconditional:
+    not:
+      inside:
+        kind: if_statement
+        not:
+          has: { field: condition, kind: "true" }
+        stopBy:
+          any:
+            - kind: function_definition
+            - kind: lambda
+rule:
+  any:
+    - pattern: $CALL
+      any:
         - all:
-            - kind: call
-            - has: { field: function, pattern: $CALL, matches: skip-now }
+            - matches: mark
+            - has: { field: attribute, regex: "^skip$" }
+        - matches: python/unittest-skip
+    - pattern: $CALL
+      all:
+        - matches: mark
+        - has: { field: attribute, regex: "^xfail$" }
         - not:
-            inside:
-              kind: if_statement
-              not:
-                has: { field: condition, kind: "true" }
-              stopBy:
-                any:
-                  - kind: function_definition
-                  - kind: lambda
-    - all:
-        - kind: raise_statement
+            inside: { matches: strict-and-run }
+    - kind: call
+      all:
+        - has:
+            field: function
+            pattern: $CALL
+            any:
+              - all:
+                  - matches: mark
+                  - has: { field: attribute, regex: "^skipif$" }
+              - matches: python/unittest-skip-if
+        - matches: first-argument-true
+    - kind: call
+      all:
+        - has: { field: function, pattern: $CALL, matches: python/unittest-skip-unless }
+        - matches: first-argument-false
+    - kind: call
+      all:
+        - has:
+            field: function
+            pattern: $CALL
+            any:
+              - matches: python/pytest-skip
+              - kind: attribute
+                has: { field: attribute, regex: "^skipTest$" }
+        - matches: unconditional
+    - kind: raise_statement
+      all:
         - has:
             any:
               - pattern: $CALL
-                matches: skip-test-error
+                matches: python/unittest-skip-test
               - kind: call
-                has: { field: function, pattern: $CALL, matches: skip-test-error }
-        - not:
-            inside:
-              kind: if_statement
-              not:
-                has: { field: condition, kind: "true" }
-              stopBy:
-                any:
-                  - kind: function_definition
-                  - kind: lambda
+                has: { field: function, pattern: $CALL, matches: python/unittest-skip-test }
+        - matches: unconditional
 ---
 id: python/no-flake-workarounds/retried
 language: python
@@ -443,162 +114,11 @@ severity: warning
 message: >-
   `$KEY` runs a failing test again until it passes. Fix: find what differs between a passing and
   a failing run (shared state, order, time, a port) and remove it; then delete `$KEY`.
-utils:
-  pytest:
-    any:
-      - all:
-          - kind: identifier
-          - regex: "^pytest$"
-      - all:
-          - kind: identifier
-          - pattern: $PYTEST_ALIAS
-          - inside:
-              kind: module
-              stopBy: end
-              has:
-                stopBy: end
-                kind: aliased_import
-                all:
-                  - inside: { kind: import_statement }
-                  - has: { field: name, regex: "^pytest$" }
-                  - has: { field: alias, pattern: $PYTEST_ALIAS }
-  unittest:
-    any:
-      - all:
-          - kind: identifier
-          - regex: "^unittest$"
-      - all:
-          - kind: identifier
-          - pattern: $UNITTEST_ALIAS
-          - inside:
-              kind: module
-              stopBy: end
-              has:
-                stopBy: end
-                kind: aliased_import
-                all:
-                  - inside: { kind: import_statement }
-                  - has: { field: name, regex: "^unittest$" }
-                  - has: { field: alias, pattern: $UNITTEST_ALIAS }
-  mark:
-    any:
-      - all:
-          - kind: attribute
-          - has: { field: object, matches: pytest }
-          - has: { field: attribute, regex: "^mark$" }
-      - all:
-          - kind: identifier
-          - not:
-              any:
-                - inside: { kind: import_from_statement, stopBy: end }
-                - inside: { kind: import_statement, stopBy: end }
-                - inside: { kind: attribute, field: attribute }
-                - inside: { kind: keyword_argument, field: name }
-          - any:
-              - all:
-                  - pattern: $MARK_NAME
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^pytest$" }
-                          - any:
-                              - has:
-                                  {
-                                    kind: dotted_name,
-                                    not: { nthChild: 1 },
-                                    regex: "^mark$",
-                                    pattern: $MARK_NAME,
-                                  }
-                              - has:
-                                  kind: aliased_import
-                                  all:
-                                    - has: { field: name, regex: "^mark$" }
-                                    - has: { field: alias, pattern: $MARK_NAME }
-              - all:
-                  - regex: "^mark$"
-                  - inside:
-                      kind: module
-                      stopBy: end
-                      has:
-                        stopBy: end
-                        kind: import_from_statement
-                        all:
-                          - has: { field: module_name, regex: "^pytest$" }
-                          - has: { kind: wildcard_import }
-  flaky-package:
-    any:
-      - all:
-          - kind: identifier
-          - regex: "^flaky$"
-      - all:
-          - kind: identifier
-          - pattern: $FLAKY_ALIAS
-          - inside:
-              kind: module
-              stopBy: end
-              has:
-                stopBy: end
-                kind: aliased_import
-                all:
-                  - inside: { kind: import_statement }
-                  - has: { field: name, regex: "^flaky$" }
-                  - has: { field: alias, pattern: $FLAKY_ALIAS }
 rule:
-  all:
-    - pattern: $KEY
-    - any:
-        - all:
-            - kind: attribute
-            - has: { field: object, matches: mark }
-            - has: { field: attribute, regex: "^flaky$" }
-        - all:
-            - kind: attribute
-            - has: { field: object, matches: flaky-package }
-            - has: { field: attribute, regex: "^flaky$" }
-        - all:
-            - kind: identifier
-            - not:
-                any:
-                  - inside: { kind: import_from_statement, stopBy: end }
-                  - inside: { kind: import_statement, stopBy: end }
-                  - inside: { kind: attribute, field: attribute }
-                  - inside: { kind: keyword_argument, field: name }
-            - any:
-                - all:
-                    - pattern: $FLAKY_NAME
-                    - inside:
-                        kind: module
-                        stopBy: end
-                        has:
-                          stopBy: end
-                          kind: import_from_statement
-                          all:
-                            - has: { field: module_name, regex: "^flaky$" }
-                            - any:
-                                - has:
-                                    {
-                                      kind: dotted_name,
-                                      not: { nthChild: 1 },
-                                      regex: "^flaky$",
-                                      pattern: $FLAKY_NAME,
-                                    }
-                                - has:
-                                    kind: aliased_import
-                                    all:
-                                      - has: { field: name, regex: "^flaky$" }
-                                      - has: { field: alias, pattern: $FLAKY_NAME }
-                - all:
-                    - regex: "^flaky$"
-                    - inside:
-                        kind: module
-                        stopBy: end
-                        has:
-                          stopBy: end
-                          kind: import_from_statement
-                          all:
-                            - has: { field: module_name, regex: "^flaky$" }
-                            - has: { kind: wildcard_import }
+  pattern: $KEY
+  any:
+    - kind: attribute
+      all:
+        - has: { field: object, matches: python/pytest-mark }
+        - has: { field: attribute, regex: "^flaky$" }
+    - matches: python/flaky

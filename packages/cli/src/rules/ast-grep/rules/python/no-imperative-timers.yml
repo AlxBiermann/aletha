@@ -5,118 +5,15 @@ message: >-
   `$CALLEE` waits for a guessed duration. Fix: wait on the event, future or condition that signals
   completion (`threading.Event.wait`, `asyncio.Event.wait`, `await` the task); for a deadline, pass
   a timeout to the call that waits (`event.wait(timeout)`, `asyncio.wait_for(…, timeout)`).
-utils:
-  time-sleep:
-    any:
-      - pattern: time.sleep
-      - all:
-          - pattern: $ALIAS.sleep
-          - inside:
-              kind: module
-              stopBy: end
-              has:
-                stopBy: end
-                kind: aliased_import
-                all:
-                  - inside: { kind: import_statement }
-                  - has: { field: name, regex: "^time$" }
-                  - has: { field: alias, pattern: $ALIAS }
-      - all:
-          - kind: identifier
-          - pattern: $NAME
-          - inside:
-              kind: module
-              stopBy: end
-              has:
-                stopBy: end
-                kind: import_from_statement
-                all:
-                  - has: { field: module_name, regex: "^time$" }
-                  - any:
-                      - has:
-                          {
-                            kind: dotted_name,
-                            not: { nthChild: 1 },
-                            regex: "^sleep$",
-                            pattern: $NAME,
-                          }
-                      - has:
-                          kind: aliased_import
-                          all:
-                            - has: { field: name, regex: "^sleep$" }
-                            - has: { field: alias, pattern: $NAME }
-      - all:
-          - kind: identifier
-          - regex: "^sleep$"
-          - inside:
-              kind: module
-              stopBy: end
-              has:
-                stopBy: end
-                kind: import_from_statement
-                all:
-                  - has: { field: module_name, regex: "^time$" }
-                  - has: { kind: wildcard_import }
-  asyncio-sleep:
-    any:
-      - pattern: asyncio.sleep
-      - all:
-          - pattern: $ALIAS.sleep
-          - inside:
-              kind: module
-              stopBy: end
-              has:
-                stopBy: end
-                kind: aliased_import
-                all:
-                  - inside: { kind: import_statement }
-                  - has: { field: name, regex: "^asyncio$" }
-                  - has: { field: alias, pattern: $ALIAS }
-      - all:
-          - kind: identifier
-          - pattern: $NAME
-          - inside:
-              kind: module
-              stopBy: end
-              has:
-                stopBy: end
-                kind: import_from_statement
-                all:
-                  - has: { field: module_name, regex: "^asyncio$" }
-                  - any:
-                      - has:
-                          {
-                            kind: dotted_name,
-                            not: { nthChild: 1 },
-                            regex: "^sleep$",
-                            pattern: $NAME,
-                          }
-                      - has:
-                          kind: aliased_import
-                          all:
-                            - has: { field: name, regex: "^sleep$" }
-                            - has: { field: alias, pattern: $NAME }
-      - all:
-          - kind: identifier
-          - regex: "^sleep$"
-          - inside:
-              kind: module
-              stopBy: end
-              has:
-                stopBy: end
-                kind: import_from_statement
-                all:
-                  - has: { field: module_name, regex: "^asyncio$" }
-                  - has: { kind: wildcard_import }
 rule:
   kind: call
   has:
     field: function
     pattern: $CALLEE
     any:
-      - matches: time-sleep
+      - matches: python/time-sleep
       - all:
-          - matches: asyncio-sleep
+          - matches: python/async-sleep
           - not:
               inside:
                 pattern: $CALLEE(0)

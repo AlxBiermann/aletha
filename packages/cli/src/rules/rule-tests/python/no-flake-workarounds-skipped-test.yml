@@ -49,12 +49,13 @@ valid:
     numpy = pytest.importorskip("numpy")
   - |
     import pytest
-    @pytest.mark.xfail(strict=True)
+    @pytest.mark.xfail(strict=True, reason="known bug")
     def test_a(): pass
   - |
     import pytest
-    @pytest.mark.xfail(run=True, reason="known bug")
-    def test_a(): pass
+    def test_a():
+        if sys.version_info < (3, 12):
+            pytest.xfail("needs 3.12")
   - |
     import pytest
     @pytest.mark.parametrize("a", [1])
@@ -97,6 +98,26 @@ invalid:
     import pytest
     @pytest.mark.xfail(run=False, reason="hangs")
     def test_a(): pass
+  - |
+    import pytest
+    @pytest.mark.xfail(strict=True, run=False)
+    def test_a(): pass
+  - |
+    import pytest
+    @pytest.mark.xfail
+    def test_a(): pass
+  - |
+    import pytest
+    @pytest.mark.xfail(run=True, reason="known bug")
+    def test_a(): pass
+  - |
+    from pytest import mark
+    @mark.xfail(strict=False)
+    def test_a(): pass
+  - |
+    import pytest
+    def test_a():
+        pytest.xfail("later")
   - |
     import pytest
     @pytest.mark.skipif(True, reason="off")
@@ -162,3 +183,7 @@ invalid:
     from unittest import SkipTest
     def test_a():
         raise SkipTest
+  - |
+    from pytest import xfail
+    def test_a():
+        xfail("later")

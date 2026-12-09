@@ -11,7 +11,16 @@ numpy = pytest.importorskip("numpy")
 
 
 async def yield_to_the_loop():
+    """A function docstring."""
     await asyncio.sleep(0)
+
+
+class Suite(unittest.TestCase):
+    """A class docstring."""
+
+    @unittest.skipIf(sys.platform == "win32", "posix only")
+    def test_posix_only(self):
+        assert True
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="posix only")

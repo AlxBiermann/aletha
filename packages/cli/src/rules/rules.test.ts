@@ -88,13 +88,14 @@ describe("ast-grep rules for Python", () => {
   });
 
   it("has a rule test for every rule", () => {
-    expect(ids(RULES)).toEqual([
+    const ruleIds = ids(join(RULES, "rules"));
+    expect(ruleIds).toEqual([
       "python/no-comments",
       "python/no-flake-workarounds/retried",
       "python/no-flake-workarounds/skipped",
       "python/no-imperative-timers",
     ]);
-    expect(ids(RULE_TESTS)).toEqual(ids(RULES));
+    expect(ids(RULE_TESTS)).toEqual(ruleIds);
   });
 
   it("writes SARIF the ratchet reads", () => {
@@ -103,8 +104,8 @@ describe("ast-grep rules for Python", () => {
     );
     expect(found).toEqual({
       "comments.py": Array<string>(3).fill(COMMENTS),
-      "timers.py": Array<string>(4).fill(TIMERS),
-      "test_skipped.py": Array<string>(7).fill(SKIPPED),
+      "timers.py": Array<string>(5).fill(TIMERS),
+      "test_skipped.py": Array<string>(8).fill(SKIPPED),
       "test_retried.py": Array<string>(2).fill(RETRIED),
     });
     expect(scan(CONFIG, "allowed.py")).toEqual([]);
