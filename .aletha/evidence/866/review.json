@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 866,
+  "reviewer": "omp task Review866",
+  "changedHash": "e813651896eb5edba814f24ab66bb9f85c948a38af8ab9b55b494c6f81c69d46",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/gate/run-record.ts",
+      "line": 44,
+      "summary": "`branchOf` runs `git symbolic-ref` with the caller's full environment. Git sets `GIT_DIR` for every hook (absolute, `…/.git/worktrees/<wt>`, when pushing from a worktree), so under a pre-push hook with `--root <other tree>` the lookup reads the pushing repo's branch, not the judged tree's. Repro: judged tree J is on `bot/7-probe`, caller C is on `bot/9-other`, and `GIT_DIR=C/.git aletha gate run --record pre-push --root J` wrote `J/.aletha/evidence/9/rounds.jsonl`. Fix: pass `gitEnv(env)` from `@aletha/core` (#784), as `judgedHead` in `run-result.ts` already does for this case and as `fingerprint.ts`, `start.ts` and `ratchet` do.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run-record.test.ts",
+      "line": 15,
+      "summary": "`ENV` strips every inherited `GIT_*` variable, so no test runs the hook case. Add a test that sets `GIT_DIR` (and `GIT_WORK_TREE`) to another repo on a different ticket branch, runs `--record pre-push --root <judged tree>`, and asserts that only the judged tree's own ticket gets the line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/866/summary.md",
+      "line": 25,
+      "summary": "Under 'Risks and deviations', the summary defends using the caller's environment by pointing to `aletha hook stop`. The stop hook runs from the agent harness, not from git, while `--record pre-push` is meant to run in a git hook, where `GIT_DIR` is always set. Remove this bullet once `gitEnv` is used, and do not claim the judged tree decides the ticket until then.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/gate-run.mjs",
+      "line": 1052,
+      "summary": "The feature map (`features/gate-run.md`) claims cases that `driveRecord` never drives: a branch that is no ticket branch, a detached HEAD, `--record` with `--edited`, an invalid policy, a git failure and a write error. Add a driver case for each, or narrow the map to what the driver asserts (checklist 10).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/gate-run.mjs",
+      "line": 1079,
+      "summary": "The `--record later` case runs in the fixture copy without `--root record`. Even an accepted run there could not write to `record/`, so the closing 'refused and unrecorded runs added nothing' check would pass whether or not the refusal works. Run it with `--root record` so the check means something.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run-record.ts",
+      "line": 105,
+      "summary": "`recordedRun` works out the judged tree again with `resolve(flags.root ?? \".\")`, copying `judgedTree` in `run.ts`. Use the tree `runGate` resolved (return it in its result) so the two cannot drift.",
+      "resolution": "wontfix: returning the tree from runGate adds a key to GateRunResult and breaks ~25 whole-result assertions outside Scope; importing judgedTree would make run.ts and run-record.ts import each other; both resolve the same path against the same cwd after runGate succeeded (reviewer accepted in round 2)"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/gate-run.mjs",
+      "line": null,
+      "summary": "In driveRecordNone the 'invalid policy' and 'bundle that cannot be written' cases use expectRun with only a prefix in `includes`, so their labels' 'one stderr line' is not asserted (a doubled note would pass); assert the output ends right after the single note line (e.g. a regex `^…: [^\\n]+\\n$` on the tail).",
+      "resolution": "fixed"
+    }
+  ]
+}

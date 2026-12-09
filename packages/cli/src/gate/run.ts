@@ -17,6 +17,7 @@ import { listChangedFiles } from "./run-changed.ts";
 import { GateRefusal, readGateConfigFile } from "./run-config.ts";
 import { editChecks, editedFiles, refuseEdited } from "./run-edited.ts";
 import { executeCheck, fixTimedOut, notRun } from "./run-exec.ts";
+import { recordedRun } from "./run-record.ts";
 import { renderReport } from "./run-report.ts";
 import type { TimedResult } from "./run-report.ts";
 import { judgedHead, openResults, writeResults } from "./run-result.ts";
@@ -395,6 +396,7 @@ interface RunFlags {
   readonly durations?: true | undefined;
   readonly fix?: true | undefined;
   readonly results?: string | undefined;
+  readonly record?: string | undefined;
 }
 
 /** `--budget` as seconds; refuses, quoting the flag as given, anything but digits for 1 or more. */
@@ -447,9 +449,12 @@ async function runCommand(flags: RunFlags): Promise<number> {
   try {
     // Before the flags are read: a run refused for a bad --phase or --budget leaves no file either.
     openResults(flags.results, process.cwd(), flags.config);
-    const { report, green, fixes } = await runGate(flags.config, optionsOf(flags));
+    const { report, green, fixes, note } = await recordedRun(flags, () =>
+      runGate(flags.config, optionsOf(flags)),
+    );
     if (fixes === 0) console.error(NO_FIXES);
     console.log(report);
+    process.stderr.write(note);
     return green ? 0 : 1;
   } catch (error) {
     if (!(error instanceof GateRefusal)) throw error;
@@ -461,7 +466,7 @@ async function runCommand(flags: RunFlags): Promise<number> {
 /**
  * Adds `aletha gate run [--config <path>] [--root <dir>] [--only a,b] [--phase static|exec]
  * [--changed [--base <ref>]] [--edited <path…>] [--budget <s>] [--durations] [--fix]
- * [--results <file>]`.
+ * [--results <file>] [--record pre-push]`.
  */
 export function addRunCommand(gate: Command): void {
   gate
@@ -495,6 +500,10 @@ export function addRunCommand(gate: Command): void {
     .option(
       "--results <file>",
       `also write the result as JSON: each check, and a conclusion for each of the groups ${GATE_GROUPS.join(", ")}`,
+    )
+    .option(
+      "--record <source>",
+      "on a red run in a ticket branch, add a line to the ticket's rounds.jsonl: pre-push",
     )
     .action(async (flags: RunFlags) => {
       process.exitCode = await runCommand(flags);
