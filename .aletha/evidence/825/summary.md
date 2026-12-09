@@ -55,8 +55,8 @@ none
   JavaScript and TypeScript only, as the ticket says.
 - The vendored bundle `tools/vendor/eslint-plugin.mjs` does not have the preset yet. The next
   routine promote adds it, and with it the bundle fixture config and the `PRESETS` entry the
-  `eslint-plugin-bundle` drive needs. Until then that drive fails for the new preset, as the
-  ticket expected.
+  `eslint-plugin-bundle` drive needs (ticket #892, for `angular` and `vue`). Until then that
+  drive fails for the new preset, as the ticket expected.
 
 ## Untested until merge
 
