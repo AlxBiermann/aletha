@@ -1328,7 +1328,7 @@ created: .aletha/installed.json
 hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex
 init: 9 created, 0 updated, 0 kept
 next:
-1. Install ruff as a dev dependency (`uv add --dev ruff`) (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
+1. Install ruff with `uv add --dev ruff` (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
    rm -rf .aletha/.cache/ratchet-ruff && mkdir -p .aletha/.cache/ratchet-ruff && ( uv run --no-sync ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file .aletha/.cache/ratchet-ruff/ruff.sarif --exit-zero . ) && node <BIN> ratchet update --init --sarif .aletha/.cache/ratchet-ruff/*.sarif
 2. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
    node <BIN> verify lint .agents/skills/verify-<app> --require-verified
@@ -1344,6 +1344,8 @@ ok
 ## .aletha/ratchet/ruff.toml
 # Written by aletha init: the ratchet's thresholds for ruff. max-statements stands for 60 lines
 # per function (ruff counts statements); ruff has no rule for the 400 lines per file.
+respect-gitignore = false
+
 [lint]
 select = ["C901", "PLR0913", "PLR0915", "PLR1702"]
 preview = true
@@ -1363,8 +1365,8 @@ ratchet (static)
 ok
 
 ## uv root: the ratchet row
-rm -rf .aletha/.cache/ratchet-ruff && mkdir -p .aletha/.cache/ratchet-ruff && ( uv run --no-sync ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file .aletha/.cache/ratchet-ruff/ruff.sarif --exit-zero . ) && node <BIN> ratchet check --sarif .aletha/.cache/ratchet-ruff/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed eslint.config.ratchet.mjs package.json pnpm-lock.yaml package-lock.json npm-shrinkwrap.json yarn.lock bun.lock bun.lockb .aletha/ratchet pyproject.toml uv.lock
-ok: the row runs ruff into its folder and judges its log, no edit
+rm -rf .aletha/.cache/ratchet-ruff && mkdir -p .aletha/.cache/ratchet-ruff && ( uv run --no-sync ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file .aletha/.cache/ratchet-ruff/ruff.sarif --exit-zero . ) && node <BIN> ratchet check --sarif .aletha/.cache/ratchet-ruff/*.sarif --base refs/remotes/origin/main --admit-new-rules-if-changed .aletha/ratchet pyproject.toml uv.lock
+ok: the row runs ruff into its folder, judges its log, admits on ruff's paths, names its install, no edit
 
 ## uv root: .aletha/installed.json
 inputs: {"cli":"node <BIN>","harnesses":["codex"],"repo":"acme/app"}
@@ -1393,7 +1395,7 @@ kept: .aletha/installed.json
 hooks: codex: stop hook in .codex/hooks.json; per-edit feedback is not wired for codex
 init: 0 created, 0 updated, 9 kept
 next:
-1. Install ruff as a dev dependency (`uv add --dev ruff`) (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
+1. Install ruff with `uv add --dev ruff` (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
    rm -rf .aletha/.cache/ratchet-ruff && mkdir -p .aletha/.cache/ratchet-ruff && ( uv run --no-sync ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file .aletha/.cache/ratchet-ruff/ruff.sarif --exit-zero . ) && node <BIN> ratchet update --init --sarif .aletha/.cache/ratchet-ruff/*.sarif
 2. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
    node <BIN> verify lint .agents/skills/verify-<app> --require-verified
@@ -1423,7 +1425,7 @@ created: .gitignore
 created: .aletha/installed.json
 init: 9 created, 0 updated, 0 kept
 next:
-1. Install eslint, eslint-plugin-aletha as dev dependencies and ruff as a dev dependency (`uv add --dev ruff`) (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
+1. Install eslint, eslint-plugin-aletha as dev dependencies and ruff with `uv add --dev ruff` (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
    mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { npx eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ "$?" -eq 1 ]; } && rm -rf .aletha/.cache/ratchet-ruff && mkdir -p .aletha/.cache/ratchet-ruff && ( uv run --no-sync ruff check --config .aletha/ratchet/ruff.toml --ignore-noqa --output-format sarif --output-file .aletha/.cache/ratchet-ruff/ruff.sarif --exit-zero . ) && node <BIN> ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json --sarif .aletha/.cache/ratchet-ruff/*.sarif
 2. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
    node <BIN> verify lint .agents/skills/verify-<app> --require-verified
