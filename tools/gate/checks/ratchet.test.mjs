@@ -134,15 +134,27 @@ describe("ratchet (Stage 1, promoted bundle)", () => {
     expect(result.output).toContain(`${path}: complexity 1 > 0 allowed\n`);
   });
 
-  it("gives vitest's test files no thresholds and does not judge tools/vendor/", () => {
+  it("gives vitest's test files max-lines 600 and no other threshold, and does not judge tools/vendor/", () => {
+    const lines = (n) =>
+      Array.from({ length: n }, (_, i) => `export const v${String(i)} = ${String(i)};\n`).join("");
     const files = {
       "tools/a.mjs": SIMPLE,
       "tools/a.test.mjs": COMPLEX,
       "packages/x/src/a.ts": SIMPLE,
-      "packages/x/src/a.test.ts": COMPLEX,
-      "tools/vendor/aletha.mjs": COMPLEX,
+      "packages/x/src/a.test.ts": `${lines(600)}// not counted\n\n`,
+      "tools/vendor/aletha.mjs": `${COMPLEX}${lines(700)}`,
     };
-    expect(check(judged({ files }))).toEqual({ status: "pass" });
+    const root = judged({ files });
+    expect(check(root)).toEqual({ status: "pass" });
+    // COMPLEX holds 15 counted lines: 15 + 586 = 601.
+    write(root, "tools/a.test.mjs", `${COMPLEX}${lines(586)}`);
+    write(root, "packages/x/src/a.test.ts", lines(601));
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain("tools/a.test.mjs: max-lines 1 > 0 allowed\n");
+    expect(result.output).toContain("packages/x/src/a.test.ts: max-lines 1 > 0 allowed\n");
+    expect(result.output).not.toContain("complexity");
+    expect(result.output).not.toContain("tools/vendor/");
   });
 
   it.each([

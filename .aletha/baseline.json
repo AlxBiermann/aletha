@@ -1,6 +1,9 @@
 {
   "schema": 2,
   "counts": {
+    "packages/cli/src/correct/correct.test.ts": {
+      "max-lines": 1
+    },
     "packages/cli/src/correct/correct.ts": {
       "aletha/no-swallowed-catch": 2
     },
@@ -12,6 +15,9 @@
     },
     "packages/cli/src/correct/propose-run.ts": {
       "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/correct/propose.test.ts": {
+      "max-lines": 1
     },
     "packages/cli/src/evidence/args.ts": {
       "complexity": 1
@@ -37,6 +43,9 @@
     "packages/cli/src/gate/run-result.ts": {
       "aletha/no-swallowed-catch": 1
     },
+    "packages/cli/src/gate/run.test.ts": {
+      "max-lines": 1
+    },
     "packages/cli/src/github/client.ts": {
       "aletha/no-swallowed-catch": 2
     },
@@ -45,6 +54,9 @@
     },
     "packages/cli/src/hook/edit.ts": {
       "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/hook/hook.test.ts": {
+      "max-lines": 1
     },
     "packages/cli/src/hook/index.ts": {
       "aletha/no-swallowed-catch": 1
@@ -64,8 +76,17 @@
     "packages/cli/src/init/setup/files.ts": {
       "aletha/no-swallowed-catch": 1
     },
+    "packages/cli/src/init/setup/run.test.ts": {
+      "max-lines": 1
+    },
+    "packages/cli/src/metrics/fetch.test.ts": {
+      "max-lines": 1
+    },
     "packages/cli/src/metrics/jobs.ts": {
       "aletha/no-swallowed-catch": 1
+    },
+    "packages/cli/src/ratchet/ratchet.test.ts": {
+      "max-lines": 1
     },
     "packages/cli/src/ratchet/ratchet.ts": {
       "aletha/no-swallowed-catch": 1,
@@ -142,8 +163,14 @@
     "packages/core/src/feature-map.ts": {
       "complexity": 1
     },
+    "packages/core/src/gate-config.test.ts": {
+      "max-lines": 1
+    },
     "packages/core/src/github-snapshot-api.ts": {
       "aletha/no-swallowed-catch": 1
+    },
+    "packages/core/src/init-hooks.test.ts": {
+      "max-lines": 1
     },
     "packages/core/src/init-hooks.ts": {
       "aletha/no-swallowed-catch": 2
@@ -153,6 +180,9 @@
     },
     "packages/core/src/policy-paths.ts": {
       "complexity": 1
+    },
+    "packages/core/src/repo-signals.test.ts": {
+      "max-lines": 1
     },
     "packages/core/src/sarif.ts": {
       "aletha/no-swallowed-catch": 2
@@ -172,15 +202,24 @@
     "tools/ci/metrics-fetch.mjs": {
       "aletha/no-swallowed-catch": 1
     },
+    "tools/evidence.test.mjs": {
+      "max-lines": 1
+    },
     "tools/gate/checks/agents-md.mjs": {
       "complexity": 1
     },
     "tools/gate/checks/protected-paths.mjs": {
       "max-depth": 1
     },
+    "tools/gate/gate-json.test.mjs": {
+      "max-lines": 1
+    },
     "tools/hooks/command-guard.mjs": {
       "complexity": 1,
       "max-depth": 1,
+      "max-lines": 1
+    },
+    "tools/hooks/command-guard.test.mjs": {
       "max-lines": 1
     },
     "tools/hooks/edit.mjs": {
@@ -194,6 +233,9 @@
     },
     "tools/identity/agent-session.mjs": {
       "aletha/no-swallowed-catch": 2
+    },
+    "tools/identity/agent-session.test.mjs": {
+      "max-lines": 1
     },
     "tools/identity/app-token.mjs": {
       "aletha/no-swallowed-catch": 2
@@ -225,11 +267,17 @@
     "tools/review.mjs": {
       "complexity": 2
     },
+    "tools/setup/github.test.mjs": {
+      "max-lines": 1
+    },
     "tools/ticket/body.mjs": {
       "complexity": 2
     },
     "tools/ticket/checks.mjs": {
       "aletha/no-swallowed-catch": 1
+    },
+    "tools/ticket/commands/scenarios.test.mjs": {
+      "max-lines": 1
     },
     "tools/ticket/commands/ship-merge.mjs": {
       "aletha/no-swallowed-catch": 1
@@ -241,19 +289,49 @@
       "aletha/no-swallowed-catch": 1,
       "max-depth": 1
     },
+    "tools/ticket/identity.test.mjs": {
+      "max-lines": 1
+    },
+    "tools/ticket/keep-current-run.test.mjs": {
+      "max-lines": 1
+    },
     "tools/ticket/keep-current.mjs": {
       "aletha/no-swallowed-catch": 2
+    },
+    "tools/ticket/summary.test.mjs": {
+      "max-lines": 1
     },
     "tools/ticket/tracker/github-project.mjs": {
       "aletha/no-swallowed-catch": 1
     }
   },
   "values": {
+    "packages/cli/src/correct/correct.test.ts": {
+      "max-lines": [1106]
+    },
+    "packages/cli/src/correct/propose.test.ts": {
+      "max-lines": [706]
+    },
     "packages/cli/src/evidence/args.ts": {
       "complexity": [18]
     },
     "packages/cli/src/gate/protected-paths.ts": {
       "complexity": [12]
+    },
+    "packages/cli/src/gate/run.test.ts": {
+      "max-lines": [1420]
+    },
+    "packages/cli/src/hook/hook.test.ts": {
+      "max-lines": [809]
+    },
+    "packages/cli/src/init/setup/run.test.ts": {
+      "max-lines": [958]
+    },
+    "packages/cli/src/metrics/fetch.test.ts": {
+      "max-lines": [722]
+    },
+    "packages/cli/src/ratchet/ratchet.test.ts": {
+      "max-lines": [1245]
     },
     "packages/cli/src/ratchet/ratchet.ts": {
       "complexity": [11]
@@ -268,8 +346,20 @@
     "packages/core/src/feature-map.ts": {
       "complexity": [15]
     },
+    "packages/core/src/gate-config.test.ts": {
+      "max-lines": [674]
+    },
+    "packages/core/src/init-hooks.test.ts": {
+      "max-lines": [611]
+    },
     "packages/core/src/policy-paths.ts": {
       "complexity": [11]
+    },
+    "packages/core/src/repo-signals.test.ts": {
+      "max-lines": [787]
+    },
+    "tools/evidence.test.mjs": {
+      "max-lines": [764]
     },
     "tools/gate/checks/agents-md.mjs": {
       "complexity": [17]
@@ -277,10 +367,19 @@
     "tools/gate/checks/protected-paths.mjs": {
       "max-depth": [4]
     },
+    "tools/gate/gate-json.test.mjs": {
+      "max-lines": [624]
+    },
     "tools/hooks/command-guard.mjs": {
       "complexity": [13],
       "max-depth": [4],
       "max-lines": [436]
+    },
+    "tools/hooks/command-guard.test.mjs": {
+      "max-lines": [750]
+    },
+    "tools/identity/agent-session.test.mjs": {
+      "max-lines": [672]
     },
     "tools/lib/evidence-bundle.mjs": {
       "complexity": [16, 11]
@@ -294,11 +393,26 @@
     "tools/review.mjs": {
       "complexity": [13, 12]
     },
+    "tools/setup/github.test.mjs": {
+      "max-lines": [925]
+    },
     "tools/ticket/body.mjs": {
       "complexity": [18, 12]
     },
+    "tools/ticket/commands/scenarios.test.mjs": {
+      "max-lines": [857]
+    },
     "tools/ticket/github.mjs": {
       "max-depth": [4]
+    },
+    "tools/ticket/identity.test.mjs": {
+      "max-lines": [678]
+    },
+    "tools/ticket/keep-current-run.test.mjs": {
+      "max-lines": [882]
+    },
+    "tools/ticket/summary.test.mjs": {
+      "max-lines": [697]
     }
   },
   "cleared": [
