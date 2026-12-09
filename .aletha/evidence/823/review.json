@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 823,
+  "reviewer": "omp task Review823",
+  "changedHash": "452c86c6b4c1c52b95ccc1be372f31d3dfb3754402bc5de13fae7ce6aa5b531c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "docs/architecture/init-gate.md",
+      "line": 125,
+      "summary": "Tracked Go packages under `_`-prefixed or `testdata/` folders build into the binary when imported, but `./...` never lints them (verified: cmd/app importing example.com/rv/_hid and example.com/rv/testdata/td builds, and neither 5-parameter function was reported), so moving code there drops its findings with nothing counted, and the docs state this only as Go behaviour; analyse the main module's packages that `go list -deps ./...` reaches instead of bare `./...` (checking golangci-lint accepts them), or at least list it under 'Limits of the Go row' and in summary.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 134,
+      "summary": "godox misses two suppressions that are cheap to count: a generated-code header inside a block comment (`/*\\n// Code generated x. DO NOT EDIT.\\n*/`) hides the file from revive with no finding and is not documented, and `///nolint:…` is documented as uncountable; adding the keywords \"// Code generated\" and \"/nolint\" made godox report both (verified with v2.15.0), so add them and update the fixture .golangci.yml, the tests and init-gate.md:133.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 133,
+      "summary": "Editing an existing `//nolint:<linter>` to name more linters, or moving it onto a function declaration where it covers the whole body, hides findings while the godox count stays the same (verified: one `//nolint:funlen,errcheck` above a func hid both errcheck findings for one godox count); list this under 'Limits of the Go row' and in summary.md's risks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/lint-preset-rows.ts",
+      "line": 91,
+      "summary": "The exclusion `(^|/)(build|out|dist|coverage|…)/` at any depth drops findings in tracked Go packages such as `internal/build` or `pkg/out` (verified: a finding in pkg/build/x.go was dropped), and Go tooling writes no .go files there, so the 'local untracked build/' reason does not hold for Go; name this in the Limits, or anchor the folders at the root for the Go row.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/init.mjs",
+      "line": 940,
+      "summary": "The init map claims `version: \"2\"`, `nolintlint` with `require-specific` and the ESLint-ignored folders excluded, but GOLANGCI_SETTINGS asserts none of them, and no case covers a go.work-only root; add `version: \"2\"`, `require-specific: true` and the two `paths` lines to GOLANGCI_SETTINGS (checklist item 10).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init-gate.md",
+      "line": 122,
+      "summary": "When the shell's logical cwd goes through a symlink (PWD=/tmp/x on macOS), `relative-path-mode: wd` writes `../../../tmp/x/a.go` and `aletha ratchet` refuses the log ('file(s) outside the working directory'), which fails closed but is surprising; mention it among the limits.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/823/summary.md",
+      "line": null,
+      "summary": "The judge's setup-go runs with `cache: false`, so every static judge run builds golangci-lint from source (about 50 s wall and 3 CPU-minutes locally on a cold cache); name this cost under 'Untested until merge'.",
+      "resolution": "fixed"
+    }
+  ]
+}
