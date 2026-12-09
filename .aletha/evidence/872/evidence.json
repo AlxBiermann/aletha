@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "issue": 872,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every forbidden command is still denied and every allowed one still passes",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs -t checkCommand",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P1.txt",
+      "sourceHash": "8cb3d2ee395a3c65691467853e8fda21d8dfd513a4c6e941eec5a936648b1602",
+      "changeHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367"
+    },
+    {
+      "id": "P2",
+      "claim": "Comment reads through gh, curl and wget are still denied, comment-free calls still pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs -t comment",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P2.txt",
+      "sourceHash": "8cb3d2ee395a3c65691467853e8fda21d8dfd513a4c6e941eec5a936648b1602",
+      "changeHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367"
+    },
+    {
+      "id": "P3",
+      "claim": "The hook still denies handing out the token through the CLI",
+      "command": "sh -c 'echo \"{\\\"tool_input\\\":{\\\"command\\\":\\\"gh auth status --show-token\\\"}}\" | node tools/hooks/command-guard.mjs'",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\": ?\"deny\"[\\s\\S]*gh auth token",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P3.txt",
+      "sourceHash": "8cb3d2ee395a3c65691467853e8fda21d8dfd513a4c6e941eec5a936648b1602",
+      "changeHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367"
+    },
+    {
+      "id": "P4",
+      "claim": "The hook still denies an API merge through curl",
+      "command": "sh -c 'echo \"{\\\"tool_input\\\":{\\\"command\\\":\\\"curl -X PUT https://api.github.com/repos/o/r/pulls/1/merge\\\"}}\" | node tools/hooks/command-guard.mjs'",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\": ?\"deny\"",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P4.txt",
+      "sourceHash": "8cb3d2ee395a3c65691467853e8fda21d8dfd513a4c6e941eec5a936648b1602",
+      "changeHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367"
+    },
+    {
+      "id": "P5",
+      "claim": "The test file is unchanged",
+      "command": "git diff --exit-code origin/main -- tools/hooks/command-guard.test.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P5.txt",
+      "sourceHash": "8cb3d2ee395a3c65691467853e8fda21d8dfd513a4c6e941eec5a936648b1602",
+      "changeHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367"
+    },
+    {
+      "id": "P6",
+      "claim": "The omp extension still blocks a force-push from its copied checkout",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/omp-extension.test.mjs -t 'still blocks a force-push'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P6.txt",
+      "sourceHash": "8cb3d2ee395a3c65691467853e8fda21d8dfd513a4c6e941eec5a936648b1602",
+      "changeHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367"
+    },
+    {
+      "id": "P7",
+      "claim": "No guard module is in the baseline",
+      "command": "jq -e '[.counts, .values] | map(keys[] | select(startswith(\"tools/hooks/command-guard\"))) | length == 0' .aletha/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P7.txt",
+      "sourceHash": "8cb3d2ee395a3c65691467853e8fda21d8dfd513a4c6e941eec5a936648b1602",
+      "changeHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367"
+    },
+    {
+      "id": "P8",
+      "claim": "The recipe this change used is recorded next to the module it names",
+      "command": "grep -A4 'command-guard-gh\\.mjs' .agents/skills/work-ticket/references/refactoring.md",
+      "expectExit": 0,
+      "expectOutput": "\\*\\*Shown in:\\*\\* #[0-9]+",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P8.txt",
+      "sourceHash": "8cb3d2ee395a3c65691467853e8fda21d8dfd513a4c6e941eec5a936648b1602",
+      "changeHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367"
+    },
+    {
+      "id": "P9",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P9.txt",
+      "sourceHash": "8cb3d2ee395a3c65691467853e8fda21d8dfd513a4c6e941eec5a936648b1602",
+      "changeHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367"
+    },
+    {
+      "id": "P10",
+      "claim": "A rule that returns no known verdict still denies the gh, curl or wget call, and only undefined lets it pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard-gh.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/872/P10.txt",
+      "sourceHash": "8cb3d2ee395a3c65691467853e8fda21d8dfd513a4c6e941eec5a936648b1602",
+      "changeHash": "126a0716803f485da9c8825804472aacbf36c6a51b64ca32ead4b08a20f55367"
+    }
+  ]
+}

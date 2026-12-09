@@ -178,11 +178,6 @@
     "tools/gate/checks/protected-paths.mjs": {
       "max-depth": 1
     },
-    "tools/hooks/command-guard.mjs": {
-      "complexity": 1,
-      "max-depth": 1,
-      "max-lines": 1
-    },
     "tools/hooks/edit.mjs": {
       "aletha/no-swallowed-catch": 2
     },
@@ -277,11 +272,6 @@
     "tools/gate/checks/protected-paths.mjs": {
       "max-depth": [4]
     },
-    "tools/hooks/command-guard.mjs": {
-      "complexity": [13],
-      "max-depth": [4],
-      "max-lines": [436]
-    },
     "tools/lib/evidence-bundle.mjs": {
       "complexity": [16, 11]
     },
@@ -302,6 +292,7 @@
     }
   },
   "cleared": [
+    "max-lines",
     "max-lines-per-function",
     "max-params"
   ]
