@@ -5,7 +5,7 @@ The ticket asked that this repo's ratchet hold vitest's test files to one size t
 ## Changes
 
 - `eslint.config.ratchet.js`: the test-file entry gets `"max-lines": ["error", { max: 600, skipBlankLines: true, skipComments: true }]` next to `...aletha.configs.test.rules`; no other threshold (a `describe` callback is a function). Its comments say so.
-- `node tools/gate/checks/ratchet.mjs update` admitted what the config change adds, through the merge base's config run (`--admit-from`, #782): one `max-lines` count with its measured value in each of 19 test files of 244, the largest `packages/cli/src/gate/run.test.ts` (1,420 lines), `packages/cli/src/ratchet/ratchet.test.ts` (1,245) and `packages/cli/src/correct/correct.test.ts` (1,106). No other count or value changed.
+- `node tools/gate/checks/ratchet.mjs update` admitted what the config change adds, through the merge base's config run (`--admit-from`, #782): one `max-lines` count with its measured value in each of 20 test files of 248, the largest `packages/cli/src/gate/run.test.ts` (1,420 lines), `packages/cli/src/ratchet/ratchet.test.ts` (1,245) and `packages/cli/src/correct/correct.test.ts` (1,106). `max-lines` leaves the baseline's `cleared` list, since it has counts again (#969 had cleared it). No other count or value changed.
 - This PR is the admission, and your merge of the protected `eslint.config.ratchet.js` is the approval, as with #380 and #769.
 - The test of `tools/gate/checks/ratchet.test.mjs` that said test files get no thresholds now pins the 600 limit: 600 lines pass, 601 are red in both `.test.ts` and `.test.mjs`, a complex function in a test file stays unjudged, `tools/vendor/` stays unjudged.
 - The header comment of `tools/gate/checks/ratchet.mjs`, `docs/architecture/ratchet.md` (first bullet and "The `test` preset") and the gate paragraph of the feature map `ratchet` say the same; the map was driven again and passes.
@@ -16,8 +16,9 @@ none
 
 ## Risks and deviations
 
-- The numbers differ slightly from the ticket's, measured on `2bc4f325`: the same 19 files are above 600 on today's `main` (`42ed8bcf`), but `packages/cli/src/gate/run.test.ts` is now 1,420 lines (ticket: 1,318) and `packages/cli/src/correct/correct.test.ts` 1,106 (ticket: 1,105); there are 244 test files (ticket: 205). As the ticket says, what `update` measures is admitted.
-- Admitted instead of shortened, the ticket's default. Splitting the 19 files is follow-up work.
+- The numbers differ from the ticket's, measured on `2bc4f325`: on today's `main` (`e36f355a`) 20 test files of 248 are above 600 (ticket: 19 of 205). The 20th is `packages/cli/src/task/task.test.ts` (621 lines), which #978 grew past 600 (386 non-blank lines before it) after this PR first shipped; `packages/cli/src/gate/run.test.ts` is now 1,420 lines (ticket: 1,318) and `packages/cli/src/correct/correct.test.ts` 1,106 (ticket: 1,105). As the ticket says, what `update` measures is admitted.
+- Why CI went red after GitHub's update of the branch: `--admit-from` lets the branch's baseline rise above `main`'s, but the tree is still judged against the branch's own `.aletha/baseline.json`, which had no `max-lines` count for `task.test.ts` until `update` ran on the merged tree. So every merge of `main` that pushes a test file over 600 needs `ratchet.mjs update` on this branch before it can merge; this branch is updated to `e36f355a`, which pushed no further test file over 600.
+- Admitted instead of shortened, the ticket's default. Splitting the 20 files is follow-up work.
 
 ## Untested until merge
 
