@@ -65,8 +65,10 @@ describe("LINT_PRESET_ROWS", () => {
     expect(settings).toEqual([
       // an unprotected .gitignore or .ignore line must not hide a tracked file
       "respect-gitignore = false",
-      // what the ESLint ratchet skips, so untracked build output (build/lib) counts nowhere
-      'extend-exclude = ["node_modules", "dist", "build", "out", ".next", ".angular", ".nuxt", ".output", ".vinxi", "coverage", ".aletha"]',
+      // ruff's default without dist: environments, caches and dependencies at any depth
+      'exclude = [".bzr", ".direnv", ".eggs", ".git", ".git-rewrite", ".hg", ".ipynb_checkpoints", ".mypy_cache", ".nox", ".pants.d", ".pyenv", ".pytest_cache", ".pytype", ".ruff_cache", ".svn", ".tox", ".venv", ".vscode", "__pypackages__", "_build", "buck-out", "node_modules", "site-packages", "venv"]',
+      // the build output the ESLint ratchet skips, at the root only: src/build is a package
+      'extend-exclude = ["./dist", "./build", "./out", "./.next", "./.angular", "./.nuxt", "./.output", "./.vinxi", "./coverage", "./.aletha"]',
       "",
       "[lint]",
       // complexity, max-params, max-lines-per-function (as statements), max-depth: nothing else
