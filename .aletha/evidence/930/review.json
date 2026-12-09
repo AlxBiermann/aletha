@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 930,
+  "reviewer": "omp -p --no-session (fresh session, 3 rounds)",
+  "changedHash": "8605e358a162d4fb5be48409617901e97de2b3c7230a5837c31c9a1d5ee3296c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/local/run.ts",
+      "line": 73,
+      "summary": "With ALETHA_HOME inside the work tree (e.g. ALETHA_HOME=$PWD/.home) init --local exits 0 and writes the local folder into the work tree (`git status` shows `?? .home/`), breaking the 'work tree byte for byte' goal; refuse in target() when the local folder lies under the work tree top, with a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/index.ts",
+      "line": 396,
+      "summary": "The `--base` without `--local` refusal and the `--root` not-in-a-git-work-tree refusal are claimed by the init and init-local maps but no test or driver case asserts them; add rejecting cases (exit 1, message, nothing written) to local.test.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/930/summary.md",
+      "line": null,
+      "summary": "'Untested until merge' says only that the PR prints the hook lines, but `hook stop|edit` has no --local option yet, so the printed step-1 commands fail with an unknown-option error in every session until #926 merges, and the step text claims behaviour that does not exist yet; state this and tell the owner not to add the hooks before #926.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/init-local.mjs",
+      "line": 125,
+      "summary": "The `local path prints the local folder` case would pass before `init --local` runs, because local path only computes the path; assert something only the init run makes true, e.g. that `local path` agrees with the `local folder:` line of the output.",
+      "resolution": "wontfix: the finding is wrong: local path exits 1 before init --local (it needs a policy in the folder); the driver now asserts that exit-1 line before the run"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/init.md",
+      "line": 270,
+      "summary": "init.md and init-detect.md get content lines although the Scope allows only `last_verified` there, and the summary's list of out-of-scope changes leaves them out; list them in Risks and deviations.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/local/run.ts",
+      "line": 49,
+      "summary": "insideProblem compares paths from the JS realpathSync, which keeps the given letter case, so on case-insensitive macOS ALETHA_HOME=<dir with differently-cased tree name>/.home passes the check, init --local exits 0 and `git status` shows `?? .home/`; use realpathSync.native in realPathOf (line 43) and for the tree (line 49), with a test using a differently-cased ALETHA_HOME.",
+      "resolution": "fixed"
+    }
+  ]
+}
