@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 877,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A list of verifiers gives one reference per verifier, sorted",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verifier.test.ts -t \"lists the reference of each verifier, sorted by path\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/877/P1.txt",
+      "sourceHash": "600be1f9c7d5617a96db49378acf8779015cd4fa04eec9309367e03aa95a6e22",
+      "changeHash": "5da690ec6ac6fa494bb652ad1b612c7d1ea6525ceff497f6b6bcce2e124f17cf"
+    },
+    {
+      "id": "P2",
+      "claim": "A verifier listed twice is refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verifier.test.ts -t \"refuses a verifier listed twice\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/877/P2.txt",
+      "sourceHash": "600be1f9c7d5617a96db49378acf8779015cd4fa04eec9309367e03aa95a6e22",
+      "changeHash": "5da690ec6ac6fa494bb652ad1b612c7d1ea6525ceff497f6b6bcce2e124f17cf"
+    },
+    {
+      "id": "P3",
+      "claim": "A reference without its title line, or without exactly one final newline, is refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verifier.test.ts -t \"refuses a reference without its heading\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/877/P3.txt",
+      "sourceHash": "600be1f9c7d5617a96db49378acf8779015cd4fa04eec9309367e03aa95a6e22",
+      "changeHash": "5da690ec6ac6fa494bb652ad1b612c7d1ea6525ceff497f6b6bcce2e124f17cf"
+    },
+    {
+      "id": "P4",
+      "claim": "A reference the template already holds is refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verifier.test.ts -t \"refuses a reference the template already holds\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/877/P4.txt",
+      "sourceHash": "600be1f9c7d5617a96db49378acf8779015cd4fa04eec9309367e03aa95a6e22",
+      "changeHash": "5da690ec6ac6fa494bb652ad1b612c7d1ea6525ceff497f6b6bcce2e124f17cf"
+    },
+    {
+      "id": "P5",
+      "claim": "Every architecture file this ticket changes names the packages",
+      "command": "test -z \"$(grep -L '@aletha/verify-' docs/architecture/principles.md docs/architecture/packages.md docs/architecture/module-map.md docs/architecture/verify-skill.md docs/architecture/stack-packs.md)\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/877/P5.txt",
+      "sourceHash": "600be1f9c7d5617a96db49378acf8779015cd4fa04eec9309367e03aa95a6e22",
+      "changeHash": "5da690ec6ac6fa494bb652ad1b612c7d1ea6525ceff497f6b6bcce2e124f17cf"
+    },
+    {
+      "id": "P6",
+      "claim": "The packaging question is closed",
+      "command": "! grep -n '#273 decides' docs/architecture/stack-packs.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/877/P6.txt",
+      "sourceHash": "600be1f9c7d5617a96db49378acf8779015cd4fa04eec9309367e03aa95a6e22",
+      "changeHash": "5da690ec6ac6fa494bb652ad1b612c7d1ea6525ceff497f6b6bcce2e124f17cf"
+    }
+  ]
+}
