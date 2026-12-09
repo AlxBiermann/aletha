@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 877,
+  "reviewer": "omp task Review877",
+  "changedHash": "6e8f7a7dc42cf90c89c7493b9ba31e9a29e6663ebb9cddfbf102886219b97810",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/packages.md",
+      "line": 44,
+      "summary": "The `verifier-pure` row (and the bullet that says only `cli` imports a verifier package) promises a second constraint, 'any package but cli importing a verifier package', that #880's rule spec doesn't include: #880 only limits what `packages/verify-[^/]+/src` itself imports. Either remove that clause from the row and the bullet, or add it to #880's Scope and P4 so the row is accurate once #880 lands.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 411,
+      "summary": "The paragraph now says framework references move into the verifier packages. Three lines later it still says a ticket adds a framework reference as a new template file (#373/#374) and that `verify install` copies whatever the folder holds, so the paragraph contradicts itself. Reword that sentence to describe the state until #879/#880, or point it at the new section.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/verifier.ts",
+      "line": 9,
+      "summary": "`Exclude<RepoStack, \"node\">` still accepts `vite-react`, although #273's Decision gives Vite/React no package and verify-skill.md repeats that. Consider `Exclude<RepoStack, \"node\" | \"vite-react\">` so the type enforces the Decision (the ticket froze the wider type, so this is optional).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/verifier.ts",
+      "line": 25,
+      "summary": "The runtime `verifierSchema` accepts any kebab-case id (e.g. `foo`), while the TypeScript type allows only detected stacks, so the schema and the type can drift. If the runtime check should match the type, derive a `z.enum` from init-detect's stack list (the ticket asked for kebab-case, so this is optional).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/877/criteria.json",
+      "line": null,
+      "summary": "The frozen criteria still hold the old P5 (`! grep -L …`) while evidence.json ran the new `test -z \"$(grep -L …)\"`. Ship has to go through `ship --criteria-changed` (checklist 13). Also, the new command passes without checking anything if a listed file goes missing, because grep's error goes to stderr and its list stays empty; the old form had the same gap.",
+      "resolution": "fixed"
+    }
+  ]
+}
