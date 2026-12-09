@@ -43,6 +43,74 @@ export function isKeyed(path: string): boolean {
   return !UNKEYED_ROOTS.some((root) => path.startsWith(root));
 }
 
+/** What a folder listing reports an entry as: a regular file, a directory, or anything else. */
+export type FolderEntryKind = "file" | "directory" | "other";
+
+/** One entry of a folder listing; a symbolic link is `other`, whatever it points at. */
+export interface FolderEntry {
+  readonly name: string;
+  readonly kind: FolderEntryKind;
+}
+
+/** The one shape every entry directly under an unkeyed root has, and how to say it. */
+interface UnkeyedRootRule {
+  readonly root: string;
+  readonly kind: FolderEntryKind;
+  readonly name: RegExp;
+  readonly holds: string;
+}
+
+const EVIDENCE_ROOT_RULE: UnkeyedRootRule = {
+  root: EVIDENCE_ROOT,
+  kind: "directory",
+  name: /^[1-9]\d*$/,
+  holds: `${EVIDENCE_ROOT} holds only the ticket folders <N>/, each a directory`,
+};
+
+const RECEIPTS_ROOT_RULE: UnkeyedRootRule = {
+  root: DELOS_RECEIPTS_ROOT,
+  kind: "file",
+  name: /^[1-9]\d*(\.bundle)?\.json$/,
+  holds: `${DELOS_RECEIPTS_ROOT} holds only the Delos receipts <N>.json and <N>.bundle.json, each a regular file`,
+};
+
+/** `path` as one shell word: as it is when it needs no quoting, else in single quotes. */
+function shellWord(path: string): string {
+  return /^[\w./-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`;
+}
+
+/** The line refusing `path`, a `kind` entry that breaks `rule`, with the command that removes it. */
+function strayLine(rule: UnkeyedRootRule, path: string, kind: FolderEntryKind | "root"): string {
+  const what = kind === "root" ? "no directory" : `unexpected ${kind === "other" ? "entry" : kind}`;
+  const rm = kind === "directory" ? "rm -r" : "rm";
+  return `${path}: ${what}; ${rule.holds}. Fix: remove it: ${rm} ${shellWord(path)}`;
+}
+
+/** One line per entry of `listing` that breaks `rule`; null is a root that is no directory. */
+function strayIssues(rule: UnkeyedRootRule, listing: readonly FolderEntry[] | null): string[] {
+  if (listing === null) return [strayLine(rule, rule.root.slice(0, -1), "root")];
+  return listing
+    .filter((entry) => entry.kind !== rule.kind || !rule.name.test(entry.name))
+    .map((entry) => strayLine(rule, `${rule.root}${entry.name}`, entry.kind));
+}
+
+/**
+ * Problems of the two roots no key covers (`isKeyed`), given their listings (empty when a root is
+ * absent, null when it is there but no directory): directly under `.aletha/evidence/` only ticket
+ * folders `<N>/`, under `.delos/receipts/` only regular files `<N>.json` and `<N>.bundle.json`.
+ * Anything else could change after review and proofs without staling them (#915), so each is
+ * named with the command that removes it.
+ */
+export function unkeyedRootIssues(
+  evidence: readonly FolderEntry[] | null,
+  receipts: readonly FolderEntry[] | null,
+): string[] {
+  return [
+    ...strayIssues(EVIDENCE_ROOT_RULE, evidence),
+    ...strayIssues(RECEIPTS_ROOT_RULE, receipts),
+  ];
+}
+
 const BUNDLE_FILE = "evidence.json";
 const REVIEW_FILE = "review.json";
 const CRITERIA_FILE = "criteria.json";

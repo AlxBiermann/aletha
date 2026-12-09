@@ -1,6 +1,16 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import {
+  DELOS_RECEIPTS_ROOT,
+  EVIDENCE_ROOT,
   EvidenceError,
   evidenceBundlePath,
   evidenceDir,
@@ -9,10 +19,11 @@ import {
   parseEvidenceBundle,
   roundsFileIssues,
   serializeEvidenceBundle,
+  unkeyedRootIssues,
   upsertRun,
   usageFileIssues,
 } from "@aletha/core";
-import type { EvidenceBundle, EvidenceRun } from "@aletha/core";
+import type { EvidenceBundle, EvidenceRun, FolderEntry } from "@aletha/core";
 import { replaceFile, withEvidenceLock } from "./lock.ts";
 import type { LockIo } from "./lock.ts";
 import { EvidenceFailure } from "./repo.ts";
@@ -47,33 +58,69 @@ function roundsIssues(root: string, issue: number): string[] {
   return text === null ? [] : roundsFileIssues(issue, text);
 }
 
+const byName = (a: { name: string }, b: { name: string }) =>
+  a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+
 /**
- * Reads the bundle of `issue` from the repo at `root`, parsed once against the `core` schema and
- * folder rules, its `usage.jsonl` and `rounds.jsonl` too. Null when `evidence.json` does not
- * exist; an `EvidenceFailure` naming every problem when it is invalid.
+ * The entries of the repo-relative folder `dir` (trailing slash) under `root`, by name, each as
+ * `lstat` sees it: empty when `dir` is absent, null when it is there but no directory (a symbolic
+ * link to one included).
  */
-export function readBundle(root: string, issue: number): EvidenceBundle | null {
-  const file = join(root, evidenceBundlePath(issue));
-  if (!existsSync(file)) return null;
+function listing(root: string, dir: string): FolderEntry[] | null {
+  const path = join(root, dir.slice(0, -1));
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat === undefined) return [];
+  if (!stat.isDirectory()) return null;
+  return readdirSync(path, { withFileTypes: true })
+    .map((e): FolderEntry => {
+      const kind = e.isFile() ? "file" : e.isDirectory() ? "directory" : "other";
+      return { name: e.name, kind };
+    })
+    .sort(byName);
+}
+
+/** The bundle of `issue` parsed against the `core` schema and folder rules, or every problem. */
+function parsedBundle(
+  root: string,
+  issue: number,
+): { bundle: EvidenceBundle | null; issues: readonly string[] } {
   let input: unknown;
   try {
-    input = JSON.parse(readFileSync(file, "utf8"));
+    input = JSON.parse(readFileSync(join(root, evidenceBundlePath(issue)), "utf8"));
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    throw invalid([`${evidenceBundlePath(issue)}: invalid JSON (${reason})`]);
+    return { bundle: null, issues: [`${evidenceBundlePath(issue)}: invalid JSON (${reason})`] };
   }
   const entries = readdirSync(join(root, evidenceDir(issue)), { withFileTypes: true })
     .map((e) => ({ name: e.name, isFile: e.isFile() }))
-    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  let bundle: EvidenceBundle | null = null;
-  let issues: readonly string[] = [];
+    .sort(byName);
+  const files = [...usageIssues(root, issue), ...roundsIssues(root, issue)];
   try {
-    bundle = parseEvidenceBundle(input, issue, entries);
+    return { bundle: parseEvidenceBundle(input, issue, entries), issues: files };
   } catch (error) {
     if (!(error instanceof EvidenceError)) throw error;
-    issues = error.issues;
+    return { bundle: null, issues: [...error.issues, ...files] };
   }
-  const all = [...issues, ...usageIssues(root, issue), ...roundsIssues(root, issue)];
+}
+
+/**
+ * Reads the bundle of `issue` from the repo at `root`, parsed once against the `core` schema and
+ * folder rules, its `usage.jsonl` and `rounds.jsonl` too, after the roots no key covers
+ * (`unkeyedRootIssues`, #915): a stray entry at `.aletha/evidence/` or under `.delos/receipts/`
+ * refuses every bundle. Null when `evidence.json` does not exist and the roots hold no stray; an
+ * `EvidenceFailure` naming every problem otherwise.
+ */
+export function readBundle(root: string, issue: number): EvidenceBundle | null {
+  const strays = unkeyedRootIssues(
+    listing(root, EVIDENCE_ROOT),
+    listing(root, DELOS_RECEIPTS_ROOT),
+  );
+  if (!existsSync(join(root, evidenceBundlePath(issue)))) {
+    if (strays.length > 0) throw invalid(strays);
+    return null;
+  }
+  const { bundle, issues } = parsedBundle(root, issue);
+  const all = [...strays, ...issues];
   if (bundle === null || all.length > 0) throw invalid(all);
   return bundle;
 }
