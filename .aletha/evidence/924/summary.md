@@ -4,7 +4,7 @@ Local mode keeps a repository's Aletha files in its local folder (`~/.aletha/<re
 the repository. Until now `aletha gate run` only looked for `.aletha/gate.json` in the working
 directory, so a repository in local mode had no gate. Now `aletha gate run`, started anywhere in
 such a repository, uses the local folder's gate config and checks the repository's files. A
-repository with its own `.aletha/` folder, and every run with `--root` or `--config`, behaves
+repository with its own `.aletha/policy.json`, and every run with `--root` or `--config`, behaves
 exactly as before.
 
 ## Changes
@@ -18,7 +18,9 @@ exactly as before.
 - `aletha map lint` gets `--root <dir>`: lint the feature maps under another folder.
 - `aletha map drift` refuses local mode with one line that says why (the maps are not in git), so
   a `map-drift` row in a local gate config is red with that line.
-- A relative `ALETHA_HOME` is refused by `gate run` with one line before anything runs.
+- A relative `ALETHA_HOME` is refused by `gate run` with one line before anything runs, for a run
+  without `--root` and `--config` in every git work tree without its own `.aletha/policy.json` (it
+  cannot tell whether a local folder exists).
 
 ## After merge
 
@@ -33,8 +35,16 @@ none
 - In local mode the `skills` row runs `skills lint` without `--root` (its local-mode default from
   #927, which reads the local folder and prints absolute paths) rather than
   `skills lint --root <local folder>`, which would print paths that look like the repository's.
-- `gate run` without `--config` now asks git once for the work tree's top folder, to find out
-  whether the repository is in local mode.
+- `gate run` without `--config` and `--root` now asks git for the work tree's top folder and the
+  local folder's key (2 to 4 short `git rev-parse` calls per run, since the CLI looks once before
+  it reads its flags and once in the run), to find out whether the repository is in local mode.
+- A work tree that holds only `.aletha/gate.json` (no `.aletha/policy.json`) while its repository
+  has a local folder now runs the local folder's config: the state root rule counts the policy
+  only.
+- `gate run --record pre-push` (this repo's pre-push hook) is not adapted to local mode: there it
+  records nothing and prints `gate: rounds not recorded: .aletha/policy.json is missing`, as for
+  any work tree without a policy. Recording rounds of a local task belongs to the hook ticket of
+  #918, #926 (`hook stop --local`).
 
 ## Untested until merge
 

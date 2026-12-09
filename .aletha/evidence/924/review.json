@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 924,
+  "reviewer": "omp fresh session (omp -p --no-session), four rounds",
+  "changedHash": "8336fd73fbaf83dff6ae9832bc41abf844f580e9817a7c29ae7c4d4de6fb8013",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/gate/run.ts",
+      "line": 468,
+      "summary": "In local mode runCommand checks --results before it finds the local folder, so `gate run --results <local folder>/.aletha/gate.json` deletes the local gate config, which is not in git and cannot be restored.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run.ts",
+      "line": 468,
+      "summary": "runCommand calls openRunResults and runGate calls it again through runSides, so every CLI `gate run` looks for the local judge twice (2 to 4 git spawns) while summary.md says git is asked once; resolve the sides once or correct the summary line.",
+      "resolution": "wontfix: a few short git rev-parse calls only when neither --config nor --root is given; passing the sides through runGate's public API is not worth it, and summary.md now states the calls"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run-record.ts",
+      "line": 115,
+      "summary": "`--record pre-push` ignores the local-mode split and reads .aletha/policy.json of the working directory, so a red local-mode run never records and prints `rounds not recorded: .aletha/policy.json is missing`; refuse or skip --record in local mode explicitly and document it.",
+      "resolution": "wontfix: outside this ticket's Scope (run-record is this repo's pre-push recording; local rounds belong to #926), written under Risks and deviations in summary.md and in gate-runner.md"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/map/index.ts",
+      "line": 18,
+      "summary": "With --root, an absolute [dir] is joined under the root, so `map lint --root /r /abs/features` reads /r/abs/features; use resolve(root, dir) or refuse it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/924/summary.md",
+      "line": null,
+      "summary": "The summary says a repository with its own .aletha/ folder behaves as before, but the test is .aletha/policy.json, and a relative ALETHA_HOME is refused in any repository without a policy; name policy.json in the summary and the gate-runner.md bullet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/924/summary.md",
+      "line": 21,
+      "summary": "The relative-ALETHA_HOME sentence in summary.md and gate-runner.md reads as unconditional, but localOf skips the lookup with --config or --root; add 'without --root and --config' in both places.",
+      "resolution": "fixed"
+    }
+  ]
+}
