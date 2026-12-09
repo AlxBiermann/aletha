@@ -5,7 +5,7 @@ covers:
   - "packages/cli/src/correct/index.ts"
   - "packages/cli/src/github/snapshot-fetch*"
   - "fixtures/corrections/api/**"
-last_verified: 2026-11-26
+last_verified: 2026-12-09
 status: verified
 ---
 
