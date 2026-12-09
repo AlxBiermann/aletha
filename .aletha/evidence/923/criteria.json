@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 923,
+  "hash": "fcfac2e3ed62c91c401f3a20d98fc4562340ef0964ba77bf31f59c0de10776f9",
+  "criteria": "- [ ] **P1** With `base: refs/heads/trunk` and no remote a proof is recorded and judged current: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence -t \"policy base\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Without `base` and without `origin/main` the refusal still names `refs/remotes/origin/main`, and with a `base` that does not exist it names that ref: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence -t \"base ref cannot be found\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The stop hook and `gate run --changed` list the changed files against the policy's base, and an unreadable policy stops `--changed`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook packages/cli/src/gate -t \"policy base\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The features whose maps cover the changed files are driven: `for f in evidence hook-stop hook-edit gate-run; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done` exits 0 and its output matches `^drive gate-run: ok$`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
