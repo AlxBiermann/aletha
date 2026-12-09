@@ -1663,7 +1663,7 @@ ok
 
 ## a Go root with .golangci.yml: the depguard row's fix
 depguard did not run or found an import that crosses a rule: install golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>` (pinned in `go.mod` and `go.sum`); then fix each import it names at the import. A config without depguard rules gets depguard's default rule `Main`, which allows the standard library alone: declare the module's boundaries as rules under `linters.settings.depguard.rules`; changing a rule is a change to the golangci-lint config, a protected file, and waits for a human
-ok: phase static, the fix names the install
+ok: phase exec, the fix names the install
 
 ## a uv root with .golangci.yml is set up
 $ aletha init --repo acme/app --harness codex --cli "node <BIN>"   (cwd: temp repository)

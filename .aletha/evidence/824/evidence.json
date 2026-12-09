@@ -4,14 +4,14 @@
   "runs": [
     {
       "id": "P1",
-      "claim": "A Go root with any of the four golangci-lint config names gets the depguard row, phase static, right after go-test",
+      "claim": "A Go root with any of the four golangci-lint config names gets the depguard row, phase exec, right after go-test",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/config-rows.test.ts -t 'adds depguard when the go root has a golangci-lint config'",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/824/P1.txt",
-      "sourceHash": "38e6a2a10d702c9630ff444b243ce0a47855f268c4be199e6e0ea1996a2e8d42",
-      "changeHash": "11a12e83128dcf42cfe48afc46d2d525ac44e15726917836231279f7d840396f"
+      "sourceHash": "25cbcc2434f06e8bbba96006725847bddac87611ed9bb5d2606580ef45b11171",
+      "changeHash": "a1b101bc9411636ae8f1d0767a3fca840cbecf7d2a746ae1727d6c9c8ecb6495"
     },
     {
       "id": "P2",
@@ -21,30 +21,30 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/824/P2.txt",
-      "sourceHash": "38e6a2a10d702c9630ff444b243ce0a47855f268c4be199e6e0ea1996a2e8d42",
-      "changeHash": "11a12e83128dcf42cfe48afc46d2d525ac44e15726917836231279f7d840396f"
+      "sourceHash": "25cbcc2434f06e8bbba96006725847bddac87611ed9bb5d2606580ef45b11171",
+      "changeHash": "a1b101bc9411636ae8f1d0767a3fca840cbecf7d2a746ae1727d6c9c8ecb6495"
     },
     {
       "id": "P3",
-      "claim": "init on a Go root with .golangci.yml writes the depguard row, which the gate's parser accepts, phase static, and leaves the protected config unchanged",
+      "claim": "init on a Go root with .golangci.yml writes the depguard row, which the gate's parser accepts, phase exec, and leaves the protected config unchanged",
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/setup/run.test.ts -t 'writes the depguard row on a go root with a golangci-lint config'",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/824/P3.txt",
-      "sourceHash": "38e6a2a10d702c9630ff444b243ce0a47855f268c4be199e6e0ea1996a2e8d42",
-      "changeHash": "11a12e83128dcf42cfe48afc46d2d525ac44e15726917836231279f7d840396f"
+      "sourceHash": "25cbcc2434f06e8bbba96006725847bddac87611ed9bb5d2606580ef45b11171",
+      "changeHash": "a1b101bc9411636ae8f1d0767a3fca840cbecf7d2a746ae1727d6c9c8ecb6495"
     },
     {
       "id": "P4",
       "claim": "node .agents/skills/verify-aletha/scripts/drive.mjs init exits 0",
       "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init",
       "expectExit": 0,
-      "expectOutput": "depguard=packages=\\$\\(go list -mod=readonly -deps[^\\n]*--enable-only depguard --issues-exit-code 1 \\$packages[\\s\\S]*ok: phase static, the fix names the install[\\s\\S]*drive init: ok",
+      "expectOutput": "depguard=packages=\\$\\(go list -mod=readonly -deps[^\\n]*--enable-only depguard --issues-exit-code 1 \\$packages[\\s\\S]*the depguard row.s fix[^\\n]*\\n[^\\n]*\\nok: phase exec, the fix names the install[\\s\\S]*drive init: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/824/P4.txt",
-      "sourceHash": "38e6a2a10d702c9630ff444b243ce0a47855f268c4be199e6e0ea1996a2e8d42",
-      "changeHash": "11a12e83128dcf42cfe48afc46d2d525ac44e15726917836231279f7d840396f"
+      "sourceHash": "25cbcc2434f06e8bbba96006725847bddac87611ed9bb5d2606580ef45b11171",
+      "changeHash": "a1b101bc9411636ae8f1d0767a3fca840cbecf7d2a746ae1727d6c9c8ecb6495"
     }
   ]
 }
