@@ -189,6 +189,10 @@ describe("receipt schema", () => {
       [{ isolation: "vm" }, "isolation"],
       [{ reportUrl: `ftp://h/${ID}` }, "reportUrl"],
       [{ reportUrl: "javascript:alert(1)" }, "reportUrl"],
+      [{ reportUrl: `${URL_OF_REPORT}\n` }, "reportUrl"],
+      [{ reportUrl: `http://h/\u001b[2K/${ID}` }, "reportUrl"],
+      [{ reportUrl: `http://h/\u001b]8;;https://evil\u0007x\u001b]8;;\u0007/${ID}` }, "reportUrl"],
+      [{ reportUrl: `http://h/\u202e/${ID}` }, "reportUrl"],
       [{ reportUrl: `https://h/${"a".repeat(2040)}` }, "reportUrl"],
     ];
     for (const [edit, path] of cases)
@@ -220,6 +224,13 @@ describe("bundle schema", () => {
       [{ verdict: { ...BUNDLE.verdict, extra: 1 } }, "verdict"],
       [{ files: [{ ...file, extra: 1 }] }, "files.0"],
       [{ repo: "delos" }, "repo"],
+      [{ repo: "AlxBiermann/.." }, "repo"],
+      [{ repo: "-a/b" }, "repo"],
+      [{ repo: "ä/b" }, "repo"],
+      [{ repo: "a/b\n" }, "repo"],
+      [{ repo: `${"a".repeat(40)}/b` }, "repo"],
+      [{ featureMap: { ...BUNDLE.featureMap, extra: 1 } }, "featureMap"],
+      [{ featureMap: { ...BUNDLE.featureMap, app: "Delos" } }, "featureMap.app"],
       [{ commit: "3A7F19C0D2E4B6A8C1E3F5A7B9D0C2E4F6A8B0C1" }, "commit"],
       [{ issue: 0 }, "issue"],
       [{ createdAt: "2026-12-01T21:14:03+01:00" }, "createdAt"],
@@ -230,7 +241,20 @@ describe("bundle schema", () => {
       ],
       [{ files: [file, file] }, "files.1.path"],
       [{ files: [{ ...file, path: "a/../b" }] }, "files.0.path"],
-      [{ files: [{ ...file, path: "/etc/passwd" }] }, "files.0.path"],
+      ...[
+        "/etc/passwd",
+        "~/a",
+        "C:/a",
+        "a\\b",
+        "a/./b",
+        "a/ /b",
+        "a\u0000b",
+        "a\u2028b",
+        "a\u202eb",
+      ].map((path): [Record<string, unknown>, string] => [
+        { files: [{ ...file, path }] },
+        "files.0.path",
+      ]),
       [{ files: [{ ...file, path: "a//b" }] }, "files.0.path"],
       [{ files: [{ ...file, path: "a".repeat(1025) }] }, "files.0.path"],
       [{ files: [{ ...file, path: "bundle.json" }] }, "files.0.path"],
@@ -280,6 +304,11 @@ describe("checkReceipt", () => {
       isolation: "container",
       reportUrl: URL_OF_REPORT,
     });
+  });
+
+  it("returns the report link as the URL parser normalizes it", () => {
+    const receipt = { ...RECEIPT, reportUrl: `HTTP://127.0.0.1:4580/x/../bundles/${ID}` };
+    expect(check({ receipt }).result).toMatchObject({ reportUrl: URL_OF_REPORT });
   });
 
   it("reports a missing base before a missing receipt", () => {
@@ -382,13 +411,24 @@ describe("receiptReport", () => {
   it("names the broken rule, what broke and its fix", () => {
     const line = (input: Partial<ReceiptInput>) => receiptReport(check({ input }).result);
     expect(line({ repo: null })).toMatch(
-      /^receipt base-missing: .+; fix: `git fetch origin main`$/,
+      /^receipt base-missing: refs\/remotes\/origin\/main or .+; fix: `git fetch origin main`$/,
     );
     expect(line({ key: () => "missing" })).toMatch(
-      /^receipt key-missing: origin\/main has no \.delos\/keys\/local\/receipt-fixture\.pub; fix: pin the key on main under \.delos\/keys\/<origin>\/<name>\.pub$/,
+      /^receipt key-missing: refs\/remotes\/origin\/main has no \.delos\/keys\/local\/receipt-fixture\.pub; fix: pin the key on main under \.delos\/keys\/<origin>\/<name>\.pub$/,
     );
     expect(line({ currentChangeHash: () => sha("00") })).toMatch(
       /^receipt stale: .+; fix: run `delos run` or MCP `verify_run` again$/,
+    );
+  });
+
+  it("keeps a red line one line, writing control and bidi characters as escapes", () => {
+    const broken = { ok: false, rule: "repo", detail: "a\nb\u001b[31m\u202ec" } as const;
+    expect(receiptReport(broken)).toBe(
+      "receipt repo: a\\u{a}b\\u{1b}[31m\\u{202e}c; fix: run `delos run` or MCP `verify_run` again",
+    );
+    const evil = { ...RECEIPT, "x\n\u001b[31mevil": 1 } as DelosReceipt;
+    expect(receiptReport(check({ receipt: evil }).result)).toMatch(
+      /^receipt receipt-invalid: [^\p{Cc}]+$/u,
     );
   });
 });

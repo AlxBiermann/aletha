@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_BASE } from "./gate-config.ts";
 
 // The Delos receipt check (#585), its pure part: the receipt and bundle schemas, their canonical
 // form, the verdict in rule order and its report line. Written from the Delos spec alone
@@ -20,6 +21,9 @@ export const DELOS_FILE_CAPS = { receipt: 16_384, bundle: 33_554_432, key: 16_38
 const ULID = "[0-7][0-9A-HJKMNP-TV-Z]{25}";
 const HEX64 = /^[0-9a-f]{64}$/;
 const NAME = /^[a-z][a-z0-9-]{0,31}$/;
+/** Characters that can rewrite a terminal line or disguise text: controls, separators, bidi. */
+const INVISIBLE = "[\\p{Cs}\\p{Cc}\\p{Zl}\\p{Zp}\\u202A-\\u202E\\u2066-\\u2069]";
+const HAS_INVISIBLE = new RegExp(INVISIBLE, "u");
 
 const bundleId = z.string().regex(new RegExp(`^bel_${ULID}$`), "expected bel_ plus a ULID");
 const sha256 = z.string().regex(HEX64, "expected 64 lowercase hex digits");
@@ -35,10 +39,11 @@ const signatureSchema = z.strictObject({
   value: z.string().regex(/^[A-Za-z0-9+/]{85}[AQgw]==$/, "expected 64 bytes in base64"),
 });
 
-/** An http(s) URL of at most 2048 characters. */
+/** An http(s) URL of at most 2048 characters, without a character of `INVISIBLE`. */
 const reportUrl = z
   .string()
   .max(2048)
+  .refine((value) => !HAS_INVISIBLE.test(value), "expected no control or bidi characters")
   .refine((value) => /^https?:$/.test(URL.parse(value)?.protocol ?? ""), "expected an http(s) URL");
 
 export const delosReceiptSchema = z.strictObject({
@@ -52,13 +57,20 @@ export const delosReceiptSchema = z.strictObject({
 });
 export type DelosReceipt = z.infer<typeof delosReceiptSchema>;
 
-/** A relative POSIX path of at most 1024 characters, without `..` or empty segments. */
+/**
+ * Delos's `RelativePosixPath` of at most 1024 characters: no leading `/`, `~` or drive letter, no
+ * backslash, no character of `INVISIBLE`, no blank, `.` or `..` segment.
+ */
 const relativePath = z
   .string()
   .max(1024)
   .refine(
-    (path) => path.split("/").every((segment) => segment !== "" && segment !== ".."),
-    "expected a relative POSIX path without .. or empty segments",
+    (path) =>
+      !/^(?:\/|~|[A-Za-z]:)/.test(path) &&
+      !path.includes("\\") &&
+      !HAS_INVISIBLE.test(path) &&
+      path.split("/").every((part) => part.trim() !== "" && part !== "." && part !== ".."),
+    "expected a relative POSIX path",
   );
 
 const ROLES = [
@@ -108,32 +120,33 @@ const runSchema = z
       .regex(/^(?:[^@\s]+@)?sha256:[0-9a-f]{64}$/)
       .optional(),
   })
-  .superRefine((run, ctx) => {
-    const push = run.backend === "none";
-    if (push !== (run.isolation === "none"))
-      ctx.addIssue({
-        code: "custom",
-        path: ["isolation"],
-        message: "none exactly with backend none",
-      });
-    if (push && (run.readyMs !== null || run.baseImage !== undefined))
-      ctx.addIssue({
-        code: "custom",
-        path: ["readyMs"],
-        message: "a push has no readyMs, baseImage",
-      });
-  });
+  .refine((run) => (run.backend === "none") === (run.isolation === "none"), {
+    path: ["isolation"],
+    message: "none exactly with backend none",
+  })
+  .refine(
+    (run) => run.backend !== "none" || (run.readyMs === null && run.baseImage === undefined),
+    {
+      path: ["readyMs"],
+      message: "a push has no readyMs or baseImage",
+    },
+  );
 
 export const delosBundleSchema = z.strictObject({
   schema: z.literal(1),
   id: bundleId,
-  // `<owner>/<repo>`, as `board.repo` in `policy.ts`.
-  repo: z.string().regex(/^[^/\s]+\/[^/\s]+$/, "expected <owner>/<repo>"),
+  // A GitHub `<owner>/<name>`: Delos's `RepoSlug`.
+  repo: z
+    .string()
+    .regex(
+      /^(?=[A-Za-z0-9-]{1,39}\/)[A-Za-z0-9](?:-?[A-Za-z0-9])*\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/,
+      "expected a GitHub <owner>/<name>",
+    ),
   commit: z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/, "expected 40 or 64 lowercase hex"),
   changeHash: sha256,
   issue: issueNumber,
   pr: issueNumber.nullable(),
-  featureMap: z.strictObject({ app: z.string().regex(/^[a-z0-9-]+$/), sha256 }).nullable(),
+  featureMap: z.strictObject({ app: z.string().regex(NAME), sha256 }).nullable(),
   run: runSchema,
   verdict: z.strictObject({
     reviewer: z.enum(["approve", "changes-requested"]).nullable(),
@@ -275,10 +288,7 @@ function checkBinding(
     !(URL.parse(receipt.reportUrl)?.pathname ?? "").endsWith(`/${bundle.id}`) && "reportUrl",
   ].filter((field) => field !== false);
   if (differs.length === 0) return null;
-  return broken(
-    "receipt-mismatch",
-    `receipt fields not matching the bundle: ${differs.join(", ")}`,
-  );
+  return broken("receipt-mismatch", `the bundle has another ${differs.join(", ")}`);
 }
 
 /** Rules `key-missing`, `key-invalid` and `signature`: a key pinned on main signed the bundle. */
@@ -291,7 +301,7 @@ function checkSignature(
   const [origin = "", name = ""] = keyId.split(":");
   const path = `.delos/keys/${origin}/${name}.pub`;
   const key = input.key(keyId);
-  if (key === "missing") return broken("key-missing", `origin/main has no ${path}`);
+  if (key === "missing") return broken("key-missing", `${DEFAULT_BASE} has no ${path}`);
   if (key === "oversize")
     return broken("key-invalid", `${path} is larger than ${String(DELOS_FILE_CAPS.key)} bytes`);
   if (!crypto.keyFits(alg, key.text))
@@ -303,17 +313,13 @@ function checkSignature(
   return null;
 }
 
-/** GitHub compares repositories ASCII case-insensitively. */
-function sameRepo(a: string, b: string): boolean {
-  const lower = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
-  return lower(a) === lower(b);
-}
-
 /** Rules `repo` to `isolation`: what the signed bundle says about this branch and run. */
 function checkClaims(bundle: DelosBundle, input: ReceiptInput, repo: string): ReceiptBroken | null {
-  const other = [repo, input.ciRepo].find(
-    (want) => want !== undefined && !sameRepo(bundle.repo, want),
-  );
+  // GitHub compares repositories ASCII case-insensitively.
+  const lower = (slug: string) => slug.replace(/[A-Z]/g, (c) => c.toLowerCase());
+  const differs = (want: string | undefined) =>
+    want !== undefined && lower(want) !== lower(bundle.repo);
+  const other = [repo, input.ciRepo].find(differs);
   if (other !== undefined) return broken("repo", `the bundle is for ${bundle.repo}, not ${other}`);
   if (bundle.issue !== input.issue)
     return broken(
@@ -342,7 +348,7 @@ function checkClaims(bundle: DelosBundle, input: ReceiptInput, repo: string): Re
 export function checkReceipt(input: ReceiptInput, crypto: ReceiptCrypto): ReceiptResult {
   const { repo, issue } = input;
   if (repo === null)
-    return broken("base-missing", "refs/remotes/origin/main or its .aletha/policy.json is missing");
+    return broken("base-missing", `${DEFAULT_BASE} or its .aletha/policy.json is missing`);
   const base = `.delos/receipts/${String(issue)}`;
   const receipt = parseFile(input.receipt, delosReceiptSchema, "receipt", `${base}.json`);
   if (!receipt.ok) return receipt;
@@ -355,17 +361,10 @@ export function checkReceipt(input: ReceiptInput, crypto: ReceiptCrypto): Receip
     checkClaims(b, input, repo);
   if (fault !== null) return fault;
   const { keyId } = b.signature;
-  const { isolation: level } = b.run;
-  const { reportUrl: url } = receipt.value;
-  return {
-    ok: true,
-    bundleId: b.id,
-    issue,
-    keyId,
-    local: keyId.startsWith("local:"),
-    isolation: level,
-    reportUrl: url,
-  };
+  const local = keyId.startsWith("local:");
+  // Unsigned and written by whoever wrote the receipt: shown only as the URL parser normalizes it.
+  const reportUrl = new URL(receipt.value.reportUrl).href;
+  return { ok: true, bundleId: b.id, issue, keyId, local, isolation: b.run.isolation, reportUrl };
 }
 
 const RERUN = "run `delos run` or MCP `verify_run` again";
@@ -379,9 +378,20 @@ function fixOf(rule: ReceiptRule): string {
   return RERUN;
 }
 
-/** The gate's line for `result`. */
-export function receiptReport(result: ReceiptResult): string {
+/** The line for `result`, as it reads before escaping. */
+function reportLine(result: ReceiptResult): string {
   if (!result.ok) return `receipt ${result.rule}: ${result.detail}; fix: ${fixOf(result.rule)}`;
   const signed = result.local ? `locally signed (${result.keyId})` : `signed by ${result.keyId}`;
   return `receipt ok: ${result.bundleId} for #${String(result.issue)}, ${signed}, isolation ${result.isolation}; unsigned link ${result.reportUrl}`;
+}
+
+const INVISIBLE_ALL = new RegExp(INVISIBLE, "gu");
+
+/**
+ * The gate's line for `result`. A detail can quote a key name from the receipt, so every
+ * character of `INVISIBLE` is written as `\u{…}`: the line stays one line and shows what it says.
+ */
+export function receiptReport(result: ReceiptResult): string {
+  const escape = (char: string) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`;
+  return reportLine(result).replace(INVISIBLE_ALL, escape);
 }
