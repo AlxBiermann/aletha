@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 814,
+  "hash": "3b2c9d936647a671a2e7c119b78a994a52da0a762d1c63aa6bae369adfb7721d",
+  "criteria": "- [ ] **P1** Every Rust pattern passes its valid and rejects its invalid case: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"passes and rejects each pattern\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The SARIF log of the Rust fixture passes `parseSarifResults` with exactly the ids `ast-grep/rust/no-comments`, `ast-grep/rust/no-imperative-timers` and `ast-grep/rust/no-flake-workarounds`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"writes SARIF the ratchet reads\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Every Rust message names its fix: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"every rule message names its fix\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `aletha rules` on the Rust fixture is judged by the ratchet: `node .agents/skills/verify-aletha/scripts/drive.mjs rules` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
