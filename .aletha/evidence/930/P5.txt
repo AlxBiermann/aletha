@@ -1,6 +1,6 @@
 ## vite-react: before init --local, local path names no local folder
 $ aletha local path   (cwd: temp repository)
-local: this repository has no local folder (<ALETHA_HOME>/app-06ca1886); create it with aletha init --local
+local: this repository has no local folder (<ALETHA_HOME>/app-1c78141a); create it with aletha init --local
 exit 1
 ok
 
@@ -12,7 +12,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-06ca1886
+local folder: <ALETHA_HOME>/app-1c78141a
 created: .agents/skills/create-verification-skill
 created: .aletha/policy.json
 created: .aletha/gate.json
@@ -26,8 +26,8 @@ next:
    omp: node <BIN> hook edit --harness omp --local
    cursor: node <BIN> hook stop --harness cursor --local
    codex: node <BIN> hook stop --harness codex --local
-2. Run the skill at <ALETHA_HOME>/app-06ca1886/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-06ca1886/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-06ca1886/.agents/skills/verify-<app> --require-verified
+2. Run the skill at <ALETHA_HOME>/app-1c78141a/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-1c78141a/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-1c78141a/.agents/skills/verify-<app> --require-verified
 3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -37,7 +37,7 @@ vite-react: git status --porcelain empty, .git/config unchanged
 
 ## vite-react: after init --local, local path prints the local folder
 $ aletha local path   (cwd: temp repository)
-<ALETHA_HOME>/app-06ca1886
+<ALETHA_HOME>/app-1c78141a
 exit 0
 ok
 
@@ -55,7 +55,7 @@ $ aletha gate run --only feature-map   (cwd: temp repository)
 ✖ feature-map
 
 ✖ feature-map
-map lint: no feature-map files in <ALETHA_HOME>/app-06ca1886/.agents/skills/verify-*/features
+map lint: no feature-map files in <ALETHA_HOME>/app-1c78141a/.agents/skills/verify-*/features
 fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
 
 gate: RED (feature-map)
@@ -72,7 +72,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-06ca1886
+local folder: <ALETHA_HOME>/app-1c78141a
 kept: .agents/skills/create-verification-skill
 kept: .aletha/policy.json
 kept: .aletha/gate.json
@@ -86,8 +86,8 @@ next:
    omp: node <BIN> hook edit --harness omp --local
    cursor: node <BIN> hook stop --harness cursor --local
    codex: node <BIN> hook stop --harness codex --local
-2. Run the skill at <ALETHA_HOME>/app-06ca1886/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-06ca1886/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-06ca1886/.agents/skills/verify-<app> --require-verified
+2. Run the skill at <ALETHA_HOME>/app-1c78141a/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-1c78141a/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-1c78141a/.agents/skills/verify-<app> --require-verified
 3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -97,7 +97,7 @@ vite-react: git status --porcelain empty, .git/config unchanged
 
 ## next: before init --local, local path names no local folder
 $ aletha local path   (cwd: temp repository)
-local: this repository has no local folder (<ALETHA_HOME>/app-b76b47c8); create it with aletha init --local
+local: this repository has no local folder (<ALETHA_HOME>/app-1c98bd0c); create it with aletha init --local
 exit 1
 ok
 
@@ -109,7 +109,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-b76b47c8
+local folder: <ALETHA_HOME>/app-1c98bd0c
 created: .agents/skills/create-verification-skill
 created: .aletha/policy.json
 created: .aletha/gate.json
@@ -123,8 +123,8 @@ next:
    omp: node <BIN> hook edit --harness omp --local
    cursor: node <BIN> hook stop --harness cursor --local
    codex: node <BIN> hook stop --harness codex --local
-2. Run the skill at <ALETHA_HOME>/app-b76b47c8/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-b76b47c8/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-b76b47c8/.agents/skills/verify-<app> --require-verified
+2. Run the skill at <ALETHA_HOME>/app-1c98bd0c/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-1c98bd0c/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-1c98bd0c/.agents/skills/verify-<app> --require-verified
 3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -134,7 +134,7 @@ next: git status --porcelain empty, .git/config unchanged
 
 ## next: after init --local, local path prints the local folder
 $ aletha local path   (cwd: temp repository)
-<ALETHA_HOME>/app-b76b47c8
+<ALETHA_HOME>/app-1c98bd0c
 exit 0
 ok
 
@@ -152,7 +152,7 @@ $ aletha gate run --only feature-map   (cwd: temp repository)
 ✖ feature-map
 
 ✖ feature-map
-map lint: no feature-map files in <ALETHA_HOME>/app-b76b47c8/.agents/skills/verify-*/features
+map lint: no feature-map files in <ALETHA_HOME>/app-1c98bd0c/.agents/skills/verify-*/features
 fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
 
 gate: RED (feature-map)
@@ -169,7 +169,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-b76b47c8
+local folder: <ALETHA_HOME>/app-1c98bd0c
 kept: .agents/skills/create-verification-skill
 kept: .aletha/policy.json
 kept: .aletha/gate.json
@@ -183,8 +183,8 @@ next:
    omp: node <BIN> hook edit --harness omp --local
    cursor: node <BIN> hook stop --harness cursor --local
    codex: node <BIN> hook stop --harness codex --local
-2. Run the skill at <ALETHA_HOME>/app-b76b47c8/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-b76b47c8/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-b76b47c8/.agents/skills/verify-<app> --require-verified
+2. Run the skill at <ALETHA_HOME>/app-1c98bd0c/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-1c98bd0c/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-1c98bd0c/.agents/skills/verify-<app> --require-verified
 3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -194,7 +194,7 @@ next: git status --porcelain empty, .git/config unchanged
 
 ## electron: before init --local, local path names no local folder
 $ aletha local path   (cwd: temp repository)
-local: this repository has no local folder (<ALETHA_HOME>/app-1a8534fb); create it with aletha init --local
+local: this repository has no local folder (<ALETHA_HOME>/app-93db6f4d); create it with aletha init --local
 exit 1
 ok
 
@@ -206,7 +206,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-1a8534fb
+local folder: <ALETHA_HOME>/app-93db6f4d
 created: .agents/skills/create-verification-skill
 created: .aletha/policy.json
 created: .aletha/gate.json
@@ -220,8 +220,8 @@ next:
    omp: node <BIN> hook edit --harness omp --local
    cursor: node <BIN> hook stop --harness cursor --local
    codex: node <BIN> hook stop --harness codex --local
-2. Run the skill at <ALETHA_HOME>/app-1a8534fb/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-1a8534fb/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-1a8534fb/.agents/skills/verify-<app> --require-verified
+2. Run the skill at <ALETHA_HOME>/app-93db6f4d/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-93db6f4d/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-93db6f4d/.agents/skills/verify-<app> --require-verified
 3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
@@ -231,7 +231,7 @@ electron: git status --porcelain empty, .git/config unchanged
 
 ## electron: after init --local, local path prints the local folder
 $ aletha local path   (cwd: temp repository)
-<ALETHA_HOME>/app-1a8534fb
+<ALETHA_HOME>/app-93db6f4d
 exit 0
 ok
 
@@ -249,7 +249,7 @@ $ aletha gate run --only feature-map   (cwd: temp repository)
 ✖ feature-map
 
 ✖ feature-map
-map lint: no feature-map files in <ALETHA_HOME>/app-1a8534fb/.agents/skills/verify-*/features
+map lint: no feature-map files in <ALETHA_HOME>/app-93db6f4d/.agents/skills/verify-*/features
 fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness; otherwise repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders
 
 gate: RED (feature-map)
@@ -266,7 +266,7 @@ typescript: no
 build tools: none
 harness: none
 ci: none
-local folder: <ALETHA_HOME>/app-1a8534fb
+local folder: <ALETHA_HOME>/app-93db6f4d
 kept: .agents/skills/create-verification-skill
 kept: .aletha/policy.json
 kept: .aletha/gate.json
@@ -280,8 +280,8 @@ next:
    omp: node <BIN> hook edit --harness omp --local
    cursor: node <BIN> hook stop --harness cursor --local
    codex: node <BIN> hook stop --harness codex --local
-2. Run the skill at <ALETHA_HOME>/app-1a8534fb/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-1a8534fb/.agents/skills/verify-<app> and drives the app once. Then check the result:
-   node <BIN> verify lint <ALETHA_HOME>/app-1a8534fb/.agents/skills/verify-<app> --require-verified
+2. Run the skill at <ALETHA_HOME>/app-93db6f4d/.agents/skills/create-verification-skill/SKILL.md in your harness: it writes <ALETHA_HOME>/app-93db6f4d/.agents/skills/verify-<app> and drives the app once. Then check the result:
+   node <BIN> verify lint <ALETHA_HOME>/app-93db6f4d/.agents/skills/verify-<app> --require-verified
 3. Run the gate in the work tree. Until the verify skill exists, feature-map is red, with its fix:
    node <BIN> gate run
 exit 0
