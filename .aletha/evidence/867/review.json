@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 867,
+  "reviewer": "omp task Review867",
+  "changedHash": "68a805a57b0326a3b4b0aa940aeeb6e88e95b438a819724ebd0f3653a185d3b5",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "docs/architecture/harness-guard.md",
+      "line": 51,
+      "summary": "The added sentence leaves an orphan short line ('denied. The guard is') followed by the old unwrapped line; reflow the paragraph to the 100-column width the rest of the file uses.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/work-ticket/references/refactoring.md",
+      "line": 19,
+      "summary": "'and a `switch` on the subcommand a `Map` of verdict functions' is missing its verb; write 'and a `switch` on the subcommand becomes a `Map` of verdict functions'.",
+      "resolution": "fixed"
+    }
+  ]
+}
