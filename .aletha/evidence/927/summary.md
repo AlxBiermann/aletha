@@ -17,9 +17,9 @@ none
 
 ## Risks and deviations
 
-- `packages/cli/src/local/index.ts` is outside this ticket's Scope: it gets one re-export line (`LocalError`, `stateRoot`, `workTreeTop`), since modules import each other only through `index.ts`. Another local-mode ticket may add a similar line; a merge keeps both names. Its feature map `.agents/skills/verify-aletha/features/local.md`, also outside Scope, gets one sentence on those exports, since the drift check requires the map to change with the file.
+- `.agents/skills/verify-aletha/features/local.md` is outside this ticket's Scope: it gets half a sentence saying `aletha verify` and `aletha skills lint` read the state root too. The re-export of `stateRoot`, `workTreeTop` and `LocalError` from `packages/cli/src/local/index.ts` came with #928, so this branch no longer changes that file.
 - `verify cleanup` uses the same skill lookup as `list`, `doctor` and `drive`, so it also defaults to the local folder's skill; the ticket names only the other three.
-- Until #928 lands, `aletha verify drive` still writes browser output to `.aletha/.cache/drive/` in the repository, which shows up as untracked; the `verify-drive` local case therefore checks that no `.agents` folder appears in the repository, not that `git status` is empty.
+- The `verify-drive` local case checks that no `.agents` folder appears in the repository, not that `git status` is empty: it was written before #928 moved the browser output into the local folder.
 
 ## Untested until merge
 
