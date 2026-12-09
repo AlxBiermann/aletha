@@ -1,0 +1,26 @@
+id: python/no-comments
+language: python
+severity: warning
+message: >-
+  Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted
+  function, a type, or a test that pins the behaviour); put a tool setting in the tool's config
+  (`pyproject.toml`, `ruff.toml`); record the reason for a decision in the commit message or the
+  architecture doc.
+rule:
+  kind: comment
+  not:
+    all:
+      - inside:
+          kind: module
+      - any:
+          - all:
+              - regex: "^#!"
+              - nthChild: 1
+          - all:
+              - regex: "^[ \\t\\f]*#.*?coding[:=][ \\t]*[-\\w.]+"
+              - any:
+                  - nthChild: 1
+                  - all:
+                      - nthChild: 2
+                      - follows:
+                          kind: comment

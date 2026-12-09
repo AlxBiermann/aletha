@@ -28,15 +28,53 @@ and PHP (#687) are G-6.
 - **Decision (owner, #675).** Aletha's own rules for a language other than JavaScript are
   [ast-grep](https://ast-grep.github.io/) rules: MIT licensed, one binary, rules in YAML, and no
   Python runtime in a repository that has none.
-- **One rule file per rule and language.** Each rule's message keeps the contract of
-  `packages/eslint-plugin/src/message-contract.ts`: it names the root-cause fix.
+- **Layout (#808).** The rules sit next to the module that will run them (`aletha rules`, the
+  next ticket): `packages/cli/src/rules/ast-grep/sgconfig.yml` holds `ruleDirs: [rules]` and
+  nothing else; ast-grep resolves `ruleDirs` relative to the config file, so
+  `ast-grep scan -c <that file> --format sarif .` works from any working directory. Each rule is
+  `packages/cli/src/rules/ast-grep/rules/<language>/<rule>.yml`.
+- **Ids.** `<language>/<rule>`, or `<language>/<rule>/<messageId>` for a rule whose ESLint
+  counterpart has several messages: one YAML document per message, separated by `---` in the
+  rule's file. Ids differ across languages, since ast-grep 0.51.3 refuses two rule files with the
+  same `id`. In the ratchet they read `ast-grep/<id>`.
+- **Severity `warning` on every rule.** `ast-grep scan` then exits 0 with findings (`error`
+  exits 1; both write the log): the ratchet, not the scan's exit code, decides what is new.
+- **Messages.** Each message keeps the contract of `packages/core/src/message-contract.ts`: it
+  names the root-cause fix, `. Fix: <the fix>`, mirroring its ESLint counterpart in
+  `packages/eslint-plugin/src/rules/` with the language's own fix. A YAML rule has no
+  `meta.messages`: `packages/cli/src/rules/rules.test.ts` takes each message from the SARIF log
+  of the fixture scan and holds it to `messageFindings`.
+- **Rule tests.** `packages/cli/src/rules/rule-tests/<language>/<rule>-test.yml`, ast-grep's own
+  format (`id`, `valid`, `invalid`), one per rule id, every pattern with a passing and a rejecting
+  case; `ast-grep test -c packages/cli/src/rules/ast-grep/sgconfig.yml -t packages/cli/src/rules/rule-tests --skip-snapshot-tests`
+  exits non-zero when a `valid` case is reported or an `invalid` one is not. They live outside
+  `ast-grep/`, so the package ships only config and rules. `fixtures/rules/<language>/` holds
+  files with the reported patterns and one with every allowed form, which the SARIF test scans.
+- **Not parametrised.** An ast-grep utility rule takes no arguments, and its utilities belong to
+  one YAML document: the check that an identifier is a module or a name imported from it
+  (`import time as t`, `from time import sleep as s`, `from time import *`) is written out once
+  per module and name. Metavariables bind across a rule, so `$ALIAS.sleep` and
+  `import time as $ALIAS` must name the same identifier.
 - **SARIF without a conversion step.** The decision assumed ast-grep's JSON output would need
   converting. It does not: `ast-grep scan --format sarif` writes SARIF itself
   (<https://ast-grep.github.io/reference/cli/scan.html>), so its log reaches the ratchet through
-  `--sarif` like any other linter's. `parseSarifResults` names each finding's rule
-  `<tool.driver.name>/<rule>`. Whether the log of the version Aletha pins passes
-  `parseSarifResults` is checked in #682, not here.
+  `--sarif` like any other linter's. Measured with the pinned 0.51.3 (#808): the log passes
+  `parseSarifResults`; `runs[0].tool.driver.name` is `ast-grep`, so a finding's rule reads
+  `ast-grep/<id>`; every result has `ruleId`, a `uri` relative to the working directory and
+  `region.startLine`; a clean scan writes `"results": []`; there are no `invocations`.
 - **Rejected: Semgrep CE.** LGPL-2.1, and it needs a Python runtime.
+
+### Rules per language
+
+Each language ticket adds its row. "Out of reach" is what the rules do not see, stated so no one
+relies on it.
+
+| Language | Rule                                  | Reported                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Allowed                                                                                                                                                                                                                | Out of reach                                                                                                                                                                                           |
+| -------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Python   | `python/no-comments`                  | every comment, `# noqa`, `# type: ignore` and `# pragma` included (an exception is a config change)                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | a `#!` line as the module's first child; a PEP 263 encoding line (`^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+`) as its first child, or its second after a comment; docstrings (strings)                                      | blank lines before the shebang or encoding line (ast-grep has no line-number condition, so `\n#!…` passes though Python reads no shebang there)                                                        |
+| Python   | `python/no-imperative-timers`         | `time.sleep(…)` and `asyncio.sleep(…)`, also through `import time as t`, `from time import sleep [as s]`, `from time import *`, at any depth                                                                                                                                                                                                                                                                                                                                                                                                                                  | `asyncio.sleep(0)` with the literal `0` (the event loop's yield)                                                                                                                                                       | the function passed on or stored (`wait = time.sleep`), `__import__`, `importlib`, `threading.Timer`, `loop.call_later`                                                                                |
+| Python   | `python/no-flake-workarounds/skipped` | `pytest.mark.skip` anywhere (decorator, `pytestmark`, `pytest.param(marks=…)`); `pytest.mark.skipif(True, …)` and `condition=True`; `pytest.mark.xfail(run=False)`; `unittest.skip`; `unittest.skipIf(True, …)`; `unittest.skipUnless(False, …)`; `pytest.skip(…)`, `<x>.skipTest(…)` and `raise unittest.SkipTest` unless inside an `if` whose condition is not the literal `True` (in the same function); also through `import pytest as pt`, `from pytest import mark [as m]`, `from pytest import skip`, `from unittest import skip, skipIf, skipUnless, SkipTest [as …]` | `skipif(<condition>)`, `skipIf(<condition>)`, `skipUnless(<condition>)` with a condition that is not that literal; `pytest.importorskip`; `pytest.mark.xfail` that runs the test (the ESLint rule allows `test.fails`) | a condition that is always true but not the literal (`skipif(1)`, `skipif("True")`), a skip through a helper or a variable, `pytest.skip.Exception`, `--deselect`, `-k` and `collect_ignore` in config |
+| Python   | `python/no-flake-workarounds/retried` | `@flaky`, `@flaky(…)`, `@flaky.flaky` (package `flaky`, also as `from flaky import flaky as retry`); `pytest.mark.flaky` anywhere (pytest-rerunfailures)                                                                                                                                                                                                                                                                                                                                                                                                                      | a local function named `flaky` that is not imported from `flaky`                                                                                                                                                       | `--reruns` in `pytest.ini` or `tox.ini` (no INI grammar in ast-grep; `pyproject.toml` and `setup.cfg` are protected paths of `aletha init`), other retry plugins (`pytest-retry`)                      |
 
 ## Packaging
 

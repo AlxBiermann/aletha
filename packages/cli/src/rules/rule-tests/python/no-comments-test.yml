@@ -1,0 +1,43 @@
+id: python/no-comments
+valid:
+  - |
+    #!/usr/bin/env python
+    # -*- coding: utf-8 -*-
+    x = 1
+  - |
+    # vim: set fileencoding=latin-1 :
+    x = 1
+  - |
+    #!/usr/bin/env python
+    x = 1
+  - |
+    """A docstring is a string, not a comment."""
+    x = "# neither is this"
+invalid:
+  - |
+    x = 1
+    # a comment
+  - |
+    x = 1  # noqa: E501
+  - |
+    import os  # type: ignore
+  - |
+    # hello
+    #!/usr/bin/env python
+  - |
+    x = 1  # coding: utf-8
+  - |
+    x = 1
+    # -*- coding: utf-8 -*-
+  - |
+    #!/usr/bin/env python
+    # -*- coding: utf-8 -*-
+    # coding: latin-1
+  - |
+    class A:
+        #!/usr/bin/env python
+        x = 1
+  - |
+    def f():
+        # coding: utf-8
+        return 1

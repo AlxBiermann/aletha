@@ -1,0 +1,63 @@
+id: python/no-imperative-timers
+valid:
+  - |
+    import asyncio
+    async def f():
+        await asyncio.sleep(0)
+  - |
+    from asyncio import sleep as yield_now
+    async def f():
+        await yield_now(0)
+  - |
+    import os as time
+    time.monotonic()
+  - |
+    from timeit import sleep
+    sleep(1)
+  - |
+    import threading
+    threading.Event().wait(5)
+  - |
+    sleep(1)
+invalid:
+  - |
+    import time
+    time.sleep(1)
+  - |
+    import time as t
+    t.sleep(1)
+  - |
+    import os, time as t
+    t.sleep(1)
+  - |
+    from time import sleep
+    sleep(1)
+  - |
+    from time import monotonic, sleep
+    sleep(1)
+  - |
+    from time import sleep as s
+    s(1)
+  - |
+    from time import *
+    sleep(1)
+  - |
+    def f():
+        from time import sleep as nap
+        nap(1)
+  - |
+    import asyncio
+    async def f():
+        await asyncio.sleep(1)
+  - |
+    import asyncio
+    async def f():
+        await asyncio.sleep(0.0)
+  - |
+    import asyncio as aio
+    async def f():
+        await aio.sleep(0.5)
+  - |
+    from asyncio import sleep
+    async def f():
+        await sleep(1)

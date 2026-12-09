@@ -1,0 +1,164 @@
+id: python/no-flake-workarounds/skipped
+valid:
+  - |
+    import sys
+    import pytest
+    @pytest.mark.skipif(sys.platform == "win32", reason="posix only")
+    def test_a(): pass
+  - |
+    import sys
+    import pytest
+    @pytest.mark.skipif(condition=sys.platform == "win32", reason="posix only")
+    def test_a(): pass
+  - |
+    import sys
+    import unittest
+    class T(unittest.TestCase):
+        @unittest.skipIf(sys.platform == "win32", "posix only")
+        def test_a(self): pass
+  - |
+    import sys
+    import unittest
+    class T(unittest.TestCase):
+        @unittest.skipUnless(sys.platform == "linux", "linux only")
+        def test_a(self): pass
+  - |
+    from unittest import skipIf
+    @skipIf(False, "never")
+    def test_a(): pass
+  - |
+    import sys
+    import pytest
+    def test_a():
+        if sys.platform == "win32":
+            pytest.skip("posix only")
+  - |
+    import unittest
+    def test_a():
+        if not HAVE_X:
+            raise unittest.SkipTest("needs x")
+  - |
+    import pytest
+    def test_a():
+        if a:
+            pass
+        else:
+            pytest.skip("not a")
+  - |
+    import pytest
+    numpy = pytest.importorskip("numpy")
+  - |
+    import pytest
+    @pytest.mark.xfail(strict=True)
+    def test_a(): pass
+  - |
+    import pytest
+    @pytest.mark.xfail(run=True, reason="known bug")
+    def test_a(): pass
+  - |
+    import pytest
+    @pytest.mark.parametrize("a", [1])
+    @pytest.mark.timeout(5)
+    def test_a(a): pass
+  - |
+    def test_a(mark):
+        mark.skip()
+        skip()
+invalid:
+  - |
+    import pytest
+    @pytest.mark.skip
+    def test_a(): pass
+  - |
+    import pytest
+    @pytest.mark.skip(reason="later")
+    def test_a(): pass
+  - |
+    import pytest as pt
+    @pt.mark.skip
+    def test_a(): pass
+  - |
+    from pytest import mark as m
+    @m.skip
+    def test_a(): pass
+  - |
+    import pytest
+    @pytest.mark.parametrize("a", [1])
+    @pytest.mark.skip
+    def test_a(a): pass
+  - |
+    import pytest
+    pytestmark = pytest.mark.skip
+  - |
+    import pytest
+    @pytest.mark.parametrize("a", [pytest.param(1, marks=pytest.mark.skip)])
+    def test_a(a): pass
+  - |
+    import pytest
+    @pytest.mark.xfail(run=False, reason="hangs")
+    def test_a(): pass
+  - |
+    import pytest
+    @pytest.mark.skipif(True, reason="off")
+    def test_a(): pass
+  - |
+    import pytest
+    @pytest.mark.skipif(condition=True, reason="off")
+    def test_a(): pass
+  - |
+    import pytest
+    def test_a():
+        pytest.skip("later")
+  - |
+    from pytest import skip as bail
+    def test_a():
+        bail("later")
+  - |
+    import pytest
+    def test_a():
+        if True:
+            pytest.skip("later")
+  - |
+    import pytest
+    if x:
+        def test_a():
+            pytest.skip("later")
+  - |
+    import unittest
+    class T(unittest.TestCase):
+        @unittest.skip("later")
+        def test_a(self): pass
+  - |
+    import unittest as ut
+    class T(ut.TestCase):
+        @ut.skip("later")
+        def test_a(self): pass
+  - |
+    from unittest import skip
+    @skip("later")
+    def test_a(): pass
+  - |
+    import unittest
+    @unittest.skipIf(True, "off")
+    def test_a(): pass
+  - |
+    from unittest import TestCase, skipIf as when
+    @when(True, "off")
+    def test_a(): pass
+  - |
+    import unittest
+    @unittest.skipUnless(False, "off")
+    def test_a(): pass
+  - |
+    import unittest
+    class T(unittest.TestCase):
+        def test_a(self):
+            self.skipTest("later")
+  - |
+    import unittest
+    def test_a():
+        raise unittest.SkipTest("later")
+  - |
+    from unittest import SkipTest
+    def test_a():
+        raise SkipTest
