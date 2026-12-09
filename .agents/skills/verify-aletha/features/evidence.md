@@ -281,7 +281,9 @@ refused naming P3 and the path, and the page is gone.
   therefore live outside `.aletha/evidence/<N>/`. The policy key `usage` (`"commit"`, the default,
   or `"local"`) decides whether the stop hook writes there or under `.aletha/.cache/usage/`; it
   never moves `rounds.jsonl`. A `usage.jsonl` or `rounds.jsonl` that is no regular file (a
-  directory) is named as an `unexpected entry`, never read.
+  directory) is named as an `unexpected entry`, never read. `@aletha/core` exports both names
+  (`USAGE_FILE`, `ROUNDS_FILE`); the stop hook's work-tree fingerprint leaves those two files out
+  (#865, `docs/architecture/session-start.md`).
 - An unknown key in `evidence.json` is an error here; Stage 0 ignores it (so also anything wrong
   inside `artifacts`). A misspelt `expectOutput` would otherwise drop its assertion silently.
 - The verdicts of both readers on a bundle are pinned by the shared cases in

@@ -23,6 +23,7 @@ none
 
 - Scope grew openly by six test files (`run.test.ts`, `run-builtin.test.ts`, `init/gate-plan.test.ts`, `hook.test.ts`, `edit.test.ts`, `untouched.test.ts`): they compare whole `runGate` results or build fake ones, and each now includes `red`. The `hook-edit` feature map covers `edit.test.ts`, so it changed with it and was driven again.
 - Scope also grew by `fingerprint.ts`, `fingerprint.test.ts` and `docs/architecture/session-start.md`, from the review. The rounds file is written in the bundle even under `"usage": "local"`, so without this fix it would have gated a session that changed nothing. The same rule now covers `usage.jsonl` too.
+- From the review too: `@aletha/core` now exports `ROUNDS_FILE` (`evidence.ts`, `index.ts`), so the fingerprint builds its pattern from core's names. The `evidence` feature map covers `evidence.ts`, so it was updated and driven again.
 - A session that edits only those two files by hand now counts as unchanged. That is accepted: they are metrics and gate nothing.
 - `fixtures/hook/**` stays unchanged: the drive uses the existing `red.json` and `green.json`.
 - P3's test filter was narrowed from `-t "red"` (which also matched unrelated tests) to `-t "runGate red checks"`, the new tests only.
