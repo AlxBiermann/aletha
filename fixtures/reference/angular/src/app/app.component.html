@@ -1,0 +1,9 @@
+<main>
+  <h1>Aletha reference app</h1>
+  <button type="button" (click)="count.update((n) => n + 1)">{{ countLabel() }}</button>
+  <app-todos />
+  <label>
+    <input #box type="checkbox" [checked]="dark()" (change)="dark.set(box.checked)" />
+    Dark mode
+  </label>
+</main>

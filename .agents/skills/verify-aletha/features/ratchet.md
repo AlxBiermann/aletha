@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/baseline*"
   - "packages/core/src/sarif*"
   - "packages/cli/src/ratchet/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -246,9 +246,15 @@ plugin's `test` preset (#380); the plugin from `ALETHA_ESLINT_PLUGIN`, which the
 the judging checkout's `tools/vendor/eslint-plugin.mjs`) over `packages tools`, then
 `check --base refs/remotes/origin/main`. After fixing violations,
 `node tools/gate/checks/ratchet.mjs update` lowers `.aletha/baseline.json`. The bundle prints the
-ESLint messages under each offender, knows `cleared` and accepts `--admit-new-rules`; the gate
-check and `ratchet.mjs update` pass the flag only when `eslint.config.ratchet.js` differs from its
-merge base with `refs/remotes/origin/main` (#171).
+ESLint messages under each offender and knows `cleared`. Only when `eslint.config.ratchet.js`
+differs from its merge base with `refs/remotes/origin/main` (#171), the gate check and
+`ratchet.mjs update` lint the same tree a second time with the merge base's config (written to a
+scratch file under `.aletha/.cache/`, removed afterwards) and pass that report as `--admit-from`
+(#782): what the config change adds enters, a changed threshold's counts and every count of a new
+rule, also in code the same branch adds (only a violation the merge base's config also reports
+stays red, so change the config in a PR of its own), and the check accepts the
+`ratchet base: admitted by the config change: …` lines. A config absent at the merge base admits
+nothing; one ESLint cannot load is red with ESLint's output.
 
 ## Driving it with the CLI harness
 
@@ -364,9 +370,10 @@ touches the baseline.
   is an owner decision, not an agent's: ask with `node tools/ticket.mjs block`.
 - `--admit-new-rules` cannot tell a rule just turned on from one that was always on but never had
   a violation: the ratchet sees only ESLint messages, so such a rule also counts as new (once it
-  has had a count it stays known through `cleared`). That is why the gate passes the flag only when
-  the protected ratchet config changes on the branch (#171): admitting always rides on a PR a human
-  merges, and the `admitted` lines name every rule.
+  has had a count it stays known through `cleared`). That is why this repo's gate does not use it:
+  it admits only when the protected ratchet config changes on the branch, through `--admit-from`
+  (#171, #782), so admitting always rides on a PR a human merges, and the
+  `admitted by the config change` lines name every count.
 - A baseline with `cleared` needs an `aletha` that knows the key; an older one (such as a bundle
   promoted before #169) rejects it as `baseline invalid: … (root): …`.
 - A schema 2 baseline needs an `aletha` that knows `values`; an older one (such as a bundle

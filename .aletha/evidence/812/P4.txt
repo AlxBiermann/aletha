@@ -1,0 +1,5 @@
+protected paths touched; this change needs a human merge:
+fixtures/reference/angular/package.json ← fixtures/reference/*/package.json
+fixtures/reference/angular/pnpm-lock.yaml ← **/pnpm-lock.yaml
+fixtures/reference/angular/pnpm-workspace.yaml ← **/pnpm-workspace.yaml
+fixtures/reference/angular/tsconfig.json ← **/tsconfig*.json

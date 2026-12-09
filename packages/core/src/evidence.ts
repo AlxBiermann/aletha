@@ -4,11 +4,13 @@ import { staleReason } from "./change-key.ts";
 // The evidence bundle of an issue: `.aletha/evidence/<N>/evidence.json`, one `P<n>.txt`
 // transcript per run, the optional `review.json` of the `review-pr` skill, the `criteria.json`
 // that `tools/ticket.mjs start` freezes and the agent's `summary.md` for the owner (both
-// validated by Stage 0 only), and the `usage.jsonl` the stop hook appends the ticket sessions'
-// token usage to (#635, `usageFileIssues`). The reference
-// is the Stage 0 reader `tools/lib/evidence-bundle.mjs`: every bundle it accepts parses here
-// unchanged, with one deliberate difference: an unknown key is an error here (Stage 0 ignores it),
-// so a misspelt `expectOutput` fails closed instead of dropping its assertion.
+// validated by Stage 0 only), the `usage.jsonl` the stop hook appends the ticket sessions'
+// token usage to (#635, `usageFileIssues`) and the `rounds.jsonl` of gated stops and red pre-push
+// runs (#612, `roundsFileIssues`). The reference is the Stage 0 reader
+// `tools/lib/evidence-bundle.mjs`: every bundle it accepts parses here unchanged, with two
+// differences: an unknown key is an error here (Stage 0 ignores it), so a misspelt `expectOutput`
+// fails closed instead of dropping its assertion; and Stage 0 does not admit `rounds.jsonl`
+// before #870.
 
 /**
  * Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash:
@@ -29,6 +31,8 @@ const CRITERIA_FILE = "criteria.json";
 const SUMMARY_FILE = "summary.md";
 /** The usage file of a bundle folder (#635): one line per agent session's token totals. */
 export const USAGE_FILE = "usage.jsonl";
+/** The rounds file of a bundle folder (#612): one line per gated stop and red pre-push run. */
+export const ROUNDS_FILE = "rounds.jsonl";
 /** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
 const FOLDER_FILES: readonly string[] = [
   BUNDLE_FILE,
@@ -36,6 +40,7 @@ const FOLDER_FILES: readonly string[] = [
   CRITERIA_FILE,
   SUMMARY_FILE,
   USAGE_FILE,
+  ROUNDS_FILE,
 ];
 const PROOF_ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
@@ -60,6 +65,11 @@ export function evidenceTranscriptPath(issue: number, id: string, root = EVIDENC
 /** Repo-relative POSIX path of an issue's `usage.jsonl` under `root`. */
 export function evidenceUsagePath(issue: number, root = EVIDENCE_ROOT): string {
   return `${evidenceDir(issue, root)}${USAGE_FILE}`;
+}
+
+/** Repo-relative POSIX path of an issue's `rounds.jsonl` under `root`. */
+export function evidenceRoundsPath(issue: number, root = EVIDENCE_ROOT): string {
+  return `${evidenceDir(issue, root)}${ROUNDS_FILE}`;
 }
 
 /** Whether `id` is a proof id (`P1`, `P12`). */
@@ -231,8 +241,9 @@ function allowedEntry({ name, isFile }: EvidenceFolderEntry, ids: ReadonlySet<st
 
 /**
  * Problems with the bundle folder `dir`, given its entries and the proof ids of its runs: it holds
- * only `evidence.json`, `review.json`, `criteria.json`, `summary.md`, `usage.jsonl` and the
- * `P<n>.txt` transcripts of the runs, and every run's transcript.
+ * only `evidence.json`, `review.json`, `criteria.json`, `summary.md`, `usage.jsonl`,
+ * `rounds.jsonl` (Stage 0 does not admit it before #870) and the `P<n>.txt` transcripts of the
+ * runs, each a regular file, and every run's transcript.
  */
 function folderIssues(
   entries: readonly EvidenceFolderEntry[],

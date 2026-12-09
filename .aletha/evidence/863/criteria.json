@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 863,
+  "hash": "1c2110d386e6bf5b56ca98c962cb37dd45b94e8c9140fca956bbdf1dfcbea9cd",
+  "criteria": "- [ ] **P1** Stop and pre-push lines round-trip, and a line off the schema (unknown key, green stop with red checks, pre-push line without red checks, no JSON) is refused with its line number: `pnpm exec vitest run --config vitest.config.ts packages/core/src/evidence-rounds.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A bundle folder with a valid `rounds.jsonl` is accepted and one with a broken `rounds.jsonl` is refused by `readBundle`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/evidence.test.ts -t \"rounds\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
