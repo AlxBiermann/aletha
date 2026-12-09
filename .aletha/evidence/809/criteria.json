@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 809,
+  "hash": "a18e075c59401da03e63ec9b84b7b84e2d6a1a0ee78d7fb6e6ff16abf666166a",
+  "criteria": "- [ ] **P1** `aletha rules` writes a log that passes `parseSarifResults` with ids `ast-grep/python/…`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t \"writes the SARIF log of the rules\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A failing ast-grep and a log `parseSarifResults` refuses give exit 1 and no file: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t \"writes nothing when ast-grep fails\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Without the rules folder the command refuses: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t \"refuses a build without rules\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** Without `--ast-grep` the command line is `npx --yes --package=@ast-grep/cli@0.51.3 ast-grep scan -c <rules dir>/sgconfig.yml --format sarif .`, and `AST_GREP_VERSION` equals the root `package.json`'s `@ast-grep/cli`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t \"pins the workspace's ast-grep\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** The ratchet judges the log end to end: `node .agents/skills/verify-aletha/scripts/drive.mjs rules` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
