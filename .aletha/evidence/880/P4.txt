@@ -1,0 +1,5 @@
+
+  error verifier-pure: packages/verify-next/src/index.ts → fs
+
+x 1 dependency violations (1 errors, 0 warnings). 575 modules, 2886 dependencies cruised.
+

@@ -1,0 +1,66 @@
+id: python/async-sleep
+language: python
+rule:
+  any:
+    - kind: attribute
+      all:
+        - has: { field: attribute, regex: "^sleep$" }
+        - has:
+            field: object
+            kind: identifier
+            any:
+              - regex: "^(asyncio|trio|anyio)$"
+              - all:
+                  - pattern: $ASYNC_SLEEP_MODULE
+                  - inside:
+                      kind: module
+                      stopBy: end
+                      has:
+                        stopBy: end
+                        kind: aliased_import
+                        all:
+                          - inside: { kind: import_statement }
+                          - has: { field: name, regex: "^(asyncio|trio|anyio)$" }
+                          - has: { field: alias, pattern: $ASYNC_SLEEP_MODULE }
+    - kind: identifier
+      not:
+        any:
+          - inside: { kind: import_from_statement, stopBy: end }
+          - inside: { kind: import_statement, stopBy: end }
+          - inside: { kind: attribute, field: attribute }
+          - inside: { kind: keyword_argument, field: name }
+      any:
+        - all:
+            - pattern: $ASYNC_SLEEP_NAME
+            - inside:
+                kind: module
+                stopBy: end
+                has:
+                  stopBy: end
+                  kind: import_from_statement
+                  all:
+                    - has: { field: module_name, regex: "^(asyncio|trio|anyio)$" }
+                    - any:
+                        - has:
+                            {
+                              kind: dotted_name,
+                              not: { nthChild: 1 },
+                              regex: "^sleep$",
+                              pattern: $ASYNC_SLEEP_NAME,
+                            }
+                        - has:
+                            kind: aliased_import
+                            all:
+                              - has: { field: name, regex: "^sleep$" }
+                              - has: { field: alias, pattern: $ASYNC_SLEEP_NAME }
+        - all:
+            - regex: "^sleep$"
+            - inside:
+                kind: module
+                stopBy: end
+                has:
+                  stopBy: end
+                  kind: import_from_statement
+                  all:
+                    - has: { field: module_name, regex: "^(asyncio|trio|anyio)$" }
+                    - has: { kind: wildcard_import }
