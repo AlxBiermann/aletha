@@ -31,6 +31,7 @@ const COPIED = [
   EDIT_LAUNCHER,
   START_LAUNCHER,
   "tools/hooks/command-guard.mjs",
+  "tools/hooks/command-guard-git.mjs",
   "tools/hooks/command-guard-parse.mjs",
   "tools/hooks/command-guard-rules.mjs",
   "tools/lib/bundle.mjs",
