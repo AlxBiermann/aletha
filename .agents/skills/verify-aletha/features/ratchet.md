@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/baseline*"
   - "packages/core/src/sarif*"
   - "packages/cli/src/ratchet/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
