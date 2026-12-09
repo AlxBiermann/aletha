@@ -123,11 +123,41 @@ every session on the machine:
 
 A task is two files under `.aletha/tasks/`:
 
-- `<N>.md`: a first line `# <title>`, then the sections `## Goal`, `## Proof criteria`, `## Scope`,
-  `## Blocked by`, `## Playbook`, with the grammar of this repo's ticket lint (no `## PRD`, no
-  `## Related`). The user's and the agent's to edit.
-- `<N>.json`: `schema`, `id`, `status` (`Backlog`, `Ready`, `In progress`, `Done`), `priority`,
-  `size`, `parent`, `needsHuman`, `question`, `branch`, `createdAt`. Written only by the CLI.
+- `<N>.md`: the first non-blank line `# <title>`, then the sections `## Goal`,
+  `## Proof criteria`, `## Scope`, `## Blocked by`, `## Playbook`. The user's and the agent's to
+  edit. A `Ready` task passes `lintTaskBody` (`packages/core/src/task.ts`), the grammar of this
+  repo's ticket lint without `## PRD` and `## Related`:
+  - each of the five sections once and not empty; fenced code and HTML comments are no content;
+  - `## Proof criteria`: every top-level bullet is `- [ ] **P<n>** <behavior>` (a ticked box
+    counts), ids unique, at least one;
+  - `## Scope`: every non-blank line is ``- `<glob>` [note]``; the glob uses only `*` and `?`
+    within a segment and `**` as a whole segment, holds no whitespace, does not start with `/`
+    and has no empty, `.` or `..` segment; a bare `none` is refused;
+  - `## Blocked by`: `none` or one line `#1, #2`;
+  - `## Playbook`: `feature`, `bugfix` or `chore`.
+
+  Each problem is one message naming its line in the file.
+
+- `<N>.json`: written only by the CLI, through a temp file and a rename (`parseTaskRecord`,
+  strict):
+
+| Key          | Value                                                |
+| ------------ | ---------------------------------------------------- |
+| `schema`     | `1`                                                  |
+| `id`         | `<N>`, the number of the file                        |
+| `status`     | `Backlog`, `Ready`, `In progress` or `Done`          |
+| `priority`   | `P0`, `P1`, `P2` or `null`                           |
+| `size`       | `XS`, `S`, `M`, `L`, `XL` or `null`                  |
+| `parent`     | the number of the task it was sliced from, or `null` |
+| `needsHuman` | `true` while the task waits for the human's answer   |
+| `question`   | that question, or `null`                             |
+| `branch`     | the task branch once started, or `null`              |
+| `createdAt`  | ISO 8601 time of `task new`                          |
+
+`task new` takes the highest number plus 1 (from 1) by linking the complete record into place, so
+a number is never given twice, then writes the body. Every command reads the whole folder and
+refuses, naming the file, an entry that is no task file, a record that does not parse, and a body
+or a record without its other half, so a half-written task is never counted wrong.
 
 A `Backlog` task is a requirement to groom. `<N>` is the number of the branch
 `<branchPrefix><N>-<slug>`, so evidence, stop gate and usage work unchanged. Commands:
@@ -175,3 +205,4 @@ Each ticket of #918 adds its line here.
 - #924: `aletha gate run` without `--root` and `--config` in a work tree whose state root is its local folder judges the work tree with the local folder's gate config (`ALETHA_GATE_JUDGE` the local folder, `ALETHA_GATE_ROOT` the work tree, `--fix` allowed); `aletha/corrections`, `aletha/skills` and `aletha/map-lint` (`aletha map lint --root`) read the local folder's files; `aletha map drift` is refused in local mode ([gate-runner.md](gate-runner.md)).
 - #925: `aletha evidence run|check|rerun|summary|artifacts|page` keep bundle, transcripts, lock and page under the state root and measure the work tree; an artifact path under `.aletha/` is looked up in the state root, so the media `aletha drive web` writes there register; under a local gate `aletha/evidence` judges the local folder's bundle ([evidence.md](evidence.md)).
 - #929: `aletha correct add|check|report` default to `.aletha/corrections.jsonl` under the state root; `correct collect` and `correct propose` without `--file` are refused in local mode, naming `--file` ([correction-loop.md](correction-loop.md)).
+- #932: the task store `.aletha/tasks/` under the state root and `aletha task new|list|show|set` (`cli/src/task`); the body grammar and the record schema are pure in `packages/core/src/task.ts`; every `task` command is refused unless the state root's policy says `tracker.adapter: "local"`.
