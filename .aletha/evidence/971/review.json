@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 971,
+  "reviewer": "omp task Review911",
+  "changedHash": "097cf212bb732b625c33276a8397e0f4bf5cde2a44338d5b9b655b382fec2e6f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/971/summary.md",
+      "line": null,
+      "summary": "The re-run script in the summary (`repro.mjs`) never removes the `dtp-*` dir it makes, so every copy leaves one in $TMPDIR (my 240 runs added 240, and 481 were already there). Fix: add `rmSync(profile, { recursive: true, force: true })` in a finally.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/drive-web.mjs",
+      "line": 720,
+      "summary": "`written()` accepts a first line of digits even when the line ending isn't there yet. A 50 ms poll that reads during a write could in theory take a truncated port (the old code had the same read; Chromium writes the whole file in one small write, so it's unlikely). Fix: require the newline, e.g. `/^\\d+\\n/` on the whole content.",
+      "resolution": "fixed"
+    }
+  ]
+}

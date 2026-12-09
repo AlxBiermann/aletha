@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 971,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "drive.mjs drive-web drives every action, the attach part included, and ends ok",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs drive-web",
+      "expectExit": 0,
+      "expectOutput": "^drive drive-web: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/971/P1.txt",
+      "sourceHash": "5749f1358dabce94fc21f277107a1e192664bfb63566fe664f2bba55888a1eb3",
+      "changeHash": "097cf212bb732b625c33276a8397e0f4bf5cde2a44338d5b9b655b382fec2e6f"
+    },
+    {
+      "id": "P2",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/971/P2.txt",
+      "sourceHash": "5749f1358dabce94fc21f277107a1e192664bfb63566fe664f2bba55888a1eb3",
+      "changeHash": "097cf212bb732b625c33276a8397e0f4bf5cde2a44338d5b9b655b382fec2e6f"
+    }
+  ]
+}
