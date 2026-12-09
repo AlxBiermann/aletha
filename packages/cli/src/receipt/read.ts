@@ -136,11 +136,14 @@ function blobAt(
   return { text: blob.stdout };
 }
 
-/** `board.repo` of the policy file `policy`, or null when it is no valid policy. */
+/**
+ * `board.repo` of the policy file `policy`, or null when it is no valid policy or names no
+ * repository (a local-tracker policy without `board`).
+ */
 function repoOf(policy: DelosFile): string | null {
   if (typeof policy === "string") return null;
   try {
-    return parsePolicy(JSON.parse(policy.text)).board.repo;
+    return parsePolicy(JSON.parse(policy.text)).board?.repo ?? null;
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof PolicyError) return null;
     throw error;
