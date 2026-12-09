@@ -57,8 +57,9 @@ export function reviewRequired(files) {
 export function recordedKeys(root, issue) {
   const { bundle, errors } = readBundle(root, issue);
   if (errors.length > 0) {
+    const rest = errors.slice(1).map((e) => `\n  ${e}`);
     throw new Error(
-      `the evidence bundle of #${issue} is invalid:\n${errors.map((e) => `  ${e}`).join("\n")}\nfix or remove the named entries, then run again`,
+      `the evidence bundle of #${issue} is invalid: ${errors[0]}${rest.join("")}\nfix or remove the named entries, then run again`,
     );
   }
   const keys = bundle === null ? [] : bundle.runs.map((r) => r.changeHash);

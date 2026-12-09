@@ -271,11 +271,16 @@ function blobJson(ops, head, path) {
 /**
  * The keys the records of ticket `issue` hold at commit `head`: each proof run's `changeHash` and
  * the review's `changedHash`. A twin of `recordedKeys` of `tools/review.mjs`, which reads the same
- * fields from a checkout: the two change together.
+ * fields from a checkout: the two change together. A bundle that is there but no JSON or without
+ * a `runs` list throws (#955), as `recordedKeys` does: dropping its runs' keys would let the
+ * trial merge hold on the review alone.
  */
 function recordedKeysAt(ops, head, issue) {
-  const runs = blobJson(ops, head, bundlePath(issue))?.runs;
-  const keys = Array.isArray(runs) ? runs.map((run) => run?.changeHash) : [];
+  const path = bundlePath(issue);
+  const blob = ops.git(["cat-file", "blob", `${head}:${path}`]);
+  const runs = blob.code === 0 ? JSON.parse(blob.stdout)?.runs : [];
+  if (!Array.isArray(runs)) throw new Error(`${path} at ${head}: "runs" must be an array`);
+  const keys = runs.map((run) => run?.changeHash);
   keys.push(blobJson(ops, head, reviewPath(issue))?.changedHash);
   return keys.filter((key) => typeof key === "string");
 }

@@ -481,7 +481,7 @@ describe("branch change key", () => {
     recordReview(HASH);
     write(".aletha/evidence/.DS_Store", "");
     expect(() => recordedKeys(root, 7)).toThrow(
-      "  .aletha/evidence/.DS_Store: unexpected file; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm .aletha/evidence/.DS_Store\n",
+      "the evidence bundle of #7 is invalid: .aletha/evidence/.DS_Store: unexpected file; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm .aletha/evidence/.DS_Store\n",
     );
   });
 
