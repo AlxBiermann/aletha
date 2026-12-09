@@ -1,2 +1,4 @@
 packages:
   - "packages/*"
+allowBuilds:
+  "@ast-grep/cli": false
