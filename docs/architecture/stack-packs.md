@@ -29,8 +29,8 @@ and PHP (#687) are G-6.
 - **Decision (owner, #675).** Aletha's own rules for a language other than JavaScript are
   [ast-grep](https://ast-grep.github.io/) rules: MIT licensed, one binary, rules in YAML, and no
   Python runtime in a repository that has none.
-- **Layout (#808).** The rules sit next to the module that will run them (`aletha rules`, the
-  next ticket): `packages/cli/src/rules/ast-grep/sgconfig.yml` holds `ruleDirs: [rules]` and
+- **Layout (#808).** The rules sit next to the module that runs them (`aletha rules`,
+  `packages/cli/src/rules/run.ts`): `packages/cli/src/rules/ast-grep/sgconfig.yml` holds `ruleDirs: [rules]` and
   `utilDirs: [utils]` and nothing else; ast-grep resolves both relative to the config file, so
   `ast-grep scan -c <that file> --format sarif .` works from any working directory. Each rule is
   `packages/cli/src/rules/ast-grep/rules/<language>/<rule>.yml`, each shared utility rule
@@ -67,6 +67,28 @@ and PHP (#687) are G-6.
   `parseSarifResults`; `runs[0].tool.driver.name` is `ast-grep`, so a finding's rule reads
   `ast-grep/<id>`; every result has `ruleId`, a `uri` that is the path as given (relative for
   `.`) and `region.startLine`; a clean scan writes `"results": []`; there are no `invocations`.
+- **Command (#809).** `aletha rules --out <file> [--root <dir>] [--ast-grep <path>]` runs
+  `<ast-grep> scan -c <rules dir>/sgconfig.yml --format sarif .` with the root (default `.`) as
+  working directory, so the log's URIs are relative to it, as `--sarif` expects, and ast-grep
+  honours the root's `.gitignore`. `<rules dir>` is `join(import.meta.dirname, "ast-grep")` of
+  `run.ts`: `packages/cli/src/rules/ast-grep/` in the sources, `ast-grep/` next to `aletha.mjs` in
+  the npm package; the bundle in `tools/vendor/` carries none, and the command refuses there. The
+  log is written to `--out` only after `parseSarifResults` read it; a non-zero exit of ast-grep, or
+  a stdout the reader refuses, is exit 1 with nothing written. Then
+  `aletha ratchet check|update --sarif <file>` judges it.
+- **Pin (#809, decided in #682).** `AST_GREP_VERSION = "0.51.3"` in `run.ts`, the workspace's
+  `@ast-grep/cli` devDependency; `run.test.ts` holds the two equal. Without `--ast-grep` the
+  command runs
+  `npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan -c <rules dir>/sgconfig.yml --format sarif .`,
+  the form `aletha init` pins the CLI with on a root without `package.json` (#777); it needs Node
+  24 and, on the first run, the network. `--ast-grep <path>` runs that executable instead (the
+  tests and the driver pass the workspace's `node_modules/.bin/ast-grep`).
+- **Nothing of the scanned repository picks the rules or the program.** The config goes by its
+  absolute path, so a `sgconfig.yml` in the root is never read; without `--prefix`, `npx` would
+  run an `@ast-grep/cli@0.51.3` from the working directory's `node_modules` (measured: a planted
+  bin ran) and read its `.npmrc`, so `--prefix` points npx at the rules folder, which holds
+  neither; `--ast-grep` is made absolute against the working directory before the root becomes the
+  child's; no shell takes part.
 - **Rejected: Semgrep CE.** LGPL-2.1, and it needs a Python runtime.
 
 ### Rules per language
