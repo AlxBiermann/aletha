@@ -1,5 +1,7 @@
 import { Command } from "commander";
 import { initDetect } from "./detect.ts";
+import { runInitLocal } from "./local/run.ts";
+import type { LocalInitOptions } from "./local/run.ts";
 import { pinnedCliHelp } from "./setup/inputs.ts";
 import type { InitOptions } from "./setup/inputs.ts";
 import { runInit } from "./setup/run.ts";
@@ -16,8 +18,9 @@ function print(code: number, out: readonly string[], err: readonly string[]): vo
  * `aletha init` (J1): sets a repository up for Aletha: the generator skill, the harnesses' stop
  * hooks, the first policy and gate with the guardrails in baseline mode, the gate workflow and a
  * short `AGENTS.md`. Every path is planned before the first is written, and nothing that exists is
- * overwritten. The subcommand `detect [--root <dir>]` names what the setup starts from and writes
- * nothing.
+ * overwritten. With `--local` it sets the repository up in its local folder instead and changes
+ * nothing in the repository (`local/run.ts`). The subcommand `detect [--root <dir>]` names what
+ * the setup starts from and writes nothing.
  */
 export function initCommand(): Command {
   const init = new Command("init")
@@ -35,10 +38,23 @@ export function initCommand(): Command {
     )
     .option(
       "--cli <command line>",
-      `how the repository runs the aletha CLI, written into every file that calls it (default: the package manager's, such as \`pnpm exec aletha\`; on a root without package.json ${pinnedCliHelp()})`,
+      `how the repository runs the aletha CLI, written into every file that calls it (default: with --local \`aletha\`; else the package manager's, such as \`pnpm exec aletha\`; on a root without package.json ${pinnedCliHelp()})`,
     )
-    .action((options: InitOptions) => {
-      const { code, out, err } = runInit(options);
+    .option(
+      "--local",
+      "local mode: set the repository up in its local folder (ALETHA_HOME or ~/.aletha) and change nothing in the repository; --root must be the top folder of a git work tree",
+    )
+    .option(
+      "--base <ref>",
+      "with --local: the full ref a task branch starts from and is measured against (default: the ref refs/remotes/origin/HEAD points to, else refs/heads/<current branch>)",
+    )
+    .action((options: InitOptions & LocalInitOptions & { readonly local?: boolean }) => {
+      const { local, ...rest } = options;
+      if (local !== true && rest.base !== undefined) {
+        print(1, [], ["init: --base: only with --local, which writes a policy with a base"]);
+        return;
+      }
+      const { code, out, err } = local === true ? runInitLocal(rest) : runInit(rest);
       print(code, out, err);
     });
   init
