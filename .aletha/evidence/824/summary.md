@@ -24,11 +24,11 @@ what to do when the config declares no depguard rule.
 - A configured tool's row can now run in phase `static`; `mypy` and `import-linter` stay `exec`.
 - The `init` drive checks a Go root with `.golangci.yml` and a uv root with `.golangci.yml`.
 
-## Risks and deviations
-
 ## After merge
 
 none
+
+## Risks and deviations
 
 - The `run` differs from the ticket's first draft (`go tool golangci-lint run --enable-only
   depguard ./...`). `go tool` would build from an unprotected `vendor/` folder, and `./...` skips
