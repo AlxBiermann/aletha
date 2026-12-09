@@ -21,7 +21,7 @@ ok
 
 ## --durations: each check's line ends with its seconds; the rest is unchanged
 $ aletha gate run --config green.json --durations   (cwd: temp copy)
-✔ always-green (0.1 s)
+✔ always-green (0.0 s)
 
 gate: GREEN
 exit 0
@@ -29,8 +29,8 @@ ok
 
 ## --durations on a red gate: same exit code, details and last line
 $ aletha gate run --config red.json --durations   (cwd: temp copy)
-✔ always-green (0.1 s)
-✖ always-red (0.1 s)
+✔ always-green (0.0 s)
+✖ always-red (0.0 s)
 
 ✖ always-red
 red on purpose
@@ -320,7 +320,7 @@ ok
 
 ## --durations with --changed: a skipped check shows (0.0 s)
 $ aletha gate run --changed --config changed.json --durations   (cwd: temp copy)
-✖ docs (0.1 s)
+✖ docs (0.0 s)
 – code (no changed files) (0.0 s)
 
 ✖ docs
@@ -912,20 +912,86 @@ ok
 
 ## the red run is a line of the judged tree's rounds.jsonl; the green one is none
 $ cat record/.aletha/evidence/7/rounds.jsonl
-{"schema":1,"at":"2026-12-09T09:17:31.076Z","source":"pre-push","red":["always-red"]}
+{"schema":1,"at":"2026-12-09T09:26:06.208Z","source":"pre-push","red":["always-red"]}
 
 ok
 
 ## --record takes only pre-push
-$ aletha gate run --config red.json --record later   (cwd: temp copy)
+$ aletha gate run --config red.json --root record --record later   (cwd: temp copy)
 gate: unknown --record "later"; valid: pre-push
 exit 1
 ok
 
-## --record with --fix is refused: a fix run is no push
+## --record with --fix is refused: such a run is no push
 $ aletha gate run --config ../red.json --record pre-push --fix   (cwd: temp copy)
 gate: --record and --fix exclude each other; such a run is no push
 exit 1
+ok
+
+## --record with --edited is refused: such a run is no push
+$ aletha gate run --config ../red.json --record pre-push --edited ../red.json   (cwd: temp copy)
+gate: --record and --edited exclude each other; such a run is no push
+exit 1
+ok
+
+## a red run on main records nothing
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## a red run on a detached HEAD records nothing
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## an invalid policy: nothing recorded, one stderr line, the report and exit code stay
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+gate: rounds not recorded: .aletha/policy.json cannot be used: schema: Invalid input: expected 1; board: Invalid input: expected object, received undefined; branchPrefix: Invalid input: expected string, received undefined; wip: Invalid input: expected object, received undefined; protectedPaths: Invalid input: expected array, received undefined; autoMerge: Invalid input: expected object, received undefined
+exit 1
+ok
+
+## a bundle that cannot be written: nothing recorded, one stderr line
+$ aletha gate run --config red.json --root record --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+gate: rounds not recorded: EEXIST: file already exists, mkdir '/private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/aletha-verify-S7NBuZ/record/.aletha/evidence/8'
+exit 1
+ok
+
+## the refused and unrecorded runs added nothing
+$ cat record/.aletha/evidence/7/rounds.jsonl
+{"schema":1,"at":"2026-12-09T09:26:06.208Z","source":"pre-push","red":["always-red"]}
+
 ok
 
 ## without a policy nothing is recorded; the report and exit code stay
@@ -942,10 +1008,18 @@ gate: rounds not recorded: .aletha/policy.json is missing
 exit 1
 ok
 
-## the refused and unrecorded runs added nothing
-$ cat record/.aletha/evidence/7/rounds.jsonl
-{"schema":1,"at":"2026-12-09T09:17:31.076Z","source":"pre-push","red":["always-red"]}
+## with a policy outside a git work tree: git fails, nothing is recorded
+$ aletha gate run --config red.json --record pre-push   (cwd: temp copy)
+✔ always-green
+✖ always-red
 
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+gate: rounds not recorded: `git symbolic-ref HEAD` failed: fatal: not a git repository (or any of the parent directories): .git
+exit 1
 ok
 
 drive gate-run: ok
