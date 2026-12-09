@@ -1,4 +1,15 @@
-import { cpSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -6,6 +17,10 @@ import { EDIT_CODECS, EDIT_HEADER, editHook } from "./edit.ts";
 import type { EditHarness } from "./edit.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "../../../../fixtures/hook/edit");
+const LOCAL_POLICY = resolve(
+  import.meta.dirname,
+  "../../../../fixtures/policy/cases/valid/tracker-local-without-board.json",
+);
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -243,5 +258,124 @@ describe("hook edit: the case table", () => {
     expect(out.stdout).toContain("src/todo.txt: a TODO");
     // A relative cwd is ignored: `todo.txt` names no file under the hook's directory.
     expect(await hook("omp", edit("src"), undefined, dir)).toEqual({ stdout: "{}\n", stderr: "" });
+  });
+});
+
+describe("hook edit --local", () => {
+  // Inherited GIT_* variables (a calling hook's GIT_DIR) would point git at this repo.
+  const env: NodeJS.ProcessEnv = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) => !key.startsWith("GIT_") && key !== "ALETHA_HOME" && key !== "ALETHA_GATE_JUDGE",
+      ),
+    ),
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "probe",
+    GIT_AUTHOR_EMAIL: "probe@example.invalid",
+    GIT_COMMITTER_NAME: "probe",
+    GIT_COMMITTER_EMAIL: "probe@example.invalid",
+  };
+
+  function git(dir: string, ...args: string[]): void {
+    const result = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
+      cwd: dir,
+      env,
+      encoding: "utf8",
+    });
+    if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+  }
+
+  /**
+   * `fixtures/hook/edit` as a git work tree `app` whose `.aletha/` is in its local folder under the
+   * returned `ALETHA_HOME` (with a local policy when `withFolder`), committed on `main`.
+   */
+  function localRepo(withFolder: boolean) {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), "aletha-hook-edit-local-")));
+    dirs.push(base);
+    const tree = join(base, "app");
+    cpSync(FIXTURE, tree, { recursive: true });
+    const home = join(base, "home");
+    const hash = createHash("sha256").update(join(tree, ".git")).digest("hex").slice(0, 8);
+    const folder = join(home, `app-${hash}`);
+    if (withFolder) {
+      mkdirSync(folder, { recursive: true });
+      renameSync(join(tree, ".aletha"), join(folder, ".aletha"));
+      cpSync(LOCAL_POLICY, join(folder, ".aletha/policy.json"));
+    } else {
+      rmSync(join(tree, ".aletha"), { recursive: true });
+    }
+    git(tree, "init", "-q", "-b", "main");
+    git(tree, "add", "-A");
+    git(tree, "commit", "-q", "-m", "base");
+    return { tree, folder, home, env: { ...env, ALETHA_HOME: home } };
+  }
+
+  const local = (harness: EditHarness, stdin: string, cwd: string, hookEnv: NodeJS.ProcessEnv) =>
+    editHook({ harness, stdin, cwd, env: hookEnv, local: true, budgetSeconds: 10 });
+
+  it("local: reports a finding of the local folder's edit row over the work tree's file", async () => {
+    const { tree, env: hookEnv } = localRepo(true);
+    const stdin = ompInput("edit", { path: join(tree, "src/todo.txt") });
+    const out = await local("omp", stdin, tree, hookEnv);
+    expect(JSON.parse(out.stdout)).toEqual({
+      additionalContext: [
+        EDIT_HEADER,
+        "✖ no-todo",
+        "",
+        "✖ no-todo",
+        "src/todo.txt: a TODO",
+        "fix: resolve the TODO or file it as a ticket",
+        "",
+        "gate: RED (no-todo)",
+      ].join("\n"),
+    });
+    const clean = claudeInput("Write", { file_path: join(tree, "src/clean.txt") });
+    expect(await local("claude", clean, tree, hookEnv)).toEqual({ stdout: "", stderr: "" });
+    const status = spawnSync("git", ["status", "--porcelain"], {
+      cwd: tree,
+      env,
+      encoding: "utf8",
+    });
+    expect(status.stdout).toBe("");
+  });
+
+  it("local: says nothing, not even on stderr, without a local folder, with tracked files and outside git", async () => {
+    const stdin = (tree: string) => ompInput("edit", { path: join(tree, "src/todo.txt") });
+    const none = localRepo(false);
+    expect(await local("omp", stdin(none.tree), none.tree, none.env)).toEqual({
+      stdout: "{}\n",
+      stderr: "",
+    });
+    expect(existsSync(none.home)).toBe(false);
+    // Tracked: the fixture's own gate config and a policy in the work tree; its project hook runs.
+    const tracked = repo();
+    git(tracked, "init", "-q", "-b", "main");
+    cpSync(LOCAL_POLICY, join(tracked, ".aletha/policy.json"));
+    expect(
+      await local(
+        "claude",
+        claudeInput("Edit", { file_path: join(tracked, "src/todo.txt") }),
+        tracked,
+        none.env,
+      ),
+    ).toEqual({
+      stdout: "",
+      stderr: "",
+    });
+    // Outside git, even unreadable stdin says nothing.
+    const outside = repo();
+    expect(await local("omp", "not json", outside, none.env)).toEqual({
+      stdout: "{}\n",
+      stderr: "",
+    });
+  });
+
+  it("local: a relative ALETHA_HOME names the cause on stderr and runs nothing", async () => {
+    const { tree, env: hookEnv } = localRepo(true);
+    const stdin = ompInput("edit", { path: join(tree, "src/todo.txt") });
+    const out = await local("omp", stdin, tree, { ...hookEnv, ALETHA_HOME: "relative" });
+    expect(out.stdout).toBe("{}\n");
+    expect(out.stderr).toMatch(/^aletha hook edit: ALETHA_HOME must be an absolute path/);
   });
 });

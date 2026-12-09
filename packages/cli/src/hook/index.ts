@@ -28,13 +28,26 @@ interface StopFlags {
   readonly harness: Harness;
   readonly config: string;
   readonly base?: string | undefined;
+  readonly local?: true | undefined;
 }
 
 /**
- * `aletha hook stop --harness claude|omp|cursor|codex [--config <path>] [--base <ref>]`: the stop
- * gate a harness calls when a session wants to end. Exit 0; the verdict is on stdout in the
- * harness's format. A missing or unknown `--harness` is a usage error (exit 1): no verdict can be
- * rendered.
+ * `--local`: for a hook in the harness's user-level files, which runs in every session on the
+ * machine (docs/architecture/local-mode.md). Excludes `--config`: the local folder's
+ * `.aletha/gate.json` is read.
+ */
+function localOption(): Option {
+  return new Option(
+    "--local",
+    "gate only a repository whose Aletha files are in its local folder (aletha local path), reading and writing them there; say nothing in any other session",
+  ).conflicts("config");
+}
+
+/**
+ * `aletha hook stop --harness claude|omp|cursor|codex [--config <path>] [--base <ref>] [--local]`:
+ * the stop gate a harness calls when a session wants to end. Exit 0; the verdict is on stdout in
+ * the harness's format. A missing or unknown `--harness` is a usage error (exit 1): no verdict can
+ * be rendered.
  */
 export function hookCommand(): Command {
   const hook = new Command("hook").description(
@@ -59,9 +72,16 @@ export function hookCommand(): Command {
       "--base <ref>",
       `the ref gate run --changed measures from (default: base of .aletha/policy.json, else ${DEFAULT_BASE})`,
     )
-    .action(async ({ harness, config, base }: StopFlags) => {
+    .addOption(localOption())
+    .action(async ({ harness, config, base, local }: StopFlags) => {
       const stdin = await readStdin();
-      const options = { harness, stdin, config, ...(base === undefined ? {} : { base }) };
+      const options = {
+        harness,
+        stdin,
+        config,
+        ...(base === undefined ? {} : { base }),
+        ...(local === undefined ? {} : { local }),
+      };
       const { stdout, stderr } = await stopHook(options);
       process.stdout.write(stdout);
       process.stderr.write(stderr);
@@ -75,6 +95,7 @@ interface EditFlags {
   readonly harness: EditHarness;
   readonly config: string;
   readonly budget: number;
+  readonly local?: true | undefined;
 }
 
 /** `--budget` as whole seconds, at least 1. */
@@ -84,8 +105,8 @@ function budgetArg(value: string): number {
 }
 
 /**
- * `aletha hook edit --harness claude|omp [--config <path>] [--budget <s>]`: format and lint
- * feedback a harness asks for after a tool edited files. Exit 0; the findings, if any, are on
+ * `aletha hook edit --harness claude|omp [--config <path>] [--budget <s>] [--local]`: format and
+ * lint feedback a harness asks for after a tool edited files. Exit 0; the findings, if any, are on
  * stdout in the harness's format.
  */
 function editCommand(): Command {
@@ -105,9 +126,13 @@ function editCommand(): Command {
       budgetArg,
       EDIT_BUDGET_SECONDS,
     )
-    .action(async ({ harness, config, budget }: EditFlags) => {
+    .addOption(localOption())
+    .action(async ({ harness, config, budget, local }: EditFlags) => {
       const stdin = await readStdin();
-      const { stdout, stderr } = await editHook({ harness, stdin, config, budgetSeconds: budget });
+      const options = { harness, stdin, config, budgetSeconds: budget };
+      const { stdout, stderr } = await editHook(
+        local === undefined ? options : { ...options, local },
+      );
       process.stdout.write(stdout);
       process.stderr.write(stderr);
     });

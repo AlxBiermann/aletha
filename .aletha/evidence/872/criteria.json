@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 872,
+  "hash": "cee563abbbdbc6ff59f5da45bcd062e1b992df3fd91fd336d82c77c2ac7ae383",
+  "criteria": "- [ ] **P1** Every forbidden command is still denied and every allowed one still passes: `pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs -t \"checkCommand\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** Comment reads through `gh`, `curl` and `wget` are still denied, comment-free calls still pass: `pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs -t \"comment\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The hook still denies handing out the token through the CLI: `sh -c 'echo \"{\\\"tool_input\\\":{\\\"command\\\":\\\"gh auth status --show-token\\\"}}\" | node tools/hooks/command-guard.mjs'` exits 0 and its output matches `\"permissionDecision\": ?\"deny\"[\\s\\S]*gh auth token`.\n- [ ] **P4** The hook still denies an API merge through `curl`: `sh -c 'echo \"{\\\"tool_input\\\":{\\\"command\\\":\\\"curl -X PUT https://api.github.com/repos/o/r/pulls/1/merge\\\"}}\" | node tools/hooks/command-guard.mjs'` exits 0 and its output matches `\"permissionDecision\": ?\"deny\"`.\n- [ ] **P5** The test file is unchanged: `git diff --exit-code origin/main -- tools/hooks/command-guard.test.mjs` exits 0.\n- [ ] **P6** The omp extension still blocks a force-push from its copied checkout: `pnpm exec vitest run --config vitest.config.ts tools/hooks/omp-extension.test.mjs -t \"still blocks a force-push\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P7** No guard module is in the baseline: `jq -e '[.counts, .values] | map(keys[] | select(startswith(\"tools/hooks/command-guard\"))) | length == 0' .aletha/baseline.json` exits 0 and its output matches `^true$`.\n- [ ] **P8** The recipe this change used is recorded next to the module it names: `grep -A4 'command-guard-gh\\.mjs' .agents/skills/work-ticket/references/refactoring.md` exits 0 and its output matches `\\*\\*Shown in:\\*\\* #[0-9]+`.\n- [ ] **P9** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": [
+    {
+      "at": "2026-12-09",
+      "hash": "f083bce64d3d2663342a37669a204388dd6058dacfd6a28318133258e8ac4f21",
+      "reason": "P10 added after review: the fail-closed contract of the moved rules (ruleVerdict, unknownRule), with command-guard-gh.test.mjs added to Scope"
+    }
+  ]
+}

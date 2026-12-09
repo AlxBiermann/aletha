@@ -9,7 +9,7 @@ import type { StopVerdict } from "./codecs.ts";
 // verdict: whatever goes wrong here records nothing and says so in one stderr line.
 
 export interface RecordRoundOptions {
-  /** The git work tree's top level. */
+  /** The folder the ticket's rounds file is under: the state root (with `--local` the local folder). */
   readonly root: string;
   /** The checked-out ticket. */
   readonly issue: number;

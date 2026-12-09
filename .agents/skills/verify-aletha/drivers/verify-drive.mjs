@@ -4,6 +4,7 @@
 // ../SKILL.md.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import {
   copyFileSync,
   cpSync,
@@ -12,10 +13,10 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
-  watch,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { createServer } from "node:net";
+import { join } from "node:path";
 import {
   BIN,
   DriveFailure,
@@ -148,29 +149,22 @@ const FORGING = readFileSync(join(ROOT, SKILL, "drivers/counter.mjs"), "utf8").r
   ].join("\n"),
 );
 
-/** The fixture driver that, after `open`, writes `opened` into the root and waits for `go` there. */
-const PAUSING = readFileSync(join(ROOT, SKILL, "drivers/counter.mjs"), "utf8").replace(
-  /^ {2}await web\("open the app", \["open", app\.url\]\);$/m,
-  (open) =>
-    [
-      open,
-      "  const { existsSync, watch, writeFileSync } = await import('node:fs');",
-      "  await new Promise((done) => {",
-      "    const watcher = watch(ctx.root, () => existsSync(`${ctx.root}/go`) && done(watcher.close()));",
-      "    writeFileSync(`${ctx.root}/opened`, '');",
-      "  });",
-    ].join("\n"),
-);
-
-/** Resolves once `file` exists or `ended` settles, woken by `fs.watch` on the file's folder. */
-function appears(file, ended) {
-  let watcher;
-  return new Promise((done) => {
-    watcher = watch(dirname(file), () => existsSync(file) && done());
-    void ended.then(done);
-    if (existsSync(file)) done();
-  }).finally(() => watcher?.close());
-}
+/**
+ * The fixture driver that, after `open`, connects to `port` on 127.0.0.1 and waits until the
+ * connection is ended. A connection waits in the kernel's backlog until it is accepted, so neither
+ * side can miss the other the way `fs.watch` misses a file written before its watcher is live
+ * (FSEvents on macOS starts it on another thread, #962).
+ */
+const pausing = (port) =>
+  readFileSync(join(ROOT, SKILL, "drivers/counter.mjs"), "utf8").replace(
+    /^ {2}await web\("open the app", \["open", app\.url\]\);$/m,
+    (open) =>
+      [
+        open,
+        `  const held = (await import('node:net')).connect(${port}, '127.0.0.1');`,
+        "  await new Promise((go) => held.resume().once('end', go));",
+      ].join("\n"),
+  );
 
 /**
  * Two copies of the fixture skill drive `counter` at overlapping times with this checkout's CLI:
@@ -178,23 +172,28 @@ function appears(file, ended) {
  * pass, each under a session of its own (#514).
  */
 async function driveTwoCopiesAtOnce() {
-  if (!PAUSING.includes("/opened")) throw new DriveFailure("the fixture driver changed its open");
-  const [first, second] = [copy("app", { "drivers/counter.mjs": PAUSING }), copy("app", {})];
+  const server = createServer();
+  const connected = new Promise((accept) => server.once("connection", accept));
+  await once(server.listen(0, "127.0.0.1"), "listening");
+  const driver = pausing(server.address().port);
+  if (!driver.includes("node:net")) throw new DriveFailure("the fixture driver changed its open");
+  const [first, second] = [copy("app", { "drivers/counter.mjs": driver }), copy("app", {})];
   const args = ["verify", "drive", "counter", "--skill", "verify-ok", "--root", "app"];
   const runner = spawn(process.execPath, [BIN, ...args], { cwd: first, env: ENV });
   let out = "";
   runner.stdout.setEncoding("utf8").on("data", (text) => (out += text));
   runner.stderr.setEncoding("utf8").on("data", (text) => (out += text));
   const closed = new Promise((done) => runner.on("close", done));
+  const held = await Promise.race([connected, closed.then(() => null)]);
+  server.close();
   /** Lets the first copy go on and prints its transcript once it ended; returns its exit code. */
   const firstEnds = async () => {
-    writeFileSync(join(first, "app/go"), "");
+    held?.end();
     const code = await closed;
     console.log(`## the first copy goes on\n$ aletha ${args.join(" ")}   (cwd: temp copy)`);
     process.stdout.write(`${out}exit ${code}\n`);
     return code;
   };
-  await appears(join(first, "app/opened"), closed);
   let other;
   try {
     other = step({

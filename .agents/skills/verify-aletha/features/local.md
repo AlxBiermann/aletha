@@ -24,7 +24,8 @@ status: verified
   and not an absolute path.
 - Writes nothing and creates no folder. The module's `stateRoot` (the work tree with a policy, else
   the local folder with one, else the work tree) is what later commands of local mode read; its
-  `index.ts` exports `stateRoot`, `workTreeTop`, `LocalError` and `LocalOptions` for them. The
+  `index.ts` exports `stateRoot`, `workTreeTop`, `LocalError` and `LocalOptions` for them, and
+  `localFolder` for `aletha init --local` (map `init-local`), which creates the folder. The
   first reader is `aletha drive web`'s default output folder (`verify/paths.ts`, map `drive-web`);
   `aletha verify` and `aletha skills lint` read it too (#927).
 

@@ -6,8 +6,10 @@ import {
   hasEditHook,
   planEditHook,
   planStopHook,
+  planUserHook,
   stopHookPath,
   stopHookWired,
+  userHookCommands,
 } from "./index.ts";
 import type { StopHookHarness } from "./index.ts";
 
@@ -691,4 +693,116 @@ describe("planEditHook: the edit hook of each harness", () => {
       ]);
     },
   );
+});
+
+describe("planUserHook: the user-level hooks file of each harness", () => {
+  const PATH = "/home/me/.config/hooks.json";
+  const user = (harness: StopHookHarness, existing: string | null, cli = CLI): string =>
+    planUserHook({ harness, cli, path: PATH, existing });
+  const stop = (harness: StopHookHarness) => `${CLI} hook stop --harness ${harness} --local`;
+
+  it("user-level: claude gets the stop and the edit entry with --local, and no start entry", () => {
+    expect(JSON.parse(user("claude", null))).toEqual({
+      hooks: {
+        Stop: [{ hooks: [{ type: "command", command: stop("claude"), timeout: TIMEOUT }] }],
+        PostToolUse: [
+          {
+            matcher: "Write|Edit|MultiEdit|NotebookEdit",
+            hooks: [
+              {
+                type: "command",
+                command: `${CLI} hook edit --harness claude --local`,
+                timeout: 30,
+              },
+            ],
+          },
+        ],
+      },
+    });
+  });
+
+  it("user-level: codex gets a stop group, cursor a versioned stop handler that changes into the workspace root first", () => {
+    expect(JSON.parse(user("codex", null))).toEqual({
+      hooks: { Stop: [{ hooks: [{ type: "command", command: stop("codex"), timeout: TIMEOUT }] }] },
+    });
+    expect(JSON.parse(user("cursor", null))).toEqual({
+      version: 1,
+      hooks: {
+        stop: [{ command: `cd "$CURSOR_PROJECT_DIR" && ${stop("cursor")}`, timeout: TIMEOUT }],
+      },
+    });
+  });
+
+  it("user-level: omp gets the module with both commands ending in --local and no start handlers", () => {
+    const module = user("omp", "anything");
+    expect(module).toContain(`const STOP_COMMAND = ${JSON.stringify(stop("omp"))};`);
+    expect(module).toContain(
+      `const EDIT_COMMAND = ${JSON.stringify(`${CLI} hook edit --harness omp --local`)};`,
+    );
+    expect(module).not.toContain("START_COMMAND");
+    expect(module).not.toContain("session_start");
+    expect(module).toContain('pi.on("session_stop"');
+    expect(module).toContain('pi.on("tool_result"');
+  });
+
+  it.each(STOP_HOOK_HARNESSES)(
+    "user-level: %s: a second run on the written file changes nothing",
+    (harness) => {
+      const first = user(harness, null);
+      expect(user(harness, first)).toBe(first);
+    },
+  );
+
+  it("user-level: an existing file keeps its other keys and hooks; an entry without --local is not rewritten", () => {
+    const project = `${CLI} hook stop --harness codex`;
+    const existing = json({
+      description: "mine",
+      hooks: {
+        Stop: [{ hooks: [{ type: "command", command: project, timeout: TIMEOUT }] }],
+        PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "guard" }] }],
+      },
+    });
+    expect(JSON.parse(user("codex", existing))).toEqual({
+      description: "mine",
+      hooks: {
+        Stop: [
+          { hooks: [{ type: "command", command: project, timeout: TIMEOUT }] },
+          { hooks: [{ type: "command", command: stop("codex"), timeout: TIMEOUT }] },
+        ],
+        PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "guard" }] }],
+      },
+    });
+  });
+
+  it("user-level: an entry of an earlier run with another CLI line gets the new one, nothing is added", () => {
+    const earlier = user("claude", null, "aletha");
+    const moved = JSON.parse(user("claude", earlier)) as {
+      hooks: { Stop: unknown[]; PostToolUse: unknown[] };
+    };
+    expect(moved.hooks.Stop).toEqual([
+      { hooks: [{ type: "command", command: stop("claude"), timeout: TIMEOUT }] },
+    ]);
+    expect(moved.hooks.PostToolUse).toHaveLength(1);
+  });
+
+  it("user-level: a file that is no JSON object is refused, naming the user-level path", () => {
+    let issues: readonly string[] = [];
+    try {
+      user("cursor", "[]");
+    } catch (error) {
+      if (!(error instanceof InitHookError)) throw error;
+      issues = error.issues;
+    }
+    expect(issues).toEqual([
+      `${PATH}: holds an array, not a JSON object; make it an object such as {} or delete it, then run again`,
+    ]);
+  });
+
+  it("user-level: userHookCommands names what the file runs", () => {
+    expect(userHookCommands("omp", ` ${CLI} `)).toEqual([
+      stop("omp"),
+      `${CLI} hook edit --harness omp --local`,
+    ]);
+    expect(userHookCommands("codex", CLI)).toEqual([stop("codex")]);
+  });
 });

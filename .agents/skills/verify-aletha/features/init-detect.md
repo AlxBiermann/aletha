@@ -17,6 +17,7 @@ status: verified
   by the fact it rests on: `stack`, `package manager`, `typescript`, `build tools`, `harness`, `ci`.
   A value without a fact is bare: `typescript: no`, `build tools: none`, `harness: none`,
   `ci: none`. Exit 0. It writes nothing.
+- `aletha init` and `aletha init --local` (map `init-local`) print the same six lines first.
 - `stack`, rows checked in order: `electron` (a dependency `electron`), `next` (a dependency
   `next`), `angular` (a dependency `@angular/core`), `nuxt` (a dependency `nuxt`), `vue` (a
   dependency `vue`), `solid` (a dependency `solid-js`), `vite-react` (dependencies `vite` and
@@ -114,7 +115,9 @@ manifest.
 
 - `packages/cli/src/init/index.ts` also registers `aletha update` and `aletha update --check`
   (feature map `update`), which read the detection fresh through `readRepoFacts` and
-  `detectRepo` on every run.
+  `detectRepo` on every run, and the `--local` options of `init` (feature map `init-local`),
+  whose default harnesses come from the user-level folders, not from this detection's `harness:`
+  line.
 - The reference fixtures carry a `pnpm-workspace.yaml` and no workspace packages; detection reads
   neither that file nor a `workspaces` key, so a real monorepo root with its framework in a
   workspace package prints `stack: node`.

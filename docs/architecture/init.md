@@ -236,6 +236,58 @@ plugin or the ratchet's baseline.
 Tests: `packages/cli/src/init/setup/run.test.ts` (what is written, merged, kept and printed) and
 `refusals.test.ts` (all or nothing, symlinks, exclusive writes). Feature map: `init`.
 
+## `init --local`
+
+`aletha init --local [--root <dir>] [--base <ref>] [--cli <command line>] [--harness <names>]` (#930, #931) sets a
+repository up in its local folder ([local-mode.md](local-mode.md)) and changes nothing in the
+repository: its work tree and `.git/config` stay byte for byte as they were. The code is
+`packages/cli/src/init/local/` (`runInitLocal`); the planners are core's `localPolicy` and
+`localGateConfig` in `packages/core/src/init-local.ts`.
+
+1. **Detect** as `init` does; the six detection lines come first.
+2. **Refuse before anything is written**, each as `init: <problem>`, then
+   `init: nothing was written`, exit 1, `ALETHA_HOME` not created: a work tree that holds
+   `.aletha/policy.json` (it keeps its Aletha files in its work tree); `--repo`; a `--harness`
+   name outside `STOP_HOOK_HARNESSES`;
+   a `--cli` `isCliLine` refuses; a `--root` that is not the top folder of a git work tree (the
+   key needs the git common dir); a relative `ALETHA_HOME`, or one that puts the local folder inside
+   the work tree; a `--base` that is no full ref name;
+   a detached `HEAD` without `origin/HEAD`, naming `--base`. `--base` without `--local` is
+   refused too.
+3. **Inputs.** `cli`: `--cli`, else `aletha`: the manifest is not changed, so no package-manager
+   prefix can be assumed and the CLI is a global install. `base`: `--base`, else the ref the local
+   symbolic ref `refs/remotes/origin/HEAD` points to when it resolves to a commit, else
+   `refs/heads/<current branch>`. No network call.
+4. **Plan, then write** with the planners of `setup/plan.ts` (`planGenerator`, `planFile`,
+   `readerRefusals`) and `setup/apply.ts`, the local folder as root: nothing is overwritten, no
+   symlink on the way, exclusive creation. A refused path is printed with its absolute path. The
+   local folder (and `ALETHA_HOME`) is created only when the plan has no problem. The user-level
+   files of each wired harness (its hooks file and the pointer skill `aletha-local`, #931,
+   [local-mode.md](local-mode.md#user-level-files-931)) are planned with the rest and written after
+   the local folder; one refusal among them and nothing is written anywhere.
+5. **Report**: `local folder: <absolute path>`, the paths relative to it, then the user-level
+   paths as absolute paths, one `hooks:` line per wired harness, `init: <a> created, <u> updated,
+<c> kept`, `next:` with the hook command lines of each harness that was not wired
+   (`<cli> hook stop --harness <name> --local`, and `<cli> hook edit --harness <name> --local` for
+   Claude Code and omp), the sandbox settings and Codex's trust step of a wired one, the generator
+   skill at its absolute path with `verify lint` on the local folder's `verify-<app>`, and
+   `<cli> gate run`. A second run reports `0 created`.
+
+| Path in the local folder                   | Content                                                                                                                                         | When something is there                                   |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `.agents/skills/create-verification-skill` | the generator skill (`installGenerator`)                                                                                                        | a folder is kept; a file or a link is refused             |
+| `.aletha/policy.json`                      | `localPolicy({ base })`: `tracker.adapter` `local`, no `board`, `base`, `initialPolicy`'s branch prefix, WIP 1, protected paths, auto-merge off | kept when `parsePolicy` accepts it; refused otherwise     |
+| `.aletha/gate.json`                        | `localGateConfig`: the `lint`, `typecheck` and `test` script rows, then `skills`, `corrections`, `feature-map`, `evidence`                      | kept when `parseGateConfig` accepts it; refused otherwise |
+| `.aletha/corrections.jsonl`                | empty                                                                                                                                           | kept                                                      |
+
+It writes no hook file into the repository, no `.claude/skills` link, no `AGENTS.md`, no `.gitignore` line, no ESLint
+config, no workflow and no `.aletha/installed.json`: `aletha update` does not know a local folder.
+No `ratchet` row (its ESLint config and plugin need the manifest), no build tool rows and no
+`map-drift` row (the maps are not in git).
+
+Tests: `packages/cli/src/init/local/local.test.ts`, `user.test.ts` (the user-level files) and `packages/core/src/init-local.test.ts`.
+Feature map: `init-local`.
+
 ## `aletha update`
 
 `aletha update [--check] [--root <dir>] [--harness <names>] [--repo <owner>/<repo>] [--cli <command line>]`
