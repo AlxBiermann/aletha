@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 864,
+  "reviewer": "omp task Review864",
+  "changedHash": "5282d8db50dd2b82092b943a5088768270e1be358cf1c536bd3091aa50517d80",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/metrics-changes.mjs",
+      "line": 52,
+      "summary": "Two claims added to the metrics-changes feature map have no driver case: a rounds file with only green stops gives 0,0,0, and a later commit that modifies the same bundle counts its rounds again. Only changes.test.ts proves them. Add a bundle with only green stops, plus a second commit to bundle 1, to the driver history, or say in the map that the tests cover these claims.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/metrics/git.ts",
+      "line": 153,
+      "summary": "No test covers the rule that a rounds file over 16 MiB (SIDE_FILE_MAX_BYTES) leaves the cells empty, and none covers it for usage files either. Add one readBundleAt test with a blob just over the limit, covering both readers.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/metrics.ts",
+      "line": 404,
+      "summary": "`metrics summary` now reads one more blob per passing bundle that has a rounds file (`changeRounds` runs for every passing bundle) but does not use the result until #868. The cost is small and the summary names it, but #868 should rely on this read rather than add a second one; to drop the cost now, change summary.ts to pass a reader without `rounds`.",
+      "resolution": "wontfix: #868 builds on this read; the extra blob read is one per passing bundle with a rounds file and the summary names it"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/metrics/changes.test.ts",
+      "line": 293,
+      "summary": "The final CSV assertion of the 16 MiB test would also pass without the size limit, because the 'u'/'r' filler is not valid usage or rounds text and is voided anyway. The readBundleAt asserts are what prove the limit, so drop that CSV assertion or make the files above 16 MiB valid JSONL.",
+      "resolution": "fixed"
+    }
+  ]
+}
