@@ -348,6 +348,10 @@ describe("aletha metrics summary --schema", () => {
       ["--schema", "x", "--format", "json"],
       "--schema x: supported 1, 2; omit --schema for the latest (2)",
     ],
+    [
+      ["--schema", "01", "--format", "json"],
+      "--schema 01: supported 1, 2; omit --schema for the latest (2)",
+    ],
     [["--schema", "1", "--format", "csv"], "--schema applies to --format json only"],
     [["--schema", "1"], "--schema applies to --format json only"],
   ])("refuses schema %j before reading git with one line naming the fix", (args, message) => {

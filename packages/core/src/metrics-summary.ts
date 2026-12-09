@@ -58,9 +58,18 @@ export const SUMMARY_SCHEMAS: readonly { readonly schema: number; readonly colum
 /** The latest JSON schema: what `summaryJson` writes without `--schema`. */
 export const SUMMARY_SCHEMA_LATEST = SUMMARY_SCHEMAS.at(-1)?.schema ?? 1;
 
-/** The entry of `SUMMARY_SCHEMAS` that `--schema <value>` names, if any. */
+/** Option text of a whole number; `NO_LEADING_ZERO` also refuses `01`. */
+const DIGITS = /^\d+$/;
+const NO_LEADING_ZERO = /^[1-9]\d*$/;
+
+/** `value` as a number: itself, or its text when it matches `digits`; else NaN. */
+function optionNumber(value: number | string, digits: RegExp = DIGITS): number {
+  return typeof value === "number" ? value : digits.test(value) ? Number(value) : NaN;
+}
+
+/** The entry of `SUMMARY_SCHEMAS` that `--schema <value>` names (no leading zero), if any. */
 function schemaEntry(value: number | string) {
-  const number = typeof value === "number" ? value : /^\d+$/.test(value) ? Number(value) : NaN;
+  const number = optionNumber(value, NO_LEADING_ZERO);
   return SUMMARY_SCHEMAS.find(({ schema }) => schema === number);
 }
 
@@ -132,7 +141,7 @@ function isSummaryDate(text: string): boolean {
 
 /** A whole number from 1 to `max` from `value`, else a `MetricsError` naming `option`. */
 function wholeNumber(option: string, value: number | string, max: number): number {
-  const number = typeof value === "number" ? value : /^\d+$/.test(value) ? Number(value) : NaN;
+  const number = optionNumber(value);
   if (Number.isSafeInteger(number) && number >= 1 && number <= max) return number;
   throw new MetricsError(
     `${option} must be a whole number from 1 to ${String(max)}, got ${JSON.stringify(value)}`,

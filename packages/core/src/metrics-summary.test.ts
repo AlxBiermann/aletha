@@ -346,7 +346,7 @@ describe("summary JSON schemas", () => {
 
   it("summarySchema accepts a supported schema and refuses others naming the supported ones", () => {
     expect([summarySchema("1"), summarySchema(2)]).toEqual([1, 2]);
-    for (const value of ["3", "0", "x", "1.0", "", 3]) {
+    for (const value of ["3", "0", "01", "x", "1.0", "", 3]) {
       expect(() => summarySchema(value)).toThrow(MetricsError);
     }
     expect(() => summarySchema("3")).toThrow(

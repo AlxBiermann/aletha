@@ -32,7 +32,9 @@ protected file, so this PR ends `awaiting human merge`.
 
 - Delos (AlxBiermann/delos#171, #173): call
   `aletha metrics summary --format json --schema 2` (or `--schema 1` for the old shape), and accept
-  only that `schema` value.
+  only that `schema` value. An Aletha checkout from before this merge refuses `--schema` as an
+  unknown option (exit 1, `error: unknown option '--schema'`): on that error, call it again
+  without `--schema` and accept `"schema": 1`.
 
 ## Risks and deviations
 
@@ -43,7 +45,9 @@ protected file, so this PR ends `awaiting human merge`.
   registered) and `level.md` (it covers `packages/cli/src/metrics/summary.ts`). Removed from
   Scope: `packages/core/src/metrics-lead-time.test.ts`, which did not need a change.
 - A reader that checked `schema === 1` without pinning sees `2` after merge. Pinning
-  `--schema 1` gives it the same shape and values it read before #645.
+  `--schema 1` gives it the same columns it read before #645. The values can differ in one
+  column: before #645 `tokens_per_change` was always `null`, and now it is filled when the
+  window's changes have usage files.
 
 ## Untested until merge
 

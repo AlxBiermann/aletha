@@ -96,9 +96,9 @@ min-sample 1, format text.
 - **Options**: checked before git is read, each refusal naming the option: `--until` a real date
   from 1970-01-01 on; `--window` and `--days` whole numbers from 1 to 3660; `--min-sample` a whole
   number from 1 to 9007199254740991 (`Number.MAX_SAFE_INTEGER`); `--format` one of the three;
-  `--schema` a schema below, with `--format json` only (`--schema 3: supported 1, 2; omit --schema
-for the latest (2)`, `--schema applies to --format json only`). Then the refusals of
-  `metrics changes`.
+  `--schema` a schema below, written without a leading zero, with `--format json` only:
+  `--schema 3: supported 1, 2; omit --schema for the latest (2)` and
+  `--schema applies to --format json only`. Then the refusals of `metrics changes`.
 - **Formats**, all rendered from the same computed rows: `csv` under the contract header below
   (rules as above; rates with exactly four decimals); `json`
   `{"schema": <n>, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with two-space indent,
