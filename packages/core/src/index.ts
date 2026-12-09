@@ -386,6 +386,7 @@ export {
   stopRounds,
 } from "./stop-guard.ts";
 export type { StopDecision, StopGate, StopInput, StopState } from "./stop-guard.ts";
+export * from "./task.ts";
 export * from "./verify-skill.ts";
 export * from "./verifier.ts";
 export {
