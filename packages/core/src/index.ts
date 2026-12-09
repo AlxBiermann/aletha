@@ -101,6 +101,7 @@ export type {
 } from "./correction-proposal.ts";
 export { INITIAL_PROTECTED_PATHS, initialPolicy } from "./init-policy.ts";
 export type { InitialPolicyAnswers } from "./init-policy.ts";
+export { localGateConfig, localPolicy } from "./init-local.ts";
 export {
   INSTALLED_PATH,
   InstalledError,

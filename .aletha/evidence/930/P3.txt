@@ -1,0 +1,9 @@
+stack: node (no dependency electron, next, @angular/core, nuxt, vue, solid-js, or vite with react)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: yes (dependency typescript)
+build tools: none
+harness: claude, omp (.claude, .omp)
+ci: github-actions (.github/workflows/audit.yml)
+init: this repository keeps its Aletha files in its work tree (.aletha/policy.json); local mode is for a repository without them
+init: nothing was written
+nothing written

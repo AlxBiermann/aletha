@@ -1,0 +1,81 @@
+---
+covers:
+  - "packages/cli/src/init/local/**"
+  - "packages/core/src/init-local*"
+last_verified: 2026-12-09
+status: verified
+---
+
+# init --local
+
+## Sub-features
+
+- `aletha init --local [--root DIR] [--base REF] [--cli COMMAND-LINE]` sets a repository up in its
+  local folder (`ALETHA_HOME` or `~/.aletha`, then `<name>-<8 hex>`, the folder `aletha local path`
+  names; `docs/architecture/local-mode.md`) and leaves the work tree and `.git/config` byte for
+  byte as they were (PRD H-4, J5).
+- It prints the six detection lines of `init detect` first, then `local folder:` and the absolute
+  path, one `created:` or `kept:` line per path relative to the local folder, the counts
+  `init: A created, 0 updated, C kept`, `next:` and the numbered next steps. Exit 0.
+- The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
+  skill); `.aletha/policy.json` (core's `localPolicy`: `tracker.adapter` `local`, no `board`, the
+  `base`, and from `initialPolicy` the branch prefix, one task in progress, the protected paths
+  and auto-merge off); `.aletha/gate.json` (core's `localGateConfig`: a row per `lint`,
+  `typecheck` and `test` script of the root `package.json`, then `skills`, `corrections`,
+  `feature-map` and `evidence`; no ratchet, no build tool rows, no `map-drift`); an empty
+  `.aletha/corrections.jsonl`. No hook file, no `.claude/skills` link, no `AGENTS.md`, no
+  `.gitignore` line, no ESLint config, no workflow, no `.aletha/installed.json`.
+- `init`'s rules, the local folder as root: every path is planned first, nothing that exists is
+  overwritten, a symlink on the way is refused, a new file is created exclusively. A policy or
+  gate config the product's reader accepts is kept; one it refuses stops the run before any
+  write, naming the file's absolute path. The local folder and `ALETHA_HOME` are created when
+  missing. A second run reports `0 created` and changes nothing.
+- Inputs: `cli` is `--cli`, else `aletha` (a global install: the repository's manifest is not
+  changed). `base` is `--base`, else the ref the local symbolic ref `refs/remotes/origin/HEAD`
+  points to when it resolves to a commit, else `refs/heads/` and the current branch; nothing is
+  fetched.
+- Refused after the detection lines, one `init:` line each, then `init: nothing was written`,
+  exit 1, with nothing created, `ALETHA_HOME` included: a work tree that holds
+  `.aletha/policy.json` (it keeps its Aletha files in its work tree); `--repo` or `--harness`; a
+  `--cli` `isCliLine` refuses; a `--root` that is not the top folder of a git work tree, or not in
+  one; a relative `ALETHA_HOME`; an `ALETHA_HOME` that puts the local folder inside the work tree; a `--base` that is no full ref name; a detached `HEAD` without
+  `origin/HEAD` (naming `--base`). What the detection refuses is refused before, without
+  detection lines. `--base` without `--local` is refused.
+- The next steps: for each harness of `STOP_HOOK_HARNESSES` the command lines to add to its
+  user-level hooks by hand, `hook stop --harness NAME --local`, and `hook edit --harness NAME --local`
+  for Claude Code and omp; the generator skill at its absolute path in the local folder, then
+  `verify lint` on the local folder's `verify-` skill with `--require-verified`; `gate run`.
+
+## How to get to it (user POV)
+
+In the top folder of a git work tree without `.aletha/`, run `aletha init --local`. During
+development the command is `node packages/cli/src/bin.ts init --local --cli "node <checkout>/packages/cli/src/bin.ts"`.
+The user sees the detection, the local folder, four `created:` lines and what to do next;
+`git status` shows nothing new.
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs init-local`. For each reference fixture
+(`vite-react`, `next`, `electron`) it makes a temp git repository of the fixture without
+`node_modules`, `dist` and `.next` (one commit on `main`, no remote) and a temp `ALETHA_HOME`, and
+asserts: before the run `local path` names no local folder (exit 1, naming the folder);
+`init --local --cli "node BIN"` prints `local folder:` with the folder the key rule names,
+the four `created:` lines and `init: 4 created, 0 updated, 0 kept`, and the hook and gate next
+steps; `git status --porcelain` stays empty and `.git/config` unchanged; the policy is the local
+tracker on `refs/heads/main` without `board`; `local path` now prints the folder (exit 0); `gate run --only
+skills,corrections` is green in the work tree; `gate run --only feature-map` is red with the row's
+fix naming the `create-verification-skill` skill; a second run reports four `kept:` lines and
+`init: 0 created, 0 updated, 4 kept`, the repository still untouched. The refusals, the three base
+cases and the kept files are pinned in `packages/cli/src/init/local/local.test.ts`.
+
+## Gotchas
+
+- The reference fixtures have no `lint`, `typecheck` or `test` script, so their local gate config
+  holds only the four built-ins; the script rows are pinned in `packages/core/src/init-local.test.ts`.
+- The key's hex digits come from the real path of the common dir: on macOS a temp folder under
+  `/var` is `/private/var`, so the driver computes it from `realpath`.
+- `gate run` in the work tree judges with the local folder's gate config only because the work
+  tree holds no `.aletha/policy.json` (#924); the corrections and skills rows read the local
+  folder's files.
+- The `local` policy is valid only for this repository's product reader; the ticket tools of this
+  repository refuse a `local` tracker, so never copy the file into a repository that runs them.
