@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 873,
+  "reviewer": "omp task Review873",
+  "changedHash": "be01710db6cfd126ef8a32964241c2e721a418bc444faf487d36b3db6c68b97f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/delos-receipt.ts",
+      "line": 386,
+      "summary": "The green line prints the unsigned, agent-editable `receipt.reportUrl` raw, and the schema plus the path-suffix check accept values like `http://127.0.0.1:4580/x\\nreceipt ok: forged\\u001b[2K/bundles/<id>` or an OSC-8 hyperlink (`\\u001b]8;;https://evil\\u0007…`), which forge extra gate lines or disguise the link target; print `URL.parse(reportUrl).href` (controls percent-encoded, tab/newline stripped) or refuse C0/C1 controls in `reportUrl`, and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/delos-receipt.ts",
+      "line": 259,
+      "summary": "Red details copy zod messages that carry attacker-chosen unknown key names raw (an unsigned receipt key `\"x\\n\\u001b[31mevil\"` yields a two-line report with escape codes), breaking the ticket's 'red is one line'; escape or strip control characters in `detail` (for example in `receiptReport`) and test it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/delos-receipt.ts",
+      "line": 56,
+      "summary": "`relativePath` is looser than the spec's `RelativePosixPath` (contracts.md B-1): it accepts `./a`, `~/x`, `C:/x`, `a\\\\b`, blank segments, control, bidi and lone-surrogate characters that Delos refuses, so an exported `delosBundleSchema` fails open for a later consumer of `files[].path`; refuse a leading `/`, `~` or drive letter, backslash, `\\p{Cc}\\p{Cs}\\p{Zl}\\p{Zp}` and bidi controls, and blank, `.` or `..` segments.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/delos-receipt.ts",
+      "line": 131,
+      "summary": "`repo` accepts any `[^/\\s]+/[^/\\s]+`, including control characters (`a\\u001b[2J/b`), `a/..`, `-a/b` and non-ASCII, which the spec's `RepoSlug` refuses and which then reach the `repo` detail line; use the GitHub owner/name shape (owner `[A-Za-z0-9](?:-?[A-Za-z0-9])*` up to 39, name `[A-Za-z0-9._-]{1,100}`, not `.` or `..`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/delos-receipt.ts",
+      "line": 136,
+      "summary": "`featureMap.app` accepts `-`, a leading digit and any length, while the bundle's other lowercase names use `[a-z][a-z0-9-]{0,31}`; reuse `NAME` here, and add a test that `featureMap` refuses unknown fields (a mutation that made it non-strict passed all 18 tests).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/delos-receipt.ts",
+      "line": 345,
+      "summary": "The base ref `refs/remotes/origin/main` is hard-coded in the `base-missing` detail and the doc comments (and as `origin/main` in the `key-missing` detail at line 294), while `DEFAULT_BASE` already exists in `packages/core/src/gate-config.ts`; build these strings from `DEFAULT_BASE`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/delos-receipt.ts",
+      "line": 24,
+      "summary": "`receiptReport` escapes only the INVISIBLE set, so format characters (\\p{Cf}: U+200E/U+200F, U+061C, U+200B, U+FEFF) from an unsigned receipt's unknown key reach the red line raw (probe `a\\u200fb\\u200b`); also escape \\p{Cf} in the report, keeping INVISIBLE as is for the Delos-equal path rule.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/873/summary.md",
+      "line": null,
+      "summary": "'Risks and deviations' does not say that `reportUrl` with control, line-separator or bidi characters is now refused, though Delos's own `receipt` schema accepts it (for example a newline), nor that the green line prints the normalized `href` instead of the receipt's text; add both.",
+      "resolution": "fixed"
+    }
+  ]
+}
