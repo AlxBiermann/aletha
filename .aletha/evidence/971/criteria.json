@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 971,
+  "hash": "3436a5b5362e3df8407fc134a5362982c24f73d838e7cc0ec4fbd35a38a4c07c",
+  "criteria": "- [ ] **P1** `drive.mjs drive-web` exits 0 and its output matches `drive drive-web: ok`.\n- [ ] **P2** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}

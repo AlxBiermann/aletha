@@ -709,11 +709,16 @@ async function driveCloseWhileRecording(origin) {
   });
 }
 
-/** Waits on a file system event until Chromium wrote its DevTools port into `profile`. */
+/**
+ * Waits until Chromium wrote its DevTools port into `profile`, checking on every file system event
+ * and every 50 ms: on macOS `fs.watch` listens only a moment after `watch()` returns, so a file
+ * written in that gap fires no event (#971).
+ */
 async function devToolsPort(profile) {
   const file = join(profile, "DevToolsActivePort");
-  const read = () => (existsSync(file) ? readFileSync(file, "utf8").split("\n")[0] : "");
-  const written = () => /^\d+$/.test(read());
+  const content = () => (existsSync(file) ? readFileSync(file, "utf8") : "");
+  /** The port line is complete once its newline is written: a poll mid-write sees no newline yet. */
+  const written = () => /^\d+\n/.test(content());
   if (!written()) {
     await new Promise((resolve, reject) => {
       const watcher = watch(profile, { signal: AbortSignal.timeout(10_000) });
@@ -722,13 +727,20 @@ async function devToolsPort(profile) {
         resolve();
         watcher.close();
       };
+      const poll = setInterval(check, 50);
       watcher.on("change", check);
-      watcher.once("close", () => reject(new DriveFailure("Chromium wrote no DevToolsActivePort")));
-      watcher.once("error", reject);
+      watcher.once("close", () => {
+        clearInterval(poll);
+        reject(new DriveFailure("Chromium wrote no DevToolsActivePort"));
+      });
+      watcher.once("error", (error) => {
+        clearInterval(poll);
+        reject(error);
+      });
       check();
     });
   }
-  return read();
+  return content().split("\n")[0];
 }
 
 /**
