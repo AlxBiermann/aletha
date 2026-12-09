@@ -1,0 +1,81 @@
+/**
+ * The rows `aletha init` adds to the first `.aletha/gate.json` only when the root configures the
+ * tool: one row per tool, written for the detected build tool that runs it, after the build tools'
+ * own rows (`build-tool-rows.ts`). Decided by the names of the root's entries alone, as `init
+ * detect` decides everything. A config the names do not show (a `[tool.mypy]` table in
+ * `pyproject.toml`) gets no row: the adopter adds it by hand. See docs/architecture/init-gate.md,
+ * "Rows of a configured tool".
+ */
+import type { BuildToolName } from "./init-detect.ts";
+import type { InitialBuildCheck } from "./init-gate.ts";
+
+/** How one build tool runs a configured tool, and how the repository installs it pinned. */
+interface ToolCommand {
+  readonly run: string;
+  /** Read after "install <tool> with": the version must end up pinned. */
+  readonly install: string;
+}
+
+/** A configured tool's row: its gate `id`, the root entries that show its config, its commands. */
+interface ConfigRow {
+  readonly id: string;
+  readonly entries: readonly string[];
+  readonly commands: Partial<Readonly<Record<BuildToolName, ToolCommand>>>;
+  /** The row's `fix`, naming the build tool's `install`. */
+  readonly fix: (install: string) => string;
+}
+
+/**
+ * mypy over `.`, without its incremental cache: a committed `.mypy_cache` whose entry matches a
+ * file's size and time (or hash) would make mypy skip that file and report none of its errors.
+ */
+const MYPY = "mypy --no-incremental .";
+
+const CONFIG_ROWS: readonly ConfigRow[] = [
+  {
+    id: "mypy",
+    entries: ["mypy.ini", ".mypy.ini"],
+    commands: {
+      uv: {
+        run: `uv run --no-sync ${MYPY}`,
+        install: "`uv add --dev mypy` (pinned in `uv.lock`), then `uv sync`",
+      },
+      poetry: {
+        run: `poetry run ${MYPY}`,
+        install: "`poetry add --group dev mypy` (pinned in `poetry.lock`)",
+      },
+      pip: {
+        run: `python -I -m ${MYPY}`,
+        install:
+          "a line `mypy==<version>` in `requirements.txt`, then `python -I -m pip install -r requirements.txt`",
+      },
+    },
+    fix: (install) =>
+      `mypy did not run or found type errors: install mypy with ${install}; then repair each error it names at its cause`,
+  },
+];
+
+/** A detected build tool as `init detect` reports it: `rival` tools get no row. */
+interface BuildToolSeen {
+  readonly value: BuildToolName;
+  readonly rival: boolean;
+}
+
+/**
+ * The rows of the tools the root configures (one of a row's `entries` is among `entries`), each
+ * for every detected build tool not marked `rival` that has a command for it, in the table's
+ * order: phase `exec`, with a `fix` that names the install.
+ */
+export function configRowChecks(
+  buildTools: readonly BuildToolSeen[],
+  entries: readonly string[],
+): InitialBuildCheck[] {
+  const tools = buildTools.flatMap(({ value, rival }) => (rival ? [] : [value]));
+  return CONFIG_ROWS.flatMap(({ id, entries: shown, commands, fix }) => {
+    if (!shown.some((entry) => entries.includes(entry))) return [];
+    return tools.flatMap((tool) => {
+      const command = commands[tool];
+      return command === undefined ? [] : [{ id, run: command.run, fix: fix(command.install) }];
+    });
+  });
+}

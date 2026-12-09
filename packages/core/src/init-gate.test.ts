@@ -419,6 +419,26 @@ describe("initialGateConfig refuses build checks", () => {
     ]);
   });
 
+  it("with a blank or multi-line fix, naming its key, and writes a valid fix trimmed", () => {
+    const buildChecks = [
+      { id: "mypy", run: "uv run --no-sync mypy --no-incremental .", fix: " " },
+      { id: "go-test", run: "go test ./...", fix: "install go\nrm -rf ." },
+    ];
+    expect(issuesOf(() => initialGateConfig({ ...PLAN, buildChecks }))).toEqual([
+      "buildChecks.0.fix: must not be blank",
+      "buildChecks.1.fix: must be one line",
+    ]);
+    const planned = initialGateConfig({
+      ...PLAN,
+      buildChecks: [{ id: "mypy", run: "mypy .", fix: " install mypy " }],
+    });
+    expect(planned.checks.find(({ id }) => id === "mypy")).toEqual({
+      id: "mypy",
+      run: "mypy .",
+      fix: "install mypy",
+    });
+  });
+
   it("with an id that is not kebab-case, which the gate's parser would refuse", () => {
     const buildChecks = [
       { id: "Maven_Verify", run: "mvn -B verify" },
