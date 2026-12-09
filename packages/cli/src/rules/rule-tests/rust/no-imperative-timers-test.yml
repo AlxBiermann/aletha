@@ -1,0 +1,97 @@
+id: rust/no-imperative-timers
+valid:
+  - |
+    fn f() {
+        sleep(Duration::from_secs(1));
+    }
+  - |
+    use async_std::task::sleep;
+    async fn f() {
+        sleep(Duration::from_secs(1)).await;
+    }
+  - |
+    use std::thread;
+    fn f() {
+        thread::spawn(g).join().unwrap();
+    }
+  - |
+    use tokio::time::{timeout, Duration};
+    async fn f() {
+        timeout(Duration::from_secs(1), g()).await;
+    }
+  - |
+    async fn f() {
+        tokio::time::timeout(Duration::from_secs(1), g()).await;
+    }
+  - |
+    use std::thread::sleep;
+    fn f(worker: Worker) {
+        worker.sleep(Duration::from_secs(1));
+    }
+  - |
+    use std::sync::mpsc;
+    fn f(rx: mpsc::Receiver<u8>) {
+        rx.recv_timeout(Duration::from_secs(1));
+    }
+invalid:
+  - |
+    fn f() {
+        std::thread::sleep(Duration::from_secs(1));
+    }
+  - |
+    fn f() {
+        ::std::thread::sleep(Duration::from_secs(1));
+    }
+  - |
+    use std::thread;
+    fn f() {
+        thread::sleep(Duration::from_secs(1));
+    }
+  - |
+    async fn f() {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+  - |
+    use std::thread::sleep;
+    fn f() {
+        sleep(Duration::from_secs(1));
+    }
+  - |
+    use tokio::time::sleep;
+    async fn f() {
+        sleep(Duration::from_secs(1)).await;
+    }
+  - |
+    fn f() {
+        use std::thread::sleep;
+        sleep(Duration::from_secs(1));
+    }
+  - |
+    use std::thread::sleep as nap;
+    fn f() {
+        nap(Duration::from_secs(1));
+    }
+  - |
+    use tokio::time::{sleep, Duration};
+    async fn f() {
+        sleep(Duration::from_secs(1)).await;
+    }
+  - |
+    use tokio::time::{sleep as snooze, Duration};
+    async fn f() {
+        snooze(Duration::from_secs(1)).await;
+    }
+  - |
+    use std::thread::*;
+    fn f() {
+        sleep(Duration::from_secs(1));
+    }
+  - |
+    fn f() {
+        std::thread::sleep_ms(10);
+    }
+  - |
+    use std::thread;
+    fn f() {
+        thread::sleep_ms(10);
+    }

@@ -1,0 +1,39 @@
+id: rust/no-comments
+language: rust
+severity: warning
+message: >-
+  Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted
+  function, a type, or a test that pins the behaviour); put a tool setting in the tool's config
+  (`Cargo.toml`'s `[lints]`, `clippy.toml`, `rustfmt.toml`); record the reason for a decision in
+  the commit message or the architecture doc.
+utils:
+  unsafe-statement:
+    any:
+      - kind: expression_statement
+        has: { kind: unsafe_block }
+      - any:
+          - kind: let_declaration
+          - kind: const_item
+          - kind: static_item
+        has: { field: value, kind: unsafe_block }
+      - kind: impl_item
+        regex: "^unsafe\\s+impl\\b"
+  safety-line:
+    kind: line_comment
+    regex: "^//[ \\t]*SAFETY:"
+  safety-comment:
+    kind: line_comment
+    precedes:
+      stopBy: { not: { kind: line_comment } }
+      matches: unsafe-statement
+    any:
+      - matches: safety-line
+      - follows:
+          stopBy: { not: { kind: line_comment } }
+          matches: safety-line
+rule:
+  any:
+    - kind: line_comment
+    - kind: block_comment
+  not:
+    matches: safety-comment

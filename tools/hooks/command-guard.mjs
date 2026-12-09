@@ -13,6 +13,7 @@
 // runs base-branch code, does not approve); and `tools/setup/github.mjs`, through which only the
 // owner changes that ruleset and the repository settings, and which alone checks the bypass list.
 import fs from "node:fs";
+import { HOOKS_PATH, gitSubcommandIndex, gitVerdict, isLongOption } from "./command-guard-git.mjs";
 import { forgetMasks, masked, parse } from "./command-guard-parse.mjs";
 import {
   commandStart,
@@ -42,7 +43,6 @@ const WRAPPERS = new Map([
 // env's options that take a separate value (BSD and GNU), so the value is not read as the program.
 const ENV_VALUE_FLAGS = ["-u", "--unset", "-P", "-C", "--chdir", "-a", "--argv0"];
 const DECLARATIONS = new Set(["export", "declare", "typeset", "local", "readonly"]);
-const HOOKS_PATH = /core\.hookspath/i;
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
 const DYNAMIC_WORD = /[$`]/;
 const MAX_DEPTH = 5;
@@ -72,12 +72,6 @@ function deny(key) {
 
 function basename(word) {
   return word.slice(word.lastIndexOf("/") + 1);
-}
-
-// True when `arg` is `full` or an unambiguous git-style abbreviation of it (at least `min` chars).
-function isLongOption(arg, full, min) {
-  const name = arg.split("=")[0];
-  return name.length >= min && full.startsWith(name);
 }
 
 // Splits argv into positional words and `[name, value]` options. `valueFlags` names the options
@@ -249,118 +243,9 @@ function checkHttp(args, valueFlags, requestFlags) {
   return denied === undefined ? ALLOW : deny(denied);
 }
 
-const PUSH_VALUE_LONG = new Set(["--push-option", "--repo", "--receive-pack", "--exec"]);
-
-function checkPush(args) {
-  const positional = [];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--") {
-      positional.push(...args.slice(i + 1));
-      break;
-    }
-    if (arg === "--force" || isLongOption(arg, "--force-with-lease", 9) || arg === "--mirror") {
-      return deny("force");
-    }
-    if (isLongOption(arg, "--no-verify", 9)) return deny("pushNoVerify");
-    if (arg === "--all" || arg === "--branches") return deny("pushMain");
-    if (arg.startsWith("--")) {
-      if (PUSH_VALUE_LONG.has(arg)) i++;
-    } else if (/^-[a-zA-Z]+$/.test(arg)) {
-      for (const letter of arg.slice(1)) {
-        if (letter === "f") return deny("force");
-        if (letter === "o") {
-          if (arg.endsWith("o")) i++;
-          break;
-        }
-      }
-    } else {
-      positional.push(arg);
-    }
-  }
-  for (const refspec of positional.slice(1)) {
-    if (refspec.startsWith("+")) return deny("force");
-    const destination = refspec.slice(refspec.lastIndexOf(":") + 1);
-    if (destination === "main" || destination === "refs/heads/main") return deny("pushMain");
-  }
-  return ALLOW;
-}
-
-const COMMIT_VALUE_SHORT = "mFcCt";
-// Short options whose value can only be attached (`-uno`, `-Skeyid`): the rest of the word is the
-// value.
-const COMMIT_ATTACHED_SHORT = "uS";
-const COMMIT_VALUE_LONG = new Set([
-  "--message",
-  "--file",
-  "--reuse-message",
-  "--reedit-message",
-  "--template",
-  "--author",
-  "--date",
-  "--fixup",
-  "--squash",
-  "--trailer",
-  "--cleanup",
-]);
-
-function checkCommit(args) {
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--") break;
-    if (isLongOption(arg, "--no-verify", 9)) return deny("commitNoVerify");
-    if (arg.startsWith("--")) {
-      if (COMMIT_VALUE_LONG.has(arg)) i++;
-    } else if (/^-[a-zA-Z]/.test(arg)) {
-      for (let j = 1; j < arg.length; j++) {
-        if (arg[j] === "n") return deny("commitNoVerify");
-        if (COMMIT_VALUE_SHORT.includes(arg[j])) {
-          if (j === arg.length - 1) i++;
-          break;
-        }
-        if (COMMIT_ATTACHED_SHORT.includes(arg[j])) break;
-      }
-    }
-  }
-  return ALLOW;
-}
-
-const GIT_VALUE_GLOBALS = new Set([
-  "-c",
-  "-C",
-  "--git-dir",
-  "--work-tree",
-  "--namespace",
-  "--config-env",
-]);
-
 function checkGit(args) {
-  let i = 0;
-  while (i < args.length && args[i].startsWith("-")) {
-    const arg = args[i];
-    if ((arg.startsWith("-c") || arg.startsWith("--config-env")) && HOOKS_PATH.test(arg)) {
-      return deny("hooksPath");
-    }
-    if (GIT_VALUE_GLOBALS.has(arg)) {
-      if ((arg === "-c" || arg === "--config-env") && HOOKS_PATH.test(args[i + 1] ?? "")) {
-        return deny("hooksPath");
-      }
-      i += 2;
-    } else {
-      i++;
-    }
-  }
-  const rest = args.slice(i + 1);
-  switch (args[i]) {
-    case "push":
-      return checkPush(rest);
-    case "commit":
-      return checkCommit(rest);
-    case "config":
-      return rest.some((arg) => HOOKS_PATH.test(arg)) ? deny("hooksPath") : ALLOW;
-    default:
-      return ALLOW;
-  }
+  const reason = gitVerdict(args);
+  return reason === null ? ALLOW : deny(reason);
 }
 
 // Variables that select the login gh acts as, or the gh the session's wrapper runs (#126); the
@@ -488,13 +373,6 @@ function scriptRunner(argv, program) {
   if (program.index !== -1 && runsScript(program.word)) return program.index;
   const runner = argv.findIndex(isRunner);
   return runner === -1 ? null : runner;
-}
-
-// Index of git's subcommand after its global options.
-function gitSubcommandIndex(args) {
-  let i = 0;
-  while (i < args.length && args[i].startsWith("-")) i += GIT_VALUE_GLOBALS.has(args[i]) ? 2 : 1;
-  return i;
 }
 
 // `xargs git …` may receive the subcommand or the operation on stdin or as its replace string
