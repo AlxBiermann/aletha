@@ -8,6 +8,7 @@ import { gateCommand } from "./gate/index.ts";
 import { hookCommand } from "./hook/index.ts";
 import { initCommand, updateCommand } from "./init/index.ts";
 import { levelCommand } from "./level/index.ts";
+import { localCommand } from "./local/index.ts";
 import { mapCommand } from "./map/index.ts";
 import { metricsCommand } from "./metrics/index.ts";
 import { policyCommand } from "./policy/index.ts";
@@ -32,6 +33,7 @@ export function createProgram(): Command {
     .addCommand(hookCommand())
     .addCommand(initCommand())
     .addCommand(levelCommand())
+    .addCommand(localCommand())
     .addCommand(mapCommand())
     .addCommand(metricsCommand())
     .addCommand(policyCommand())
