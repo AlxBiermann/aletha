@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 930,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A reference fixture is set up locally and its repository stays untouched",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/local -t 'changes nothing in the repository'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/930/P1.txt",
+      "sourceHash": "13fcf34f7d460b6c5c12957ee5a5906edc2311c830e1134159e650587cef9c45",
+      "changeHash": "42122ef0ebbb1ce485638223c41a3ac161e700ee3a84ee8a67a43bf7be8ad41a"
+    },
+    {
+      "id": "P2",
+      "claim": "The written policy and gate config are what the readers accept, and the base follows the three cases",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-local.test.ts packages/cli/src/init/local -t base",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/930/P2.txt",
+      "sourceHash": "13fcf34f7d460b6c5c12957ee5a5906edc2311c830e1134159e650587cef9c45",
+      "changeHash": "42122ef0ebbb1ce485638223c41a3ac161e700ee3a84ee8a67a43bf7be8ad41a"
+    },
+    {
+      "id": "P3",
+      "claim": "A repository with tracked Aletha files is refused and nothing is written",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'ALETHA_HOME=\"$PWD/.home\" node packages/cli/src/bin.ts init --local; code=$?; test ! -e .home && echo \"nothing written\"; exit $code'",
+      "expectExit": 1,
+      "expectOutput": "^init: .*keeps its Aletha files in its work tree[\\s\\S]*nothing written$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/930/P3.txt",
+      "sourceHash": "13fcf34f7d460b6c5c12957ee5a5906edc2311c830e1134159e650587cef9c45",
+      "changeHash": "42122ef0ebbb1ce485638223c41a3ac161e700ee3a84ee8a67a43bf7be8ad41a"
+    },
+    {
+      "id": "P4",
+      "claim": "--repo with --local is refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'ALETHA_HOME=\"$PWD/.home\" node packages/cli/src/bin.ts init --local --repo acme/app'",
+      "expectExit": 1,
+      "expectOutput": "^init: .*--repo",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/930/P4.txt",
+      "sourceHash": "13fcf34f7d460b6c5c12957ee5a5906edc2311c830e1134159e650587cef9c45",
+      "changeHash": "42122ef0ebbb1ce485638223c41a3ac161e700ee3a84ee8a67a43bf7be8ad41a"
+    },
+    {
+      "id": "P5",
+      "claim": "The journey is driven on the three reference fixtures",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-local",
+      "expectExit": 0,
+      "expectOutput": "^drive init-local: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/930/P5.txt",
+      "sourceHash": "13fcf34f7d460b6c5c12957ee5a5906edc2311c830e1134159e650587cef9c45",
+      "changeHash": "42122ef0ebbb1ce485638223c41a3ac161e700ee3a84ee8a67a43bf7be8ad41a"
+    },
+    {
+      "id": "P6",
+      "claim": "The features whose maps cover init/index.ts are driven",
+      "command": "for f in init init-detect; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive init-detect: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/930/P6.txt",
+      "sourceHash": "13fcf34f7d460b6c5c12957ee5a5906edc2311c830e1134159e650587cef9c45",
+      "changeHash": "42122ef0ebbb1ce485638223c41a3ac161e700ee3a84ee8a67a43bf7be8ad41a"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/930/P7.txt",
+      "sourceHash": "13fcf34f7d460b6c5c12957ee5a5906edc2311c830e1134159e650587cef9c45",
+      "changeHash": "42122ef0ebbb1ce485638223c41a3ac161e700ee3a84ee8a67a43bf7be8ad41a"
+    }
+  ]
+}
