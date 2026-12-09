@@ -121,11 +121,13 @@
     `spawnSync(process.execPath, [BIN, ...args], { cwd, env })` and gets `status`, `stdout`,
     `stderr` and `output` (both streams in the order written). The thread shares the process's
     environment and working directory; a call sets both for its duration (vitest runs each test
-    file in a process of its own, so `process.chdir` is safe), sets `process.argv[1]` to
-    `bin.ts` for commands that start the CLI again, answers also for a command that ends the
-    thread, and throws after 120 s. `cli.test.ts` pins that eight invocations end and print as
-    a process of their own does. 27 test files and the harness of `drive web` call it wherever
-    they passed only `cwd` and `env`. A real process stays for the bin's own start
+    file in a process of its own, so `process.chdir` is safe) and hands the directory along, which
+    the thread returns as `process.cwd()` (a worker's own view can keep the old directory, #901),
+    sets `process.argv[1]` to `bin.ts` for commands that start the CLI again, answers also for a
+    command that ends the thread, and throws after 120 s. `cli.test.ts` pins that eight
+    invocations end and print as a process of their own does. 27 test files and the harness of
+    `drive web` call it wherever they passed only `cwd` and `env`. A real process stays for the
+    bin's own start
     (`bin.test.ts`), stdin (`hook/hook.test.ts`), signals and kills (`correct/propose*.test.ts`,
     `gate/run.test.ts`, `verify-skill/cleanup.test.ts`, `verify-skill/start.test.ts`), async
     `spawn`, and every program that is not the CLI.

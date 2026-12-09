@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 901,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "perf.test.ts passes 20 of 20 runs with the main thread paused between Node counting its first chdir and making it; before the fix the first run fails with ENOENT on media-state.json",
+      "command": "d=$(mktemp -d)\ntrap 'rm -rf \"$d\"' EXIT\ncat > \"$d/preempt.mjs\" <<'EOF'\n// The main thread paused between Node counting a chdir and making it, at its first chdir: the\n// moment a test's first runCli changes to its directory while the CLI's worker thread starts.\nimport { createRequire } from \"node:module\";\nconst { internalBinding } = createRequire(import.meta.url)(\"internal/test/binding\");\nconst raw = internalBinding(\"process_methods\");\nconst nodeChdir = process.chdir;\nconst pause = new Int32Array(new SharedArrayBuffer(4));\nlet first = true;\nprocess.chdir = (dir) => {\n  if (!first) return nodeChdir(dir);\n  first = false;\n  nodeChdir(process.cwd());\n  Atomics.wait(pause, 0, 0, 300);\n  raw.chdir(String(dir));\n};\nEOF\ncat > \"$d/vitest.config.mts\" <<EOF\nimport base from \"$PWD/vitest.config.ts\";\nconst execArgv = [\"--expose-internals\", \"--import=$d/preempt.mjs\"];\nexport default {\n  ...base,\n  test: {\n    ...base.test,\n    root: \"$PWD\",\n    projects: base.test.projects.map((p) => ({ ...p, test: { ...p.test, execArgv } })),\n  },\n};\nEOF\nfor i in $(seq 1 20); do\n  VITE_CONFIG_NATIVE_IGNORE_WARNING=true pnpm exec vitest run --config \"$d/vitest.config.mts\" packages/cli/src/verify/perf.test.ts > \"$d/run.log\" 2>&1 || { cat \"$d/run.log\"; echo \"run $i failed\"; exit 1; }\ndone\ngrep -E \"Tests +[0-9]+ passed\" \"$d/run.log\"\necho \"20 of 20 runs green\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed \\(22\\)[\\s\\S]*20 of 20 runs green",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/901/P1.txt",
+      "sourceHash": "54d42120c1c2970e078c17f16b53c8cdc401856a1890f845fa60be1a87e9d7f0",
+      "changeHash": "857669752271b5d1ea6d73006942f1b2d3a668fe460cf9b749da423369d44dfa"
+    },
+    {
+      "id": "P2",
+      "claim": "perf.test.ts passes by path",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/perf.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/901/P2.txt",
+      "sourceHash": "54d42120c1c2970e078c17f16b53c8cdc401856a1890f845fa60be1a87e9d7f0",
+      "changeHash": "857669752271b5d1ea6d73006942f1b2d3a668fe460cf9b749da423369d44dfa"
+    },
+    {
+      "id": "P3",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/901/P3.txt",
+      "sourceHash": "54d42120c1c2970e078c17f16b53c8cdc401856a1890f845fa60be1a87e9d7f0",
+      "changeHash": "857669752271b5d1ea6d73006942f1b2d3a668fe460cf9b749da423369d44dfa"
+    }
+  ]
+}
