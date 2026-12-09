@@ -28,6 +28,13 @@ none
 
 ## Risks and deviations
 
+- Two files outside the ticket's Scope changed, which is why this PR waits for you:
+  `tools/lib/bundle-callers.test.mjs` (protected, `tools/**`) pins the gate's built-in command
+  lines so that none of them runs `aletha verify`; the `map-lint`, `corrections` and `skills`
+  rows now take the local folder, so their pins and the table's hash are updated (none of them
+  runs `verify`). `.aletha/baseline.json` loses the entry of `packages/cli/src/gate/run.ts` for
+  `aletha/no-swallowed-catch`: the swallowed `catch` moved to `run-judge.ts` and now catches only
+  the "no directory" errors, so the count went down (`ratchet update`).
 - The ticket names no driver change for `map lint --root` and the `map drift` refusal (only
   `gate-run.mjs` is in Scope); both are covered by the new tests in
   `packages/cli/src/map/local.test.ts`, and the `map-lint` and `map-drift` feature maps describe
