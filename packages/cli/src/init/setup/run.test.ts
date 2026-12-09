@@ -913,4 +913,46 @@ describe("aletha init on a root with a lint preset", () => {
     );
     expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.update}\``);
   });
+
+  it("writes the golangci-lint preset on a go root without package.json", () => {
+    const GOLANGCI = LINT_PRESET_ROWS.go;
+    if (GOLANGCI === undefined) throw new Error("go has no lint preset");
+    const dir = mkdtempSync(join(SCRATCH, "go-"));
+    writeFileSync(join(dir, "go.mod"), "module example.com/app\n\ngo 1.26.0\n");
+    const result = runInit({ root: dir, cli: CLI, repo: "o/r", harness: "codex" });
+    expect(result.err).toEqual([]);
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("created: .aletha/ratchet/.golangci.yml");
+    expect(read(dir, ".aletha/ratchet/.golangci.yml")).toBe(GOLANGCI.config.text);
+    const commands = ratchetCommands({ cli: CLI, sarifSteps: [GOLANGCI.step] });
+    const gate = parseGateConfig(JSON.parse(read(dir, ".aletha/gate.json")));
+    expect(gate.checks.map((check) => check.id)).toEqual([
+      "go-test",
+      "ratchet",
+      "skills",
+      "corrections",
+      "feature-map",
+      "map-drift",
+    ]);
+    const row = runRows(dir).find((check) => check.id === "ratchet");
+    expect(row).toMatchObject({ id: "ratchet", run: commands.check, phase: "static" });
+    const install =
+      "golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>`";
+    expect(row?.fix).toContain(`install its tool (${install}) and repair`);
+    expect(row?.run).toContain(
+      "( go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 ./... )",
+    );
+    expect(row?.run).toContain("--admit-new-rules-if-changed .aletha/ratchet go.mod go.sum");
+    expect(Object.keys(readInstalled(read(dir, ".aletha/installed.json")).files)).toContain(
+      ".aletha/ratchet/.golangci.yml",
+    );
+    const policy = parsePolicy(JSON.parse(read(dir, ".aletha/policy.json")));
+    expect(
+      protectedFiles([".aletha/ratchet/.golangci.yml", "go.mod", "go.sum"], policy.protectedPaths),
+    ).toHaveLength(3);
+    expect(steps(result.out)).toContain(
+      `1. Install ${install} (init changes no manifest), then create the baseline and commit .aletha/baseline.json:\n   ${commands.init}\n`,
+    );
+    expect(read(dir, "AGENTS.md")).toContain(`  \`${commands.admit}\``);
+  });
 });

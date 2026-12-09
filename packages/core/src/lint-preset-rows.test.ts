@@ -49,17 +49,18 @@ describe("LINT_PRESET_ROWS", () => {
       ".aletha/ratchet pyproject.toml requirements.txt",
     ]);
     expect(
-      (["cargo", "go", "maven", "gradle", "composer"] as const).map(
-        (tool) => LINT_PRESET_ROWS[tool],
-      ),
-    ).toEqual([undefined, undefined, undefined, undefined, undefined]);
+      (["cargo", "maven", "gradle", "composer"] as const).map((tool) => LINT_PRESET_ROWS[tool]),
+    ).toEqual([undefined, undefined, undefined, undefined]);
   });
 
   it("writes a ruff config with the thresholds ruff has, one shared by the python build tools", () => {
     const config = LINT_PRESET_ROWS.uv?.config;
     expect(LINT_PRESET_ROWS.poetry?.config).toBe(config);
     expect(LINT_PRESET_ROWS.pip?.config).toBe(config);
-    expect(LINT_CONFIG_PATHS).toEqual([".aletha/ratchet/ruff.toml"]);
+    expect(LINT_CONFIG_PATHS).toEqual([
+      ".aletha/ratchet/ruff.toml",
+      ".aletha/ratchet/.golangci.yml",
+    ]);
     const settings = (config?.text ?? "").split("\n").filter((line) => !line.startsWith("#"));
     expect(settings).toEqual([
       // an unprotected .gitignore or .ignore line must not hide a tracked file
@@ -80,6 +81,72 @@ describe("LINT_PRESET_ROWS", () => {
       "max-args = 4",
       "max-nested-blocks = 3",
       "max-statements = 60",
+      "",
+    ]);
+  });
+
+  it("gives go the golangci-lint step, run from the module's pinned tool and never from vendor/", () => {
+    const step = LINT_PRESET_ROWS.go?.step;
+    expect(step).toEqual({
+      id: "golangci-lint",
+      // -mod=readonly: built from the module cache at go.mod's version; `go tool` would build a
+      // vendor/ copy, which no policy protects
+      run: "go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path {reports}golangci-lint.sarif --issues-exit-code 0 ./...",
+      phase: "static",
+      admission: ["go.mod", "go.sum"],
+      install: "`go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>`",
+    });
+    const { check } = ratchetCommands({ cli: "npx aletha", sarifSteps: step ? [step] : [] });
+    expect(check?.split(" --admit-new-rules-if-changed ")[1]).toBe(".aletha/ratchet go.mod go.sum");
+  });
+
+  it("writes a golangci-lint config with the thresholds, no issue caps and the standard linters", () => {
+    const settings = (LINT_PRESET_ROWS.go?.config.text ?? "")
+      .split("\n")
+      .filter((line) => !line.startsWith("#"));
+    expect(settings).toEqual([
+      'version: "2"',
+      "run:",
+      // paths relative to the root, not to .aletha/ratchet/
+      "  relative-path-mode: wd",
+      "  tests: true",
+      "linters:",
+      // errcheck, govet, ineffassign, staticcheck, unused
+      "  default: standard",
+      "  enable: [cyclop, funlen, revive, godox, nolintlint]",
+      "  settings:",
+      "    cyclop:",
+      "      max-complexity: 10",
+      "    funlen:",
+      "      lines: 60",
+      "      statements: -1",
+      "      ignore-comments: true",
+      "    revive:",
+      "      rules:",
+      "        - name: argument-limit",
+      "          arguments: [4]",
+      "        - name: max-control-nesting",
+      "          arguments: [3]",
+      "        - name: file-length-limit",
+      "          arguments: [{ max: 400, skipComments: true, skipBlankLines: true }]",
+      // the comments golangci-lint and revive obey count as findings
+      "    godox:",
+      '      keywords: ["nolint", "revive:disable", "Code generated"]',
+      "    nolintlint:",
+      "      require-specific: true",
+      "      allow-unused: true",
+      "  exclusions:",
+      // a generated-code header hides no file from the linters that honour this setting
+      "    generated: disable",
+      // what the ESLint ratchet skips
+      "    paths:",
+      "      - '(^|/)(node_modules|dist|build|out|\\.next|\\.angular|\\.nuxt|\\.output|\\.vinxi|coverage)/'",
+      "      - '^\\.aletha/'",
+      // golangci-lint's defaults drop findings: 50 per linter, 3 per text, one per line
+      "issues:",
+      "  max-issues-per-linter: 0",
+      "  max-same-issues: 0",
+      "  uniq-by-line: false",
       "",
     ]);
   });

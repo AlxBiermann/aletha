@@ -1,0 +1,207 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://schemastore.azurewebsites.net/schemas/json/sarif-2.1.0-rtm.6.json",
+  "runs": [
+    {
+      "tool": { "driver": { "name": "golangci-lint" } },
+      "results": [
+        {
+          "ruleId": "cyclop",
+          "level": "error",
+          "message": {
+            "text": "calculated cyclomatic complexity for function Complex is 11, max is 10"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 10, "startColumn": 1 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "cyclop",
+          "level": "error",
+          "message": {
+            "text": "calculated cyclomatic complexity for function Long is 11, max is 10"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 67, "startColumn": 1 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "errcheck",
+          "level": "error",
+          "message": { "text": "Error return value of `os.Remove` is not checked" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 134, "startColumn": 11 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "funlen",
+          "level": "error",
+          "message": { "text": "Function 'Long' is too long (62 \u003e 60)" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 67, "startColumn": 6 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "godox",
+          "level": "error",
+          "message": {
+            "text": "Line contains nolint/revive:disable/Code generated: \"nolint:revive\""
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 148, "startColumn": 2 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "godox",
+          "level": "error",
+          "message": {
+            "text": "Line contains nolint/revive:disable/Code generated: \"revive:disable-next-line:argument-limit\""
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 155, "startColumn": 2 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "govet",
+          "level": "error",
+          "message": { "text": "printf: fmt.Printf format %d has arg name of wrong type string" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 135, "startColumn": 14 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "ineffassign",
+          "level": "error",
+          "message": { "text": "ineffectual assignment to v" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 136, "startColumn": 2 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "revive",
+          "level": "warning",
+          "message": {
+            "text": "argument-limit: maximum number of arguments per function exceeded; max 4 but got 5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 46, "startColumn": 1 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "revive",
+          "level": "warning",
+          "message": { "text": "max-control-nesting: control flow nesting exceeds 3" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 55, "startColumn": 5 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "revive",
+          "level": "warning",
+          "message": {
+            "text": "file-length-limit: file length is 407 lines, which exceeds the limit of 400"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 608, "startColumn": 1 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "staticcheck",
+          "level": "error",
+          "message": { "text": "SA5009: Printf format %d has arg #1 of wrong type string" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 135, "startColumn": 13 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "staticcheck",
+          "level": "error",
+          "message": {
+            "text": "SA4000: identical expressions on the left and right side of the '==' operator"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 139, "startColumn": 5 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "unused",
+          "level": "error",
+          "message": { "text": "func unused is unused" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "probe.go", "index": 0 },
+                "region": { "startLine": 144, "startColumn": 6 }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

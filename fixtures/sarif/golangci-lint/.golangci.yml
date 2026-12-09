@@ -1,0 +1,39 @@
+# Written by aletha init: the ratchet's thresholds for golangci-lint, next to its standard
+# linters. godox and nolintlint count each //nolint, //revive:disable and generated-code
+# header: golangci-lint and revive obey them, and nothing turns that off.
+version: "2"
+run:
+  relative-path-mode: wd
+  tests: true
+linters:
+  default: standard
+  enable: [cyclop, funlen, revive, godox, nolintlint]
+  settings:
+    cyclop:
+      max-complexity: 10
+    funlen:
+      lines: 60
+      statements: -1
+      ignore-comments: true
+    revive:
+      rules:
+        - name: argument-limit
+          arguments: [4]
+        - name: max-control-nesting
+          arguments: [3]
+        - name: file-length-limit
+          arguments: [{ max: 400, skipComments: true, skipBlankLines: true }]
+    godox:
+      keywords: ["nolint", "revive:disable", "Code generated"]
+    nolintlint:
+      require-specific: true
+      allow-unused: true
+  exclusions:
+    generated: disable
+    paths:
+      - '(^|/)(node_modules|dist|build|out|\.next|\.angular|\.nuxt|\.output|\.vinxi|coverage)/'
+      - '^\.aletha/'
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

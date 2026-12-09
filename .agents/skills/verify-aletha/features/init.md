@@ -29,18 +29,21 @@ status: verified
   stop-hook file (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`,
   `.omp/hooks/pre/aletha.ts`); `.aletha/policy.json`; `.aletha/gate.json`; an empty
   `.aletha/corrections.jsonl`; `eslint.config.ratchet.mjs` on a root with `package.json`; each
-  detected build tool's lint preset config (`.aletha/ratchet/ruff.toml` for uv, Poetry and pip);
+  detected build tool's lint preset config (`.aletha/ratchet/ruff.toml` for uv, Poetry and pip,
+  `.aletha/ratchet/.golangci.yml` for Go);
   with CI `github-actions`, `.github/workflows/aletha.yml`; `AGENTS.md` (at most 40 lines; on a
   root with the ratchet its rules name the ratchet's `update` and `admit` commands and that the
   gate accepts admitted counts only in a change to the ratchet config, the root `package.json` or
   its pnpm, npm, Yarn or Bun lockfile, #795, and with a lint preset to a file under
-  `.aletha/ratchet/` or the preset's admission paths, `pyproject.toml` and the lockfile for ruff);
+  `.aletha/ratchet/` or the preset's admission paths, `pyproject.toml` and the lockfile for ruff,
+  `go.mod` and `go.sum` for golangci-lint);
   `.gitignore` with the line `.aletha/.cache/`; last `.aletha/installed.json`.
 - `.aletha/installed.json` records what the run wrote from a template (#743): its `inputs` are
   `--cli`, the harnesses of an existing manifest together with this run's, and the repository
   the run resolved, else the recorded one; its `files` keep every earlier entry and add, for
   each file of the generator skill (`.agents/skills/create-verification-skill/<file>`),
   `.aletha/policy.json`, `.aletha/gate.json`, `eslint.config.ratchet.mjs`, `.aletha/ratchet/ruff.toml`,
+  `.aletha/ratchet/.golangci.yml`,
   `.github/workflows/aletha.yml` and `AGENTS.md` that the run creates,
   `{"written": h, "rendered": h}` with `h` = `sha256:` and the SHA-256 of the file's bytes. A
   kept file gets no entry; the hook files, `.claude/skills`, the corrections file and
@@ -128,6 +131,18 @@ status: verified
   `python -I -m pip install -r requirements.txt`), after ESLint's packages with `package.json`;
   the row's `fix` names the same install (`install its tool (ruff with …)`), and the gate step
   names `ratchet` red too.
+- A Go root (`go.mod` or `go.work`) gets golangci-lint's lint preset (#823):
+  `.aletha/ratchet/.golangci.yml` (`version: "2"`, `relative-path-mode: wd`, the standard
+  linters plus `cyclop` with `max-complexity: 10`, `funlen` with `lines: 60`, revive's
+  `argument-limit` 4, `max-control-nesting` 3 and `file-length-limit` 400, `godox` counting
+  `nolint`, `revive:disable` and `Code generated` comments, `nolintlint` with `require-specific`,
+  `generated: disable`, the folders the ESLint ratchet ignores excluded, and no issue caps and
+  `uniq-by-line: false`), and the `ratchet` row (phase `static`, no `edit` without ESLint) runs
+  `rm -rf .aletha/.cache/ratchet-golangci-lint && mkdir -p .aletha/.cache/ratchet-golangci-lint && ( go run -mod=readonly github.com/golangci/golangci-lint/v2/cmd/golangci-lint run --config .aletha/ratchet/.golangci.yml --output.text.path stderr --output.sarif.path .aletha/.cache/ratchet-golangci-lint/golangci-lint.sarif --issues-exit-code 0 ./... )`,
+  then `ratchet check` with `--sarif .aletha/.cache/ratchet-golangci-lint/*.sarif`, admitting
+  new rules on a change to `.aletha/ratchet`, `go.mod` and `go.sum`. The baseline next step and
+  the row's `fix` name the install
+  ``golangci-lint with `go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>` ``.
 - A root with `package.json` and a build manifest is set up as one without the manifest, rival Python
   lockfiles included (their tools get no row and no toolchain step), and its `.aletha/gate.json` gets each build tool's row (`maven-verify`
   running `./mvnw -B verify` with `mvnw` at the root, else `mvn -B verify`; `gradle-check`,
@@ -236,7 +251,15 @@ second run with `9 kept`. Last, the mixed fixture with `pyproject.toml` and `uv.
 configs created, the next step installing ESLint's packages and ruff, the rows
 `maven-verify`, `pytest`, `ratchet (static)`, one `ratchet` row running ESLint, then ruff, with
 ESLint's `edit`. The drive installs no ruff; `packages/cli/src/init/lint-presets.test.ts` judges
-logs ruff wrote (`fixtures/sarif/ruff/`).
+logs ruff wrote (`fixtures/sarif/ruff/`). Then a Go root (`go.mod` alone, harness codex):
+`build tools: go (go.mod)`, `created: .aletha/ratchet/.golangci.yml` between the corrections file
+and `AGENTS.md`, the config holding the thresholds, `godox`'s keywords, `generated: disable` and
+the lifted caps, the rows `go-test=go test ./...` and `ratchet (static)`, the `ratchet` row
+starting with the golangci-lint step above, judging `.aletha/.cache/ratchet-golangci-lint/*.sarif`,
+admitting only on `.aletha/ratchet go.mod go.sum`, without `edit`, and its fix and the baseline
+next step naming the `go get -tool` install. The drive installs no Go;
+`packages/cli/src/init/lint-presets.test.ts` judges logs golangci-lint wrote
+(`fixtures/sarif/golangci-lint/`).
 
 ## Gotchas
 
