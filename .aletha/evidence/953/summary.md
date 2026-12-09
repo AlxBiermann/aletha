@@ -35,8 +35,8 @@ none
 ## Risks and deviations
 
 - The ticket's Goal named two admitted lines; the code reads `process.execPath` on one line that
-  the `npx` path and `PATH` both use, so one line is admitted. Goal edited openly; the proof
-  criteria are unchanged.
+  the `npx` path and `PATH` both use, so one line is admitted. Goal edited openly; P1 to P3 are
+  unchanged.
 - Proof criterion P4 added openly (issue edited): the refusal test, the one that fails when the
   `npx` is looked up on `PATH` again, is a captured proof.
 - Scope lines added openly: `docs/architecture/promote.md`, which counts and names the admitted
