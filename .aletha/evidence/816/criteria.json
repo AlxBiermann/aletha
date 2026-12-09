@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 816,
+  "hash": "1b40f8935eda581f096a0d915fa8b95ca2f288bf1591fc4ca13f23188cbb0f83",
+  "criteria": "- [ ] **P1** Every PHP pattern passes its valid and rejects its invalid case, the type-tag docblock among the valid and a prose docblock among the invalid: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"passes and rejects each pattern\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The SARIF log of the PHP fixture passes `parseSarifResults` with exactly the ids `ast-grep/php/no-comments`, `ast-grep/php/no-imperative-timers` and `ast-grep/php/no-flake-workarounds`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"writes SARIF the ratchet reads\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Every PHP message names its fix: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/rules.test.ts -t \"every rule message names its fix\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `aletha rules` on the PHP fixture is judged by the ratchet: `node .agents/skills/verify-aletha/scripts/drive.mjs rules` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
