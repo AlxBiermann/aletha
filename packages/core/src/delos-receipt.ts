@@ -1,0 +1,387 @@
+import { z } from "zod";
+
+// The Delos receipt check (#585), its pure part: the receipt and bundle schemas, their canonical
+// form, the verdict in rule order and its report line. Written from the Delos spec alone
+// (AlxBiermann/delos `docs/architecture/receipt.md` and the sections "Beleg-Hülle" and "Quittung
+// im Repo" of `docs/architecture/contracts.md`, commit b6b1596); nothing is imported from Delos.
+// Reading the files and keys from git and sha256 and signature checks are handed in by the caller.
+
+/** Isolation levels of a run, weakest first: `minIsolation` admits its own level and those after. */
+const ISOLATIONS = ["none", "process", "container", "gvisor", "microvm"] as const;
+export type Isolation = (typeof ISOLATIONS)[number];
+
+/** Signature algorithms: a key file (`ed25519`) or an instance's KMS key (`ecdsa-p256-sha256`). */
+const ALGS = ["ed25519", "ecdsa-p256-sha256"] as const;
+export type SignatureAlg = (typeof ALGS)[number];
+
+/** Byte caps, checked before parsing: a larger file is `<file>-invalid`. */
+export const DELOS_FILE_CAPS = { receipt: 16_384, bundle: 33_554_432, key: 16_384 } as const;
+
+const ULID = "[0-7][0-9A-HJKMNP-TV-Z]{25}";
+const HEX64 = /^[0-9a-f]{64}$/;
+const NAME = /^[a-z][a-z0-9-]{0,31}$/;
+
+const bundleId = z.string().regex(new RegExp(`^bel_${ULID}$`), "expected bel_ plus a ULID");
+const sha256 = z.string().regex(HEX64, "expected 64 lowercase hex digits");
+const isolation = z.enum(ISOLATIONS);
+const issueNumber = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+
+const signatureSchema = z.strictObject({
+  alg: z.enum(ALGS),
+  keyId: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{0,31}:[A-Za-z0-9._-]{1,95}$/, "expected <origin>:<name>"),
+  // 64 bytes in standard base64 with padding: the last digit before `==` carries 4 bits only.
+  value: z.string().regex(/^[A-Za-z0-9+/]{85}[AQgw]==$/, "expected 64 bytes in base64"),
+});
+
+/** An http(s) URL of at most 2048 characters. */
+const reportUrl = z
+  .string()
+  .max(2048)
+  .refine((value) => /^https?:$/.test(URL.parse(value)?.protocol ?? ""), "expected an http(s) URL");
+
+export const delosReceiptSchema = z.strictObject({
+  schema: z.literal(1),
+  bundleId,
+  bundleSha256: sha256,
+  signature: signatureSchema,
+  changeHash: sha256,
+  isolation,
+  reportUrl,
+});
+export type DelosReceipt = z.infer<typeof delosReceiptSchema>;
+
+/** A relative POSIX path of at most 1024 characters, without `..` or empty segments. */
+const relativePath = z
+  .string()
+  .max(1024)
+  .refine(
+    (path) => path.split("/").every((segment) => segment !== "" && segment !== ".."),
+    "expected a relative POSIX path without .. or empty segments",
+  );
+
+const ROLES = [
+  "aletha-evidence",
+  "transcript",
+  "video",
+  "video-chapters",
+  "screenshot",
+  "trace",
+  "review",
+  "gate-result",
+  "feature-map",
+  "network",
+] as const;
+
+const fileSchema = z.strictObject({
+  path: relativePath.refine((path) => path !== "bundle.json", "bundle.json never lists itself"),
+  role: z.enum(ROLES),
+  sha256,
+  bytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+});
+
+const filesSchema = z
+  .array(fileSchema)
+  .min(1)
+  .max(10_000)
+  .superRefine((files, ctx) => {
+    const seen = new Set<string>();
+    files.forEach(({ path }, index) => {
+      if (seen.has(path)) ctx.addIssue({ code: "custom", path: [index, "path"], message: "twice" });
+      seen.add(path);
+    });
+  });
+
+// `isolation` is `none` exactly when `backend` is: a `delos push` without a sandbox, which has no
+// `readyMs` and no `baseImage`.
+const runSchema = z
+  .strictObject({
+    id: z.string().regex(new RegExp(`^run_${ULID}$`), "expected run_ plus a ULID"),
+    backend: z.string().regex(NAME),
+    isolation,
+    region: z.string().regex(NAME),
+    readyMs: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
+    baseImage: z
+      .string()
+      .max(512)
+      .regex(/^(?:[^@\s]+@)?sha256:[0-9a-f]{64}$/)
+      .optional(),
+  })
+  .superRefine((run, ctx) => {
+    const push = run.backend === "none";
+    if (push !== (run.isolation === "none"))
+      ctx.addIssue({
+        code: "custom",
+        path: ["isolation"],
+        message: "none exactly with backend none",
+      });
+    if (push && (run.readyMs !== null || run.baseImage !== undefined))
+      ctx.addIssue({
+        code: "custom",
+        path: ["readyMs"],
+        message: "a push has no readyMs, baseImage",
+      });
+  });
+
+export const delosBundleSchema = z.strictObject({
+  schema: z.literal(1),
+  id: bundleId,
+  // `<owner>/<repo>`, as `board.repo` in `policy.ts`.
+  repo: z.string().regex(/^[^/\s]+\/[^/\s]+$/, "expected <owner>/<repo>"),
+  commit: z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/, "expected 40 or 64 lowercase hex"),
+  changeHash: sha256,
+  issue: issueNumber,
+  pr: issueNumber.nullable(),
+  featureMap: z.strictObject({ app: z.string().regex(/^[a-z0-9-]+$/), sha256 }).nullable(),
+  run: runSchema,
+  verdict: z.strictObject({
+    reviewer: z.enum(["approve", "changes-requested"]).nullable(),
+    proofs: z.enum(["pass", "fail"]),
+    gate: z.enum(["green", "red"]).nullable(),
+  }),
+  files: filesSchema,
+  createdAt: z.iso.datetime(),
+  signature: signatureSchema,
+});
+export type DelosBundle = z.infer<typeof delosBundleSchema>;
+
+/**
+ * The canonical form of a JSON value: `JSON.stringify` without spaces, every object's keys sorted
+ * by UTF-16 code units, arrays in order. RFC 8785 for these schemas: their numbers are integers
+ * below 2^53 and their keys ASCII.
+ */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  const entries = Object.entries(value).filter(([, item]) => item !== undefined);
+  entries.sort(([a], [b]) => (a < b ? -1 : 1));
+  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
+}
+
+/** A file as read: absent, larger than its cap (`DELOS_FILE_CAPS`), or its UTF-8 text. */
+export type DelosFile = "missing" | "oversize" | { readonly text: string };
+
+/** What core cannot do itself: sha256 and the key and signature checks of `node:crypto`. */
+export interface ReceiptCrypto {
+  /** sha256 of `text` (UTF-8) as 64 lowercase hex digits. */
+  readonly sha256: (text: string) => string;
+  /** Whether `pem` is an SPKI PEM public key of the type `alg` needs (Ed25519, P-256). */
+  readonly keyFits: (alg: SignatureAlg, pem: string) => boolean;
+  /** Whether `value` signs `signedText` (UTF-8) under `pem`; for ECDSA, `r‖s` with a low `s`. */
+  readonly verify: (alg: SignatureAlg, pem: string, signedText: string, value: string) => boolean;
+}
+
+export interface ReceiptInput {
+  /** `<N>` of the ticket branch. */
+  readonly issue: number;
+  readonly minIsolation: Isolation;
+  /** `board.repo` on `refs/remotes/origin/main`; null when that ref or its policy is missing. */
+  readonly repo: string | null;
+  /** CI's own repository (`GITHUB_REPOSITORY`), compared like `repo`. */
+  readonly ciRepo?: string;
+  /** `.delos/receipts/<N>.json` and `.delos/receipts/<N>.bundle.json` of the work tree. */
+  readonly receipt: DelosFile;
+  readonly bundle: DelosFile;
+  /** `.delos/keys/<origin>/<name>.pub` on `refs/remotes/origin/main` for `keyId` `<origin>:<name>`. */
+  readonly key: (keyId: string) => DelosFile;
+  /** The branch's change key now; called only when rule `stale` is reached. */
+  readonly currentChangeHash: () => string;
+}
+
+/** The rules in the order the spec checks them; the first broken one is the verdict. */
+export type ReceiptRule =
+  | "base-missing"
+  | "receipt-missing"
+  | "receipt-invalid"
+  | "bundle-missing"
+  | "bundle-invalid"
+  | "bundle-hash"
+  | "receipt-mismatch"
+  | "key-missing"
+  | "key-invalid"
+  | "signature"
+  | "repo"
+  | "issue"
+  | "stale"
+  | "verdict"
+  | "isolation";
+
+export interface ReceiptBroken {
+  readonly ok: false;
+  readonly rule: ReceiptRule;
+  readonly detail: string;
+}
+
+export interface ReceiptCurrent {
+  readonly ok: true;
+  readonly bundleId: string;
+  readonly issue: number;
+  readonly keyId: string;
+  /** Signed with a `local:` key: proves only access to a key file on some machine. */
+  readonly local: boolean;
+  readonly isolation: Isolation;
+  /** Not signed: a link, never proof. */
+  readonly reportUrl: string;
+}
+
+export type ReceiptResult = ReceiptCurrent | ReceiptBroken;
+
+function broken(rule: ReceiptRule, detail: string): ReceiptBroken {
+  return { ok: false, rule, detail };
+}
+
+type Parsed<T> = { readonly ok: true; readonly value: T } | ReceiptBroken;
+
+/** `file` (named `path`) parsed with `schema`, or the rule `<name>-missing` or `<name>-invalid`. */
+function parseFile<T>(
+  file: DelosFile,
+  schema: z.ZodType<T>,
+  name: "receipt" | "bundle",
+  path: string,
+): Parsed<T> {
+  if (file === "missing") return broken(`${name}-missing`, `${path} is missing`);
+  if (file === "oversize")
+    return broken(
+      `${name}-invalid`,
+      `${path} is larger than ${String(DELOS_FILE_CAPS[name])} bytes`,
+    );
+  let json: unknown;
+  try {
+    json = JSON.parse(file.text);
+  } catch {
+    return broken(`${name}-invalid`, `${path} is not JSON`);
+  }
+  const result = schema.safeParse(json);
+  if (result.success) return { ok: true, value: result.data };
+  const [first] = result.error.issues;
+  const at = first?.path.join(".") ?? "";
+  return broken(`${name}-invalid`, `${path}: ${at === "" ? "" : `${at}: `}${first?.message ?? ""}`);
+}
+
+/** Rules `bundle-hash` and `receipt-mismatch`: the receipt names this very bundle. */
+function checkBinding(
+  receipt: DelosReceipt,
+  bundle: DelosBundle,
+  crypto: ReceiptCrypto,
+): ReceiptBroken | null {
+  if (crypto.sha256(canonicalJson(bundle)) !== receipt.bundleSha256)
+    return broken("bundle-hash", "the bundle's canonical sha256 is not the receipt's bundleSha256");
+  const differs = [
+    receipt.bundleId !== bundle.id && "bundleId",
+    canonicalJson(receipt.signature) !== canonicalJson(bundle.signature) && "signature",
+    receipt.changeHash !== bundle.changeHash && "changeHash",
+    receipt.isolation !== bundle.run.isolation && "isolation",
+    !(URL.parse(receipt.reportUrl)?.pathname ?? "").endsWith(`/${bundle.id}`) && "reportUrl",
+  ].filter((field) => field !== false);
+  if (differs.length === 0) return null;
+  return broken(
+    "receipt-mismatch",
+    `receipt fields not matching the bundle: ${differs.join(", ")}`,
+  );
+}
+
+/** Rules `key-missing`, `key-invalid` and `signature`: a key pinned on main signed the bundle. */
+function checkSignature(
+  bundle: DelosBundle,
+  input: ReceiptInput,
+  crypto: ReceiptCrypto,
+): ReceiptBroken | null {
+  const { alg, keyId, value } = bundle.signature;
+  const [origin = "", name = ""] = keyId.split(":");
+  const path = `.delos/keys/${origin}/${name}.pub`;
+  const key = input.key(keyId);
+  if (key === "missing") return broken("key-missing", `origin/main has no ${path}`);
+  if (key === "oversize")
+    return broken("key-invalid", `${path} is larger than ${String(DELOS_FILE_CAPS.key)} bytes`);
+  if (!crypto.keyFits(alg, key.text))
+    return broken("key-invalid", `${path} is no SPKI PEM key for ${alg}`);
+  // Signed: the canonical bundle with `signature` as `{ alg, keyId }`, so both are signed too.
+  const signed = canonicalJson({ ...bundle, signature: { alg, keyId } });
+  if (!crypto.verify(alg, key.text, signed, value))
+    return broken("signature", `the bundle's signature does not verify against ${path}`);
+  return null;
+}
+
+/** GitHub compares repositories ASCII case-insensitively. */
+function sameRepo(a: string, b: string): boolean {
+  const lower = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
+  return lower(a) === lower(b);
+}
+
+/** Rules `repo` to `isolation`: what the signed bundle says about this branch and run. */
+function checkClaims(bundle: DelosBundle, input: ReceiptInput, repo: string): ReceiptBroken | null {
+  const other = [repo, input.ciRepo].find(
+    (want) => want !== undefined && !sameRepo(bundle.repo, want),
+  );
+  if (other !== undefined) return broken("repo", `the bundle is for ${bundle.repo}, not ${other}`);
+  if (bundle.issue !== input.issue)
+    return broken(
+      "issue",
+      `the bundle is for #${String(bundle.issue)}, not #${String(input.issue)}`,
+    );
+  if (bundle.changeHash !== input.currentChangeHash())
+    return broken("stale", "the branch changed since the run: its change key differs");
+  const { reviewer, proofs, gate } = bundle.verdict;
+  const failed = [
+    proofs !== "pass" && `proofs ${proofs}`,
+    gate === "red" && "gate red",
+    reviewer === "changes-requested" && "reviewer changes-requested",
+  ].filter((part) => part !== false);
+  if (failed.length > 0) return broken("verdict", `the run did not pass: ${failed.join(", ")}`);
+  const level = bundle.run.isolation;
+  if (ISOLATIONS.indexOf(level) < ISOLATIONS.indexOf(input.minIsolation))
+    return broken("isolation", `the run's isolation ${level} is below ${input.minIsolation}`);
+  return null;
+}
+
+/**
+ * The verdict on the Delos receipt of `input.issue`: the first rule broken in the spec's order,
+ * or the current receipt. `input.currentChangeHash` is called only when rule `stale` is reached.
+ */
+export function checkReceipt(input: ReceiptInput, crypto: ReceiptCrypto): ReceiptResult {
+  const { repo, issue } = input;
+  if (repo === null)
+    return broken("base-missing", "refs/remotes/origin/main or its .aletha/policy.json is missing");
+  const base = `.delos/receipts/${String(issue)}`;
+  const receipt = parseFile(input.receipt, delosReceiptSchema, "receipt", `${base}.json`);
+  if (!receipt.ok) return receipt;
+  const bundle = parseFile(input.bundle, delosBundleSchema, "bundle", `${base}.bundle.json`);
+  if (!bundle.ok) return bundle;
+  const b = bundle.value;
+  const fault =
+    checkBinding(receipt.value, b, crypto) ??
+    checkSignature(b, input, crypto) ??
+    checkClaims(b, input, repo);
+  if (fault !== null) return fault;
+  const { keyId } = b.signature;
+  const { isolation: level } = b.run;
+  const { reportUrl: url } = receipt.value;
+  return {
+    ok: true,
+    bundleId: b.id,
+    issue,
+    keyId,
+    local: keyId.startsWith("local:"),
+    isolation: level,
+    reportUrl: url,
+  };
+}
+
+const RERUN = "run `delos run` or MCP `verify_run` again";
+
+/** The fix a broken rule names. */
+function fixOf(rule: ReceiptRule): string {
+  if (rule === "base-missing") return "`git fetch origin main`";
+  if (rule === "key-missing") return "pin the key on main under .delos/keys/<origin>/<name>.pub";
+  if (rule === "key-invalid")
+    return "pin an SPKI PEM key of the signature's alg on main under .delos/keys/<origin>/<name>.pub";
+  return RERUN;
+}
+
+/** The gate's line for `result`. */
+export function receiptReport(result: ReceiptResult): string {
+  if (!result.ok) return `receipt ${result.rule}: ${result.detail}; fix: ${fixOf(result.rule)}`;
+  const signed = result.local ? `locally signed (${result.keyId})` : `signed by ${result.keyId}`;
+  return `receipt ok: ${result.bundleId} for #${String(result.issue)}, ${signed}, isolation ${result.isolation}; unsigned link ${result.reportUrl}`;
+}
