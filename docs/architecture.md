@@ -66,6 +66,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [metrics-flake-rate.md](architecture/metrics-flake-rate.md): Flake rate.
 - [metrics-lead-time.md](architecture/metrics-lead-time.md): Lead time.
 - [usage.md](architecture/usage.md): Token usage per session (K-2, cost per PR): reading Claude Code and omp session files, the usage file, the owner's decisions.
+- [break-rate.md](architecture/break-rate.md): Break rate (K-2, H-1): the rounds file `rounds.jsonl` of gated stops and red pre-push runs, the owner's decisions.
 - [metrics-ci-minutes.md](architecture/metrics-ci-minutes.md): CI minutes.
 - [metrics-hotspots.md](architecture/metrics-hotspots.md): Hotspots (`aletha metrics hotspots`): the files most merged changes touch, with size and baseline violations.
 - [metrics-daily-run.md](architecture/metrics-daily-run.md): Daily metrics run (workflow `metrics`).

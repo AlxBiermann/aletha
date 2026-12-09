@@ -312,11 +312,46 @@ describe("aletha evidence run", () => {
           `  ${BUNDLE}: runs.0.sourceHash: must be 64 hex characters`,
           `  ${BUNDLE}: runs.1.id: duplicate P1; each proof criterion has one run`,
           `  ${BUNDLE}: runs.1.transcript: must be ".aletha/evidence/1/P1.txt"`,
-          "  .aletha/evidence/1/notes.md: unexpected file; a bundle folder holds only evidence.json, review.json, criteria.json, summary.md, usage.jsonl and the P<n>.txt transcripts of its runs",
+          "  .aletha/evidence/1/notes.md: unexpected file; a bundle folder holds only evidence.json, review.json, criteria.json, summary.md, usage.jsonl, rounds.jsonl and the P<n>.txt transcripts of its runs",
           "fix or remove the named entries, then capture again",
         ].join("\n"),
       );
     }
+  });
+
+  it("accepts a bundle with a valid rounds file and refuses a broken one by line (rounds)", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    const rounds = join(repo, ".aletha/evidence/1/rounds.jsonl");
+    const stop =
+      '{"schema":1,"at":"2026-12-09T10:00:00.000Z","source":"stop","session":"s","verdict":"red","red":["lint"]}\n';
+    writeFileSync(rounds, stop);
+    expect(runs(repo).map((r) => r.id)).toEqual(["P1"]);
+    writeFileSync(
+      rounds,
+      `${stop}{"schema":1,"at":"2026-12-09T10:01:00.000Z","source":"pre-push","red":[]}\n`,
+    );
+    expect(() => readBundle(repo, 1)).toThrow(
+      "  .aletha/evidence/1/rounds.jsonl: line 2: red: a red run before a push names its red checks\n",
+    );
+  });
+
+  it("names a rounds or usage directory as an unexpected entry instead of reading it (rounds)", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    mkdirSync(join(repo, ".aletha/evidence/1/rounds.jsonl"));
+    mkdirSync(join(repo, ".aletha/evidence/1/usage.jsonl"));
+    const error = (() => {
+      try {
+        readBundle(repo, 1);
+      } catch (caught) {
+        return caught instanceof Error ? caught.message : String(caught);
+      }
+      return "";
+    })();
+    expect(error).toContain("  .aletha/evidence/1/rounds.jsonl: unexpected entry; ");
+    expect(error).toContain("  .aletha/evidence/1/usage.jsonl: unexpected entry; ");
+    expect(error).not.toContain("EISDIR");
   });
 });
 
