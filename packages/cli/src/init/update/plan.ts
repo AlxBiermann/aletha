@@ -148,17 +148,17 @@ function verifySkillLines(root: string, cli: string): string[] {
 
 /**
  * The repository the policy renders with: the input, else the `board.repo` of the policy that is
- * there, as `init` keeps that policy without a known repository. Without either, the lines `init`
- * refuses the policy path with: `pass --repo` when it is absent, else the entry's problem or the
- * reader's issues.
+ * there, as `init` keeps that policy without a known repository. Without either (no policy, or a
+ * local-tracker policy without `board`), the lines `init` refuses the policy path with: `pass
+ * --repo` when it names none, else the entry's problem or the reader's issues.
  */
 function policyRepo(root: string, inputs: InitInputs): string | readonly string[] {
   if (inputs.repo !== null) return inputs.repo;
   const problems = policyProblems(root, inputs);
   if (problems.length > 0) return problems;
   const entry = inspect(root, POLICY_PATH);
-  if (entry.kind !== "file") return [`${POLICY_PATH}: ${REPO_UNKNOWN}`];
-  return parsePolicy(JSON.parse(entry.text)).board.repo;
+  const repo = entry.kind === "file" ? parsePolicy(JSON.parse(entry.text)).board?.repo : undefined;
+  return repo ?? [`${POLICY_PATH}: ${REPO_UNKNOWN}`];
 }
 
 /**

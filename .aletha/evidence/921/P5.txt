@@ -1,0 +1,2 @@
+policy invalid: fixtures/policy/cases/invalid/base--not-a-full-ref.json
+  base: expected a full ref name (refs/…) without whitespace, .., ~, ^, :, ?, *, [ or \

@@ -62,7 +62,53 @@ describe("parsePolicy", () => {
   });
 
   it("puts every issue into the error message", () => {
-    expect(() => parsePolicy({})).toThrow(/board: [\s\S]*protectedPaths: /);
+    expect(() => parsePolicy({})).toThrow(/branchPrefix: [\s\S]*protectedPaths: /);
+  });
+
+  describe("board and the local tracker", () => {
+    const withoutBoard = Object.fromEntries(Object.entries(policy).filter(([k]) => k !== "board"));
+
+    it("requires board unless the tracker is local, and says so", () => {
+      expect(issuesOf(withoutBoard)).toEqual(['board: required unless tracker.adapter is "local"']);
+      const project = { ...withoutBoard, tracker: { adapter: "github-project" } };
+      expect(issuesOf(project)).toEqual(['board: required unless tracker.adapter is "local"']);
+      const local = { ...withoutBoard, tracker: { adapter: "local" } };
+      expect(parsePolicy(local)).toEqual(local);
+    });
+
+    it("still checks a board that a local policy names", () => {
+      const local = { ...policy, board: { repo: "no-slash" }, tracker: { adapter: "local" } };
+      expect(issuesOf(local)).toEqual(["board.repo: expected <owner>/<repo>"]);
+    });
+  });
+
+  describe("base", () => {
+    it.each(["refs/heads/main", "refs/remotes/origin/trunk", "refs/heads/release/1.2"])(
+      "accepts the full ref %s",
+      (base) => {
+        expect(parsePolicy({ ...policy, base }).base).toBe(base);
+      },
+    );
+
+    it.each([
+      "",
+      "main",
+      "origin/main",
+      "refs/",
+      "refs/heads/a b",
+      "refs/heads/a..b",
+      "refs/heads/a~1",
+      "refs/heads/a^",
+      "refs/heads/a:b",
+      "refs/heads/a?",
+      "refs/heads/a*",
+      "refs/heads/a[b",
+      "refs/heads/a\\b",
+    ])("refuses %j on the key base", (base) => {
+      const issues = issuesOf({ ...policy, base });
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toMatch(/^base: expected a full ref name/);
+    });
   });
 
   describe("autoMerge.override", () => {
