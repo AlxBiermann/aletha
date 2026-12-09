@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/875/P1.txt",
-      "sourceHash": "bf0e308ebce51534c8eae870693478cab9020eec4ed72952b8f32b12b1be2606",
-      "changeHash": "afcd7603138dc6ea8775f39bdd3045c89827722bcb1c65de16264f03c0698276"
+      "sourceHash": "c1fb84e0159dfb58c45d48e69764446d6f766a2f6e749bec7480c1190eda9ed1",
+      "changeHash": "a8d75a26b247b1ccb669d7db2b86e944b4efb64e3ea1f06884e8949bb49f7af0"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/875/P2.txt",
-      "sourceHash": "bf0e308ebce51534c8eae870693478cab9020eec4ed72952b8f32b12b1be2606",
-      "changeHash": "afcd7603138dc6ea8775f39bdd3045c89827722bcb1c65de16264f03c0698276"
+      "sourceHash": "c1fb84e0159dfb58c45d48e69764446d6f766a2f6e749bec7480c1190eda9ed1",
+      "changeHash": "a8d75a26b247b1ccb669d7db2b86e944b4efb64e3ea1f06884e8949bb49f7af0"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^receipt ok: branch \"main\" is not agent/<N>-…$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/875/P3.txt",
-      "sourceHash": "bf0e308ebce51534c8eae870693478cab9020eec4ed72952b8f32b12b1be2606",
-      "changeHash": "afcd7603138dc6ea8775f39bdd3045c89827722bcb1c65de16264f03c0698276"
+      "sourceHash": "c1fb84e0159dfb58c45d48e69764446d6f766a2f6e749bec7480c1190eda9ed1",
+      "changeHash": "a8d75a26b247b1ccb669d7db2b86e944b4efb64e3ea1f06884e8949bb49f7af0"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^receipt receipt-missing: .*\\.delos/receipts/999\\.json",
       "exitCode": 1,
       "transcript": ".aletha/evidence/875/P4.txt",
-      "sourceHash": "bf0e308ebce51534c8eae870693478cab9020eec4ed72952b8f32b12b1be2606",
-      "changeHash": "afcd7603138dc6ea8775f39bdd3045c89827722bcb1c65de16264f03c0698276"
+      "sourceHash": "c1fb84e0159dfb58c45d48e69764446d6f766a2f6e749bec7480c1190eda9ed1",
+      "changeHash": "a8d75a26b247b1ccb669d7db2b86e944b4efb64e3ea1f06884e8949bb49f7af0"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "^receipt base-missing: .*git fetch origin main",
       "exitCode": 1,
       "transcript": ".aletha/evidence/875/P5.txt",
-      "sourceHash": "bf0e308ebce51534c8eae870693478cab9020eec4ed72952b8f32b12b1be2606",
-      "changeHash": "afcd7603138dc6ea8775f39bdd3045c89827722bcb1c65de16264f03c0698276"
+      "sourceHash": "c1fb84e0159dfb58c45d48e69764446d6f766a2f6e749bec7480c1190eda9ed1",
+      "changeHash": "a8d75a26b247b1ccb669d7db2b86e944b4efb64e3ea1f06884e8949bb49f7af0"
     }
   ]
 }
