@@ -33,7 +33,18 @@ rule:
         any:
           - kind: string
           - kind: concatenated_string
-      follows:
-        stopBy: end
-        not:
-          kind: comment
+      any:
+        - follows:
+            stopBy: end
+            not:
+              kind: comment
+        - not:
+            any:
+              - inside:
+                  kind: module
+              - inside:
+                  kind: block
+                  inside:
+                    any:
+                      - kind: function_definition
+                      - kind: class_definition

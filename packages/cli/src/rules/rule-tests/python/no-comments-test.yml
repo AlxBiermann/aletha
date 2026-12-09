@@ -21,6 +21,17 @@ valid:
         def f(self):
             """A function docstring."""
             return "".join(["a", "b"])
+  - |
+    if TYPE_CHECKING:
+        import os
+    else:
+        @decorate
+        class B:
+            """A decorated class docstring inside an if."""
+            async def g(self):
+                """An async method docstring."""
+                def inner():
+                    r"""A nested function docstring."""
 invalid:
   - |
     x = 1
@@ -61,3 +72,33 @@ invalid:
     def f():
         return 1
         "unreachable" "note"
+  - |
+    if x:
+        "note"
+  - |
+    if x:
+        pass
+    else:
+        "note"
+  - |
+    for item in items:
+        "note"
+        print(item)
+  - |
+    while x:
+        "note"
+        x -= 1
+  - |
+    with open("f") as f:
+        "note"
+  - |
+    try:
+        "note"
+        run()
+    except ValueError:
+        pass
+  - |
+    try:
+        run()
+    except ValueError:
+        "note"
