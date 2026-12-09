@@ -6,6 +6,7 @@ The test "fails a run past its budget when its app is slow to start" in `package
 
 - The slow-start test's app connects to a port the test listens on and waits in `launch()` until the test ends that connection. The connection replaces both the `launching` and `release` files.
 - The driver of both budget tests sends its `ctx.tempDir()` over a socket to the test instead of writing `temp-dir.txt`. The test's file-watch helper `appears()` had the same gap: it checked the file once before its watcher was live. It is removed, and the test file no longer uses `fs.watch`.
+- The `verify-drive` feature map's Gotcha on the budget tests now describes the socket hand-off and why `fs.watch` is not used. The map was added to the ticket's Scope because its `covers` match `run.test.ts`, and the feature was driven again.
 
 ## After merge
 

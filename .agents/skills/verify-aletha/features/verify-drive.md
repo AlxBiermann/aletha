@@ -214,7 +214,10 @@ drive against the broken page prints
   clock. The CLI uses the system clock, so a real run past its budget is stopped on wall time (the
   `verify-slow` drive with `--timeout 2`). `runVerify` takes another clock in its options: the
   budget tests of `run.test.ts` run in-process and end the budget only after the event they need
-  (the driver wrote `temp-dir.txt`), so a slow start under load cannot end it first (#505).
+  (the driver sent its temp dir), so a slow start under load cannot end it first (#505). The test
+  and the run's processes signal each other over a TCP socket on 127.0.0.1, never `fs.watch`: on
+  macOS a watcher goes live on another thread after `watch()` returns and misses a file written
+  in that gap, which left the slow-start test's `launch()` waiting forever under load (#962).
 - Each `playwright cli list` of the driver (`listSessions`) is killed with SIGKILL after
   120 s and fails the drive with `playwright cli list: killed (SIGKILL) after 120 s`; on
   2026-11-26 one hung 15 minutes at load 14 to 22 (#505). The driver's other `spawnSync` calls
