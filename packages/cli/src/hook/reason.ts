@@ -17,24 +17,30 @@ export function capReport(report: string): string {
 
 /**
  * The next step after a red gate on the ticket branch of issue `issue` when the gate config names
- * none (`stop.next`), or cannot be read.
+ * none (`stop.next`), or cannot be read. `marker`: the blocked marker as the text names it (with
+ * `--local` its path in the local folder).
  */
-export function ticketNext(issue: number): string {
+export function ticketNext(issue: number, marker: string = blockedMarkerPath(issue)): string {
   return (
     "Fix the cause; the session can end once the gate is green. Blocked on a human decision: " +
-    `record it as your workflow says (\`${blockedMarkerPath(issue)}\` lets the session stop).`
+    `record it as your workflow says (\`${marker}\` lets the session stop).`
   );
 }
 
 /**
  * The hand-over step of round `round` on the ticket branch of issue `issue` (the last round's
- * reason ends with it) when the gate config names none (`stop.handoff`), or cannot be read.
+ * reason ends with it) when the gate config names none (`stop.handoff`), or cannot be read;
+ * `marker` as for `ticketNext`.
  */
-export function ticketHandoff(issue: number, round: number): string {
+export function ticketHandoff(
+  issue: number,
+  round: number,
+  marker: string = blockedMarkerPath(issue),
+): string {
   return (
     `Round ${String(round)} and the gate is still red: stop fixing. Hand over to a human: say what ` +
     "each round tried and what is still red, as your workflow says " +
-    `(\`${blockedMarkerPath(issue)}\` lets the session stop).`
+    `(\`${marker}\` lets the session stop).`
   );
 }
 

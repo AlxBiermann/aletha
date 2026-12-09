@@ -11,6 +11,7 @@ covers:
   - "packages/cli/src/hook/start*"
   - "packages/cli/src/hook/fingerprint*"
   - "packages/cli/src/hook/untouched.test.ts"
+  - "packages/cli/src/hook/local*"
   - "packages/core/src/stop-guard*"
   - "packages/core/src/session-start*"
   - "fixtures/hook/repo/**"
@@ -104,6 +105,23 @@ status: verified
 - State file: one per work tree, `.aletha/.cache/stop-state.json` under its top level (git-ignored,
   so every worktree has its own), written as a temp file renamed over it; unreadable or invalid
   content counts as none. Outside a git work tree it lives under the working directory.
+- `--local` (#926, `docs/architecture/local-mode.md`): for a hook in a harness's user-level
+  files. With it the hook gates only a repository whose state root is its local folder
+  (`localSides`, `packages/cli/src/hook/local.ts`, on `workTreeTop` and `stateRoot` of
+  `packages/cli/src/local`). Outside a git work tree, in a work tree that holds
+  `.aletha/policy.json` and in a repository without a local folder with a policy it prints the
+  harness's allow, nothing on stderr, and reads and writes no other file, an aborted stop
+  included. A relative `ALETHA_HOME` (whether there is a local folder cannot be told) also allows,
+  with `hook stop: ALETHA_HOME must be an absolute path, got "…"; whether this repository has a
+local folder is unknown, so the stop goes through ungated` on stderr. Otherwise it judges as
+  without `--local`, every file under the local folder: the policy (branch prefix, `usage`,
+  `base`; a bad one is named by its absolute path), the stop state, the blocked marker (the
+  default next and hand-over steps name its absolute path), the session-start record, the usage
+  and the rounds file. The gate runs without a config path in the work tree's top level, so
+  `runGate` judges it with the local folder's `.aletha/gate.json` and the local folder as judge
+  (feature map `gate-run`). `--local` with `--config` is a commander usage error (exit 1). All
+  work trees of a repository share the local folder and so the stop state: a session in a second
+  work tree counts as a new session. `packages/cli/src/hook/local.test.ts` proves it per harness.
 - Token usage (#635, `docs/architecture/usage.md`): on a ticket branch every stop that is not an
   abort appends the session's totals per model to `.aletha/evidence/<N>/usage.jsonl`, whatever the
   verdict; with `"usage": "local"` in the policy to `.aletha/.cache/usage/<N>.jsonl`. The stdin
@@ -326,6 +344,16 @@ session's `resume` and omp's `{"session_id":"s-start"}` leave that record byte f
 `hook start: stdin names no session_id; nothing recorded` and an empty temp directory says
 `hook start: the working directory is not in a git work tree; nothing recorded`, both on stderr
 with empty stdout, and the copy still holds one record.
+
+The last step, local mode: the copy without its `.aletha/`, which goes to the local folder
+`aletha local path` names under a temp `ALETHA_HOME` (policy with `base: refs/heads/main`,
+`red.json` as `.aletha/gate.json`). `--local` lets `main` stop; on `bot/7-probe` Claude Code and
+omp block with the report and the marker's absolute path in the local folder, the state is saved
+there, and the marker there lets the session stop; `--local --config` is a usage error; outside
+git (only the owner marker in the folder afterwards) and in a repository without a local folder
+(codex, `{}`) it is silent; the work tree stays clean. One step before it commits `red.json` as
+the tracked `.aletha/gate.json`: without `--local` the red gate blocks, with it cursor gets `{}`
+and the work tree is unchanged.
 
 ## Gotchas
 

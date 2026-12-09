@@ -29,6 +29,7 @@ import {
   ticketNext,
   unfinishedNote,
 } from "./reason.ts";
+import { localSides } from "./local.ts";
 import { recordRound } from "./rounds.ts";
 import { readStopState, saveStopState } from "./state.ts";
 import { recordUsage } from "./usage.ts";
@@ -42,14 +43,38 @@ export interface StopHookOptions {
   readonly cwd?: string;
   /** Environment of git and the gate's checks. Default: `process.env`. */
   readonly env?: NodeJS.ProcessEnv;
-  /** Gate config, relative to the work tree's top level. Default: `.aletha/gate.json`. */
+  /**
+   * Gate config, relative to the work tree's top level. Default: `.aletha/gate.json`. Not read
+   * with `local`: the local folder's `.aletha/gate.json` is.
+   */
   readonly config?: string;
+  /**
+   * `--local`: gate only a repository whose state root is its local folder, every file the hook
+   * reads or writes under that folder; let every other session end silently (`localSides`).
+   */
+  readonly local?: boolean;
   /**
    * The ref `gate run --changed` measures from. Default: `runGate`'s, the policy's `base` (the work
    * tree is the judge), else `refs/remotes/origin/main`; left to `runGate`, so an
    * `aletha/map-drift` row's own `base` stays ahead of the policy's.
    */
   readonly base?: string;
+}
+
+/**
+ * Where the hook works: `tree`, the git work tree's top level it judges (the working directory
+ * outside one), and `state`, the folder its files are in (policy, gate config, stop state,
+ * blocked marker, usage and rounds): the local folder with `local`, else `tree`.
+ */
+interface Sides {
+  readonly tree: string;
+  readonly state: string;
+  readonly local: boolean;
+}
+
+/** A file of the state as messages name it: its path in the local folder, else repo-relative. */
+function shown(sides: Sides, path: string): string {
+  return sides.local ? join(sides.state, path) : path;
 }
 
 /** The gate runner the hook calls: `runGate`, or a fake in tests. */
@@ -131,17 +156,18 @@ function currentBranch(root: string, env: NodeJS.ProcessEnv): string | null {
   throw new HookFailure(`hook stop: \`git symbolic-ref HEAD\` failed: ${head.err}`);
 }
 
-/** The work tree's policy; a missing or invalid policy fails with its problems. */
-function policyOf(root: string): Policy {
-  const path = join(root, DEFAULT_POLICY_PATH);
+/** The policy of the state's folder; a missing or invalid policy fails with its problems. */
+function policyOf(sides: Sides): Policy {
+  const path = join(sides.state, DEFAULT_POLICY_PATH);
+  const name = shown(sides, DEFAULT_POLICY_PATH);
   if (!existsSync(path)) {
-    throw new HookFailure(`hook stop: ${DEFAULT_POLICY_PATH} is missing`, POLICY_NEXT);
+    throw new HookFailure(`hook stop: ${name} is missing`, POLICY_NEXT);
   }
   const read = readPolicyFile(path);
   if ("policy" in read) return read.policy;
   const problems = read.problems.map((problem) => `  ${problem}`);
   throw new HookFailure(
-    [`hook stop: ${DEFAULT_POLICY_PATH} cannot be used:`, ...problems].join("\n"),
+    [`hook stop: ${name} cannot be used:`, ...problems].join("\n"),
     POLICY_NEXT,
   );
 }
@@ -151,20 +177,22 @@ function policyOf(root: string): Policy {
  * issue `issue` (the config's `stop.next`, `stop.handoff` and `stop.rounds`, else `ticketNext`,
  * `ticketHandoff` and the default rounds) and, with `stop.skip`, the checks the stop gate runs
  * (`only`: every check but those). The config is read as `gate run` reads it (`readGateConfig`,
- * from `root`, the directory the gate runs from); one it refuses has none of them here, and
- * `runGate` reports why.
+ * from the state's folder, the judge's directory; `configPath` undefined: `.aletha/gate.json`);
+ * one it refuses has none of them here, and `runGate` reports why. The default texts name the
+ * blocked marker as it is in the state's folder.
  */
-function ticketPlan(root: string, configPath: string, issue: number) {
+function ticketPlan(sides: Sides, configPath: string | undefined, issue: number) {
   let config: GateConfig | undefined;
   try {
-    config = readGateConfig(configPath, root);
+    config = readGateConfig(configPath ?? GATE_CONFIG_PATH, sides.state);
   } catch (error) {
     if (!(error instanceof GateRefusal)) throw error;
   }
   const stop = config?.stop;
+  const marker = shown(sides, blockedMarkerPath(issue));
   const steps: Steps = {
-    next: stopNext({ stop }, issue) ?? ticketNext(issue),
-    handoff: (round) => stopHandoff({ stop }, issue, round) ?? ticketHandoff(issue, round),
+    next: stopNext({ stop }, issue) ?? ticketNext(issue, marker),
+    handoff: (round) => stopHandoff({ stop }, issue, round) ?? ticketHandoff(issue, round, marker),
     rounds: stopRounds({ stop }),
   };
   const skip = stop?.skip;
@@ -175,23 +203,25 @@ function ticketPlan(root: string, configPath: string, issue: number) {
 /**
  * Runs `gate run --changed` over the checks of `ticketPlan` and reads its result: green, cut off
  * by the budget with nothing that finished red (`unfinished`), or red; a gate refusal is a red
- * report. The steps come from the config as it was before the checks ran.
+ * report. The steps come from the config as it was before the checks ran. With `--local` no config
+ * path is passed: `runGate` finds the local folder as the judge of the work tree itself, so its
+ * built-ins read the local folder's files.
  */
 async function gateOutcome(
-  root: string,
+  sides: Sides,
   issue: number,
   options: StopHookOptions,
   runner: GateRunner,
 ): Promise<Outcome> {
-  const config = options.config ?? GATE_CONFIG_PATH;
-  const { steps, only } = ticketPlan(root, config, issue);
+  const config = sides.local ? undefined : (options.config ?? GATE_CONFIG_PATH);
+  const { steps, only } = ticketPlan(sides, config, issue);
   const selected = {
     ...(options.base === undefined ? {} : { base: options.base }),
     ...(only === undefined ? {} : { only }),
   };
   const env = options.env ?? process.env;
   try {
-    const gate = await runner(config, { cwd: root, env, changed: true, ...selected });
+    const gate = await runner(config, { cwd: sides.tree, env, changed: true, ...selected });
     if (gate.green) return { kind: "green" };
     if (gate.outOfBudget !== undefined) return { kind: "unfinished", checks: gate.outOfBudget };
     return { kind: "red", report: gate.report, steps, red: gate.red };
@@ -202,18 +232,18 @@ async function gateOutcome(
 }
 
 /**
- * Whether session `session` changed nothing in the work tree at `root` since it started: the
- * record `aletha hook start` wrote for it (`sessionStartPath`) is there and valid for that id, and
- * the work tree's fingerprint equals the recorded one (docs/architecture/session-start.md). No
- * session id, no record, an invalid one, any difference, and any failure (git, a file that cannot
- * be read) answer false: the session is gated.
+ * Whether session `session` changed nothing in the work tree since it started: the record
+ * `aletha hook start` wrote for it (`sessionStartPath`, under the state's folder) is there and
+ * valid for that id, and the work tree's fingerprint equals the recorded one
+ * (docs/architecture/session-start.md). No session id, no record, an invalid one, any difference,
+ * and any failure (git, a file that cannot be read) answer false: the session is gated.
  */
-function untouched(root: string, session: string | undefined, env: NodeJS.ProcessEnv): boolean {
+function untouched(sides: Sides, session: string | undefined, env: NodeJS.ProcessEnv): boolean {
   if (session === undefined) return false;
   try {
-    const text = readFileSync(join(root, sessionStartPath(session, sha256)), "utf8");
+    const text = readFileSync(join(sides.state, sessionStartPath(session, sha256)), "utf8");
     const record = parseSessionStart(text, session);
-    return record !== null && record.fingerprint === workTreeFingerprint(root, env);
+    return record !== null && record.fingerprint === workTreeFingerprint(sides.tree, env);
   } catch {
     return false;
   }
@@ -228,24 +258,24 @@ function untouched(root: string, session: string | undefined, env: NodeJS.Proces
  * is recorded: the usage and rounds files are in the work tree.
  */
 async function judge(
-  root: string,
+  sides: Sides,
   options: StopHookOptions,
   runner: GateRunner,
   session: string | undefined,
 ) {
   const env = options.env ?? process.env;
-  const policy = policyOf(root);
-  const branch = currentBranch(root, env);
+  const policy = policyOf(sides);
+  const branch = currentBranch(sides.tree, env);
   const issue = branch === null ? null : issueFromBranch(branch, policy.branchPrefix);
   if (issue === null) return { outcome: { kind: "pass" } as const, ticket: null };
   const ticket: UsageTicket = { issue, local: policy.usage === "local" };
-  if (existsSync(join(root, blockedMarkerPath(issue)))) {
+  if (existsSync(join(sides.state, blockedMarkerPath(issue)))) {
     return { outcome: { kind: "pass" } as const, ticket };
   }
-  if (untouched(root, session, env)) {
+  if (untouched(sides, session, env)) {
     return { outcome: { kind: "untouched", issue } as const, ticket: null };
   }
-  return { outcome: await gateOutcome(root, issue, options, runner), ticket };
+  return { outcome: await gateOutcome(sides, issue, options, runner), ticket };
 }
 
 /** Any failure as a red outcome: an expected one with its message, anything else as internal. */
@@ -259,20 +289,26 @@ function failed(error: unknown): Outcome {
 }
 
 /**
- * The work tree (the cwd when there is none, for the state file), the outcome of the stop of
- * session `session`, and the ticket whose usage and round it records (null after a failure).
+ * Where the hook works (`local`, the sides of a `--local` run; else the work tree, the cwd when
+ * there is none, for the state file), the outcome of the stop of session `session`, and the
+ * ticket whose usage and round it records (null after a failure).
  */
 async function locate(
   options: StopHookOptions,
   runner: GateRunner,
   session: string | undefined,
-): Promise<{ root: string; outcome: Outcome; ticket: UsageTicket | null }> {
-  let root = options.cwd ?? process.cwd();
+  local: Sides | undefined,
+): Promise<{ sides: Sides; outcome: Outcome; ticket: UsageTicket | null }> {
+  const cwd = options.cwd ?? process.cwd();
+  let sides: Sides = local ?? { tree: cwd, state: cwd, local: false };
   try {
-    root = workTree(root, options.env ?? process.env);
-    return { root, ...(await judge(root, options, runner, session)) };
+    if (local === undefined) {
+      const tree = workTree(cwd, options.env ?? process.env);
+      sides = { tree, state: tree, local: false };
+    }
+    return { sides, ...(await judge(sides, options, runner, session)) };
   } catch (error) {
-    return { root, outcome: failed(error), ticket: null };
+    return { sides, outcome: failed(error), ticket: null };
   }
 }
 
@@ -309,15 +345,18 @@ function verdictOf(
 /**
  * A stop the user aborted ends the loop: the guard's state is removed without running the gate, so
  * the next turn's first red stop is blocked whether or not the harness resets its own counter.
- * Outside a git work tree the state lives under the working directory, as in `locate`. Returns the
- * note for stderr when the state cannot be removed.
+ * With `--local` the state is the local folder's (`local`); outside a git work tree it lives under
+ * the working directory, as in `locate`. Returns the note for stderr when the state cannot be
+ * removed.
  */
-function endLoop(options: StopHookOptions): string {
-  let root = options.cwd ?? process.cwd();
-  try {
-    root = workTree(root, options.env ?? process.env);
-  } catch {
-    // Not in a git work tree: the state, if any, is under the working directory.
+function endLoop(options: StopHookOptions, local: Sides | undefined): string {
+  let root = local?.state ?? options.cwd ?? process.cwd();
+  if (local === undefined) {
+    try {
+      root = workTree(root, options.env ?? process.env);
+    } catch {
+      // Not in a git work tree: the state, if any, is under the working directory.
+    }
   }
   const unsaved = saveStopState(root, null);
   return unsaved === null ? "" : `hook stop: ${unsaved}\n`;
@@ -342,6 +381,28 @@ function unguardedNote(outcome: Outcome): string | null {
 }
 
 /**
+ * The sides of a `--local` run (`localSides`): the work tree and its local folder, or the stderr
+ * of a stop that goes through ungated ("" when silent); without `--local`, none.
+ */
+function localStop(options: StopHookOptions): { local: Sides | undefined } | { stderr: string } {
+  if (options.local !== true) return { local: undefined };
+  const found = localSides(options.cwd ?? process.cwd(), options.env ?? process.env);
+  if (found.kind === "silent") return { stderr: "" };
+  if (found.kind === "unknown") {
+    return {
+      stderr: `hook stop: ${found.cause}; whether this repository has a local folder is unknown, so the stop goes through ungated\n`,
+    };
+  }
+  return { local: { tree: found.tree, state: found.folder, local: true } };
+}
+
+/** The ticket's usage recorded under `root` (`recordUsage`): its stderr note; "" off a ticket. */
+function usageNote(options: StopHookOptions, root: string, ticket: UsageTicket | null): string {
+  if (ticket === null) return "";
+  return recordUsage({ ...options, cwd: options.cwd ?? process.cwd(), root, ticket });
+}
+
+/**
  * `aletha hook stop`: reads the harness's stop JSON, gates a ticket branch, runs the loop guard
  * and returns the harness's stdout and a note for stderr. A stop the user aborted is allowed before
  * anything is judged and clears the guard's state. A session whose work tree is unchanged since
@@ -353,22 +414,27 @@ function unguardedNote(outcome: Outcome): string | null {
  * the ticket's usage file too (`recordUsage`, #635), whatever the verdict, and a stop the gate
  * judged green or red adds its line to the ticket's rounds file after the guard's state is saved
  * (`recordRound`, #865). Never rejects: any failure becomes a red report that the loop guard
- * releases after its hand-over round, like a red gate.
+ * releases after its hand-over round, like a red gate. With `--local` (`options.local`) a session
+ * outside a repository with a local folder in use ends silently before anything is read
+ * (`localSides`), and one where that cannot be told ends with a note; otherwise the policy, the
+ * gate config, the guard's state, the blocked marker, the usage and the rounds are the local
+ * folder's, and the gate judges the work tree.
  */
 export async function stopHook(
   options: StopHookOptions,
   runner: GateRunner = runGate,
 ): Promise<StopHookOutput> {
   const codec = CODECS[options.harness];
+  const allow = codec.render({ block: false });
+  const side = localStop(options);
+  if ("stderr" in side) return { stdout: allow, stderr: side.stderr };
   const stop = codec.parse(options.stdin);
-  if (stop.aborted === true) {
-    return { stdout: codec.render({ block: false }), stderr: endLoop(options) };
-  }
-  const { root, outcome, ticket } = await locate(options, runner, stop.session);
-  const cwd = options.cwd ?? process.cwd();
-  const usage = ticket === null ? "" : recordUsage({ ...options, cwd, root, ticket });
+  if (stop.aborted === true) return { stdout: allow, stderr: endLoop(options, side.local) };
+  const { sides, outcome, ticket } = await locate(options, runner, stop.session, side.local);
+  const root = sides.state;
+  const usage = usageNote(options, root, ticket);
   const note = unguardedNote(outcome);
-  if (note !== null) return { stdout: codec.render({ block: false }), stderr: `${usage}${note}` };
+  if (note !== null) return { stdout: allow, stderr: `${usage}${note}` };
   const red = outcome.kind === "red";
   const hash = red ? sha256(normalizeReport(outcome.report)) : "";
   const rounds = red ? outcome.steps.rounds : DEFAULT_STOP_ROUNDS;

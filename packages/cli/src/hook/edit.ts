@@ -2,6 +2,7 @@ import { isAbsolute, resolve } from "node:path";
 import { GATE_CONFIG_PATH, hasEdit } from "@aletha/core";
 import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
 import { hookObject } from "./codecs.ts";
+import { localSides } from "./local.ts";
 import { capReport } from "./reason.ts";
 
 // `aletha hook edit`: PRD J2 step 3, format and lint after every edit. A harness calls it after a
@@ -128,8 +129,15 @@ export interface EditHookOptions {
   readonly stdin: string;
   /** Where the config resolves and the checks run. Default: the process's working directory. */
   readonly cwd?: string;
-  /** The gate config, relative to `cwd`. Default: `.aletha/gate.json`. */
+  /** Environment of git and the checks. Default: `process.env`. */
+  readonly env?: NodeJS.ProcessEnv;
+  /** The gate config, relative to `cwd`; not read with `local`. Default: `.aletha/gate.json`. */
   readonly config?: string;
+  /**
+   * `--local`: run the `edit` rows of the local folder's gate config over the work tree, and say
+   * nothing outside a repository whose state root is its local folder (`localSides`).
+   */
+  readonly local?: boolean;
   /** Seconds the run may take. Default: `EDIT_BUDGET_SECONDS`. */
   readonly budgetSeconds?: number;
 }
@@ -154,21 +162,40 @@ function contextOf(report: string, outOfBudget: readonly string[] | undefined): 
 
 /**
  * The context of the `edit` rows over `edited`, or null when there is nothing to say: no `edit`
- * row in the config (decided before anything runs) or a green run. Throws a `GateRefusal` for a
+ * row in the config (decided before anything runs) or a green run. `folder`: the local folder of a
+ * `--local` run, whose `.aletha/gate.json` is read; no config path is passed then, so `runGate`
+ * finds the local folder as the judge of the work tree itself. Throws a `GateRefusal` for a
  * missing or invalid config and a refused run.
  */
 async function editContext(
   options: EditHookOptions,
   edited: readonly string[],
   runner: typeof runGate,
+  folder: string | undefined,
 ): Promise<string | null> {
   const cwd = options.cwd ?? process.cwd();
-  const configPath = options.config ?? GATE_CONFIG_PATH;
-  if (!readGateConfig(configPath, cwd).checks.some(hasEdit)) return null;
+  const configPath = folder === undefined ? (options.config ?? GATE_CONFIG_PATH) : undefined;
+  if (!readGateConfig(configPath ?? GATE_CONFIG_PATH, folder ?? cwd).checks.some(hasEdit)) {
+    return null;
+  }
   const budgetSeconds = options.budgetSeconds ?? EDIT_BUDGET_SECONDS;
-  const run = { cwd, edited, budgetSeconds };
+  const env = options.env === undefined ? {} : { env: options.env };
+  const run = { cwd, edited, budgetSeconds, ...env };
   const { report, green, outOfBudget } = await runner(configPath, run);
   return green ? null : contextOf(report, outOfBudget);
+}
+
+/**
+ * The local folder of a `--local` run (`localSides`), or the cause of its silent answer (null:
+ * none, not even on stderr); without `--local`, no folder.
+ */
+function editSide(
+  options: EditHookOptions,
+): { folder: string | undefined } | { silent: string | null } {
+  if (options.local !== true) return { folder: undefined };
+  const found = localSides(options.cwd ?? process.cwd(), options.env ?? process.env);
+  if (found.kind === "local") return { folder: found.folder };
+  return { silent: found.kind === "unknown" ? found.cause : null };
 }
 
 /**
@@ -176,7 +203,10 @@ async function editContext(
  * returns the hook's stdout and stderr. Silent (the codec's empty answer) when the event names no
  * file, the config has no `edit` row, or the run is green. Unreadable stdin, a missing or invalid
  * config, a refused run and any other failure are silent too, with one line on stderr naming the
- * cause. Never rejects and never blocks: a hook that failed must not stop the harness.
+ * cause. Never rejects and never blocks: a hook that failed must not stop the harness. With
+ * `--local` (`options.local`) it says nothing, not even on stderr, before reading stdin outside a
+ * repository whose state root is its local folder (`localSides`); a local folder that cannot be
+ * told is a cause on stderr.
  */
 export async function editHook(
   options: EditHookOptions,
@@ -187,12 +217,15 @@ export async function editHook(
     stdout: codec.render(null),
     stderr: cause === null ? "" : `aletha hook edit: ${cause}\n`,
   });
+  const side = editSide(options);
+  if ("silent" in side) return silent(side.silent);
   const bad = unreadable(options.stdin);
   if (bad !== null) return silent(bad);
   const edited = codec.parse(options.stdin);
   if (edited.length === 0) return silent(null);
   try {
-    return { stdout: codec.render(await editContext(options, edited, runner)), stderr: "" };
+    const context = await editContext(options, edited, runner, side.folder);
+    return { stdout: codec.render(context), stderr: "" };
   } catch (error) {
     // The harness ran the edit already; whatever failed here is reported, never thrown at it.
     const cause = error instanceof GateRefusal ? error.message : String(error);

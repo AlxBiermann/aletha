@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import {
   appendFileSync,
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -88,14 +89,14 @@ function ticketRepo(dir) {
 /**
  * Runs `aletha hook stop <args>` from sources in `dir` with `stdin`, prints the transcript, and
  * fails the drive unless the exit code is `exit`, stdout equals `out` (a string) or matches it
- * (a RegExp), and stderr matches `err` when given.
+ * (a RegExp), and stderr matches `err` when given. `env`: the hook's environment (default `ENV`).
  */
-function expectHook({ label, args, dir, stdin, exit = 0, out, err }) {
+function expectHook({ label, args, dir, stdin, exit = 0, out, err, env = ENV }) {
   const result = spawnSync(process.execPath, [BIN, "hook", "stop", ...args], {
     cwd: dir,
     input: stdin,
     encoding: "utf8",
-    env: ENV,
+    env,
   });
   if (result.error) throw result.error;
   console.log(
@@ -746,14 +747,167 @@ function driveUntouched(dir) {
   });
 }
 
+/** `git status --porcelain` of `dir` is empty: the hook wrote nothing into the work tree. */
+function expectClean(dir, label) {
+  const status = spawnSync("git", ["status", "--porcelain", "--untracked-files=all"], {
+    cwd: dir,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (status.status !== 0 || status.stdout !== "") {
+    throw new DriveFailure(`${label}: the work tree changed: ${status.stdout}${status.stderr}`);
+  }
+  console.log("git status --porcelain: empty\nok\n");
+}
+
+/**
+ * `--local` (local mode): the fixture as a work tree without Aletha files, its `.aletha/` (policy
+ * with `base: refs/heads/main`, `red.json` as the gate config) in the local folder that
+ * `aletha local path` names under a temp `ALETHA_HOME`. The base branch is let through; on the
+ * ticket branch claude and omp block with the report and the marker's path in the local folder,
+ * the state is saved there, and the marker there lets the session end; `--config` with `--local`
+ * is a usage error. Silent (allow, nothing on stderr): outside git, in a work tree with tracked
+ * Aletha files (which blocks without `--local`), in a repository without a local folder. The work
+ * tree stays clean throughout.
+ */
+function driveLocal(dir) {
+  const env = { ...ENV, ALETHA_HOME: join(makeTempDir(), "home") };
+  const away = join(makeTempDir(), "aletha");
+  cpSync(join(dir, ".aletha"), away, { recursive: true });
+  rmSync(join(dir, ".aletha"), { recursive: true });
+  initRepo(dir, [OWNER_MARKER]);
+  const named = spawnSync(process.execPath, [BIN, "local", "path"], {
+    cwd: dir,
+    encoding: "utf8",
+    env,
+  });
+  const folder = named.stderr.match(/no local folder \((.+)\);/)?.[1];
+  if (folder === undefined) throw new DriveFailure(`aletha local path: ${named.stderr}`);
+  cpSync(away, join(folder, ".aletha"), { recursive: true });
+  const policyPath = join(folder, ".aletha/policy.json");
+  const policy = JSON.parse(readFileSync(policyPath, "utf8"));
+  writeFileSync(policyPath, JSON.stringify({ ...policy, base: "refs/heads/main" }));
+  copyFileSync(join(dir, "red.json"), join(folder, ".aletha/gate.json"));
+  git(["add", "-A"], dir);
+  git(["commit", "-q", "-m", "base"], dir);
+  console.log(`local folder: ${folder}\n`);
+
+  const local = { dir, stdin: FRESH, env };
+  expectHook({
+    ...local,
+    label: "--local, base branch: the session may stop",
+    args: ["--harness", "claude", "--local"],
+    out: "",
+    err: /^$/,
+  });
+  git(["switch", "-q", "-c", TICKET], dir);
+  const marker = join(folder, ".aletha/.cache/blocked-7");
+  const reason =
+    `${RED_REPORT}\n\nFix the cause; the session can end once the gate is green. Blocked on a ` +
+    `human decision: record it as your workflow says (\`${marker}\` lets the session stop).`;
+  expectHook({
+    ...local,
+    label: "--local, ticket branch: claude blocks the red row of the local folder's gate config",
+    args: ["--harness", "claude", "--local"],
+    out: claudeBlock(reason),
+  });
+  expectState(
+    folder,
+    '{"session":null,"hash":null,"blocks":1,"handoff":false}\n',
+    "--local: the state is saved in the local folder",
+  );
+  expectHook({
+    ...local,
+    label: "--local, ticket branch: omp blocks in the extension's format",
+    args: ["--harness", "omp", "--local"],
+    out: `${JSON.stringify({ block: true, reason })}\n`,
+  });
+  writeFileSync(marker, "");
+  expectHook({
+    ...local,
+    label: "--local: the marker in the local folder lets the session stop",
+    args: ["--harness", "claude", "--local"],
+    out: "",
+    err: /^$/,
+  });
+  expectClean(dir, "--local in the repository with a local folder");
+  expectHook({
+    ...local,
+    label: "--local with --config is a usage error",
+    args: ["--harness", "claude", "--local", "--config", "red.json"],
+    exit: 1,
+    out: "",
+    err: /option '--local' cannot be used with option '--config <path>'/,
+  });
+
+  const outside = makeTempDir();
+  expectHook({
+    ...local,
+    dir: outside,
+    label: "--local outside a git work tree: silent",
+    args: ["--harness", "claude", "--local"],
+    out: "",
+    err: /^$/,
+  });
+  if (readdirSync(outside).join(",") !== OWNER_MARKER) {
+    throw new DriveFailure("--local wrote outside git");
+  }
+
+  const bare = makeTempDir();
+  writeFileSync(join(bare, "README.md"), "app\n");
+  initRepo(bare, []);
+  git(["add", "-A"], bare);
+  git(["commit", "-q", "-m", "base"], bare);
+  git(["switch", "-q", "-c", TICKET], bare);
+  expectHook({
+    ...local,
+    dir: bare,
+    label: "--local in a repository without a local folder: silent on a ticket branch",
+    args: ["--harness", "codex", "--local"],
+    out: "{}\n",
+    err: /^$/,
+  });
+  expectClean(bare, "--local without a local folder");
+}
+
+/** `--local` in a work tree with tracked Aletha files: silent, where the hook without it blocks. */
+function driveLocalTracked(dir) {
+  const env = { ...ENV, ALETHA_HOME: join(makeTempDir(), "home") };
+  copyFileSync(join(dir, "red.json"), join(dir, ".aletha/gate.json"));
+  git(["add", "-A"], dir);
+  git(["commit", "-q", "-m", "gate config"], dir);
+  expectHook({
+    dir,
+    env,
+    stdin: FRESH,
+    label: "tracked Aletha files, without --local: the red gate blocks",
+    args: ["--harness", "claude"],
+    out: claudeBlock(RED_REASON),
+  });
+  // What the blocked stop wrote (state, rounds) is committed: the silent run must add nothing.
+  git(["add", "-A"], dir);
+  git(["commit", "-q", "-m", "after the block"], dir);
+  expectHook({
+    dir,
+    env,
+    stdin: FRESH,
+    label: "tracked Aletha files, with --local: silent, the project-level hook gates them",
+    args: ["--harness", "cursor", "--local"],
+    out: "{}\n",
+    err: /^$/,
+  });
+  expectClean(dir, "--local in a work tree with tracked Aletha files");
+}
+
 export default function drive() {
   const steps = [driveHarnesses, driveRelease, driveRounds, driveAllow, driveFailures, driveNext];
   const more = [driveHandoff, driveCursor, driveCodex, driveSkip, driveBudget, driveUsage];
-  const last = [driveRoundsFile, driveStart, driveUntouched];
+  const last = [driveRoundsFile, driveStart, driveUntouched, driveLocalTracked];
   for (const step of [...steps, ...more, ...last]) {
     withFixtures([REPO], (dir) => {
       ticketRepo(dir);
       step(dir);
     });
   }
+  withFixtures([REPO], driveLocal);
 }
