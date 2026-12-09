@@ -12,7 +12,7 @@ covers:
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
   - "fixtures/metrics/usage/**"
-last_verified: 2026-12-06
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -143,7 +143,8 @@ line), and the refusals of `fixtures/metrics/github/invalid-attempts.json` namin
   but `hotspots` calls, and their bounds `TREE_TEXT_BOUNDS` (since #611, shared with
   `metrics hotspots`). Another reader is exported there when a module imports it;
   `gate:dead-code` rejects an unread re-export (#114). It also registers `metrics fetch` and its
-  options (`--max-calls` since #560, feature `metrics-fetch`); `metrics changes` is unchanged by
+  options (`--max-calls` since #560, feature `metrics-fetch`) and `metrics summary` with its
+  options (`--schema` since #883, feature `metrics-summary`); `metrics changes` is unchanged by
   them.
 - The command reads git only; `--github` adds a snapshot file, read offline. Tokens come from
   usage files committed in the bundles, so a session's usage after the ticket's last commit is

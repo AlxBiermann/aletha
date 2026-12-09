@@ -207,7 +207,7 @@ export default function drive() {
     exit: 0,
     out: `${JSON.stringify(
       {
-        schema: 1,
+        schema: 2,
         ref: head,
         min_sample: 1,
         rows: [
@@ -240,6 +240,7 @@ export default function drive() {
       2,
     )}\n`,
   });
+  driveSchema(repo, head);
   expectExact({
     label: "--days 0 is refused, naming the option",
     args: ["metrics", "summary", "--days", "0"],
@@ -405,7 +406,7 @@ function driveGithub(repo, head) {
     exit: 0,
     out: `${JSON.stringify(
       {
-        schema: 1,
+        schema: 2,
         ref: head,
         min_sample: 1,
         rows: [
@@ -509,5 +510,66 @@ function driveWithoutJobs(repo) {
       TOKENS,
       "",
     ].join("\n"),
+  });
+}
+
+/**
+ * `--schema 1`, the shape before #645: the JSON of 11-03 with the 19 columns up to
+ * `tokens_per_change`, the same values as schema 2; an unsupported schema and `--schema` with CSV
+ * are refused before git is read.
+ */
+function driveSchema(repo, head) {
+  const day = ["metrics", "summary", "--until", "2026-11-03", "--window", "1"];
+  expectExact({
+    label: "json --schema 1: schema 1, each row the 19 columns up to tokens_per_change",
+    args: [...day, "--format", "json", "--schema", "1"],
+    cwd: repo,
+    exit: 0,
+    out: `${JSON.stringify(
+      {
+        schema: 1,
+        ref: head,
+        min_sample: 1,
+        rows: [
+          {
+            date: "2026-11-03",
+            window_days: 1,
+            changes: 2,
+            reverted: 0,
+            reverts_unresolved: 0,
+            revert_rate: 0,
+            evidence_changes: 1,
+            evidence_share: 0.5,
+            media_evidence_changes: 1,
+            media_evidence_share: 0.5,
+            ci_runs: null,
+            ci_flaky_runs: null,
+            flake_rate: null,
+            lead_time_n: null,
+            lead_time_p50_hours: null,
+            lead_time_p90_hours: null,
+            ci_minutes: null,
+            ci_minutes_per_change: null,
+            tokens_per_change: null,
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`,
+  });
+  expectExact({
+    label: "--schema 3 is refused, naming the supported schemas and the latest",
+    args: [...day, "--format", "json", "--schema", "3"],
+    cwd: repo,
+    exit: 1,
+    out: "metrics summary: --schema 3: supported 1, 2; omit --schema for the latest (2)\n",
+  });
+  expectExact({
+    label: "--schema with --format csv is refused",
+    args: [...day, "--format", "csv", "--schema", "1"],
+    cwd: repo,
+    exit: 1,
+    out: "metrics summary: --schema applies to --format json only\n",
   });
 }
