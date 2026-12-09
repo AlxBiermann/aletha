@@ -251,8 +251,10 @@ differs from its merge base with `refs/remotes/origin/main` (#171), the gate che
 `ratchet.mjs update` lint the same tree a second time with the merge base's config (written to a
 scratch file under `.aletha/.cache/`, removed afterwards) and pass that report as `--admit-from`
 (#782): what the config change adds enters, a changed threshold's counts and every count of a new
-rule, and the check accepts the `ratchet base: admitted by the config change: …` lines. A config
-absent at the merge base admits nothing; one ESLint cannot load is red with ESLint's output.
+rule, also in code the same branch adds (only a violation the merge base's config also reports
+stays red, so change the config in a PR of its own), and the check accepts the
+`ratchet base: admitted by the config change: …` lines. A config absent at the merge base admits
+nothing; one ESLint cannot load is red with ESLint's output.
 
 ## Driving it with the CLI harness
 

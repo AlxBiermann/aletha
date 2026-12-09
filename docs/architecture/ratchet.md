@@ -95,8 +95,12 @@
     ESLint's output; a config absent at the merge base (the PR that introduces it) gets no second
     run and admits nothing. So a changed threshold or scope of a known rule (`max-lines` for test
     files, #613) enters the baseline in the PR that changes the config, and so does every count of
-    a new rule, which the merge base's config lacks; a violation the code adds is reported by both
-    runs and stays red. `update` prints
+    a new rule, which the merge base's config lacks. Only a violation the merge base's config
+    also reports stays red. Limits: the second run lints the same tree, so code the branch adds
+    that breaks only the changed threshold or the newly enabled rule is admitted with the config
+    change (max-params 4 → 3 plus a new 4-parameter function: `max-params 0 → 1`, green); a
+    config change admits the violations of the changed rule that arrive with it. Change the
+    config in a PR of its own, without other code. `update` prints
     `admitted by the config change: <file>: <rule> <old> → <new>` per admitted count, and a
     second run admits nothing more; the check accepts the same lines, prefixed
     `ratchet base: `, between `ratchet ok:` and `ratchet base ok:`. Before #782 the gate passed

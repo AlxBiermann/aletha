@@ -364,7 +364,7 @@ describe("ratchet: the node preset from the judge's plugin bundle", () => {
     expect(readdirSync(join(root, CACHE))).toEqual([]);
   });
 
-  it("admit: the config change admits nothing the code adds", () => {
+  it("admit: a violation the merge base's config also reports stays red", () => {
     const root = judged({ files: { "tools/a.mjs": FOUR } });
     editConfig(root, MAX_PARAMS, '"max-params": ["error", 3]');
     write(root, "tools/b.mjs", FIVE);
@@ -372,6 +372,18 @@ describe("ratchet: the node preset from the judge's plugin bundle", () => {
     expect(main(["update"], root)).toBe(1);
     expect(log.mock.calls.join("\n")).toMatch(/^tools\/b\.mjs: max-params 1 > 0 allowed$/m);
     expect(readFileSync(join(root, BASELINE), "utf8")).toBe(EMPTY);
+  });
+
+  it("admit: code the branch adds that only the changed config reports is admitted with it", () => {
+    const root = judged();
+    editConfig(root, MAX_PARAMS, '"max-params": ["error", 3]');
+    write(root, "tools/b.mjs", FOUR);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(main(["update"], root)).toBe(0);
+    expect(log.mock.calls.join("\n")).toContain(
+      "admitted by the config change: tools/b.mjs: max-params 0 → 1",
+    );
+    expect(check(root)).toEqual({ status: "pass" });
   });
 
   it("admit: a rule the merge base's config leaves off enters with all its counts", () => {

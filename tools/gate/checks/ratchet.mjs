@@ -16,7 +16,8 @@
 // scratch file under `.aletha/.cache/` (inside the tree, so its imports resolve and the working
 // directory stays ESLint's base path) and removed afterwards, and the bundle gets that report as
 // `--admit-from`. So what the config change adds may enter, a changed threshold's counts and every
-// count of a new rule, and nothing the code adds. A config absent at the merge base gets no second
+// count of a new rule, in old code and in code the same branch adds alike: only a violation the
+// merge base's config also reports stays red. A config absent at the merge base gets no second
 // run and admits nothing. Phase `static`: the only code of the judged tree it loads is the
 // protected config, its own and the merge base's; the baseline is data.
 //
@@ -143,8 +144,10 @@ const baseJson = (json) => join(dirname(json), "base.json");
  * The admission flags for the bundle's `ratchet check --base` and `update` on the tree linted into
  * `json`: on a config that differs from the merge base's, `--admit-from` with the same tree linted
  * a second time (same targets and plugin) with the merge base's config, written under `CACHE` and
- * removed in a `finally`. None without a config change, or for a config absent at the merge base.
- * `{ fail }` holds ESLint's failure when it cannot judge with the merge base's config.
+ * removed in a `finally` (a run killed in between leaves it behind: gitignored and outside the
+ * linted `packages/` and `tools/`, so it judges nothing; it is not swept, as a concurrent run may
+ * still be using its own). None without a config change, or for a config absent at the merge
+ * base. `{ fail }` holds ESLint's failure when it cannot judge with the merge base's config.
  */
 function admission(json, root, toolsRoot) {
   const base = mergeBase(root);
