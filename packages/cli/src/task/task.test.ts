@@ -60,10 +60,18 @@ function temp(): string {
   return dir;
 }
 
-/** Without inherited `GIT_*`, with a fixed identity, and with a temp `ALETHA_HOME`. */
+/**
+ * Without inherited `GIT_*`, `GITHUB_ACTIONS` and `GITHUB_HEAD_REF` (in GitHub Actions the latter
+ * names this repo's PR branch, which `aletha evidence` would take for the temp repo's), with a
+ * fixed identity, and with a temp `ALETHA_HOME`.
+ */
 function envWith(home: string): NodeJS.ProcessEnv {
   return {
-    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) => !key.startsWith("GIT_") && key !== "GITHUB_ACTIONS" && key !== "GITHUB_HEAD_REF",
+      ),
+    ),
     ALETHA_HOME: home,
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
