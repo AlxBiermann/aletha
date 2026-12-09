@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "issue": 928,
+  "reviewer": "omp -p fresh session (3 rounds: 01ed8d2, 270e7f01, ed51efd)",
+  "changedHash": "f775fb2de676ee029f23b1a4ab0a912c2e13587c73bb2968fe40bbec89f9ce3a",
+  "verdict": "approve",
+  "findings": [
+    { "severity": "minor", "file": ".agents/skills/verify-aletha/features/local.md", "line": null, "summary": "The local feature map covers packages/cli/src/local/index.ts, which the diff changes (new re-exports of LocalError, stateRoot, workTreeTop, LocalOptions), but the map was not updated, so gate:map-drift is red; note the re-exports and their new user (verify/paths.ts) in the map, drive the local feature again and set last_verified.", "resolution": "fixed" },
+    { "severity": "minor", "file": "packages/cli/src/verify/paths.ts", "line": 29, "summary": "baseDir ignores the top level workTreeTop returns, so a .git git does not accept inside another repository resolves to the outer repository's local folder (reproduced), against the map's 'the top level itself when git takes that .git for no work tree'; return top unless workTreeTop(top) equals top.", "resolution": "fixed" },
+    { "severity": "minor", "file": "packages/cli/src/verify/web.ts", "line": 236, "summary": "baseDir now runs even with --out, so in local mode an --out inside the work tree prints absolute artifact paths instead of top-relative ones and a relative ALETHA_HOME refuses --out calls that used to work, both untested and against the summary's '--out is unchanged'; keep the base at the top level when --out is given, or test both and correct the summary.", "resolution": "fixed" },
+    { "severity": "minor", "file": "docs/architecture/drive.md", "line": 29, "summary": "The doc says aletha evidence artifacts can register the printed path in both setups, but evidence/repo.ts still resolves paths against git rev-parse --show-toplevel, so a local-mode path does not resolve today; reword it as enabled once evidence reads the state root.", "resolution": "fixed" },
+    { "severity": "nit", "file": ".agents/skills/verify-aletha/drivers/drive-web.mjs", "line": 905, "summary": "The driver reimplements the local-folder key (sha256 of the real path of .git, first 8 hex) instead of asking aletha local path, so it can drift from folder.ts; derive the folder from aletha local path or note the copy.", "resolution": "wontfix: the driver states the documented rule on its own, as drivers/local.mjs does, so the CLI is checked against the rule rather than against itself" },
+    { "severity": "nit", "file": ".agents/skills/verify-aletha/features/drive-web.md", "line": 93, "summary": "\"with `--out` the git top level, else the working directory\" reads as if paths without --out are relative to the working directory, when that applies only outside git; say \"or the working directory outside git\".", "resolution": "fixed" }
+  ]
+}

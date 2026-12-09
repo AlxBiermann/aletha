@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 809,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "aletha rules writes a log that passes parseSarifResults with ids ast-grep/python/…, over files an ignore file or a hidden folder holds but not environments or build output, with each ast-grep-ignore counted as ast-grep/suppression",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t \"writes the SARIF log of the rules\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/809/P1.txt",
+      "sourceHash": "bef9ba8b36b43f4bd8c23b30183a095373fd3070623bda24e1a2b65898ba1776",
+      "changeHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e"
+    },
+    {
+      "id": "P2",
+      "claim": "A failing ast-grep and a log parseSarifResults refuses give exit 1 and no file",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t \"writes nothing when ast-grep fails\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/809/P2.txt",
+      "sourceHash": "bef9ba8b36b43f4bd8c23b30183a095373fd3070623bda24e1a2b65898ba1776",
+      "changeHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e"
+    },
+    {
+      "id": "P3",
+      "claim": "Without the rules folder the command refuses",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t \"refuses a build without rules\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/809/P3.txt",
+      "sourceHash": "bef9ba8b36b43f4bd8c23b30183a095373fd3070623bda24e1a2b65898ba1776",
+      "changeHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e"
+    },
+    {
+      "id": "P4",
+      "claim": "Without --ast-grep the command line is npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <file options> ., run in the root without npm_config_* variables, and AST_GREP_VERSION equals the root package.json's @ast-grep/cli",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/rules/run.test.ts -t \"pins the workspace's ast-grep\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/809/P4.txt",
+      "sourceHash": "bef9ba8b36b43f4bd8c23b30183a095373fd3070623bda24e1a2b65898ba1776",
+      "changeHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e"
+    },
+    {
+      "id": "P5",
+      "claim": "The ratchet judges the log end to end",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs rules",
+      "expectExit": 0,
+      "expectOutput": "timers\\.py: ast-grep/python/no-imperative-timers 6 > 5 allowed[\\s\\S]*timers\\.py: ast-grep/suppression 1 > 0 allowed[\\s\\S]*drive rules: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/809/P5.txt",
+      "sourceHash": "bef9ba8b36b43f4bd8c23b30183a095373fd3070623bda24e1a2b65898ba1776",
+      "changeHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e"
+    },
+    {
+      "id": "P6",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/809/P6.txt",
+      "sourceHash": "bef9ba8b36b43f4bd8c23b30183a095373fd3070623bda24e1a2b65898ba1776",
+      "changeHash": "aaeb6fac553e64583fbb3bef1521af2f8eea930d41f69606a5a114b6feb98b0e"
+    }
+  ]
+}

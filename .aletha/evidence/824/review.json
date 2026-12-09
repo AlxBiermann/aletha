@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 824,
+  "reviewer": "omp task Review824",
+  "changedHash": "a1b101bc9411636ae8f1d0767a3fca840cbecf7d2a746ae1727d6c9c8ecb6495",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/config-rows.ts",
+      "line": 109,
+      "summary": "The row runs golangci-lint with the repository's own config and has phase `static`, but golangci-lint v2.15.0 calls `plugin.Open` on every `linters.settings.custom` entry of `type: goplugin` even under `--enable-only depguard`. If an adopter's protected config names a plugin `.so` path, which is not protected, a PR can add a `.so` there and the static judge runs its `init`. I reproduced this: the plugin's init wrote a marker file even though the load then failed. This is the reason mypy's row is `exec`; fix it by making the depguard row phase `exec`, or by protecting the plugin path and documenting that limit.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-gate.md",
+      "line": 193,
+      "summary": "\"Its phase is `static` … loading the packages runs no code of the module\" doesn't hold for this row: the #823 step avoids plugins only because it pins `--config .aletha/ratchet/.golangci.yml`. Correct the reasoning to match the phase fix, and list goplugin custom linters among the depguard row's limits.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/824/summary.md",
+      "line": 48,
+      "summary": "The risk on phase `static` says only that the static judge needs Go. It should also say that a goplugin custom linter in the adopter's config would be loaded by the static judge, or describe the phase change once it is made.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -165,3 +165,4 @@ never reviews itself.
 Each ticket of #918 adds its line here.
 
 - #922: `cli/src/local` (`localFolder`, `stateRoot`) and `aletha local path`; nothing reads the state root yet.
+- #928: `aletha drive web` writes its default output to `.aletha/.cache/drive/<session>/` under the state root and prints paths relative to it.
