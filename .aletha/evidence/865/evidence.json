@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/865/P1.txt",
-      "sourceHash": "c09240a0746c694a770ade99cf55fdbb684b28e8125fec2ef8adedc1a7ccac61",
-      "changeHash": "184b07c51fa0e6f7dccacca8b3c4a8e170abde50a1e0874d9bc7f470600ee048"
+      "sourceHash": "d9b55205f61c9595a3b586b91ac7378b5662d6a59b4bd17fb7bf7521f0419b6b",
+      "changeHash": "4529e0bc41161bd6304b7eabbce9990fdf3adc37ad0398e6ae109e4ed2e7ab9d"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/865/P2.txt",
-      "sourceHash": "c09240a0746c694a770ade99cf55fdbb684b28e8125fec2ef8adedc1a7ccac61",
-      "changeHash": "184b07c51fa0e6f7dccacca8b3c4a8e170abde50a1e0874d9bc7f470600ee048"
+      "sourceHash": "d9b55205f61c9595a3b586b91ac7378b5662d6a59b4bd17fb7bf7521f0419b6b",
+      "changeHash": "4529e0bc41161bd6304b7eabbce9990fdf3adc37ad0398e6ae109e4ed2e7ab9d"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/865/P3.txt",
-      "sourceHash": "c09240a0746c694a770ade99cf55fdbb684b28e8125fec2ef8adedc1a7ccac61",
-      "changeHash": "184b07c51fa0e6f7dccacca8b3c4a8e170abde50a1e0874d9bc7f470600ee048"
+      "sourceHash": "d9b55205f61c9595a3b586b91ac7378b5662d6a59b4bd17fb7bf7521f0419b6b",
+      "changeHash": "4529e0bc41161bd6304b7eabbce9990fdf3adc37ad0398e6ae109e4ed2e7ab9d"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "rounds\\.jsonl[\\s\\S]*drive hook-stop: ok",
       "exitCode": 0,
       "transcript": ".aletha/evidence/865/P4.txt",
-      "sourceHash": "c09240a0746c694a770ade99cf55fdbb684b28e8125fec2ef8adedc1a7ccac61",
-      "changeHash": "184b07c51fa0e6f7dccacca8b3c4a8e170abde50a1e0874d9bc7f470600ee048"
+      "sourceHash": "d9b55205f61c9595a3b586b91ac7378b5662d6a59b4bd17fb7bf7521f0419b6b",
+      "changeHash": "4529e0bc41161bd6304b7eabbce9990fdf3adc37ad0398e6ae109e4ed2e7ab9d"
     }
   ]
 }
