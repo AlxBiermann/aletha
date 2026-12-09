@@ -95,7 +95,7 @@ and PHP (#687) are G-6.
   findings for one count, fails `ratchet check`. A string holding the text counts too.
 - **Pin (#809, decided in #682).** `AST_GREP_VERSION = "0.51.3"` in `run.ts`, the workspace's
   `@ast-grep/cli` devDependency; `run.test.ts` holds the two equal. Without `--ast-grep` the
-  command runs `npx` from `PATH`:
+  command runs the `npx` next to the running Node (`dirname(process.execPath)`, #953):
   `npx --yes --prefix <rules dir> --package=@ast-grep/cli@0.51.3 ast-grep scan -c <rules dir>/sgconfig.yml --format sarif <file options> .`,
   the form `aletha init` pins the CLI with on a root without `package.json` (#777); it needs Node
   24 and, on the first run, the network. `--ast-grep <path>` runs that executable instead (the
@@ -106,13 +106,16 @@ and PHP (#687) are G-6.
   and read its `.npmrc`, so `--prefix` points npx at the rules folder, which holds neither. The
   child gets no `npm_config_*` variable (any case), which npm and pnpm fill from the repository's
   config for a script they run. `--ast-grep` is made absolute against the working directory before
-  the root becomes the child's; no shell takes part. Remaining: `npx` is looked up on `PATH`, and
-  the `#!/usr/bin/env node` of `npx` and of ast-grep's launcher looks `node` up there too, so under
-  `npm run` (or any `PATH` with `<repo>/node_modules/.bin` first) a repository-planted `npx` or
-  `node` runs, the exposure every other tool Aletha starts from `PATH` has. Running the `npx` next
-  to `process.execPath` needs the bundle guard of `pnpm promote` to admit that use (#953). Outside
-  Aletha, the user's own npm config (`~/.npmrc`, the global one) picks the registry and proxy for
-  the download.
+  the root becomes the child's; no shell takes part. `npx` is not looked up on `PATH`, and the
+  child's `PATH` starts with the running Node's folder, so the `#!/usr/bin/env node` of `npx` and
+  of ast-grep's launcher finds that Node: under `npm run` (or any `PATH` with
+  `<repo>/node_modules/.bin` first) a repository-planted `npx` or `node` does not run (#953;
+  `pnpm promote`'s bundle guard admits the one `execPath` line, which names `npx`). Without an
+  `npx` next to the running Node (a distribution's `nodejs` without npm, Bun) the command exits 1:
+  `rules: cannot run <folder>/npx: … Fix: install npm next to the Node in <folder>, or pass --ast-grep <path> to an ast-grep executable`.
+  Windows (`npx.cmd`) is not handled: the child is spawned without a shell. Outside Aletha, the
+  user's own npm config (`~/.npmrc`, the global one) picks the registry and proxy for the
+  download.
 - **Rejected: Semgrep CE.** LGPL-2.1, and it needs a Python runtime.
 
 ### Rules per language
