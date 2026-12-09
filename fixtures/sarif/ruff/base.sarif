@@ -90,6 +90,72 @@
             "text": "Too many statements (61 > 60)"
           },
           "ruleId": "too-many-statements"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///private/tmp/aletha-ruff-probe/src/build/package.py"
+                },
+                "region": {
+                  "endColumn": 16,
+                  "endLine": 4,
+                  "startColumn": 5,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Too many arguments in function definition (5 > 4)"
+          },
+          "ruleId": "too-many-arguments"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///private/tmp/aletha-ruff-probe/src/dist/package.py"
+                },
+                "region": {
+                  "endColumn": 16,
+                  "endLine": 4,
+                  "startColumn": 5,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Too many arguments in function definition (5 > 4)"
+          },
+          "ruleId": "too-many-arguments"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///private/tmp/aletha-ruff-probe/src/out/package.py"
+                },
+                "region": {
+                  "endColumn": 16,
+                  "endLine": 4,
+                  "startColumn": 5,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Too many arguments in function definition (5 > 4)"
+          },
+          "ruleId": "too-many-arguments"
         }
       ],
       "tool": {
