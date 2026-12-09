@@ -1,34 +1,9 @@
 
  RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/915
 
- ❯ |spawning| packages/cli/src/evidence/evidence.test.ts (25 tests | 1 failed | 23 skipped) 953ms
-   ❯ aletha evidence run (17)
-     × refuses a stray entry at the evidence root in run, rerun --check and check 794ms
 
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
-
- FAIL  |spawning| packages/cli/src/evidence/evidence.test.ts > aletha evidence run > refuses a stray entry at the evidence root in run, rerun --check and check
-AssertionError: check: expected +0 to be 1 // Object.is equality
-
-- Expected
-+ Received
-
-- 1
-+ 0
-
- ❯ packages/cli/src/evidence/evidence.test.ts:365:36
-    363|     for (const args of [["run", "P2", "claim", "--", "true"], ["rerun"…
-    364|       const { code, out } = evidence(repo, args);
-    365|       expect(code, args.join(" ")).toBe(1);
-       |                                    ^
-    366|       expect(out).toContain(
-    367|         [
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
-
-
- Test Files  1 failed (1)
-      Tests  1 failed | 1 passed | 23 skipped (25)
-   Start at  16:22:57
-   Duration  1.57s (tests 69%, transform 15%, import 15%)
+ Test Files  1 passed (1)
+      Tests  2 passed | 23 skipped (25)
+   Start at  16:23:34
+   Duration  1.25s (tests 74%, import 14%, transform 11%)
 

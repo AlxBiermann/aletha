@@ -8,10 +8,21 @@
       "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/evidence.test.ts -t 'stray entry'",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
-      "exitCode": 1,
+      "exitCode": 0,
       "transcript": ".aletha/evidence/915/P1.txt",
-      "sourceHash": "7df1cf7abda1166fd008b675134f83e084d3196dde42d1bbf99f1d9abb6dd4e3",
-      "changeHash": "638e8d31e3d8a0c951cc1b4ff50e298afbfcd58412185f48d111e4c0b8d86302"
+      "sourceHash": "f2f29f7de94c7fd948df70bf528d50d4ea12c1d3a3de703050b955317607c1e4",
+      "changeHash": "d2a402edf7ffe3d684bbeeadce50ebd7910da5122a1815c2675821a5d0e7e37c"
+    },
+    {
+      "id": "P2",
+      "claim": "A stray file under .delos/receipts/ is refused and a receipt pair is accepted",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/unkeyed-roots.test.ts -t stray",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/915/P2.txt",
+      "sourceHash": "f2f29f7de94c7fd948df70bf528d50d4ea12c1d3a3de703050b955317607c1e4",
+      "changeHash": "d2a402edf7ffe3d684bbeeadce50ebd7910da5122a1815c2675821a5d0e7e37c"
     }
   ]
 }
