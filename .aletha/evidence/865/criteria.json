@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 865,
+  "hash": "238ed7c92ecee15b9e28b7ab71a8b6170e6f50d86c9267c354333f55c8abd03e",
+  "criteria": "- [ ] **P1** A green stop, a red stop and the hand-over round each append their line with the red check ids, and nothing is appended off a ticket branch, with a blocked marker, for an untouched session or for a budget-cut gate: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/rounds.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A rounds file that cannot be written (its path is a directory) leaves the verdict a block and prints `rounds not recorded`: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/rounds.test.ts -t \"not recorded\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `runGate` names the failed checks in file order and none on green: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-result.test.ts -t \"red\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The verify driver runs `aletha hook stop --harness claude` on a red ticket branch and shows the written line: `node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop` exits 0 and its output matches `rounds\\.jsonl[\\s\\S]*drive hook-stop: ok`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
