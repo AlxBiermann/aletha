@@ -30,13 +30,19 @@ status: verified
   TypeScript's `as`, `!` or `satisfies`, does nothing but write refs: its expression body, or
   every statement of its non-empty block body, is an assignment `<target>.value = …` (also
   `<target>["value"]`), with `as`, `!` and `satisfies` around the target ignored, whose right
-  side does not read the target. Calls inside nested functions (`setup()`) are found too.
+  side does not read the target. A read is the same source text whose root identifier resolves
+  to the same variable, so a nested parameter reusing the ref's name
+  (`total.value = list.reduce((total, p) => total + p, 0)`, `x.value = l.map((x) => x * 2)`) is
+  no read and stays reported. Calls inside nested functions (`setup()`) are found too.
 - Not reported: a callback with any other statement (a function call, a `localStorage` write, a
   `console` call, a variable declaration), an `async` or generator callback (an `await` needs
   one), an empty callback, an accumulator, which `computed` cannot express: a right side that
-  reads the ref it writes (`count.value = count.value + 1`, `history.value = [...history.value,
-v]`, compared by source text), a compound assignment or update (`count.value += 1`,
-  `count.value++`); a `watch` callback that reads its second parameter, the old value
+  reads the ref it writes (`count.value = count.value + 1`,
+  `history.value = [...history.value, v]`), a compound assignment or update
+  (`count.value += 1`, `count.value++`); a `watch` that writes back into what it watches, its
+  first argument reading a target (`watch(count, (v) => { count.value = Math.min(v, 10); })`,
+  `watch([count, limit], …)`, `watch(() => text.value, …)`: clamping or normalising its own
+  source); a `watch` callback that reads its second parameter, the old value
   (`(n, old) => { delta.value = n - old; }`, destructured too); a `watch` with the option
   `{ once: true }` (a snapshot); a DOM write through a template ref
   (`inputEl.value.value = t`, `input.value!.value = t`); a write that is no `.value`

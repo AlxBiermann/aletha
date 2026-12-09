@@ -154,11 +154,35 @@ function childNodes(node: Node, sourceCode: SourceCode): Node[] {
     .filter((child): child is Node => typeof child === "object" && child !== null);
 }
 
-/** Whether `node` reads the expression whose source text is `text`, `count` in `count.value`. */
-function readsText(node: Node, text: string, sourceCode: SourceCode): boolean {
+/** The identifier an expression starts from: `state` of `state.total`; none for `this.x`. */
+function rootIdentifier(node: Node): (Node & { type: "Identifier" }) | undefined {
+  let inner = unwrapped(node);
+  while (inner.type === "MemberExpression") inner = unwrapped(inner.object as Node);
+  return inner.type === "Identifier" ? inner : undefined;
+}
+
+/** The variable an expression's root identifier resolves to; none for a global or `this`. */
+function rootVariable(node: Node, sourceCode: SourceCode): Scope.Variable | undefined {
+  const root = rootIdentifier(node);
+  if (root === undefined) return undefined;
+  let scope: Scope.Scope | null = sourceCode.getScope(root);
+  while (scope !== null && !scope.set.has(root.name)) scope = scope.upper;
+  return scope?.set.get(root.name);
+}
+
+/**
+ * Whether `node` reads `target`: the same source text with its root resolving to the same
+ * variable, so a parameter that reuses the ref's name (`(total, p) => total + p`) is no read.
+ */
+function readsTarget(node: Node, target: Node, sourceCode: SourceCode): boolean {
   const named = node.type === "Identifier" || node.type === "MemberExpression";
-  if (named && sourceCode.getText(node) === text) return true;
-  return childNodes(node, sourceCode).some((child) => readsText(child, text, sourceCode));
+  const same =
+    named &&
+    sourceCode.getText(node) === sourceCode.getText(target) &&
+    rootVariable(node, sourceCode) === rootVariable(target, sourceCode);
+  return (
+    same || childNodes(node, sourceCode).some((child) => readsTarget(child, target, sourceCode))
+  );
 }
 
 /**
@@ -178,8 +202,7 @@ function refTarget(expression: Node, sourceCode: SourceCode): Node | undefined {
   ) {
     return undefined;
   }
-  const right = expression.right as Node;
-  return readsText(right, sourceCode.getText(target), sourceCode) ? undefined : target;
+  return readsTarget(expression.right as Node, target, sourceCode) ? undefined : target;
 }
 
 /** Whether `outer`'s source range holds `inner`'s. */
@@ -213,21 +236,41 @@ function derivingCallback(argument: Node | undefined, watcher: string, sourceCod
   return callback;
 }
 
-/** The first ref a callback writes when its body does nothing but write refs; none otherwise. */
+/** The refs a callback body writes when it does nothing but write refs; none otherwise. */
+function writtenRefs(body: Node, sourceCode: SourceCode): Node[] | undefined {
+  if (body.type !== "BlockStatement") {
+    const target = refTarget(body, sourceCode);
+    return target === undefined ? undefined : [target];
+  }
+  const targets = body.body.flatMap((statement) => {
+    const target =
+      statement.type === "ExpressionStatement"
+        ? refTarget(statement.expression as Node, sourceCode)
+        : undefined;
+    return target === undefined ? [] : [target];
+  });
+  return targets.length > 0 && targets.length === body.body.length ? targets : undefined;
+}
+
+/**
+ * The first ref a watcher's callback writes when it only derives refs; none when it writes
+ * anything else, or writes back into what `watch` watches (`watch(count, (v) => { count.value =
+ * Math.min(v, 10); })` clamps its own source, which `computed` cannot).
+ */
 function onlyWrittenRef(
-  argument: Node | undefined,
+  call: Node & { type: "CallExpression" },
   watcher: string,
   sourceCode: SourceCode,
 ): Node | undefined {
-  const body = derivingCallback(argument, watcher, sourceCode)?.body;
-  if (body === undefined) return undefined;
-  if (body.type !== "BlockStatement") return refTarget(body as Node, sourceCode);
-  const targets = body.body.map((statement) =>
-    statement.type === "ExpressionStatement"
-      ? refTarget(statement.expression as Node, sourceCode)
-      : undefined,
-  );
-  return targets.includes(undefined) ? undefined : targets[0];
+  const argument = call.arguments[WATCHERS.get(watcher) ?? 0] as Node | undefined;
+  const callback = derivingCallback(argument, watcher, sourceCode);
+  const targets =
+    callback === undefined ? undefined : writtenRefs(callback.body as Node, sourceCode);
+  if (targets === undefined) return undefined;
+  const source = watcher === "watch" ? (call.arguments[0] as Node | undefined) : undefined;
+  const feedsBack =
+    source !== undefined && targets.some((target) => readsTarget(source, target, sourceCode));
+  return feedsBack ? undefined : targets[0];
 }
 
 /** `{ once: true }`: a watcher that runs once takes a snapshot, which `computed` does not. */
@@ -271,8 +314,7 @@ export const noDerivedWatch: Rule.RuleModule = {
       CallExpression(node) {
         const watcher = callees.get(unwrapped(node.callee as Node));
         if (watcher === undefined || runsOnce(node.arguments[2] as Node | undefined)) return;
-        const callback = node.arguments[WATCHERS.get(watcher) ?? 0] as Node | undefined;
-        const target = onlyWrittenRef(callback, watcher, sourceCode);
+        const target = onlyWrittenRef(node, watcher, sourceCode);
         if (target === undefined) return;
         const name = refName(target, sourceCode);
         context.report({ node, messageId: "derived", data: { watcher, name } });

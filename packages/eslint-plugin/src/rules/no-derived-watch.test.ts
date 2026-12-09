@@ -154,6 +154,24 @@ ruleTester.run("no-derived-watch invalid", noDerivedWatch, {
       "watch(",
     ),
     invalid("once: false", WATCH, `${IMPORT} watch(first, ${WRITE}, { once: false });`, "watch("),
+    invalid(
+      "a reduce whose parameter reuses the ref's name",
+      ["watch", "total"],
+      `${IMPORT} watch(items, (list) => { total.value = list.reduce((total, p) => total + p, 0); });`,
+      "watch(",
+    ),
+    invalid(
+      "a map whose parameter reuses the ref's name",
+      ["watch", "x"],
+      `${IMPORT} watch(l, (list) => { x.value = list.map((x) => x * 2); });`,
+      "watch(",
+    ),
+    invalid(
+      "a watch source that only names the ref through a shadowing parameter",
+      ["watch", "count"],
+      `${IMPORT} watch((count) => count, (v) => { count.value = v; });`,
+      "watch(",
+    ),
   ],
 });
 
@@ -276,6 +294,18 @@ ruleTester.run("no-derived-watch valid", noDerivedWatch, {
     valid(
       "watchEffect from @vue/reactivity, which has none",
       `import { watchEffect } from "@vue/reactivity"; watchEffect(${WRITE});`,
+    ),
+    valid(
+      "a write back into the watched ref",
+      `${IMPORT} watch(count, (v) => { count.value = Math.min(v, 10); });`,
+    ),
+    valid(
+      "a write back into a ref of the watched array",
+      `${IMPORT} watch([count, limit], ([v, max]) => { count.value = Math.min(v, max); });`,
+    ),
+    valid(
+      "a write back into what the getter watches",
+      `${IMPORT} watch(() => text.value, (t) => { text.value = t.trim(); });`,
     ),
   ],
   invalid: [],
