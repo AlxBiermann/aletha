@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 925,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A proof recorded in local mode lands in the local folder and leaves the work tree clean",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence -t \"local folder\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/925/P1.txt",
+      "sourceHash": "78b95ec81e5da2ab4c40a8735dd92dbffc7b2259b7a3d38f58639abd8bcb618b",
+      "changeHash": "cbb0beb8f4fb17d1960c7a3521305b2d37e923cf447726c343732e27ada22f84"
+    },
+    {
+      "id": "P2",
+      "claim": "evidence check in local mode is red on a stale run and on a missing bundle, naming the file in the local folder",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/check.test.ts -t \"local folder\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/925/P2.txt",
+      "sourceHash": "78b95ec81e5da2ab4c40a8735dd92dbffc7b2259b7a3d38f58639abd8bcb618b",
+      "changeHash": "cbb0beb8f4fb17d1960c7a3521305b2d37e923cf447726c343732e27ada22f84"
+    },
+    {
+      "id": "P3",
+      "claim": "The feature is driven, the local case included",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs evidence",
+      "expectExit": 0,
+      "expectOutput": "^drive evidence: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/925/P3.txt",
+      "sourceHash": "78b95ec81e5da2ab4c40a8735dd92dbffc7b2259b7a3d38f58639abd8bcb618b",
+      "changeHash": "cbb0beb8f4fb17d1960c7a3521305b2d37e923cf447726c343732e27ada22f84"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/925/P4.txt",
+      "sourceHash": "78b95ec81e5da2ab4c40a8735dd92dbffc7b2259b7a3d38f58639abd8bcb618b",
+      "changeHash": "cbb0beb8f4fb17d1960c7a3521305b2d37e923cf447726c343732e27ada22f84"
+    }
+  ]
+}

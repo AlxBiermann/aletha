@@ -4,14 +4,12 @@ import {
   openSync,
   readFileSync,
   readSync,
-  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import {
-  NO_PAGE,
   SIGNATURE_BYTES,
   checkedPage,
   evidencePagePath,
@@ -20,7 +18,8 @@ import {
   unreadableRefusal,
 } from "@aletha/core";
 import type { CheckedMedia, EvidenceRun, PageMedia, PageProbe } from "@aletha/core";
-import { fileState, readText } from "./artifacts.ts";
+import { fileState, readText, rootOf } from "./artifacts.ts";
+import type { ArtifactRoots } from "./artifacts.ts";
 import { EvidenceFailure } from "./repo.ts";
 
 // `aletha evidence page`: the file system half. The checks, refusal texts and the HTML are
@@ -41,28 +40,31 @@ function readHead(file: string): Uint8Array | null {
   }
 }
 
-/** The base64 contents of the file of `media` in the repo at `root`, or an `EvidenceFailure`. */
-function base64Of(root: string, media: CheckedMedia): string {
+/** The base64 contents of the file of `media` (`rootOf` names its folder), or an `EvidenceFailure`. */
+function base64Of(roots: ArtifactRoots, media: CheckedMedia): string {
+  const { path } = media.artifact;
   try {
-    return readFileSync(join(root, media.artifact.path)).toString("base64");
+    return readFileSync(join(rootOf(roots, path), path)).toString("base64");
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code ?? "read failed";
     throw new EvidenceFailure(unreadableRefusal(media, code));
   }
 }
 
-/** Reads the files of the repo at `root` for `checkedPage`. */
-function probeOf(root: string): PageProbe {
-  const realRoot = realpathSync(root);
+/** Reads the files of `roots` for `checkedPage`, each in the folder `rootOf` names. */
+function probeOf(roots: ArtifactRoots): PageProbe {
   return {
-    state: (path) => fileState(root, realRoot, path),
-    head: (path) => readHead(join(root, path)),
-    text: (path) => readText(join(root, path)),
+    state: (path) => fileState(roots, path),
+    head: (path) => readHead(join(rootOf(roots, path), path)),
+    text: (path) => readText(join(rootOf(roots, path), path)),
   };
 }
 
 /** The checked media grouped by run, in order, each file read in full and base64-encoded. */
-function embedded(root: string, checked: readonly CheckedMedia[]): Map<EvidenceRun, PageMedia[]> {
+function embedded(
+  roots: ArtifactRoots,
+  checked: readonly CheckedMedia[],
+): Map<EvidenceRun, PageMedia[]> {
   const runs = new Map<EvidenceRun, PageMedia[]>();
   for (const media of checked) {
     const { run, artifact, chapters } = media;
@@ -70,7 +72,7 @@ function embedded(root: string, checked: readonly CheckedMedia[]): Map<EvidenceR
     list.push({
       kind: artifact.kind,
       path: artifact.path,
-      base64: base64Of(root, media),
+      base64: base64Of(roots, media),
       chapters,
     });
     runs.set(run, list);
@@ -79,7 +81,7 @@ function embedded(root: string, checked: readonly CheckedMedia[]): Map<EvidenceR
 }
 
 /**
- * Removes the page of `issue` left by an earlier build in the repo at `root`; called before
+ * Removes the page of `issue` left by an earlier build under the state root `root`; called before
  * anything else is checked, so a refusal or a bundle without media never leaves a stale page.
  */
 export function removePage(root: string, issue: number): void {
@@ -87,21 +89,21 @@ export function removePage(root: string, issue: number): void {
 }
 
 /**
- * Builds the page of `issue` from `runs` (the validated bundle) in the repo at `root` at
- * `commit` and returns the line to print: `page: <path>`, or `NO_PAGE` when no run registered
- * artifacts (nothing written). Any refusal throws an `EvidenceFailure` before the page is written.
+ * Builds the page of `issue` from `runs` (the validated bundle) at `commit` under the state root
+ * of `roots` and returns its state-root-relative path, or null when no run registered artifacts
+ * (nothing written). Any refusal throws an `EvidenceFailure` before the page is written.
  */
 export function writePage(
-  root: string,
+  roots: ArtifactRoots,
   issue: number,
   runs: readonly EvidenceRun[],
   commit: string,
-): string {
+): string | null {
   const plan = plannedPage(runs);
-  if (plan.media.length === 0) return NO_PAGE;
-  const checked = checkedPage(plan.media, probeOf(root));
+  if (plan.media.length === 0) return null;
+  const checked = checkedPage(plan.media, probeOf(roots));
   if ("refusal" in checked) throw new EvidenceFailure(checked.refusal);
-  const pageRuns = [...embedded(root, checked.media)].map(([run, media]) => ({ run, media }));
+  const pageRuns = [...embedded(roots, checked.media)].map(([run, media]) => ({ run, media }));
   const html = renderEvidencePage({
     issue,
     commit,
@@ -109,9 +111,9 @@ export function writePage(
     withoutMedia: plan.withoutMedia,
   });
   const page = evidencePagePath(issue);
-  const file = join(root, page);
+  const file = join(roots.state, page);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(`${file}.tmp`, html);
   renameSync(`${file}.tmp`, file);
-  return `page: ${page}`;
+  return page;
 }

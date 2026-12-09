@@ -1,5 +1,6 @@
 // Driver of features/evidence.md: `aletha evidence run|check|rerun|summary|artifacts|page`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   appendFileSync,
   cpSync,
@@ -7,6 +8,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -23,6 +25,7 @@ import {
   expectRun,
   git,
   initGitRepo,
+  makeTempDir,
   node,
   withFixtures,
 } from "../scripts/drive.mjs";
@@ -759,7 +762,141 @@ function driveCopies() {
     driveEvidenceRefusals(offBranch, prefix, ownPrefix);
     driveEvidenceArtifacts(media, prefix);
     driveEvidencePage(media);
+    driveLocalFolder(prefix);
   });
+}
+
+/**
+ * Runs `aletha <args>` in the work tree `cwd` with `ALETHA_HOME=home` and prints it, the temp home
+ * shown as `<home>`; fails unless it exits `exit` and its output is `out` (a string) or matches
+ * it (a RegExp).
+ */
+function expectLocal({ label, args, cwd, home, exit, out: expected }) {
+  const env = { ...ENV, ALETHA_HOME: home };
+  const result = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8", env });
+  if (result.error) throw result.error;
+  const code = result.status ?? 1;
+  const out = result.stdout + result.stderr;
+  const masked = (text) => text.replaceAll(home, "<home>").replaceAll(ROOT, "<repo>");
+  console.log(`## ${label}`);
+  console.log(`$ ALETHA_HOME=<home> aletha ${masked(args.join(" "))}   (cwd: temp work tree)`);
+  process.stdout.write(masked(out));
+  console.log(`exit ${code}`);
+  const matches = expected instanceof RegExp ? expected.test(out) : out === expected;
+  if (code !== exit || !matches) {
+    throw new DriveFailure(
+      `${label}: expected exit ${exit} and output ${expected instanceof RegExp ? String(expected) : JSON.stringify(expected)}, got exit ${code} and ${JSON.stringify(out)}`,
+    );
+  }
+  console.log("ok\n");
+}
+
+/** Fails the drive unless the work tree's `git status --porcelain` is empty and it has no `.aletha/`. */
+function expectCleanTree(tree) {
+  const result = spawnSync("git", ["status", "--porcelain", "--untracked-files=all"], {
+    cwd: tree,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (result.status !== 0 || result.stdout !== "" || existsSync(join(tree, ".aletha"))) {
+    throw new DriveFailure(`the work tree is not clean: ${result.stdout}${result.stderr}`);
+  }
+  console.log("work tree: git status --porcelain empty, no .aletha/\nok\n");
+}
+
+/**
+ * Local mode (#925): a copy of `fixtures/evidence/repo` without its `.aletha/`, a git repository
+ * on `trunk` without a remote, and its local folder under a temp `ALETHA_HOME`, made by hand:
+ * the fixture's policy with `base: refs/heads/trunk`. On `<prefix>1-probe`, `run`, `check`,
+ * `rerun --check`, `summary`, `artifacts` and `page` keep bundle, transcripts and page in the
+ * local folder, each named by its absolute path, and the work tree stays clean. The media proof
+ * writes into the local folder (`aletha local path`), as `aletha drive web` does there.
+ */
+function driveLocalFolder(prefix) {
+  const tree = join(makeTempDir(), "app");
+  cpSync(join(FIXTURES, "evidence/repo"), tree, { recursive: true });
+  const policy = JSON.parse(readFileSync(join(tree, POLICY_FILE), "utf8"));
+  rmSync(join(tree, ".aletha"), { recursive: true });
+  git(["init", "-q", "-b", "trunk"], tree);
+  git(["add", "-A"], tree);
+  git(["commit", "-q", "-m", "base"], tree);
+  git(["switch", "-q", "-c", `${prefix}1-probe`], tree);
+  const home = join(makeTempDir(), "home");
+  const key = createHash("sha256")
+    .update(realpathSync(join(tree, ".git")))
+    .digest("hex");
+  const folder = join(home, `app-${key.slice(0, 8)}`);
+  mkdirSync(join(folder, ".aletha"), { recursive: true });
+  writeFileSync(
+    join(folder, POLICY_FILE),
+    `${JSON.stringify({ ...policy, base: "refs/heads/trunk" }, null, 2)}\n`,
+  );
+  const record = join(folder, RECORD);
+  const at = (path) => join(folder, path);
+  const local = (label, args, exit, out) =>
+    expectLocal({ label, args, cwd: tree, home, exit, out });
+  local(
+    "local mode: check names the missing record in the local folder",
+    ["evidence", "check"],
+    1,
+    `${record} is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>\n`,
+  );
+  local(
+    "local mode: run records a proof run in the work tree, its transcript in the local folder",
+    [
+      "evidence",
+      "run",
+      "P1",
+      "the app greets",
+      "--expect-output",
+      "^1$",
+      "--",
+      "grep -c hello src/app.js",
+    ],
+    0,
+    `✔ P1 exit 0, output matches /^1$/ → ${at(".aletha/evidence/1/P1.txt")}\n`,
+  );
+  const demo = `cd "$(node ${BIN} local path)" && node ${join(FIXTURES, "evidence/media/demo.mjs")}`;
+  local(
+    "local mode: a proof writes media into the local folder, as drive web does",
+    ["evidence", "run", "P2", "shows <b>the</b> media", "--", demo],
+    0,
+    `✔ P2 exit 0 → ${at(".aletha/evidence/1/P2.txt")}\n`,
+  );
+  expectCleanTree(tree);
+  local(
+    "local mode: check judges the record in the local folder",
+    ["evidence", "check"],
+    0,
+    "evidence ok: 2 run(s) of #1\n",
+  );
+  local(
+    "local mode: rerun --check runs both proofs again",
+    ["evidence", "rerun", "--check"],
+    0,
+    /evidence: 2 proofs pass, 0 fail\n$/,
+  );
+  local(
+    "local mode: summary reads the transcripts in the local folder",
+    ["evidence", "summary"],
+    0,
+    /\| P1 \| the app greets \|[\s\S]*\| P2 \| shows <b>the<\/b> media \|/,
+  );
+  local(
+    "local mode: artifacts looks the .aletha/ paths up in the local folder",
+    ["evidence", "artifacts", "P2"],
+    0,
+    MEDIA_REPORT.replaceAll("P1", "P2"),
+  );
+  const page = at(PAGE);
+  local(
+    "local mode: page writes the page into the local folder and names it",
+    ["evidence", "page"],
+    0,
+    `page: ${page}\n`,
+  );
+  expectPageContent(readFileSync(page, "utf8"));
+  expectCleanTree(tree);
 }
 
 /**
