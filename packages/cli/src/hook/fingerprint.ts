@@ -17,6 +17,19 @@ import { gitEnv } from "@aletha/core";
  */
 const OWN_CACHE = Buffer.from(".aletha/.cache/");
 
+/**
+ * The files the stop hook appends to in a ticket's bundle (`evidenceUsagePath`,
+ * `evidenceRoundsPath` of `@aletha/core`) never count either: a judged stop of another session
+ * writes them, and so would make every session that started before it look changed (#865).
+ */
+const HOOK_RECORD = /^\.aletha\/evidence\/[1-9][0-9]*\/(?:usage|rounds)\.jsonl$/;
+
+/** Whether `path` is left out of the fingerprint: under the own cache, or a hook record. */
+function leftOut(path: Buffer): boolean {
+  if (path.subarray(0, OWN_CACHE.length).equals(OWN_CACHE)) return true;
+  return HOOK_RECORD.test(path.toString("latin1"));
+}
+
 /** sha256 of `text` (UTF-8) as 64 lowercase hex characters. */
 export function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
@@ -76,9 +89,9 @@ interface StatusEntry {
 
 /**
  * The entries of `git status --porcelain=v2 -z`, a rename's original path included, with the
- * paths under Aletha's own cache dropped: an entry whose every path is there is left out, while a
- * rename into or out of the cache keeps its record and its other path (a tracked file deleted by
- * moving it into the cache still counts).
+ * paths `leftOut` names dropped: an entry whose every path is one is left out, while a rename into
+ * or out of the cache or a hook record keeps its record and its other path (a tracked file
+ * deleted by moving it into the cache still counts).
  */
 function statusEntries(status: Buffer): StatusEntry[] {
   const parts = records(status);
@@ -94,7 +107,7 @@ function statusEntries(status: Buffer): StatusEntry[] {
       lines.push(parts[index] ?? Buffer.alloc(0));
     }
     const named = [afterFields(record, fields), ...lines.slice(1)];
-    const paths = named.filter((path) => !path.subarray(0, OWN_CACHE.length).equals(OWN_CACHE));
+    const paths = named.filter((path) => !leftOut(path));
     if (paths.length > 0) entries.push({ records: lines, paths });
   }
   return entries;
@@ -140,8 +153,9 @@ function add(hash: Hash, ...parts: readonly (string | Buffer)[]): void {
  * The fingerprint of the work tree whose top level is `root`, as 64 hex characters: sha256 over
  * the branch (`git symbolic-ref HEAD`, `detached` without one), HEAD's oid (`unborn` before the
  * first commit), and, for every entry `git status --porcelain=v2 -z --untracked-files=all` lists,
- * its records and what the work tree holds at each path it names. Aletha's own cache is left
- * out. Throws when git fails or a listed file cannot be read.
+ * its records and what the work tree holds at each path it names. Aletha's own cache and the stop
+ * hook's records in a ticket's bundle are left out. Throws when git fails or a listed file cannot
+ * be read.
  */
 export function workTreeFingerprint(root: string, env: NodeJS.ProcessEnv = process.env): string {
   const clean = gitEnv(env);

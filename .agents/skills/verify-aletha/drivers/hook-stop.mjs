@@ -583,6 +583,7 @@ function driveRoundsFile(dir) {
   expectHook({ label: "claude: a green stop", args: green, dir, stdin, out: "" });
   writeFileSync(join(dir, ".aletha/.cache/blocked-7"), "");
   expectHook({ label: "claude: a stop with the blocked marker", args: red, dir, stdin, out: "" });
+  if (!existsSync(join(dir, ROUNDS))) throw new DriveFailure(`${ROUNDS}: no file was written`);
   const text = readFileSync(join(dir, ROUNDS), "utf8");
   console.log(
     `## each gated stop is a line of the bundle's rounds.jsonl\n$ cat ${ROUNDS}\n${text}`,

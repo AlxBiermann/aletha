@@ -142,8 +142,10 @@ status: verified
   `git status --porcelain=v2 -z --untracked-files=all` and what the work tree holds at every path
   it names (absent, a symlink's target, a file's executable bit and content hash, or `other` for a
   directory). Left out: git-ignored files, `.aletha/.cache/` (its paths dropped from the status in
-  code, not by a pathspec; a rename into it still counts as the deletion of its original) and
-  edits inside an untracked nested repository or a submodule. git runs without
+  code, not by a pathspec; a rename into it still counts as the deletion of its original), the
+  stop hook's `.aletha/evidence/<N>/usage.jsonl` and `rounds.jsonl` (dropped the same way, #865;
+  any other bundle file counts) and edits inside an untracked nested repository or a submodule.
+  git runs without
   `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_*_PATHSPECS` and kin (`gitEnv` in
   `packages/core/src/git-env.ts`, which `aletha ratchet check --base` uses too). Exit 0 with empty
   stdout every time; no session id (`hook start: stdin names no session_id; nothing recorded`), no
@@ -162,7 +164,8 @@ status: verified
   `hook stop: this session changed nothing in the work tree since it started, so the gate of #<N> is left to the session working on it; the stop goes through.`:
   the gate does not run, the loop guard's state is neither saved nor removed (it may be the
   working session's), and no usage line or round is recorded for ticket N. The fingerprint is
-  taken before anything is recorded, since the usage and rounds files are in the work tree. No
+  taken before anything is recorded and leaves the usage and rounds files out, so another
+  session's judged stop in between does not gate this one. No
   session id, no record, an
   invalid record or another id's, any difference in the fingerprint (whoever made it), and a
   fingerprint that cannot be taken (git fails, a listed file cannot be read) are gated as before.
