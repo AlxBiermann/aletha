@@ -36,7 +36,7 @@ none
   `--admit-new-rules-if-changed` takes in only new rules, and `ratchet check --base` refuses every
   count above `origin/main`'s baseline, so writing the counts into the baseline in the same change
   does not help. That change stays red until those findings are fixed in it, or the owner merges
-  it past the red row.
+  it past the red row. Ticket #913 covers this upgrade path.
 - The written `exclude` replaces ruff's default list. A later ruff that adds a folder to its
   default does not skip it here, so files there are counted (never hidden).
 - Ruff's own default folders `_build` and `buck-out` stay skipped at any depth, as before.
