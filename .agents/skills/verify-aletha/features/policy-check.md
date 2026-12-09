@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
-last_verified: 2026-12-04
+last_verified: 2026-12-09
 status: verified
 ---
 
