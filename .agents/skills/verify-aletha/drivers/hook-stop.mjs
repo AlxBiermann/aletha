@@ -568,6 +568,40 @@ function driveUsage(dir) {
   expectUsage(dir, 1, "the same totals add no line");
 }
 
+/** The rounds file of issue 7 in the ticket's bundle (#865). */
+const ROUNDS = ".aletha/evidence/7/rounds.jsonl";
+
+/**
+ * #865: a red and a green stop on the ticket branch each append their line to the bundle's
+ * `rounds.jsonl`, the red one naming `always-red`; a stop with the blocked marker adds none.
+ */
+function driveRoundsFile(dir) {
+  const stdin = '{"session_id":"s-rounds","stop_hook_active":false}';
+  const red = ["--harness", "claude", "--config", "red.json"];
+  expectHook({ label: "claude: a red stop", args: red, dir, stdin, out: claudeBlock(RED_REASON) });
+  const green = ["--harness", "claude", "--config", "green.json"];
+  expectHook({ label: "claude: a green stop", args: green, dir, stdin, out: "" });
+  writeFileSync(join(dir, ".aletha/.cache/blocked-7"), "");
+  expectHook({ label: "claude: a stop with the blocked marker", args: red, dir, stdin, out: "" });
+  if (!existsSync(join(dir, ROUNDS))) throw new DriveFailure(`${ROUNDS}: no file was written`);
+  const text = readFileSync(join(dir, ROUNDS), "utf8");
+  console.log(
+    `## each gated stop is a line of the bundle's rounds.jsonl\n$ cat ${ROUNDS}\n${text}`,
+  );
+  const lines = text
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const { source, session, verdict, red: checks } = JSON.parse(line);
+      return `${source} ${session} ${verdict} [${checks.join(",")}]`;
+    });
+  const expected = ["stop s-rounds red [always-red]", "stop s-rounds green []"];
+  if (JSON.stringify(lines) !== JSON.stringify(expected)) {
+    throw new DriveFailure(`rounds.jsonl: expected ${expected.join("; ")}`);
+  }
+  console.log("ok\n");
+}
+
 const SESSIONS = ".aletha/.cache/sessions";
 
 /**
@@ -715,7 +749,8 @@ function driveUntouched(dir) {
 export default function drive() {
   const steps = [driveHarnesses, driveRelease, driveRounds, driveAllow, driveFailures, driveNext];
   const more = [driveHandoff, driveCursor, driveCodex, driveSkip, driveBudget, driveUsage];
-  for (const step of [...steps, ...more, driveStart, driveUntouched]) {
+  const last = [driveRoundsFile, driveStart, driveUntouched];
+  for (const step of [...steps, ...more, ...last]) {
     withFixtures([REPO], (dir) => {
       ticketRepo(dir);
       step(dir);

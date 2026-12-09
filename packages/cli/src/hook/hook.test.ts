@@ -79,8 +79,9 @@ function repo(branch = "bot/7-probe"): string {
 }
 
 const RED_REPORT = "✖ x\n\n✖ x\nfailed\n\ngate: RED (x)";
-const red: GateRunner = () => Promise.resolve({ report: RED_REPORT, green: false });
-const green: GateRunner = () => Promise.resolve({ report: "✔ x\n\ngate: GREEN", green: true });
+const red: GateRunner = () => Promise.resolve({ report: RED_REPORT, green: false, red: ["x"] });
+const green: GateRunner = () =>
+  Promise.resolve({ report: "✔ x\n\ngate: GREEN", green: true, red: [] });
 const unreachable: GateRunner = () => Promise.reject(new Error("the gate must not run"));
 
 type Extra = Partial<Omit<StopHookOptions, "stdin" | "cwd" | "env">>;
@@ -261,7 +262,8 @@ describe("hook stop: the case table", () => {
 
   it("a cut-off stop uses no round: the next red stop continues the count", SLOW, async () => {
     const report = "✔ a\n✖ b\n\n✖ b\ntimed out after the gate's budget of 9 s\n\ngate: RED (b)";
-    const cutOff: GateRunner = () => Promise.resolve({ report, green: false, outOfBudget: ["b"] });
+    const cutOff: GateRunner = () =>
+      Promise.resolve({ report, green: false, red: ["b"], outOfBudget: ["b"] });
     const dir = repo();
     await stop(dir, FRESH, red);
     expect((await stop(dir, ACTIVE, cutOff)).stderr).toBe(
@@ -278,7 +280,8 @@ describe("hook stop: the case table", () => {
     SLOW,
     async () => {
       const report = "✖ x\n✖ y\n\n✖ x\nfailed\n\n✖ y\nnot run: the gate's budget of 9 s was spent";
-      const redAndCut: GateRunner = () => Promise.resolve({ report, green: false });
+      const redAndCut: GateRunner = () =>
+        Promise.resolve({ report, green: false, red: ["x", "y"] });
       const { reason, stderr } = await stop(repo(), FRESH, redAndCut);
       expect(reason).toBe(`${report}\n\n${ticketNext(7)}`);
       expect(stderr).toBe("");
@@ -329,7 +332,11 @@ describe("hook stop: the case table", () => {
     const long =
       (tail: string): GateRunner =>
       () =>
-        Promise.resolve({ report: [...lines(tail), "gate: RED (x)"].join("\n"), green: false });
+        Promise.resolve({
+          report: [...lines(tail), "gate: RED (x)"].join("\n"),
+          green: false,
+          red: ["x"],
+        });
     const { reason } = await stop(dir, FRESH, long("a"));
     const shown = (reason ?? "").split("\n\n")[0]?.split("\n") ?? [];
     expect(shown).toHaveLength(60);
@@ -614,7 +621,11 @@ describe("hook stop: stop.next", () => {
       const config = redWithStop(dir, "long.json", { next: text });
       const lines = Array.from({ length: 99 }, (_, i) => `l${String(i)}`);
       const long: GateRunner = () =>
-        Promise.resolve({ report: [...lines, "gate: RED (x)"].join("\n"), green: false });
+        Promise.resolve({
+          report: [...lines, "gate: RED (x)"].join("\n"),
+          green: false,
+          red: ["x"],
+        });
       const shown = ((await stop(dir, FRESH, long, { config })).reason ?? "").split("\n");
       expect(shown).toHaveLength(62);
       expect(shown.slice(57, 62)).toEqual([

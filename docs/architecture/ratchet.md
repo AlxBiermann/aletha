@@ -205,5 +205,6 @@
     `check --files` refuses `--sarif`, because a log lists only the files with results and an
     unanalysed file would pass as clean; a per-edit row for SARIF tools comes with the stack
     packs. `aletha init`'s planner runs SARIF steps in its `ratchet` and `ratchet-exec` rows
-    (#799, [init-gate.md](init-gate.md#sarif-steps)); the CLI passes none until the first stack's
-    lint preset (#683).
+    (#799, [init-gate.md](init-gate.md#sarif-steps)); the CLI passes the steps of the detected
+    build tools' lint presets, ruff on a uv, Poetry or pip root
+    ([init-gate.md](init-gate.md#lint-presets-of-the-build-tools)).
