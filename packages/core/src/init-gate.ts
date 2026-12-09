@@ -58,6 +58,7 @@ const IGNORED = [
   ".angular",
   ".nuxt",
   ".output",
+  ".vinxi",
   "coverage",
 ];
 
