@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 911,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "20 runs of rerun-cases.test.ts pass while git's detached auto maintenance holds .git/objects/maintenance.lock 0 to 90 ms after each command returned",
+      "command": "d=$(mktemp -d)\ntrap 'rm -rf \"$d\"' EXIT\nmkdir \"$d/bin\"\n# A git first on PATH: every commit and merge starts `git maintenance run --auto --detach`, whose\n# detached process holds .git/objects/maintenance.lock for 0 to 90 ms after the command returned\n# (a background task due every time, and a pre-auto-gc hook that waits, then skips the work), as a\n# busy runner does. The hook runs there with git 2.56 (CI); older gits run no hook and release at once.\ncat > \"$d/bin/git\" <<WRAP\n#!/bin/sh\nexec \"$(command -v git)\" -c maintenance.gc.enabled=false -c maintenance.commit-graph.enabled=true -c maintenance.commit-graph.auto=-1 -c hook.held.event=pre-auto-gc -c 'hook.held.command=bash -c \"sleep 0.0\\$((RANDOM % 10))\"; exit 1' \"\\$@\"\nWRAP\nchmod +x \"$d/bin/git\"\nfor i in $(seq 1 20); do\n  PATH=\"$d/bin:$PATH\" pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/rerun-cases.test.ts > \"$d/run.log\" 2>&1 || { cat \"$d/run.log\"; echo \"run $i failed\"; exit 1; }\ndone\ngrep -E \"Tests +[0-9]+ passed\" \"$d/run.log\"\necho \"20 of 20 runs green\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed[\\s\\S]*20 of 20 runs green",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/911/P1.txt",
+      "sourceHash": "feefdbdbd787b6056b4760c39f0576f319a81315602c12ef9fe338617dcf4383",
+      "changeHash": "13b20b05503001474b24e46c88455825d0fd7c0d31f7f1e4012ad93a7ef84f3a"
+    },
+    {
+      "id": "P2",
+      "claim": "rerun-cases.test.ts passes by path",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/rerun-cases.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/911/P2.txt",
+      "sourceHash": "feefdbdbd787b6056b4760c39f0576f319a81315602c12ef9fe338617dcf4383",
+      "changeHash": "13b20b05503001474b24e46c88455825d0fd7c0d31f7f1e4012ad93a7ef84f3a"
+    }
+  ]
+}
