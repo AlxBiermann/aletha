@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 873,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The receipt and bundle schemas refuse unknown fields, another schema and malformed formats, and accept the spec's example",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/delos-receipt.test.ts -t \"receipt schema|bundle schema\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/873/P1.txt",
+      "sourceHash": "de5b0e8e002ce439e3f49e35882ea6cda791ae1826769ef6014f7e93e0672d91",
+      "changeHash": "be01710db6cfd126ef8a32964241c2e721a418bc444faf487d36b3db6c68b97f"
+    },
+    {
+      "id": "P2",
+      "claim": "The canonical form sorts keys at every depth, keeps array order, is the spec's vector, and drops signature.value from the signed text only",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/delos-receipt.test.ts -t \"canonical\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/873/P2.txt",
+      "sourceHash": "de5b0e8e002ce439e3f49e35882ea6cda791ae1826769ef6014f7e93e0672d91",
+      "changeHash": "be01710db6cfd126ef8a32964241c2e721a418bc444faf487d36b3db6c68b97f"
+    },
+    {
+      "id": "P3",
+      "claim": "checkReceipt reports the first broken rule in the spec's order",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/delos-receipt.test.ts -t \"checkReceipt\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/873/P3.txt",
+      "sourceHash": "de5b0e8e002ce439e3f49e35882ea6cda791ae1826769ef6014f7e93e0672d91",
+      "changeHash": "be01710db6cfd126ef8a32964241c2e721a418bc444faf487d36b3db6c68b97f"
+    },
+    {
+      "id": "P4",
+      "claim": "receiptReport lines name the rule, what broke and its fix, stay one line, and match the spec's green example",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/delos-receipt.test.ts -t \"receiptReport\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/873/P4.txt",
+      "sourceHash": "de5b0e8e002ce439e3f49e35882ea6cda791ae1826769ef6014f7e93e0672d91",
+      "changeHash": "be01710db6cfd126ef8a32964241c2e721a418bc444faf487d36b3db6c68b97f"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/873/P5.txt",
+      "sourceHash": "de5b0e8e002ce439e3f49e35882ea6cda791ae1826769ef6014f7e93e0672d91",
+      "changeHash": "be01710db6cfd126ef8a32964241c2e721a418bc444faf487d36b3db6c68b97f"
+    }
+  ]
+}
