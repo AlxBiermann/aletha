@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 927,
+  "reviewer": "omp fresh session (omp -p), round 3 (merge of origin/main)",
+  "changedHash": "85f9f056ca1f56e0e3f57f8306a93a26c9a531a3eeb41544dfba49e918c2aa2c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-aletha/features/local.md",
+      "line": 4,
+      "summary": "The diff changes packages/cli/src/local/index.ts (the re-export line), which local.md covers, but leaves local.md untouched, so gate:map-drift fails and the static gate is red; drive local, bump its last_verified, note the new exports, and list local.md in the summary's out-of-Scope deviation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/drivers/verify-new.mjs",
+      "line": 218,
+      "summary": "The docstring of driveLocalFolder says verify install lands next to it, but the case never runs verify install; add an install step asserting the absolute installed: line and an empty git status, or correct the comment.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-aletha/features/skills-lint.md",
+      "line": 296,
+      "summary": "skills-lint.md, verify-drive.md and the summary claim that a relative ALETHA_HOME is refused, but only verify new has a test for it; add rejecting cases for skills lint and verify list|doctor.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/verify-drive.mjs",
+      "line": 65,
+      "summary": "The new local cases print absolute temp paths into the drive transcript; print a <home> placeholder for the home folder and replace it in the echoed output.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/skills/state-root.ts",
+      "line": null,
+      "summary": "localSkillsRoot runs git twice (workTreeTop, then stateRoot via localFolder); export one helper from cli/src/local that returns the top and the local folder from a single git rev-parse.",
+      "resolution": "wontfix: one extra git rev-parse per command; a single-call helper belongs in cli/src/local, outside this ticket's Scope"
+    }
+  ]
+}

@@ -17,7 +17,7 @@ covers:
   - "packages/cli/src/verify-skill/target*"
   - "packages/core/src/verify-skill*"
   - "fixtures/verify-skill/**"
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 status: verified
 ---
 
@@ -43,6 +43,12 @@ status: verified
   or several are refused) and `--root <dir>` (default: the working directory) and refuse a skill
   with `aletha verify lint` findings (a protected name such as `.tool-versions`, #714, or
   `uv.toml`, #730, among them).
+  Local mode (#927): without `--skill` and `--root`, in a work tree whose state root is its local
+  folder (`docs/architecture/local-mode.md`), the default is the local folder's only
+  `.agents/skills/verify-*/` folder, named by its absolute path in a refusal; the app still runs
+  in the working directory, and `drive --record` writes the record next to the map in the local
+  folder. A relative `ALETHA_HOME` there is refused with its line. With `--skill` or `--root`, and
+  in a work tree that holds `.aletha/policy.json`, nothing changed.
   `doctor` and `drive` take `--timeout <seconds>` (default
   300): past it the run's processes are killed and it fails with `✖ timeout: no verdict after <s> s`.
 - The verdict is the runner's: every `ctx.fail`, failed `expect` of `ctx.aletha`/`ctx.run` and
@@ -103,7 +109,12 @@ each `drive web` call.
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs verify-drive`. It asserts the exact
 output of `doctor` and `list` on the fixture skill, the refusals of an unknown feature and of a
 root without a skill, an `app.mjs` without `launch`, and a doctor failure that stops the run
-before `launch` (a copy whose `launch` would write a marker file). It drives `counter` through a
+before `launch` (a copy whose `launch` would write a marker file). In local mode (#927) it puts a
+copy of `verify-ok` into the local folder of a temp git repository of the fixture app (a policy
+under a temp `ALETHA_HOME`, made by hand) and, from the repository without `--skill` or `--root`,
+asserts `verify doctor ok: verify-ok (1 feature(s))`, `counter\tdraft`, a recorded drive to a
+pass through the real browser, the record `features/counter.run.json` in the local folder,
+`counter\tverified`, and no `.agents` folder in the work tree. It drives `counter` through a
 real browser to a pass (`button "Count: 1"` in the transcript, the ok line last) and against the
 broken page to a failure in the step `counter`, checking after each that `playwright cli list`
 (this checkout's sessions only, not `--all`) shows no session of the name the run's transcript

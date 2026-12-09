@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readBundle } from "./bundle.ts";
 import { branchChangeKey } from "./change-key.ts";
 import { sourceHash } from "./repo.ts";
 
@@ -72,4 +73,54 @@ describe("unkeyed roots", () => {
       expect(after.source).not.toBe(before.source);
     },
   );
+});
+
+describe("stray entries under .delos/receipts/", () => {
+  const HOLDS =
+    ".delos/receipts/ holds only the Delos receipts <N>.json and <N>.bundle.json, each a regular file";
+
+  /** The message `readBundle` refuses the tree with, or "" when it reads. */
+  function refusal(): string {
+    try {
+      readBundle(root, 1);
+      return "";
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  it("stray: accepts the receipt pairs Delos writes", () => {
+    write(".delos/receipts/1.json", "{}\n");
+    write(".delos/receipts/1.bundle.json", "{}\n");
+    write(".delos/receipts/27.json", "{}\n");
+    expect(refusal()).toBe("");
+    expect(readBundle(root, 1)).toBeNull();
+  });
+
+  it("stray: refuses a file, a dotfile, a directory with a receipt name and a symlink by name", () => {
+    write(".delos/receipts/1.json", "{}\n");
+    write(".delos/receipts/evil.mjs", "export default 1;\n");
+    write(".delos/receipts/.DS_Store", "");
+    write(".delos/receipts/2.json/x", "{}\n");
+    symlinkSync("../../src/a.ts", join(root, ".delos/receipts/3.bundle.json"));
+    expect(refusal()).toBe(
+      [
+        "the evidence bundle is invalid:",
+        `  .delos/receipts/.DS_Store: unexpected file; ${HOLDS}. Fix: remove it: rm .delos/receipts/.DS_Store`,
+        `  .delos/receipts/2.json: unexpected directory; ${HOLDS}. Fix: remove it: rm -r .delos/receipts/2.json`,
+        `  .delos/receipts/3.bundle.json: unexpected entry; ${HOLDS}. Fix: remove it: rm .delos/receipts/3.bundle.json`,
+        `  .delos/receipts/evil.mjs: unexpected file; ${HOLDS}. Fix: remove it: rm .delos/receipts/evil.mjs`,
+        "fix or remove the named entries, then capture again",
+      ].join("\n"),
+    );
+  });
+
+  it("stray: refuses .delos/receipts as a symlink to a directory", () => {
+    write("elsewhere/1.json", "{}\n");
+    mkdirSync(join(root, ".delos"));
+    symlinkSync("../elsewhere", join(root, ".delos/receipts"));
+    expect(refusal()).toContain(
+      `  .delos/receipts: no directory; ${HOLDS}. Fix: remove it: rm .delos/receipts\n`,
+    );
+  });
 });

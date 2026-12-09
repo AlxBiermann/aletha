@@ -3,14 +3,37 @@
 // runs asynchronously so this process can answer the browser's requests. The attach part starts
 // its own headless Chromium through the `playwright` package of the root install: the stand-in
 // for an app Aletha did not start.
-import { spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync, rmdirSync, watch } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  rmdirSync,
+  watch,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, normalize } from "node:path";
 import { chromium } from "playwright";
-import { BIN, DriveFailure, ENV, ROOT, copyFixture, makeTempDir } from "../scripts/drive.mjs";
+import {
+  BIN,
+  DriveFailure,
+  ENV,
+  FIXTURES,
+  ROOT,
+  copyFixture,
+  git,
+  initRepo,
+  makeTempDir,
+} from "../scripts/drive.mjs";
 
-export const fixtures = ["drive/web/index.html"];
+const POLICY = "policy/valid/.aletha/policy.json";
+
+export const fixtures = ["drive/web/index.html", POLICY];
 
 /** A session of this run only; printed as `<session>`. */
 const SESSION = `drive-web-${process.pid}`;
@@ -48,10 +71,10 @@ function serve(dir) {
   });
 }
 
-/** Runs `command args` in ROOT without blocking the server; resolves to `{ code, out }`. */
-function run(command, args, env) {
+/** Runs `command args` in `cwd` without blocking the server; resolves to `{ code, out }`. */
+function run(command, args, env, cwd = ROOT) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd: ROOT, env });
+    const child = spawn(command, args, { cwd, env });
     let out = "";
     let err = "";
     child.stdout.on("data", (chunk) => (out += chunk));
@@ -105,15 +128,23 @@ function problemsOf({ code, out }, { exit, includes, oneLine }, origin) {
 }
 
 /**
- * Runs `aletha drive web <args> --session <session>`, prints the stable transcript and asserts
- * the exit code, the lines in `includes`, and with `oneLine` that the output is one line without a
- * stack frame. Returns the raw output.
+ * Runs `aletha drive web <args> --session <session>` in `cwd` (default: the repo root), prints the
+ * stable transcript and asserts the exit code, the lines in `includes`, and with `oneLine` that the
+ * output is one line without a stack frame. Returns the raw output.
  */
-async function step(origin, { label, args, exit = 0, includes = [], oneLine = false, env = {} }) {
+async function step(
+  origin,
+  { label, args, exit = 0, includes = [], oneLine = false, env = {}, cwd = ROOT },
+) {
   const argv = ["drive", "web", ...args, "--session", SESSION];
-  const result = await run(process.execPath, [BIN, ...argv], { ...DRIVE_ENV, ...env });
-  const shownEnv = Object.keys(env).map((key) => `${key}=<empty temp dir> `);
+  const result = await run(process.execPath, [BIN, ...argv], { ...DRIVE_ENV, ...env }, cwd);
+  const shownValue = (value) => {
+    const shown = stable(value, origin);
+    return shown === value ? "<empty temp dir>" : shown;
+  };
+  const shownEnv = Object.entries(env).map(([key, value]) => `${key}=${shownValue(value)} `);
   console.log(`## ${label}`);
+  if (cwd !== ROOT) console.log(stable(`(in ${cwd})`, origin));
   const shown = argv.map((arg) => (/\s/.test(arg) ? JSON.stringify(arg) : arg));
   console.log(stable(`$ ${shownEnv.join("")}aletha ${shown.join(" ")}`, origin));
   const { code, out } = result;
@@ -843,6 +874,75 @@ async function driveAttach(origin) {
   });
 }
 
+/** The repository's `git status --porcelain`; a non-empty one fails the drive. */
+function expectClean(tree) {
+  const result = spawnSync("git", ["status", "--porcelain"], {
+    cwd: tree,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (result.status !== 0 || result.stdout !== "") {
+    throw new DriveFailure(
+      `git status --porcelain is not empty in the repository: ${result.stdout}`,
+    );
+  }
+  console.log("git status --porcelain in <repo>: empty\n");
+}
+
+/**
+ * Local mode: from a repository without Aletha files whose local folder holds a policy, the
+ * screenshot lands in the local folder under the same relative path, and the repository stays
+ * clean.
+ */
+async function driveLocalFolder(origin) {
+  const tree = join(makeTempDir(), "app");
+  mkdirSync(tree);
+  writeFileSync(join(tree, "README.md"), "# app\n");
+  initRepo(tree, []);
+  git(["add", "-A"], tree);
+  git(["commit", "-q", "-m", "base"], tree);
+  const home = join(makeTempDir(), "home");
+  const key = createHash("sha256")
+    .update(realpathSync(join(tree, ".git")))
+    .digest("hex")
+    .slice(0, 8);
+  const folder = join(home, `app-${key}`);
+  mkdirSync(join(folder, ".aletha"), { recursive: true });
+  copyFileSync(join(FIXTURES, POLICY), join(folder, ".aletha/policy.json"));
+  standIns.push([folder, "<local folder>"], [home, "<home>"], [tree, "<repo>"]);
+  const local = { cwd: tree, env: { ALETHA_HOME: home } };
+  try {
+    await step(origin, {
+      ...local,
+      label: "open from a repository without Aletha files, its local folder set up",
+      args: ["open", `${origin}/`],
+      includes: ["opened: <origin>/ (session <session>)"],
+    });
+    await step(origin, {
+      ...local,
+      label: "screenshot prints the path relative to the local folder",
+      args: ["screenshot"],
+      includes: ["artifact: screenshot .aletha/.cache/drive/<session>/screenshot-1.png\n"],
+    });
+  } finally {
+    await run(
+      process.execPath,
+      [BIN, "drive", "web", "close", "--session", SESSION],
+      { ...DRIVE_ENV, ...local.env },
+      tree,
+    );
+  }
+  const file = join(folder, ".aletha/.cache/drive", SESSION, "screenshot-1.png");
+  const png = readFileSync(file).subarray(0, 4).toString("hex");
+  if (png !== PNG_SIGNATURE) throw new DriveFailure(`screenshot is no PNG (starts with ${png})`);
+  console.log(
+    `<local folder>/.aletha/.cache/drive/<session>/screenshot-1.png starts with ${png}: PNG`,
+  );
+  if (existsSync(join(tree, ".aletha"))) throw new DriveFailure("the drive wrote <repo>/.aletha");
+  console.log("<repo>/.aletha does not exist");
+  expectClean(tree);
+}
+
 export default async function drive() {
   const { server, origin } = await serve(copyFixture("drive/web"));
   try {
@@ -858,6 +958,7 @@ export default async function drive() {
     await driveMetrics(origin);
     await driveCloseWhileRecording(origin);
     await driveAttach(origin);
+    await driveLocalFolder(origin);
   } finally {
     await run(process.execPath, [BIN, "drive", "web", "close", "--session", SESSION], DRIVE_ENV);
     server.closeAllConnections();

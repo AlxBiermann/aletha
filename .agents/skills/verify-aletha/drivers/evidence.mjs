@@ -4,6 +4,7 @@ import {
   appendFileSync,
   cpSync,
   existsSync,
+  mkdirSync,
   readFileSync,
   readdirSync,
   rmSync,
@@ -220,6 +221,30 @@ function driveEvidenceStale(repo) {
   });
   expectCheck(repo, "check passes again", 0, ["evidence ok: 3 run(s) of #1"]);
   expectStage0Accepts(repo, 1);
+}
+
+/**
+ * The roots no key covers hold only what their writers put there (#915): a stray file at
+ * `.aletha/evidence/` and one under `.delos/receipts/` are refused by name with the command that
+ * removes them; a receipt pair is accepted and leaves the record current.
+ */
+function driveEvidenceStrays(repo) {
+  mkdirSync(join(repo, ".delos/receipts"), { recursive: true });
+  for (const name of ["1.json", "1.bundle.json"]) {
+    writeFileSync(join(repo, ".delos/receipts", name), "{}\n");
+  }
+  expectCheck(repo, "check accepts a Delos receipt pair, unkeyed", 0, [
+    "evidence ok: 3 run(s) of #1",
+  ]);
+  writeFileSync(join(repo, ".aletha/evidence/evil.mjs"), "export default 1;\n");
+  writeFileSync(join(repo, ".delos/receipts/evil.mjs"), "export default 1;\n");
+  expectCheck(repo, "check refuses a stray file at either unkeyed root", 1, [
+    ".aletha/evidence/evil.mjs: unexpected file; .aletha/evidence/ holds only the ticket folders <N>/, each a directory. Fix: remove it: rm .aletha/evidence/evil.mjs",
+    ".delos/receipts/evil.mjs: unexpected file; .delos/receipts/ holds only the Delos receipts <N>.json and <N>.bundle.json, each a regular file. Fix: remove it: rm .delos/receipts/evil.mjs",
+  ]);
+  rmSync(join(repo, ".aletha/evidence/evil.mjs"));
+  rmSync(join(repo, ".delos"), { recursive: true });
+  expectCheck(repo, "check passes once the strays are gone", 0, ["evidence ok: 3 run(s) of #1"]);
 }
 
 const NOTES = "src/notes.txt";
@@ -510,8 +535,8 @@ const EVIDENCE_FOLDER_REFUSAL =
  * A proof that prints `screenshot-1.png` is refused; so is one that prints a path inside the
  * evidence folder in mixed case (`./.Aletha/Evidence/1/home.png`, normalised first; refused
  * before the file is looked for, so it need not exist), and one whose path reaches the folder
- * through a symlinked directory (`media/ev` → `../.aletha/evidence/media`, outside any bundle
- * folder); each leaves `evidence.json` as it was.
+ * through a symlinked directory (`media/ev` → `../.aletha/evidence/2`, another ticket's folder,
+ * so the root and the bundle of issue 1 stay valid); each leaves `evidence.json` as it was.
  */
 function expectArtifactRefusals(repo) {
   expectArtifactsRefused(repo, {
@@ -532,7 +557,7 @@ function expectArtifactRefusals(repo) {
     id: "P5",
     claim: "prints a path that reaches the evidence folder through a symlink",
     command:
-      "mkdir -p .aletha/evidence/media && printf x > .aletha/evidence/media/home.png && ln -sfn ../.aletha/evidence/media media/ev && echo 'artifact: screenshot media/ev/home.png'",
+      "mkdir -p .aletha/evidence/2 && printf x > .aletha/evidence/2/home.png && ln -sfn ../.aletha/evidence/2 media/ev && echo 'artifact: screenshot media/ev/home.png'",
     label: "artifacts refuses a path that resolves into the evidence folder through a symlink",
     refusal: `P5 prints screenshot media/ev/home.png, which resolves through a symbolic link inside ${EVIDENCE_FOLDER_REFUSAL}`,
   });
@@ -726,6 +751,7 @@ function driveCopies() {
     ]);
     driveEvidenceCapture(repo);
     driveEvidenceStale(repo);
+    driveEvidenceStrays(repo);
     driveEvidenceMerges(repo, `${prefix}1-probe`);
     driveEvidenceRewrites(repo);
     driveEvidenceOverlap(repo);
