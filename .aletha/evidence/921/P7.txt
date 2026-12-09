@@ -1,0 +1,1033 @@
+## the fixture's branchPrefix is bot/, this repo's agent/
+
+## check on a ticket branch without a record is red
+$ aletha evidence check   (cwd: temp copy)
+.aletha/evidence/1/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>
+exit 1
+ok
+
+## run records a passing run and its transcript
+$ aletha evidence run P1 true succeeds -- true   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+exit 0
+ok
+
+## --expect-exit 1 on a failing command records a passing run
+$ aletha evidence run P2 false fails --expect-exit 1 -- false   (cwd: temp copy)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+exit 0
+ok
+
+## an output assertion that does not match fails the run
+$ aletha evidence run P3 greets --expect-output ^bye$ -- echo hello   (cwd: temp copy)
+✖ P3 output does not match /^bye$/ → .aletha/evidence/1/P3.txt
+hello
+exit 1
+ok
+
+## check names the record, the failed run and its capture
+$ aletha evidence check   (cwd: temp copy)
+.aletha/evidence/1/evidence.json: P3: output does not match /^bye$/; capture it again: aletha evidence run P3 "<claim>" -- <command>
+exit 1
+ok
+
+## capturing the same id again replaces the run
+$ aletha evidence run P3 greets --expect-output ^hello$ -- echo hello   (cwd: temp copy)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 = changeHash of every run
+ok
+
+## rerun --check passes on unchanged sources
+$ aletha evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+exit 0
+ok
+
+## check passes: every run passed and is current
+$ aletha evidence check   (cwd: temp copy)
+evidence ok: 3 run(s) of #1
+exit 0
+ok
+
+## summary lists every run
+$ aletha evidence summary   (cwd: temp copy)
+| id | claim | command | result |
+| --- | --- | --- | --- |
+| P1 | true succeeds | `true` | ✔ exit 0 |
+| P2 | false fails | `false` | ✔ exit 1 |
+| P3 | greets | `echo hello` | ✔ exit 0, output matches `/^hello$/` |
+
+<details><summary><code>P1</code> transcript</summary>
+
+```text
+(no output)
+```
+
+</details>
+
+<details><summary><code>P2</code> transcript</summary>
+
+```text
+(no output)
+```
+
+</details>
+
+<details><summary><code>P3</code> transcript</summary>
+
+```text
+hello
+```
+
+</details>
+exit 0
+ok
+
+## rerun --check after the branch changes a file reports every run as stale
+$ aletha evidence rerun --check   (cwd: temp copy)
+stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P2, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P3, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+evidence: 3 run(s) stale; capture again: aletha evidence rerun
+exit 1
+ok
+
+## check reports every run as stale, without running a proof
+$ aletha evidence check   (cwd: temp copy)
+.aletha/evidence/1/evidence.json: P1: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: aletha evidence rerun
+.aletha/evidence/1/evidence.json: P2: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: aletha evidence rerun
+.aletha/evidence/1/evidence.json: P3: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: aletha evidence rerun
+exit 1
+ok
+
+## rerun captures again on the current sources, naming the reason
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: the branch's change differs)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript rewritten: the branch's change differs)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript rewritten: the branch's change differs)
+exit 0
+ok
+
+## rerun --check passes again
+$ aletha evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+exit 0
+ok
+
+## check passes again
+$ aletha evidence check   (cwd: temp copy)
+evidence ok: 3 run(s) of #1
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: cf2393df89b769ecd4b64c1bfad98907b6ff3e3dc737c9bcc0bbb57f66cbd0ef = changeHash of every run
+ok
+
+## rerun captures the branch's edit
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: the branch's change differs)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript rewritten: the branch's change differs)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript rewritten: the branch's change differs)
+exit 0
+ok
+
+## main edits line 2 of src/notes.txt; bot/1-probe merges origin/main
+
+## rerun --check stays green after a merge of main far from the branch's hunk
+$ aletha evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: 33e9f7dc551bf214df5ba9fec7795ff776cbf04ad57decb74f89cd9b37d69667 = changeHash of every run
+ok
+
+## rerun keeps every run after a merge of main far from the branch's hunk
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript kept)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript kept)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript kept)
+exit 0
+ok
+
+$ git status --porcelain -- .aletha/evidence
+(empty)
+ok
+
+## main edits line 12 of src/notes.txt; bot/1-probe merges origin/main
+
+## rerun --check reports every run stale after a merge of main next to the branch's hunk
+$ aletha evidence rerun --check   (cwd: temp copy)
+stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P2, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P3, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt
+evidence: 3 proofs pass, 0 fail
+evidence: 3 run(s) stale; capture again: aletha evidence rerun
+exit 1
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: 7bc7cb0d2f694c9efeee4ed3bb967c465813fe88003fa5c79b2e6e28d8c53964 ≠ changeHash of every run
+ok
+
+## rerun rewrites every run after a merge of main next to the branch's hunk
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: the branch's change differs)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript rewritten: the branch's change differs)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript rewritten: the branch's change differs)
+exit 0
+ok
+
+## rerun --refresh rewrites every run, also the current ones
+$ aletha evidence rerun --refresh   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: --refresh)
+✔ P2 exit 1 → .aletha/evidence/1/P2.txt (transcript rewritten: --refresh)
+✔ P3 exit 0, output matches /^hello$/ → .aletha/evidence/1/P3.txt (transcript rewritten: --refresh)
+exit 0
+ok
+
+## rerun --check --refresh is refused
+$ aletha evidence rerun --check --refresh   (cwd: temp copy)
+evidence rerun: --refresh rewrites transcripts and --check writes nothing; pass one
+usage:
+  aletha evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
+  aletha evidence rerun [--check | --refresh]
+  aletha evidence check
+  aletha evidence summary
+  aletha evidence artifacts <P-id>
+  aletha evidence page
+exit 1
+ok
+
+## two overlapping runs: P5 runs and writes while P4's proof runs
+$ aletha evidence run P4 … -- <waits for P5> & aletha evidence run P5 … -- true
+✔ P5 exit 0 → .aletha/evidence/1/P5.txt
+✔ P4 exit 0 → .aletha/evidence/1/P4.txt
+exit 0
+.aletha/evidence/1/evidence.json: P1,P2,P3,P4,P5
+.aletha/.cache/evidence/1: empty
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 5 run(s) valid
+tools/lib/change-key.mjs: 7bc7cb0d2f694c9efeee4ed3bb967c465813fe88003fa5c79b2e6e28d8c53964 = changeHash of every run
+ok
+
+## run off a ticket branch is refused with the policy's branch pattern and the next step
+$ aletha evidence run P1 true succeeds -- true   (cwd: temp copy)
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>
+exit 1
+ok
+
+## rerun --check off a ticket branch has nothing to re-run
+$ aletha evidence rerun --check   (cwd: temp copy)
+evidence: not on a ticket branch (bot/<N>-…), nothing to re-run
+exit 0
+ok
+
+## check off a ticket branch passes and says why
+$ aletha evidence check   (cwd: temp copy)
+evidence ok: branch "feature" is not bot/<N>-…
+exit 0
+ok
+
+## run on agent/1-probe is refused: the fixture's policy says bot/
+$ aletha evidence run P1 true succeeds -- true   (cwd: temp copy)
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>
+exit 1
+ok
+
+## rerun --check is refused when the policy has no branchPrefix
+$ aletha evidence rerun --check   (cwd: temp copy)
+evidence rerun: the ticket branch prefix (branchPrefix) comes from .aletha/policy.json, which cannot be used:
+  branchPrefix: Invalid input: expected string, received undefined
+fix the policy, then check it from the repo root: aletha policy check
+exit 1
+ok
+
+## a proof writes three media files and prints their artifact lines
+$ aletha evidence run P1 prints its media -- node media/demo.mjs   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+exit 0
+ok
+
+## artifacts registers the three files in transcript order
+$ aletha evidence artifacts P1   (cwd: temp copy)
+artifact: P1 screenshot .aletha/.cache/drive/demo/home.png
+artifact: P1 video .aletha/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P1 trace .aletha/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+evidence.json: P1 lists 3 artifact(s) after aletha evidence artifacts P1
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 1 run(s) valid
+tools/lib/change-key.mjs: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 = changeHash of every run
+ok
+
+tools/lib/evidence-bundle.mjs: reads P1's artifacts as written
+
+## Stage 0's rerun --refresh rewrites P1 and keeps its artifacts
+$ node tools/evidence.mjs rerun --refresh   (cwd: temp copy, tools/ copied from this repo)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript rewritten: --refresh)
+exit 0
+evidence.json: P1 lists 3 artifact(s) after node tools/evidence.mjs rerun --refresh
+ok
+
+## artifacts registers again on the bundle Stage 0 wrote
+$ aletha evidence artifacts P1   (cwd: temp copy)
+artifact: P1 screenshot .aletha/.cache/drive/demo/home.png
+artifact: P1 video .aletha/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P1 trace .aletha/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+evidence.json: P1 keeps the changeHash Stage 0 wrote
+
+## the product's rerun keeps the list
+$ aletha evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt (transcript kept)
+exit 0
+ok
+
+evidence.json: P1 lists 3 artifact(s) after aletha evidence rerun
+## a new run of P1 drops the list
+$ aletha evidence run P1 prints its media -- node media/demo.mjs   (cwd: temp copy)
+✔ P1 exit 0 → .aletha/evidence/1/P1.txt
+exit 0
+ok
+
+evidence.json: P1 lists 0 artifact(s) after aletha evidence run P1
+
+## a proof prints screenshot-1.png
+$ aletha evidence run P2 prints screenshot-1.png -- node media/demo.mjs --auto-numbered   (cwd: temp copy)
+✔ P2 exit 0 → .aletha/evidence/1/P2.txt
+exit 0
+ok
+
+## artifacts refuses the auto-numbered name
+$ aletha evidence artifacts P2   (cwd: temp copy)
+evidence artifacts: P2 prints screenshot .aletha/.cache/drive/demo/screenshot-1.png, an auto-numbered name whose number depends on what earlier drives left, so a clean CI re-run may write another name; give it a fixed name with --name (aletha drive web screenshot|video start|trace start --name <name>)
+exit 1
+ok
+
+evidence.json: unchanged by the refusal
+
+## a proof prints a path in the evidence folder
+$ aletha evidence run P4 prints a path in the evidence folder -- echo 'artifact: screenshot ./.Aletha/Evidence/1/home.png'   (cwd: temp copy)
+✔ P4 exit 0 → .aletha/evidence/1/P4.txt
+exit 0
+ok
+
+## artifacts refuses a path inside the evidence folder, in any case
+$ aletha evidence artifacts P4   (cwd: temp copy)
+evidence artifacts: P4 prints ./.Aletha/Evidence/1/home.png, inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder
+exit 1
+ok
+
+evidence.json: unchanged by the refusal
+
+## a proof prints a path that reaches the evidence folder through a symlink
+$ aletha evidence run P5 prints a path that reaches the evidence folder through a symlink -- mkdir -p .aletha/evidence/media && printf x > .aletha/evidence/media/home.png && ln -sfn ../.aletha/evidence/media media/ev && echo 'artifact: screenshot media/ev/home.png'   (cwd: temp copy)
+✔ P5 exit 0 → .aletha/evidence/1/P5.txt
+exit 0
+ok
+
+## artifacts refuses a path that resolves into the evidence folder through a symlink
+$ aletha evidence artifacts P5   (cwd: temp copy)
+evidence artifacts: P5 prints screenshot media/ev/home.png, which resolves through a symbolic link inside the evidence folder .aletha/evidence/, which holds only the record and its transcripts; let the proof write the file under .aletha/.cache/drive/ (the aletha drive web default) or another folder
+exit 1
+ok
+
+evidence.json: unchanged by the refusal
+
+## page without registered artifacts writes nothing
+$ aletha evidence page   (cwd: temp copy)
+page: none (no run registered artifacts)
+exit 0
+ok
+
+## a proof whose claim holds markup prints the media again
+$ aletha evidence run P3 shows <b>the</b> media -- node media/demo.mjs   (cwd: temp copy)
+✔ P3 exit 0 → .aletha/evidence/1/P3.txt
+exit 0
+ok
+
+## artifacts registers them for P3
+$ aletha evidence artifacts P3   (cwd: temp copy)
+artifact: P3 screenshot .aletha/.cache/drive/demo/home.png
+artifact: P3 video .aletha/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P3 trace .aletha/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+## page writes the page and prints its path
+$ aletha evidence page   (cwd: temp copy)
+page: .aletha/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+.aletha/.cache/evidence/1/evidence-1.html: 1 <video>, 1 <img>, 1 download link, chapters in order, CSP, claim escaped, no <script>, no http: or https:, 4 src/href all data:
+ok
+
+## a second build
+$ aletha evidence page   (cwd: temp copy)
+page: .aletha/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+$ cmp first.html .aletha/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+## with the registered PNG deleted, page is refused naming run and path
+$ aletha evidence page   (cwd: temp copy)
+evidence page: P3 screenshot .aletha/.cache/drive/demo/home.png does not exist; re-run the proof (node tools/evidence.mjs rerun), which must write the same path, then build the page again
+exit 1
+ok
+
+.aletha/.cache/evidence/1/evidence-1.html: removed by the refused build
+
+drive evidence: ok
+## prints the CODEOWNERS file the policy implies
+$ aletha gate codeowners --policy policy.json   (cwd: temp copy)
+# Generated from .aletha/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.
+# Regenerate: aletha gate codeowners > .github/CODEOWNERS
+# Everything is owned, agentPaths are not, protectedPaths are again: the last match wins.
+* @example-owner
+/packages/**
+/docs/**
+/.agents/skills/**
+/README.md
+**/*.md
+/.github/** @example-owner
+/tools/** @example-owner
+**/tsconfig*.json @example-owner
+/.prettierrc* @example-owner
+/AGENTS.md @example-owner
+/.agents/skills/*/SKILL.md @example-owner
+**/scripts/** @example-owner
+/P?.txt @example-owner
+/**.txt @example-owner
+exit 0
+ok
+
+## --check outside a git work tree cannot list the files and refuses
+$ aletha gate codeowners --check CODEOWNERS   (cwd: temp copy)
+codeowners: cannot list the tree's files (fatal: not a git repository (or any of the parent directories): .git); run it in the repository
+exit 1
+ok
+
+## --check without --policy reads .aletha/policy.json and accepts the rendering
+$ aletha gate codeowners --check CODEOWNERS   (cwd: temp copy)
+codeowners ok: CODEOWNERS
+exit 0
+ok
+
+## --check refuses a case variant of a protected name inside agentPaths, not Tools/
+$ aletha gate codeowners --check CODEOWNERS   (cwd: temp copy)
+packages/x/Scripts/a.mjs ← **/scripts/**: a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths
+packages/x/TSCONFIG.json ← **/tsconfig*.json: a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths
+exit 1
+ok
+
+## --check refuses a symlink to the current file
+$ aletha gate codeowners --check link   (cwd: temp copy)
+codeowners: link must be a regular file, not a symlink or directory
+exit 1
+ok
+
+## --check refuses a directory too
+$ aletha gate codeowners --check Tools   (cwd: temp copy)
+codeowners: Tools must be a regular file, not a symlink or directory
+exit 1
+ok
+
+## --check accepts the tree again once the variants are gone
+$ aletha gate codeowners --check CODEOWNERS   (cwd: temp copy)
+codeowners ok: CODEOWNERS
+exit 0
+ok
+
+## --check names the first line of a stale file
+$ aletha gate codeowners --policy policy.json --check stale   (cwd: temp copy)
+codeowners: stale differs from the rendering of policy.json at line 19
+  expected: ""
+  found:    "/docs/ @someone"
+  fix: aletha gate codeowners --policy policy.json > stale
+exit 1
+ok
+
+## --check rejects a protected line whose owner was removed
+$ aletha gate codeowners --policy policy.json --check unowned   (cwd: temp copy)
+codeowners: unowned differs from the rendering of policy.json at line 11
+  expected: "/tools/** @example-owner"
+  found:    "/tools/**"
+  fix: aletha gate codeowners --policy policy.json > unowned
+exit 1
+ok
+
+## a policy without codeOwner and agentPaths cannot be rendered
+$ aletha gate codeowners --policy no-model.json   (cwd: temp copy)
+codeowners: cannot render no-model.json
+  (root): codeOwner and agentPaths are required to render CODEOWNERS
+exit 1
+ok
+
+## codeOwner without agentPaths is an invalid policy
+$ aletha gate codeowners --policy owner-only.json   (cwd: temp copy)
+policy invalid: owner-only.json
+  agentPaths: required with codeOwner
+exit 1
+ok
+
+## a pattern CODEOWNERS cannot express is refused with its index
+$ aletha gate codeowners --policy space.json   (cwd: temp copy)
+codeowners: cannot render space.json
+  agentPaths.5: CODEOWNERS cannot express whitespace, a control character, # or \, or a trailing / in "docs/a b.md"
+exit 1
+ok
+
+drive gate-codeowners: ok
+## protected files are listed with their first matching pattern, ignoring case
+$ aletha gate protected-paths --files-from lists/hits.txt   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**
+a/.hidden/tsconfig.json ← **/tsconfig*.json
+exit 1
+ok
+
+## no protected file: the checked files are counted, blank lines skipped
+$ aletha gate protected-paths --files-from lists/clean.txt   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## policy without protectedPaths is rejected with its key path
+$ aletha gate protected-paths --files-from lists/clean.txt --policy policies/no-protected-paths.json   (cwd: temp copy)
+policy invalid: policies/no-protected-paths.json
+  protectedPaths: Invalid input: expected array, received undefined
+exit 1
+ok
+
+## policy with unsupported glob syntax is rejected with the item's key path
+$ aletha gate protected-paths --files-from lists/clean.txt --policy policies/unsupported-glob.json   (cwd: temp copy)
+policy invalid: policies/unsupported-glob.json
+  protectedPaths.1: unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported
+exit 1
+ok
+
+## missing --files-from is rejected
+$ aletha gate protected-paths   (cwd: temp copy)
+error: required option '--files-from <file>' not specified
+exit 1
+ok
+
+## -z: names are verbatim; one with a control character is printed JSON-quoted
+$ aletha gate protected-paths --files-from lists/hits.nul -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+".github/a\nb.yml" ← .github/**
+exit 1
+ok
+
+## -z: no protected file, records are counted, not lines
+$ aletha gate protected-paths --files-from lists/clean.nul -z   (cwd: temp copy)
+no protected paths touched (3 files checked)
+exit 0
+ok
+
+## a NUL-separated list without -z is rejected, not read as one name
+$ aletha gate protected-paths --files-from lists/hits.nul   (cwd: temp copy)
+protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/hits.txt with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/hits.txt   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**
+a/.hidden/tsconfig.json ← **/tsconfig*.json
+exit 1
+$ aletha gate protected-paths --files-from lists/hits.txt --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**
+a/.hidden/tsconfig.json ← **/tsconfig*.json
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/clean.txt with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/clean.txt   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+$ aletha gate protected-paths --files-from lists/clean.txt --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## Stage 0 and aletha agree on lists/missing.txt with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/missing.txt   (cwd: temp copy)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+$ aletha gate protected-paths --files-from lists/missing.txt --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/hits.nul -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/hits.nul -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+".github/a\nb.yml" ← .github/**
+" README.md " ← (outside agentPaths)
+exit 1
+$ aletha gate protected-paths --files-from lists/hits.nul -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+".github/a\nb.yml" ← .github/**
+" README.md " ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/clean.nul -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/clean.nul -z   (cwd: temp copy)
+no protected paths touched (3 files checked)
+exit 0
+$ aletha gate protected-paths --files-from lists/clean.nul -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+no protected paths touched (3 files checked)
+exit 0
+ok
+
+## Stage 0 and aletha agree on lists/missing.txt -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/missing.txt -z   (cwd: temp copy)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+$ aletha gate protected-paths --files-from lists/missing.txt -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/shared-1 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-1 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+".agents/skills/a\nb/SKILL.md" ← .agents/skills/*/SKILL.md
+exit 1
+$ aletha gate protected-paths --files-from lists/shared-1 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected paths touched; this change needs a human merge:
+".agents/skills/a\nb/SKILL.md" ← .agents/skills/*/SKILL.md
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/shared-2 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-2 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+" docs/x.md " ← (outside agentPaths)
+exit 1
+$ aletha gate protected-paths --files-from lists/shared-2 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected paths touched; this change needs a human merge:
+" docs/x.md " ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/shared-3 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-3 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+"\rsecret" ← (outside agentPaths)
+"a\r\n" ← (outside agentPaths)
+"\u2028tools/y\u2029" ← (outside agentPaths)
+exit 1
+$ aletha gate protected-paths --files-from lists/shared-3 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+"\rsecret" ← (outside agentPaths)
+"a\r\n" ← (outside agentPaths)
+"\u2028tools/y\u2029" ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/shared-4 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-4 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"\"tools/q\"" ← (outside agentPaths)
+"tools/a ← b" ← tools/**
+"tools/\tc" ← tools/**
+tools/ä.mjs ← tools/**
+exit 1
+$ aletha gate protected-paths --files-from lists/shared-4 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected paths touched; this change needs a human merge:
+"\"tools/q\"" ← (outside agentPaths)
+"tools/a ← b" ← tools/**
+"tools/\tc" ← tools/**
+tools/ä.mjs ← tools/**
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/shared-5 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-5 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+tools/x.mjs ← tools/**
+exit 1
+$ aletha gate protected-paths --files-from lists/shared-5 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected paths touched; this change needs a human merge:
+tools/x.mjs ← tools/**
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/shared-6 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-6 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"" ← (outside agentPaths)
+exit 1
+$ aletha gate protected-paths --files-from lists/shared-6 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected paths touched; this change needs a human merge:
+"" ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/shared-7 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-7 -z   (cwd: temp copy)
+no protected paths touched (0 files checked)
+exit 0
+$ aletha gate protected-paths --files-from lists/shared-7 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+no protected paths touched (0 files checked)
+exit 0
+ok
+
+## Stage 0 and aletha agree on lists/shared-8 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-8   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+.agents/skills/a ← (outside agentPaths)
+b/SKILL.md ← (outside agentPaths)
+exit 1
+$ aletha gate protected-paths --files-from lists/shared-8 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected paths touched; this change needs a human merge:
+.agents/skills/a ← (outside agentPaths)
+b/SKILL.md ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/shared-9 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-9   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+$ aletha gate protected-paths --files-from lists/shared-9 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## Stage 0 and aletha agree on lists/shared-10 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-10   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\ry.mjs" ← tools/**
+exit 1
+$ aletha gate protected-paths --files-from lists/shared-10 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/x\ry.mjs" ← tools/**
+exit 1
+ok
+
+## Stage 0 and aletha agree on lists/shared-11 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-11   (cwd: temp copy)
+protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated
+exit 1
+$ aletha gate protected-paths --files-from lists/shared-11 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .aletha/policy.json)
+protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated
+exit 1
+ok
+
+## agentPaths: a case variant and an unlisted root file are outside; protected wins
+$ aletha gate protected-paths --files-from lists/agent-paths.txt --policy policies/agent-paths.json   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+Packages/a.ts ← (outside agentPaths)
+.gitignore ← (outside agentPaths)
+packages/cli/tsconfig.json ← **/tsconfig*.json
+exit 1
+ok
+
+## agentPaths: a file inside the allowlist passes
+$ aletha gate protected-paths --files-from lists/agent-paths-clean.txt --policy policies/agent-paths.json   (cwd: temp copy)
+no protected paths touched (1 files checked)
+exit 0
+ok
+
+drive gate-protected-paths: ok
+## valid policy is accepted
+$ aletha policy check   (cwd: temp copy)
+policy ok: .aletha/policy.json
+exit 0
+ok
+
+## policy without protectedPaths is rejected
+$ aletha policy check   (cwd: temp copy)
+policy invalid: .aletha/policy.json
+  protectedPaths: Invalid input: expected array, received undefined
+exit 1
+ok
+
+## policy with codeOwner and agentPaths is accepted
+$ aletha policy check code-owner.json   (cwd: temp copy)
+policy ok: code-owner.json
+exit 0
+ok
+
+## policy with codeOwner but without agentPaths is rejected
+$ aletha policy check owner-only.json   (cwd: temp copy)
+policy invalid: owner-only.json
+  agentPaths: required with codeOwner
+exit 1
+ok
+
+## policy with auto-merge off and no override is accepted
+$ aletha policy check auto-merge-off.json   (cwd: temp copy)
+policy ok: auto-merge-off.json
+exit 0
+ok
+
+## policy with auto-merge on and no override is rejected
+$ aletha policy check auto-merge-on.json   (cwd: temp copy)
+policy invalid: auto-merge-on.json
+  autoMerge.override: Invalid input: expected object, received undefined
+exit 1
+ok
+
+drive policy-check: ok
+## report lists the class with two unenforced entries, not the enforced or single one
+$ aletha correct report   (cwd: temp copy)
+missing-evidence 2
+exit 0
+ok
+
+## check accepts the queue
+$ aletha correct check   (cwd: temp copy)
+corrections ok: 5 line(s)
+exit 0
+ok
+
+## add appends a second flaky-test entry with today's date
+$ aletha correct add --class flaky-test --source https://github.com/acme/widgets/pull/8 --note A test raced its own temp directory.   (cwd: temp copy)
+correct add: appended flaky-test (2026-12-09) to .aletha/corrections.jsonl
+exit 0
+ok
+
+## add refuses the same entry again, names its line, writes nothing
+$ aletha correct add --class flaky-test --source https://github.com/acme/widgets/pull/8 --note A test raced its own temp directory.   (cwd: temp copy)
+correct add: line 6 of .aletha/corrections.jsonl is already this entry; nothing written
+exit 1
+ok
+
+## the gate row corrections accepts the queue the CLI wrote
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+corrections ok: 6 line(s)
+exit 0
+ok
+
+## report now lists both classes, by name at equal counts
+$ aletha correct report   (cwd: temp copy)
+flaky-test 2
+missing-evidence 2
+exit 0
+ok
+
+## report lists the real class, never unclassified or dismissed, and counts the triage
+$ aletha correct report --file corrections.jsonl   (cwd: temp copy)
+missing-evidence 2
+triage: 3 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## check refuses a missing queue in Stage 0's words
+$ aletha correct check   (cwd: temp copy)
+.aletha/corrections.jsonl is missing; create it empty
+exit 1
+ok
+
+## outside a git repo check reads the working directory's queue: none yet
+$ aletha correct check   (cwd: temp copy)
+.aletha/corrections.jsonl is missing; create it empty
+exit 1
+ok
+
+## outside a git repo check reads the working directory's queue: all 8 lines
+$ aletha correct check   (cwd: temp copy)
+corrections ok: 8 line(s)
+exit 0
+ok
+
+## collect adds the workaround comment and the revert since the date
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
++ unclassified a2020b99e657d83844cc3bf8e5aa847c9dc65b88:src/app.js:2
++ unclassified dc81b8663be2e7478d1374e2568b581efb6c73f1
+correct collect: 2 entries added to .aletha/corrections.jsonl (1 revert, 1 workaround comment, 0 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## check accepts the collected queue
+$ aletha correct check   (cwd: temp copy)
+corrections ok: 2 line(s)
+exit 0
+ok
+
+## .aletha/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified workaround comment: HACK comment added in src/app.js:2: the API drops the first call
+unclassified revert: Revert "feat: cache"
+ok
+
+## report lists no class for collected signals, only the triage count
+$ aletha correct report   (cwd: temp copy)
+triage: 2 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## a second collect adds nothing: the sources are already queued
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## a later --since leaves out the older comment commit
+$ aletha correct collect --since 2026-11-02 --file later.jsonl   (cwd: temp copy)
++ unclassified dc81b8663be2e7478d1374e2568b581efb6c73f1
+correct collect: 1 entry added to later.jsonl (1 revert, 0 workaround comment, 0 review finding), 0 already queued; main since 2026-11-02
+exit 0
+ok
+
+## with a GitHub origin the sources are blob and commit URLs
+$ aletha correct collect --since 2026-01-01 --file github.jsonl   (cwd: temp copy)
++ unclassified https://github.com/acme/widgets/blob/a2020b99e657d83844cc3bf8e5aa847c9dc65b88/src/app.js#L2
++ unclassified https://github.com/acme/widgets/commit/dc81b8663be2e7478d1374e2568b581efb6c73f1
+correct collect: 2 entries added to github.jsonl (1 revert, 1 workaround comment, 0 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## an impossible --since date is rejected
+$ aletha correct collect --since 2026-02-30   (cwd: temp copy)
+correct collect: --since must be a YYYY-MM-DD date, got "2026-02-30"
+exit 1
+ok
+
+## report refuses an invalid queue, naming line and key
+$ aletha correct report   (cwd: temp copy)
+correct: .aletha/corrections.jsonl is invalid; nothing written
+  .aletha/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## add refuses to append to an invalid queue
+$ aletha correct add --class flaky-test --source s --note n   (cwd: temp copy)
+correct: .aletha/corrections.jsonl is invalid; nothing written
+  .aletha/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## check names the line and key in Stage 0's words
+$ aletha correct check   (cwd: temp copy)
+.aletha/corrections.jsonl:2: "class" must be kebab-case (a-z, 0-9, -)
+exit 1
+ok
+
+## the invalid queue is unchanged
+ok
+
+## collect adds the two major findings of #173 and skips the unparsable record of #9
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .aletha/evidence/9/review.json at 6a662ee: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
++ unclassified 6a662ee915d2061f94500b06f1f62d6658a299cc:.aletha/evidence/173/review.json#finding-1
++ unclassified 6a662ee915d2061f94500b06f1f62d6658a299cc:.aletha/evidence/173/review.json#finding-2
+correct collect: 2 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 2 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## the gate row corrections accepts the queue the CLI wrote
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+corrections ok: 2 line(s)
+exit 0
+ok
+
+## .aletha/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:121: The budget can be overrun. `executeCheck` resolves only on `close`, so a process that leaves the check's group (setsid, or `spawn(..., {…
+unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:81: Killing the gate leaves the running check behind. Each check runs in its own process group (`detached: true`), so Ctrl-C, or a hook runne…
+ok
+
+## a second collect adds nothing and still names the unparsable record
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .aletha/evidence/9/review.json at 6a662ee: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## records edited by a later commit are read at the commit that added them only
+$ aletha correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .aletha/evidence/9/review.json at 6a662ee: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## collect --github adds the closed agent PR, the human change request and thread start
+$ aletha correct collect --since 2026-11-10 --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z
++ unclassified https://github.com/acme/widgets/pull/7
++ unclassified https://github.com/acme/widgets/pull/8#pullrequestreview-3001
++ unclassified https://github.com/acme/widgets/pull/8#discussion_r4001
+correct collect: 3 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding, 1 closed agent PR, 1 changes requested, 1 review comment), 0 already queued; main since 2026-11-10
+exit 0
+ok
+
+## the gate row corrections accepts the queue the CLI wrote
+$ aletha correct check --file .aletha/corrections.jsonl   (cwd: temp copy)
+corrections ok: 3 line(s)
+exit 0
+ok
+
+## .aletha/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified closed agent PR: #7 (agent/7-retry-the-login) closed without merge
+unclassified changes requested: on agent PR #8
+unclassified review comment: on agent PR #8 at src/app.ts:12
+ok
+
+## a second collect --github adds nothing: the links are already queued
+$ aletha correct collect --since 2026-11-10 --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z
+correct collect: 0 entries added to .aletha/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding, 0 closed agent PR, 0 changes requested, 0 review comment), 3 already queued; main since 2026-11-10
+exit 0
+ok
+
+## a --since before the snapshot's since is refused
+$ aletha correct collect --since 2026-10-31 --github snapshot.json   (cwd: temp copy)
+correct collect: --since 2026-10-31 is before the snapshot's since 2026-11-01; it holds no signals from before then; nothing written
+fix: collect --since 2026-11-01 or later, or fetch again with `aletha correct fetch --since 2026-10-31`
+exit 1
+ok
+
+drive correct: ok
