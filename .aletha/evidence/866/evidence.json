@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 866,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A red run on a ticket branch appends its line with the red ids, and a green run, a run off a ticket branch and a run without --record append nothing",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-record.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/866/P1.txt",
+      "sourceHash": "37274aa581bca0700d2a1877c4ee02581a5809fe8b035501ad3dee759165c908",
+      "changeHash": "f1c6cbe2f0b3423d5d101e2edeb96617cfa0c6a9ac31ac59c090bd127d042ae1"
+    },
+    {
+      "id": "P2",
+      "claim": "--record later, and --record pre-push with --edited or --fix, are refused with exit 1 and nothing is written",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run-record.test.ts -t refuses",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/866/P2.txt",
+      "sourceHash": "37274aa581bca0700d2a1877c4ee02581a5809fe8b035501ad3dee759165c908",
+      "changeHash": "f1c6cbe2f0b3423d5d101e2edeb96617cfa0c6a9ac31ac59c090bd127d042ae1"
+    },
+    {
+      "id": "P3",
+      "claim": "The verify driver runs aletha gate run --record pre-push red on a ticket branch and shows the written line",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "expectOutput": "rounds\\.jsonl[\\s\\S]*drive gate-run: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/866/P3.txt",
+      "sourceHash": "37274aa581bca0700d2a1877c4ee02581a5809fe8b035501ad3dee759165c908",
+      "changeHash": "f1c6cbe2f0b3423d5d101e2edeb96617cfa0c6a9ac31ac59c090bd127d042ae1"
+    }
+  ]
+}
