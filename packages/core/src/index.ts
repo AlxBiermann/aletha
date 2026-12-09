@@ -147,6 +147,7 @@ export {
   evidenceTranscriptPath,
   evidenceUsagePath,
   USAGE_FILE,
+  ROUNDS_FILE,
   isProofId,
   issueFromBranch,
   outputPatternError,

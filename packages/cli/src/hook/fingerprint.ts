@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import type { Hash } from "node:crypto";
 import { closeSync, lstatSync, openSync, readSync, readlinkSync } from "node:fs";
-import { gitEnv } from "@aletha/core";
+import { EVIDENCE_ROOT, ROUNDS_FILE, USAGE_FILE, gitEnv } from "@aletha/core";
 
 // The fingerprint of a git work tree (#731, docs/architecture/session-start.md): what `aletha hook
 // start` records when a session starts and the stop hook compares at its end. It changes with any
@@ -17,12 +17,18 @@ import { gitEnv } from "@aletha/core";
  */
 const OWN_CACHE = Buffer.from(".aletha/.cache/");
 
+/** `text` with every regex metacharacter escaped, to match it literally. */
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /**
  * The files the stop hook appends to in a ticket's bundle (`evidenceUsagePath`,
  * `evidenceRoundsPath` of `@aletha/core`) never count either: a judged stop of another session
- * writes them, and so would make every session that started before it look changed (#865).
+ * writes them, and so would make every session that started before it look changed (#865). Built
+ * from core's names, so it follows where the hook writes.
  */
-const HOOK_RECORD = /^\.aletha\/evidence\/[1-9][0-9]*\/(?:usage|rounds)\.jsonl$/;
+const HOOK_RECORD = new RegExp(
+  `^${literal(EVIDENCE_ROOT)}[1-9][0-9]*/(?:${literal(USAGE_FILE)}|${literal(ROUNDS_FILE)})$`,
+);
 
 /** Whether `path` is left out of the fingerprint: under the own cache, or a hook record. */
 function leftOut(path: Buffer): boolean {
