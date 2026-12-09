@@ -335,6 +335,24 @@ describe("aletha evidence run", () => {
       "  .aletha/evidence/1/rounds.jsonl: line 2: red: a red run before a push names its red checks\n",
     );
   });
+
+  it("names a rounds or usage directory as an unexpected entry instead of reading it (rounds)", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    mkdirSync(join(repo, ".aletha/evidence/1/rounds.jsonl"));
+    mkdirSync(join(repo, ".aletha/evidence/1/usage.jsonl"));
+    const error = (() => {
+      try {
+        readBundle(repo, 1);
+      } catch (caught) {
+        return caught instanceof Error ? caught.message : String(caught);
+      }
+      return "";
+    })();
+    expect(error).toContain("  .aletha/evidence/1/rounds.jsonl: unexpected entry; ");
+    expect(error).toContain("  .aletha/evidence/1/usage.jsonl: unexpected entry; ");
+    expect(error).not.toContain("EISDIR");
+  });
 });
 
 describe("aletha evidence rerun", () => {

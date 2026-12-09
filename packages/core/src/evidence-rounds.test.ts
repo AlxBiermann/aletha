@@ -69,6 +69,12 @@ describe("rounds file", () => {
       "not json\n",
       raw({ ...PRE_PUSH, session: "s-1" }),
       raw({ ...PRE_PUSH, source: "ci" }),
+      raw({ ...STOP, at: "2026-12-09" }),
+      raw({ ...PRE_PUSH, at: "2026-12-09T10:00:00+01:00" }),
+      raw({ ...STOP, verdict: "blocked" }),
+      raw(Object.fromEntries(Object.entries(STOP).filter(([key]) => key !== "session"))),
+      raw({ ...STOP, session: 7 }),
+      raw({ ...PRE_PUSH, schema: 2 }),
     ].join("");
     expect(issuesOf(() => parseRoundsFile(text))).toEqual([
       "line 2: extra: unknown key",
@@ -77,6 +83,12 @@ describe("rounds file", () => {
       "line 5: not JSON",
       "line 6: session: unknown key",
       expect.stringMatching(/^line 7: source: /),
+      expect.stringMatching(/^line 8: at: /),
+      expect.stringMatching(/^line 9: at: /),
+      expect.stringMatching(/^line 10: verdict: /),
+      "line 11: session: required",
+      expect.stringMatching(/^line 12: session: /),
+      expect.stringMatching(/^line 13: schema: /),
     ]);
   });
 

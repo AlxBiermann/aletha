@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   EvidenceError,
@@ -23,16 +23,28 @@ function invalid(issues: readonly string[]): EvidenceFailure {
   );
 }
 
-/** Problems of the bundle's `usage.jsonl` (#635) at `root`; none when it is absent or valid. */
-function usageIssues(root: string, issue: number): string[] {
-  const file = join(root, evidenceUsagePath(issue));
-  return existsSync(file) ? usageFileIssues(issue, readFileSync(file, "utf8")) : [];
+/** The text of the repo-relative `path` under `root`; null when it is no regular file. */
+function regularFileText(root: string, path: string): string | null {
+  const file = join(root, path);
+  return existsSync(file) && statSync(file).isFile() ? readFileSync(file, "utf8") : null;
 }
 
-/** Problems of the bundle's `rounds.jsonl` (#612) at `root`; none when it is absent or valid. */
+/**
+ * Problems of the bundle's `usage.jsonl` (#635) at `root`; none when it is absent, valid or no
+ * regular file (the folder rules name such an entry).
+ */
+function usageIssues(root: string, issue: number): string[] {
+  const text = regularFileText(root, evidenceUsagePath(issue));
+  return text === null ? [] : usageFileIssues(issue, text);
+}
+
+/**
+ * Problems of the bundle's `rounds.jsonl` (#612) at `root`; none when it is absent, valid or no
+ * regular file (the folder rules name such an entry).
+ */
 function roundsIssues(root: string, issue: number): string[] {
-  const file = join(root, evidenceRoundsPath(issue));
-  return existsSync(file) ? roundsFileIssues(issue, readFileSync(file, "utf8")) : [];
+  const text = regularFileText(root, evidenceRoundsPath(issue));
+  return text === null ? [] : roundsFileIssues(issue, text);
 }
 
 /**
