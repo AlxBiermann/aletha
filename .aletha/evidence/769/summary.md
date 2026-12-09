@@ -20,4 +20,4 @@ none
 
 ## Untested until merge
 
-- The `gate` job on GitHub judging this PR with `main`'s `tools/` and bundle and passing `--admit-new-rules`. This branch changes nothing under `tools/`, so the local runs used the same judge code as `main`.
+- The `gate` job on GitHub judging this PR with `main`'s `tools/` and bundle, where `ratchet.mjs` admits the config change by linting the tree a second time with the merge base's `eslint.config.ratchet.js` and passing that report as `--admit-from` (#782). This branch changes nothing under `tools/`, so the local runs used the same judge code as `main`.
