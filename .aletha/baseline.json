@@ -98,6 +98,9 @@
     "packages/cli/src/skills/lint.ts": {
       "aletha/no-swallowed-catch": 1
     },
+    "packages/cli/src/task/task.test.ts": {
+      "max-lines": 1
+    },
     "packages/cli/src/usage/sessions.ts": {
       "aletha/no-swallowed-catch": 1
     },
@@ -212,11 +215,6 @@
       "max-depth": 1
     },
     "tools/gate/gate-json.test.mjs": {
-      "max-lines": 1
-    },
-    "tools/hooks/command-guard.mjs": {
-      "complexity": 1,
-      "max-depth": 1,
       "max-lines": 1
     },
     "tools/hooks/command-guard.test.mjs": {
@@ -336,6 +334,9 @@
     "packages/cli/src/ratchet/ratchet.ts": {
       "complexity": [11]
     },
+    "packages/cli/src/task/task.test.ts": {
+      "max-lines": [621]
+    },
     "packages/core/src/baseline.ts": {
       "complexity": [13]
     },
@@ -350,7 +351,7 @@
       "max-lines": [674]
     },
     "packages/core/src/init-hooks.test.ts": {
-      "max-lines": [611]
+      "max-lines": [716]
     },
     "packages/core/src/policy-paths.ts": {
       "complexity": [11]
@@ -369,11 +370,6 @@
     },
     "tools/gate/gate-json.test.mjs": {
       "max-lines": [624]
-    },
-    "tools/hooks/command-guard.mjs": {
-      "complexity": [13],
-      "max-depth": [4],
-      "max-lines": [436]
     },
     "tools/hooks/command-guard.test.mjs": {
       "max-lines": [750]

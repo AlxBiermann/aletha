@@ -31,21 +31,28 @@ const FEATURE_MAP_FIX =
   "fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness";
 /** How the temp repositories run this checkout's CLI; the transcript shows it as `<BIN>`. */
 const CLI = `node ${BIN}`;
-const masked = (text, home) => text.replaceAll(BIN, "<BIN>").replaceAll(home, "<ALETHA_HOME>");
+/** The variables that move a harness's user-level folder: dropped, so only the temp home counts. */
+const MOVED = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR", "CURSOR_PROJECT_DIR"];
+const USER_ENV = Object.fromEntries(Object.entries(ENV).filter(([key]) => !MOVED.includes(key)));
+const masked = (text, home, user) =>
+  text.replaceAll(BIN, "<BIN>").replaceAll(home, "<ALETHA_HOME>").replaceAll(user, "<HOME>");
 
-/** Runs `aletha <args>` in `cwd` with `ALETHA_HOME=home`, prints the transcript, asserts it. */
-function expect({ label, args, cwd, home, exit, includes }) {
+/**
+ * Runs `aletha <args>` in `cwd` with `ALETHA_HOME=home` and `HOME=user`, a temp home folder, so the
+ * user-level files `init --local` wires are never the real ones; prints the transcript, asserts it.
+ */
+function expect({ label, args, cwd, home, user, exit, includes }) {
   const result = spawnSync(process.execPath, [BIN, ...args], {
     cwd,
     encoding: "utf8",
-    env: { ...ENV, ALETHA_HOME: home },
+    env: { ...USER_ENV, ALETHA_HOME: home, HOME: user },
   });
   if (result.error) throw result.error;
   const code = result.status ?? 1;
   const out = result.stdout + result.stderr;
   const shown = args.map((arg) => (arg.includes(" ") ? `"${arg}"` : arg)).join(" ");
-  console.log(masked(`## ${label}\n$ aletha ${shown}   (cwd: temp repository)`, home));
-  process.stdout.write(masked(out, home));
+  console.log(masked(`## ${label}\n$ aletha ${shown}   (cwd: temp repository)`, home, user));
+  process.stdout.write(masked(out, home, user));
   console.log(`exit ${code}`);
   const missing = includes.filter((text) => !out.includes(text));
   if (code !== exit || missing.length > 0) {
@@ -89,12 +96,13 @@ function driveReference(name) {
   const tree = referenceRepo(name);
   const config = readFileSync(join(tree, ".git/config"), "utf8");
   const home = join(makeTempDir(), "home");
+  const user = makeTempDir();
   // The rule: `<ALETHA_HOME>/app-<first 8 hex of sha256(real path of the common dir)>`.
   const hash = createHash("sha256")
     .update(realpathSync(join(tree, ".git")))
     .digest("hex");
   const folder = join(home, `app-${hash.slice(0, 8)}`);
-  const run = { cwd: tree, home };
+  const run = { cwd: tree, home, user };
   expect({
     label: `${name}: before init --local, local path names no local folder`,
     args: ["local", "path"],
@@ -159,6 +167,85 @@ function driveReference(name) {
   expectUntouched(name, tree, config);
 }
 
+/** Each harness's user-level hooks file and pointer skill folder in the temp home `user`. */
+function userPaths(user) {
+  const omp = join(user, ".omp", "agent");
+  return {
+    claude: [join(user, ".claude/settings.json"), join(user, ".claude/skills/aletha-local")],
+    cursor: [join(user, ".cursor/hooks.json"), join(user, ".cursor/skills/aletha-local")],
+    codex: [join(user, ".codex/hooks.json"), join(user, ".agents/skills/aletha-local")],
+    omp: [join(omp, "hooks/pre/aletha-local.ts"), join(omp, "skills/aletha-local")],
+  };
+}
+
+const HARNESSES = ["claude", "cursor", "codex", "omp"];
+
+/**
+ * `init --local --harness claude,cursor,codex,omp` under a temp home: every harness's user-level
+ * hooks file and pointer skill are created, a second repository keeps them, both repositories stay
+ * untouched, and the pointer skill passes `skills lint`.
+ */
+function driveUserLevel() {
+  const user = makeTempDir();
+  const home = join(makeTempDir(), "home");
+  const paths = userPaths(user);
+  const all = HARNESSES.flatMap((harness) => paths[harness]);
+  const args = ["init", "--local", "--harness", HARNESSES.join(","), "--cli", CLI];
+  const [first, second] = [referenceRepo("vite-react"), referenceRepo("next")];
+  const config = readFileSync(join(first, ".git/config"), "utf8");
+  expect({
+    label:
+      "user level: init --local --harness claude,cursor,codex,omp wires each harness at user level",
+    args,
+    cwd: first,
+    home,
+    user,
+    exit: 0,
+    includes: [
+      all.map((path) => `created: ${path}\n`).join(""),
+      `hooks: claude: stop and edit hook in ${paths.claude[0]}\n`,
+      `hooks: cursor: stop hook in ${paths.cursor[0]}; per-edit feedback is not wired for cursor\n`,
+      `hooks: codex: stop hook in ${paths.codex[0]}; per-edit feedback is not wired for codex\n`,
+      `hooks: omp: stop and edit hook in ${paths.omp[0]}\n`,
+      "init: 12 created, 0 updated, 0 kept\n",
+      `claude: add ${JSON.stringify(home)} to sandbox.filesystem.allowWrite in ${paths.claude[0]}\n`,
+      "open /hooks in Codex",
+    ],
+  });
+  expectUntouched("user level", first, config);
+  for (const harness of HARNESSES) {
+    const text = readFileSync(paths[harness][0], "utf8");
+    if (!text.includes(`hook stop --harness ${harness} --local`) || text.includes("hook start")) {
+      throw new DriveFailure(
+        `${harness}: the user-level file lacks the --local stop entry or has a start entry`,
+      );
+    }
+  }
+  console.log("each user-level file runs hook stop --local and no hook start\n");
+  expect({
+    label: "user level: a second repository keeps the user-level files",
+    args,
+    cwd: second,
+    home,
+    user,
+    exit: 0,
+    includes: [
+      all.map((path) => `kept: ${path}\n`).join(""),
+      "init: 4 created, 0 updated, 8 kept\n",
+    ],
+  });
+  expect({
+    label: "user level: the pointer skill passes the skills lint",
+    args: ["skills", "lint", ".claude/skills", "--root", user],
+    cwd: user,
+    home,
+    user,
+    exit: 0,
+    includes: ["skills ok: 1 skill(s)\n"],
+  });
+}
+
 export default function drive() {
   for (const name of REFERENCES) driveReference(name);
+  driveUserLevel();
 }

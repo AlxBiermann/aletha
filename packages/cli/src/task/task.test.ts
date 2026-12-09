@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -59,10 +60,18 @@ function temp(): string {
   return dir;
 }
 
-/** Without inherited `GIT_*`, with a fixed identity, and with a temp `ALETHA_HOME`. */
+/**
+ * Without inherited `GIT_*`, `GITHUB_ACTIONS` and `GITHUB_HEAD_REF` (in GitHub Actions the latter
+ * names this repo's PR branch, which `aletha evidence` would take for the temp repo's), with a
+ * fixed identity, and with a temp `ALETHA_HOME`.
+ */
 function envWith(home: string): NodeJS.ProcessEnv {
   return {
-    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) => !key.startsWith("GIT_") && key !== "GITHUB_ACTIONS" && key !== "GITHUB_HEAD_REF",
+      ),
+    ),
     ALETHA_HOME: home,
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
@@ -418,4 +427,264 @@ describe("aletha task: not ready", () => {
     });
     expect(existsSync(repo.tasks)).toBe(false);
   });
+});
+
+const PREFIX = (JSON.parse(LOCAL_POLICY) as { branchPrefix: string }).branchPrefix;
+const BRANCH = `${PREFIX}2-export-the-report-as-csv`;
+
+/** The local folder of `repo`. */
+const folderOf = (repo: Repo): string => join(repo.tasks, "../..");
+
+const head = (repo: Repo): string =>
+  git(repo.tree, repo.env, "rev-parse", "--abbrev-ref", "HEAD").trim();
+
+/** What a refused `start` must leave as it was: task files, criteria, branches, HEAD, `.git/config`. */
+function snapshot(repo: Repo): string {
+  const tasks = readdirSync(repo.tasks)
+    .sort()
+    .map((name) => `${name}\n${readFileSync(join(repo.tasks, name), "utf8")}`);
+  const evidence = join(folderOf(repo), ".aletha/evidence");
+  return [
+    ...tasks,
+    existsSync(evidence) ? readdirSync(evidence, { recursive: true }).join(",") : "no evidence",
+    git(repo.tree, repo.env, "branch", "--list"),
+    readFileSync(join(repo.tree, ".git/config"), "utf8"),
+    status(repo),
+  ].join("\n---\n");
+}
+
+describe("aletha task next and start", () => {
+  it(
+    "start: opens the branch from the policy's base, freezes the criteria, marks the task In progress, and a second start resumes it",
+    SLOW,
+    () => {
+      const repo = localRepo();
+      fileTwo(repo);
+      const config = readFileSync(join(repo.tree, ".git/config"), "utf8");
+      const base = git(repo.tree, repo.env, "rev-parse", "main").trim();
+      expect(task(repo, "next")).toMatchObject({
+        status: 0,
+        stdout: "start: #2 Export the report as CSV\n",
+      });
+      const started = task(repo, "start", "2");
+      const file = join(folderOf(repo), ".aletha/evidence/2/criteria.json");
+      expect(started.stdout).toMatch(
+        new RegExp(`^criteria frozen now: [0-9a-f]{12} \\(${file}\\)\n`),
+      );
+      expect(started).toMatchObject({
+        status: 0,
+        stdout: expect.stringMatching(`started: #2 on ${BRANCH}\n$`) as unknown,
+      });
+      expect(head(repo)).toBe(BRANCH);
+      expect(git(repo.tree, repo.env, "rev-parse", "HEAD").trim()).toBe(base);
+      const criteria =
+        "- [ ] **P1** The export writes one row per entry: `npm test -- export` exits 0.";
+      const frozen = readFileSync(file, "utf8");
+      expect(JSON.parse(frozen)).toEqual({
+        schema: 1,
+        issue: 2,
+        hash: createHash("sha256").update(criteria, "utf8").digest("hex"),
+        criteria,
+        frozenAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as unknown,
+        changes: [],
+      });
+      expect(record(repo, 2)).toMatchObject({ status: "In progress", branch: BRANCH });
+      expect(task(repo, "next").stdout).toBe(`continue: #2 Export the report as CSV (${BRANCH})\n`);
+
+      // Resumed from another branch with reworded criteria: the frozen ones stay.
+      git(repo.tree, repo.env, "switch", "-q", "main");
+      const body = join(repo.tasks, "2.md");
+      writeFileSync(
+        body,
+        readFileSync(body, "utf8").replace("one row per entry", "one row per item"),
+      );
+      expect(task(repo, "start", "2")).toMatchObject({
+        status: 0,
+        stdout: expect.stringMatching(`\\(${file}\\)\nresumed: #2 on ${BRANCH}\n$`) as unknown,
+      });
+      expect(head(repo)).toBe(BRANCH);
+      expect(readFileSync(file, "utf8")).toBe(frozen);
+      expect(readFileSync(join(repo.tree, ".git/config"), "utf8")).toBe(config);
+      expect(existsSync(join(repo.tree, ".aletha"))).toBe(false);
+      expect(status(repo)).toBe("");
+    },
+  );
+
+  it(
+    "start: aletha evidence run on the new branch records a proof without further setup",
+    SLOW,
+    () => {
+      const repo = localRepo();
+      fileTwo(repo);
+      expect(task(repo, "start", "2").status).toBe(0);
+      writeFileSync(join(repo.tree, "src/export.js"), "export const rows = 1;\n");
+      git(repo.tree, repo.env, "add", "-A");
+      git(repo.tree, repo.env, "commit", "-q", "-m", "export");
+      const run = runCli(["evidence", "run", "P1", "the export works", "--", "true"], {
+        cwd: repo.tree,
+        env: repo.env,
+      });
+      expect(run).toMatchObject({ status: 0 });
+      const bundle = JSON.parse(
+        readFileSync(join(folderOf(repo), ".aletha/evidence/2/evidence.json"), "utf8"),
+      ) as { issue: number; runs: { id: string }[] };
+      expect(bundle).toMatchObject({ issue: 2, runs: [{ id: "P1" }] });
+      expect(status(repo)).toBe("");
+    },
+  );
+
+  it(
+    "start refuses an unknown task, a Backlog task, a body the lint refuses and an open blocker, changing nothing",
+    SLOW,
+    () => {
+      const repo = localRepo();
+      fileTwo(repo);
+      const blocked = inboxFile(
+        repo,
+        "blocked.md",
+        READY.replace("Export the report", "Import the report").replace("\nnone\n", "\n#2\n"),
+      );
+      expect(task(repo, "new", blocked, "--status", "Ready").stdout).toBe("#3\n");
+      const before = snapshot(repo);
+      expect(task(repo, "start", "9")).toMatchObject({
+        status: 1,
+        stderr: "task: there is no task #9\n",
+      });
+      expect(task(repo, "start", "1")).toMatchObject({
+        status: 1,
+        stderr: "task: #1 cannot be started: it is Backlog; set it Ready first\n",
+      });
+      expect(task(repo, "start", "3")).toMatchObject({
+        status: 1,
+        stderr: "task: #3 is blocked by #2 (Ready); each must be Done first\n",
+      });
+      const body = join(repo.tasks, "2.md");
+      const text = readFileSync(body, "utf8");
+      writeFileSync(body, text.replace("feature", "refactor"));
+      expect(task(repo, "start", "2")).toMatchObject({
+        status: 1,
+        stderr:
+          'task: #2 is not ready: line 21: "## Playbook" must be one of feature, bugfix, chore; got "refactor"\n',
+      });
+      writeFileSync(body, text);
+      expect(snapshot(repo)).toBe(before);
+      expect(head(repo)).toBe("main");
+    },
+  );
+
+  it(
+    "start refuses a full WIP limit, a dirty work tree, a missing base and an existing branch, changing nothing",
+    SLOW,
+    () => {
+      const repo = localRepo();
+      fileTwo(repo);
+      const other = inboxFile(
+        repo,
+        "other.md",
+        READY.replace("Export the report", "Import the report"),
+      );
+      expect(task(repo, "new", other, "--status", "Ready").stdout).toBe("#3\n");
+
+      git(repo.tree, repo.env, "branch", BRANCH);
+      let before = snapshot(repo);
+      expect(task(repo, "start", "2")).toMatchObject({
+        status: 1,
+        stderr: `task: the branch ${BRANCH} exists already; delete it (git branch -D ${BRANCH}) or keep its work elsewhere first\n`,
+      });
+      expect(snapshot(repo)).toBe(before);
+      git(repo.tree, repo.env, "branch", "-D", BRANCH);
+
+      const policyFile = join(folderOf(repo), ".aletha/policy.json");
+      writeFileSync(policyFile, LOCAL_POLICY.replace('"refs/heads/main"', '"refs/heads/trunk"'));
+      before = snapshot(repo);
+      expect(task(repo, "start", "2")).toMatchObject({
+        status: 1,
+        stderr: `task: the base refs/heads/trunk cannot be found; create it, or name another ref as base in ${policyFile}\n`,
+      });
+      expect(snapshot(repo)).toBe(before);
+      writeFileSync(policyFile, LOCAL_POLICY);
+
+      writeFileSync(join(repo.tree, "notes.txt"), "draft\n");
+      before = snapshot(repo);
+      expect(task(repo, "start", "2")).toMatchObject({
+        status: 1,
+        stderr:
+          "task: the work tree has uncommitted changes (notes.txt); commit or stash them first\n",
+      });
+      expect(snapshot(repo)).toBe(before);
+      rmSync(join(repo.tree, "notes.txt"));
+      writeFileSync(join(repo.tree, "src/app.js"), "export const changed = 1;\n");
+      expect(task(repo, "start", "2")).toMatchObject({
+        status: 1,
+        stderr:
+          "task: the work tree has uncommitted changes (src/app.js); commit or stash them first\n",
+      });
+      git(repo.tree, repo.env, "checkout", "--", "src/app.js");
+
+      const criteria = join(folderOf(repo), ".aletha/evidence/2/criteria.json");
+      mkdirSync(join(criteria, ".."), { recursive: true });
+      writeFileSync(criteria, "{");
+      expect(task(repo, "start", "2")).toMatchObject({ status: 1 });
+      expect(task(repo, "start", "2").stderr).toMatch(new RegExp(`^task: ${criteria}: .*JSON`));
+      writeFileSync(criteria, JSON.stringify({ schema: 1, issue: 3 }));
+      expect(task(repo, "start", "2").stderr).toMatch(
+        new RegExp(`^task: ${criteria}: issue: must be 2\n`),
+      );
+      const otherCriteria = "- [ ] **P1** Something else: `true` exits 0.";
+      const hash = createHash("sha256").update(otherCriteria, "utf8").digest("hex");
+      const stale = {
+        schema: 1,
+        issue: 2,
+        hash,
+        criteria: otherCriteria,
+        frozenAt: "2026-12-01",
+        changes: [],
+      };
+      writeFileSync(criteria, JSON.stringify(stale));
+      expect(task(repo, "start", "2")).toMatchObject({
+        status: 1,
+        stderr: `task: ${criteria} holds other criteria than #2 (frozen 2026-12-01, ${hash.slice(0, 12)}); delete it to freeze the current ones\n`,
+      });
+      expect(head(repo)).toBe("main");
+      rmSync(criteria);
+
+      expect(task(repo, "start", "2").status).toBe(0);
+      git(repo.tree, repo.env, "switch", "-q", "main");
+      before = snapshot(repo);
+      expect(task(repo, "start", "3")).toMatchObject({
+        status: 1,
+        stderr: "task: the WIP limit (wip.maxInProgress 1) is reached by #2; finish one first\n",
+      });
+      expect(snapshot(repo)).toBe(before);
+      expect(head(repo)).toBe("main");
+    },
+  );
+});
+
+describe("aletha task start in a work tree that keeps its Aletha files", () => {
+  it(
+    "start: the task store and the frozen criteria in the work tree do not count as changes",
+    SLOW,
+    () => {
+      const repo = localRepo();
+      mkdirSync(join(repo.tree, ".aletha"));
+      writeFileSync(join(repo.tree, ".aletha/policy.json"), LOCAL_POLICY);
+      git(repo.tree, repo.env, "add", "-A");
+      git(repo.tree, repo.env, "commit", "-q", "-m", "policy");
+      const ready = inboxFile(repo, "ready.md", READY);
+      expect(task(repo, "new", ready, "--status", "Ready").stdout).toBe("#1\n");
+      const branch = `${PREFIX}1-export-the-report-as-csv`;
+      expect(task(repo, "start", "1").stdout).toMatch(`started: #1 on ${branch}\n`);
+      expect(existsSync(join(repo.tree, ".aletha/evidence/1/criteria.json"))).toBe(true);
+      git(repo.tree, repo.env, "switch", "-q", "main");
+      expect(task(repo, "start", "1")).toMatchObject({
+        status: 0,
+        stdout: expect.stringMatching(`resumed: #1 on ${branch}\n$`) as unknown,
+      });
+      writeFileSync(join(repo.tree, "notes.txt"), "draft\n");
+      expect(task(repo, "start", "1").stderr).toBe(
+        "task: the work tree has uncommitted changes (notes.txt); commit or stash them first\n",
+      );
+    },
+  );
 });

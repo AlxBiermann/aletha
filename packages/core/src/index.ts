@@ -220,16 +220,9 @@ export type { CheckedMedia, PageMedia, PageProbe } from "./evidence-page.ts";
 export { checkRunRequests } from "./check-run.ts";
 export type { CheckRunRequest } from "./check-run.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
-export {
-  EDIT_HOOK_HARNESSES,
-  InitHookError,
-  STOP_HOOK_HARNESSES,
-  hasEditHook,
-  planEditHook,
-  planStopHook,
-  stopHookPath,
-  stopHookWired,
-} from "./init-hooks.ts";
+export { EDIT_HOOK_HARNESSES, InitHookError, STOP_HOOK_HARNESSES } from "./init-hooks.ts";
+export { hasEditHook, planEditHook, planStopHook, planUserHook } from "./init-hooks.ts";
+export { stopHookPath, stopHookWired, userHookCommands } from "./init-hooks.ts";
 export type { StopHookHarness, StopHookPlan, StopHookRequest } from "./init-hooks.ts";
 export {
   USAGE_HARNESSES,

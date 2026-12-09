@@ -238,7 +238,7 @@ Tests: `packages/cli/src/init/setup/run.test.ts` (what is written, merged, kept 
 
 ## `init --local`
 
-`aletha init --local [--root <dir>] [--base <ref>] [--cli <command line>]` (#930) sets a
+`aletha init --local [--root <dir>] [--base <ref>] [--cli <command line>] [--harness <names>]` (#930, #931) sets a
 repository up in its local folder ([local-mode.md](local-mode.md)) and changes nothing in the
 repository: its work tree and `.git/config` stay byte for byte as they were. The code is
 `packages/cli/src/init/local/` (`runInitLocal`); the planners are core's `localPolicy` and
@@ -247,7 +247,8 @@ repository: its work tree and `.git/config` stay byte for byte as they were. The
 1. **Detect** as `init` does; the six detection lines come first.
 2. **Refuse before anything is written**, each as `init: <problem>`, then
    `init: nothing was written`, exit 1, `ALETHA_HOME` not created: a work tree that holds
-   `.aletha/policy.json` (it keeps its Aletha files in its work tree); `--repo` or `--harness`;
+   `.aletha/policy.json` (it keeps its Aletha files in its work tree); `--repo`; a `--harness`
+   name outside `STOP_HOOK_HARNESSES`;
    a `--cli` `isCliLine` refuses; a `--root` that is not the top folder of a git work tree (the
    key needs the git common dir); a relative `ALETHA_HOME`, or one that puts the local folder inside
    the work tree; a `--base` that is no full ref name;
@@ -260,12 +261,17 @@ repository: its work tree and `.git/config` stay byte for byte as they were. The
 4. **Plan, then write** with the planners of `setup/plan.ts` (`planGenerator`, `planFile`,
    `readerRefusals`) and `setup/apply.ts`, the local folder as root: nothing is overwritten, no
    symlink on the way, exclusive creation. A refused path is printed with its absolute path. The
-   local folder (and `ALETHA_HOME`) is created only when the plan has no problem.
-5. **Report**: `local folder: <absolute path>`, the paths relative to it, `init: <a> created, 0
-updated, <c> kept`, `next:` with the hook command lines for each harness's user-level hooks
+   local folder (and `ALETHA_HOME`) is created only when the plan has no problem. The user-level
+   files of each wired harness (its hooks file and the pointer skill `aletha-local`, #931,
+   [local-mode.md](local-mode.md#user-level-files-931)) are planned with the rest and written after
+   the local folder; one refusal among them and nothing is written anywhere.
+5. **Report**: `local folder: <absolute path>`, the paths relative to it, then the user-level
+   paths as absolute paths, one `hooks:` line per wired harness, `init: <a> created, <u> updated,
+<c> kept`, `next:` with the hook command lines of each harness that was not wired
    (`<cli> hook stop --harness <name> --local`, and `<cli> hook edit --harness <name> --local` for
-   Claude Code and omp), the generator skill at its absolute path with `verify lint` on the local
-   folder's `verify-<app>`, and `<cli> gate run`. A second run reports `0 created`.
+   Claude Code and omp), the sandbox settings and Codex's trust step of a wired one, the generator
+   skill at its absolute path with `verify lint` on the local folder's `verify-<app>`, and
+   `<cli> gate run`. A second run reports `0 created`.
 
 | Path in the local folder                   | Content                                                                                                                                         | When something is there                                   |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
@@ -274,12 +280,12 @@ updated, <c> kept`, `next:` with the hook command lines for each harness's user-
 | `.aletha/gate.json`                        | `localGateConfig`: the `lint`, `typecheck` and `test` script rows, then `skills`, `corrections`, `feature-map`, `evidence`                      | kept when `parseGateConfig` accepts it; refused otherwise |
 | `.aletha/corrections.jsonl`                | empty                                                                                                                                           | kept                                                      |
 
-It writes no hook file, no `.claude/skills` link, no `AGENTS.md`, no `.gitignore` line, no ESLint
+It writes no hook file into the repository, no `.claude/skills` link, no `AGENTS.md`, no `.gitignore` line, no ESLint
 config, no workflow and no `.aletha/installed.json`: `aletha update` does not know a local folder.
 No `ratchet` row (its ESLint config and plugin need the manifest), no build tool rows and no
 `map-drift` row (the maps are not in git).
 
-Tests: `packages/cli/src/init/local/local.test.ts` and `packages/core/src/init-local.test.ts`.
+Tests: `packages/cli/src/init/local/local.test.ts`, `user.test.ts` (the user-level files) and `packages/core/src/init-local.test.ts`.
 Feature map: `init-local`.
 
 ## `aletha update`

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 933,
+  "hash": "5adb85809574de10fba95ab60788077bd4303f49089ec5c579003499e1542f0f",
+  "criteria": "- [ ] **P1** `next` follows the order continue, start, groom, nothing, and skips blocked and waiting tasks: `pnpm exec vitest run --config vitest.config.ts packages/core/src/task.test.ts -t \"next\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `start` opens the branch from the policy's base, freezes the criteria and marks the task In progress, and a second `start` resumes it: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t \"start\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** `start` refuses an open blocker, a full WIP limit and a dirty work tree, changing nothing: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/task -t \"start refuses\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** A ticked box does not change the frozen hash, a reworded criterion does: `pnpm exec vitest run --config vitest.config.ts packages/core/src/task.test.ts -t \"criteria\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** The commands are driven: `node .agents/skills/verify-aletha/scripts/drive.mjs task` exits 0 and its output matches `^drive task: ok$`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-12-09",
+  "changes": []
+}
