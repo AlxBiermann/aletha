@@ -52,9 +52,10 @@ status: verified
   `import t "time"` and `import . "time"`; `select` with `time.After` and `context.WithTimeout`
   pass) and `ast-grep/go/no-flake-workarounds` (`Skip`, `Skipf`, `SkipNow` in a function with a
   `*testing.T|B|F` or `testing.TB` parameter, also through `import tst "testing"`, unless inside
-  an `if` whose condition is not `true`). All three skip a root-level `vendor/` (rule `ignores`,
-  relative to the root); the suppression pass still reads `.go` files there. The Go fixture
-  `fixtures/rules/go/` gives `rules: 12 finding(s) in 3 file(s)`, none from its `vendor/`.
+  an `if` whose condition is not `true`). All three skip every `vendor/` folder at any depth (rule
+  `ignores: ["**/vendor/**"]`: `go mod vendor` writes one next to each module's `go.mod`); the
+  suppression pass still reads `.go` files there. The Go fixture `fixtures/rules/go/` gives
+  `rules: 12 finding(s) in 3 file(s)`, none from its `vendor/` or `module/vendor/`.
 
 ## How to get to it (user POV)
 

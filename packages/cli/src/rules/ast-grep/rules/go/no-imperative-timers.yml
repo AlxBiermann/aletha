@@ -5,7 +5,7 @@ message: >-
   `$CALLEE` waits for a guessed duration. Fix: wait on the channel, `sync.WaitGroup` or condition
   that signals completion; for a deadline, `select` on the result and `time.After(d)` or
   `ctx.Done()` of `context.WithTimeout`.
-ignores: ["vendor/**"]
+ignores: ["**/vendor/**"]
 rule:
   kind: call_expression
   has:

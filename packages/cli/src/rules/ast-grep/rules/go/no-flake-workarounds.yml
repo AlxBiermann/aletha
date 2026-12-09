@@ -5,7 +5,7 @@ message: >-
   `$CALL` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that
   cannot run on a platform states the condition with `if <condition> { t.Skip(…) }`; a test that is
   wrong is deleted, with the reason in the commit message.
-ignores: ["vendor/**"]
+ignores: ["**/vendor/**"]
 utils:
   function:
     any:

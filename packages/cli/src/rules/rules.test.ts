@@ -29,7 +29,7 @@ const EXPECTED: Record<string, { found: Record<string, string[]>; allowed: strin
       "timers.go": Array<string>(3).fill("ast-grep/go/no-imperative-timers"),
       "skip_test.go": Array<string>(6).fill("ast-grep/go/no-flake-workarounds"),
     },
-    allowed: ["allowed.go", "vendor"],
+    allowed: ["allowed.go", "vendor", "module"],
   },
 };
 

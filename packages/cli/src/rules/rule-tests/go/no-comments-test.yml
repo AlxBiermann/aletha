@@ -46,6 +46,9 @@ valid:
 
     //go:noinline
     func f() {}
+
+    //go:nointerface
+    func (T) M() {}
 invalid:
   - |
     // Package a does things.
@@ -111,3 +114,8 @@ invalid:
 
     // Kind says what a thing is.
     type Kind int
+  - |
+    package a
+
+    //go:notinheap
+    type T struct{}

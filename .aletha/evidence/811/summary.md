@@ -16,8 +16,8 @@ suppression like in Python.
 - `go/no-flake-workarounds` reports `Skip`, `Skipf` and `SkipNow` in a function with a
   `*testing.T`, `*testing.B`, `*testing.F` or `testing.TB` parameter (also as `import tst "testing"`)
   unless inside an `if`.
-- The Go rules skip a root-level `vendor/`, so `go mod vendor` after a dependency bump does not
-  fail the ratchet.
+- The Go rules skip every `vendor/` folder, at the root and in a module in a subfolder, so
+  `go mod vendor` after a dependency bump does not fail the ratchet.
 - Each rule has ast-grep rule tests (`valid` and `invalid` cases) and the fixture
   `fixtures/rules/go/`, which `rules.test.ts` scans for SARIF and the message contract.
 - `.go` files are scanned for `ast-grep-ignore`, so a hidden finding still raises the ratchet.
